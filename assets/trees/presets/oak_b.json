@@ -52,7 +52,7 @@
   "sections": {
    "0": 8,
    "1": 4,
-   "2": 3,
+   "2": 2,
    "3": 2
   },
   "segments": {
@@ -83,9 +83,9 @@
   "type": "oak",
   "billboard": "single",
   "angle": 30,
-  "count": 6,
+  "count": 13,
   "start": 0.15,
-  "size": 2.4,
+  "size": 2.6,
   "sizeVariance": 0.3,
   "tint": 16777215,
   "alphaTest": 0.5
@@ -95,11 +95,12 @@
  },
  "strike": {
   "barkTileMetres": 1.4,
-  "normalBend": 0.7,
+  "normalBend": 0.85,
   "flare": 1.35,
   "midMode": "subset",
-  "midEvery": 5,
+  "midEvery": 7,
   "midScale": 1.9,
-  "nearBarkLevels": 2
+  "nearBarkLevels": 2,
+  "shellKeep": 0.6
  }
 }

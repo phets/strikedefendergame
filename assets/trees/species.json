@@ -13,7 +13,7 @@
       "name": "European beech (Fagus sylvatica)",
       "height": 26,
       "textures": "broadleaf",
-      "leaves": { "id": "LeafSet024", "res": "2K-PNG", "perTwig": 34, "leafSize": 0.12, "colour": [58, 84, 34], "tip": [104, 132, 52] },
+      "leaves": { "id": "LeafSet024", "res": "2K-PNG", "perTwig": 70, "leafSize": 0.085, "colour": [58, 84, 34], "tip": [104, 132, 52] },
       "bark": { "id": "Bark005", "res": "1K-PNG", "colour": [116, 116, 108] },
       "variants": ["beech_a", "beech_b"]
     },
@@ -21,7 +21,7 @@
       "name": "English oak (Quercus robur), the lone field and road tree",
       "height": 22,
       "textures": "broadleaf",
-      "leaves": { "id": "LeafSet016", "res": "2K-PNG", "perTwig": 30, "leafSize": 0.13, "colour": [54, 76, 30], "tip": [98, 124, 46] },
+      "leaves": { "id": "LeafSet016", "res": "2K-PNG", "perTwig": 64, "leafSize": 0.09, "colour": [54, 76, 30], "tip": [98, 124, 46] },
       "bark": { "id": "Bark001", "res": "1K-PNG", "colour": [98, 92, 84] },
       "variants": ["oak_a", "oak_b"]
     }

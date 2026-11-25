@@ -9,8 +9,11 @@
 //   conifer's bare trunk;
 // - `middle`: the trunk with fewer rings and sides, and one in every `midEvery` of the near cards made `midScale` times
 //   larger about its outer edge, so the crown keeps the near one's places, angles, shading and rim.
-// Two materials, `bark` and `leaves` (alpha-tested, both sides). Leaf normals 70 % away from the crown's middle and
-// 30 % the card's, so the crown lights as one volume. The wind's weights in a custom attribute `_WIND` (VEC2; three's
+// Two materials, `bark` and `leaves` (alpha-tested, both sides). Leaf normals `normalBend` (0.85) the normal of an
+// ellipsoid fitted to the crown and the rest the card's, so the crown lights as one rounded mass; the leaf material
+// must use them as given on both faces (no flip on the back face). `_CROWN` (VEC4) on the leaves: the crown
+// ellipsoid's centre (x, y, z) and the vertex's depth in it (0 on the surface, 1 the core), for wrap lighting and
+// darker inner cards. The wind's weights in a custom attribute `_WIND` (VEC2; three's
 // loader names it `_wind`): x the weight, (the larger of height over the tree's and distance from the trunk over the
 // crown's) squared; y a phase per branch, a smaller branch taking its parent's plus a little, a leaf its branch's.
 // (Not the vertex colour: glTF multiplies the base colour by it, which would tint every tree.) Metres, +Y up, the
@@ -92,9 +95,18 @@ const wind = (p) => Math.min(1, Math.max(p[1] / H, Math.hypot(p[0], p[2]) / reac
 
 // ---- mesh builders
 const mesh = () => ({ pos: [], nrm: [], uv: [], col: [], idx: [] });
-const vtx = (m, p, n, uv, phase) => { m.pos.push(...p); m.nrm.push(...n); m.uv.push(...uv); m.col.push(wind(p), phase); return m.pos.length / 3 - 1; };
+const vtx = (m, p, n, uv, phase) => {
+  m.pos.push(...p); m.nrm.push(...n); m.uv.push(...uv); m.col.push(wind(p), phase);
+  if (m.crown) m.crown.push(0, CROWN_MID, 0, depthOf(p));
+  return m.pos.length / 3 - 1;
+};
+// a point's place in the crown's ellipsoid: its outward normal there, and its depth (0 on the surface, 1 the core)
+const ell = (p) => [p[0] / CROWN_R[0], (p[1] - CROWN_MID) / CROWN_R[1], p[2] / CROWN_R[2]];
+const depthOf = (p) => Math.max(0, Math.min(1, 1 - len(ell(p))));
+const crownNormal = (p) => { const e = ell(p); return norm([e[0] / CROWN_R[0], e[1] / CROWN_R[1], e[2] / CROWN_R[2]]); };
 const BARK_TILE = tune.barkTileMetres ?? 1.2;
-let CROWN_MID = H * 0.55;                         // set from the leaves below      // the bark texture's height on the trunk, in metres
+let CROWN_MID = H * 0.55;                         // the crown's middle height, set from the leaves below
+let CROWN_R = [reach, H * 0.3, reach];            // its ellipsoid's radii, set from the leaves below
 
 // a branch as a tube through some of its rings, `sides` around
 function tube(m, r, ringIdx, sides, phase) {
@@ -131,16 +143,24 @@ function card(m, b, up, side, slot, phase, bend) {
   const corners = [[sub(b, s), [slot.u0, 1 - slot.v0]], [add(b, s), [slot.u1, 1 - slot.v0]], [add(add(b, s), up), [slot.u1, 1 - slot.v1]], [add(sub(b, s), up), [slot.u0, 1 - slot.v1]]];
   const base = m.pos.length / 3;
   for (const [p, uv] of corners) {
-    const out = norm([p[0], p[1] - CROWN_MID, p[2]]);               // away from the crown's middle (a sphere's normal)
+    const out = crownNormal(p);                                     // the crown ellipsoid's normal there
     const f = face[0] * out[0] + face[1] * out[1] + face[2] * out[2] < 0 ? mul(face, -1) : face;
     vtx(m, p, norm(add(mul(f, 1 - bend), mul(out, bend))), uv, phase);
   }
   m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
-{ let lo = Infinity, hi = -Infinity; for (let i = 1; i < L.verts.length; i += 3) { lo = Math.min(lo, L.verts[i]); hi = Math.max(hi, L.verts[i]); } CROWN_MID = (lo + hi) / 2; }
+{
+  // the crown's ellipsoid: its middle half way up the leaves, its radii their 95th percentile out and up
+  let lo = Infinity, hi = -Infinity; for (let i = 1; i < L.verts.length; i += 3) { lo = Math.min(lo, L.verts[i]); hi = Math.max(hi, L.verts[i]); }
+  CROWN_MID = (lo + hi) / 2;
+  const rs = [], ys = [];
+  for (let i = 0; i < L.verts.length; i += 3) { rs.push(Math.hypot(L.verts[i], L.verts[i + 2])); ys.push(Math.abs(L.verts[i + 1] - CROWN_MID)); }
+  const q = (a) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.95)] || 1;
+  const rx = q(rs), ry = q(ys); CROWN_R = [rx, ry, rx];
+}
 // ---- near
-const nearBark = mesh(), nearLeaves = mesh();
+const nearBark = mesh(), nearLeaves = mesh(); nearLeaves.crown = [];
 const rng = (() => { let s = (preset.seed ?? 1) * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
 // the trunk's foot flared (its first ring wider), as a spruce's roots spread
 if (tune.flare) { tree.rec[0].rings[0].rad *= tune.flare; tree.rec[0].rings[1].rad *= 1 + (tune.flare - 1) * 0.35; }
@@ -202,7 +222,7 @@ if (tune.leader) {
 }
 
 // ---- middle: the trunk with fewer rings and sides; one card along each main limb's leaves
-const midBark = mesh(), midLeaves = mesh();
+const midBark = mesh(), midLeaves = mesh(); midLeaves.crown = [];
 const trunk = tree.rec[0];
 const step = Math.max(1, Math.round(trunk.sections / (tune.midTrunkRings ?? 3)));
 const tr = []; for (let i = 0; i < trunk.sections; i += step) tr.push(i); tr.push(trunk.sections);
@@ -226,6 +246,7 @@ if (midMode === 'subset') {
       midLeaves.nrm.push(nl.nrm[3 * (v + i)], nl.nrm[3 * (v + i) + 1], nl.nrm[3 * (v + i) + 2]);
       midLeaves.uv.push(nl.uv[2 * (v + i)], nl.uv[2 * (v + i) + 1]);
       midLeaves.col.push(wind(p), nl.col[2 * (v + i) + 1]);
+      midLeaves.crown.push(0, CROWN_MID, 0, depthOf(p));
     }
     midLeaves.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -287,6 +308,7 @@ function primitive(m, material) {
       NORMAL: addAccessor(m.nrm, 'VEC3', 3, 5126, 34962),
       TEXCOORD_0: addAccessor(m.uv, 'VEC2', 2, 5126, 34962),
       _WIND: addAccessor(m.col, 'VEC2', 2, 5126, 34962),
+      ...(m.crown && m.crown.length ? { _CROWN: addAccessor(m.crown, 'VEC4', 4, 5126, 34962) } : {}),
     },
     indices: addAccessor(m.idx, 'SCALAR', 1, big ? 5125 : 5123, 34963),
     material,
@@ -316,6 +338,7 @@ const materials = [
 const tris = (m) => m.idx.length / 3;
 const info = {
   near: tris(nearBark) + tris(nearLeaves), middle: tris(midBark) + tris(midLeaves), height: +H.toFixed(2), reach: +reach.toFixed(2),
+  crown: { centreY: +CROWN_MID.toFixed(2), radii: CROWN_R.map((v) => +v.toFixed(2)) },
   nearBark: tris(nearBark), nearLeaves: tris(nearLeaves), midBark: tris(midBark), midLeaves: tris(midLeaves),
 };
 const gltf = {

@@ -82,7 +82,7 @@ for ci in range(4):
         x, y = pts[-1]
         pts.append((x + math.cos(math.radians(ang)) * C * 0.095, y + math.sin(math.radians(ang)) * C * 0.095))
     twigs = [pts]
-    for f in range(rnd.choice((1, 2))):
+    for f in range(rnd.choice((2, 3))):                 # forks enough that the cluster fills a round outline
         i0 = rnd.randint(2, 5); a2 = ang + rnd.choice((-1, 1)) * rnd.uniform(28, 45)
         p2 = [pts[i0]]
         for _ in range(5):
@@ -98,8 +98,10 @@ for ci in range(4):
             (x0, y0), (x1, y1) = tw[j - 1], tw[j]
             seg = math.degrees(math.atan2(y1 - y0, x1 - x0))
             for side in (-1, 1):
-                if rnd.random() < 0.85:
-                    spots.append((x1, y1, seg + side * rnd.uniform(35, 65), j / len(tw)))
+                for f_ in (0.5, 1.0):                    # two leaves a side a segment: a dense, rounded spray
+                    if rnd.random() < 0.85:
+                        xm, ym = x0 + (x1 - x0) * f_, y0 + (y1 - y0) * f_
+                        spots.append((xm, ym, seg + side * rnd.uniform(35, 70), (j - 1 + f_) / len(tw)))
     rnd.shuffle(spots); spots = sorted(spots[:PER], key=lambda s: s[3])
     for (x, y, a, t) in spots:
         c, o, nn, r = leaves[rnd.randrange(len(leaves))]
@@ -126,6 +128,8 @@ for ci in range(4):
     a = np.asarray(layer).astype(np.float32); a[..., :3] *= (np.asarray(shade).astype(np.float32) / 255)[..., None]
     layer = Image.fromarray(np.uint8(a))
     # bleed colour into the clear texels for mipmaps
+    # the alpha softened a little, so the alpha test cuts round edges at every mip rather than the leaves' corners
+    soft = layer.getchannel("A").filter(ImageFilter.GaussianBlur(1.5)); layer.putalpha(soft)
     al = np.asarray(layer)[..., 3:].astype(np.float32) / 255
     rgb = np.asarray(layer)[..., :3].astype(np.float32)
     blur = np.asarray(Image.fromarray(np.uint8(rgb * al)).resize((32, 32), Image.BOX).resize((C, C), Image.BILINEAR)).astype(np.float32)

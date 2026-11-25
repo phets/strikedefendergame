@@ -19,8 +19,13 @@ the three species of the Rhön, each in two shapes, made for Rendering's brief o
 - **Textures:** in `textures/`, shared by a species' two shapes, named by a path relative to the file.
   - bark: albedo and normal, 1K, tiling in metres up the trunk;
   - leaves: a 2K atlas with albedo and alpha, normal, and ORM (occlusion, roughness, metalness 0).
-- **Leaf normals:** 70 % pointing away from the crown's middle and 30 % the card's own, so the crown lights as one
-  volume.
+- **Leaf normals:** 85 % the normal of an ellipsoid fitted to the crown (its middle half way up the leaves, its radii
+  the leaves' 95th percentile out and up) and 15 % the card's own, so the crown shades as one rounded mass.
+  - The leaf material must use them as given on both faces, with no flip on the back face; three flips double-sided
+    normals by default.
+  - The ellipsoid is in each node's extras, as `crown`.
+- **`_CROWN`** (VEC4) on the leaves: the crown ellipsoid's centre (x, y, z) and the vertex's depth in it (0 on the
+  surface, 1 the core). It is for wrap lighting and darker inner cards in the shader.
 - **Wind:** a custom attribute `_WIND` (VEC2; three's loader names it `_wind`) on every vertex.
   - x is the weight: the larger of height over the tree's height and distance from the trunk over the crown's radius,
     squared.
