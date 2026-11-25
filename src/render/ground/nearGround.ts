@@ -1,6 +1,6 @@
 /**
  * The near ground (the look trial's step 4b): what stands on the ground round the camera, which the ground's textures
- * alone draw flat — grass in tufts on the meadows and verges, the crops' stalks in the fields (grain, maize and
+ * alone draw flat — grass in tufts on the meadows and verges (long, its tips pale), on the lawns short, upright and green, the crops' stalks in the fields (grain, maize and
  * potatoes in their rows, clover low, stubble short, nothing on ploughed land).
  *
  * One instanced tuft (a few bent blades, real geometry, so no alpha cut-outs) on a grid of SIDE × SIDE cells CELL m
@@ -103,11 +103,13 @@ export function nearGround(t: NearInputs): NearGround {
   const onRow = coord.div(stand.rows).round().mul(stand.rows).sub(coord).mul(select(inCrop.and(stand.rows.greaterThan(0.5)), float(1), float(0)));
   east = east.add(across.x.mul(onRow));
   north = north.add(across.y.mul(onRow));
-  // Grass: on the meadows and the fields' margins, its height wandering.
-  const grassH = mx_noise_float(vec3(east.div(6), north.div(6), 61)).mul(0.14).add(0.38).mul(meadow.add(select(f.isField, float(1), float(0)).mul(farm)).clamp(0, 1));
+  // Grass: on the meadows, verges and the fields' margins, long (the lead: "long pale ones on meadow and verges"), its
+  // height wandering.
+  const grassH = mx_noise_float(vec3(east.div(6), north.div(6), 61)).mul(0.2).add(0.52).mul(meadow.add(select(f.isField, float(1), float(0)).mul(farm)).clamp(0, 1));
   // In the gardens: a lawn mown short, a yard bare, beds low, an orchard's grass long.
   const use = t.plots ? plotAt(t.plots, p, east, north).use : null;
-  const mown = use ? select(use.equal(int(1)), float(0.25), select(use.equal(int(2)), float(0), select(use.equal(int(3)), float(0.6), select(use.equal(int(4)), float(1.3), float(1))))) : float(1);
+  const isLawn = use ? use.equal(int(1)) : null;
+  const mown = use ? select(isLawn!, float(0.2), select(use.equal(int(2)), float(0), select(use.equal(int(3)), float(0.6), select(use.equal(int(4)), float(1.3), float(1))))) : float(1);
   const height = select(inCrop, stand.height.mul(h1.mul(0.25).add(0.85)), grassH.mul(mown));
   // Nothing on roads, yards or water.
   const r = texture(t.edges.roads, wuv).level(float(0)), wt = texture(t.edges.water, wuv).level(float(0));
@@ -127,7 +129,8 @@ export function nearGround(t: NearInputs): NearGround {
   const turn = h3.mul(Math.PI * 2), c = cos(turn), s = sin(turn), lp = positionLocal;
   // How wide a tuft stands, m per unit: grass spreads (a tuft covers its cell, so a meadow is a sward, not dots);
   // a crop's stalks stand up, close (its density is the grid's).
-  const spread = select(inCrop, float(1.2), float(1.6)), grows = smoothstep(float(0), float(0.08), size);
+  // A lawn's blades stand short and upright, close together (the lead: "short upright green on lawns").
+  const spread = select(inCrop, float(1.2), isLawn ? select(isLawn, float(0.7), float(1.6)) : float(1.6)), grows = smoothstep(float(0), float(0.08), size);
   // Grain (wheat, barley, rye) carries its ear: the blade's top fifth thicker, and nodding.
   const isGrain = inCrop.and(f.crop.lessThan(int(3))), ear = select(isGrain, smoothstep(float(0.72), float(0.92), uv().y), float(0));
   const lx = lp.x.mul(c).sub(lp.z.mul(s)).mul(spread).mul(ear.mul(0.6).add(1)), lz = lp.x.mul(s).add(lp.z.mul(c)).mul(spread).mul(ear.mul(0.6).add(1));
@@ -143,9 +146,13 @@ export function nearGround(t: NearInputs): NearGround {
   // the more so, its ears and straw catching the light. The field's own ripeness sets the hue, so the stalks and the
   // field beyond them agree.
   const stalk: V = stand.color.mul(select(isGrain, float(1.6), float(1.35)));
-  const color: V = mix(grass, stalk, select(inCrop, float(1), float(0)));
+  // A lawn greener and even; the long grass's tips pale, gone to seed and straw.
+  const lawn: V = grass.mul(vec3(0.8, 1.08, 0.74)), lawnish = isLawn ? select(isLawn, float(1), float(0)) : float(0);
+  const color: V = mix(mix(grass, lawn, lawnish), stalk, select(inCrop, float(1), float(0)));
   const foot = varying(color.mul(h1.mul(0.25).add(0.88)), 'vNearColor');
-  mat.colorNode = foot.mul(mix(float(0.55), float(1.12), uv().y)).mul(ear.mul(0.25).add(1));
+  const pale = varying(float(1).sub(lawnish).mul(select(inCrop, float(0), float(1))).mul(h2.mul(0.4).add(0.6)), 'vNearPale');
+  const tip = uv().y.mul(uv().y), straw = vec3(0.74, 0.7, 0.48).mul(foot.length().mul(1.15));
+  mat.colorNode = mix(foot.mul(mix(float(0.55), float(1.12), uv().y)), straw, tip.mul(pale).mul(0.45)).mul(ear.mul(0.25).add(1));
   // Lit as the ground: straight up (the blades' own normals would show dark backs from a few metres).
   mat.normalNode = transformNormalToView(vec3(0, 1, 0));
   const mesh = new THREE.InstancedMesh(tuftGeometry(), mat, SIDE * SIDE);
