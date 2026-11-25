@@ -39,12 +39,12 @@
   },
   "length": {
    "0": 9.2,
-   "1": 8.8,
+   "1": 10.12,
    "2": 5.0,
    "3": 1.8
   },
   "radius": {
-   "0": 0.5,
+   "0": 0.6,
    "1": 0.55,
    "2": 0.6,
    "3": 0.6
@@ -67,7 +67,7 @@
    "3": 0.2
   },
   "taper": {
-   "0": 0.75,
+   "0": 0.6,
    "1": 0.6,
    "2": 0.7,
    "3": 0.7
@@ -83,9 +83,9 @@
   "type": "oak",
   "billboard": "single",
   "angle": 30,
-  "count": 6,
+  "count": 9,
   "start": 0.15,
-  "size": 2.5,
+  "size": 2.9,
   "sizeVariance": 0.3,
   "tint": 16777215,
   "alphaTest": 0.5
@@ -100,6 +100,8 @@
   "midMode": "subset",
   "midEvery": 5,
   "midScale": 1.9,
-  "nearBarkLevels": 2
+  "nearBarkLevels": 2,
+  "shellKeep": 0.7,
+  "topWeight": 0.35
  }
 }

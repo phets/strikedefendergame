@@ -5,7 +5,7 @@
 // Each <variant>.glb: the nodes `near` and `middle`; the materials `bark` (opaque) and `leaves` (alpha-tested at 0.5,
 // both sides); near 1,500 to 4,000 triangles, middle 300 to 600; the wind's `_WIND` (VEC2) on every primitive, its
 // values 0 to 1; the trunk's foot at the origin; the tree's height within 15 % of its species'; every texture it names
-// present beside it. Exits 1 on the first broken rule, naming it.
+// present beside it. A variant's own height (its preset's strike.height) is kept instead of the species' when given. Exits 1 on the first broken rule, naming it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +54,8 @@ for (const s of Object.values(species)) {
       }
       if (tris < lo || tris > hi) fail(`${v} ${level}: ${tris} triangles, outside ${lo} to ${hi}`);
       if (Math.abs(foot) > 0.05) fail(`${v} ${level}: the trunk's foot at ${foot.toFixed(2)} m, not on the ground`);
-      if (level === 'near' && Math.abs(top - s.height) > s.height * 0.15) fail(`${v}: ${top.toFixed(1)} m tall, not about ${s.height} m`);
+      const want = JSON.parse(fs.readFileSync(path.join(root, 'presets', `${v}.json`), 'utf8')).strike?.height ?? s.height;   // a variant may be a smaller tree
+      if (level === 'near' && Math.abs(top - want) > want * 0.15) fail(`${v}: ${top.toFixed(1)} m tall, not about ${want} m`);
       console.log(`${v} ${level}: ${tris} triangles, ${top.toFixed(1)} m`);
     }
   }

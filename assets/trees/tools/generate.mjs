@@ -165,15 +165,39 @@ if (tune.deadBranches) {
     tube(nearBark, twig, [0, 1, 2], 3, 0);
   }
 }
+// the leaves' cards, gathered first so a crown can choose which to keep
+const cards = [];
 for (let q = 0; q < L.verts.length / 12; q++) {
   const v0 = vert(L.verts, 4 * q), v1 = vert(L.verts, 4 * q + 1), v2 = vert(L.verts, 4 * q + 2);
-  const b = mul(add(v1, v2), 0.5), up = mul(sub(v0, v1), tune.cardLength ?? 1), side = sub(v2, v1);
-  const slot = slots[Math.floor(rng() * slots.length)];
-  const ph = (phaseOf(tree.leafOwner[q]) + 0.04 * (rng() - 0.5) + 1) % 1;
-  card(nearLeaves, b, up, side, slot, ph, tune.normalBend ?? 0.7);
-  if (tune.crossCards) {                            // a second card across the first
-    const n2 = cross(up, side);
-    card(nearLeaves, b, up, mul(norm(n2), len(side)), slot, ph, tune.normalBend ?? 0.7);
+  const b = mul(add(v1, v2), 0.5);
+  let up = mul(sub(v0, v1), tune.cardLength ?? 1), side = sub(v2, v1);
+  if (tune.tipTaper) {                              // a conifer's top: the cards shrink toward the tip, so it ends in a point
+    const f = Math.min(1, Math.max(0.3, (H - b[1]) / (H * tune.tipTaper)));
+    up = mul(up, f); side = mul(side, f);
+  }
+  cards.push({ b, up, side, slot: slots[Math.floor(rng() * slots.length)], ph: (phaseOf(tree.leafOwner[q]) + 0.04 * (rng() - 0.5) + 1) % 1 });
+}
+let keep = cards;
+if (tune.shellKeep) {
+  // a broadleaf crown's outer shell and top, which the camera above sees: the cards farthest out on the crown's
+  // ellipsoid (its top weighted), the inner ones dropped
+  let lo = Infinity, hi = -Infinity, rx = 0;
+  for (const c of cards) { lo = Math.min(lo, c.b[1]); hi = Math.max(hi, c.b[1]); rx = Math.max(rx, Math.hypot(c.b[0], c.b[2])); }
+  const cy = (lo + hi) / 2, ry = (hi - lo) / 2 || 1;
+  const score = (c) => { const y = (c.b[1] - cy) / ry; return Math.hypot(c.b[0] / rx, c.b[2] / rx, y) + (tune.topWeight ?? 0.3) * Math.max(0, y); };
+  keep = [...cards].sort((x, y) => score(y) - score(x)).slice(0, Math.round(cards.length * tune.shellKeep));
+}
+for (const c of keep) {
+  card(nearLeaves, c.b, c.up, c.side, c.slot, c.ph, tune.normalBend ?? 0.7);
+  if (tune.crossCards) card(nearLeaves, c.b, c.up, mul(norm(cross(c.up, c.side)), len(c.side)), c.slot, c.ph, tune.normalBend ?? 0.7);
+}
+// a conifer's leader: a few upright cards round the trunk's top, crossed
+if (tune.leader) {
+  const top = tree.rec[0].rings[tree.rec[0].rings.length - 1].c;
+  const slot = slots.reduce((a, s) => (s.aspect < a.aspect ? s : a));   // the narrowest spray
+  for (let k = 0; k < 3; k++) {
+    const az = (k * Math.PI) / 3;
+    card(nearLeaves, sub(top, [0, tune.leader * 0.75, 0]), [0, tune.leader, 0], [Math.cos(az), 0, Math.sin(az)], slot, 0, tune.normalBend ?? 0.7);
   }
 }
 

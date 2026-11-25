@@ -108,6 +108,8 @@
   "deadBranches": 14,
   "midPercentile": 0.78,
   "midFinHeight": 1.35,
-  "midNormalBend": 0.5
+  "midNormalBend": 0.5,
+  "tipTaper": 0.28,
+  "leader": 3.0
  }
 }
