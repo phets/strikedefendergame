@@ -66,6 +66,8 @@ const LOW_WALLS = { shed: 2.6, garage: 2.8 } as const;
 const STOREY_EAVES = 2.9, ROOF_OVER_WALL = 1.5;
 /** The widest a house's pitch may be on a wide outline: 35° from 14 m across, 28° from 20 m. */
 const WIDE = [{ from: 20, pitch: 28 }, { from: 14, pitch: 35 }] as const;
+/** The plinth's band over the ground beside the wall, m (stepping with it). */
+const PLINTH_BAND = 0.5;
 /** How far an opening stands off its wall, m. */
 const OFF_WALL = 0.03;
 
@@ -157,7 +159,7 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 }
 
 /** The shapes of every footprint in `list` (the module comment). */
-export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985): Shapes {
+export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number): Shapes {
   const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [];
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
@@ -184,7 +186,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985)
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0 } };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0 }, groundAt };
     const parts = rect ? [box] : wings(f.ring, box);
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
@@ -203,6 +205,8 @@ interface Ctx {
   B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
   /** The highest ground under the outline, the storeys, and the worst roof edge and roof-over-wall so far. */
   high: number; storeys: number; worst: { edge: number; ratio: number };
+  /** The drawn ground, where the drawing has it (the plinth steps with it). */
+  groundAt?: (x: number, y: number) => number;
 }
 
 /** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
@@ -213,9 +217,14 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
   // The plinth's top over the highest ground under the house (on a slope it shows taller on the low side).
   const along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0], z0 = c.f.base - SKIRT, zp = c.high + (c.look.plinth ? PLINTH : 0);
   const P = (s: number, z: number) => [a[0]! + along[0]! * s, a[1]! + along[1]! * s, z];
-  if (c.look.plinth) c.B.poly([P(0, z0), P(len, z0), P(len, zp), P(0, zp)], out, along, c.plinth, [[0, z0 - zp + 1], [len, z0 - zp + 1], [len, 1], [0, 1]].map(([s, h]) => [s!, h! - 0.0001]), false);
-  else c.B.poly([P(0, z0), P(len, z0), P(len, zp), P(0, zp)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, 0], [0, 0]], false);
-  c.B.poly([P(0, zp), P(len, zp), P(len, topB), P(0, topA)], out, along, c.wall, [[0, 0], [len, 0], [len, topB - zp], [0, topA - zp]], false);
+  // The plinth: a band PLINTH_BAND tall over the ground at each end of the wall, stepping with it (the lead on the roof
+  // fix: a plinth to the highest ground stood half a storey tall on the downhill side); the wall's own colour runs down
+  // to it there. Without the drawn ground, the band stands on the house's highest ground as before.
+  const gA = c.groundAt ? c.groundAt(a[0]!, a[1]!) : zp - PLINTH, gB = c.groundAt ? c.groundAt(b[0]!, b[1]!) : zp - PLINTH;
+  const pA = c.look.plinth ? Math.min(zp, gA + PLINTH_BAND) : gA, pB = c.look.plinth ? Math.min(zp, gB + PLINTH_BAND) : gB;
+  if (c.look.plinth) c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.plinth, [[0, z0 - pA + 1], [len, z0 - pB + 1], [len, 1], [0, 1]].map(([s, h]) => [s!, h! - 0.0001]), false);
+  else c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, pB - zp], [0, pA - zp]], false);
+  c.B.poly([P(0, pA), P(len, pB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, pA - zp], [len, pB - zp], [len, topB - zp], [0, topA - zp]], false);
   if (openings) wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door);
 }
 

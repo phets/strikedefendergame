@@ -42,9 +42,9 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 }
 
 /** The village: the houses' mesh, the chimneys and the church, and the houses' counts by look. */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
-  const s = houseShapes(footprints, trim), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const s = houseShapes(footprints, trim, 1985, groundAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
@@ -58,7 +58,7 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   houses.castShadow = houses.receiveShadow = true;
   group.add(houses);
   group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
-  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`));
+  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
   return { group, counts: s.counts, triangles: s.index.length / 3 };
 }
 
@@ -83,10 +83,17 @@ async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<T
 }
 
 /** Geisa's church, its near level, in place (built in place: +X east, +Z south, the origin on its ground). */
-async function church(url: string): Promise<THREE.Object3D> {
+/** The church's outline round its origin (assets/landmarks/geisa-church: the area package's ring). */
+const CHURCH_RING = [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]];
+
+async function church(url: string, groundAt?: (x: number, y: number) => number): Promise<THREE.Object3D> {
   const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
   for (const name of ['middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = false; }
-  gltf.scene.position.set(CHURCH.x, CHURCH.ground, -CHURCH.y);
+  // On the drawn ground as the houses are (the lead: the houses round it stood nearly as high as its nave): its base at
+  // the drawn ground's highest under its outline, which its 0.5 m skirt covers downhill; the model's own ground where the
+  // drawing has none.
+  const ground = groundAt ? Math.max(...CHURCH_RING.map(([dx, dy]) => groundAt(CHURCH.x + dx!, CHURCH.y + dy!)), groundAt(CHURCH.x, CHURCH.y)) : CHURCH.ground;
+  gltf.scene.position.set(CHURCH.x, ground, -CHURCH.y);
   gltf.scene.traverse(o => { o.castShadow = o.receiveShadow = true; });
   void near;
   return gltf.scene;
