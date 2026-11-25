@@ -95,8 +95,9 @@ ashlar = {"c": tint(Image.open(find(ph, "diff")).convert("RGB"), (146, 124, 106)
 ASH, tw = strip(ashlar, 1.5, 3.0)
 put("ashlar", ASH, tw, 3.0, 1.5, "red sandstone ashlar: buttresses, corners, dressings")
 slate = load("RoofingTiles001_1K-JPG")
-# the photos' slate: a fairly even dark grey: the source's contrast halved, then toned
-slate["c"] = tint(Image.blend(slate["c"], Image.new("RGB", slate["c"].size, tuple(int(v) for v in np.asarray(slate["c"]).reshape(-1, 3).mean(axis=0))), 0.55), (66, 69, 74))
+# the village's slate, as the house trim sheet's (assets/houses: the same source and tone), so the church sits in the
+# village's palette; its contrast a little lowered, as the photos' roof is evener than a barn's
+slate["c"] = tint(Image.blend(slate["c"], Image.new("RGB", slate["c"].size, tuple(int(v) for v in np.asarray(slate["c"]).reshape(-1, 3).mean(axis=0))), 0.35), (78, 82, 88))
 s, tw = strip(slate, 3.0, 3.0)
 put("slate", s, tw, 3.0, 3.0, "the roofs' slate, a row 19 cm")
 cap = dict(slate); cap["c"] = tint(slate["c"], (58, 62, 66))

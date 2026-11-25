@@ -4,16 +4,17 @@ headless:
 
     blender -b --factory-startup -P assets/landmarks/geisa-church/tools/build_church.py -- <geisa-church dir> <out.glb>
 
-The plan is OpenStreetMap's (way 135322425, © OpenStreetMap contributors, ODbL): 35.4 m from the tower's west face to
-the choir's east end, the nave 15.9 m wide, the tower 7.3 by 6.9 m, standing north of the axis. The heights and the
-parts are measured on photos (Wikimedia Commons; README.md names them):
-- Michael Sander's south-east view, scaled by the nave's eaves: the nave's walls 10 m, its roof's ridge 22.8 m where it
-  meets the tower; the tower's gallery at 25 m; the clock storey about 4.5 m over it, the cap and spire to about 36 m;
-- Tilman2007's north view: the choir's walls higher than the nave's (13 m), a five-sided end, the stair turret.
-The choir's width (11.6 m) and the nave's length (14 m) are read from those views, as OSM's ring is coarse there.
+The plan is the area package's ring (OpenStreetMap, way 135322425, © OpenStreetMap contributors, ODbL), given by
+Rendering relative to its origin: one hall 24 by 15.5 m with a three-sided east end, the tower's 7.5 by 7.2 m base at
+the west end, north of the axis. The heights are measured on photos (Wikimedia Commons; README.md names them), scaled
+to the map's eaves (9.3 m over the ground at the origin):
+- Michael Sander's south-east view: the ridge where it meets the tower 2.28 times the eaves (21.2 m); the tower's
+  gallery 2.5 times (23.3 m); the clock storey 4.2 m over it; the cap and cross to about 34 m;
+- Tilman2007's north view: the eaves level all round (the east end is no higher: the south-east view's perspective
+  only made it look so), five bays, the stair turret.
 
-Blender's frame: x east, y north, z up (the exporter turns it to glTF's +Y up). The origin on the ground at the
-middle of OSM's footprint, Point Alpha's frame (1,489.4 m east, -524.6 m north): extras `frameX`, `frameY`.
+Blender's frame: x east, y north, z up; the exporter turns it to glTF's +X east, +Y up, +Z south, Rendering's frame.
+The origin is Rendering's (705.0, -4459.0 in its area frame, the ground 293.8 m), the church built in place.
 """
 import bpy, bmesh, json, math, os, sys
 
@@ -24,13 +25,19 @@ S = {s["name"]: s for s in spec["strips"]}
 O = {o["name"]: o for o in spec["openings"]}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-# ---- the measures (metres; x east, y north from the footprint's middle)
-TX0, TX1, TY0, TY1 = -17.7, -10.4, -1.75, 5.15          # the tower (OSM)
-NX0, NX1, NHW = -10.4, 3.6, 7.95                         # the nave: west and east ends, half-width
-CX1, CHW = 11.9, 5.8                                     # the choir: its straight part's east end, half-width
-NAVE_EAVE, CHOIR_EAVE, RIDGE = 10.0, 13.0, 22.8
-TOWER_TOP, LANTERN_TOP = 25.0, 29.5
+# ---- the measures (metres; x east, y north from Rendering's origin; its ring from the area package)
+RING = [(13.0, -8.2), (-10.8, -7.8), (-10.8, -2.1), (-17.9, -2.1), (-17.6, 5.1), (-10.4, 4.7), (-10.4, 7.7), (13.4, 7.3),
+        (13.4, 3.5), (14.2, 3.5), (17.6, 0.1), (17.6, -5.2)]                     # (for the record and the far node)
+TX0, TX1, TY0, TY1 = -17.9, -10.4, -2.1, 5.1             # the tower's base: the ring's west block
+NX0, NX1 = -10.6, 13.2                                   # the nave's west and east ends (the ring's, averaged)
+YC, NHW = -0.25, 7.75                                    # the nave's axis and half-width (15.5 m)
+EX = 17.6                                                # the polygonal east end's face
+K = 0.93                                                 # the photos' heights scaled to the map's 9.3 m eaves
+NAVE_EAVE, RIDGE = 9.3, 22.8 * K
+TOWER_TOP, LANTERN_TOP = 25.0 * K, 29.5 * K
 TCX, TCY = (TX0 + TX1) / 2, (TY0 + TY1) / 2
+SKIRT = -0.5                                             # the walls go this far under the ground, for the slope
+END = [(NX1, YC + NHW), (EX, YC + NHW * 0.42), (EX, YC - NHW * 0.42), (NX1, YC - NHW)]   # the three-sided east end
 
 
 class Builder:
@@ -105,7 +112,7 @@ def side(b, p0, p1, z0, z1, strip, base=0.0, top=None):
 
 def banded_wall(b, p0, p1, top, detail=True):
     """A masonry wall: the plinth to 1 m, the rubble to the cornice, the cornice's 0.5 m under the eaves."""
-    side(b, p0, p1, -0.3, 1.0, "plinth", -0.3)
+    side(b, p0, p1, SKIRT, 1.0, "plinth", SKIRT)
     side(b, p0, p1, 1.0, top - 0.5 if detail else top, "rubble", 1.0)
     if detail:
         side(b, p0, p1, top - 0.5, top, "cornice", top - 0.5)
@@ -140,77 +147,81 @@ def buttress(b, foot, outward, along, width, depth, height, step=None):
         c = [(foot[0] - ax * width / 2, foot[1] - ay * width / 2), (foot[0] - ax * width / 2 + ox * d, foot[1] - ay * width / 2 + oy * d),
              (foot[0] + ax * width / 2 + ox * d, foot[1] + ay * width / 2 + oy * d), (foot[0] + ax * width / 2, foot[1] + ay * width / 2)]
         for p0, p1 in ((c[0], c[1]), (c[1], c[2]), (c[2], c[3])):
-            side(b, p0, p1, z0 - (0.3 if z0 == 0 else 0), z1, "ashlar", 0.0)
+            side(b, p0, p1, z0 + (SKIRT if z0 == 0 else 0), z1, "ashlar", 0.0)
         # its top, sloping from the wall (z1 + d) down to its face (z1)
         roof_plane(b, (c[1][0], c[1][1], z1), (c[2][0], c[2][1], z1), (c[0][0], c[0][1], z1 + d * 0.8), (c[3][0], c[3][1], z1 + d * 0.8), "ashlar")
 
 
 def church(detail):
+    """The church at the `near` level (detail) or the `middle` (its masses and openings)."""
     b = Builder()
-    # -- the nave: south, east (outside the choir), north and west (outside the tower) walls; gables
-    sw, se, ne, nw = (NX0, -NHW), (NX1, -NHW), (NX1, NHW), (NX0, NHW)
-    banded_wall(b, sw, se, NAVE_EAVE, detail); banded_wall(b, ne, nw, NAVE_EAVE, detail)
-    banded_wall(b, se, (NX1, -CHW), NAVE_EAVE, detail); banded_wall(b, (NX1, CHW), ne, NAVE_EAVE, detail)
+    sw, se, ne, nw = (NX0, YC - NHW), (NX1, YC - NHW), (NX1, YC + NHW), (NX0, YC + NHW)
+    # -- the hall: the south wall, the east end's three faces, the north wall; the west wall either side of the tower
+    loop = [sw, se, END[3], END[2], END[1], END[0], ne, nw]
+    for i in range(len(loop) - 1):
+        if math.dist(loop[i], loop[i + 1]) > 1e-6:
+            banded_wall(b, loop[i], loop[i + 1], NAVE_EAVE, detail)
     banded_wall(b, nw, (NX0, TY1), NAVE_EAVE, detail); banded_wall(b, (NX0, TY0), sw, NAVE_EAVE, detail)
-    side(b, se, ne, NAVE_EAVE, NAVE_EAVE, "rubble", NAVE_EAVE, top=RIDGE)            # the east gable
-    side(b, nw, sw, NAVE_EAVE, NAVE_EAVE, "rubble", NAVE_EAVE, top=RIDGE)            # the west gable (behind the tower)
-    for s_ in (-1, 1):                                                                 # the nave's roof
-        e0, e1 = (NX0 - 0.1, s_ * (NHW + 0.3), NAVE_EAVE - 0.2), (NX1, s_ * (NHW + 0.3), NAVE_EAVE - 0.2)
-        r0, r1 = (NX0 - 0.1, 0, RIDGE), (NX1, 0, RIDGE)
+    side(b, nw, sw, NAVE_EAVE, NAVE_EAVE, "rubble", NAVE_EAVE, top=RIDGE)
+    # -- the roof: two long planes to the ridge, hipped over the east end to the ridge's end at NX1
+    o = 0.3                                                                            # the eaves' overhang
+    for s_ in (-1, 1):
+        e0, e1 = (NX0 - 0.1, YC + s_ * (NHW + o), NAVE_EAVE - 0.2), (NX1, YC + s_ * (NHW + o), NAVE_EAVE - 0.2)
+        r0, r1 = (NX0 - 0.1, YC, RIDGE), (NX1, YC, RIDGE)
         if s_ < 0:
             roof_plane(b, e0, e1, r0, r1)
         else:
             roof_plane(b, e1, e0, r1, r0)
-    # -- the choir: its straight sides, then a five-sided end round (CX1, 0)
-    ring = [(NX1, -CHW), (CX1, -CHW)] + [(CX1 + CHW * math.cos(math.radians(a)), CHW * math.sin(math.radians(a))) for a in (-45, 0, 45)] + [(CX1, CHW), (NX1, CHW)]
-    for i in range(len(ring) - 1):
-        banded_wall(b, ring[i], ring[i + 1], CHOIR_EAVE, detail)
-    apex = (CX1, 0, RIDGE)
-    for s_ in (-1, 1):                                                                 # the choir's straight roof
-        e0, e1 = (NX1, s_ * (CHW + 0.3), CHOIR_EAVE - 0.2), (CX1, s_ * (CHW + 0.3), CHOIR_EAVE - 0.2)
-        if s_ < 0:
-            roof_plane(b, e0, e1, (NX1, 0, RIDGE), apex)
-        else:
-            roof_plane(b, e1, e0, apex, (NX1, 0, RIDGE))
-    for i in range(1, len(ring) - 2):                                                  # the end's hipped facets
-        p0, p1 = ring[i], ring[i + 1]
-        g = lambda p: (CX1 + (p[0] - CX1) * (CHW + 0.3) / CHW, p[1] * (CHW + 0.3) / CHW, CHOIR_EAVE - 0.2)
-        roof_plane(b, g(p0), g(p1), apex, apex)
-    # -- the tower: four walls of rubble to its gallery, red corner quoins, the gallery's floor and balustrade
+    apex = (NX1, YC, RIDGE)
+    grow = lambda p: (NX1 + (p[0] - NX1) * (1 + o / NHW), YC + (p[1] - YC) * (1 + o / NHW), NAVE_EAVE - 0.2)
+    for i in range(3):                                                                 # the end's hipped facets
+        roof_plane(b, grow(END[3 - i]), grow(END[2 - i]), apex, apex)
+    if detail:                                                                         # small dormers on both slopes
+        pitch = math.atan2(RIDGE - NAVE_EAVE, NHW)
+        for s_ in (-1, 1):
+            for k in range(5):
+                x = NX0 + 3.0 + 4.6 * k
+                for frac in ((0.3, 0.62) if k % 2 == 0 else (0.45,)):
+                    d = NHW * (1 - frac)
+                    zr = NAVE_EAVE + (NHW - d) * math.tan(pitch) + 0.05
+                    y = YC + s_ * (d + 0.06)
+                    p0, p1 = (x - 0.35, y), (x + 0.35, y)
+                    if s_ > 0:
+                        p0, p1 = p1, p0
+                    side(b, p0, p1, zr, zr + 0.35, "slate_fine", zr)                # its little upright face
+    # -- the tower: rubble to its gallery, red quoins, the gallery's floor and balustrade
     tw = [(TX0, TY0), (TX1, TY0), (TX1, TY1), (TX0, TY1)]
     for i in range(4):
         p0, p1 = tw[i], tw[(i + 1) % 4]
-        side(b, p0, p1, -0.3, 1.0, "plinth", -0.3); side(b, p0, p1, 1.0, TOWER_TOP, "rubble", 1.0)
-        if detail:                                                                       # quoins: an ashlar band at each end
-            L = math.dist(p0, p1); along = unit((p1[0] - p0[0], p1[1] - p0[1], 0)); n = cross(along, UP)
-            for s0 in (0.0, L - 0.6):
-                o = (p0[0] + n[0] * 0.02, p0[1] + n[1] * 0.02, 0)
-                b.wall(o, along, UP, [(s0, 1.0), (s0 + 0.6, 1.0), (s0 + 0.6, TOWER_TOP), (s0, TOWER_TOP)], "ashlar", 1.0)
+        side(b, p0, p1, SKIRT, 1.0, "plinth", SKIRT); side(b, p0, p1, 1.0, TOWER_TOP, "rubble", 1.0)
+        if detail:
+            Lq = math.dist(p0, p1); along = unit((p1[0] - p0[0], p1[1] - p0[1], 0)); n = cross(along, UP)
+            for s0 in (0.0, Lq - 0.6):
+                o2 = (p0[0] + n[0] * 0.02, p0[1] + n[1] * 0.02, 0)
+                b.wall(o2, along, UP, [(s0, 1.0), (s0 + 0.6, 1.0), (s0 + 0.6, TOWER_TOP), (s0, TOWER_TOP)], "ashlar", 1.0)
     b.wall((TX0, TY0, TOWER_TOP), (1, 0, 0), (0, 1, 0), [(0, 0), (TX1 - TX0, 0), (TX1 - TX0, TY1 - TY0), (0, TY1 - TY0)], "plinth")
-    for i in range(4):                                                                   # the balustrade: out, in, top
+    for i in range(4):
         p0, p1 = tw[i], tw[(i + 1) % 4]
-        side(b, p0, p1, TOWER_TOP, TOWER_TOP + 1.0, "balustrade", TOWER_TOP)
+        side(b, p0, p1, TOWER_TOP, TOWER_TOP + 0.95, "balustrade", TOWER_TOP)
         if detail:
             side(b, (p1[0] + (TCX - p1[0]) * 0.06, p1[1] + (TCY - p1[1]) * 0.06), (p0[0] + (TCX - p0[0]) * 0.06, p0[1] + (TCY - p0[1]) * 0.06),
-                 TOWER_TOP, TOWER_TOP + 1.0, "balustrade", TOWER_TOP)
-    # the tower's openings: twin louvres high on each face, a small window lower on the south and west
+                 TOWER_TOP, TOWER_TOP + 0.95, "balustrade", TOWER_TOP)
     for i in range(4):
-        p0, p1 = tw[i], tw[(i + 1) % 4]; L = math.dist(p0, p1)
-        opening_on(b, "louvres", p0, p1, L / 2, 20.0)
+        p0, p1 = tw[i], tw[(i + 1) % 4]; Lt = math.dist(p0, p1)
+        opening_on(b, "louvres", p0, p1, Lt / 2, TOWER_TOP - 5.0)
         if i in (0, 3):
-            opening_on(b, "window_small", p0, p1, L / 2, 13.0)
-    # -- the clock storey: an octagon on the gallery, a clock on its four main faces; its cornice
-    rf = 2.6; R = rf / math.cos(math.pi / 8)
+            opening_on(b, "window_small", p0, p1, Lt / 2, TOWER_TOP * 0.52)
+    # -- the clock storey and its cornice; the cap, the small lantern, the ball and the cross
+    R = 2.6 / math.cos(math.pi / 8)
     octo = [(TCX + R * math.cos(math.pi / 8 + k * math.pi / 4), TCY + R * math.sin(math.pi / 8 + k * math.pi / 4)) for k in range(8)]
     for k in range(8):
-        p0, p1 = octo[k], octo[(k + 1) % 8]; L = math.dist(p0, p1)
+        p0, p1 = octo[k], octo[(k + 1) % 8]; Lo = math.dist(p0, p1)
         along = unit((p1[0] - p0[0], p1[1] - p0[1], 0))
-        b.opening("lantern_clock" if k % 2 == 0 else "lantern_plain", (p0[0], p0[1], 0), along, UP, 0, TOWER_TOP, L, LANTERN_TOP - TOWER_TOP, out=0.0)
+        b.opening("lantern_clock" if k % 2 == 0 else "lantern_plain", (p0[0], p0[1], 0), along, UP, 0, TOWER_TOP, Lo, LANTERN_TOP - TOWER_TOP, out=0.0)
         side(b, p0, p1, LANTERN_TOP, LANTERN_TOP + 0.4, "cornice", LANTERN_TOP)
-    # -- the cap: a bell of slate on eight (detail) or six sides, a small lantern, a ball and a cross
-    sides = 8 if detail else 6
-    prof = [(R + 0.15, LANTERN_TOP + 0.4), (R + 0.45, LANTERN_TOP + 1.0), (R + 0.3, LANTERN_TOP + 1.8), (R - 0.4, LANTERN_TOP + 2.6),
-            (1.2, LANTERN_TOP + 3.3), (0.6, LANTERN_TOP + 3.7)]
+    sides = 12 if detail else 6
+    prof = [(R + 0.15, LANTERN_TOP + 0.4), (R + 0.45, LANTERN_TOP + 0.95), (R + 0.3, LANTERN_TOP + 1.7), (R - 0.4, LANTERN_TOP + 2.4),
+            (1.2, LANTERN_TOP + 3.05), (0.6, LANTERN_TOP + 3.45)]
     if not detail:
         prof = [prof[0], prof[2], prof[4], prof[5]]
     ang = [math.pi / sides + k * 2 * math.pi / sides for k in range(sides)]
@@ -218,53 +229,76 @@ def church(detail):
         (ra, za), (rb, zb) = prof[j], prof[j + 1]
         for k in range(sides):
             a0, a1 = ang[k], ang[(k + 1) % sides]
-            e0 = (TCX + ra * math.cos(a0), TCY + ra * math.sin(a0), za); e1 = (TCX + ra * math.cos(a1), TCY + ra * math.sin(a1), za)
-            r0 = (TCX + rb * math.cos(a0), TCY + rb * math.sin(a0), zb); r1 = (TCX + rb * math.cos(a1), TCY + rb * math.sin(a1), zb)
-            roof_plane(b, e0, e1, r0, r1, "slate_fine")
-    z = LANTERN_TOP + 3.7
-    small = [(TCX + 0.6 * math.cos(a), TCY + 0.6 * math.sin(a)) for a in ang]
-    for k in range(sides):                                                               # the small lantern, then its cap
+            roof_plane(b, (TCX + ra * math.cos(a0), TCY + ra * math.sin(a0), za), (TCX + ra * math.cos(a1), TCY + ra * math.sin(a1), za),
+                       (TCX + rb * math.cos(a0), TCY + rb * math.sin(a0), zb), (TCX + rb * math.cos(a1), TCY + rb * math.sin(a1), zb), "slate_fine")
+    z = LANTERN_TOP + 3.45
+    small = [(TCX + 0.55 * math.cos(a), TCY + 0.55 * math.sin(a)) for a in ang]
+    for k in range(sides):
         p0, p1 = small[k], small[(k + 1) % sides]
-        side(b, p0, p1, z, z + 0.9, "ashlar" if not detail else "balustrade", z)
-        e0, e1 = (p0[0], p0[1], z + 0.9), (p1[0], p1[1], z + 0.9)
-        roof_plane(b, e0, e1, (TCX, TCY, z + 1.7), (TCX, TCY, z + 1.7), "slate_fine")
-    if detail:                                                                           # the spire's rod and its cross
-        for p0, p1, z0, z1 in (((TCX - 0.05, TCY), (TCX + 0.05, TCY), z + 1.7, z + 3.4), ((TCX - 0.35, TCY), (TCX + 0.35, TCY), z + 2.7, z + 2.85)):
-            side(b, p0, p1, z0, z1, "slate_fine", z0); side(b, p1, p0, z0, z1, "slate_fine", z0)
-    # -- the nave's windows and the south portal; the choir's windows
-    bays = [NX0 + (NX1 - NX0) * (k + 0.5) / 3 for k in range(3)]
-    for k, x in enumerate(bays):
-        s_mid = x - NX0
-        if k == 0:
-            opening_on(b, "portal", sw, se, s_mid, 0.0)
-        else:
-            opening_on(b, "window_nave", sw, se, s_mid, 2.5)
-        opening_on(b, "window_nave", ne, nw, (NX1 - NX0) - s_mid, 2.5)
-    for i in range(1, len(ring) - 1):
-        p0, p1 = ring[i], ring[i + 1]; L = math.dist(p0, p1)
-        opening_on(b, "window_choir", p0, p1, L / 2, 3.0, w=min(2.0, L - 1.2))
-    opening_on(b, "window_choir", ring[0], ring[1], (CX1 - NX1) / 2, 3.0)
-    # -- the buttresses (near only): the nave's between its bays, the choir's at its corners
+        side(b, p0, p1, z, z + 0.85, "balustrade" if detail else "ashlar", z)
+        roof_plane(b, (p0[0], p0[1], z + 0.85), (p1[0], p1[1], z + 0.85), (TCX, TCY, z + 1.6), (TCX, TCY, z + 1.6), "slate_fine")
     if detail:
-        for x in (NX0 + (NX1 - NX0) / 3, NX0 + 2 * (NX1 - NX0) / 3):
-            buttress(b, (x, -NHW), (0, -1, 0), (1, 0, 0), 1.0, 1.4, 8.0, 4.0)
-            buttress(b, (x, NHW), (0, 1, 0), (-1, 0, 0), 1.0, 1.4, 8.0, 4.0)
-        for i in range(1, len(ring) - 1):
-            p = ring[i]
-            out = unit((p[0] - CX1, p[1], 0)) if p[0] >= CX1 - 1e-6 else (0, -1 if p[1] < 0 else 1, 0)
-            along = (-out[1], out[0], 0)
-            buttress(b, p, out, along, 1.0, 1.4, 11.0, 5.5)
-        # the stair turret on the north side: eight sides, a cone of slate
-        tc, tr = (NX0 + 2.6, NHW + 0.6), 1.3
+        for p0, p1, z0, z1 in (((TCX - 0.05, TCY), (TCX + 0.05, TCY), z + 1.6, z + 3.2), ((TCX - 0.33, TCY), (TCX + 0.33, TCY), z + 2.55, z + 2.7)):
+            side(b, p0, p1, z0, z1, "slate_fine", z0); side(b, p1, p0, z0, z1, "slate_fine", z0)
+    # -- five bays: the south portal in the westmost, windows in the rest and along the north; the east end's three
+    L = NX1 - NX0
+    for k in range(5):
+        s_mid = L * (k + 0.5) / 5
+        opening_on(b, "portal" if k == 0 else "window_nave", sw, se, s_mid, 0.0 if k == 0 else 2.4)
+        if k != 0:                                                                     # the turret stands in the north's westmost bay
+            opening_on(b, "window_nave", ne, nw, L - s_mid, 2.4)
+    for i in range(3):
+        p0, p1 = END[3 - i], END[2 - i]; Lf = math.dist(p0, p1)
+        opening_on(b, "window_choir", p0, p1, Lf / 2, 2.4, w=1.9, h=6.6)
+    # -- the buttresses (near only): at the bays' divisions and the east end's corners; the stair turret
+    if detail:
+        for k in range(1, 5):
+            x = NX0 + L * k / 5
+            buttress(b, (x, YC - NHW), (0, -1, 0), (1, 0, 0), 1.0, 1.3, 7.4, 3.7)
+            buttress(b, (x, YC + NHW), (0, 1, 0), (-1, 0, 0), 1.0, 1.3, 7.4, 3.7)
+        for p in END:
+            out = unit((p[0] - NX1 + 0.01, p[1] - YC, 0))
+            buttress(b, p, out, (-out[1], out[0], 0), 1.0, 1.3, 7.4, 3.7)
+        tc, tr = (NX0 + 2.4, YC + NHW + 0.6), 1.3
         tp = [(tc[0] + tr * math.cos(k * math.pi / 4), tc[1] + tr * math.sin(k * math.pi / 4)) for k in range(8)]
         for k in range(8):
             p0, p1 = tp[k], tp[(k + 1) % 8]
-            side(b, p0, p1, -0.3, 7.0, "rubble", 1.0)
-            roof_plane(b, (p0[0], p0[1], 7.0), (p1[0], p1[1], 7.0), (tc[0], tc[1], 10.0), (tc[0], tc[1], 10.0))
+            side(b, p0, p1, SKIRT, 6.5, "rubble", 1.0)
+            roof_plane(b, (p0[0], p0[1], 6.5), (p1[0], p1[1], 6.5), (tc[0], tc[1], 9.3), (tc[0], tc[1], 9.3))
     return b
 
 
-near = church(True).done("near"); middle = church(False).done("middle")
+def far():
+    """The church seen from kilometres off: the hall's walls and roof, the tower, the clock storey and its cap."""
+    b = Builder()
+    sw, se, ne, nw = (NX0, YC - NHW), (NX1, YC - NHW), (NX1, YC + NHW), (NX0, YC + NHW)
+    loop = [sw, se, END[3], END[2], END[1], END[0], ne, nw, sw]
+    for i in range(len(loop) - 1):
+        if math.dist(loop[i], loop[i + 1]) > 1e-6:
+            side(b, loop[i], loop[i + 1], SKIRT, NAVE_EAVE, "rubble", 1.0)
+    for s_ in (-1, 1):
+        e0, e1 = (NX0, YC + s_ * NHW, NAVE_EAVE), (NX1, YC + s_ * NHW, NAVE_EAVE)
+        if s_ < 0:
+            roof_plane(b, e0, e1, (NX0, YC, RIDGE), (NX1, YC, RIDGE))
+        else:
+            roof_plane(b, e1, e0, (NX1, YC, RIDGE), (NX0, YC, RIDGE))
+    for i in range(3):
+        p0, p1 = END[3 - i], END[2 - i]
+        roof_plane(b, (p0[0], p0[1], NAVE_EAVE), (p1[0], p1[1], NAVE_EAVE), (NX1, YC, RIDGE), (NX1, YC, RIDGE))
+    tw = [(TX0, TY0), (TX1, TY0), (TX1, TY1), (TX0, TY1)]
+    for i in range(4):
+        side(b, tw[i], tw[(i + 1) % 4], SKIRT, TOWER_TOP + 0.95, "rubble", 1.0)
+    R = 2.6 / math.cos(math.pi / 8)
+    octo = [(TCX + R * math.cos(math.pi / 8 + k * math.pi / 4), TCY + R * math.sin(math.pi / 8 + k * math.pi / 4)) for k in range(8)]
+    for k in range(8):
+        p0, p1 = octo[k], octo[(k + 1) % 8]
+        b.opening("lantern_plain", (p0[0], p0[1], 0), unit((p1[0] - p0[0], p1[1] - p0[1], 0)), UP, 0, TOWER_TOP + 0.95, math.dist(p0, p1),
+                  LANTERN_TOP - TOWER_TOP - 0.95, out=0.0)
+        roof_plane(b, (p0[0], p0[1], LANTERN_TOP), (p1[0], p1[1], LANTERN_TOP), (TCX, TCY, LANTERN_TOP + 5.0), (TCX, TCY, LANTERN_TOP + 5.0), "slate_fine")
+    return b
+
+
+near = church(True).done("near"); middle = church(False).done("middle"); farm = far().done("far")
 mat = bpy.data.materials.new("church"); mat.use_nodes = True
 nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
 
@@ -279,8 +313,8 @@ ta = img("church_albedo.png", True); nt.links.new(ta.outputs["Color"], bsdf.inpu
 to = img("church_orm.png", False); sep = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(to.outputs["Color"], sep.inputs["Color"])
 nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"]); nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
 tn = img("church_normal.png", False); nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
-info = {"length": 35.4, "depth": 15.9, "height": round(LANTERN_TOP + 3.7 + 3.4, 2), "osm": 135322425, "frameX": 1489.4, "frameY": -524.6}
-for me in (near, middle):
+info = {"length": round(EX - TX0, 2), "depth": 15.9, "height": round(LANTERN_TOP + 3.45 + 3.2, 2), "osm": 135322425, "areaX": 705.0, "areaY": -4459.0, "ground": 293.8}
+for me in (near, middle, farm):
     me.materials.append(mat)
     ob = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(ob)
     for k, v in info.items():
@@ -318,4 +352,4 @@ def externalise(path):
 
 
 externalise(OUT)
-print("near", sum(len(p.vertices) - 2 for p in near.polygons), "middle", sum(len(p.vertices) - 2 for p in middle.polygons))
+print("near", sum(len(p.vertices) - 2 for p in near.polygons), "middle", sum(len(p.vertices) - 2 for p in middle.polygons), "far", sum(len(p.vertices) - 2 for p in farm.polygons))
