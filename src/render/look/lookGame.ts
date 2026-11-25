@@ -105,6 +105,9 @@ async function start(): Promise<void> {
     // The lead's two edge views: the 1,500 m one over a column, and one looking straight out from 300 m over the south entry.
     south300: () => Object.assign(camera, { at: { x: 603, y: -5200 }, az: Math.PI, el: 0.35, dist: 424 }),
     column: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (10 * Math.PI) / 180, el: 0.6, dist: 300 }); },
+    // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
+    lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
+    verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
     // The tank levels: low along the southern column at the battle's 230 s (the near, middle and far levels down it).
     levels: () => { while (battle.time < 230) tick(0.25);
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: Math.PI, el: 0.22, dist: 120 }); },
