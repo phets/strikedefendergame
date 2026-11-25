@@ -71,8 +71,17 @@ const LOW_WALLS = { shed: 2.6, garage: 2.8 } as const;
 const STOREY_EAVES = 2.9, ROOF_OVER_WALL = 1.5;
 /** The widest a house's pitch may be on a wide outline: 35° from 14 m across, 28° from 20 m. */
 const WIDE = [{ from: 20, pitch: 28 }, { from: 14, pitch: 35 }] as const;
-/** The plinth's band over the ground beside the wall, m (stepping with it). */
-const PLINTH_BAND = 0.5;
+/** The plinth's band over the ground beside the wall, m (stepping with it): the trim sheet's plinths are 0.8 m, damp and
+ * splash at their foot. */
+const PLINTH_BAND = 0.8;
+/** The plinths (trim sheet v3) by quarter: dressed stone in the old town, render or a tar band in the newer streets,
+ * stone or render under barns; the seed between them. */
+const PLINTHS = { old: ['plinth_stone', 'plinth_stone', 'plinth_render'], new: ['plinth_render', 'plinth_render', 'plinth_tar', 'plinth_stone'], barn: ['plinth_stone', 'plinth_render'] } as const;
+
+/** A building's plinth strip. */
+function plinthOf(look: string, oldTown: boolean, rnd: () => number): string {
+  return pick(look === 'barn' ? PLINTHS.barn : oldTown ? PLINTHS.old : PLINTHS.new, rnd);
+}
 /** How far an opening stands off its wall, m. */
 const OFF_WALL = 0.03;
 
@@ -191,7 +200,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
     const parts = rect ? [box] : wings(f.ring, box);
     ctx.parts = parts?.length ?? 0;
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
@@ -233,8 +242,12 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
   // to it there. Without the drawn ground, the band stands on the house's highest ground as before.
   const gA = c.groundAt ? c.groundAt(a[0]!, a[1]!) : zp - PLINTH, gB = c.groundAt ? c.groundAt(b[0]!, b[1]!) : zp - PLINTH;
   const pA = c.look.plinth ? Math.min(zp, gA + PLINTH_BAND) : gA, pB = c.look.plinth ? Math.min(zp, gB + PLINTH_BAND) : gB;
-  if (c.look.plinth) c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.plinth, [[0, z0 - pA + 1], [len, z0 - pB + 1], [len, 1], [0, 1]].map(([s, h]) => [s!, h! - 0.0001]), false);
-  else c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, pB - zp], [0, pA - zp]], false);
+  if (c.look.plinth) {
+    // The strip's bottom row at the ground (its damp and splash there), repeated below it down the skirt.
+    const top = (v: number) => Math.min(v, c.plinth.heightMetres - 0.001);
+    c.B.poly([P(0, z0), P(len, z0), P(len, gB), P(0, gA)], out, along, c.plinth, [[0, 0.0005], [len, 0.0005], [len, 0.001], [0, 0.001]], false);
+    c.B.poly([P(0, gA), P(len, gB), P(len, pB), P(0, pA)], out, along, c.plinth, [[0, 0.001], [len, 0.001], [len, top(pB - gB)], [0, top(pA - gA)]], false);
+  } else c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, pB - zp], [0, pA - zp]], false);
   c.B.poly([P(0, pA), P(len, pB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, pA - zp], [len, pB - zp], [len, topB - zp], [0, topA - zp]], false);
   if (openings) wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door);
 }
@@ -510,6 +523,16 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
       if (from < s1) piece(from, s1, tE, tAt(uMax));
     }
     void len;
+    // The verges: the sheet's verge strip along each gable end, 0.31 m wide on the slope, its top edge outward, 2 cm
+    // over the tiles.
+    if (c.look.form === 'gable') {
+      const verge = c.strip('roof_verge'), vw = Math.min(0.31, verge.heightMetres - 0.002), nn = n.map(v => v / nl), lift = (q: number[]) => q.map((v, k) => v + nn[k]! * 0.02);
+      const up = upS.map(v => v / len);
+      for (const [edge, inward] of [[s0, 1], [s1, -1]] as const) {
+        const q = [G(edge, tE, zE), G(edge + inward * vw, tE, zE), G(edge + inward * vw, tB!, at(tB!)), G(edge, tB!, at(tB!))].map(lift);
+        c.B.poly(q, nn, up, verge, [[0, vw], [0, 0.001], [len, 0.001], [len, vw]], true);
+      }
+    }
     // The fascia under the eave: a vertical band 0.25 m.
     if (c.look.form !== 'flat') {
       const outv = [-(p[3]![0]! - p[0]![0]!), -(p[3]![1]! - p[0]![1]!), 0], ol = Math.hypot(outv[0]!, outv[1]!) || 1, o = outv.map(v => v / ol);
@@ -532,7 +555,8 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
 
 /** The ridge cap: two narrow strips leaning off the ridge, 0.13 m each side, 0.08 m proud. */
 function ridgeCap(c: Ctx, G: (s: number, t: number, z?: number) => number[], s0: number, s1: number, z: number): void {
-  const ridge = c.strip('roof_ridge');
+  // Clay ridge tiles on clay and corrugated roofs; a slate roof's ridge in its own slates.
+  const ridge = c.roof.name === 'roof_slate' ? c.roof : c.strip('roof_ridge');
   for (const side of [-1, 1]) {
     const a = G(s0, 0, z + 0.08), b = G(s1, 0, z + 0.08), a2 = G(s0, side * 0.13, z), b2 = G(s1, side * 0.13, z);
     const u = [b[0]! - a[0]!, b[1]! - a[1]!, 0].map(v => v / (s1 - s0)), d = [a2[0]! - a[0]!, a2[1]! - a[1]!, a2[2]! - a[2]!];

@@ -43,7 +43,7 @@ const lin = (c: readonly number[]) => { const k = new THREE.Color().setRGB(c[0]!
 /** The weathering's numbers (trim.json `weathering`). */
 const W = {
   grime: { colour: [58, 52, 44], strength: 0.55, underEaves: 1.2, atFoot: 0.8, gradient: 0.6 },
-  patches: { lighter: [214, 208, 194], darker: [150, 146, 138], strength: 0.6 },
+  patches: { lighter: [214, 208, 194], darker: [150, 146, 138], strength: 0.3 },
   moss: { colour: [70, 82, 46], strength: 0.7 },
   toneStrength: 0.12,
 } as const;
@@ -68,8 +68,9 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   color = mix(color, side.select(lin(W.patches.lighter), lin(W.patches.darker)), wear.mul(W.patches.strength).mul(weather.g).mul(px.a).mul(wallOnly));
   // Moss: on roofs, and the walls' feet.
   color = mix(color, lin(W.moss.colour), wear.mul(W.moss.strength).mul(weather.b).mul(mix(foot, float(1), isRoof)));
-  // Each tile's, brick's or board's tone; and the large, slow fades in the world (sun-bleach, replaced tiles).
-  color = color.mul(weather.a.sub(0.5).mul(2 * W.toneStrength).add(1));
+  // Each brick's or board's tone (the walls only: trim sheet v3 lays the roofs tile by tile, each its own); and the large,
+  // slow fades in the world (sun-bleach, replaced tiles).
+  color = color.mul(weather.a.sub(0.5).mul(2 * W.toneStrength).mul(wallOnly).add(1));
   color = color.mul(mx_noise_float(vec3(positionWorld.x.div(14), positionWorld.y.div(14), positionWorld.z.div(14))).mul(0.1).add(1));
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
   mat.colorNode = color;
