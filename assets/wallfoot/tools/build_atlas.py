@@ -133,37 +133,50 @@ def put_cluster(name, x, y, layer, nl, metres):
 
 
 # shrubs' leaf clusters, 512 each: box (small dark leaves), lilac (heart leaves with panicles), privet (small, loose)
-l, n = cluster(512, BEECH, 260, 34, (40, 62, 28), (70, 96, 40), 11)
+l, n = cluster(512, BEECH, 460, 25, (40, 62, 28), (70, 96, 40), 11)
 put_cluster("leaves_box", 0, 0, l, n, [0.6, 0.6])
-l, n = cluster(512, BEECH, 120, 64, (52, 80, 34), (92, 120, 50), 12, flowers((150, 118, 170), 4, 60))
+l, n = cluster(512, BEECH, 230, 46, (52, 80, 34), (92, 120, 50), 12, flowers((150, 118, 170), 4, 50))
 put_cluster("leaves_lilac", 512, 0, l, n, [0.9, 0.9])
-l, n = cluster(512, OAK, 160, 40, (48, 72, 30), (88, 112, 46), 13)
+l, n = cluster(512, OAK, 330, 29, (48, 72, 30), (88, 112, 46), 13)
 put_cluster("leaves_privet", 1024, 0, l, n, [0.7, 0.7])
 
 
 # ---- the climbers: ivy over a wall (2.0 x 3.0 m) and a vine on a wooden trellis (1.6 x 2.4 m)
-def ivy(w, h, m_w, m_h, seed):
+def mat_mask(w, h, seed, fill_low=0.85, fill_top=0.35):
+    """A climber's outline: a lobed mat, fuller toward its foot, ragged at its top and sides."""
+    r = np.random.default_rng(seed)
+    g = r.random((10, 7)).astype(np.float32)
+    n = np.asarray(Image.fromarray(np.uint8(g * 255)).resize((w, h), Image.BICUBIC)).astype(np.float32) / 255
+    yy = np.linspace(0, 1, h)[:, None]; xx = np.abs(np.linspace(-1, 1, w))[None, :]
+    want = fill_top + (fill_low - fill_top) * yy                       # how full, by height
+    m = (n * 0.5 + (1 - xx ** 1.5) * 0.5) > (1 - want)
+    m &= (xx < 0.93) & (yy > 0.03)                                     # never to the card's edge: no straight sides
+    return m
+
+
+def ivy(w, h, m_w, m_h, seed, leaf_m=0.07, colour=(34, 58, 26), density=1.0, underfill=True):
+    """A climber as a mat: leaves laid densely inside a lobed outline, the darker ones first and the lighter, outer ones
+    over them, its stems showing only at the ragged edge."""
     r = np.random.default_rng(seed)
     layer = Image.new("RGBA", (w, h), (0, 0, 0, 0)); nl = Image.new("RGB", (w, h), (128, 128, 255)); d = ImageDraw.Draw(layer)
-    px = w / m_w
-    # its stems, climbing from the foot and branching
-    tips = [(w * r.uniform(0.3, 0.7), h - 2)]
-    for _ in range(140):
-        x, y = tips[r.integers(len(tips))]
-        a = math.radians(-90 + r.uniform(-50, 50)); L = px * r.uniform(0.2, 0.5)
-        x2, y2 = x + math.cos(a) * L, y + math.sin(a) * L
-        d.line((x, y, x2, y2), fill=(70, 58, 44, 255), width=2); tips.append((x2, y2))
-    # an outline that thins upward and outward: denser low on the wall
-    for i in range(2200):
-        x, y = tips[r.integers(len(tips))]
-        x += r.normal(0, px * 0.12); y += r.normal(0, px * 0.12)
-        if not (0 < x < w and 0 < y < h):
-            continue
+    px = w / m_w; mask = mat_mask(w, h, seed)
+    ys, xs = np.nonzero(mask)
+    if underfill:                                                       # the mat's shade: dark leaves under the lit ones
+        inner = Image.fromarray(np.uint8(mask * 255)).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(3))
+        under = Image.new("RGBA", (w, h), tuple(int(v * 0.42) for v in colour) + (255,)); under.putalpha(inner.point(lambda v: 255 if v > 140 else 0))
+        layer.alpha_composite(under)
+    for _ in range(int(24 * density)):                                 # a few stems at the edge
+        k = r.integers(len(xs)); x, y = xs[k], ys[k]
+        d.line((x, y, x + r.normal(0, 20), y + r.uniform(10, 50)), fill=(70, 58, 44, 255), width=2)
+    count = int(len(xs) / (leaf_m * px) ** 2 * 5.0 * density)
+    for i in range(count):
+        k = r.integers(len(xs)); x, y = xs[k] + r.normal(0, 2), ys[k] + r.normal(0, 2)
         cimg, o, nn = OAK[r.integers(len(OAK))] if r.random() < 0.3 else BEECH[r.integers(len(BEECH))]
-        s = px * 0.09 * r.uniform(0.7, 1.2) / max(cimg.size)
+        s = px * leaf_m * r.uniform(0.7, 1.25) / max(cimg.size)
         cimg, o, nn = (im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS) for im in (cimg, o, nn))
         a_ = np.asarray(cimg).astype(np.float32); lum = a_ @ np.array([0.3, 0.59, 0.11], np.float32)
-        cc = Image.fromarray(np.uint8(np.clip((lum / max(lum.mean(), 1))[..., None] * np.array([34, 58, 26], np.float32) * r.uniform(0.8, 1.25), 0, 255)))
+        light = 0.75 + 0.5 * i / count                                  # the later, outer leaves lighter
+        cc = Image.fromarray(np.uint8(np.clip((lum / max(lum.mean(), 1))[..., None] * np.array(colour, np.float32) * light * r.uniform(0.85, 1.15), 0, 255)))
         rot = r.uniform(0, 360); cc, o2, n2 = (im.rotate(rot, expand=True) for im in (cc, o, nn))
         p_ = (int(x - cc.width / 2), int(y - cc.height / 2))
         if p_[0] < 0 or p_[1] < 0 or p_[0] + cc.width > w or p_[1] + cc.height > h:
@@ -177,21 +190,18 @@ put("ivy", 1536, 0, l.convert("RGB"), n, 220, l.getchannel("A"), [2.0, 3.0], "le
 
 
 def vine(w, h, m_w, m_h, seed):
-    r = np.random.default_rng(seed)
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0)); nl = Image.new("RGB", (w, h), (128, 128, 255)); d = ImageDraw.Draw(layer)
+    """A vine on a wooden trellis (laths every 30 cm both ways): its leaves larger and lighter than the ivy's, a mat
+    that lets the trellis show in its gaps."""
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
     hh = Image.new("L", (w, h), 0); dh = ImageDraw.Draw(hh)
     px = w / m_w; step = int(0.3 * px)
-    for x in range(step // 2, w, step):                                # the trellis: laths every 30 cm both ways
+    for x in range(step // 2, w, step):
         d.rectangle((x - 3, 0, x + 3, h), fill=(150, 140, 120, 255)); dh.rectangle((x - 3, 0, x + 3, h), fill=200)
     for y in range(step // 2, h, step):
         d.rectangle((0, y - 3, w, y + 3), fill=(140, 130, 112, 255)); dh.rectangle((0, y - 3, w, y + 3), fill=220)
-    l2, n2 = ivy(w, h, m_w, m_h, seed + 1)                             # the vine's leaves, larger, lighter, fewer
-    a2 = np.asarray(l2).astype(np.float32)
-    a2[..., :3] *= np.array([1.5, 1.4, 1.2], np.float32)
-    keep = (r.random(a2.shape[:2]) < 0.6) | (np.asarray(hh) == 0)
-    a2[..., 3] *= keep * 0.0 + 1.0
-    layer.alpha_composite(Image.fromarray(np.uint8(np.clip(a2, 0, 255))))
-    return layer, Image.blend(n2, hnormal(hh.filter(ImageFilter.GaussianBlur(1)), 2), 0.4)
+    l2, n2 = ivy(w, h, m_w, m_h, seed + 1, leaf_m=0.11, colour=(58, 92, 38), density=0.45, underfill=False)
+    layer.alpha_composite(l2)
+    return layer, Image.blend(n2, hnormal(hh.filter(ImageFilter.GaussianBlur(1)), 2), 0.3)
 
 
 l, n = vine(384, 576, 1.6, 2.4, 31)

@@ -68,56 +68,73 @@ p.box(-0.7, 0.7, 0.17, 0.34, 0.0, 0.30, "step_concrete", ("front", "left", "righ
 add("step_2", p, width=1.4, depth=0.6, height=0.34, note="concrete, two treads of 30 cm")
 
 
-# ---- foundation shrubs: cards on an ellipsoid's shell, a few stems; normals bent to the crown
-def shrub(name, region, height, rx, cards, card_m, stems, seed, flat_top=0.0):
+# ---- foundation shrubs: crowns of several lumps (an irregular outline, not a ball), small leaf cards densest at the
+# surface; each card's normal 85 % the normal of the lump it sits on, 15 % its own, as the trees' crowns
+def shrub(name, region, lumps, cards, card_m, stems, seed):
+    """`lumps`: (centre x, y, z, radii x, y, z) of each lump; `stems`: (foot, top) pairs drawn as thin cards."""
     rng = np.random.default_rng(seed)
+    L = [(np.array(l_[:3], float), np.array(l_[3:], float)) for l_ in lumps]
+    height = max(c[1] + r[1] for c, r in L)
     p = Piece(height)
-    cy = height * 0.55; radii = np.array([rx, height * 0.45, rx * 0.85])
-    for k in range(stems):                                             # the stems, thin boxes from the ground
-        a = rng.uniform(0, 2 * math.pi); r = rx * 0.25
-        x, z = math.cos(a) * r * 0.3, 0.25 + math.sin(a) * r * 0.3
-        tx, tz = math.cos(a) * r, 0.25 + math.sin(a) * r
-        p.quad([(x - 0.015, 0, z), (x + 0.015, 0, z), (tx + 0.01, cy, tz), (tx - 0.01, cy, tz)], "stems", phase=rng.random())
-    p.centre = np.array([0.0, cy, 0.25 + 0.0]); p.radii = radii
+    for foot, top in stems:                                            # the stems, seen through the open crowns
+        f, t_ = np.array(foot, float), np.array(top, float)
+        side = np.cross(t_ - f, [0, 0, 1]); side = side / (np.linalg.norm(side) or 1) * 0.018
+        p.quad([f - side, f + side, t_ + side * 0.6, t_ - side * 0.6], "stems", phase=rng.random())
+    lo = np.min([c - r for c, r in L], axis=0); hi = np.max([c + r for c, r in L], axis=0)
+    p.centre = (lo + hi) / 2; p.radii = (hi - lo) / 2
+    vol = np.array([r.prod() for c, r in L]); vol = vol / vol.sum()
     for k in range(cards):
+        i = rng.choice(len(L), p=vol); c0, r0 = L[i]
         d = rng.normal(size=3); d /= np.linalg.norm(d)
-        if d[1] < -0.6:
-            d[1] = -d[1] * 0.5                                         # few cards underneath
-        c = p.centre + d * radii * rng.uniform(0.75, 1.0)
-        c[1] = min(c[1], height * (1 - flat_top * 0.1))
-        s = card_m * rng.uniform(0.8, 1.2) / 2
-        t1 = np.cross(d, [0, 1, 0]); t1 = t1 / (np.linalg.norm(t1) or 1)
-        t2 = np.cross(d, t1)
+        c = c0 + d * r0 * rng.uniform(0.7, 1.0) ** 0.5                  # most cards near the lump's surface
+        c[1] = max(c[1], 0.04)
+        s = card_m * rng.uniform(0.75, 1.25) / 2
+        t1 = np.cross(d, [0, 1, 0]); t1 = t1 / (np.linalg.norm(t1) or 1); t2 = np.cross(d, t1)
         ang = rng.uniform(0, math.pi); u_ = t1 * math.cos(ang) + t2 * math.sin(ang); v_ = np.cross(d, u_)
         P = [c - u_ * s - v_ * s, c + u_ * s - v_ * s, c + u_ * s + v_ * s, c - u_ * s + v_ * s]
-        P = [(float(q[0]), max(0.02, float(q[1])), float(q[2])) for q in P]
+        P = [(float(q[0]), max(0.0, float(q[1])), float(q[2])) for q in P]
         nrm = []
-        for q in P:                                                    # 85 % the ellipsoid's normal, 15 % the card's
-            e = (np.array(q) - p.centre) / radii ** 2; e /= np.linalg.norm(e) or 1
+        for q in P:
+            e = (np.array(q) - c0) / r0 ** 2; e /= np.linalg.norm(e) or 1
             m = 0.85 * e + 0.15 * d; nrm.append(m / np.linalg.norm(m))
         p.quad(P, region, phase=rng.random(), normals=nrm)
-    p.centre_out = p.centre
-    add(name, p, height=height, radius=rx, crown={"centre": [0.0, round(cy, 3), 0.25], "radii": [round(float(v), 3) for v in radii]})
+    add(name, p, height=round(float(height), 3), crown={"centre": [round(float(v), 3) for v in p.centre],
+                                                        "radii": [round(float(v), 3) for v in p.radii]})
 
 
-shrub("shrub_box", "leaves_box", 0.65, 0.4, 70, 0.32, 0, 51)
-shrub("shrub_lilac", "leaves_lilac", 1.6, 0.8, 120, 0.55, 5, 52)
-shrub("shrub_privet", "leaves_privet", 1.1, 0.55, 95, 0.42, 4, 53)
+# box: a low clipped mound, a little uneven, no trunk
+shrub("shrub_box", "leaves_box", [(0, 0.28, 0.32, 0.42, 0.3, 0.34), (0.22, 0.24, 0.3, 0.26, 0.24, 0.26), (-0.2, 0.22, 0.36, 0.24, 0.22, 0.24)],
+      180, 0.2, [], 51)
+# lilac: tall and open, several stems fanning from the ground, its leaves in lumps at their tops
+lil = [(-0.35, 1.25, 0.45, 0.42, 0.42, 0.38), (0.3, 1.45, 0.4, 0.45, 0.4, 0.4), (0.0, 1.0, 0.6, 0.4, 0.35, 0.33),
+       (0.45, 0.9, 0.5, 0.3, 0.3, 0.3), (-0.5, 0.8, 0.35, 0.28, 0.28, 0.28)]
+stems = [((x * 0.2, 0.0, 0.45), (x, 1.0 + 0.3 * abs(x), 0.45 + 0.1 * x)) for x in (-0.5, -0.25, 0.0, 0.2, 0.45)]
+shrub("shrub_lilac", "leaves_lilac", lil, 168, 0.32, stems, 52)
+# privet: a looser, uneven mound, taller at one end
+shrub("shrub_privet", "leaves_privet", [(-0.25, 0.4, 0.38, 0.45, 0.4, 0.36), (0.3, 0.6, 0.36, 0.42, 0.55, 0.34), (0.0, 0.3, 0.5, 0.4, 0.3, 0.3)],
+      190, 0.24, [], 53)
 
 
-# ---- climbers: cards 2 cm off the wall (the wall's face at z = 0), the ivy a little fuller toward its foot
-def climber(name, region, w, h, bulge):
-    p = Piece(h)
-    zs = [0.02, 0.02 + bulge, 0.02]
-    p.quad([(-w / 2, 0, zs[1]), (w / 2, 0, zs[1]), (w / 2, h * 0.5, zs[0] + bulge * 0.5), (-w / 2, h * 0.5, zs[0] + bulge * 0.5)], region,
-           [(0, 1), (1, 1), (1, 0.5), (0, 0.5)], phase=0.3)
-    p.quad([(-w / 2, h * 0.5, zs[0] + bulge * 0.5), (w / 2, h * 0.5, zs[0] + bulge * 0.5), (w / 2, h, zs[2]), (-w / 2, h, zs[2])], region,
-           [(0, 0.5), (1, 0.5), (1, 0), (0, 0)], phase=0.6)
+# ---- climbers: a mat on the wall, a 4 x 6 grid waved 1 to 6 cm off the wall (the wall's face at z = 0); its normals
+# mostly the wall's, a little turned by the wave
+def climber(name, region, w, h, depth, seed):
+    rng = np.random.default_rng(seed)
+    p = Piece(h); nx, ny = 4, 6
+    off = 0.02 + depth * rng.random((ny + 1, nx + 1))
+    off[:, 0] *= 0.5; off[:, -1] *= 0.5                                # thinner at its sides
+    V = lambda i, j: (-w / 2 + w * i / nx, h * j / ny, float(off[j, i]))
+    for j in range(ny):
+        for i in range(nx):
+            P = [V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1)]
+            uvs = [(i / nx, 1 - j / ny), ((i + 1) / nx, 1 - j / ny), ((i + 1) / nx, 1 - (j + 1) / ny), (i / nx, 1 - (j + 1) / ny)]
+            nrm = [(float(rng.normal(0, 0.15)), float(rng.normal(0, 0.15)), 1.0) for _ in range(4)]
+            nrm = [tuple(np.array(q) / np.linalg.norm(q)) for q in nrm]
+            p.quad(P, region, uvs, phase=0.2 + 0.1 * j, normals=nrm)
     add(name, p, width=w, height=h)
 
 
-climber("climber_ivy", "ivy", 2.0, 3.0, 0.08)
-climber("climber_vine", "vine", 1.6, 2.4, 0.03)
+climber("climber_ivy", "ivy", 2.0, 3.0, 0.05, 61)
+climber("climber_vine", "vine", 1.6, 2.4, 0.03, 62)
 
 
 # ---- weeds: cross cards, 0.4 m, to scatter along the walls' feet and kerbs
