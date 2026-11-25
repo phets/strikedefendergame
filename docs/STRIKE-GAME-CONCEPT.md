@@ -1,0 +1,121 @@
+# The strike game: concept and features (DRAFT for the owner, 2026-11-25)
+
+A draft by the Point Alpha lead from the owner's words of 2026-11-25 and the throwaway prototype he played that day
+(draft PR #1389, never merged), with his answers to ten questions of the same day worked in (marked **[his answer]**
+where the words are his choice). It stays a draft until he says go. The game has no name yet.
+
+## In one sentence
+
+**A tower defence with no towers:** you hold a position against waves of enemy ground forces, you never control a
+unit, and your only tool is calling strikes from aircraft and artillery, by saying where the bombs fall and in which
+direction. The skill is choosing what to hit first and leading a moving target.
+
+## The pillars
+
+1. **A point and a direction.** Every order is: pick an asset, click the ground, drag the line its weapons fall
+   along. No altitude, no flight path, no pilot to manage. (The model for the controls is an aerial-firefighting
+   game's water drop; nothing else is taken from it.)
+2. **The lead is the skill.** A strike lands some time after it is ordered, and the enemy moves meanwhile. The screen
+   shows the time to impact and where the target will be by then; reading the road ahead of a column is the player's
+   job.
+3. **Priority under pressure.** There are never enough assets ready at once. Each has a turnaround before it can
+   strike again, and some enemies shoot back at aircraft. What to hit first, and with what, is the decision of every
+   minute.
+4. **Kills pay.** Knocking out enemies earns money to buy more flights, weapons and artillery, and to place ground
+   units that fight by themselves. Stronger waves keep coming.
+5. **Real time with pause.** The battle runs; the player may pause at any moment to look and to order, and set the
+   speed.
+6. **Balance before realism.** Sizes, speeds, ranges and effects are whatever makes the game read well and play
+   well. Real hardware and a real place give the game its flavour, never its rules. No hidden simulation detail: a
+   setting is either the player's, with its effect shown as he changes it, or it does not exist.
+7. **Readable in five seconds.** A newcomer looking at the screen can tell where the enemy is and where it is going,
+   what he is defending, what he has ready, and what happens when he clicks.
+8. **A small place, drawn well.** One area per mission, looked at for the whole mission, so it is dressed to a high
+   standard (docs/HI-FI-TERRAIN-ENGINE.md).
+
+## How it plays
+
+- **Second to second:** an enemy column is on a road. Pick an asset from the list, click ahead of the column, drag
+  along the road. The impact marks, the time to impact and the rings where the enemy will be by then show while
+  dragging. Release; the asset counts down, the strike lands, the asset goes to rearm.
+- **Minute to minute:** a wave comes down one or more routes. Some of its vehicles can shoot aircraft down: leave
+  them and lose aircraft, or spend a strike on them first, or use artillery, which they cannot touch. Assets come
+  back one by one; the wave gets closer.
+- **Over a mission:** each wave survived leaves more money and a harder wave behind it. The player grows from one
+  flight to a mix of flights, guns and placed units, and must keep the growth ahead of the enemy's.
+
+**Two ways to play [his answer]:** missions with a set number of waves, won when the last wave is beaten; and an
+endless mode on each map, played for how long the position holds. **Lost**, in both, when the enemy takes the
+position.
+
+## The player's assets
+
+Each asset is described to the player by the same few facts, shown in one list: what it carries, the length and width
+of the line it lays, how long from order to impact, how long to rearm, and its state (READY, a countdown, REARMING).
+
+| Kind | What it is good for | Its price |
+|---|---|---|
+| **Low attack aircraft** (bombs, cluster bombs, guided missiles, cannon) | precise, quick to strike, quick to return; a guided missile takes one chosen vehicle | flies into the enemy's anti-aircraft fire |
+| **High-altitude aircraft** (bombers, fighters dropping from height) | a long, heavy line; out of reach of guns | slow to arrive, slow to return, less precise; long-range missiles can still reach it |
+| **Artillery** (ground or ship based, off the map) | cannot be shot at; always available | a delay, scatter, a small punch per round |
+| **Placed ground units** (bought, then on their own; added after the core is proved **[his answer]**) | hold a place and buy time while assets rearm | cannot be directed; lost for good when destroyed |
+
+**Aircraft have hit points [his answer, in his words]:** "Aircraft have hit points. Once they reach zero they die in
+spectacular fashion. They cannot heal (unless special ability?). Enemy weapons have variable damage." So a damaged
+aircraft keeps flying and keeps its damage for the mission; each enemy weapon takes a different amount; the list
+shows each aircraft's hit points. Whether anything can repair one is an open idea of his, not a feature yet.
+
+## The enemy
+
+- Comes in **waves**, down the map's roads, from one or more directions, and spreads out when it leaves a road.
+- A few **kinds that ask for different answers**: troop carriers (many, soft), tanks (few, hard), anti-aircraft guns
+  (dangerous to low aircraft), anti-aircraft missile launchers (dangerous to high aircraft), and more as the game
+  grows.
+- **Reacts** in simple, readable ways: a column under fire leaves the road, a halted group is easier to hit than a
+  moving one.
+- **The player sees every enemy, always [his answer]:** each vehicle is visible from the moment it enters the map.
+  The challenge is priority and lead, never finding the enemy.
+
+## Money
+
+- **Earned by knocking out enemies, plus a fixed sum for every wave survived [his answer]**; the wave's sum is what
+  lets a player who has fallen behind recover.
+- **Spent at any time [his answer]** on flights, weapons, artillery and (later) placed units: the shop is always
+  open, also at a pause; what is bought takes a while to arrive.
+- A lost aircraft must be bought again at its price, and a damaged one stays damaged: that is what makes a low pass
+  over a gun a gamble.
+- To be designed against the usual failure of such economies: the player who is ahead gets further ahead, and the one
+  who slips cannot recover.
+
+## What is on screen
+
+- The 3D map with the position to hold, the enemy, and the player's own units.
+- **The asset list** with each asset's facts and state.
+- **While ordering:** the impact marks of this asset on this line, the time to impact, and where each enemy group
+  will be by then.
+- The wave now and the next one coming, the money, and the state of the position.
+
+Nothing scrolls; no Alt key; the map stays a tilted 3D view (the owner's standing rules).
+
+## The look and the setting
+
+- Hi-fi, to the bar and the plan in docs/HI-FI-TERRAIN-ENGINE.md: real heights, roads and building outlines dressed
+  by rules, assets made by the 3D MODELS expert, no aerial photographs as the ground.
+- **The period and the place [his answer]: 1985, Point Alpha**, the inner German border round Geisa, whose ground
+  data, 1985 vehicles and border kit already exist.
+- **Built for the desktop app first [his answer]**; the browser is a bonus where it works.
+
+## What the game is not
+
+- Not a flight game: no cockpit, no flying, no altitude or flight-path control, no pilots to manage.
+- Not a game of commanding ground units: placed units and the troops fight by themselves.
+- Not a simulation of weapon settings: no fuzing, no release profiles.
+- Not turn-based: no planning phase, no commit, no replay to sit through.
+
+## What the stopped prototype taught, kept as rules
+
+- If the defenders can win without the player, nothing he does matters. The position must need him.
+- The time from order to impact decides hit or miss; show it, and show where the target will be.
+- A goal told at the start stays true to the end.
+- A number on screen is one the game can stand behind.
+- Every screen is looked at by a newcomer before the owner sees it.
