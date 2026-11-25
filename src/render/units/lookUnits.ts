@@ -29,7 +29,9 @@ const PARTS = ['hull', 'tracks_L', 'tracks_R', 'turret', 'gun'] as const;
  * of it on the vehicle where its sides turn from the eye; its silhouette, dimmed, through whatever stands in front of
  * it (a roof, a house, trees). Strongest where the vehicle is small on the screen (FULL_PX long or less), weakest where
  * it is large (FAINT_PX or more). */
-export const HIGHLIGHT = { enemy: new THREE.Color(0xc4472c), antiAir: new THREE.Color(0xe0a228), rim: 1.6, through: 0.42, clear: 4, FULL_PX: 14, FAINT_PX: 90, faint: 0.22 } as const;
+// (Signal colours found nowhere else in the scene, the roofs owning orange-red; within white, so the day's tone
+// mapping (AgX) leaves them saturated: brighter than white, it pales them to pink.)
+export const HIGHLIGHT = { enemy: new THREE.Color(0.9, 0.0, 0.015), antiAir: new THREE.Color(0.95, 0.6, 0.0), rim: 1.6, through: 0.42, clear: 4, FULL_PX: 14, FAINT_PX: 90, faint: 0.22 } as const;
 
 /** How strongly a vehicle `px` long on the screen is highlighted (1 small, HIGHLIGHT.faint large). */
 export const highlightAt = (px: number) => HIGHLIGHT.faint + (1 - HIGHLIGHT.faint) * (1 - Math.min(1, Math.max(0, (px - HIGHLIGHT.FULL_PX) / (HIGHLIGHT.FAINT_PX - HIGHLIGHT.FULL_PX))));

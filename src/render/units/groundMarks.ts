@@ -28,7 +28,7 @@ const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 /** The finding ring (the owner's choice with the 1.5× vehicles: a ring on the ground keeps each one findable from play
  * height): its radius over the vehicle's drawn length, at least RING_MIN_PX on the screen; its strength where the
  * vehicle is large on the screen and where it is small (RING_SMALL_PX long or less). */
-const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 11, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.32, small: 0.95 } as const;
+const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 13, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.8, small: 1 } as const;
 /** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
 const MARK_SIZE = 0.3;
 /** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the lead's
@@ -41,7 +41,6 @@ const BURST_S = 1.6;
 const LENGTH_PER_BODY = 1.75;
 /** The rings' colours by health (the stand-in's). */
 /** The enemy's colour (a muted red, not a signal red), darker as it is hurt. */
-const HURT = new THREE.Color(0x5a2418);
 
 /** A flat disc's soft opacity: 1 inside `inner` of its radius, fading to 0 at its rim (uv's centre at 0.5). */
 const radial = () => uv().sub(0.5).length().mul(2);
@@ -53,8 +52,14 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
   // A soft band (its inner and outer edges feathered), a faint fill inside it, each ring's strength its own.
   const ringGeo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), ringAlpha = new Float32Array(MAX_UNITS);
   ringGeo.setAttribute('aRingAlpha', new THREE.InstancedBufferAttribute(ringAlpha, 1));
-  const band = smoothstep(0.58, 0.74, r).mul(float(1).sub(smoothstep(0.86, 1, r))), fill = float(1).sub(smoothstep(0.5, 0.75, r)).mul(0.14);
-  ringMat.opacityNode = band.add(fill).mul(attribute<'float'>('aRingAlpha', 'float'));
+  // (The lead: a saturated colour found nowhere else, a bright core line, a crisp edge, holding over grass and roofs
+  // alike.) A band of the signal colour with a brighter core line, and a dark rim outside it so it reads on light roofs
+  // as on dark grass; crisp edges.
+  const band = smoothstep(0.6, 0.63, r).mul(float(1).sub(smoothstep(0.83, 0.86, r)));
+  const core = smoothstep(0.69, 0.71, r).mul(float(1).sub(smoothstep(0.75, 0.77, r)));
+  const dark = smoothstep(0.85, 0.87, r).mul(float(1).sub(smoothstep(0.95, 0.98, r)));
+  ringMat.colorNode = mix(vec3(1, 1, 1).mul(core.mul(1.6).add(1)), vec3(0.02, 0.02, 0.02), dark);
+  ringMat.opacityNode = band.max(dark.mul(0.6)).mul(attribute<'float'>('aRingAlpha', 'float'));
   const rings = new THREE.InstancedMesh(ringGeo, ringMat, MAX_UNITS);
   const markMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   // Burnt dark in the middle, browner out to a ragged rim.
@@ -117,7 +122,8 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
         // Every running vehicle; none round a knocked-out one (its wreck tells).
         if (u.health <= 0) continue;
         const px = (LENGTH_PER_BODY * u.body) / mpp, small = 1 - Math.min(1, Math.max(0, (px - RING_SMALL_PX) / (RING_SMALL_PX * 3)));
-        c.copy(HURT).lerp(isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, Math.max(0, u.health));
+        // (Full colour whatever its health: a hurt vehicle is no harder to find.)
+        c.copy(isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy);
         lay(u.x, u.y, Math.max(RING_OVER_LENGTH * LENGTH_PER_BODY * u.body, RING_MIN_PX * mpp));
         rings.setMatrixAt(k2, m);
         ringAlpha[k2] = RING_ALPHA.large + (RING_ALPHA.small - RING_ALPHA.large) * small;
