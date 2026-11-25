@@ -83,7 +83,7 @@ export const AREA_VIEWS: typeof VIEWS = {
 };
 
 /** The tree files (3D MODELS' assets/trees), in trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
-const TREE_FILES = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b'].map(v => new URL(`../../../assets/trees/${v}.glb`, import.meta.url).href);
+const TREE_FILES = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b', 'apple_a'].map(v => new URL(`../../../assets/trees/${v}.glb`, import.meta.url).href);
 
 
 /** The colour of each land class on the backdrop (the area's LAND codes). */

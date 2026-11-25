@@ -17,7 +17,7 @@
  */
 
 /** The tree files (assets/trees), in the order a tree's variant indexes them. */
-export const VARIANTS = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b'] as const;
+export const VARIANTS = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b', 'apple_a'] as const;
 /** The woods' spacing and how deep their edge is, m. */
 const SPACING = 6, EDGE = 9;
 /** How far a tree stands from a house's walls, m: a wood's (its crown clear of the yard: the lead's finding on step 5,
@@ -41,8 +41,7 @@ export interface TreeInputs {
   lines: { pts: readonly number[]; offset: number; every: [number, number]; share: number; broadleaf: boolean }[];
   /** The map's own single trees: x, y, conifer or not. */
   single: { x: number; y: number; conifer: boolean }[];
-  /** The gardens' fruit trees (plots.ts): x, y; small broadleaves (a quarter of an oak's height, until 3D MODELS' fruit
-   * tree), 4 m from a house's walls. */
+  /** The gardens' fruit trees (plots.ts): x, y; 3D MODELS' apple tree (variant 6), 4 m from a house's walls. */
   fruit?: { x: number; y: number }[];
 }
 
@@ -65,7 +64,7 @@ export function placeTrees(t: TreeInputs, rnd: () => number): Tree[] {
   for (const l of t.lines) lineTrees(l, rnd, add);
   for (const s of t.single) add(s.x, s.y, s.conifer ? (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1), 0.8 + rnd() * 0.35);
   const garden = adder(FROM_HOUSES.fruit);
-  for (const f of t.fruit ?? []) garden(f.x, f.y, 4 + (rnd() < 0.5 ? 0 : 1), 0.26 + rnd() * 0.06);
+  for (const f of t.fruit ?? []) garden(f.x, f.y, 6, 0.85 + rnd() * 0.3);
   return out;
 }
 

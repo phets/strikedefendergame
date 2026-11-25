@@ -15,7 +15,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
+import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** The chunk's side, m, and the distance inside which a chunk draws its trees at the near level, m. */
@@ -43,12 +43,18 @@ function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial 
   out.name = m.name;
   // Leaves (alpha-tested cards): the light through them, unshadowed and soft.
   if (m.alphaTest > 0 && m.map) {
-    out.emissiveNode = texture(m.map, uv()).rgb.mul(THROUGH);
+    // The crown (3D MODELS' convention, assets/trees README): NORMAL is the crown's ellipsoid's (85 %), on both sides of
+    // a card (three's back-face flip would turn half the cards dark), and _CROWN.w how deep the card sits in the crown.
+    const leaf = texture(m.map, uv()), depth = attribute<'vec4'>('_crown', 'vec4').w;
+    out.normalNode = normalViewGeometry;
+    out.colorNode = leaf.rgb.mul(mix(float(1), float(0.55), depth));
+    // The light through and round the crown (wrap), less in its core.
+    out.emissiveNode = leaf.rgb.mul(THROUGH).mul(float(1).sub(depth.mul(0.7)));
     // The cut firmer as the leaves' texture shrinks: its mips average the alpha down, and far crowns broke into
     // speckles against the sky (the lead on step 4b). Each mip level below the first lifts the alpha a quarter.
     const size = m.map.image ? (m.map.image as { width: number }).width : 2048, d1 = dFdx(uv()).mul(size), d2 = dFdy(uv()).mul(size);
     const level = log2(max(dot(d1, d1), dot(d2, d2)).max(1e-8)).mul(0.5).max(0);
-    out.opacityNode = texture(m.map, uv()).a.mul(level.mul(0.25).add(1));
+    out.opacityNode = leaf.a.mul(level.mul(0.25).add(1));
   }
   const wind = attribute<'vec2'>('_wind', 'vec2'), phase = wind.y.mul(6.283).add(hash(instanceIndex).mul(40));
   const lean = sin(time.mul(0.7).add(phase.mul(0.3))).mul(LEAN), flutter = sin(time.mul(3.1).add(phase)).mul(FLUTTER);
