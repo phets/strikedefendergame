@@ -10,6 +10,7 @@ import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import { houseShapes, type Footprint, type Trim } from './houseShapes';
 import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
+import { wallFoot } from './wallFoot';
 
 /** Geisa's church: its origin in the area's frame and its ground (assets/landmarks/geisa-church README), and how far
  * round it the map's own outline of it is left out, m. */
@@ -59,7 +60,10 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   group.add(houses);
   group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
   group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
-  return { group, counts: s.counts, triangles: s.index.length / 3 };
+  // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
+  const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
+  if (foot) group.add(foot.group);
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
 }
 
 /** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster). */

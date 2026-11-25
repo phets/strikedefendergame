@@ -73,6 +73,8 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   church: { dist: 150, el: 16, from: 150, at: { x: 705, y: -4459 } },
   // The roofs' forms: the newer streets west of the old town (cross gables, hips, roof windows), from about 40 m up.
   street: { dist: 150, el: 16, from: 200, at: { x: 345, y: -4165 } },
+  // The walls' feet close up (wallFoot.ts): a garden's houses from about 25 m up.
+  foot: { dist: 45, el: 34, from: 200, at: { x: 330, y: -4180 } },
   // The tank trial: the column on the road into Geisa from the south, from the play camera's 300 and 800 m.
   tank300: { dist: 424, el: 45, from: 250, at: { x: 1186, y: -4990 } },
   tank800: { dist: 1131, el: 45, from: 250, at: { x: 1186, y: -4990 } },

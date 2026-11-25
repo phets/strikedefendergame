@@ -80,6 +80,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`));
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
     const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
     packImage(from, out, kind);

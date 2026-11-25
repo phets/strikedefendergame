@@ -42,6 +42,11 @@ export interface Trim { strips: Strip[]; openings: Opening[]; tints: Record<stri
  * of the patch's 1,236 houses, and sank them), and whether it is in the old town. */
 export interface Footprint { ring: ArrayLike<number>; base: number; top: number; ground?: { min: number; max: number }; oldTown?: boolean }
 
+/** A wall's foot: its ends (the area's frame), the drawn ground at each, its outward direction, whether it faces a
+ * street (a road's edge within STREET_FOOT m), its door's place along it and its sill's height (when it has one), the
+ * building's look, quarter and number. */
+export interface WallFoot { a: [number, number]; b: [number, number]; ground: [number, number]; out: [number, number]; street: boolean; door: { s: number; z: number } | null; look: string; oldTown: boolean; house: number }
+
 /** What a building came out as, for the rules' test: its look, storeys, the roof's lowest edge over the highest ground
  * under it, m, and the roof's height over the walls' (both the worst of its wings). */
 export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean;
@@ -54,6 +59,8 @@ export interface Built { look: string; storeys: number; edge: number; roofOverWa
 export interface Shapes {
   position: Float32Array; normal: Float32Array; tangent: Float32Array; rect: Float32Array; tile: Float32Array;
   tint: Float32Array; info: Float32Array; index: Uint32Array; chimneys: number[]; counts: Record<string, number>; built: Built[];
+  /** Every wall's foot, for the wall-foot layer (wallFoot.ts). */
+  feet: WallFoot[];
 }
 
 /** How nearly rectangular an outline must be (its area over its oriented box's) to be built on that box. */
@@ -137,7 +144,8 @@ const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.
 class Builder {
   pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; idx: number[] = [];
   /** The house being built: its tint for the strip, wear, the ground under it and its walls' top. */
-  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0 };
+  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0 };
+  feet: WallFoot[] = [];
   /** A planar polygon (convex, a fan from its first point) of points (x, y, z: the area's frame, z up), with its
    * outward normal and the direction along its strip, mapped on `strip` (`s` and `h`: each point's metres along and
    * up the strip, offset by the strip's start). */
@@ -192,6 +200,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
     // step 6: the same cloud-shaped blotches on every house).
     B.house.offset = rnd() * 30;
     B.house.base = f.base;
+    B.house.n = n;
     B.house.tints = new Map([[wall, tintOf(trim, wall, rnd)], [roof, tintOf(trim, roof, rnd)]]);
     B.house.tints.set('roof_ridge', B.house.tints.get(roof)!);
     const rect = box.fill >= FILL;
@@ -211,7 +220,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
   });
   return {
     position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
-    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), index: new Uint32Array(B.idx), chimneys, counts, built,
+    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), index: new Uint32Array(B.idx), chimneys, counts, built, feet: B.feet,
   };
 }
 
@@ -243,18 +252,28 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
   const gA = c.groundAt ? c.groundAt(a[0]!, a[1]!) : zp - PLINTH, gB = c.groundAt ? c.groundAt(b[0]!, b[1]!) : zp - PLINTH;
   const pA = c.look.plinth ? Math.min(zp, gA + PLINTH_BAND) : gA, pB = c.look.plinth ? Math.min(zp, gB + PLINTH_BAND) : gB;
   if (c.look.plinth) {
-    // The strip's bottom row at the ground (its damp and splash there), repeated below it down the skirt.
-    const top = (v: number) => Math.min(v, c.plinth.heightMetres - 0.001);
-    c.B.poly([P(0, z0), P(len, z0), P(len, gB), P(0, gA)], out, along, c.plinth, [[0, 0.0005], [len, 0.0005], [len, 0.001], [0, 0.001]], false);
-    c.B.poly([P(0, gA), P(len, gB), P(len, pB), P(0, pA)], out, along, c.plinth, [[0, 0.001], [len, 0.001], [len, top(pB - gB)], [0, top(pA - gA)]], false);
+    // Standing PROUD m out of the wall (past the corners by as much, so they close), the strip's bottom row at the
+    // ground (its damp and splash there), repeated below it down the skirt; on top a drip ledge sloping out.
+    const top = (v: number) => Math.min(v, c.plinth.heightMetres - 0.001), o = out.map(v => v * PROUD);
+    const Q = (s: number, z: number) => P(s, z).map((v, k) => v + o[k]!), s0 = -PROUD, s1 = len + PROUD;
+    c.B.poly([Q(s0, z0), Q(s1, z0), Q(s1, gB), Q(s0, gA)], out, along, c.plinth, [[0, 0.0005], [len, 0.0005], [len, 0.001], [0, 0.001]], false);
+    c.B.poly([Q(s0, gA), Q(s1, gB), Q(s1, pB - DRIP), Q(s0, pA - DRIP)], out, along, c.plinth, [[0, 0.001], [len, 0.001], [len, top(pB - gB)], [0, top(pA - gA)]], false);
+    const ledge = [P(s1, pB), P(s0, pA), Q(s0, pA - DRIP), Q(s1, pB - DRIP)], ln = Math.hypot(PROUD, DRIP), up = [out[0]! * DRIP / ln, out[1]! * DRIP / ln, PROUD / ln];
+    c.B.poly(ledge, up, along, c.plinth, [[len, 0.78], [0, 0.78], [0, 0.79], [len, 0.79]], false);
   } else c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, pB - zp], [0, pA - zp]], false);
   c.B.poly([P(0, pA), P(len, pB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, pA - zp], [len, pB - zp], [len, topB - zp], [0, topA - zp]], false);
-  if (openings) wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door);
+  const doorZ = openings ? wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door) : null;
+  const mid = P(len / 2, 0), street = !!c.roadAt && c.roadAt(mid[0]! + out[0]!, mid[1]! + out[1]!) < STREET_FOOT;
+  c.B.feet.push({ a: [a[0]!, a[1]!], b: [b[0]!, b[1]!], ground: [gA, gB], out: [out[0]!, out[1]!], street, door: doorZ === null ? null : { s: len / 2, z: doorZ }, look: c.look.name, oldTown: !!c.f.oldTown, house: c.B.house.n });
 }
+
+/** How far the plinth stands out of the wall, and its drip ledge's fall, m; a wall faces a street within, m. */
+const PROUD = 0.035, DRIP = 0.012, STREET_FOOT = 6;
 
 /** The openings of one wall: on every storey, windows spaced along it; on the ground storey, the door at its middle
  * when `door`. */
-function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: number[], out: number[], len: number, zp: number, top: number, door: boolean): void {
+/** Returns the door's sill height, or null without a door. */
+function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: number[], out: number[], len: number, zp: number, top: number, door: boolean): number | null {
   const storeys = Math.max(1, Math.floor((top - zp + 0.4) / STOREY));
   const put = (o: Opening, s: number, z: number) => {
     const w = o.widthMetres / 2, h = o.heightMetres, off = out.map(v => v * OFF_WALL);
@@ -272,7 +291,11 @@ function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: numb
       put(win, s, sill);
     }
   }
-  if (door) { const d = c.opening(c.look.door); if (d.widthMetres < len - 0.6 && zp + d.heightMetres < top) put(d, len / 2, c.look.plinth ? zp - 0.4 : zp); }
+  if (door) {
+    const d = c.opening(c.look.door), z = c.look.plinth ? zp - 0.4 : zp;
+    if (d.widthMetres < len - 0.6 && zp + d.heightMetres < top) { put(d, len / 2, z); return z; }
+  }
+  return null;
 }
 
 /** A building on its oriented box: four walls, the roof across the short side (gable, pent or flat), overhangs, the
