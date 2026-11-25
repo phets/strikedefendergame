@@ -200,35 +200,71 @@
    "note": "corrugated fibre-cement for sheds, grey"
   },
   {
-   "name": "plinth",
+   "name": "plinth_stone",
    "rect": [
     16,
     2176,
     2016,
-    64
+    51
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
    "v0": 0.53125,
-   "v1": 0.546875,
-   "heightMetres": 1.0,
+   "v1": 0.543701171875,
+   "heightMetres": 0.8,
    "tileWidthMetres": 32.0,
-   "repeatMetres": 1.0,
+   "repeatMetres": 0.8,
    "tintable": false,
-   "note": "the socle: dressed stone blocks"
+   "note": "the socle of dressed stone blocks, damp rising and splash dirt at its foot"
+  },
+  {
+   "name": "plinth_render",
+   "rect": [
+    16,
+    2259,
+    2016,
+    51
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.551513671875,
+   "v1": 0.56396484375,
+   "heightMetres": 0.8,
+   "tileWidthMetres": 31.5,
+   "repeatMetres": 0.8,
+   "tintable": false,
+   "note": "a darker grey render base course, damp rising and splash dirt at its foot"
+  },
+  {
+   "name": "plinth_tar",
+   "rect": [
+    16,
+    2342,
+    2016,
+    51
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.57177734375,
+   "v1": 0.584228515625,
+   "heightMetres": 0.8,
+   "tileWidthMetres": 31.5,
+   "repeatMetres": 0.8,
+   "tintable": false,
+   "note": "a black tar band over the render (the villages' damp-proofing), flaking here and there"
   },
   {
    "name": "eaves",
    "rect": [
     16,
-    2272,
+    2425,
     2016,
     32
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
-   "v0": 0.5546875,
-   "v1": 0.5625,
+   "v0": 0.592041015625,
+   "v1": 0.599853515625,
    "heightMetres": 0.5,
    "tileWidthMetres": 32.0,
    "repeatMetres": 0.5,
@@ -239,14 +275,14 @@
    "name": "roof_ridge",
    "rect": [
     16,
-    2336,
+    2489,
     2016,
     32
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
-   "v0": 0.5703125,
-   "v1": 0.578125,
+   "v0": 0.607666015625,
+   "v1": 0.615478515625,
    "heightMetres": 0.5,
    "tileWidthMetres": 32.0,
    "repeatMetres": 0.5,
@@ -257,14 +293,14 @@
    "name": "wall_concrete_block",
    "rect": [
     16,
-    2400,
+    2553,
     2016,
     192
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
-   "v0": 0.5859375,
-   "v1": 0.6328125,
+   "v0": 0.623291015625,
+   "v1": 0.670166015625,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -275,14 +311,14 @@
    "name": "wall_corrugated",
    "rect": [
     16,
-    2624,
+    2777,
     2016,
     192
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
-   "v0": 0.640625,
-   "v1": 0.6875,
+   "v0": 0.677978515625,
+   "v1": 0.724853515625,
    "heightMetres": 3.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 3.0,
@@ -293,14 +329,14 @@
    "name": "wall_planks_rough",
    "rect": [
     16,
-    2848,
+    3001,
     2016,
     192
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
-   "v0": 0.6953125,
-   "v1": 0.7421875,
+   "v0": 0.732666015625,
+   "v1": 0.779541015625,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -311,14 +347,14 @@
    "name": "roof_felt",
    "rect": [
     16,
-    3072,
+    3225,
     2016,
     128
    ],
    "u0": 0.0078125,
    "u1": 0.9921875,
-   "v0": 0.75,
-   "v1": 0.78125,
+   "v0": 0.787353515625,
+   "v1": 0.818603515625,
    "heightMetres": 2.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 2.0,
@@ -328,17 +364,113 @@
  ],
  "openings": [
   {
+   "name": "door_barn",
+   "rect": [
+    16,
+    3385,
+    448,
+    448
+   ],
+   "u0": 0.0078125,
+   "v0": 0.826416015625,
+   "u1": 0.2265625,
+   "v1": 0.935791015625,
+   "widthMetres": 2.8,
+   "heightMetres": 2.8,
+   "note": "a two-leaf barn door of boards with Z braces"
+  },
+  {
+   "name": "door_garage",
+   "rect": [
+    496,
+    3385,
+    400,
+    352
+   ],
+   "u0": 0.2421875,
+   "v0": 0.826416015625,
+   "u1": 0.4375,
+   "v1": 0.912353515625,
+   "widthMetres": 2.5,
+   "heightMetres": 2.2,
+   "note": "an up-and-over garage door of upright boards"
+  },
+  {
+   "name": "door_front",
+   "rect": [
+    928,
+    3385,
+    160,
+    336
+   ],
+   "u0": 0.453125,
+   "v0": 0.826416015625,
+   "u1": 0.53125,
+   "v1": 0.908447265625,
+   "widthMetres": 1.0,
+   "heightMetres": 2.1,
+   "note": "a panelled wooden front door with glazing (ambientCG Door001)"
+  },
+  {
+   "name": "door_garage_metal",
+   "rect": [
+    1120,
+    3385,
+    384,
+    336
+   ],
+   "u0": 0.546875,
+   "v0": 0.826416015625,
+   "u1": 0.734375,
+   "v1": 0.908447265625,
+   "widthMetres": 2.4,
+   "heightMetres": 2.1,
+   "note": "the GDR up-and-over garage door of ribbed sheet metal"
+  },
+  {
+   "name": "door_shed",
+   "rect": [
+    1536,
+    3385,
+    160,
+    320
+   ],
+   "u0": 0.75,
+   "v0": 0.826416015625,
+   "u1": 0.828125,
+   "v1": 0.904541015625,
+   "widthMetres": 1.0,
+   "heightMetres": 2.0,
+   "note": "a single board door with a Z brace: sheds and byres"
+  },
+  {
+   "name": "window_wide",
+   "rect": [
+    1728,
+    3385,
+    224,
+    224
+   ],
+   "u0": 0.84375,
+   "v0": 0.826416015625,
+   "u1": 0.953125,
+   "v1": 0.881103515625,
+   "widthMetres": 1.4,
+   "heightMetres": 1.4,
+   "note": "a three-leaf window of the 1960s and 70s, no shutters"
+  },
+  {
    "name": "window_shutters",
    "rect": [
     16,
-    3232,
+    3865,
     320,
     208
    ],
    "u0": 0.0078125,
-   "v0": 0.7890625,
+   "v0": 0.943603515625,
    "u1": 0.1640625,
-   "v1": 0.83984375,
+   "v1": 0.994384765625,
    "widthMetres": 2.0,
    "heightMetres": 1.3,
    "note": "a two-leaf casement window 1.0 m wide with a transom, louvred shutters open either side (the whole 2.0 m)"
@@ -347,145 +479,49 @@
    "name": "window_small",
    "rect": [
     368,
-    3232,
+    3865,
     128,
     160
    ],
    "u0": 0.1796875,
-   "v0": 0.7890625,
+   "v0": 0.943603515625,
    "u1": 0.2421875,
-   "v1": 0.828125,
+   "v1": 0.982666015625,
    "widthMetres": 0.8,
    "heightMetres": 1.0,
    "note": "a small single window (stair, bath, stable)"
   },
   {
-   "name": "window_wide",
+   "name": "vent_barn",
    "rect": [
     528,
-    3232,
-    224,
-    224
+    3865,
+    96,
+    144
    ],
    "u0": 0.2578125,
-   "v0": 0.7890625,
-   "u1": 0.3671875,
-   "v1": 0.84375,
-   "widthMetres": 1.4,
-   "heightMetres": 1.4,
-   "note": "a three-leaf window of the 1960s and 70s, no shutters"
-  },
-  {
-   "name": "door_front",
-   "rect": [
-    784,
-    3232,
-    160,
-    336
-   ],
-   "u0": 0.3828125,
-   "v0": 0.7890625,
-   "u1": 0.4609375,
-   "v1": 0.87109375,
-   "widthMetres": 1.0,
-   "heightMetres": 2.1,
-   "note": "a panelled wooden front door with glazing (ambientCG Door001)"
-  },
-  {
-   "name": "door_barn",
-   "rect": [
-    976,
-    3232,
-    448,
-    448
-   ],
-   "u0": 0.4765625,
-   "v0": 0.7890625,
-   "u1": 0.6953125,
-   "v1": 0.8984375,
-   "widthMetres": 2.8,
-   "heightMetres": 2.8,
-   "note": "a two-leaf barn door of boards with Z braces"
-  },
-  {
-   "name": "door_garage",
-   "rect": [
-    1456,
-    3232,
-    400,
-    352
-   ],
-   "u0": 0.7109375,
-   "v0": 0.7890625,
-   "u1": 0.90625,
-   "v1": 0.875,
-   "widthMetres": 2.5,
-   "heightMetres": 2.2,
-   "note": "an up-and-over garage door of upright boards"
-  },
-  {
-   "name": "door_shed",
-   "rect": [
-    16,
-    3712,
-    160,
-    320
-   ],
-   "u0": 0.0078125,
-   "v0": 0.90625,
-   "u1": 0.0859375,
-   "v1": 0.984375,
-   "widthMetres": 1.0,
-   "heightMetres": 2.0,
-   "note": "a single board door with a Z brace: sheds and byres"
-  },
-  {
-   "name": "door_garage_metal",
-   "rect": [
-    208,
-    3712,
-    384,
-    336
-   ],
-   "u0": 0.1015625,
-   "v0": 0.90625,
-   "u1": 0.2890625,
-   "v1": 0.98828125,
-   "widthMetres": 2.4,
-   "heightMetres": 2.1,
-   "note": "the GDR up-and-over garage door of ribbed sheet metal"
+   "v0": 0.943603515625,
+   "u1": 0.3046875,
+   "v1": 0.978759765625,
+   "widthMetres": 0.6,
+   "heightMetres": 0.9,
+   "note": "a louvred board vent: barns and haylofts"
   },
   {
    "name": "window_stable",
    "rect": [
-    624,
-    3712,
+    656,
+    3865,
     128,
     96
    ],
-   "u0": 0.3046875,
-   "v0": 0.90625,
-   "u1": 0.3671875,
-   "v1": 0.9296875,
+   "u0": 0.3203125,
+   "v0": 0.943603515625,
+   "u1": 0.3828125,
+   "v1": 0.967041015625,
    "widthMetres": 0.8,
    "heightMetres": 0.6,
    "note": "a small low stable window, two panes"
-  },
-  {
-   "name": "vent_barn",
-   "rect": [
-    784,
-    3712,
-    96,
-    144
-   ],
-   "u0": 0.3828125,
-   "v0": 0.90625,
-   "u1": 0.4296875,
-   "v1": 0.94140625,
-   "widthMetres": 0.6,
-   "heightMetres": 0.9,
-   "note": "a louvred board vent: barns and haylofts"
   }
  ],
  "weathering": {
@@ -764,7 +800,11 @@
     "roof_clay",
     "roof_slate"
    ],
-   "plinth": "plinth",
+   "plinth": [
+    "plinth_stone",
+    "plinth_render",
+    "plinth_tar"
+   ],
    "openings": [
     "window_shutters",
     "window_wide",
@@ -793,7 +833,11 @@
    "roof": [
     "roof_clay"
    ],
-   "plinth": "plinth",
+   "plinth": [
+    "plinth_stone",
+    "plinth_render",
+    "plinth_tar"
+   ],
    "openings": [
     "window_wide",
     "window_small",
@@ -828,7 +872,11 @@
     "roof_clay",
     "roof_corrugated"
    ],
-   "plinth": "plinth",
+   "plinth": [
+    "plinth_stone",
+    "plinth_render",
+    "plinth_tar"
+   ],
    "openings": [
     "door_barn",
     "vent_barn",

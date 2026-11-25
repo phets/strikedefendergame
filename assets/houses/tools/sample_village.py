@@ -182,7 +182,7 @@ def chimney(kind, loc, roof_mat_wall):
 
 
 def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, wear, chimneys=0, roof_form="gable",
-             openings=None, plinth=True, darker=False, roof_u=0.0):
+             openings=None, plinth=True, darker=False, roof_u=0.0, plinth_kind="plinth_stone"):
     """A building as the generator would make it: a plinth, walls in one or two strips, a roof (gable, pent or flat)
     with its ridge cap and eaves, openings, chimneys; tinted and weathered per its numbers."""
     hx, hy = L / 2, D / 2
@@ -192,7 +192,9 @@ def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, we
     ridge = eave + (hy * math.tan(pitch) if roof_form == "gable" else (D * math.tan(pitch) if roof_form == "pent" else 0.3))
     for o, al, ln, nm in ring:
         if plinth:
-            walls.wall(o, al, UP, [(0, -0.4), (ln, -0.4), (ln, 0.6), (0, 0.6)], "plinth", -0.4)
+            out = (al[1], -al[0], 0)                                # the wall's outward normal: the plinth 3.5 cm proud
+            op = tuple(o[i] + out[i] * 0.035 - al[i] * 0.035 for i in range(3))
+            walls.wall(op, al, UP, [(0, -0.4), (ln + 0.07, -0.4), (ln + 0.07, 0.6), (0, 0.6)], plinth_kind, 0.0)
         z0 = 0.6 if plinth else -0.4
         mid = min(3.0, eave) if upper else eave
         walls.wall(o, al, UP, [(0, z0), (ln, z0), (ln, mid), (0, mid)], lower, 0.0)
@@ -317,7 +319,8 @@ street = [("roof_clay", CL[0], 0.0), ("roof_slate", SL[0], 0.0), ("roof_clay", C
 for i, (rf, rt, ru) in enumerate(street):
     row, col_ = divmod(i, 4)
     building("t%d" % i, (300 + col_ * 16, row * 20, 0), 12, 8, 5.8, "wall_plaster", None, rf, P[i % len(P)], rt, 0.6,
-             1 + i % 2, roof_u=ru)
+             1 + i % 2, roof_u=ru, plinth_kind=("plinth_stone", "plinth_render", "plinth_tar")[i % 3])
 shot(sc, cam, co, "roofs_treetop", (300 - 14, -26, 24), (318, 10, 4), 32)
 shot(sc, cam, co, "roofs_close", (300 + 2, -12, 14), (306, 4, 7), 28)
 shot(sc, cam, co, "roofs_300m", (324, -290, 300), (324, 10, 0), 50)
+shot(sc, cam, co, "plinths_eye", (306, -9, 1.6), (318, 0, 0.6), 28)
