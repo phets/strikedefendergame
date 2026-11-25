@@ -153,3 +153,20 @@ the build script:
 - **Looks:** each look in `looks` names the map tags it matches (`building=*`), the area range for untagged buildings
   (`untaggedArea`, m²) and the range it is drawn for (`areaM2`).
 - **Chimneys:** 36 triangles each.
+
+## Version 3: the roofs drawn, not tiled (the owner's verdict)
+
+The owner said the grey roofs' patterns were too regular and looked computer-made. So `roof_clay` and `roof_slate`
+are now laid course by course by `tools/roofs.py`, with no photo tiled:
+- **Slate:** courses of 20 cm, each slate 22–40 cm wide in its own tone, one in fifty replaced, the odd one slipped,
+  lichen and moss toward the eaves, and streaks down from the ridge.
+- **Clay:** interlocking tiles 22 × 34 cm, with their pan and roll and lip in the normal map. Each tile has its own
+  red; a few are burnt or replaced, and there is moss in the pans toward the eaves.
+- **No repeat:** each strip is unique over its 31.5 m and about 6 m up the slope, so a house's roof shows no repeat.
+  The strip's `variants` name three windows across it (`uOffsetMetres` 0, 10.5, 21), so neighbours differ. The
+  generator can also take any offset.
+- **Verge:** a new strip, `roof_verge`, is the gable's edge, 0.31 m across. Lay it along each verge, its top edge
+  outward.
+- **Plaster patches:** softened (strength 0.3, smaller and soft-edged). They read as white clouds before.
+- **Renders:** `strikedefendergame-assets-trim4-roofs.png` in the shared notes shows a street of 12 × 8 m houses from
+  treetop height, close up and from 300 m.

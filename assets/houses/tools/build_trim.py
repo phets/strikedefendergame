@@ -193,19 +193,25 @@ boards = load("Planks012_1K-JPG"); boards["c"] = tint(boards["c"], (104, 86, 66)
 s, tw = strip(boards, 1.5, 3.0, turn=True)
 put("wall_barn_boards", s, tw, 3.0, 1.5, False, "weathered barn boards, upright")
 
-# --- the roofs (3 m of slope; v runs up the slope, the eaves at the strip's bottom)
-clay = {"c": tint(Image.open(find("PH_roof_tiles", "diff")).convert("RGB"), (132, 70, 50)),
-        "n": Image.open(find("PH_roof_tiles", "nor_gl")).convert("RGB"), "r": Image.open(find("PH_roof_tiles", "rough")).convert("L"),
-        "a": Image.open(find("PH_roof_tiles", "_ao_")).convert("L")}
-s, tw = strip(clay, 3.0, 3.0)                        # 12 rows a tile: a row 25 cm
-put("roof_clay", s, tw, 3.0, 3.0, True, "red-brown clay tiles, weathered; tint it per house (trim.json's tints)")
-
-slate = load("RoofingTiles001_1K-JPG")
-# its contrast lowered a third toward its mean, as the church's (assets/landmarks/geisa-church): roofs of slate read
-# evener than the source from above
-slate["c"] = tint(Image.blend(slate["c"], Image.new("RGB", slate["c"].size, tuple(int(v) for v in np.asarray(slate["c"]).reshape(-1, 3).mean(axis=0))), 0.35), (78, 82, 88))
-s, tw = strip(slate, 3.0, 3.0)                       # 16 rows a tile: a row 19 cm
-put("roof_slate", s, tw, 3.0, 3.0, True, "slate; tint it per house (trim.json's tints)")
+# --- the roofs, drawn course by course (roofs.py: the owner's verdict was that the first sheet's roofs looked
+# computer-made). Each strip is unique over its 31.5 m and about 6 m up the slope, so a house's roof (about 6 m of
+# slope) shows no repeat, and neighbours take different windows of it: the `variants` in trim.json name three.
+# v runs up the slope, the eaves at the strip's bottom.
+import roofs
+for name, fn, seed, note in (("roof_clay", roofs.clay, 1951, "interlocking clay tiles laid one by one: each its own red, "
+                              "a few burnt or replaced, moss in the pans toward the eaves; tint it per house"),
+                             ("roof_slate", roofs.slate, 1961, "slates laid one by one, 20 cm a course, each its own size "
+                              "and tone, a few replaced or slipped, lichen and moss low down, streaks from the ridge; "
+                              "tint it per house")):
+    r_ = fn(CW, round(6.0 * PX), PX, seed)
+    h_m = r_["c"].size[1] / PX
+    put(name, {k: r_[k] for k in ("c", "n", "r", "a")}, CW / PX, round(h_m, 4), round(h_m, 4), True, note)
+    spec["strips"][-1]["variants"] = [{"name": "a", "uOffsetMetres": 0.0}, {"name": "b", "uOffsetMetres": 10.5},
+                                      {"name": "c", "uOffsetMetres": 21.0}]
+r_ = roofs.verge(CW, 20, PX, 1971)
+put("roof_verge", r_, CW / PX, 20 / PX, 20 / PX, False,
+    "the gable's verge: a row of narrow verge slates over a mortar fillet, 0.31 m across; lay it along each verge, "
+    "its top edge outward")
 
 sheet = load("CorrugatedSteel005_1K-JPG"); sheet["c"] = tint(Image.fromarray(np.uint8(np.asarray(sheet["c"].convert("L"))[..., None].repeat(3, 2))), (150, 150, 144))
 sheet["r"] = sheet["r"].point(lambda v: max(v, 200))
@@ -457,7 +463,7 @@ def smooth(x, a, b):
 # channel A: the tone of each tile, brick, block or sheet (a cell grid that tiles with its strip: cell width and
 # height in metres, every other row offset by half a cell); elsewhere a fine mottle. Large soft patches (fade,
 # sun-bleach, retiled areas) are the shader's, in world space, since a strip repeats every few metres.
-CELLS = {"roof_clay": (0.21, 0.25, True), "roof_slate": (0.25, 3.0 / 16, True), "wall_brick": (0.25, 1 / 14, True),
+CELLS = {"wall_brick": (0.25, 1 / 14, True),
          "plinth": (0.5, 0.25, True), "wall_concrete_block": (0.5, 0.25, True), "roof_ridge": (0.4, None, False),
          "roof_corrugated": (1.0, None, False), "wall_corrugated": (1.0, None, False), "roof_felt": (None, 1.0, False),
          "wall_planks_rough": (None, 0.2, False), "wall_barn_boards": (0.2, None, False)}
@@ -481,7 +487,7 @@ for reg in regions:
     streaks = periodic_noise(rep, w, 0.15, 1.6)                       # grime: upright streaks and blotches
     blots = periodic_noise(rep, w, 0.6, 0.6)
     grime = np.clip(0.65 * smooth(streaks, 0.55, 0.85) + 0.5 * smooth(blots, 0.6, 0.9), 0, 1)
-    patches = smooth(periodic_noise(rep, w, 0.9, 0.7), 0.62, 0.7)      # patched and flaking plaster: hard-edged blobs
+    patches = smooth(periodic_noise(rep, w, 0.5, 0.4), 0.7, 0.82)     # patched and flaking plaster: small, soft-edged
     moss = smooth(periodic_noise(rep, w, 0.25, 0.25), 0.5, 0.8)        # moss and lichen: small clumps
     if reg["kind"] == "opening":
         var = np.full((rep, w), 0.5)
@@ -508,7 +514,7 @@ spec["weathering"] = {
               "underEavesMetres": 1.2, "atFootMetres": 0.8, "gradientStrength": 0.6,
               "formula": "albedo = mix(albedo, colour, clamp(wear * (strength * r + gradientStrength * max(eaves, foot)), 0, 1)), "
                          "eaves = 1 - clamp((wallTop - z) / underEavesMetres), foot = 1 - clamp(z / atFootMetres)"},
-    "patches": {"channel": "g", "lighter": [214, 208, 194], "darker": [150, 146, 138], "strength": 0.6,
+    "patches": {"channel": "g", "lighter": [214, 208, 194], "darker": [150, 146, 138], "strength": 0.3,
                 "appliesTo": "the tintable walls (albedo alpha 1): plaster and the half-timbering's infill",
                 "formula": "albedo = mix(albedo, hash(house) < 0.5 ? lighter : darker, wear * strength * g * alpha)"},
     "moss": {"channel": "b", "colour": [70, 82, 46], "strength": 0.7,
