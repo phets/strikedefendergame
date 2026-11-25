@@ -113,6 +113,11 @@ export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.routes[v.rou
 /** Where a vehicle will be in `dt` s at the column's speed if nothing stops it (the rings of step C read it). */
 export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, v.along + b.column.speed * dt));
 
+/** Each running vehicle on the map: where it is now and where it will be in `dt` s if nothing stops it. */
+export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: XY }[] {
+  return s.vehicles.filter(v => v.hp > 0 && v.along + b.column.speed * dt >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
+}
+
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the strikes landed when due and their damage dealt. */
 export function step(s: Battle, b: Balance): void {

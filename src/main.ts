@@ -9,7 +9,8 @@
  */
 import balanceTable from './balance.json';
 import { frameSteps, newClock, nextSpeed } from './rules/clock';
-import { approachOf, isLost, isReady, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance } from './rules/battle';
+import { approachOf, isLost, isReady, newBattle, orderStrike, routesOf, step, vehiclePlace, vehiclesIn, type AssetSpec, type Balance } from './rules/battle';
+import { assetList, type AssetState } from './ui/assets';
 import { roadGraph } from './rules/roadGraph';
 import { positionSvg } from './ui/position';
 import { loadArea } from './game/loadArea';
@@ -24,6 +25,7 @@ const BALANCE = balanceTable as unknown as Balance;
 declare global {
   interface Window {
     __strike?: {
+      pick(k: number): void;
       time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
@@ -54,7 +56,10 @@ async function start(): Promise<void> {
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   const area = await loadArea();
   const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, 1985);
-  const asset = BALANCE.assets[0]!, pos = BALANCE.position;
+  const pos = BALANCE.position;
+  /** The asset picked (its card glows; the cursor ring is its): the first at the start. */
+  let picked = 0;
+  const asset = (): AssetSpec => BALANCE.assets[picked]!;
   const canvas = document.body.appendChild(document.createElement('canvas'));
   const view = await createView(area, canvas);
   // The camera opens on the first column's entry, close, looking down its road toward the position.
@@ -67,11 +72,13 @@ async function start(): Promise<void> {
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y) };
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
-    readiness: () => (isReady(battle, asset) ? 1 : battle.strikes.some(k => k.asset === asset.id) ? 0 : 1 - ((battle.readyAt[asset.id] ?? 0) - battle.time) / asset.rearm),
-    readyIn: () => Math.max(0, (battle.readyAt[asset.id] ?? 0) - battle.time),
-    approach: () => approachOf(asset), order: (a, z) => orderStrike(battle, asset, a, z),
+    readiness: () => readinessOf(asset()),
+    readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
+    approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), a, z); },
+    vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
-  }, () => asset);
+  }, asset);
+  const list = assetList(document.body.appendChild(document.createElement('div')), BALANCE.assets, k => { picked = k; });
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyP') clock.isPaused = !clock.isPaused;
     if (e.code === 'BracketRight') clock.speed = nextSpeed(clock.speed, 1);
@@ -79,20 +86,22 @@ async function start(): Promise<void> {
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
-  /** The asset's state in one line: its name and weapon, then READY, its strike's countdown, or its rearm. */
-  const assetLine = () => {
-    const landing = battle.strikes.find(k => k.asset === asset.id), name = `${asset.name} · ${asset.weapon}`;
-    if (isLost(battle)) return name;
-    if (landing) return `${name} · ${mmss(landing.at - battle.time)}`;
-    if (!isReady(battle, asset)) return `${name} · REARMING ${mmss((battle.readyAt[asset.id] ?? 0) - battle.time)}`;
-    return `${name} · READY`;
+  /** How ready an asset is, 0 (just ordered) to 1 (ready). */
+  const readinessOf = (a: AssetSpec) => (isReady(battle, a) ? 1 : battle.strikes.some(k => k.asset === a.id) ? 0 : Math.max(0, 1 - ((battle.readyAt[a.id] ?? 0) - battle.time) / a.rearm));
+  /** An asset's state for its card. */
+  const stateOf = (a: AssetSpec): AssetState => {
+    if (isLost(battle)) return { kind: 'idle' };
+    const landing = battle.strikes.find(k => k.asset === a.id);
+    if (landing) return { kind: 'inbound', inS: landing.at - battle.time };
+    return isReady(battle, a) ? { kind: 'ready' } : { kind: 'rearming', inS: (battle.readyAt[a.id] ?? 0) - battle.time, done: readinessOf(a) };
   };
 
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number }[] = [];
   let last = performance.now(), frames = 0;
   window.__strike = {
-    time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset),
+    time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset()),
+    pick: (k: number) => { picked = k; },
     hold: () => battle.hold, inside: () => battle.inside,
     aheadOfLead(seconds) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
@@ -121,8 +130,8 @@ async function start(): Promise<void> {
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${orders.draw()}</svg>`;
-    hud.textContent = `${assetLine()}
-${mmss(battle.time)}${isLost(battle) ? ' · LOST' : clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills}`;
+    list.update(picked, BALANCE.assets.map(stateOf));
+    hud.textContent = `${mmss(battle.time)}${isLost(battle) ? ' · LOST' : clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills}`;
     frames++;
     requestAnimationFrame(frame);
   };

@@ -10,6 +10,8 @@
  *   faint tether runs on to the cursor.
  * - The time to impact is a small number at the pattern. Once ordered, the pattern stays on the ground, dimmer, its
  *   number counting down, until the impacts.
+ * - While drawing, a small hollow red mark on the ground where each enemy vehicle will be when the hits land, a faint
+ *   line back to where it is now (the lead the player must give, seen, never told).
  * - A right-click or Escape during the drag cancels it.
  *
  * Drawing and input only: the rules take the order (src/rules/battle.ts orderStrike).
@@ -37,6 +39,8 @@ export interface OrderContext {
   approach(): number;
   /** Orders the strike drawn from `start` to `end`. */
   order(start: XY, end: XY): void;
+  /** Where each enemy vehicle running now will be in `dt` s if nothing stops it, and where it is now. */
+  vehiclesIn(dt: number): { now: XY; then: XY }[];
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
   pending(): { laid: Laid; aims: XY[]; inS: number }[];
 }
@@ -97,6 +101,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => Asse
       let svg = '';
       for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
       if (start) {
+        for (const v of c.vehiclesIn(asset().toImpact)) {
+          const a = on(v.now), z = on(v.then);
+          if (!z.isVisible) continue;
+          svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${z.x.toFixed(1)}" y2="${z.y.toFixed(1)}" stroke="rgba(240,80,60,0.25)" stroke-width="1"/>`
+            + `<circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="6" fill="none" stroke="rgba(245,85,60,0.95)" stroke-width="2"/>`;
+        }
         const end = cursor ?? start, laid = layPattern(asset().pattern, start, end, c.approach());
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         svg += pattern(laid, aimsOf(asset().pattern, laid, createRng(7)), 1, mmss(asset().toImpact));
