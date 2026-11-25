@@ -1,0 +1,146 @@
+{
+ "about": "Geisa's parish church's atlas (a video game: 1985). u and v are fractions of the sheet from its top-left corner, as glTF reads uvs. Strips tile left to right (u = metres / tileWidthMetres) and repeat upward every repeatMetres; openings are single rectangles, their sizes in metres.",
+ "size": [
+  2048,
+  2048
+ ],
+ "pxPerMetre": 64,
+ "openingPxPerMetre": 100,
+ "strips": [
+  {
+   "name": "rubble",
+   "v0": 0.0,
+   "v1": 0.09375,
+   "heightMetres": 3.0,
+   "tileWidthMetres": 33.0,
+   "repeatMetres": 3.0,
+   "note": "the walls' sandstone rubble, ochre-brown"
+  },
+  {
+   "name": "ashlar",
+   "v0": 0.09375,
+   "v1": 0.1875,
+   "heightMetres": 3.0,
+   "tileWidthMetres": 31.5,
+   "repeatMetres": 1.5,
+   "note": "red sandstone ashlar: buttresses, corners, dressings"
+  },
+  {
+   "name": "slate",
+   "v0": 0.1875,
+   "v1": 0.28125,
+   "heightMetres": 3.0,
+   "tileWidthMetres": 33.0,
+   "repeatMetres": 3.0,
+   "note": "the roofs' slate, a row 19 cm"
+  },
+  {
+   "name": "slate_fine",
+   "v0": 0.28125,
+   "v1": 0.34375,
+   "heightMetres": 2.0,
+   "tileWidthMetres": 32.0,
+   "repeatMetres": 1.0,
+   "note": "the tower cap's finer slate"
+  },
+  {
+   "name": "plinth",
+   "v0": 0.34375,
+   "v1": 0.375,
+   "heightMetres": 1.0,
+   "tileWidthMetres": 32.0,
+   "repeatMetres": 1.0,
+   "note": "the plinth: darker red ashlar"
+  },
+  {
+   "name": "cornice",
+   "v0": 0.375,
+   "v1": 0.390625,
+   "heightMetres": 0.5,
+   "tileWidthMetres": 32.0,
+   "repeatMetres": 0.5,
+   "note": "the eaves' moulded stone cornice"
+  },
+  {
+   "name": "balustrade",
+   "v0": 0.390625,
+   "v1": 0.421875,
+   "heightMetres": 1.0,
+   "tileWidthMetres": 32.0,
+   "repeatMetres": 1.0,
+   "note": "the tower's pierced sandstone balustrade"
+  }
+ ],
+ "openings": [
+  {
+   "name": "window_nave",
+   "u0": 0.00390625,
+   "v0": 0.42578125,
+   "u1": 0.091796875,
+   "v1": 0.7431640625,
+   "widthMetres": 1.8,
+   "heightMetres": 6.5,
+   "note": "the nave's pointed window: leaded glass, a mullion, tracery"
+  },
+  {
+   "name": "window_choir",
+   "u0": 0.0966796875,
+   "v0": 0.42578125,
+   "u1": 0.1943359375,
+   "v1": 0.8408203125,
+   "widthMetres": 2.0,
+   "heightMetres": 8.5,
+   "note": "the choir's tall pointed window, two mullions"
+  },
+  {
+   "name": "window_small",
+   "u0": 0.19921875,
+   "v0": 0.42578125,
+   "u1": 0.2431640625,
+   "v1": 0.50390625,
+   "widthMetres": 0.9,
+   "heightMetres": 1.6,
+   "note": "a small pointed window (tower, turret)"
+  },
+  {
+   "name": "portal",
+   "u0": 0.248046875,
+   "v0": 0.42578125,
+   "u1": 0.365234375,
+   "v1": 0.630859375,
+   "widthMetres": 2.4,
+   "heightMetres": 4.2,
+   "note": "the south portal: a pointed arch in two orders, a board door"
+  },
+  {
+   "name": "louvres",
+   "u0": 0.3701171875,
+   "v0": 0.42578125,
+   "u1": 0.4482421875,
+   "v1": 0.552734375,
+   "widthMetres": 1.6,
+   "heightMetres": 2.6,
+   "note": "the tower's twin louvred openings (the bells)"
+  },
+  {
+   "name": "lantern_clock",
+   "u0": 0.453125,
+   "v0": 0.42578125,
+   "u1": 0.5703125,
+   "v1": 0.6455078125,
+   "widthMetres": 2.4,
+   "heightMetres": 4.5,
+   "note": "the octagonal clock storey's face with its clock"
+  },
+  {
+   "name": "lantern_plain",
+   "u0": 0.5751953125,
+   "v0": 0.42578125,
+   "u1": 0.6923828125,
+   "v1": 0.6455078125,
+   "widthMetres": 2.4,
+   "heightMetres": 4.5,
+   "note": "the octagonal clock storey's face, a small window"
+  }
+ ]
+}
