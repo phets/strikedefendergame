@@ -18,6 +18,9 @@ import { edgeTextures } from '../ground/hardEdges';
 import { cascadeShadows, dayPost, lightTheDay } from './daylight';
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
+import { areaTrees, type Box } from '../trees/areaForest';
+import { BANDS, forest, type Forest } from '../trees/forest';
+import { canopyHull } from '../trees/canopyHull';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
@@ -34,7 +37,7 @@ import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E). */
 const GEISA = { x: 900, y: -4376 };
 /** The backdrop's half-width round the patch, m. */
-const BACKDROP = 7000;
+let BACKDROP = 7000;
 /** The haze's colour (the sky near the horizon). */
 const HAZE = 0xb4c6d6;
 
@@ -54,6 +57,16 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   wood: { dist: 380, el: 9, from: 200, at: { x: 600, y: -4800 } },
   // From step 4b: standing at a field's edge, about 3 m up (the near ground's grass and stalks).
   ground: { dist: 25, el: 7, from: 230, at: { x: 1600, y: -4660 } },
+};
+
+/** The play area for the full-area measure: 16 × 12 km round Geisa (the area's frame, m). */
+const PLAY: Box = { x0: GEISA.x - 8000, y0: GEISA.y - 6000, w: 16000, h: 12000 };
+/** The views of the full-area measure: over the area's densest wood (95 % forest within 2 km), from treetop height
+ * and from 500 m, and from the highest camera (about 3 km up). */
+export const AREA_VIEWS: typeof VIEWS = {
+  areaWood: { dist: 300, el: 12, from: 250, at: { x: 5900, y: -7876 } },
+  areaHill: { dist: 1200, el: 25, from: 250, at: { x: 5900, y: -7876 } },
+  areaHigh: { dist: 4000, el: 50, from: 200, at: { x: GEISA.x, y: GEISA.y } },
 };
 
 /** The tree files (3D MODELS' assets/trees), in trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
@@ -85,6 +98,22 @@ function backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile): THREE.Mesh {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 }));
+}
+
+/** The bytes of every buffer the scene's meshes hold (vertices, indices, instance lists): the GPU memory they take,
+ * less the textures'. */
+function bufferBytes(scene: THREE.Scene): number {
+  const seen = new Set<unknown>();
+  let bytes = 0;
+  const add = (a: { array: ArrayLike<number> & { byteLength: number } } | null | undefined) => { if (a && !seen.has(a)) { seen.add(a); bytes += a.array.byteLength; } };
+  scene.traverse(o => {
+    const m = o as THREE.Mesh & Partial<THREE.InstancedMesh>;
+    if (!m.isMesh) return;
+    for (const a of Object.values(m.geometry.attributes)) add(a as never);
+    add(m.geometry.index as never);
+    add(m.instanceMatrix as never);
+  });
+  return bytes;
 }
 
 /** Gunzips bytes. */
@@ -131,7 +160,11 @@ function postChain(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: T
 }
 
 /** What a step adds to the patch: from step 2, the fields. */
-export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean; near?: boolean }
+export interface PatchStep {
+  fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean; near?: boolean;
+  /** The full-area measure: the whole play area's trees (areaForest.ts, forest.ts) and the canopy hull. */
+  area?: boolean;
+}
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
 async function start(s: PatchStep): Promise<void> {
@@ -154,15 +187,25 @@ async function start(s: PatchStep): Promise<void> {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
   scene.fog = new THREE.Fog(HAZE, 3000, 12000);
-  scene.add(ground, backdrop(area, await gunzip(await (await fetch(groundBin)).arrayBuffer()), p));
+  if (s.area) BACKDROP = 11000;
+  const gridRaw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
+  scene.add(ground, backdrop(area, gridRaw, p));
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
   if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(GEISA.x, 300, -GEISA.y));
   else if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000);
-  let stands: TreeStands | undefined;
-  if (s.trees) {
+  let stands: TreeStands | undefined, woods: Forest | undefined;
+  const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
+  if (s.area) {
+    const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
+    const t = areaTrees(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5);
+    woods = await forest(renderer, t, TREE_FILES);
+    scene.add(woods.group, canopyHull(grid, PLAY, 1.5, BANDS.standIn));
+    window.__look.trees = woods.stats.total;
+    if (s.day) cascadeShadows(scene, sun);
+  } else if (s.trees) {
     stands = await treeStands(new Float32Array((await bytesOf(patchTrees)).buffer), TREE_FILES);
     scene.add(stands.group);
     window.__look.trees = stands.count;
@@ -170,18 +213,24 @@ async function start(s: PatchStep): Promise<void> {
   }
   const groundAt = (x: number, y: number) => {
     const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
-    return heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]!;
+    if (i < 0 || j < 0 || i >= n || j >= n) {
+      // Outside the patch: the area's 30 m grid.
+      const gi = Math.min(grid.nx - 1, Math.max(0, Math.round((x - grid.x0) / grid.step))), gj = Math.min(grid.ny - 1, Math.max(0, Math.round((y - grid.y0) / grid.step)));
+      return grid.heights[gj * grid.nx + gi]!;
+    }
+    return heights[j * n + i]!;
   };
+  const views = s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   let near: NearGround | undefined;
   if (s.near && fields && edges) {
     near = nearGround({ p, heights, weights, colors: color, fields, edges });
     scene.add(near.mesh);
   }
   const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
-  const draw = { render: async () => { stands?.update(camera); near?.update(camera); await drawn.render(); } };
+  const draw = { render: async () => { stands?.update(camera); woods?.update(camera); near?.update(camera); await drawn.render(); } };
   Object.assign(window.__look, {
-    views: Object.keys(VIEWS),
-    setView: (v: string) => place(camera, VIEWS[v]!, groundAt),
+    views: Object.keys(views),
+    setView: (v: string) => place(camera, views[v]!, groundAt),
     // The GPU time of each frame: every pass's timestamps summed (resolveTimestampsAsync's own return: the renderer's
     // info held only the last pass's, which under-read a post chain). cpuMs: the frame's own time on the page.
     frames: async (count: number) => {
@@ -193,7 +242,9 @@ async function start(s: PatchStep): Promise<void> {
         const ms = await renderer.resolveTimestampsAsync('render');
         if (typeof ms === 'number' && ms > 0) { gpu += ms; gpuN++; }
       }
-      return { cpuMs: cpu / count, gpuMs: gpuN ? gpu / gpuN : null };
+      // The full-area measure also reports the trees drawn by band and the memory held.
+      const extra = woods ? { drawn: { ...woods.stats }, heapMB: Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 2 ** 20), buffersMB: Math.round(bufferBytes(scene) / 2 ** 20) } : {};
+      return { cpuMs: cpu / count, gpuMs: gpuN ? gpu / gpuN : null, ...extra };
     },
   });
   place(camera, VIEWS.high!, groundAt);

@@ -32,7 +32,7 @@ const THROUGH = vec3(0.3, 0.34, 0.27);
 type Level = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
 
 /** A tree file's two levels. */
-interface TreeFile { near: Level; middle: Level }
+export interface TreeFile { near: Level; middle: Level }
 
 /** A material of the tree files as a node material that sways in the wind. */
 function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial {
@@ -50,7 +50,7 @@ function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial 
 }
 
 /** The tree file at `url`, its levels' meshes with swaying materials. */
-async function loadTree(url: string): Promise<TreeFile> {
+export async function loadTree(url: string): Promise<TreeFile> {
   const gltf = await new GLTFLoader().loadAsync(url), levels: Record<string, Level> = {};
   const cache = new Map<THREE.Material, THREE.Material>();
   for (const name of ['near', 'middle']) {
