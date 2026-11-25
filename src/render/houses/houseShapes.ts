@@ -33,15 +33,22 @@ export interface Tints { baseMean: number[]; palette: number[][] | string; weigh
 /** What the shapes read of trim.json. */
 export interface Trim { strips: Strip[]; openings: Opening[]; tints: Record<string, Tints | string> }
 
-/** A building of the map: its outline (x, y pairs, the area's frame), the ground's height under it and its top. */
-export interface Footprint { ring: ArrayLike<number>; base: number; top: number }
+/** A building of the map: its outline (x, y pairs, the area's frame), the ground's height under it and its top (the
+ * map's, on the old game's terrain); and, where the drawing has it, the drawn ground's lowest and highest under its
+ * outline (the walls stand on these, not on the map's base: the patch's ground stood a metre or more above it under 797
+ * of the patch's 1,236 houses, and sank them), and whether it is in the old town. */
+export interface Footprint { ring: ArrayLike<number>; base: number; top: number; ground?: { min: number; max: number }; oldTown?: boolean }
+
+/** What a building came out as, for the rules' test: its look, storeys, the roof's lowest edge over the highest ground
+ * under it, m, and the roof's height over the walls' (both the worst of its wings). */
+export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean }
 
 /** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
  * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio), and info (wear, isRoof, height over the
  * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn). */
 export interface Shapes {
   position: Float32Array; normal: Float32Array; tangent: Float32Array; rect: Float32Array; tile: Float32Array;
-  tint: Float32Array; info: Float32Array; index: Uint32Array; chimneys: number[]; counts: Record<string, number>;
+  tint: Float32Array; info: Float32Array; index: Uint32Array; chimneys: number[]; counts: Record<string, number>; built: Built[];
 }
 
 /** How nearly rectangular an outline must be (its area over its oriented box's) to be built on that box. */
@@ -53,7 +60,12 @@ const EAVES_OUT = 0.5, GABLE_OUT = 0.3;
 /** A building of a garage's area taller than this, m, is a small house. */
 const SMALL_HOUSE = 4.5;
 /** How high a shed's or garage's walls stand, m (the map's top for them is often a house's guess). */
-const LOW_WALLS = { shed: 2.4, garage: 2.7 } as const;
+const LOW_WALLS = { shed: 2.6, garage: 2.8 } as const;
+/** A storey's height to the eaves, m (a floor and its ceiling), and the roof's height at most over the walls' (the lead's
+ * rule after the owner's question, "roofs all the way to the ground"). */
+const STOREY_EAVES = 2.9, ROOF_OVER_WALL = 1.5;
+/** The widest a house's pitch may be on a wide outline: 35° from 14 m across, 28° from 20 m. */
+const WIDE = [{ from: 20, pitch: 28 }, { from: 14, pitch: 35 }] as const;
 /** How far an opening stands off its wall, m. */
 const OFF_WALL = 0.03;
 
@@ -146,10 +158,12 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 
 /** The shapes of every footprint in `list` (the module comment). */
 export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985): Shapes {
-  const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {};
+  const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [];
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
-  list.forEach((f, n) => {
+  list.forEach((given, n) => {
+    // On the drawn ground: the walls from its lowest under the outline, the map's height kept over it.
+    const f: Footprint = given.ground ? { ...given, base: given.ground.min, top: given.ground.min + (given.top - given.base) } : given;
     const rnd = seeded(seed * 7919 + n), { area } = ringArea(f.ring);
     if (area < 4) return;
     // By area, as trim.json's looks say; but a building of a garage's area as tall as a house is a small house (the
@@ -167,28 +181,37 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985)
     const rect = box.fill >= FILL;
     const kind = look.name + (rect ? '' : wings(f.ring, box) ? '_wings' : '_outline');
     counts[kind] = (counts[kind] ?? 0) + 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip };
+    const high = f.ground?.max ?? f.base;
+    // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
+    const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0 } };
     const parts = rect ? [box] : wings(f.ring, box);
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
+    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown });
   });
   return {
     position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
-    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), index: new Uint32Array(B.idx), chimneys, counts,
+    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), index: new Uint32Array(B.idx), chimneys, counts, built,
   };
 }
 
 /** What a building's parts share. */
-interface Ctx { B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number }
+interface Ctx {
+  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
+  /** The highest ground under the outline, the storeys, and the worst roof edge and roof-over-wall so far. */
+  high: number; storeys: number; worst: { edge: number; ratio: number };
+}
 
 /** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
  * metres along, linear between its ends), with its plinth and its openings. */
 function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, openings: boolean, door: boolean): void {
   const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, len = Math.hypot(dx, dy);
   if (len < 0.05) return;
-  const along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0], z0 = c.f.base - SKIRT, zp = c.f.base + (c.look.plinth ? PLINTH : 0);
+  // The plinth's top over the highest ground under the house (on a slope it shows taller on the low side).
+  const along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0], z0 = c.f.base - SKIRT, zp = c.high + (c.look.plinth ? PLINTH : 0);
   const P = (s: number, z: number) => [a[0]! + along[0]! * s, a[1]! + along[1]! * s, z];
   if (c.look.plinth) c.B.poly([P(0, z0), P(len, z0), P(len, zp), P(0, zp)], out, along, c.plinth, [[0, z0 - zp + 1], [len, z0 - zp + 1], [len, 1], [0, 1]].map(([s, h]) => [s!, h! - 0.0001]), false);
   else c.B.poly([P(0, z0), P(len, z0), P(len, zp), P(0, zp)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, 0], [0, 0]], false);
@@ -225,12 +248,22 @@ function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: numb
   const { cx, cy, ux, uy } = box, L = box.length, W = box.width, vx = -uy, vy = ux;
   // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof (the lead on
   // step 6).
-  const pitch = c.look.form === 'flat' ? 0 : c.look.pitch + (c.rnd() - 0.5) * 12;
-  const rise = c.look.form === 'gable' ? (W / 2) * Math.tan((pitch * Math.PI) / 180) : W * Math.tan((pitch * Math.PI) / 180);
-  // The eaves from the map's top less the roof's rise, at least a storey over the plinth.
+  // The eaves by storeys over the highest ground (a barn's walls one tall storey), each building a little its own.
   const low = LOW_WALLS[c.look.name as keyof typeof LOW_WALLS];
-  const eaves = low ? c.f.base + low : Math.max(c.f.base + PLINTH + 2.6, c.f.top - (c.look.form === 'gable' ? rise : 0) + (c.rnd() - 0.5) * 0.8);
+  const eaves = low ? c.high + low : c.high + PLINTH + (c.look.name === 'barn' ? 3.6 : c.storeys * STOREY_EAVES) + (c.rnd() - 0.5) * 0.5;
+  const wallH = eaves - c.high;
+  // The pitch: the look's, each building its own (±6°), lower on a wide outline, and no steeper than keeps the roof
+  // within ROOF_OVER_WALL × the walls' height.
+  let pitch = c.look.form === 'flat' ? 0 : c.look.pitch + (c.rnd() - 0.5) * 12;
+  for (const w of WIDE) if (W >= w.from) { pitch = Math.min(pitch, w.pitch); break; }
+  const run = c.look.form === 'gable' ? W / 2 : W;
+  pitch = Math.min(pitch, (Math.atan((ROOF_OVER_WALL * wallH) / run) * 180) / Math.PI);
+  const rise = run * Math.tan((pitch * Math.PI) / 180);
+  // The eaves from the map's top less the roof's rise, at least a storey over the plinth.
   c.B.house.wallTop = eaves - c.f.base;
+  // For the rules' test: the roof's lowest edge (the eaves less the overhang's drop) and its height over the walls'.
+  c.worst.edge = Math.min(c.worst.edge, eaves - (c.look.form === 'flat' ? 0 : EAVES_OUT * Math.tan((pitch * Math.PI) / 180)) - c.high);
+  c.worst.ratio = Math.max(c.worst.ratio, rise / Math.max(0.1, wallH));
   // Roof height at t across the box (−W/2 … W/2).
   const at = (t: number) => (c.look.form === 'gable' ? eaves + rise * (1 - Math.abs(t) / (W / 2)) : c.look.form === 'pent' ? eaves + rise * (0.5 - t / W) : eaves);
   const G = (s: number, t: number, z = c.f.base) => [cx + ux * s + vx * t, cy + uy * s + vy * t, z];
@@ -314,7 +347,7 @@ function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (
   if (c.look.form !== 'gable') return;
   // The triangle over the eaves to the ridge.
   const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, len = Math.hypot(dx, dy), along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0];
-  const zp = c.f.base + (c.look.plinth ? PLINTH : 0), e = at(ta);
+  const zp = c.high + (c.look.plinth ? PLINTH : 0), e = at(ta);
   const ridge = G(s, 0, at(0));
   c.B.poly([[a[0]!, a[1]!, e], [b[0]!, b[1]!, e], ridge], out, along, c.wall, [[0, e - zp], [len, e - zp], [len / 2, at(0) - zp]], false);
   // An attic window in a house's gable, where the triangle has room (the lead on step 6: blank gable ends).
@@ -372,7 +405,8 @@ function ridgeCap(c: Ctx, G: (s: number, t: number, z?: number) => number[], s0:
  * the map's top is a guess), a flat felt roof triangulated over it (by ears: the outline is simple). */
 function outlineBuilding(c: Ctx): void {
   const r = c.f.ring, m = r.length / 2, { ccw } = ringArea(r);
-  const top = Math.max(c.f.base + PLINTH + 2.6, c.f.top);
+  const top = c.high + PLINTH + c.storeys * STOREY_EAVES;
+  c.worst.edge = Math.min(c.worst.edge, top - c.high);
   c.B.house.wallTop = top - c.f.base;
   const pt = (k: number) => [r[2 * k]!, r[2 * k + 1]!];
   for (let k = 0; k < m; k++) {

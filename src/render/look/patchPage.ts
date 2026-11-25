@@ -251,7 +251,13 @@ async function start(s: PatchStep): Promise<void> {
   };
   const views = s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   if (s.houses) {
-    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box);
+    // The drawn ground under each outline (bilinear between the patch's heights), for the walls to stand on.
+    const hs = p.heights.step, bilinear = (x: number, y: number) => {
+      const gx = Math.min(n - 1.001, Math.max(0, (x - p.box.x0) / hs)), gy = Math.min(n - 1.001, Math.max(0, (y - p.box.y0) / hs));
+      const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
+      return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
+    };
+    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear);
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href });
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(window.__look, { houses: v.counts, houseTriangles: v.triangles });

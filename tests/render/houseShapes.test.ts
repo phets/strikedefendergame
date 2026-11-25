@@ -26,7 +26,7 @@ test("an outline's oriented box: its long side, its size, how much it fills", ()
   expect(ringArea(rect(0, 0, 14, 9, 0.6)).area).toBeCloseTo(126, 6);
 });
 
-test('a house of 14 × 9 m: walls facing out, a gable roof facing up, its ridge 4.5 m over its eaves, a chimney', () => {
+test('a house of 14 × 9 m, 9 m tall on the map: walls facing out, a gable roof facing up over two storeys, a chimney', () => {
   const s = houseShapes([{ ring: rect(0, 0, 14, 9, 0.3), base: 300, top: 309 }], TRIM);
   expect(s.counts).toEqual({ house: 1 });
   expect(s.index.length % 3).toBe(0);
@@ -38,9 +38,9 @@ test('a house of 14 × 9 m: walls facing out, a gable roof facing up, its ridge 
     // A wall's normal points away from the house's middle.
     else if (Math.abs(ny) < 1e-6) expect(nx * x + nz * z).toBeGreaterThan(0);
   }
-  // Ridge at about the map's top (each house's eaves and pitch vary a little), its cap over it.
-  expect(top).toBeGreaterThan(308.2);
-  expect(top).toBeLessThan(310);
+  // Two storeys (eaves about 306.4 over the plinth), the ridge 4.5 m × tan(pitch, 39–51°) over them, its cap above.
+  expect(top).toBeGreaterThan(309.6);
+  expect(top).toBeLessThan(312.5);
   // 126 m²: one chimney.
   expect(s.chimneys.length).toBe(5);
 });

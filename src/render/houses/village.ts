@@ -14,10 +14,12 @@ import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial'
 /** Geisa's church: its origin in the area's frame and its ground (assets/landmarks/geisa-church README), and how far
  * round it the map's own outline of it is left out, m. */
 const CHURCH = { x: 705, y: -4459, ground: 293.8, clear: 20 };
+/** The old town's reach round the church, m (tools/bake/plots.ts OLD_TOWN_RADIUS). */
+const OLD_TOWN = 260;
 
 /** The buildings of the area package (buildings.bin: rings as float pairs; buildings.json: offsets in points, base,
  * top) whose middle lies in `box`, less the church's. */
-export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }): Footprint[] {
+export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: (x: number, y: number) => number): Footprint[] {
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
     const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
@@ -27,7 +29,14 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
     cy /= ring.length / 2;
     if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.size || cy >= box.y0 + box.size) continue;
     if (Math.hypot(cx - CHURCH.x, cy - CHURCH.y) < CHURCH.clear) continue;
-    out.push({ ring, base: json.base[k]!, top: json.top[k]! });
+    // The drawn ground under the outline (its corners, its edges' middles and its middle), and the old town's reach.
+    let min = Infinity, max = -Infinity;
+    const probe = (x: number, y: number) => { const g = groundAt!(x, y); min = Math.min(min, g); max = Math.max(max, g); };
+    if (groundAt) {
+      probe(cx, cy);
+      for (let j = 0, m = ring.length / 2; j < m; j++) { const i2 = (j + 1) % m; probe(ring[2 * j]!, ring[2 * j + 1]!); probe((ring[2 * j]! + ring[2 * i2]!) / 2, (ring[2 * j + 1]! + ring[2 * i2 + 1]!) / 2); }
+    }
+    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ...(groundAt ? { ground: { min, max } } : {}), oldTown: Math.hypot(cx - CHURCH.x, cy - CHURCH.y) < OLD_TOWN });
   }
   return out;
 }
