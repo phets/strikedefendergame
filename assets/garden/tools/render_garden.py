@@ -98,7 +98,7 @@ run("wire", (9, 18), (-8, 18), end=False); place("wire_corner", (-8, 18), 0); ru
 # the neighbour's: a low wall with corner piers and a board door; green pickets beyond
 place("wall_corner", (12, -2), 0); run("wall", (12, -2), (18, -2)); place("wall_gate", (18, -2), 0); place("wall_end", (19, -2), 0)
 run("wall", (19, -2), (25, -2), end=False); place("wall_corner", (25, -2), 0); run("wall", (25, -2), (25, 10), end=False); place("wall_corner", (25, 10), 0)
-run("picket", (12, 10), (24, 10), "green")
+run("board", (12, 10), (24, 10), "green")
 # a pasture: post-and-rail with a field gate
 place("rail_corner", (-14, -8), 0); run("rail", (-14, -8), (-14, 27), end=False); place("rail_corner", (-14, 27), 0)
 run("rail", (-14, 27), (16, 27)); place("rail_gate", (16, 27), 0); place("rail_end", (19, 27), 0); run("rail", (19, 27), (34, 27))

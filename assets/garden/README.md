@@ -11,6 +11,7 @@ thousand segments, 3–5 thousand in view.
 | Type | Segment | Height | Triangles: segment / corner / end / gate |
 |---|---|---|---|
 | `picket`: pointed pickets every 13 cm, painted | 2.0 m | 1.0 m | 12 / 10 / 10 / 14 |
+| `board`: close boards with a capping strip, painted | 2.0 m | 1.6 m | 16 / 10 / 10 / 22 |
 | `rail`: post and two rails, bare weathered wood | 2.5 m | 1.1 m | 26 / 10 / 10 / 48 (a 3.0 m field gate) |
 | `wire`: diamond wire mesh on concrete posts, the usual garden fence of the 1980s | 2.5 m | 1.2 m | 12 / 10 / 10 / 42 |
 | `wall`: low wall, render over a rubble foot, stone cap, 0.35 m thick | 2.0 m | 0.8 m | 12 / 20 / 20 / 10 |
@@ -42,7 +43,7 @@ thousand segments, 3–5 thousand in view.
 - **`garden_orm.png`:**
   - R: occlusion;
   - G: roughness;
-  - B: the paint mask, since metalness is unused. It is 1 on the pickets, boards, painted posts and gate leaves, a
+  - B: the paint mask, since metalness is unused. It is 1 on the pickets, close boards, painted posts and gate leaves, a
     neutral light grey that Rendering tints per instance (white, green, brown, weathered). The rails, concrete,
     wire and wall are not paintable.
 - **`garden_weather.png`:** the wear, as the house trim sheet's. Four masks in the same layout at half the resolution,

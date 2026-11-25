@@ -117,6 +117,17 @@ for xa, xb, ya, yb, al in ((0.06, 0.10, 0.04, 1.2, "y"), (0.90, 0.94, 0.04, 1.2,
 p.card(0.10, 0.90, 0.08, 1.16, "wire")
 add("wire_gate", p, 1.0, 1.2, False, **GATE)
 
+# ---- board: close boards, 2.0 m, 1.6 m, painted (Rendering: the front gardens' road side)
+p = Piece(); post(p, 0.0, 0.10, 1.66, "wood_paint")
+p.box(0.05, 2.0, 0.0, 1.6, -0.012, 0.012, "board", sides=("front", "back", "top"))
+add("board_segment", p, 2.0, 1.6, True)
+p = Piece(); post(p, 0.0, 0.13, 1.70, "wood_paint"); add("board_corner", p, 0.0, 1.70, True)
+p = Piece(); post(p, 0.0, 0.10, 1.66, "wood_paint"); add("board_end", p, 0.0, 1.66, True)
+p = Piece(); p.box(0.06, 0.95, 0.04, 1.6, -0.015, 0.015, "board", sides=("front", "back", "top", "left", "right"))
+brace(p, 0.10, 0.91, 0.20, 1.40, 0.08, "wood_paint")
+p.box(0.89, 0.94, 0.80, 0.86, 0.015, 0.05, "concrete", sides=("front", "top", "left", "right"))      # the latch
+add("board_gate", p, 1.0, 1.6, True, **GATE)
+
 # ---- wall: a low garden wall, 2.0 m, 0.8 m tall, 0.35 m thick; render over a rubble foot, a stone cap
 TOP, CAP, T = 0.72, 0.8, 0.175
 t_top = 1 - (TOP + 0.3) / 1.5                                         # the face's top in the wall region (its foot at 0)
