@@ -23,6 +23,9 @@ import { areaTrees, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
 import { footprintsIn, village } from '../houses/village';
+import { column } from '../units/column';
+import networkJson from '../../../areas/pointalpha-1985/network.json?url';
+import balance from '../../balance.json';
 import buildingsBin from '../../../areas/pointalpha-1985/buildings.bin?url';
 import buildingsJson from '../../../areas/pointalpha-1985/buildings.json?url';
 import patchPlots from '../../../areas/pointalpha-1985/patch-geisa/plots.bin?url';
@@ -66,6 +69,10 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   ground: { dist: 25, el: 7, from: 230, at: { x: 1600, y: -4660 } },
   // From step 6: Geisa's church and the old town round it, from about 40 m up.
   church: { dist: 150, el: 16, from: 150, at: { x: 705, y: -4459 } },
+  // The tank trial: the column on the road into Geisa from the south, from the play camera's 300 and 800 m.
+  tank300: { dist: 424, el: 45, from: 250, at: { x: 1186, y: -4990 } },
+  tank800: { dist: 1131, el: 45, from: 250, at: { x: 1186, y: -4990 } },
+  tankLow: { dist: 120, el: 14, from: 250, at: { x: 1190, y: -4880 } },
 };
 
 /** The play area for the full-area measure: 16 × 12 km round Geisa (the area's frame, m). */
@@ -181,6 +188,8 @@ export interface PatchStep {
   area?: boolean;
   /** From step 6: the houses, their chimneys and the church (src/render/houses). */
   houses?: boolean;
+  /** The tank trial: a column of T-72s on the road into Geisa from the south, drawn (the rules' size) or real (?tanks=). */
+  tanks?: boolean;
 }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
@@ -246,6 +255,15 @@ async function start(s: PatchStep): Promise<void> {
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href });
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(window.__look, { houses: v.counts, houseTriangles: v.triangles });
+  }
+  if (s.tanks) {
+    // The primary road into Geisa from the south (network.json r5316), from its end at the village backwards.
+    const net = (await (await fetch(networkJson)).json()) as { roads: { id: string; pts: [number, number][] }[] };
+    const road = net.roads.find(r => r.id === 'r5316')!, line = [...road.pts].reverse();
+    const size = new URLSearchParams(location.search).get('tanks') === 'real' ? 'real' : 'drawn';
+    const c = await column(new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, line.slice(1), { count: balance.column.vehicles, gap: balance.column.gap, body: balance.column.body, size }, groundAt);
+    scene.add(c.group);
+    Object.assign(window.__look, { tanks: { size, scale: c.scale, at: c.at.length } });
   }
   let near: NearGround | undefined;
   if (s.near && fields && edges) {
