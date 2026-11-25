@@ -1,0 +1,25 @@
+/**
+ * A road as the rules drive it: a polyline with the distance along it at each point; a place and a heading at any
+ * distance. Pure.
+ *
+ * @module
+ */
+
+/** A road to drive: its points (m, the area's frame), the distance along it at each, m, and its length, m. */
+export interface Route { pts: [number, number][]; cum: number[]; length: number }
+
+/** The route along `pts`. */
+export function routeOf(pts: [number, number][]): Route {
+  const cum = [0];
+  for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1]! + Math.hypot(pts[k]![0] - pts[k - 1]![0], pts[k]![1] - pts[k - 1]![1]));
+  return { pts, cum, length: cum[cum.length - 1] ?? 0 };
+}
+
+/** The place `d` m along the route (held at its ends) and the heading there (rad, clockwise from north). */
+export function placeAlong(r: Route, d: number): { x: number; y: number; heading: number } {
+  const at = Math.max(0, Math.min(r.length, d));
+  let k = 1;
+  while (k < r.cum.length - 1 && r.cum[k]! < at) k++;
+  const a = r.pts[k - 1]!, b = r.pts[k]!, seg = r.cum[k]! - r.cum[k - 1]! || 1, u = (at - r.cum[k - 1]!) / seg;
+  return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+}

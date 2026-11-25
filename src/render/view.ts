@@ -9,6 +9,10 @@
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
 import { groundMesh } from './standin/ground';
+import { roadsMesh } from './standin/roads';
+import { unitsLayer, type BurstPose, type UnitPose } from './standin/units';
+
+export type { BurstPose, UnitPose };
 
 /** The camera as the game's input leaves it: the point looked at (the rules' frame, m), the bearing it is seen from
  * (rad, clockwise from north), the tilt above the ground (rad) and the distance, m. The view owns the projection and
@@ -20,6 +24,10 @@ export interface Snapshot {
   /** The game time, s, and the speed (for effects drawn by time). */
   clock: { time: number; speed: number; isPaused: boolean };
   camera: CameraState;
+  /** Every vehicle, ours and theirs, where the rules have it. */
+  units: readonly UnitPose[];
+  /** The recent bursts (the picture shows each for a moment after its time). */
+  bursts: readonly BurstPose[];
 }
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
@@ -58,14 +66,19 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
   const sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
   sun.position.set(-0.5, 0.8, 0.4);
   const ground = groundMesh(area);
-  scene.add(sun, ground);
+  scene.add(sun, ground, roadsMesh(area));
+  const units = unitsLayer(scene);
   const cam = new THREE.PerspectiveCamera(35, 1, 10, 80000);
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3();
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
+  /** The metres one pixel covers at a point of the rules' frame. */
+  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
 
   const view: View = {
     backend,
     draw(s) {
       placeCamera(cam, s.camera, area);
+      cam.updateMatrixWorld();
+      units.update(s.units, s.bursts, s.clock.time, perPx);
       renderer.render(scene, cam);
     },
     resize(w, h) {
@@ -86,6 +99,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
     dispose() {
+      units.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();
       renderer.dispose();

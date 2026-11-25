@@ -1,0 +1,102 @@
+/**
+ * The battle as step A plays it (the lead's re-cut, 2026-11-25: something ugly to play first): columns of vehicles
+ * enter along one road at a set interval and drive it to its end; the player has one asset, ordered by a point and a
+ * direction; after its time to impact its bombs land along that line, scattered, and each burst takes hit points from
+ * the vehicles near it. Every number comes from the balance table (src/balance.json). Pure and seeded; stepped at the
+ * clock's fixed STEP.
+ *
+ * @module
+ */
+import { createRng, type Rng } from './rng';
+import { placeAlong, type Route } from './road';
+import { STEP } from './clock';
+
+/** The balance table's numbers the battle reads (src/balance.json). */
+export interface Balance {
+  column: { vehicles: number; gap: number; speed: number; hp: number; every: number; firstAt: number };
+  asset: { name: string; bombs: number; spacing: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number };
+}
+
+/** A vehicle: its id, how far along the road it is, m, its hit points; out of action at 0. */
+export interface Vehicle { id: string; along: number; hp: number }
+/** A strike on its way: where each bomb will land and when (game time, s). */
+export interface Strike { impacts: { x: number; y: number }[]; at: number }
+/** A burst: where and when (game time, s). */
+export interface Burst { x: number; y: number; t: number }
+
+/** The battle's state. */
+export interface Battle {
+  time: number;
+  rng: Rng;
+  route: Route;
+  vehicles: Vehicle[];
+  strikes: Strike[];
+  /** The bursts so far (the picture draws the recent ones by time). */
+  bursts: Burst[];
+  /** When the asset is ready again (game time, s). */
+  readyAt: number;
+  /** Columns sent, vehicles knocked out, vehicles that reached the road's end. */
+  sent: number;
+  kills: number;
+  through: number;
+  /** When the next column enters (game time, s). */
+  nextColumn: number;
+}
+
+/** A battle at its start on `route`, seeded. */
+export function newBattle(route: Route, b: Balance, seed: number): Battle {
+  return { time: 0, rng: createRng(seed), route, vehicles: [], strikes: [], bursts: [], readyAt: 0, sent: 0, kills: 0, through: 0, nextColumn: b.column.firstAt };
+}
+
+/** The place each bomb of a strike centred on `at` along `heading` (rad, clockwise from north) is aimed at. */
+export function aimPoints(b: Balance, at: { x: number; y: number }, heading: number): { x: number; y: number }[] {
+  const n = b.asset.bombs, sx = Math.sin(heading), sy = Math.cos(heading);
+  return Array.from({ length: n }, (_, k) => { const d = (k - (n - 1) / 2) * b.asset.spacing; return { x: at.x + sx * d, y: at.y + sy * d }; });
+}
+
+/** Whether the asset can be ordered now. */
+export const isReady = (s: Battle): boolean => s.time >= s.readyAt;
+
+/** Orders the asset on the line through `at` along `heading`: its bombs land after the time to impact, each scattered.
+ * False (and nothing done) while it is not ready. */
+export function orderStrike(s: Battle, b: Balance, at: { x: number; y: number }, heading: number): boolean {
+  if (!isReady(s)) return false;
+  const impacts = aimPoints(b, at, heading).map(p => {
+    const r = b.asset.scatter * Math.sqrt(s.rng.next()), a = s.rng.next() * 2 * Math.PI;
+    return { x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r };
+  });
+  s.strikes.push({ impacts, at: s.time + b.asset.toImpact });
+  s.readyAt = s.time + b.asset.toImpact + b.asset.rearm;
+  return true;
+}
+
+/** Where a vehicle is (m, the area's frame) and its heading. */
+export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.route, v.along);
+
+/** One step: a column sent when due, the vehicles driven on, the strikes landed when due, the bursts' damage dealt. */
+export function step(s: Battle, b: Balance): void {
+  s.time += STEP;
+  if (s.time >= s.nextColumn) {
+    for (let k = 0; k < b.column.vehicles; k++) s.vehicles.push({ id: `c${s.sent}-${k}`, along: -k * b.column.gap, hp: b.column.hp });
+    s.sent++;
+    s.nextColumn += b.column.every;
+  }
+  for (const v of s.vehicles) if (v.hp > 0) v.along += b.column.speed * STEP;
+  const arrived = s.vehicles.filter(v => v.hp > 0 && v.along >= s.route.length);
+  s.through += arrived.length;
+  s.vehicles = s.vehicles.filter(v => !arrived.includes(v));
+  for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b, p);
+  s.strikes = s.strikes.filter(q => q.at > s.time);
+}
+
+/** A bomb bursts at `p`: each vehicle on the road within the radius loses hit points, the more the nearer. */
+function burst(s: Battle, b: Balance, p: { x: number; y: number }): void {
+  s.bursts.push({ x: p.x, y: p.y, t: s.time });
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.along < 0) continue;
+    const at = vehiclePlace(s, v), d = Math.hypot(at.x - p.x, at.y - p.y);
+    if (d >= b.asset.radius) continue;
+    v.hp -= b.asset.damage * (1 - d / b.asset.radius);
+    if (v.hp <= 0) { v.hp = 0; s.kills++; }
+  }
+}
