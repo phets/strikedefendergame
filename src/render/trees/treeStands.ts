@@ -16,7 +16,8 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from '../look/ktx2';
 
 /** The chunk's side, m, and the distance inside which a chunk draws its trees at the near level, m. */
 const CHUNK = 100, NEAR = 140;
@@ -62,13 +63,20 @@ function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial 
   return out;
 }
 
-/** The tree file at `url`, its levels' meshes with swaying materials. */
-export async function loadTree(url: string): Promise<TreeFile> {
-  const gltf = await new GLTFLoader().loadAsync(url), levels: Record<string, Level> = {};
+/** The files read (a species' file holds its shapes as scenes: tools/bake/pack.ts). */
+const files = new Map<string, Promise<GLTF>>();
+
+/** The tree at `ref` (a packed file and its scene, `file.glb#1`), its levels' meshes with swaying materials. */
+export async function loadTree(ref: string): Promise<TreeFile> {
+  const [url, n] = ref.split('#') as [string, string | undefined];
+  if (!files.has(url)) files.set(url, gltfLoader().loadAsync(url));
+  const gltf = await files.get(url)!, scene = gltf.scenes[Number(n ?? 0)] ?? gltf.scene, levels: Record<string, Level> = {};
   const cache = new Map<THREE.Material, THREE.Material>();
   for (const name of ['near', 'middle']) {
-    const node = gltf.scene.getObjectByName(name);
-    if (!node) throw new Error(`${url}: no ${name} level`);
+    // three keeps node names unique across a file: the second shape's levels are `near_1`, `middle_1`.
+    let node: THREE.Object3D | undefined;
+    scene.traverse(o => { if (!node && (o.name === name || o.name.startsWith(`${name}_`))) node = o; });
+    if (!node) throw new Error(`${ref}: no ${name} level`);
     const level: Level = [];
     node.updateWorldMatrix(true, true);
     node.traverse(o => {

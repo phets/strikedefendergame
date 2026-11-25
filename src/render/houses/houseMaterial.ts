@@ -16,6 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { ktx2Loader } from '../look/ktx2';
 import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
 
 /** TSL values: a number, a colour. */
@@ -25,17 +26,14 @@ type V = THREE.Node<'vec3'>;
 /** The sheet's textures. */
 export interface TrimTextures { albedo: THREE.Texture; normal: THREE.Texture; orm: THREE.Texture; weather: THREE.Texture }
 
-/** The trim sheet's textures from `dir` (flipY off: trim.json's v runs from the top). */
-export async function trimTextures(dir: string): Promise<TrimTextures> {
-  const loader = new THREE.TextureLoader(), load = async (name: string, srgb: boolean) => {
-    const t = await loader.loadAsync(`${dir}/${name}`);
-    t.flipY = false;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+/** The trim sheet's textures, packed (tools/bake/pack.ts: KTX2, its rows from the top as trim.json's v), from `dir`. */
+export async function trimTextures(renderer: THREE.WebGPURenderer, dir: string): Promise<TrimTextures> {
+  const loader = ktx2Loader(renderer), load = async (name: string) => {
+    const t = await loader.loadAsync(`${dir}/trim_${name}.ktx2`);
     t.anisotropy = 8;
-    t.needsUpdate = true;
     return t;
   };
-  const [albedo, normal, orm, weather] = await Promise.all([load('trim_albedo.png', true), load('trim_normal.png', false), load('trim_orm.png', false), load('trim_weather.png', false)]);
+  const [albedo, normal, orm, weather] = await Promise.all(['albedo', 'normal', 'orm', 'weather'].map(load));
   return { albedo: albedo!, normal: normal!, orm: orm!, weather: weather! };
 }
 

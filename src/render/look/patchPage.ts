@@ -17,6 +17,7 @@ import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
 import { cascadeShadows, dayPost, lightTheDay } from './daylight';
 import { treeStands, type TreeStands } from '../trees/treeStands';
+import { ktx2Loader } from './ktx2';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTrees, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
@@ -82,8 +83,9 @@ export const AREA_VIEWS: typeof VIEWS = {
   play1500: { dist: 2121, el: 45, from: 110, at: { x: 1100, y: -4750 } },
 };
 
-/** The tree files (3D MODELS' assets/trees), in trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
-const TREE_FILES = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b', 'apple_a'].map(v => new URL(`../../../assets/trees/${v}.glb`, import.meta.url).href);
+/** The tree files (3D MODELS' assets/trees, packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in
+ * trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
+const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
 
 
 /** The colour of each land class on the backdrop (the area's LAND codes). */
@@ -191,6 +193,7 @@ async function start(s: PatchStep): Promise<void> {
   await renderer.init();
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('three chose a backend other than WebGPU');
   document.body.appendChild(renderer.domElement);
+  ktx2Loader(renderer);
   const p = (await (await fetch(patchJson)).json()) as PatchFile, n = p.heights.n;
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
   const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
@@ -240,7 +243,7 @@ async function start(s: PatchStep): Promise<void> {
   const views = s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   if (s.houses) {
     const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box);
-    const v = await village(fp, { houses: new URL('../../../assets/houses', import.meta.url).href, church: new URL('../../../assets/landmarks/geisa-church', import.meta.url).href });
+    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href });
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(window.__look, { houses: v.counts, houseTriangles: v.triangles });
   }

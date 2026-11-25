@@ -2,6 +2,8 @@
 // installed Chrome headless on the GPU (as tools/smoke.mjs), its report read (`window.__look`), its frames timed and a
 // screenshot taken. Run under the old repository's heavy queue (a browser on the GPU):
 //   node tools/look/measure.mjs <page, e.g. look/step0.html> <out.png> [width height]
+// For a page that will not get ready: LOOK_DEBUG=1 prints its console and failed requests, LOOK_EVAL=<expression> prints
+// what it evaluates to on the loaded page, LOOK_TIMEOUT=<ms> bounds the wait (300000).
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -24,9 +26,12 @@ const errors = [];
 try {
   const tab = await browser.newPage({ viewport: { width: Number(w), height: Number(h) } });
   tab.on('pageerror', e => errors.push(String(e)));
-  tab.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  tab.on('console', m => { if (m.type() === 'error') errors.push(m.text()); if (process.env.LOOK_DEBUG) console.error(`[page] ${m.type()} ${m.text()}`); });
+  if (process.env.LOOK_DEBUG) tab.on('requestfailed', r => console.error(`[page] failed ${r.url()}`));
+  if (process.env.LOOK_DEBUG) tab.on('response', r => { if (r.status() >= 400) console.error(`[page] ${r.status()} ${r.url()}`); });
   await tab.goto(url, { waitUntil: 'load', timeout: 120000 });
-  await tab.waitForFunction(() => window.__look?.ready, null, { timeout: 300000 });
+  if (process.env.LOOK_EVAL) console.error('[eval]', JSON.stringify(await tab.evaluate(process.env.LOOK_EVAL)));
+  await tab.waitForFunction(() => window.__look?.ready, null, { timeout: Number(process.env.LOOK_TIMEOUT ?? 300000) });
   const report = await tab.evaluate(() => ({ adapter: window.__look.adapter, shortfall: window.__look.shortfall, trees: window.__look.trees, views: window.__look.views }));
   const isFailed = report.shortfall?.some(s => s.startsWith('failed'));
   // A page with views: each one pictured and timed (its picture `<out>-<view>.png`); else the one picture.

@@ -1,0 +1,28 @@
+/**
+ * The packed models and textures' loaders (tools/bake/pack.ts: KTX2 / Basis Universal): one KTX2 loader for the page,
+ * its transcoder three's own (three/examples/jsm/libs/basis), told what the GPU supports; and a glTF loader that reads
+ * KTX2 textures with it.
+ *
+ * @module
+ */
+
+import type * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+
+/** The page's KTX2 loader, once the renderer has told it what the GPU supports. */
+let ktx2: KTX2Loader | null = null;
+
+/** The KTX2 loader for `renderer` (made once). */
+export function ktx2Loader(renderer: THREE.WebGPURenderer): KTX2Loader {
+  // The folder with its slash (the URL loses it, and the loader appends the file's name straight on).
+  const dir = new URL('../../../node_modules/three/examples/jsm/libs/basis/', import.meta.url).href.replace(/\/?$/, '/');
+  if (!ktx2) ktx2 = new KTX2Loader().setTranscoderPath(dir).detectSupport(renderer as never);
+  return ktx2;
+}
+
+/** A glTF loader that reads KTX2 textures (ktx2Loader first). */
+export function gltfLoader(): GLTFLoader {
+  if (!ktx2) throw new Error('ktx2Loader(renderer) first');
+  return new GLTFLoader().setKTX2Loader(ktx2);
+}

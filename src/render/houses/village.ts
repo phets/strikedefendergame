@@ -7,9 +7,9 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from '../look/ktx2';
 import { houseShapes, type Footprint, type Trim } from './houseShapes';
-import { houseMaterial, trimTextures } from './houseMaterial';
+import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 
 /** Geisa's church: its origin in the area's frame and its ground (assets/landmarks/geisa-church README), and how far
  * round it the map's own outline of it is left out, m. */
@@ -33,9 +33,9 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 }
 
 /** The village: the houses' mesh, the chimneys and the church, and the houses' counts by look. */
-export async function village(footprints: Footprint[], dir: { houses: string; church: string }): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
-  const trim = (await (await fetch(`${dir.houses}/trim.json`)).json()) as Trim;
-  const s = houseShapes(footprints, trim), tex = await trimTextures(dir.houses), group = new THREE.Group();
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+  const trim = (await (await fetch(dir.trim)).json()) as Trim;
+  const s = houseShapes(footprints, trim), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
@@ -48,21 +48,23 @@ export async function village(footprints: Footprint[], dir: { houses: string; ch
   const houses = new THREE.Mesh(geo, houseMaterial(tex));
   houses.castShadow = houses.receiveShadow = true;
   group.add(houses);
-  group.add(await chimneys(`${dir.houses}/chimneys.glb`, s.chimneys));
-  group.add(await church(`${dir.church}/geisa_church.glb`));
+  group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
+  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`));
   return { group, counts: s.counts, triangles: s.index.length / 3 };
 }
 
 /** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster). */
-async function chimneys(url: string, at: number[]): Promise<THREE.Group> {
-  const gltf = await new GLTFLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<THREE.Group> {
+  // Packed without textures: drawn with the trim sheet's (they are mapped on it).
+  const sheet = new THREE.MeshStandardNodeMaterial({ map: tex.albedo, normalMap: tex.normal, roughnessMap: tex.orm, aoMap: tex.orm, metalness: 0 });
+  const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   ['chimney_brick', 'chimney_plaster'].forEach((name, kind) => {
     const node = gltf.scene.getObjectByName(name);
     const mesh = (node as THREE.Mesh | undefined)?.isMesh ? (node as THREE.Mesh) : (node?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined);
     if (!mesh) return;
     const mine = [];
     for (let k = 0; k < at.length / 5; k++) if (at[5 * k + 4] === kind) mine.push(k);
-    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, Math.max(1, mine.length));
+    const inst = new THREE.InstancedMesh(mesh.geometry, sheet, Math.max(1, mine.length));
     mine.forEach((k, c) => m.compose(new THREE.Vector3(at[5 * k]!, at[5 * k + 2]!, -at[5 * k + 1]!), q.setFromAxisAngle(up, at[5 * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c));
     inst.count = mine.length;
     inst.castShadow = inst.receiveShadow = true;
@@ -73,7 +75,7 @@ async function chimneys(url: string, at: number[]): Promise<THREE.Group> {
 
 /** Geisa's church, its near level, in place (built in place: +X east, +Z south, the origin on its ground). */
 async function church(url: string): Promise<THREE.Object3D> {
-  const gltf = await new GLTFLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
+  const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
   for (const name of ['middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = false; }
   gltf.scene.position.set(CHURCH.x, CHURCH.ground, -CHURCH.y);
   gltf.scene.traverse(o => { o.castShadow = o.receiveShadow = true; });
