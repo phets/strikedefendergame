@@ -24,6 +24,8 @@ import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
 import { footprintsIn, village } from '../houses/village';
 import { column } from '../units/column';
+import { listenCamera } from '../../ui/camera';
+import type { CameraState } from '../view';
 import networkJson from '../../../areas/pointalpha-1985/network.json?url';
 import balance from '../../balance.json';
 import buildingsBin from '../../../areas/pointalpha-1985/buildings.bin?url';
@@ -192,6 +194,8 @@ export interface PatchStep {
   houses?: boolean;
   /** The tank trial: a column of T-72s on the road into Geisa from the south, drawn (the rules' size) or real (?tanks=). */
   tanks?: boolean;
+  /** The owner's preview (look/preview.html): flown with the game's own camera controls, drawn every frame. */
+  fly?: boolean;
 }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
@@ -307,9 +311,39 @@ async function start(s: PatchStep): Promise<void> {
   });
   place(camera, VIEWS.high!, groundAt);
   await draw.render();
+  if (s.fly) fly(renderer, camera, draw, groundAt);
   window.__look.adapter = 'webgpu';
   window.__look.shortfall = [];
   window.__look.ready = true;
+}
+
+/** Where the preview starts: over the tank column on the road into Geisa from the south, as the play camera's 300 m
+ * view (tank300), looking north-east. */
+const FLY_START: CameraState = { at: { x: 1186, y: -4990 }, az: (70 * Math.PI) / 180, el: Math.PI / 4, dist: 424 };
+
+/** The owner's preview: the game's camera input (src/ui/camera.ts: the wheel zooms, the right button turns and tilts,
+ * the middle button and W A S D pan) placing the camera as the game's view does (src/render/view.ts), the look drawn
+ * every frame, the frame time in a corner. */
+function fly(renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera, draw: { render(): Promise<void> }, groundAt: (x: number, y: number) => number): void {
+  const v: CameraState = { ...FLY_START, at: { ...FLY_START.at } }, input = listenCamera(renderer.domElement, v);
+  const label = document.createElement('div');
+  label.style.cssText = 'position:fixed;right:10px;bottom:8px;font:12px/1 monospace;color:#fff;opacity:.75;text-shadow:0 0 3px #000;pointer-events:none';
+  document.body.appendChild(label);
+  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  let last = performance.now(), mean = 16;
+  const frame = async () => {
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    mean = mean * 0.95 + dt * 1000 * 0.05;
+    input.keyPan(dt);
+    const z = groundAt(v.at.x, v.at.y), h = Math.cos(v.el) * v.dist, x = v.at.x - Math.sin(v.az) * h, y = v.at.y - Math.cos(v.az) * h;
+    camera.position.set(x, Math.max(z + Math.sin(v.el) * v.dist, groundAt(x, y) + 20), -y);
+    camera.lookAt(v.at.x, z, -v.at.y);
+    await draw.render();
+    label.textContent = `${mean.toFixed(1)} ms`;
+    requestAnimationFrame(() => void frame());
+  };
+  requestAnimationFrame(() => void frame());
 }
 
 /** Starts the patch page for step `s`. */
