@@ -16,7 +16,7 @@
  *
  * @module
  */
-import type { Balance } from '../rules/battle';
+import type { AssetSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 
@@ -30,8 +30,9 @@ export interface OrderContext {
   metresPerPx(p: { x: number; y: number; z: number }): number;
   /** The ground's height at a point. */
   heightAt(x: number, y: number): number;
-  /** How ready the asset is, 0 (just ordered) to 1 (ready). */
+  /** How ready the asset is, 0 (just ordered) to 1 (ready), and the seconds until it is. */
   readiness(): number;
+  readyIn(): number;
   /** The asset's approach for a click, rad. */
   approach(): number;
   /** Orders the strike drawn from `start` to `end`. */
@@ -49,7 +50,7 @@ const GOLD = '255,210,74', DIM = '200,200,200';
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame. */
-export function listenOrders(el: HTMLElement, c: OrderContext, b: Balance): { draw(): string } {
+export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => AssetSpec): { draw(): string } {
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
@@ -81,7 +82,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, b: Balance): { dr
 
   /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
   const pattern = (laid: Laid, aims: XY[], alpha: number, label: string) => {
-    const p = b.asset.pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
+    const p = asset().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
     let svg = '';
     if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
     else if (laid.length > 0) svg += `<path d="${path([on(laid.start), on(offset(laid.start, laid.heading, laid.length, 0))], false)}" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
@@ -96,9 +97,9 @@ export function listenOrders(el: HTMLElement, c: OrderContext, b: Balance): { dr
       let svg = '';
       for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
       if (start) {
-        const end = cursor ?? start, laid = layPattern(b.asset.pattern, start, end, c.approach());
+        const end = cursor ?? start, laid = layPattern(asset().pattern, start, end, c.approach());
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
-        svg += pattern(laid, aimsOf(b.asset.pattern, laid, createRng(7)), 1, mmss(b.asset.toImpact));
+        svg += pattern(laid, aimsOf(asset().pattern, laid, createRng(7)), 1, mmss(asset().toImpact));
         if (laid.isAtMax) svg += `<path d="${path([on(offset(laid.start, laid.heading, laid.length, 0)), on(end)], false)}" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
         svg += `<path d="${path(ring(start, RING_PX), true)}" fill="none" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
         return svg;
@@ -107,8 +108,11 @@ export function listenOrders(el: HTMLElement, c: OrderContext, b: Balance): { dr
       const ready = c.readiness();
       if (ready >= 1) return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="rgba(${GOLD},0.15)" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
       // Not ready: hollow and dim, a thin arc filling as it rearms.
+      // The seconds left, small, by the ring: the asset's state where the eye is (a number, never a sentence).
+      const mid = on(cursor);
       return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="none" stroke="rgba(${DIM},0.4)" stroke-width="1.5"/>`
-        + `<path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}" fill="none" stroke="rgba(${DIM},0.85)" stroke-width="2"/>`;
+        + `<path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}" fill="none" stroke="rgba(${DIM},0.85)" stroke-width="2"/>`
+        + `<text x="${mid.x + 20}" y="${mid.y + 5}" fill="rgba(${DIM},0.85)" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${mmss(c.readyIn())}</text>`;
     },
   };
 }

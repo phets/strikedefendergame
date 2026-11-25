@@ -1,27 +1,37 @@
 /**
- * The battle as step A plays it (the lead's re-cut, 2026-11-25: something ugly to play first): columns of vehicles
- * enter along one road at a set interval and drive it to its end; the player has one asset, ordered by a point and a
- * drag; after its time to impact its hits land in its weapon's pattern (src/rules/pattern.ts), scattered, and each burst takes hit points from
- * the vehicles near it. Every number comes from the balance table (src/balance.json). Pure and seeded; stepped at the
- * clock's fixed STEP.
+ * The battle (a video game's rules): columns of enemy vehicles enter at the area's entries at a set interval and drive
+ * the roads (src/rules/roadGraph.ts) to the position the player holds; each vehicle inside the position wears its hold
+ * down, and at zero the position falls and the battle is lost. The player has assets: each ordered by a press and a
+ * drag (src/rules/pattern.ts), its hits landing after its time to impact, scattered, each burst taking hit points from
+ * the vehicles near it; then it rearms. Every number comes from the balance table (src/balance.json). Pure and
+ * seeded; stepped at the clock's fixed STEP.
  *
  * @module
  */
 import { createRng, type Rng } from './rng';
-import { placeAlong, type Route } from './road';
+import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
+import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
+
+/** An asset's numbers (src/balance.json `assets`). */
+export interface AssetSpec { id: string; name: string; weapon: string; pattern: Pattern; approach: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number }
 
 /** The balance table's numbers the battle reads (src/balance.json). */
 export interface Balance {
   column: { vehicles: number; gap: number; speed: number; hp: number; every: number; firstAt: number };
-  asset: { name: string; weapon: string; pattern: Pattern; approach: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number };
+  /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
+   * inside it takes from the hold each second. */
+  position: { x: number; y: number; radius: number; hold: number; drain: number };
+  /** Where the columns come in (m, the area's frame), taken in turn. */
+  entries: [number, number][];
+  assets: AssetSpec[];
 }
 
-/** A vehicle: its id, how far along the road it is, m, its hit points; out of action at 0. */
-export interface Vehicle { id: string; along: number; hp: number }
-/** A strike on its way: the pattern as laid, where each hit was aimed and where it will land, and when (game time, s). */
-export interface Strike { laid: Laid; aims: XY[]; impacts: XY[]; at: number }
+/** A vehicle: its id, its route, its place in its column (0 the lead), how far along its route, m, its hit points (out of action at 0). */
+export interface Vehicle { id: string; route: number; slot: number; along: number; hp: number }
+/** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, and when (s). */
+export interface Strike { asset: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number }
 /** A burst: where and when (game time, s). */
 export interface Burst { x: number; y: number; t: number }
 
@@ -29,51 +39,65 @@ export interface Burst { x: number; y: number; t: number }
 export interface Battle {
   time: number;
   rng: Rng;
-  route: Route;
+  /** A route from each entry to the position. */
+  routes: Route[];
   vehicles: Vehicle[];
   strikes: Strike[];
-  /** The bursts so far (the picture draws the recent ones by time). */
+  /** The bursts so far (the picture draws the recent ones by time, and a mark for each). */
   bursts: Burst[];
-  /** When the asset is ready again (game time, s). */
-  readyAt: number;
-  /** Columns sent, vehicles knocked out, vehicles that reached the road's end. */
+  /** When each asset is ready again (game time, s), by its id. */
+  readyAt: Record<string, number>;
+  /** The position's hold left; the battle is lost at 0. */
+  hold: number;
+  /** Columns sent, vehicles knocked out, enemy vehicles in the position now. */
   sent: number;
   kills: number;
-  through: number;
+  inside: number;
   /** When the next column enters (game time, s). */
   nextColumn: number;
 }
 
-/** A battle at its start on `route`, seeded. */
-export function newBattle(route: Route, b: Balance, seed: number): Battle {
-  return { time: 0, rng: createRng(seed), route, vehicles: [], strikes: [], bursts: [], readyAt: 0, sent: 0, kills: 0, through: 0, nextColumn: b.column.firstAt };
+/** The routes from each entry to the position along the roads, each entry snapped to the nearest road joined to the
+ * position's. */
+export function routesOf(g: RoadGraph, b: Balance): Route[] {
+  const to = nearestNode(g, b.position.x, b.position.y), joined = joinedTo(g, to);
+  return b.entries.map(([x, y]) => shortestWay(g, nearestNode(g, x, y, joined), to)).filter((w): w is [number, number][] => !!w && w.length > 1).map(routeOf);
 }
 
-/** Whether the asset can be ordered now. */
-export const isReady = (s: Battle): boolean => s.time >= s.readyAt;
+/** A battle at its start, its columns on `routes`, seeded. */
+export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
+  if (!routes.length) throw new Error('no entry reaches the position by road');
+  return { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, nextColumn: b.column.firstAt };
+}
 
-/** The asset's approach for a click, rad (src/balance.json `approach`, degrees clockwise from north). */
-export const approachOf = (b: Balance): number => (b.asset.approach * Math.PI) / 180;
+/** Whether the battle is lost: the position has fallen. */
+export const isLost = (s: Battle): boolean => s.hold <= 0;
 
-/** Orders the asset on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits land after
- * the time to impact, each scattered. False (and nothing done) while it is not ready. */
-export function orderStrike(s: Battle, b: Balance, start: XY, end: XY): boolean {
-  if (!isReady(s)) return false;
-  const laid = layPattern(b.asset.pattern, start, end, approachOf(b));
-  // A point weapon takes the vehicle on the road nearest the press (the owner's "one chosen vehicle").
-  const target = b.asset.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
-  const aims = target ? [vehiclePlace(s, target)] : aimsOf(b.asset.pattern, laid, s.rng);
+/** Whether an asset can be ordered now. */
+export const isReady = (s: Battle, a: AssetSpec): boolean => !isLost(s) && s.time >= (s.readyAt[a.id] ?? 0);
+
+/** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
+export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
+
+/** Orders asset `a` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits land after
+ * its time to impact, each scattered. False (and nothing done) while it is not ready. */
+export function orderStrike(s: Battle, a: AssetSpec, start: XY, end: XY): boolean {
+  if (!isReady(s, a)) return false;
+  const laid = layPattern(a.pattern, start, end, approachOf(a));
+  // A point weapon takes the vehicle nearest the press (the owner's "one chosen vehicle").
+  const target = a.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
+  const aims = target ? [vehiclePlace(s, target)] : aimsOf(a.pattern, laid, s.rng);
   const impacts = aims.map(p => {
-    const r = b.asset.scatter * Math.sqrt(s.rng.next()), a = s.rng.next() * 2 * Math.PI;
-    return { x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r };
+    const r = a.scatter * Math.sqrt(s.rng.next()), t = s.rng.next() * 2 * Math.PI;
+    return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
   });
-  s.strikes.push({ laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: s.time + b.asset.toImpact });
-  s.readyAt = s.time + b.asset.toImpact + b.asset.rearm;
+  s.strikes.push({ asset: a.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: s.time + a.toImpact });
+  s.readyAt[a.id] = s.time + a.toImpact + a.rearm;
   return true;
 }
 
-/** The running vehicle on the road nearest `at`, or null. */
-function nearestVehicle(s: Battle, at: { x: number; y: number }): Vehicle | null {
+/** The running vehicle nearest `at`, or null. */
+function nearestVehicle(s: Battle, at: XY): Vehicle | null {
   let best: Vehicle | null = null, bestD = Infinity;
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
@@ -84,32 +108,43 @@ function nearestVehicle(s: Battle, at: { x: number; y: number }): Vehicle | null
 }
 
 /** Where a vehicle is (m, the area's frame) and its heading. */
-export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.route, v.along);
+export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.routes[v.route]!, v.along);
 
-/** One step: a column sent when due, the vehicles driven on, the strikes landed when due, the bursts' damage dealt. */
+/** Where a vehicle will be in `dt` s at the column's speed if nothing stops it (the rings of step C read it). */
+export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, v.along + b.column.speed * dt));
+
+/** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
+ * the enemy inside it, the strikes landed when due and their damage dealt. */
 export function step(s: Battle, b: Balance): void {
   s.time += STEP;
-  if (s.time >= s.nextColumn) {
-    for (let k = 0; k < b.column.vehicles; k++) s.vehicles.push({ id: `c${s.sent}-${k}`, along: -k * b.column.gap, hp: b.column.hp });
+  if (!isLost(s) && s.time >= s.nextColumn) {
+    const route = s.sent % s.routes.length;
+    for (let k = 0; k < b.column.vehicles; k++) s.vehicles.push({ id: `c${s.sent}-${k}`, route, slot: k, along: -k * b.column.gap, hp: b.column.hp });
     s.sent++;
     s.nextColumn += b.column.every;
   }
-  for (const v of s.vehicles) if (v.hp > 0) v.along += b.column.speed * STEP;
-  const arrived = s.vehicles.filter(v => v.hp > 0 && v.along >= s.route.length);
-  s.through += arrived.length;
-  s.vehicles = s.vehicles.filter(v => !arrived.includes(v));
-  for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b, p);
+  let inside = 0;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0) continue;
+    // Each stops at the road's end behind the one before it in its column, so a column fills the position.
+    v.along = Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, v.along + b.column.speed * STEP);
+    const p = vehiclePlace(s, v);
+    if (v.along >= 0 && Math.hypot(p.x - b.position.x, p.y - b.position.y) <= b.position.radius) inside++;
+  }
+  s.inside = inside;
+  if (!isLost(s)) s.hold = Math.max(0, s.hold - inside * b.position.drain * STEP);
+  for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b.assets.find(a => a.id === k.asset)!, p);
   s.strikes = s.strikes.filter(q => q.at > s.time);
 }
 
-/** A bomb bursts at `p`: each vehicle on the road within the radius loses hit points, the more the nearer. */
-function burst(s: Battle, b: Balance, p: { x: number; y: number }): void {
+/** A hit bursts at `p`: each vehicle within the asset's radius loses hit points, the more the nearer. */
+function burst(s: Battle, a: AssetSpec, p: XY): void {
   s.bursts.push({ x: p.x, y: p.y, t: s.time });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
     const at = vehiclePlace(s, v), d = Math.hypot(at.x - p.x, at.y - p.y);
-    if (d >= b.asset.radius) continue;
-    v.hp -= b.asset.damage * (1 - d / b.asset.radius);
+    if (d >= a.radius) continue;
+    v.hp -= a.damage * (1 - d / a.radius);
     if (v.hp <= 0) { v.hp = 0; s.kills++; }
   }
 }

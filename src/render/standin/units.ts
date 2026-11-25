@@ -18,7 +18,7 @@ const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 /** A scorch mark's radius, m, and the least it is drawn on screen, px: where a hit landed stays readable. */
 const MARK_R = 7, MARK_LEAST_PX = 4;
 /** A vehicle's box, m (length, width, height), and the least length it is drawn on screen, px. */
-const BOX = { l: 7, w: 3.4, h: 2.6 }, LEAST_PX = 10;
+const BOX = { l: 7, w: 3.4, h: 2.6 }, LEAST_PX = 16;
 /** How long a burst shows, s, and its radius at its largest, m. */
 const BURST_S = 1.6, BURST_R = 30;
 
