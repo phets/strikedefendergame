@@ -26,6 +26,7 @@
 import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
+import { glyph } from './assets';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -51,7 +52,9 @@ export interface OrderContext {
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
-  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number } | null;
+  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY } | null;
+  /** The picked weapon's rounds left. */
+  rounds(): number;
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
   pending(): { laid: Laid; aims: XY[]; inS: number }[];
 }
@@ -147,6 +150,14 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
         }
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         const taken = weapon().guided ? c.target(start) : null;
+        // A guided weapon's launch: a mark where it is let go and the aircraft turns away, a line from there to its target.
+        if (taken && pass?.launch) {
+          const l = on(pass.launch), t = on(taken), back = pass.heading + Math.PI;
+          const turn = on({ x: pass.launch.x + Math.sin(back + 0.9) * 180, y: pass.launch.y + Math.cos(back + 0.9) * 180 });
+          svg += `<line x1="${l.x.toFixed(1)}" y1="${l.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="rgba(${GOLD},0.85)" stroke-width="1.5" stroke-dasharray="6 4"/>`
+            + `<path d="M${l.x.toFixed(1)},${l.y.toFixed(1)}Q${((l.x + turn.x) / 2 + 10).toFixed(1)},${((l.y + turn.y) / 2 - 10).toFixed(1)} ${turn.x.toFixed(1)},${turn.y.toFixed(1)}" fill="none" stroke="rgba(150,205,255,0.9)" stroke-width="2"/>`
+            + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="#fffbe0" stroke="#000"/>`;
+        }
         if (taken) svg += targetRing(taken, 1, mmss(pass?.impactIn ?? weapon().toImpact));
         else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, mmss(pass?.impactIn ?? weapon().toImpact));
         if (laid.isAtMax) svg += `<path d="${path([on(offset(laid.start, laid.heading, laid.length, 0)), on(end)], false)}" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
@@ -155,6 +166,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       }
       if (!cursor) return svg;
       const ready = c.readiness();
+      // The cursor carries the picked weapon and its rounds: what a click will spend, without looking at the card.
+      { const q = on(cursor); svg += `<g transform="translate(${(q.x + 18).toFixed(1)},${(q.y + 10).toFixed(1)})" style="color:${ready >= 1 ? '#ffd24a' : '#bbbbbb'}"><rect x="-3" y="-2" width="56" height="22" rx="3" fill="rgba(10,12,16,0.7)"/>${glyph(weapon())}<text x="34" y="14" fill="currentColor" style="font:bold 13px monospace">${c.rounds()}</text></g>`; }
       if (ready >= 1) {
         // A guided weapon's cursor snaps to the vehicle a press would take: rung, with a thin line from the pointer.
         const taken = weapon().guided ? c.target(cursor) : null;
