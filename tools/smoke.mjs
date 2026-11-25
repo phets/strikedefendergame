@@ -38,6 +38,9 @@ try {
   await page.keyboard.press('BracketRight');
   await page.waitForFunction(() => window.__strike.time() > 25, null, { timeout: 60000 });
   const line = await page.evaluate(() => window.__strike.aheadOfLead(20));
+  // A line weapon pressed and released without a drag orders nothing (the owner's rule: a direction is never guessed).
+  if (line) { await page.mouse.move(line.a.x, line.a.y); await page.mouse.down(); await page.mouse.up(); }
+  const isClickIgnored = await page.evaluate(() => window.__strike.isReady());
   if (line) {
     await page.mouse.move(line.a.x, line.a.y);
     await page.mouse.down();
@@ -53,6 +56,7 @@ try {
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   if (t4 !== t3) fails.push(`P did not pause: ${t3} -> ${t4}`);
   if (shot.length < 60000) fails.push(`the picture is nearly blank (${shot.length} bytes of PNG)`);
+  if (!isClickIgnored) fails.push('a press without a drag ordered the line weapon');
   if (!line || !isOrdered) fails.push('the strike could not be ordered by a drag');
   if (kills < 1) fails.push('the strike knocked nothing out');
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);

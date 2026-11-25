@@ -28,6 +28,8 @@ export interface Snapshot {
   units: readonly UnitPose[];
   /** The recent bursts (the picture shows each for a moment after its time). */
   bursts: readonly BurstPose[];
+  /** Every hit that has landed (a lasting scorch mark each). */
+  marks: readonly BurstPose[];
 }
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
@@ -80,7 +82,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
     draw(s) {
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();
-      units.update(s.units, s.bursts, s.clock.time, perPx);
+      units.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       renderer.render(scene, cam);
     },
     resize(w, h) {

@@ -1,8 +1,10 @@
 /**
  * Where a weapon's hits are aimed, by its pattern's shape (the owner's rule of 2026-11-25: "not necessarily a line,
- * it should depend on the weapon type"). The order's gesture is always the same, a point and a drag; what the drag
- * means is the weapon's: the direction of a stick, a cluster's ellipse or a strafe; nothing for a salvo; and a point
- * weapon takes the vehicle nearest the point. Every size comes from the balance table. Pure; the scatter is seeded.
+ * it should depend on the weapon type"). The order's gesture is always the same, a press and a drag, drawn on the
+ * ground as a line is drawn (the owner's correction of 2026-11-25): the press is where the pattern STARTS and the drag
+ * gives its direction; the pattern keeps the weapon's own length. A stick and a strafe run from the press along the
+ * drag; a cluster's ellipse starts at the press and lies along it; a salvo and a point weapon are centred on the press
+ * and ignore the drag (a point weapon takes the vehicle nearest the press). Every size comes from the balance table. Pure; the scatter is seeded.
  *
  * @module
  */
@@ -30,13 +32,13 @@ const offset = (at: XY, heading: number, along: number, across: number): XY => (
   y: at.y + Math.cos(heading) * along - Math.sin(heading) * across,
 });
 
-/** Where each hit is aimed, before the weapon's scatter: the shape laid on `at` along `heading`. The cluster's and the
- * salvo's spread is seeded (`rng`); the stick, the strafe and the point are fixed. */
+/** Where each hit is aimed, before the weapon's scatter: the shape laid from the press `at` along `heading`. The
+ * cluster's and the salvo's spread is seeded (`rng`); the stick, the strafe and the point are fixed. */
 export function aimsOf(p: Pattern, at: XY, heading: number, rng: Rng): XY[] {
   switch (p.shape) {
-    case 'stick': return Array.from({ length: p.count }, (_, k) => offset(at, heading, (k - (p.count - 1) / 2) * p.spacing, 0));
-    case 'strafe': return Array.from({ length: p.count }, (_, k) => offset(at, heading, (k / Math.max(1, p.count - 1) - 0.5) * p.length, (rng.next() - 0.5) * p.width));
-    case 'cluster': return Array.from({ length: p.count }, () => { const r = Math.sqrt(rng.next()), a = rng.next() * 2 * Math.PI; return offset(at, heading, (Math.cos(a) * r * p.length) / 2, (Math.sin(a) * r * p.width) / 2); });
+    case 'stick': return Array.from({ length: p.count }, (_, k) => offset(at, heading, k * p.spacing, 0));
+    case 'strafe': return Array.from({ length: p.count }, (_, k) => offset(at, heading, (k / Math.max(1, p.count - 1)) * p.length, (rng.next() - 0.5) * p.width));
+    case 'cluster': return Array.from({ length: p.count }, () => { const r = Math.sqrt(rng.next()), a = rng.next() * 2 * Math.PI; return offset(at, heading, p.length / 2 + (Math.cos(a) * r * p.length) / 2, (Math.sin(a) * r * p.width) / 2); });
     case 'salvo': return Array.from({ length: p.count }, () => { const r = p.radius * Math.sqrt(rng.next()), a = rng.next() * 2 * Math.PI; return { x: at.x + Math.sin(a) * r, y: at.y + Math.cos(a) * r }; });
     case 'point': return [{ ...at }];
   }
@@ -45,12 +47,21 @@ export function aimsOf(p: Pattern, at: XY, heading: number, rng: Rng): XY[] {
 /** The pattern's outline for the overlay while ordering: the aims a seed-free preview shows (the cluster and the salvo
  * as their outline's points, the others as their aims). */
 export function previewOf(p: Pattern, at: XY, heading: number): XY[] {
-  const ring = (n: number, rx: number, ry: number) => Array.from({ length: n }, (_, k) => { const a = (k / n) * 2 * Math.PI; return offset(at, heading, Math.cos(a) * ry, Math.sin(a) * rx); });
+  const ring = (n: number, along0: number, rx: number, ry: number) => Array.from({ length: n }, (_, k) => { const a = (k / n) * 2 * Math.PI; return offset(at, heading, along0 + Math.cos(a) * ry, Math.sin(a) * rx); });
   switch (p.shape) {
-    case 'cluster': return ring(24, p.width / 2, p.length / 2);
-    case 'salvo': return ring(24, p.radius, p.radius);
-    case 'strafe': return [offset(at, heading, -p.length / 2, 0), offset(at, heading, p.length / 2, 0)];
+    case 'cluster': return ring(24, p.length / 2, p.width / 2, p.length / 2);
+    case 'salvo': return ring(24, 0, p.radius, p.radius);
+    case 'strafe': return [{ ...at }, offset(at, heading, p.length, 0)];
     default: return aimsOf(p, at, heading, { next: () => 0.5, state: 0 } as Rng);
+  }
+}
+
+/** How far the pattern reaches from the press along the drag, m (0 for a salvo or a point weapon). */
+export function reachOf(p: Pattern): number {
+  switch (p.shape) {
+    case 'stick': return (p.count - 1) * p.spacing;
+    case 'cluster': case 'strafe': return p.length;
+    default: return 0;
   }
 }
 

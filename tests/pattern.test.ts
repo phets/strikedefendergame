@@ -9,15 +9,18 @@ const spread = (pts: { x: number; y: number }[]) => ({
 });
 
 describe('weapon patterns', () => {
-  it('lays a stick along the drag, spaced', () => {
+  it('lays a stick from the press along the drag, spaced (the press is its first bomb)', () => {
     const pts = aimsOf({ shape: 'stick', count: 5, spacing: 40 }, at, east, createRng(1));
     expect(pts).toHaveLength(5);
+    expect(pts[0]!.x).toBeCloseTo(at.x, 6);
+    expect(pts[4]!.x).toBeCloseTo(at.x + 160, 6);
     expect(spread(pts).dx).toBeCloseTo(160, 6);
     expect(spread(pts).dy).toBeCloseTo(0, 6);
   });
   it('spreads a cluster over an ellipse longer along the drag than across', () => {
     const pts = aimsOf({ shape: 'cluster', count: 400, length: 300, width: 100 }, at, east, createRng(2));
     const s = spread(pts);
+    expect(Math.min(...pts.map(p => p.x))).toBeGreaterThanOrEqual(at.x - 1e-6);
     expect(s.dx).toBeLessThanOrEqual(300);
     expect(s.dy).toBeLessThanOrEqual(100);
     expect(s.dx).toBeGreaterThan(2 * s.dy);
