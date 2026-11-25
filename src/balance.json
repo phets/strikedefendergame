@@ -3,22 +3,26 @@
   "column": {
     "vehicles": 8,
     "gap": 45,
-    "speed": 9,
+    "speed": 12,
     "hp": 100,
     "every": 60,
     "firstAt": 3
   },
   "position": {
-    "x": -300,
-    "y": -3150,
-    "radius": 250,
-    "hold": 100,
+    "x": -780,
+    "y": -3930,
+    "radius": 300,
+    "hold": 240,
     "drain": 1
   },
   "entries": [
     [
-      6000,
-      -4000
+      1519,
+      -3319
+    ],
+    [
+      567,
+      -248
     ]
   ],
   "assets": [

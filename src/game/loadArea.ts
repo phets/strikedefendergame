@@ -14,7 +14,7 @@ import roadsJson from '../../areas/pointalpha-1985/roads.json?url';
 /** The baked road network's file, if the package has one (a glob, so its absence is no build error). */
 const NETWORK = Object.values(import.meta.glob('../../areas/pointalpha-1985/network.json', { query: '?url', import: 'default', eager: true }))[0] as string | undefined;
 /** The network format this reader knows (tools/bake/package.ts writes it; agreed between the tracks). */
-const NETWORK_VERSION = 1;
+const NETWORK_VERSION = 'plain-1';
 
 /** Gunzips bytes in the page. */
 async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
@@ -26,7 +26,7 @@ async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
  * the one traced road. */
 async function roadsOf(): Promise<Road[]> {
   if (!NETWORK) return (await (await fetch(roadsJson)).json()) as Road[];
-  const net = (await (await fetch(NETWORK)).json()) as { version: number; roads: Road[] };
+  const net = (await (await fetch(NETWORK)).json()) as { version: string; roads: Road[] };
   if (net.version !== NETWORK_VERSION) throw new Error(`the area's road network is format ${net.version}; this game reads ${NETWORK_VERSION}`);
   return net.roads;
 }

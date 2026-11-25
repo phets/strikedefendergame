@@ -25,8 +25,9 @@ declare global {
   interface Window {
     __strike?: {
       time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
-      /** Puts the camera over the first column's lead. */
+      /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
+      lookAtPosition(dist: number): void;
       /** The screen points of a drawing over the first column's lead where it will be in `seconds`: its press and its
        * release (for the smoke's drag). */
       aheadOfLead(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
@@ -58,7 +59,7 @@ async function start(): Promise<void> {
   const view = await createView(area, canvas);
   // The camera opens on the first column's entry, close, looking down its road toward the position.
   const entry = battle.routes[0]!.pts[0]!;
-  const camera: CameraState = { at: { x: entry[0], y: entry[1] }, az: Math.atan2(pos.x - entry[0], pos.y - entry[1]), el: 0.7, dist: 1400 };
+  const camera: CameraState = { at: { x: entry[0], y: entry[1] }, az: Math.atan2(pos.x - entry[0], pos.y - entry[1]), el: 0.75, dist: 800 };
   const input = listenCamera(canvas, camera);
   const clock = newClock();
   const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
@@ -81,6 +82,7 @@ async function start(): Promise<void> {
   /** The asset's state in one line: its name and weapon, then READY, its strike's countdown, or its rearm. */
   const assetLine = () => {
     const landing = battle.strikes.find(k => k.asset === asset.id), name = `${asset.name} · ${asset.weapon}`;
+    if (isLost(battle)) return name;
     if (landing) return `${name} · ${mmss(landing.at - battle.time)}`;
     if (!isReady(battle, asset)) return `${name} · REARMING ${mmss((battle.readyAt[asset.id] ?? 0) - battle.time)}`;
     return `${name} · READY`;
@@ -100,6 +102,7 @@ async function start(): Promise<void> {
       const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
+    lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }

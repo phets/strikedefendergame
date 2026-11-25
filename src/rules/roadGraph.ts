@@ -7,13 +7,17 @@
  */
 import type { Road } from '../area/area';
 
+/** How much longer a road of each kind counts when a column picks its way (balance before realism: columns keep to the
+ * bigger roads, and take a field track only when it saves a lot). */
+const KIND_COST: Record<Road['kind'], number> = { major: 1, minor: 1.4, track: 3 };
+
 /** Road ends closer than this are one node, m. */
 const SNAP_M = 4;
 
 /** A road graph: its nodes' places, and its edges (between two nodes, with their points and length). */
 export interface RoadGraph {
   nodes: { x: number; y: number }[];
-  edges: { a: number; b: number; pts: [number, number][]; length: number }[];
+  edges: { a: number; b: number; pts: [number, number][]; length: number; cost: number }[];
   /** For each node, the edges that meet there. */
   at: number[][];
 }
@@ -46,7 +50,7 @@ export function roadGraph(roads: readonly Road[]): RoadGraph {
       run.push(p);
       if (k === r.pts.length - 1 || isNode(...p)) {
         const a = nodeAt(...run[0]!), b = nodeAt(...p);
-        if (a !== b) edges.push({ a, b, pts: run, length: lengthOf(run) });
+        if (a !== b) { const length = lengthOf(run); edges.push({ a, b, pts: run, length, cost: length * (KIND_COST[r.kind] ?? 1) }); }
         run = [p];
       }
     }
@@ -56,26 +60,55 @@ export function roadGraph(roads: readonly Road[]): RoadGraph {
   return { nodes, edges, at };
 }
 
-/** The node nearest (x, y) that has a road. */
-export function nearestNode(g: RoadGraph, x: number, y: number): number {
+/** The node nearest (x, y) that has a road, and, given `within`, one of those nodes only. */
+export function nearestNode(g: RoadGraph, x: number, y: number, within?: Uint8Array): number {
   let best = -1, bestD = Infinity;
-  g.nodes.forEach((n, k) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bestD && g.at[k]!.length) { best = k; bestD = d; } });
+  g.nodes.forEach((n, k) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bestD && g.at[k]!.length && (!within || within[k])) { best = k; bestD = d; } });
   return best;
 }
 
-/** The shortest way along the roads from node `from` to node `to`, as points; null when they do not join. */
+/** The nodes joined by road to node `from` (1 for each such node): an entry snaps to one of them, never to a field
+ * track that leads nowhere. */
+export function joinedTo(g: RoadGraph, from: number): Uint8Array {
+  const seen = new Uint8Array(g.nodes.length), todo = [from];
+  seen[from] = 1;
+  while (todo.length) {
+    const u = todo.pop()!;
+    for (const e of g.at[u]!) { const ed = g.edges[e]!, v = ed.a === u ? ed.b : ed.a; if (!seen[v]) { seen[v] = 1; todo.push(v); } }
+  }
+  return seen;
+}
+
+/** The cheapest way along the roads from node `from` to node `to` (each road's length weighed by its kind), as
+ * points; null when they do not join. */
 export function shortestWay(g: RoadGraph, from: number, to: number): [number, number][] | null {
-  const dist = new Float64Array(g.nodes.length).fill(Infinity), via = new Int32Array(g.nodes.length).fill(-1), done = new Uint8Array(g.nodes.length);
+  const dist = new Float64Array(g.nodes.length).fill(Infinity), via = new Int32Array(g.nodes.length).fill(-1);
   dist[from] = 0;
-  // A plain search, fine for a few thousand nodes; a heap comes if the area grows.
-  for (;;) {
-    let u = -1;
-    for (let k = 0; k < dist.length; k++) if (!done[k] && dist[k]! < Infinity && (u < 0 || dist[k]! < dist[u]!)) u = k;
-    if (u < 0 || u === to) break;
-    done[u] = 1;
+  // A binary heap of [cost, node]; a node may sit in it more than once, the stale ones skipped.
+  const heap: [number, number][] = [[0, from]];
+  const push = (e: [number, number]) => { heap.push(e); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p]![0] <= heap[k]![0]) break; [heap[p], heap[k]] = [heap[k]!, heap[p]!]; k = p; } };
+  const pop = (): [number, number] => {
+    const top = heap[0]!, last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let k = 0; ;) {
+        const l = 2 * k + 1, r = l + 1;
+        let m = k;
+        if (l < heap.length && heap[l]![0] < heap[m]![0]) m = l;
+        if (r < heap.length && heap[r]![0] < heap[m]![0]) m = r;
+        if (m === k) break;
+        [heap[m], heap[k]] = [heap[k]!, heap[m]!]; k = m;
+      }
+    }
+    return top;
+  };
+  while (heap.length) {
+    const [d, u] = pop();
+    if (d > dist[u]!) continue;
+    if (u === to) break;
     for (const e of g.at[u]!) {
-      const ed = g.edges[e]!, v = ed.a === u ? ed.b : ed.a, d = dist[u]! + ed.length;
-      if (d < dist[v]!) { dist[v] = d; via[v] = e; }
+      const ed = g.edges[e]!, v = ed.a === u ? ed.b : ed.a, nd = d + ed.cost;
+      if (nd < dist[v]!) { dist[v] = nd; via[v] = e; push([nd, v]); }
     }
   }
   if (dist[to] === Infinity) return null;

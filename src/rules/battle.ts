@@ -12,7 +12,7 @@ import { createRng, type Rng } from './rng';
 import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
-import { nearestNode, shortestWay, type RoadGraph } from './roadGraph';
+import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 
 /** An asset's numbers (src/balance.json `assets`). */
 export interface AssetSpec { id: string; name: string; weapon: string; pattern: Pattern; approach: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number }
@@ -57,10 +57,11 @@ export interface Battle {
   nextColumn: number;
 }
 
-/** The routes from each entry to the position along the roads; an entry that cannot reach it is left out. */
+/** The routes from each entry to the position along the roads, each entry snapped to the nearest road joined to the
+ * position's. */
 export function routesOf(g: RoadGraph, b: Balance): Route[] {
-  const to = nearestNode(g, b.position.x, b.position.y);
-  return b.entries.map(([x, y]) => shortestWay(g, nearestNode(g, x, y), to)).filter((w): w is [number, number][] => !!w && w.length > 1).map(routeOf);
+  const to = nearestNode(g, b.position.x, b.position.y), joined = joinedTo(g, to);
+  return b.entries.map(([x, y]) => shortestWay(g, nearestNode(g, x, y, joined), to)).filter((w): w is [number, number][] => !!w && w.length > 1).map(routeOf);
 }
 
 /** A battle at its start, its columns on `routes`, seeded. */
