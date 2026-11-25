@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { flightAt } from '../src/rules/air';
+import { forecastPass, isReady, newBattle, orderStrike, step, type Balance } from '../src/rules/battle';
+import { layPattern } from '../src/rules/pattern';
+import { routeOf } from '../src/rules/road';
+
+// A video game's rules: aircraft on a pass over parked anti-aircraft vehicles at the origin (a short road ending there).
+const SHIPPED = balance as unknown as Balance;
+const withColumn = (types: string[]): Balance => ({ ...SHIPPED, column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 }, position: { x: 5000, y: 5000, radius: 10, hold: 1e9, drain: 0 } });
+const route = routeOf([[300, 0], [0, 0]]);
+const asset = (b: Balance, id: string) => b.assets.find(a => a.id === id)!;
+/** A battle whose column has parked at the origin. */
+const parked = (b: Balance) => { const s = newBattle([route], b, 1); for (let k = 0; k < 60 * 50; k++) step(s, b); return s; };
+/** Flies asset `id` east-bound over the origin to the end of its pass, its bombs falling 600 m past the origin (a
+ * careless pass: over the anti-aircraft, not at it); its hit points lost. */
+const pass = (b: Balance, id: string) => {
+  const s = parked(b), a = asset(b, id), before = s.airHp[id]!;
+  expect(orderStrike(s, a, { x: 600, y: 0 }, { x: 700, y: 0 })).toBe(true);
+  for (let k = 0; k < 60 * 50; k++) step(s, b);
+  return { s, loss: before - Math.max(0, s.airHp[id]!) };
+};
+
+describe('aircraft on a pass', () => {
+  it('flies the line drawn and is over the pattern’s start when it lets go', () => {
+    const b = withColumn([]), s = newBattle([route], b, 1), a = asset(b, 'hog');
+    orderStrike(s, a, { x: 0, y: 0 }, { x: 0, y: 200 });
+    const f = s.flights[0]!, at = flightAt(f, f.releaseAt);
+    expect(at.x).toBeCloseTo(0, 6);
+    expect(at.y).toBeCloseTo(0, 6);
+    expect(f.releaseAt).toBeCloseTo(a.toImpact - a.pass!.fall, 6);
+    // It comes in from behind the press, flying the drag's way (north here).
+    expect(flightAt(f, f.t0).y).toBeLessThan(0);
+  });
+  it('a gun cannot reach the high bomber; a missile can', () => {
+    expect(pass(withColumn(['zsu234']), 'buff').loss).toBe(0);
+    expect(pass(withColumn(['sa9']), 'buff').loss).toBeGreaterThan(0);
+  });
+  it('the lesson: a careless low pass over the gun costs about half the aircraft, over gun and missile all of it', () => {
+    const overGun = pass(withColumn(['zsu234']), 'hog');
+    expect(overGun.loss).toBeGreaterThan(35);
+    expect(overGun.loss).toBeLessThan(65);
+    const overBoth = pass(withColumn(['zsu234', 'sa9']), 'hog');
+    expect(overBoth.s.airHp.hog).toBeLessThanOrEqual(0);
+  });
+  it('shot down before it lets go, it drops nothing, and the asset is gone for the mission', () => {
+    const b = withColumn(['zsu234', 'sa9']);
+    const tough: Balance = { ...b, types: { ...b.types, zsu234: { hp: 60, aa: { kind: 'gun', range: 2500, ceiling: 1500, dps: 100 } } } };
+    const s = parked(tough), a = asset(tough, 'hog'), bursts = s.bursts.length;
+    orderStrike(s, a, { x: -40, y: 0 }, { x: 40, y: 0 });
+    for (let k = 0; k < 30 * 50; k++) step(s, tough);
+    expect(s.airHp.hog).toBeLessThanOrEqual(0);
+    expect(s.bursts.length).toBe(bursts);
+    expect(s.flights.length).toBe(0);
+    expect(isReady(s, a)).toBe(false);
+    expect(s.lost).toBe(1);
+  });
+  it('the warning is what happens: the forecast while dragging equals the pass flown', () => {
+    for (const [types, id] of [[['zsu234'], 'hog'], [['zsu234', 'sa9'], 'hog'], [['sa9'], 'buff'], [['zsu234', 'sa9'], 'buff']] as const) {
+      const b = withColumn([...types]), s = parked(b), a = asset(b, id);
+      const f = forecastPass(s, b, a, { x: -40, y: 0 }, { x: 40, y: 0 })!, before = s.airHp[id]!;
+      orderStrike(s, a, { x: -40, y: 0 }, { x: 40, y: 0 });
+      for (let k = 0; k < 60 * 50; k++) step(s, b);
+      expect(f.loss, `${types.join('+')} ${id}`).toBeCloseTo(before - Math.max(0, s.airHp[id]!), 6);
+      if (f.loss > 0) expect(f.hot.length).toBeGreaterThan(0);
+    }
+  });
+  it('lays the pass along the pattern as laid, from the press', () => {
+    const b = withColumn([]), a = asset(b, 'buff'), laid = layPattern(a.pattern, { x: 0, y: 0 }, { x: 300, y: 0 }, 0);
+    expect(laid.heading).toBeCloseTo(Math.PI / 2, 6);
+  });
+});
