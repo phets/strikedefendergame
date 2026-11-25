@@ -38,6 +38,8 @@ declare global {
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
       lookAtPosition(dist: number): void;
+      /** Puts the camera over the aircraft in the air, or the last one shot down; false when there is none. */
+      lookAtPlane(dist: number): boolean;
       /** The screen points of a drawing over the first column's lead where it will be in `seconds`: its press and its
        * release (for the smoke's drag). */
       aheadOfLead(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
@@ -55,6 +57,9 @@ async function hasWebGpu(): Promise<boolean> {
 function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
+
+/** How long an aircraft shot down is seen falling, s. */
+const FALL_S = 4;
 
 /** Minutes and seconds. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -118,7 +123,12 @@ async function start(): Promise<void> {
   };
 
   /** An aircraft asset's hit points for its card. */
-  const hpOf = (a: AssetSpec): AssetHp => (a.pass ? { now: battle.airHp[a.id] ?? 0, max: a.pass.hp } : null);
+  const hpOf = (a: AssetSpec): AssetHp => {
+    if (!a.pass) return null;
+    const now = battle.airHp[a.id] ?? 0, f = a === asset() && orders.isDrawing() ? forecastCache.value : null;
+    // While its pass is drawn, its bar drains to what the pass would leave: the cost read on the card too.
+    return { now, max: a.pass.hp, ...(f && f.loss > 0 ? { after: Math.max(0, now - f.loss) } : {}) };
+  };
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
   const threatOf = () => {
     const flightOf = (id: string) => battle.flights.find(f => f.id === id);
@@ -130,6 +140,8 @@ async function start(): Promise<void> {
       smoke: battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (BALANCE.assets.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height - 5 }; }) })),
       drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
       time: battle.time,
+      planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height }; }),
+      view: { w: innerWidth, h: innerHeight },
     };
   };
 
@@ -150,6 +162,12 @@ async function start(): Promise<void> {
       const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
+    lookAtPlane(dist) {
+      const f = battle.flights[0], fall = battle.falls[battle.falls.length - 1], p = f ? flightAt(f, battle.time) : fall ? { x: fall.x + Math.sin(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t), y: fall.y + Math.cos(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t) } : null;
+      if (!p) return false;
+      camera.at = { x: p.x, y: p.y }; camera.dist = dist;
+      return true;
+    },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
@@ -167,7 +185,12 @@ async function start(): Promise<void> {
     const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (BALANCE.assets.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; });
+    // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
+    const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
+      const age = battle.time - f.t, d = f.speed * 0.6 * age, x = f.x + Math.sin(f.heading) * d, y = f.y + Math.cos(f.heading) * d, g = area.heightAt(x, y);
+      return { id: `fall${k}`, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
+    });
+    const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (BALANCE.assets.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${orders.draw()}</svg>`;
     list.update(picked, BALANCE.assets.map(stateOf), BALANCE.assets.map(hpOf));

@@ -29,7 +29,10 @@
       .balance button { font: bold 11px monospace; background: #2a313a; color: #e8e8e8; border: 1px solid #4a535e; padding: 3px 10px; cursor: pointer; }
       .assets .hp { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; }
       .assets .hp b { flex: 1; height: 5px; background: rgba(255, 60, 40, 0.35); }
+      .assets .hp b { display: flex; }
       .assets .hp b i { display: block; height: 100%; background: #7fd67a; }
+      .assets .hp b s { display: block; height: 100%; background: #ff4a36; animation: drain 0.8s ease-in-out infinite alternate; }
+      @keyframes drain { from { opacity: 0.4; } to { opacity: 1; } }
       .assets .card.down { opacity: 0.35; filter: grayscale(1); cursor: default; border-color: rgba(255, 255, 255, 0.05); box-shadow: none; }
       .nogpu { color: #e8e8e8; font: 16px sans-serif; max-width: 560px; margin: 20vh auto; }
       .overlay, .overlay svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }

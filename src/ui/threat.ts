@@ -26,6 +26,10 @@ export interface ThreatState {
   smoke: { track: { x: number; y: number; z: number }[] }[];
   drawingHeight: number | null;
   time: number;
+  /** The aircraft in the air (where, m: z its height above sea level), for the chip at the screen's edge when one is
+   * out of view; and the screen's size, px. */
+  planes: { x: number; y: number; z: number }[];
+  view: { w: number; h: number };
 }
 
 /** How long a missile's trail shows after its hit, s. */
@@ -40,7 +44,9 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const ring = Array.from({ length: 49 }, (_, k) => { const a = (k / 48) * 2 * Math.PI, x = at.x + Math.sin(a) * aa.range, y = at.y + Math.cos(a) * aa.range; return on({ x, y }, c.heightAt(x, y)); });
     if (!ring.some(p => p.isVisible)) continue;
     const isOut = s.drawingHeight !== null && s.drawingHeight > aa.ceiling, colour = aa.kind === 'gun' ? '255,170,40' : '190,110,255';
-    svg += `<path d="${path(ring)}Z" fill="rgba(${colour},${isOut ? 0.02 : 0.08})" stroke="rgba(${colour},${isOut ? 0.2 : 0.85})" stroke-width="2.5" stroke-dasharray="${aa.kind === 'gun' ? '2 5' : '10 5'}"/>`;
+    // While a pass is drawn, every ring that can reach that aircraft is plain: filled, its edge solid.
+    const isThreat = s.drawingHeight !== null && !isOut;
+    svg += `<path d="${path(ring)}Z" fill="rgba(${colour},${isOut ? 0.02 : isThreat ? 0.16 : 0.08})" stroke="rgba(${colour},${isOut ? 0.2 : isThreat ? 1 : 0.85})" stroke-width="${isThreat ? 3.5 : 2.5}" stroke-dasharray="${isThreat ? 'none' : aa.kind === 'gun' ? '2 5' : '10 5'}"/>`;
   }
   // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
   // ring is bigger than the view.
@@ -62,6 +68,17 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   for (const sm of s.smoke) {
     const pts = sm.track.map(p => c.project(p)).filter(p => p.isVisible);
     if (pts.length > 1) svg += `<path d="${path(pts)}" fill="none" stroke="rgba(60,60,60,0.55)" stroke-width="5" stroke-linecap="round"/>`;
+  }
+  // An aircraft out of view: a chip at the screen's edge pointing to it (as the position's), in its own pale blue.
+  for (const pl of s.planes) {
+    const q = c.project(pl), { w, h } = s.view;
+    if (q.isVisible && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h) continue;
+    let dx = q.x - w / 2, dy = q.y - h / 2;
+    if (!q.isVisible) { dx = -dx; dy = -dy; }
+    const m = 34, k = Math.min((w / 2 - m) / Math.max(1e-6, Math.abs(dx)), (h / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+    const x = w / 2 + dx * k, y = h / 2 + dy * k, a = Math.atan2(dy, dx), r = 13;
+    svg += `<polygon points="${x + Math.cos(a) * (r + 10)},${y + Math.sin(a) * (r + 10)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}" fill="#9cc8f0"/>`
+      + `<circle cx="${x}" cy="${y}" r="${r}" fill="#1c2a38" stroke="#9cc8f0" stroke-width="2"/><path d="M${x},${y - 8}L${x + 7},${y + 6}L${x},${y + 2}L${x - 7},${y + 6}Z" fill="#c9d6e6"/>`;
   }
   return svg;
 }

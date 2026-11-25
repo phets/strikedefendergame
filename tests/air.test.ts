@@ -55,6 +55,18 @@ describe('aircraft on a pass', () => {
     expect(isReady(s, a)).toBe(false);
     expect(s.lost).toBe(1);
   });
+  it('shot down after it lets go, its strike still lands, and its fall is kept for the picture', () => {
+    const b = withColumn(['zsu234']);
+    // A gun that takes the HOG's 100 hit points in 10 s: it lets go at 8 s, falls at about 10.
+    const slow: Balance = { ...b, types: { ...b.types, zsu234: { hp: 60, aa: { kind: 'gun', range: 2500, ceiling: 1500, dps: 10 } } } };
+    const s = parked(slow), a = asset(slow, 'hog'), bursts = s.bursts.length;
+    orderStrike(s, a, { x: 600, y: 0 }, { x: 700, y: 0 });
+    for (let k = 0; k < 30 * 50; k++) step(s, slow);
+    expect(s.airHp.hog).toBeLessThanOrEqual(0);
+    expect(s.bursts.length).toBeGreaterThan(bursts);
+    expect(s.falls.length).toBe(1);
+    expect(s.falls[0]!.t).toBeGreaterThan(s.time - 30 + a.toImpact - a.pass!.fall);
+  });
   it('the warning is what happens: the forecast while dragging equals the pass flown', () => {
     for (const [types, id] of [[['zsu234'], 'hog'], [['zsu234', 'sa9'], 'hog'], [['sa9'], 'buff'], [['zsu234', 'sa9'], 'buff']] as const) {
       const b = withColumn([...types]), s = parked(b), a = asset(b, id);

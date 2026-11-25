@@ -46,6 +46,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
 export interface Strike { asset: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
 export interface Burst { x: number; y: number; t: number; radius: number }
+/** An aircraft shot down: where it was hit, its heading, height and speed, and when (s) (the picture draws it
+ * falling). */
+export interface Fall { x: number; y: number; heading: number; height: number; speed: number; t: number }
 /** A missile fired: from where, at which flight, when (s) (the picture draws its trail by time). */
 export interface Shot { from: XY; flight: string; t: number }
 
@@ -64,6 +67,8 @@ export interface Battle {
   /** The missiles fired so far, and which guns fire at which flight this step (vehicle id to flight id). */
   shots: Shot[];
   gunsOn: Record<string, string>;
+  /** The aircraft shot down so far. */
+  falls: Fall[];
   /** The bursts so far (the picture draws the recent ones by time, and a mark for each). */
   bursts: Burst[];
   /** When each asset is ready again (game time, s), by its id. */
@@ -91,7 +96,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
   const airHp = Object.fromEntries(b.assets.filter(a => a.pass).map(a => [a.id, a.pass!.hp]));
-  return { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp, shots: [], gunsOn: {}, bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.column.firstAt };
+  return { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp, shots: [], gunsOn: {}, falls: [], bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.column.firstAt };
 }
 
 /** A copy of the battle that can be stepped on without touching it (the forecast while ordering). */
@@ -191,6 +196,7 @@ export function step(s: Battle, b: Balance): void {
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
   s.lost += downed.size;
+  for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightAt(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: f.heading, height: f.height, speed: f.speed, t: s.time }); }
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b.assets.find(a => a.id === k.asset)!, p, b.column.body);
   s.strikes = s.strikes.filter(q => q.at > s.time);
@@ -241,25 +247,36 @@ function burst(s: Battle, a: AssetSpec, p: XY, body: number): void {
   }
 }
 
+/** A stretch of a pass under fire: from and to, m along the flight from where it comes in, and the anti-aircraft
+ * vehicles that reach it there (where each stands at the stretch's middle). */
+export interface HotStretch { from: number; to: number; by: { id: string; at: XY }[] }
+
 /** What a pass drawn now would cost its aircraft, by running the rules on a copy of the battle: the hit points it would
- * lose, whether it would be shot down, and the stretches of its flight under fire (distances along it from where it
- * comes in, m). The same rules as the battle, so the warning is what happens unless the player changes things first. */
-export function forecastPass(s: Battle, b: Balance, a: AssetSpec, start: XY, end: XY): { flight: Flight; loss: number; isDown: boolean; hot: [number, number][] } | null {
+ * lose, whether it would be shot down, and the stretches of its flight within reach of an anti-aircraft weapon that can
+ * hit it (distances along it from where it comes in, m; each starts where the flight enters a reach), with the vehicles
+ * that reach it. The same rules as the battle, so the warning is what happens unless the player changes things first. */
+export function forecastPass(s: Battle, b: Balance, a: AssetSpec, start: XY, end: XY): { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[] } | null {
   if (!a.pass || !isReady(s, a)) return null;
   const c = cloneBattle(s), before = c.airHp[a.id] ?? 0;
   orderStrike(c, a, start, end);
-  const flight = c.flights[c.flights.length - 1]!, hot: [number, number][] = [];
-  let last = before;
+  const flight = c.flights[c.flights.length - 1]!, hot: HotStretch[] = [];
+  let open: { from: number; to: number; by: Map<string, XY> } | null = null;
   while (c.time < flight.endAt && c.flights.some(f => f.id === flight.id)) {
     step(c, b);
-    const hp = c.airHp[a.id] ?? 0;
-    if (hp < last) {
-      const d = flight.speed * (c.time - flight.t0), h = hot[hot.length - 1];
-      // Joined to the last stretch when within a second's flight of it.
-      if (h && d - h[1] <= flight.speed * 1.01) h[1] = d; else hot.push([d, d]);
+    const p = flightAt(flight, c.time), d = flight.speed * (c.time - flight.t0), by = new Map<string, XY>();
+    for (const v of c.vehicles) {
+      const aa = typeOf(b, v).aa;
+      if (!aa || v.hp <= 0 || v.along < 0) continue;
+      const at = vehiclePlace(c, v);
+      if (reaches(aa, at, p, flight.height)) by.set(v.id, { x: at.x, y: at.y });
     }
-    last = hp;
+    if (by.size) {
+      if (!open) open = { from: d, to: d, by: new Map() };
+      open.to = d;
+      for (const [id, at] of by) if (!open.by.has(id)) open.by.set(id, at);
+    } else if (open) { hot.push({ from: open.from, to: open.to, by: [...open.by].map(([id, at]) => ({ id, at })) }); open = null; }
   }
+  if (open) hot.push({ from: open.from, to: open.to, by: [...open.by].map(([id, at]) => ({ id, at })) });
   const after = Math.max(0, c.airHp[a.id] ?? 0);
   return { flight, loss: before - after, isDown: after <= 0, hot };
 }

@@ -14,7 +14,7 @@ import type { AssetSpec } from '../rules/battle';
 export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number } | { kind: 'idle' } | { kind: 'down' };
 
 /** An aircraft's hit points for its card: left and in all (none for an asset that flies no aircraft). */
-export type AssetHp = { now: number; max: number } | null;
+export type AssetHp = { now: number; max: number; after?: number } | null;
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -32,7 +32,7 @@ function glyph(a: AssetSpec): string {
 /** The list in `host`: `pick(k)` is called with the asset's index when its key or card is pressed. */
 export function assetList(host: HTMLElement, assets: readonly AssetSpec[], pick: (k: number) => void) {
   host.className = 'assets';
-  host.innerHTML = assets.map((a, k) => `<div class="card" data-k="${k}"><div class="top"><span class="key">${k + 1}</span>${glyph(a)}<span class="name">${a.name}</span></div><div class="weapon">${a.weapon}</div><div class="state"></div><div class="bar"><i></i></div>${a.pass ? '<div class="hp"><b><i></i></b><span></span></div>' : ''}</div>`).join('');
+  host.innerHTML = assets.map((a, k) => `<div class="card" data-k="${k}"><div class="top"><span class="key">${k + 1}</span>${glyph(a)}<span class="name">${a.name}</span></div><div class="weapon">${a.weapon}</div><div class="state"></div><div class="bar"><i></i></div>${a.pass ? '<div class="hp"><b><i></i><s></s></b><span></span></div>' : ''}</div>`).join('');
   const cards = [...host.querySelectorAll<HTMLElement>('.card')];
   cards.forEach((c, k) => c.addEventListener('pointerdown', e => { e.stopPropagation(); pick(k); }));
   window.addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < assets.length) pick(k); });
@@ -45,7 +45,13 @@ export function assetList(host: HTMLElement, assets: readonly AssetSpec[], pick:
         c.classList.toggle('ready', st.kind === 'ready');
         c.classList.toggle('down', st.kind === 'down');
         const hp = hps[k];
-        if (hp) { c.querySelector<HTMLElement>('.hp b i')!.style.width = `${Math.round(100 * Math.max(0, hp.now) / hp.max)}%`; c.querySelector<HTMLElement>('.hp span')!.textContent = `${Math.max(0, Math.ceil(hp.now))}`; }
+        if (hp) {
+          // While a pass is drawn, the bar keeps what it would leave and shows the rest it would lose, red.
+          const keep = hp.after ?? Math.max(0, hp.now), lose = Math.max(0, hp.now) - keep;
+          c.querySelector<HTMLElement>('.hp b i')!.style.width = `${(100 * keep) / hp.max}%`;
+          c.querySelector<HTMLElement>('.hp b s')!.style.width = `${(100 * lose) / hp.max}%`;
+          c.querySelector<HTMLElement>('.hp span')!.textContent = hp.after === undefined ? `${Math.max(0, Math.ceil(hp.now))}` : `${Math.ceil(hp.now)}→${Math.ceil(hp.after)}`;
+        }
         c.querySelector<HTMLElement>('.state')!.textContent = st.kind === 'ready' ? 'READY' : st.kind === 'inbound' ? `▼ ${mmss(st.inS)}` : st.kind === 'rearming' ? mmss(st.inS) : st.kind === 'down' ? '✕' : '—';
         c.querySelector<HTMLElement>('.bar i')!.style.width = `${Math.round(100 * (st.kind === 'ready' ? 1 : st.kind === 'rearming' ? st.done : 0))}%`;
       });

@@ -12,9 +12,11 @@
  *   number counting down, until the impacts.
  * - While drawing, a small hollow red mark on the ground where each enemy vehicle will be when the hits land, a faint
  *   line back to where it is now (the lead the player must give, seen, never told).
- * - For an aircraft, the whole pass it would fly, drawn on the ground from where it comes in to where it leaves; its
- *   stretches under the enemy's fire turn hot red, and a small number says the hit points it would lose (a cross when
- *   it would be shot down). The drag's direction decides which rings it crosses on the way in and out.
+ * - For an aircraft, the whole pass it would fly, drawn on the ground from where it comes in to where it leaves: thin
+ *   and cool where it is safe, thick and red where an anti-aircraft weapon that can hit it reaches it (each red stretch
+ *   starts where its ring is crossed), a thin line from each such vehicle to its stretch, and on a dark plate by the
+ *   first red stretch the hit points it would lose (a cross when it would be shot down). The drag's direction decides
+ *   which rings it crosses on the way in and out.
  * - A right-click or Escape during the drag cancels it.
  *
  * Drawing and input only: the rules take the order (src/rules/battle.ts orderStrike).
@@ -47,7 +49,7 @@ export interface OrderContext {
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
-  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: [number, number][]; loss: number; isDown: boolean } | null;
+  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean } | null;
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
   pending(): { laid: Laid; aims: XY[]; inS: number }[];
 }
@@ -119,12 +121,19 @@ export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => Asse
         const end = cursor ?? start, laid = layPattern(asset().pattern, start, end, c.approach());
         const pass = c.forecast(start, end);
         if (pass) {
-          const along = (d: number) => on({ x: pass.from.x + Math.sin(pass.heading) * d, y: pass.from.y + Math.cos(pass.heading) * d });
+          const along = (d: number) => ({ x: pass.from.x + Math.sin(pass.heading) * d, y: pass.from.y + Math.cos(pass.heading) * d });
           const total = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
-          svg += `<path d="${path([along(0), along(total)], false)}" stroke="rgba(220,230,240,0.55)" stroke-width="2" stroke-dasharray="14 6"/>`;
-          for (const [a, z] of pass.hot) svg += `<path d="${path([along(a), along(Math.max(z, a + 30))], false)}" stroke="rgba(240,50,40,0.95)" stroke-width="5" stroke-linecap="round"/>`;
+          svg += `<path d="${path([on(along(0)), on(along(total))], false)}" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
+          for (const h of pass.hot) {
+            const mid = on(along((h.from + h.to) / 2));
+            for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
+            svg += `<path d="${path([on(along(h.from)), on(along(Math.max(h.to, h.from + 20)))], false)}" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round"/>`;
+          }
           const h = pass.hot[0];
-          if (h && pass.loss > 0) { const q = along((h[0] + h[1]) / 2); svg += `<text x="${q.x + 12}" y="${q.y + 22}" fill="#ff5a48" stroke="#000" stroke-width="3" paint-order="stroke" style="font:bold 15px monospace">${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}</text>`; }
+          if (h && pass.loss > 0) {
+            const q = on(along((h.from + h.to) / 2)), text = `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, w = 10 + 9.5 * text.length;
+            svg += `<rect x="${(q.x + 14).toFixed(1)}" y="${(q.y + 8).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 19).toFixed(1)}" y="${(q.y + 24).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
+          }
         }
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         svg += pattern(laid, aimsOf(asset().pattern, laid, createRng(7)), 1, mmss(asset().toImpact));
