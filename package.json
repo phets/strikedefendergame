@@ -1,5 +1,5 @@
 {
-  "name": "strikedefender",
+  "name": "strikedefendergame",
   "private": true,
   "version": "0.0.1",
   "description": "A tower defence where the player calls strikes (1985, Point Alpha): a browser game, WebGPU required.",

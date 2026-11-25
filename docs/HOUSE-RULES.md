@@ -4,6 +4,10 @@ Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha w
 (docs/STRIKE-GAME-CONCEPT.md, docs/STRIKE-GAME-PLAN.md).
 
 0. **A browser game, WebGPU required** (the owner's choice of 2026-11-25). It runs in Chrome or Edge on Windows first. Where WebGPU is missing, a plain page says so; there is no fallback renderer. The desktop app is on the shelf for later.
+0b. **AAA, and the world speaks (the owner's standard, 2026-11-25).** Every interaction teaches through the world and
+   the cursor: marks on the ground, cursor states, fills, tethers, brightness, and later sound. Never through
+   instruction sentences or error notes. Numbers are fine; sentences are not; no input ends in the game refusing and
+   explaining.
 1. **The rules decide; the picture only draws.** `src/rules` steps at a fixed 1/50 s (`src/rules/clock.ts`). Real time
    with pause and speed is only how many steps a frame takes. There are no turns. The rules are seeded and never read
    the wall clock, so a scripted game is the same game every run. The lint enforces it: `src/rules` and `src/area`
@@ -14,7 +18,7 @@ Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha w
    wherever that reads and plays better.
 4. **The check:** `npm run check` (lint, types and build, the rules' tests, a headless smoke), under 3 minutes. It
    runs in the pre-push hook (`npm run hooks` installs it). Never skip hooks, never force-push.
-5. **The preview:** `npm run preview` builds the game as one HTML file, `dist/strikedefender.html`, with the area
+5. **The preview:** `npm run preview` builds the game as one HTML file, `dist/strikedefendergame.html`, with the area
    inside it. It publishes the file as the pre-release `preview-<branch>`, with the link in the pull request. The
    owner downloads it and opens it in Chrome or Edge. The check opens that same file from disk.
 6. **"Done" for a step:** the check passes, a preview is published, the lead has played it as a newcomer, and the

@@ -1,4 +1,4 @@
-// After `vite build`: the page and its scripts made into one HTML file, dist/strikedefender.html, which the owner
+// After `vite build`: the page and its scripts made into one HTML file, dist/strikedefendergame.html, which the owner
 // downloads and opens from disk (docs/HOUSE-RULES.md 5). The area's files are already inside the script as data URLs
 // (vite.config.ts); a page opened from disk is a secure context, so WebGPU works in it.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,5 +13,5 @@ html = html.replace(/<script type="module" crossorigin src="\.\/(assets\/[^"]+\.
 });
 html = html.replace(/<link rel="stylesheet" crossorigin href="\.\/(assets\/[^"]+\.css)">/g, (_, file) => `<style>${readFileSync(join(DIST, file), 'utf8')}</style>`);
 if (/src="\.\/assets\//.test(html)) throw new Error('inline: a script was left outside the page');
-writeFileSync(join(DIST, 'strikedefender.html'), html);
-console.log(`inline: dist/strikedefender.html, ${(html.length / 1e6).toFixed(1)} MB`);
+writeFileSync(join(DIST, 'strikedefendergame.html'), html);
+console.log(`inline: dist/strikedefendergame.html, ${(html.length / 1e6).toFixed(1)} MB`);
