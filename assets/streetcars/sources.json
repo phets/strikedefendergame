@@ -1,0 +1,79 @@
+{
+ "about": "What the street vehicles were measured from. The photos were looked at for the shapes, not shipped.",
+ "measures": [
+  {
+   "vehicle": "Trabant 601",
+   "length": 3.555,
+   "width": 1.504,
+   "height": 1.44,
+   "wheelbase": 2.02,
+   "from": "ADAC's Autokatalog (Trabant 601, 1964-69: 3555 x 1504 x 1440 mm, wheelbase 2020 mm); later years 3560 x 1510 x 1470"
+  },
+  {
+   "vehicle": "Wartburg 353",
+   "length": 4.22,
+   "width": 1.64,
+   "height": 1.46,
+   "wheelbase": 2.45,
+   "from": "AutoScout24 (4.22-4.38 m by version, 1.64 m, 1.46 m); the wheelbase 2.45 m is the commonly cited figure, not found in these sources"
+  },
+  {
+   "vehicle": "Barkas B 1000 (van)",
+   "length": 4.52,
+   "width": 1.86,
+   "height": 1.93,
+   "wheelbase": 2.4,
+   "from": "museum-digital (4520 x 1860 x 1930 mm); Autobild gives 4595 x 2124 x 1910 mm and the 2400 mm wheelbase; the narrower width kept, the Autobild width doubtful"
+  },
+  {
+   "vehicle": "Fortschritt ZT 300",
+   "length": 4.65,
+   "tyres": "7.50-20 front, 18.4/15-30 rear",
+   "from": "tractordata.com and manytractors (length 465 cm, tyres); width and height after the ZT 303 (246 cm, 261 cm) and the photos: 2.2 m over the rear wheels, 2.65 m to the cab roof"
+  },
+  {
+   "vehicle": "two-axle farm trailer",
+   "from": "the GDR's 5 t two-axle farm trailers of the HW 80 family, from photos: a 4.4 x 2.2 m body 0.6 m deep on a 1.0 m floor; no published figure found"
+  },
+  {
+   "vehicle": "Simson S51",
+   "from": "the moped's well-known figures (about 1.89 m long, 1.06 m to the bars, 16-inch wheels); not checked against a data sheet in this pass"
+  },
+  {
+   "vehicle": "bicycle",
+   "from": "a sit-up bicycle with 28-inch wheels, about 1.8 m long"
+  }
+ ],
+ "photos": [
+  {
+   "title": "Cream Trabant 601 S side view.jpg",
+   "author": "Renée Kools",
+   "licence": "CC BY 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Cream_Trabant_601_S_side_view.jpg"
+  },
+  {
+   "title": "Wartburg 353 in Osek Tschechien 15.08.2020-2.jpg",
+   "author": "Fototrommer",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Wartburg_353_in_Osek_Tschechien_15.08.2020-2.jpg"
+  },
+  {
+   "title": "Barkas B 1000 VEB Fahrzeug und Jagdwaffenwerk Simson-Suhl (side) (1).jpg",
+   "author": "Fiver, der Hellseher",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Barkas_B_1000_VEB_Fahrzeug_und_Jagdwaffenwerk_Simson-Suhl_(side)_(1).jpg"
+  },
+  {
+   "title": "Fortschritt ZT300, Pfingsttreffen Puetnitz 2018, Ribnitz-Damgarten (1X7A2443).jpg",
+   "author": "Matti Blume",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Fortschritt_ZT300,_Pfingsttreffen_Puetnitz_2018,_Ribnitz-Damgarten_(1X7A2443).jpg"
+  },
+  {
+   "title": "Fortschritt ZT 300 (5).jpg",
+   "author": "Fiver, der Hellseher",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Fortschritt_ZT_300_(5).jpg"
+  }
+ ]
+}
