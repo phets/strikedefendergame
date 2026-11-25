@@ -24,6 +24,8 @@
  * @module
  */
 
+import { dormer, hippedRoof, roofWindow } from './roofForms';
+
 /** A strip of the trim sheet (trim.json `strips`). */
 export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
 /** An opening of the trim sheet (trim.json `openings`). */
@@ -41,7 +43,9 @@ export interface Footprint { ring: ArrayLike<number>; base: number; top: number;
 
 /** What a building came out as, for the rules' test: its look, storeys, the roof's lowest edge over the highest ground
  * under it, m, and the roof's height over the walls' (both the worst of its wings). */
-export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean }
+export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean;
+  /** Its roofs' forms (hip, half-hip, wall, roof, cross, windows), and its dormers' highest ridge over the main ridge, m. */
+  forms: string[]; dormerOverRidge: number }
 
 /** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
  * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio), and info (wear, isRoof, height over the
@@ -159,7 +163,7 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 }
 
 /** The shapes of every footprint in `list` (the module comment). */
-export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number): Shapes {
+export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Shapes {
   const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [];
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
@@ -186,13 +190,13 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0 }, groundAt };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt };
     const parts = rect ? [box] : wings(f.ring, box);
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
-    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown });
+    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge });
   });
   return {
     position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
@@ -204,9 +208,11 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
 interface Ctx {
   B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
   /** The highest ground under the outline, the storeys, and the worst roof edge and roof-over-wall so far. */
-  high: number; storeys: number; worst: { edge: number; ratio: number };
-  /** The drawn ground, where the drawing has it (the plinth steps with it). */
+  high: number; storeys: number; worst: { edge: number; ratio: number; forms: string[]; dormerOverRidge: number };
+  /** The drawn ground, where the drawing has it (the plinth steps with it); the distance to the nearest road's edge
+   * (the street side, for dormers and cross gables). */
   groundAt?: (x: number, y: number) => number;
+  roadAt?: (x: number, y: number) => number;
 }
 
 /** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
@@ -279,12 +285,19 @@ function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: numb
   const corners = [G(-L / 2, -W / 2), G(L / 2, -W / 2), G(L / 2, W / 2), G(-L / 2, W / 2)];
   // Long walls (t = ∓W/2) and gable walls; the corners run anticlockwise, so each wall's outside is to its right.
   const doorWall = Math.floor(c.rnd() * 2) * 2;
+  const forms = c.look.form === 'gable' ? roofFormsOf(c, L, W) : { half: -1, dormers: 'none' as const };
   for (let k = 0; k < 4; k++) {
     const a = corners[k]!, b = corners[(k + 1) % 4]!, isLong = k % 2 === 0, t = k === 0 ? -W / 2 : W / 2;
     if (isLong) wallFace(c, a, b, at(t), at(t), true, k === doorWall && c.look.name !== 'barn');
-    else gableWall(c, a, b, k === 1 ? L / 2 : -L / 2, W, at, k === 1 ? 1 : -1, G);
+    else gableWall(c, a, b, k === 1 ? L / 2 : -L / 2, W, at, k === 1 ? 1 : -1, G, forms.half);
   }
-  roofOf(c, G, L, W, at, eaves);
+  if (forms.half >= 0) c.worst.forms.push(forms.half === 0 ? 'hip' : 'half-hip');
+  if (forms.dormers !== 'none') c.worst.forms.push(forms.dormers);
+  if (forms.half >= 0) {
+    const [r0, r1] = hippedRoof(c.B, c.roof, G, L, W, eaves, rise, EAVES_OUT, forms.half);
+    ridgeCap(c, G, r0, r1, eaves + rise);
+  } else roofOf(c, G, L, W, at, eaves);
+  if (forms.dormers !== 'none') addDormers(c, G, L, W, eaves, rise, pitch, forms.dormers, corners);
   if (c.flues && c.look.form === 'gable') {
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
@@ -292,6 +305,54 @@ function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: numb
       chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1);
     }
   }
+}
+
+/** The roof's forms for one building by its quarter (the old town, a farm's barn, the newer streets) and seed: its ends
+ * (-1 a gable, 0 a hip, else a half-hip keeping that share of the rise), and its dormers (none, wall dormers, roof
+ * dormers, a cross gable, roof windows). The shares from the owner's pictures of Geisa: the market square's wall dormers,
+ * the newer streets' cross gables and hips. */
+function roofFormsOf(c: Ctx, L: number, W: number): { half: number; dormers: 'none' | 'wall' | 'roof' | 'cross' | 'windows' } {
+  const r = c.rnd(), long = L >= W * 1.15;
+  const quarter = c.look.name === 'barn' ? 'farm' : c.f.oldTown ? 'old' : 'new';
+  const ends = { old: [0.04, 0.14], new: [0.16, 0.12], farm: [0.1, 0.3] }[quarter];
+  const half = !long ? -1 : r < ends[0]! ? 0 : r < ends[0]! + ends[1]! ? 0.62 : -1;
+  if (c.look.name !== 'house' || L < 7) return { half, dormers: 'none' };
+  const q = c.rnd();
+  if (quarter === 'old') return { half, dormers: q < 0.45 ? 'wall' : q < 0.6 ? 'roof' : q < 0.7 ? 'windows' : 'none' };
+  return { half, dormers: q < 0.35 ? 'cross' : q < 0.5 ? 'roof' : q < 0.75 ? 'windows' : 'none' };
+}
+
+/** The dormers of `kind` on the box's street side (the long side nearer a road; else by seed), on its window axes. */
+function addDormers(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, eaves: number, rise: number, pitch: number, kind: 'wall' | 'roof' | 'cross' | 'windows', corners: number[][]): void {
+  const mid = (a: number[], b: number[]) => [(a[0]! + b[0]!) / 2, (a[1]! + b[1]!) / 2];
+  const m0 = mid(corners[0]!, corners[1]!), m1 = mid(corners[2]!, corners[3]!);
+  const street = c.roadAt ? (c.roadAt(m0[0]!, m0[1]!) <= c.roadAt(m1[0]!, m1[1]!) ? -1 : 1) : c.rnd() < 0.5 ? -1 : 1;
+  const side = kind === 'cross' && c.rnd() < 0.4 ? -street : street, tanP = rise / (W / 2), top = eaves + rise;
+  const win = c.opening('window_small'), axes = Math.max(1, Math.floor((L - 1.2) / 3.6));
+  if (kind === 'windows') {
+    for (let k = 0, n = 1 + Math.floor(c.rnd() * 2); k < n; k++) roofWindow(c.B, win, G, { s: ((k + 0.5) / n - 0.5) * L * 0.7, side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.rnd()), w: 0.78, l: 1.1, eaves, tanP });
+    return;
+  }
+  if (kind === 'cross') {
+    // A cross gable: a third to a half of the length, its ridge at least 0.6 m under the main one.
+    const width = Math.min(L * (0.36 + c.rnd() * 0.14), W * 0.85, (2 * (rise - 0.6)) / tanP);
+    if (width > 3) over(c, top, dormer(c.B, c.wall, c.roof, G, { s: (c.rnd() - 0.5) * (L - width) * 0.6, side, W, width, t0: 0, wallUp: 0, pitch, eaves, tanP, base: c.high + PLINTH, win: c.opening('window_shutters') }));
+    return;
+  }
+  // Wall dormers on the eaves line, roof dormers set back: one to three, on alternate window axes from the middle.
+  const n = Math.min(3, Math.max(1, Math.round(axes / 2.2))), width = kind === 'wall' ? 2.6 + c.rnd() * 0.5 : 1.9 + c.rnd() * 0.3;
+  const wallUp = kind === 'wall' ? 1.5 + c.rnd() * 0.3 : 1.05, t0 = kind === 'wall' ? 0 : 1.3 + c.rnd() * 0.4;
+  for (let k = 0; k < n; k++) {
+    const s = ((k + 0.5) / n - 0.5) * L * (n === 1 ? 0 : 0.62);
+    const ridge = eaves + t0 * tanP + wallUp + (width / 2) * Math.tan((45 * Math.PI) / 180);
+    if (ridge > top - 0.35) continue;
+    over(c, top, dormer(c.B, c.wall, c.roof, G, { s, side, W, width, t0, wallUp, pitch: 45, eaves, tanP, base: c.high + PLINTH, win }));
+  }
+}
+
+/** Notes a dormer's ridge over the main ridge `top` (for the rules' test). */
+function over(c: Ctx, top: number, ridge: number): void {
+  c.worst.dormerOverRidge = Math.max(c.worst.dormerOverRidge, ridge - top);
 }
 
 /** The cell of the wings' cover, m; the least a wing covers, m²; how much of the outline the wings must cover. */
@@ -349,7 +410,7 @@ function largestRect(g: Uint8Array, nx: number, ny: number): { area: number; i0:
 
 /** A gable wall at s across the box's width: its plinth and wall to the roof's profile (a pentagon for a gable), its
  * windows (and a barn's door). */
-function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (t: number) => number, side: number, G: (s: number, t: number, z?: number) => number[]): void {
+function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (t: number) => number, side: number, G: (s: number, t: number, z?: number) => number[], half = -1): void {
   // a → b runs across the width; t at a and b.
   const ta = side > 0 ? -W / 2 : W / 2, tb = -ta;
   wallFace(c, a, b, at(ta), at(tb), true, c.look.name === 'barn');
@@ -358,10 +419,16 @@ function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (
   const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, len = Math.hypot(dx, dy), along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0];
   const zp = c.high + (c.look.plinth ? PLINTH : 0), e = at(ta);
   const ridge = G(s, 0, at(0));
-  c.B.poly([[a[0]!, a[1]!, e], [b[0]!, b[1]!, e], ridge], out, along, c.wall, [[0, e - zp], [len, e - zp], [len / 2, at(0) - zp]], false);
+  // A hip: no gable; a half-hip: the gable to `half` of the rise, a trapezoid under the small hip.
+  if (half === 0) return;
+  if (half > 0) {
+    const zh = e + (at(0) - e) * half, tw = (W / 2) * (1 - half), m = [(a[0]! + b[0]!) / 2, (a[1]! + b[1]!) / 2];
+    c.B.poly([[a[0]!, a[1]!, e], [b[0]!, b[1]!, e], [m[0]! + along[0]! * tw, m[1]! + along[1]! * tw, zh], [m[0]! - along[0]! * tw, m[1]! - along[1]! * tw, zh]], out, along, c.wall, [[0, e - zp], [len, e - zp], [len / 2 + tw, zh - zp], [len / 2 - tw, zh - zp]], false);
+  } else c.B.poly([[a[0]!, a[1]!, e], [b[0]!, b[1]!, e], ridge], out, along, c.wall, [[0, e - zp], [len, e - zp], [len / 2, at(0) - zp]], false);
+  const roofTop = half > 0 ? e + (at(0) - e) * half : at(0);
   // An attic window in a house's gable, where the triangle has room (the lead on step 6: blank gable ends).
   const attic = c.opening(c.look.name === 'barn' ? 'vent_barn' : 'window_small'), sill = e + 0.5;
-  if (c.look.name !== 'shed' && sill + attic.heightMetres + 0.3 < at(0) - (attic.widthMetres / 2) * ((at(0) - e) / (W / 2))) {
+  if (c.look.name !== 'shed' && sill + attic.heightMetres + 0.3 < roofTop - (attic.widthMetres / 2) * ((at(0) - e) / (W / 2))) {
     const w = attic.widthMetres / 2, off = out.map(v => v * OFF_WALL), mid = [a[0]! + along[0]! * len / 2, a[1]! + along[1]! * len / 2];
     const Q = (ds: number, z: number) => [mid[0]! + along[0]! * ds + off[0]!, mid[1]! + along[1]! * ds + off[1]!, z];
     c.B.poly([Q(-w, sill), Q(w, sill), Q(w, sill + attic.heightMetres), Q(-w, sill + attic.heightMetres)], out, along, attic, [[0, 0], [1, 0], [1, 1], [0, 1]], false, true);

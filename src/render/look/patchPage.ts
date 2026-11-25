@@ -69,6 +69,8 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   ground: { dist: 25, el: 7, from: 230, at: { x: 1600, y: -4660 } },
   // From step 6: Geisa's church and the old town round it, from about 40 m up.
   church: { dist: 150, el: 16, from: 150, at: { x: 705, y: -4459 } },
+  // The roofs' forms: the newer streets west of the old town (cross gables, hips, roof windows), from about 40 m up.
+  street: { dist: 150, el: 16, from: 200, at: { x: 345, y: -4165 } },
   // The tank trial: the column on the road into Geisa from the south, from the play camera's 300 and 800 m.
   tank300: { dist: 424, el: 45, from: 250, at: { x: 1186, y: -4990 } },
   tank800: { dist: 1131, el: 45, from: 250, at: { x: 1186, y: -4990 } },
@@ -257,8 +259,14 @@ async function start(s: PatchStep): Promise<void> {
       const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
       return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
     };
+    // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
+    const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
+    const roadEdge = (x: number, y: number) => {
+      const i = Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))), j = Math.min(en - 1, Math.max(0, Math.round((y - p.box.y0) / es))), k = 4 * (j * en + i);
+      return (eb[k]! - eb[k + 1]!) / 10;
+    };
     const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear);
-    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear);
+    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge);
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(window.__look, { houses: v.counts, houseTriangles: v.triangles });
   }

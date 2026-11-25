@@ -42,9 +42,9 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 }
 
 /** The village: the houses' mesh, the chimneys and the church, and the houses' counts by look. */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
-  const s = houseShapes(footprints, trim, 1985, groundAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const s = houseShapes(footprints, trim, 1985, groundAt, roadAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));

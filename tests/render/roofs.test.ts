@@ -32,3 +32,16 @@ test('every house and barn of the patch: its eaves a full storey over the highes
   const old = built.filter(b => b.oldTown && b.look === 'house');
   expect(old.filter(b => b.storeys >= 2).length / old.length).toBeGreaterThan(0.8);
 });
+
+test(`the roofs' forms (the owner: "many buildings in Geisa have non-trivial roofs"): dormers in the old town, cross gables and hips in the newer streets, half-hipped barns; every dormer's ridge under the main one`, () => {
+  const fp = footprintsIn(buffer('buildings.bin'), JSON.parse(readFileSync(A + 'buildings.json', 'utf8')), p.box, ground);
+  const built = houseShapes(fp, TRIM).built;
+  const share = (list: typeof built, form: string) => list.filter(b => b.forms.includes(form)).length / list.length;
+  const old = built.filter(b => b.oldTown && b.look === 'house'), newer = built.filter(b => !b.oldTown && b.look === 'house'), barns = built.filter(b => b.look === 'barn');
+  expect(share(old, 'wall')).toBeGreaterThan(0.25);
+  expect(share(newer, 'cross')).toBeGreaterThan(0.15);
+  expect(share(newer, 'hip') + share(newer, 'half-hip')).toBeGreaterThan(0.1);
+  expect(share(barns, 'half-hip')).toBeGreaterThan(0.1);
+  expect(Math.max(...built.map(b => b.dormerOverRidge))).toBeLessThan(-0.3);
+  console.log({ old: old.length, wall: share(old, 'wall').toFixed(2), roof: share(old, 'roof').toFixed(2), newer: newer.length, cross: share(newer, 'cross').toFixed(2), hip: share(newer, 'hip').toFixed(2), halfHip: share(newer, 'half-hip').toFixed(2), windows: share(newer, 'windows').toFixed(2), barns: barns.length, barnHalf: share(barns, 'half-hip').toFixed(2) });
+});
