@@ -1,0 +1,98 @@
+/**
+ * (Runs on Node 23.6 or later, which runs TypeScript by stripping its types: `node tools/bake/pack.ts`.)
+ *
+ * The textures packed for the GPU (the owner's yes of 2026-11-25: KTX-Software's toktx and @gltf-transform/cli, dev
+ * only): every model's and sheet's PNGs as KTX2 (Basis Universal), so the one-file build stays small and the GPU holds
+ * them compressed. `npm run pack:assets` packs everything the look pages draw into packed/ (not committed: made from
+ * the 3D MODELS expert's assets, which stay the source).
+ *
+ * - colour, occlusion-roughness-metalness and the weathering masks: ETC1S (small; their detail survives it);
+ * - normal maps: UASTC where they carry hard detail (the T-72, the church, the trim sheet), all three channels kept (not
+ *   toktx's --normal_mode, which moves Y into alpha: the shaders read RGB), ETC1S on the trees' leaves and bark (soft,
+ *   and the trees' sets would otherwise be the largest);
+ * - a species' two shapes in one file, their shared textures once (each tree file carried its own copy);
+ * - the chimneys without their textures (they are drawn with the trim sheet's, which is packed on its own);
+ * - every level of the mip chain made here.
+ *
+ * Needs toktx: KTX_BIN (the folder holding toktx.exe), else the PATH.
+ *
+ * @module
+ */
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { NodeIO } from '@gltf-transform/core';
+import { delimiter, dirname, join } from 'node:path';
+
+/** toktx's folder on the PATH for the CLI's child processes. */
+const env = { ...process.env, PATH: `${process.env.KTX_BIN ?? ''}${delimiter}${process.env.PATH ?? ''}` };
+/** gltf-transform from this repository's dev dependencies. */
+const CLI = join('node_modules', '@gltf-transform', 'cli', 'bin', 'cli.js');
+
+/** Runs gltf-transform, quietly unless it fails. */
+function gltf(...args: string[]): void {
+  execFileSync(process.execPath, [CLI, ...args], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+/** Models (merged into one file when several, their shared textures kept once) packed: normals UASTC or ETC1S, the
+ * rest ETC1S; or with no textures at all. */
+export async function packModel(inputs: string[], output: string, normals: 'uastc' | 'etc1s' | 'none'): Promise<void> {
+  mkdirSync(dirname(output), { recursive: true });
+  const step = (k: number) => `${output}.step${k}.glb`;
+  if (inputs.length > 1) gltf('merge', ...inputs, step(0));
+  else gltf('copy', inputs[0]!, step(0));
+  gltf('dedup', step(0), step(1));
+  if (normals === 'none') {
+    // No textures: the model's geometry and materials only (drawn with textures packed elsewhere).
+    const io = new NodeIO(), doc = await io.read(step(1));
+    for (const m of doc.getRoot().listMaterials()) m.setBaseColorTexture(null).setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setEmissiveTexture(null);
+    for (const t of doc.getRoot().listTextures()) t.dispose();
+    await io.write(output, doc);
+  }
+  else if (normals === 'uastc') {
+    gltf('uastc', step(1), step(2), '--slots', 'normalTexture', '--level', '2', '--rdo', '0.5', '--zstd', '18');
+    gltf('etc1s', step(2), output, '--slots', '!normalTexture', '--quality', '160');
+  } else gltf('etc1s', step(1), output, '--quality', '160');
+  for (let k = 0; k < 3; k++) rmSync(step(k), { force: true });
+}
+
+/** A loose PNG packed by its kind: a normal map UASTC (linear), colour ETC1S (sRGB), data ETC1S (linear). */
+export function packImage(input: string, output: string, kind: 'normal' | 'colour' | 'data'): void {
+  mkdirSync(dirname(output), { recursive: true });
+  const common = ['--t2', '--genmipmap'];
+  const args = kind === 'normal'
+    ? [...common, '--encode', 'uastc', '--uastc_quality', '2', '--uastc_rdo_l', '0.5', '--zcmp', '18', '--assign_oetf', 'linear']
+    : [...common, '--encode', 'etc1s', '--qlevel', '160', '--assign_oetf', kind === 'colour' ? 'srgb' : 'linear'];
+  execFileSync('toktx', [...args, output, input], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+/** Everything the look pages draw, packed into packed/: the files, their sources' sizes and theirs. */
+export async function packAll(): Promise<{ out: string; from: string[]; before: number; after: number }[]> {
+  const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number }[] = [];
+  const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
+  const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[]) => {
+    await packModel(ins, out, normals);
+    const from = [...ins, ...extra].filter(f => { try { statSync(f); return true; } catch { return false; } });
+    rows.push({ out, from, before: from.reduce((s, f) => s + size(f), 0), after: size(out) });
+  };
+  for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
+  await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
+  await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
+  await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`));
+  await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+  for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
+    const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
+    packImage(from, out, kind);
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
+  writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));
+  return rows;
+}
+
+if (import.meta.main) {
+  const rows = await packAll(), mb = (b: number) => (b / 2 ** 20).toFixed(2);
+  for (const r of rows) console.log(`${r.out}: ${mb(r.before)} MB -> ${mb(r.after)} MB`);
+  const before = rows.reduce((s, r) => s + r.before, 0), after = rows.reduce((s, r) => s + r.after, 0);
+  console.log(`all: ${mb(before)} MB -> ${mb(after)} MB`);
+}

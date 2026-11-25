@@ -57,7 +57,9 @@ describe('weapons per aircraft', () => {
   });
   it('gun by missile from the side away from the SA-9 costs nothing; from the SA-9’s side it costs', () => {
     // The gun parked at the origin, the SA-9 about 750 m east of it on the same road, tanks between.
-    const { b } = withColumn(['zsu234', ...Array(20).fill('t72'), 'sa9'], routeOf([[4000, 0], [0, 0]]));
+    const { b: shipped } = withColumn(['zsu234', ...Array(20).fill('t72'), 'sa9'], routeOf([[4000, 0], [0, 0]]));
+    // The gap pinned (the vehicles park at the road's end half a gap apart): the SA-9 about 735 m behind the gun.
+    const b: Balance = { ...shipped, column: { ...shipped.column, gap: 70 } };
     const cost = (approach: { x: number; y: number }) => {
       const s = newBattle([routeOf([[4000, 0], [0, 0]])], b, 1);
       steps(s, b, 400);

@@ -8,7 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
-const url = pathToFileURL(resolve('dist/strikedefendergame.html')).href;
+// SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
+const url = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({

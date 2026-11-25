@@ -37,8 +37,10 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec }
 
 /** The waves (src/balance.json `waves`): when the first comes and the time between waves, s; each wave's vehicles in
  * order (`mixes`, one list a wave); past the last, the last again with `growth` added once more for every wave further;
- * and the money for beating a wave (every vehicle of it knocked out), growing by `bonusGrowth` a wave. */
-export interface WavesSpec { first: number; every: number; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number }
+ * the money for beating a wave (every vehicle of it knocked out), growing by `bonusGrowth` a wave; and the pace: the
+ * first wave drives at `pace.start` of the column's speed, building to the whole of it over `pace.waves` waves (a
+ * newcomer finds his feet before the pace is full). */
+export interface WavesSpec { first: number; every: number; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number } }
 
 /** A shop item (src/balance.json `shop`): another of an asset (by its template's id) or an upgrade (one more round of a
  * weapon for every asset that carries it, now and bought later), its price, and how long a bought asset takes to
@@ -65,6 +67,13 @@ export interface Balance {
   economy?: { start: number };
   fleet?: { start: string[] };
   shop?: ShopItem[];
+  /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
+  look?: { column?: Partial<Balance['column']> };
+}
+
+/** The table as the look plays it: its `look` figures laid over it (a copy; the table itself untouched). */
+export function lookBalance(b: Balance): Balance {
+  return { ...b, column: { ...b.column, ...(b.look?.column ?? {}) } };
 }
 
 /** A vehicle: its id, its type, its route, its place in its column (0 the lead), how far along its route, m, its hit
@@ -266,20 +275,26 @@ function nearestVehicle(s: Battle, at: XY): Vehicle | null {
 }
 
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
-export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && v.along >= 0 && v.along < s.routes[v.route]!.length - v.slot * b.column.gap * 0.5 ? b.column.speed : 0);
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && v.along >= 0 && v.along < s.routes[v.route]!.length - v.slot * b.column.gap * 0.5 ? driveSpeed(b, v) : 0);
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
+
+/** A vehicle's speed while it drives, m/s: the column's, times its wave's pace (src/balance.json waves.pace). */
+export function driveSpeed(b: Balance, v: Vehicle): number {
+  const pace = b.waves?.pace;
+  return b.column.speed * (pace ? Math.min(1, pace.start + ((1 - pace.start) * v.wave) / Math.max(1, pace.waves)) : 1);
+}
 
 /** Where a vehicle is (m, the area's frame) and its heading. */
 export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.routes[v.route]!, v.along);
 
 /** Where a vehicle will be in `dt` s at the column's speed if nothing stops it. */
-export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, v.along + b.column.speed * dt));
+export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, v.along + driveSpeed(b, v) * dt));
 
 /** Each running vehicle on the map: where it is now and where it will be in `dt` s if nothing stops it. */
 export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: XY }[] {
-  return s.vehicles.filter(v => v.hp > 0 && v.along + b.column.speed * dt >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
+  return s.vehicles.filter(v => v.hp > 0 && v.along + driveSpeed(b, v) * dt >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
 }
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
@@ -300,7 +315,7 @@ export function step(s: Battle, b: Balance): void {
   for (const v of s.vehicles) {
     if (v.hp <= 0) continue;
     // Each stops at the road's end behind the one before it in its column, so a column fills the position.
-    v.along = Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, v.along + b.column.speed * STEP);
+    v.along = Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, v.along + driveSpeed(b, v) * STEP);
     const p = vehiclePlace(s, v);
     if (v.along >= 0 && Math.hypot(p.x - b.position.x, p.y - b.position.y) <= b.position.radius) inside++;
   }

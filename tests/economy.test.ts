@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, waveMix, type Balance } from '../src/rules/battle';
+import { buy, isLost, newBattle, orderStrike, placeIn, routesOf, step, waveMix, type Balance } from '../src/rules/battle';
 import { play } from '../src/rules/bot';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -26,7 +26,8 @@ describe('waves, money and the shop', () => {
     const one: Balance = { ...B, waves: { ...B.waves!, mixes: [['t72']], growth: [], every: 1e9 } };
     const s = newBattle([route], one, 1), guns = s.fleet.find(a => a.id === 'guns')!;
     steps(s, one, 30);
-    const v = s.vehicles[0]!, p = vehiclePlace(s, { ...v, along: v.along + one.column.speed * guns.weapons[0]!.toImpact });
+    // Where it will be when the salvo lands, at its wave's pace (the rules' own prediction).
+    const v = s.vehicles[0]!, p = placeIn(s, one, v, guns.weapons[0]!.toImpact);
     const before = s.money;
     orderStrike(s, guns, guns.weapons[0]!, p, { x: p.x + 1, y: p.y });
     steps(s, one, guns.weapons[0]!.toImpact + 1);
