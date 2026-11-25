@@ -11,7 +11,7 @@ import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
-const OUT = 'dist-look';
+const OUT = 'dist/look-build';
 await build({
   configFile: false, base: './', publicDir: false, logLevel: 'warn',
   build: { outDir: OUT, emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 8000, rollupOptions: { input: 'look/preview.html' } },
