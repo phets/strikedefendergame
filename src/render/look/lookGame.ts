@@ -15,7 +15,7 @@ import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
-import { isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../view';
@@ -33,7 +33,7 @@ async function start(): Promise<void> {
   Object.assign(balance.position, POSITION, { radius: 150 });
   balance.entries = ENTRIES;
   // The trial's bomber rearms quickly, so the pictures have hits to show.
-  balance.assets[0]!.rearm = 20;
+  for (const a of balance.assets) a.rearm = Math.min(a.rearm, 20);
   // The owner's size for the patch: about 1.5 × life (a T-72 some 10.4 m long; the Architect's patch balance sets it).
   balance.column.body = 5.7;
   balance.column.gap = 45;
@@ -47,10 +47,12 @@ async function start(): Promise<void> {
   addEventListener('keydown', e => { if (e.code === 'KeyP') clock.isPaused = !clock.isPaused; });
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let nextStrike = STRIKE_EVERY;
+  /** The trial's striker: the first asset in the player's fleet (the money rules buy it; the rest are down). */
+  const striker = () => balance.assets.find(a => battle.rounds[a.id] && !isDown(battle, a)) ?? balance.assets[0]!;
   const tick = (dt: number) => {
     for (let k = frameSteps(clock, dt); k > 0; k--) step(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
-    const asset = balance.assets[0]!;
+    const asset = striker();
     if (lead && battle.time > nextStrike && isReady(battle, asset)) {
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 });
       orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y });
@@ -74,6 +76,21 @@ async function start(): Promise<void> {
   // The measure's views: over the square from the play camera's 300 m; over the southern column as it comes in.
   const views: Record<string, () => void> = {
     square: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.
+    freshHit: () => {
+      const before = battle.bursts.length, asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
+      // (The trial's bomber is always ready, its rounds topped up: the rules count them.)
+      battle.readyAt[asset.id] = 0;
+      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      // Run to 3 s before it lands: the measure's 4 s of frames then catch it a second old (its flash, its ring, young
+      // smoke).
+      const k = battle.strikes.at(-1);
+      if (k) for (let t = 0; t < 60 && battle.time < k.at - 3; t += 0.25) tick(0.25);
+      void before;
+      const b = k?.impacts?.[0] ?? battle.bursts.at(-1) ?? { x: 603, y: -5100 };
+      Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.55, dist: 360 });
+    },
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
     // The old town's street on the western route, by the bridge, from the play camera's 300 m (the owner's highlight).
     street300: () => Object.assign(camera, { at: { x: 690, y: -4300 }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),

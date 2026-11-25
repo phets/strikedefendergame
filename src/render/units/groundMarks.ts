@@ -34,7 +34,7 @@ const MARK_SIZE = 0.3;
 /** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the lead's
  * choice: the hit's area marked while the strike lands, so "a mark touching a vehicle means it was hurt" holds then,
  * and nothing stains the town afterwards). */
-const AREA_S = 4, AREA_BAND = 0.06;
+const AREA_S = 4, AREA_BAND = 0.08;
 /** How long a burst shows, s. */
 const BURST_S = 1.6;
 /** The vehicle's drawn length per metre of body radius (lookUnits.ts). */
@@ -47,7 +47,8 @@ const radial = () => uv().sub(0.5).length().mul(2);
 
 /** The overlays' layer: added to `scene`, updated each frame. */
 export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false) {
-  const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  // (No haze on the rings: at 1,500 m it paled them against the ground while the glyphs held.)
+  const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const r = radial();
   // A soft band (its inner and outer edges feathered), a faint fill inside it, each ring's strength its own.
   const ringGeo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), ringAlpha = new Float32Array(MAX_UNITS);
@@ -85,8 +86,8 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
   areaGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(areaFade, 1));
   const areaMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const ar = radial();
-  areaMat.colorNode = vec3(0.9, 0.55, 0.25);
-  areaMat.opacityNode = smoothstep(1 - AREA_BAND * 2, 1 - AREA_BAND, ar).mul(float(1).sub(smoothstep(1 - AREA_BAND * 0.3, 1, ar))).mul(attribute<'float'>('aFade', 'float')).mul(0.8);
+  areaMat.colorNode = vec3(1.0, 0.72, 0.3);
+  areaMat.opacityNode = smoothstep(1 - AREA_BAND * 2, 1 - AREA_BAND, ar).mul(float(1).sub(smoothstep(1 - AREA_BAND * 0.3, 1, ar))).mul(attribute<'float'>('aFade', 'float').sqrt());
   const areas = new THREE.InstancedMesh(areaGeo, areaMat, MAX_BURSTS);
   areas.frustumCulled = false;
   areas.count = 0;
