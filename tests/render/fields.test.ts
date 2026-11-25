@@ -1,7 +1,7 @@
 // The field splitter (tools/bake/fields.ts): farmland cut into the fields a farm works.
 import { expect, test } from 'vitest';
 
-import { COLLECTIVE, EDGE_MAX, longAxis, SMALL_STRIPS, splitFields } from '../../tools/bake/fields';
+import { COLLECTIVE, EDGE_MAX, EDGE_UNIT, longAxis, SMALL_STRIPS, splitFields } from '../../tools/bake/fields';
 
 const FARM = 1, OTHER = 0, STEP = 2;
 
@@ -40,9 +40,10 @@ test("collective farming makes fields hundreds of metres across; small farms' st
 test('the edge distance: 0 on a field\'s edge, growing inward, capped', () => {
   const n = 120, g = grid(n, [10, 10, 109, 109]);
   const f = splitFields(g, n, STEP, FARM, { width: [400, 400], length: [400, 400] });
-  expect(f.edge[10 * n + 50]).toBe(0);
-  expect(f.edge[15 * n + 50]).toBe(10);
-  expect(f.edge[60 * n + 60]).toBe(EDGE_MAX);
+  const m = (c: number) => f.edge[c]! * EDGE_UNIT;
+  expect(m(10 * n + 50)).toBe(0);
+  expect(m(15 * n + 50)).toBeCloseTo(10, 0);
+  expect(m(60 * n + 60)).toBe(EDGE_MAX);
 });
 
 test('the same fields every bake', () => {

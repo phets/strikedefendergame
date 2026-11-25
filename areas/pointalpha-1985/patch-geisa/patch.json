@@ -51,7 +51,8 @@
  "fields": {
   "step": 2,
   "n": 1001,
-  "cells": "RGBA8: field id low, high, edge distance m, 255",
+  "cells": "RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)",
+  "edgeUnit": 0.125,
   "crops": [
    "wheat",
    "barley",

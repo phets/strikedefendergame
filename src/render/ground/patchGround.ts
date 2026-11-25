@@ -142,7 +142,8 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
   let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
-  if (farm) tilt = tilt.add(vec3(farm.relief.mul(-0.25), float(0), farm.relief.mul(-0.25)).mul(weight[1]!));
+  // The fields' relief (rows, tracks, lodging: their slope east and north) tilts the ground against its rise.
+  if (farm) tilt = tilt.add(vec3(farm.tilt.x.negate(), float(0), farm.tilt.y).mul(weight[1]!));
   mat.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(tilt)));
   return mat;
 }

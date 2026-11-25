@@ -159,6 +159,26 @@ function softWeights(ids: Uint8Array, n: number): Uint8Array {
   return out;
 }
 
+/** How far round a spot the ground is averaged to tell a hollow, m. */
+const HOLLOW = 60;
+
+/** Each weight cell's wetness (0 to 255): how far its ground lies below the mean of the ground within HOLLOW m (a
+ * hollow holds water; a rise dries), from the patch's heights (`hn` cells, HSTEP m) onto the weight cells (`wn`). */
+function wetness(heights: Float32Array, hn: number, wn: number): Uint8Array {
+  // A box mean by summed areas, then each weight cell's depth below it: 3 m below reads as soaked.
+  const sat = new Float64Array((hn + 1) * (hn + 1)), r = Math.round(HOLLOW / HSTEP), out = new Uint8Array(wn * wn);
+  for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) sat[(j + 1) * (hn + 1) + i + 1] = heights[j * hn + i]! + sat[j * (hn + 1) + i + 1]! + sat[(j + 1) * (hn + 1) + i]! - sat[j * (hn + 1) + i]!;
+  const mean = (i: number, j: number) => {
+    const a = Math.max(0, i - r), b = Math.max(0, j - r), c = Math.min(hn, i + r + 1), d = Math.min(hn, j + r + 1);
+    return (sat[d * (hn + 1) + c]! - sat[b * (hn + 1) + c]! - sat[d * (hn + 1) + a]! + sat[b * (hn + 1) + a]!) / ((c - a) * (d - b));
+  };
+  for (let y = 0; y < wn; y++) for (let x = 0; x < wn; x++) {
+    const i = Math.min(hn - 1, Math.round((x * WSTEP) / HSTEP)), j = Math.min(hn - 1, Math.round((y * WSTEP) / HSTEP));
+    out[y * wn + x] = Math.round(255 * Math.min(1, Math.max(0, (mean(i, j) - heights[j * hn + i]!) / 3)));
+  }
+  return out;
+}
+
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`. */
 export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<string, number> {
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
@@ -167,13 +187,14 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw), weights = softWeights(ids, wn);
   // The fields (fields.ts): Geisa's side of the 1985 line, so the collective farms' fields.
   const fields = splitFields(ids, wn, WSTEP, M.field), cells = new Uint8Array(wn * wn * 4);
-  for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, 255], 4 * c); }
+  const wet = wetness(heights, hn, wn);
+  for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
   mkdirSync(outDir, { recursive: true });
   writeFileSync(`${outDir}/heights.bin`, Buffer.from(heights.buffer));
   writeFileSync(`${outDir}/weights.bin`, Buffer.from(weights.buffer));
   writeFileSync(`${outDir}/fields.bin`, Buffer.from(cells.buffer));
   writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-2', box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
-    fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance m, 255', crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
+    fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length };

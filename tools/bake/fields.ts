@@ -34,11 +34,14 @@ export const CROPS = [
  * (−1 to 1: drier to lusher) and its growth stage (0 to 1). */
 export interface Field { crop: number; angle: number; tint: number; stage: number }
 /** The splitter's result: each cell's field (0: none; field i is fields[i − 1]), each cell's distance to its field's
- * edge (m, to EDGE_MAX), and the fields. */
+ * edge (in EDGE_UNIT, to EDGE_MAX), and the fields. */
 export interface Fields { fieldOf: Uint16Array; edge: Uint8Array; fields: Field[] }
 
 /** How far the edge distance is measured, m. */
 export const EDGE_MAX = 30;
+/** The edge distance's stored unit, m: an eighth of a metre (stored in whole metres, every contour stepped a metre
+ * at a time: the headland's lines were scalloped). EDGE_MAX in this unit fits a byte. */
+export const EDGE_UNIT = 1 / 8;
 /** The smallest block made fields of, m² (smaller farmland is left as one field). */
 const MIN_BLOCK = 2500;
 
@@ -151,6 +154,6 @@ function edgeDistance(fieldOf: Uint16Array, n: number, step: number): Uint8Array
     }
   }
   const out = new Uint8Array(n * n);
-  for (let c = 0; c < n * n; c++) out[c] = Math.min(EDGE_MAX, Math.round(d[c]! * step));
+  for (let c = 0; c < n * n; c++) out[c] = Math.round(Math.min(EDGE_MAX, d[c]! * step) / EDGE_UNIT);
   return out;
 }

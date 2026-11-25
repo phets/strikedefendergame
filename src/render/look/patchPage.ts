@@ -8,6 +8,8 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { mrt, normalView, output, pass } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { startReport } from './report';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
@@ -37,6 +39,8 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   treetop: { dist: 260, el: 5, from: 225 },
   // From step 2: 300 m over the fields east of Geisa (the three views above are centred on the village).
   fields: { dist: 320, el: 32, from: 230, at: { x: 1620, y: -4700 } },
+  // From the field proof: standing about 16 m over a field (treetop height over the farmland).
+  fieldsLow: { dist: 95, el: 10, from: 230, at: { x: 1600, y: -4660 } },
 };
 
 
@@ -82,12 +86,42 @@ function place(camera: THREE.PerspectiveCamera, v: (typeof VIEWS)[string] & obje
   camera.lookAt(c.x, gz, -c.y);
 }
 
+/** The field proof's light (a first part of step 4): a sun about 30° high from the south-west, so rows rake and
+ * catch it; shadows over the patch; less fill, so the sun's side and the shade's side differ. */
+function lightBySun(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, ground: THREE.Mesh): void {
+  const el = (30 * Math.PI) / 180, az = (225 * Math.PI) / 180;
+  sun.position.set(GEISA.x + Math.sin(az) * Math.cos(el) * 5000, 300 + Math.sin(el) * 5000, -(GEISA.y + Math.cos(az) * Math.cos(el) * 5000));
+  sun.target.position.set(GEISA.x, 300, -GEISA.y);
+  scene.add(sun.target);
+  sun.intensity = 4;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -1600, right: 1600, top: 1600, bottom: -1600, near: 100, far: 12000 });
+  sun.shadow.bias = -0.0005;
+  ground.castShadow = ground.receiveShadow = true;
+  renderer.shadowMap.enabled = true;
+  renderer.toneMappingExposure = 0.9;
+  for (const o of scene.children) if ((o as THREE.HemisphereLight).isHemisphereLight) (o as THREE.HemisphereLight).intensity = 0.7;
+}
+
+/** The field proof's post chain: the scene with its normals, ambient occlusion multiplied in, AgX by the renderer. */
+function postChain(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): { render(): Promise<void> } {
+  const scenePass = pass(scene, camera);
+  scenePass.setMRT(mrt({ output, normal: normalView }));
+  const occlusion = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera).getTextureNode().r;
+  const pipeline = new THREE.RenderPipeline(renderer);
+  pipeline.outputNode = scenePass.getTextureNode('output').mul(occlusion);
+  return { render: async () => pipeline.render() };
+}
+
 /** What a step adds to the patch: from step 2, the fields. */
-export interface PatchStep { fields: boolean }
+export interface PatchStep { fields: boolean; sun?: boolean }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
 async function start(s: PatchStep): Promise<void> {
-  const renderer = new THREE.WebGPURenderer({ antialias: true, trackTimestamp: true });
+  // No MSAA with the post chain: its ambient occlusion reads the depth buffer, which a multisampled one denies it
+  // (step 4's TRAA antialiases).
+  const renderer = new THREE.WebGPURenderer({ antialias: !s.sun, trackTimestamp: true });
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.AgXToneMapping;
   await renderer.init();
@@ -106,11 +140,13 @@ async function start(s: PatchStep): Promise<void> {
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
+  if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000);
   const groundAt = (x: number, y: number) => {
     const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
     return heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]!;
   };
+  const draw = s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   Object.assign(window.__look, {
     views: Object.keys(VIEWS),
     setView: (v: string) => place(camera, VIEWS[v]!, groundAt),
@@ -118,7 +154,7 @@ async function start(s: PatchStep): Promise<void> {
       let cpu = 0, gpu = 0, gpuN = 0;
       for (let k = 0; k < count; k++) {
         const t0 = performance.now();
-        await renderer.renderAsync(scene, camera);
+        await draw.render();
         await renderer.resolveTimestampsAsync('render');
         cpu += performance.now() - t0;
         const ms = (renderer.info.render as { timestamp?: number }).timestamp;
@@ -128,7 +164,7 @@ async function start(s: PatchStep): Promise<void> {
     },
   });
   place(camera, VIEWS.high!, groundAt);
-  await renderer.renderAsync(scene, camera);
+  await draw.render();
   window.__look.adapter = 'webgpu';
   window.__look.shortfall = [];
   window.__look.ready = true;
