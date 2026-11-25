@@ -11,8 +11,8 @@ places them like the other kits.
 | Node | Length × width × height | Triangles |
 |---|---|---|
 | `trabant` (Trabant 601, the two-stroke small saloon) | 3.56 × 1.50 × 1.44 m | 176 |
-| `wartburg` (Wartburg 353, the mid-size saloon) | 4.22 × 1.64 × 1.46 m | 176 |
-| `barkas` (Barkas B 1000, the light delivery van) | 4.52 × 1.86 × 1.93 m | 164 |
+| `wartburg` (Wartburg 353, the mid-size saloon) | 4.22 × 1.64 × 1.46 m | 180 |
+| `barkas` (Barkas B 1000, the light delivery van) | 4.52 × 1.86 × 1.93 m | 180 |
 | `tractor_zt300` (Fortschritt ZT 300) | 4.65 × 2.2 × 2.65 m | 174 |
 | `trailer_2axle` (the two-axle farm trailer) | 5.85 × 2.2 × 1.6 m | 118 |
 | `moped_s51` (Simson S51) | 1.9 × 0.68 × 1.08 m | 14 |
