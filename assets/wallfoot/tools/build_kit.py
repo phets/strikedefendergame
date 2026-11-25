@@ -70,7 +70,7 @@ add("step_2", p, width=1.4, depth=0.6, height=0.34, note="concrete, two treads o
 
 # ---- foundation shrubs: crowns of several lumps (an irregular outline, not a ball), small leaf cards densest at the
 # surface; each card's normal 85 % the normal of the lump it sits on, 15 % its own, as the trees' crowns
-def shrub(name, region, lumps, cards, card_m, stems, seed):
+def shrub(name, region, lumps, cards, card_m, stems, seed, core=0):
     """`lumps`: (centre x, y, z, radii x, y, z) of each lump; `stems`: (foot, top) pairs drawn as thin cards."""
     rng = np.random.default_rng(seed)
     L = [(np.array(l_[:3], float), np.array(l_[3:], float)) for l_ in lumps]
@@ -98,6 +98,19 @@ def shrub(name, region, lumps, cards, card_m, stems, seed):
             e = (np.array(q) - c0) / r0 ** 2; e /= np.linalg.norm(e) or 1
             m = 0.85 * e + 0.15 * d; nrm.append(m / np.linalg.norm(m))
         p.quad(P, region, phase=rng.random(), normals=nrm)
+    for k in range(core):                                              # the inside: dark cards that close the crown
+        i = rng.choice(len(L), p=vol); c0, r0 = L[i]
+        d = rng.normal(size=3); d /= np.linalg.norm(d)
+        c = c0 + d * r0 * rng.uniform(0.15, 0.6); c[1] = max(c[1], 0.05)
+        s = card_m * 1.6 * rng.uniform(0.8, 1.2) / 2
+        t1 = np.cross(d, [0, 1, 0]); t1 = t1 / (np.linalg.norm(t1) or 1); t2 = np.cross(d, t1)
+        P = [c - t1 * s - t2 * s, c + t1 * s - t2 * s, c + t1 * s + t2 * s, c - t1 * s + t2 * s]
+        P = [(float(q[0]), max(0.0, float(q[1])), float(q[2])) for q in P]
+        nrm = []
+        for q in P:
+            e = (np.array(q) - c0) / r0 ** 2; e /= np.linalg.norm(e) or 1
+            m = 0.85 * e + 0.15 * d; nrm.append(m / np.linalg.norm(m))
+        p.quad(P, "leaves_core", phase=rng.random(), normals=nrm)
     add(name, p, height=round(float(height), 3), crown={"centre": [round(float(v), 3) for v in p.centre],
                                                         "radii": [round(float(v), 3) for v in p.radii]})
 
@@ -105,14 +118,16 @@ def shrub(name, region, lumps, cards, card_m, stems, seed):
 # box: a low clipped mound, a little uneven, no trunk
 shrub("shrub_box", "leaves_box", [(0, 0.28, 0.32, 0.42, 0.3, 0.34), (0.22, 0.24, 0.3, 0.26, 0.24, 0.26), (-0.2, 0.22, 0.36, 0.24, 0.22, 0.24)],
       180, 0.2, [], 51)
-# lilac: tall and open, several stems fanning from the ground, its leaves in lumps at their tops
-lil = [(-0.35, 1.25, 0.45, 0.42, 0.42, 0.38), (0.3, 1.45, 0.4, 0.45, 0.4, 0.4), (0.0, 1.0, 0.6, 0.4, 0.35, 0.33),
-       (0.45, 0.9, 0.5, 0.3, 0.3, 0.3), (-0.5, 0.8, 0.35, 0.28, 0.28, 0.28)]
-stems = [((x * 0.2, 0.0, 0.45), (x, 1.0 + 0.3 * abs(x), 0.45 + 0.1 * x)) for x in (-0.5, -0.25, 0.0, 0.2, 0.45)]
-shrub("shrub_lilac", "leaves_lilac", lil, 168, 0.32, stems, 52)
-# privet: a looser, uneven mound, taller at one end
-shrub("shrub_privet", "leaves_privet", [(-0.25, 0.4, 0.38, 0.45, 0.4, 0.36), (0.3, 0.6, 0.36, 0.42, 0.55, 0.34), (0.0, 0.3, 0.5, 0.4, 0.3, 0.3)],
-      190, 0.24, [], 53)
+# lilac: tall, its leaves in several overlapping masses at different heights, down to a third of its stems
+lil = [(-0.4, 1.45, 0.45, 0.42, 0.4, 0.36), (0.3, 1.65, 0.42, 0.42, 0.36, 0.36), (0.0, 1.15, 0.55, 0.5, 0.42, 0.38),
+       (0.5, 1.05, 0.48, 0.34, 0.36, 0.32), (-0.55, 0.9, 0.4, 0.32, 0.34, 0.3), (0.05, 0.75, 0.45, 0.4, 0.3, 0.32),
+       (-0.15, 1.75, 0.4, 0.3, 0.26, 0.28)]
+stems = [((x * 0.2, 0.0, 0.45), (x, 0.9 + 0.3 * abs(x), 0.45 + 0.1 * x)) for x in (-0.5, -0.25, 0.0, 0.2, 0.45)]
+shrub("shrub_lilac", "leaves_lilac", lil, 135, 0.36, stems, 52, core=45)
+# privet: a low, wide mound like the box, bigger, closed from inside
+shrub("shrub_privet", "leaves_privet", [(-0.4, 0.45, 0.45, 0.55, 0.45, 0.42), (0.35, 0.5, 0.42, 0.55, 0.5, 0.4),
+                                       (0.0, 0.4, 0.6, 0.5, 0.38, 0.36), (0.75, 0.35, 0.48, 0.32, 0.33, 0.32), (-0.8, 0.32, 0.5, 0.3, 0.3, 0.3)],
+      140, 0.3, [], 53, core=45)
 
 
 # ---- climbers: a mat on the wall, a 4 x 6 grid waved 1 to 6 cm off the wall (the wall's face at z = 0); its normals

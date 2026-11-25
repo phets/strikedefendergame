@@ -28,7 +28,7 @@ def place(kind, x, y=FRONT - 0.035, rot=0.0, s=1.0):
 
 # the door's two steps (its sill is 0.6 m up: the two-step piece on a one-step), shrubs, weeds; ivy and a vine
 place("step_2", 0.0); place("step_1", 0.0, FRONT - 0.035 - 0.6)
-for x, k, s in ((-3.6, "shrub_lilac", 1.0), (-1.4, "shrub_box", 1.0), (1.4, "shrub_box", 0.9), (3.4, "shrub_privet", 1.0)):
+for x, k, s in ((-2.3, "shrub_lilac", 1.0), (-1.15, "shrub_box", 0.9), (1.4, "shrub_box", 0.9), (3.4, "shrub_privet", 1.0)):
     place(k, x, s=s)
 place("climber_ivy", -4.0); place("climber_vine", 2.6)
 import random

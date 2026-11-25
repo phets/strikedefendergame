@@ -139,6 +139,8 @@ l, n = cluster(512, BEECH, 230, 46, (52, 80, 34), (92, 120, 50), 12, flowers((15
 put_cluster("leaves_lilac", 512, 0, l, n, [0.9, 0.9])
 l, n = cluster(512, OAK, 330, 29, (48, 72, 30), (88, 112, 46), 13)
 put_cluster("leaves_privet", 1024, 0, l, n, [0.7, 0.7])
+l, n = cluster(256, BEECH, 260, 20, (26, 40, 18), (38, 56, 26), 14)     # the crowns' shaded inside: dark, dense
+put_cluster("leaves_core", 0, 800, l, n, [0.5, 0.5])
 
 
 # ---- the climbers: ivy over a wall (2.0 x 3.0 m) and a vine on a wooden trellis (1.6 x 2.4 m)
@@ -154,12 +156,30 @@ def mat_mask(w, h, seed, fill_low=0.85, fill_top=0.35):
     return m
 
 
-def ivy(w, h, m_w, m_h, seed, leaf_m=0.07, colour=(34, 58, 26), density=1.0, underfill=True):
+def ivy_mask(w, h, seed):
+    """Ivy as it climbs: solid from the foot to about a third of the way up, then thinning upward in a few fingers
+    along the wall, its top edge ragged, its sides tapering in; no holes."""
+    r = np.random.default_rng(seed)
+    x = np.linspace(0, 1, w)
+    ragged = np.asarray(Image.fromarray(np.uint8(r.random((1, 24)) * 255)).resize((w, 1), Image.BICUBIC)).astype(np.float32)[0] / 255
+    top = 0.32 + 0.08 * ragged                                         # the solid part, as a share of the height
+    for _ in range(5):                                                 # the fingers
+        c, wd, t = r.uniform(0.12, 0.88), r.uniform(0.04, 0.09), r.uniform(0.55, 0.97)
+        top = np.maximum(top, t * np.exp(-((x - c) / wd) ** 2) + 0.05 * ragged)
+    top *= 1 - np.abs(2 * x - 1) ** 5                                  # tapering in at the sides
+    top = top * (1 + 0.04 * (r.random(w) - 0.5))                       # a ragged edge, leaf by leaf
+    up = (np.arange(h)[::-1] / h)[:, None]                             # 0 at the foot, 1 at the top
+    m = up < top[None, :]
+    m &= (x > 0.04)[None, :] & (x < 0.96)[None, :]
+    return m
+
+
+def ivy(w, h, m_w, m_h, seed, leaf_m=0.07, colour=(34, 58, 26), density=1.0, underfill=True, mask_fn=None):
     """A climber as a mat: leaves laid densely inside a lobed outline, the darker ones first and the lighter, outer ones
     over them, its stems showing only at the ragged edge."""
     r = np.random.default_rng(seed)
     layer = Image.new("RGBA", (w, h), (0, 0, 0, 0)); nl = Image.new("RGB", (w, h), (128, 128, 255)); d = ImageDraw.Draw(layer)
-    px = w / m_w; mask = mat_mask(w, h, seed)
+    px = w / m_w; mask = (mask_fn or mat_mask)(w, h, seed)
     ys, xs = np.nonzero(mask)
     if underfill:                                                       # the mat's shade: dark leaves under the lit ones
         inner = Image.fromarray(np.uint8(mask * 255)).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(3))
@@ -185,7 +205,7 @@ def ivy(w, h, m_w, m_h, seed, leaf_m=0.07, colour=(34, 58, 26), density=1.0, und
     return layer, nl
 
 
-l, n = ivy(512, 768, 2.0, 3.0, 21)
+l, n = ivy(512, 768, 2.0, 3.0, 21, mask_fn=ivy_mask)
 put("ivy", 1536, 0, l.convert("RGB"), n, 220, l.getchannel("A"), [2.0, 3.0], "leaf")
 
 
