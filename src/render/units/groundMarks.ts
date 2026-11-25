@@ -8,6 +8,8 @@
  * - **scorch marks**: where a hit landed, a crater burnt dark at its middle, the scorch falling off round it, its edge
  *   ragged and soft (no stain over the hit's area);
  * - **bursts**: the flash at the hit's true size, glowing at its middle and soft at its rim, growing then sinking.
+ * - **the hit's true area**: a thin soft ring on the ground at the hit's true radius, fading over AREA_S s (so a mark
+ *   touching a vehicle means it was hurt while the strike lands).
  *
  * The rings and marks lie on the drawn ground's plane under their middle (tilted with its slope), lifted clear of its
  * relief across them.
@@ -29,6 +31,10 @@ const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 11, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.32, small: 0.95 } as const;
 /** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
 const MARK_SIZE = 0.3;
+/** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the lead's
+ * choice: the hit's area marked while the strike lands, so "a mark touching a vehicle means it was hurt" holds then,
+ * and nothing stains the town afterwards). */
+const AREA_S = 4, AREA_BAND = 0.06;
 /** How long a burst shows, s. */
 const BURST_S = 1.6;
 /** The vehicle's drawn length per metre of body radius (lookUnits.ts). */
@@ -69,7 +75,18 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
   marks.renderOrder = 1;
   rings.renderOrder = 2;
   bursts.renderOrder = 3;
-  scene.add(marks, rings, bursts);
+  // The hit's true area (BurstPose.radius): a thin soft ring on the ground, fading over AREA_S s.
+  const areaGeo = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), areaFade = new Float32Array(MAX_BURSTS);
+  areaGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(areaFade, 1));
+  const areaMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const ar = radial();
+  areaMat.colorNode = vec3(0.9, 0.55, 0.25);
+  areaMat.opacityNode = smoothstep(1 - AREA_BAND * 2, 1 - AREA_BAND, ar).mul(float(1).sub(smoothstep(1 - AREA_BAND * 0.3, 1, ar))).mul(attribute<'float'>('aFade', 'float')).mul(0.8);
+  const areas = new THREE.InstancedMesh(areaGeo, areaMat, MAX_BURSTS);
+  areas.frustumCulled = false;
+  areas.count = 0;
+  areas.renderOrder = 2;
+  scene.add(marks, rings, bursts, areas);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   /** A disc of radius `rad` at (x, y) laid on the ground's plane there, lifted clear of its relief. */
   const lay = (x: number, y: number, rad: number) => {
@@ -121,9 +138,22 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
         bursts.setColorAt(b++, c.setRGB(glow, glow, glow));
       }
       bursts.count = b;
+      let a = 0;
+      // (From the landed hits: the snapshot's recent bursts reach back only some seconds.)
+      for (let i = landed.length - 1; i >= 0; i--) {
+        const h = landed[i]!;
+        const age = time - h.t;
+        if (age < 0 || age > AREA_S || a >= MAX_BURSTS) continue;
+        lay(h.x, h.y, h.radius);
+        areas.setMatrixAt(a, m);
+        areaFade[a++] = 1 - age / AREA_S;
+      }
+      areas.count = a;
+      areas.instanceMatrix.needsUpdate = true;
+      (areaGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute).needsUpdate = true;
       bursts.instanceMatrix.needsUpdate = true;
       if (bursts.instanceColor) bursts.instanceColor.needsUpdate = true;
     },
-    dispose() { for (const o of [marks, rings, bursts]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } },
+    dispose() { for (const o of [marks, rings, bursts, areas]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } },
   };
 }
