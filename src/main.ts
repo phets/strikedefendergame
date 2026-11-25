@@ -1,27 +1,32 @@
 /**
- * The page (step A): WebGPU required (else a plain page says so), the area loaded, the picture made (src/render/view.ts), the battle stepped at the clock's fixed
- * step in real time with pause (P) and speed ([ and ]); columns drive the area's first road; the player orders the
- * one asset by click and drag (src/ui/order.ts); one line of text says its state.
+ * The page (a video game, step B): WebGPU required (else a plain page says so); the area loaded and its roads made a
+ * graph; the picture made (src/render/view.ts); the battle stepped at the clock's fixed step in real time with pause
+ * (P) and speed ([ and ]); columns drive the real roads from the entries to the position, drawn on the ground
+ * (src/ui/position.ts); the player orders the asset by press and drag (src/ui/order.ts). No instruction text: the
+ * world and the cursor say it (docs/HOUSE-RULES.md 0b).
  *
  * @module
  */
 import balanceTable from './balance.json';
 import { frameSteps, newClock, nextSpeed } from './rules/clock';
-import { approachOf, isReady, newBattle, orderStrike, step, vehiclePlace, type Balance } from './rules/battle';
-import { routeOf } from './rules/road';
+import { approachOf, isLost, isReady, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance } from './rules/battle';
+import { roadGraph } from './rules/roadGraph';
+import { positionSvg } from './ui/position';
 import { loadArea } from './game/loadArea';
 import { createView, type CameraState } from './render/view';
 import { listenCamera } from './ui/camera';
 import { listenOrders } from './ui/order';
 
 /** The balance table (docs/HOUSE-RULES.md 3). */
-const BALANCE = balanceTable as Balance;
+const BALANCE = balanceTable as unknown as Balance;
 
 /** What the smoke check reads and does (window.__strike). */
 declare global {
   interface Window {
     __strike?: {
-      time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean;
+      time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
+      /** Puts the camera over the first column's lead. */
+      lookAtLead(): void;
       /** The screen points of a drawing over the first column's lead where it will be in `seconds`: its press and its
        * release (for the smoke's drag). */
       aheadOfLead(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
@@ -47,23 +52,25 @@ async function start(): Promise<void> {
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   const area = await loadArea();
-  const road = area.roads[0];
-  if (!road) throw new Error('the area has no road for the column');
-  const battle = newBattle(routeOf(road.pts), BALANCE, 1985);
+  const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, 1985);
+  const asset = BALANCE.assets[0]!, pos = BALANCE.position;
   const canvas = document.body.appendChild(document.createElement('canvas'));
   const view = await createView(area, canvas);
-  const start0 = road.pts[Math.floor(road.pts.length / 3)]!;
-  const camera: CameraState = { at: { x: start0[0], y: start0[1] }, az: Math.PI / 2, el: 0.85, dist: 2600 };
+  // The camera opens on the first column's entry, close, looking down its road toward the position.
+  const entry = battle.routes[0]!.pts[0]!;
+  const camera: CameraState = { at: { x: entry[0], y: entry[1] }, az: Math.atan2(pos.x - entry[0], pos.y - entry[1]), el: 0.7, dist: 1400 };
   const input = listenCamera(canvas, camera);
   const clock = newClock();
   const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
   const hud = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
+  const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y) };
   const orders = listenOrders(canvas, {
-    groundAt: (x, y) => view.groundAt(x, y), project: p => view.project(p), metresPerPx: p => view.metresPerPx(p), heightAt: (x, y) => area.heightAt(x, y),
-    readiness: () => (isReady(battle) ? 1 : battle.strikes.length ? 0 : 1 - (battle.readyAt - battle.time) / BALANCE.asset.rearm),
-    approach: () => approachOf(BALANCE), order: (a, z) => orderStrike(battle, BALANCE, a, z),
+    ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
+    readiness: () => (isReady(battle, asset) ? 1 : battle.strikes.some(k => k.asset === asset.id) ? 0 : 1 - ((battle.readyAt[asset.id] ?? 0) - battle.time) / asset.rearm),
+    readyIn: () => Math.max(0, (battle.readyAt[asset.id] ?? 0) - battle.time),
+    approach: () => approachOf(asset), order: (a, z) => orderStrike(battle, asset, a, z),
     pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
-  }, BALANCE);
+  }, () => asset);
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyP') clock.isPaused = !clock.isPaused;
     if (e.code === 'BracketRight') clock.speed = nextSpeed(clock.speed, 1);
@@ -71,12 +78,11 @@ async function start(): Promise<void> {
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
-  /** The asset's state in one line: its name and weapon, then READY, its strike's countdown, or REARMING (no
-   * instruction text: the ring under the cursor says what a press does, src/ui/order.ts). */
+  /** The asset's state in one line: its name and weapon, then READY, its strike's countdown, or its rearm. */
   const assetLine = () => {
-    const a = BALANCE.asset, landing = battle.strikes[0], name = `${a.name} · ${a.weapon}`;
+    const landing = battle.strikes.find(k => k.asset === asset.id), name = `${asset.name} · ${asset.weapon}`;
     if (landing) return `${name} · ${mmss(landing.at - battle.time)}`;
-    if (!isReady(battle)) return `${name} · REARMING ${mmss(battle.readyAt - battle.time)}`;
+    if (!isReady(battle, asset)) return `${name} · REARMING ${mmss((battle.readyAt[asset.id] ?? 0) - battle.time)}`;
     return `${name} · READY`;
   };
 
@@ -84,7 +90,8 @@ async function start(): Promise<void> {
   const marks: { x: number; y: number; z: number; t: number }[] = [];
   let last = performance.now(), frames = 0;
   window.__strike = {
-    time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle),
+    time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset),
+    hold: () => battle.hold, inside: () => battle.inside,
     aheadOfLead(seconds) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (!lead) return null;
@@ -93,10 +100,16 @@ async function start(): Promise<void> {
       const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
+    lookAtLead() {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
+      if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
+    },
   };
   const frame = (now: number) => {
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
+    // The battle stops where it is lost: the position fallen, the clock held.
+    if (isLost(battle)) clock.isPaused = true;
     const n = frameSteps(clock, dt);
     for (let k = 0; k < n; k++) step(battle, BALANCE);
     input.keyPan(dt);
@@ -104,8 +117,9 @@ async function start(): Promise<void> {
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks });
-    overlay.innerHTML = `<svg>${orders.draw()}</svg>`;
-    hud.textContent = `${assetLine()}\n${mmss(battle.time)}${clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills} · got through ${battle.through}`;
+    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${orders.draw()}</svg>`;
+    hud.textContent = `${assetLine()}
+${mmss(battle.time)}${isLost(battle) ? ' · LOST' : clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills}`;
     frames++;
     requestAnimationFrame(frame);
   };
