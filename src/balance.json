@@ -62,69 +62,123 @@
     {
       "id": "buff",
       "name": "BUFF 31",
-      "weapon": "Mk 82 stick",
-      "pattern": {
-        "shape": "stick",
-        "count": 12,
-        "minSpacing": 15,
-        "maxSpacing": 90
-      },
-      "toImpact": 20,
-      "scatter": 18,
-      "radius": 60,
-      "damage": 140,
-      "rearm": 90,
       "approach": 270,
+      "turn": 0,
+      "rearm": 90,
       "pass": {
         "height": 3000,
         "speed": 220,
         "fall": 16.4,
         "runOut": 1000,
         "hp": 150
-      }
+      },
+      "weapons": [
+        {
+          "id": "mk82",
+          "name": "Mk 82",
+          "pattern": {
+            "shape": "stick",
+            "count": 12,
+            "minSpacing": 15,
+            "maxSpacing": 90
+          },
+          "toImpact": 20,
+          "scatter": 18,
+          "radius": 60,
+          "damage": 140,
+          "rounds": 1
+        }
+      ]
     },
     {
       "id": "hog",
       "name": "HOG 11",
-      "weapon": "Mk 20 Rockeye",
-      "pattern": {
-        "shape": "cluster",
-        "count": 40,
-        "minLength": 90,
-        "maxLength": 480,
-        "widthRatio": 0.35
-      },
       "approach": 270,
-      "toImpact": 10,
-      "scatter": 9,
-      "radius": 25,
-      "damage": 55,
-      "rearm": 45,
+      "turn": 15,
+      "rearm": 60,
       "pass": {
         "height": 150,
         "speed": 160,
         "fall": 5,
         "runOut": 1000,
         "hp": 100
-      }
+      },
+      "weapons": [
+        {
+          "id": "agm65",
+          "name": "AGM-65",
+          "pattern": {
+            "shape": "point"
+          },
+          "toImpact": 9,
+          "scatter": 0,
+          "radius": 12,
+          "damage": 220,
+          "rounds": 2,
+          "guided": {
+            "lead": 5,
+            "standOff": 1200,
+            "speed": 300
+          }
+        },
+        {
+          "id": "mk20",
+          "name": "Mk 20",
+          "pattern": {
+            "shape": "cluster",
+            "count": 40,
+            "minLength": 90,
+            "maxLength": 480,
+            "widthRatio": 0.35
+          },
+          "toImpact": 10,
+          "scatter": 9,
+          "radius": 25,
+          "damage": 55,
+          "rounds": 1
+        },
+        {
+          "id": "gau8",
+          "name": "30 mm",
+          "pattern": {
+            "shape": "strafe",
+            "count": 30,
+            "minLength": 150,
+            "maxLength": 500,
+            "width": 12
+          },
+          "toImpact": 7,
+          "scatter": 4,
+          "radius": 9,
+          "damage": 30,
+          "rounds": 2
+        }
+      ]
     },
     {
       "id": "guns",
       "name": "GUNS",
-      "weapon": "155 mm \u00d7 8",
-      "pattern": {
-        "shape": "salvo",
-        "count": 8,
-        "minRadius": 45,
-        "maxRadius": 240
-      },
       "approach": 0,
-      "toImpact": 25,
-      "scatter": 22,
-      "radius": 40,
-      "damage": 70,
-      "rearm": 30
+      "turn": 0,
+      "rearm": 30,
+      "weapons": [
+        {
+          "id": "m107",
+          "name": "155 mm × 8",
+          "pattern": {
+            "shape": "salvo",
+            "count": 8,
+            "minRadius": 45,
+            "maxRadius": 240
+          },
+          "toImpact": 25,
+          "scatter": 22,
+          "radius": 40,
+          "damage": 70,
+          "rounds": 1
+        }
+      ]
     }
   ],
-  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north."
+  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s."
 }
