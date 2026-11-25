@@ -15,6 +15,7 @@
     "hooks": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
     "@types/node": "26.6.6",
     "@types/three": "0.186.0",
     "eslint": "^10.14.0",
