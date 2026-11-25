@@ -49,7 +49,7 @@ def build(name, body, top_band):
         band("wall_brick", TOP - top_band, TOP, TOP - top_band)
     # the cap: a concrete slab 0.65 m square, 8 cm thick, its edge and top on the plinth's stone; the flue dark
     c = 0.325
-    st = S["plinth"]; v0, v1 = st["v0"], st["v0"] + (st["v1"] - st["v0"]) * 0.08; a = st["u0"]
+    st = S["plinth_stone"]; v0, v1 = st["v0"], st["v0"] + (st["v1"] - st["v0"]) * 0.08; a = st["u0"]
     ring = [(-c, -c), (c, -c), (c, c), (-c, c)]
     for i in range(4):
         p0, p1 = ring[i], ring[(i + 1) % 4]

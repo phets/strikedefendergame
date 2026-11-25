@@ -98,7 +98,7 @@ UP = (0, 0, 1)
 walls = [((-hx, -hy, 0), (1, 0, 0), L, "front"), ((hx, -hy, 0), (0, 1, 0), D, "end_e"),
          ((hx, hy, 0), (-1, 0, 0), L, "back"), ((-hx, hy, 0), (0, -1, 0), D, "end_w")]
 for origin, along, length, name in walls:
-    wall(origin, along, UP, [(0, -0.3), (length, -0.3), (length, PLINTH), (0, PLINTH)], "plinth", -0.4)
+    wall(origin, along, UP, [(0, -0.3), (length, -0.3), (length, PLINTH), (0, PLINTH)], "plinth_stone", 0.0)
     wall(origin, along, UP, [(0, PLINTH), (length, PLINTH), (length, FLOOR2), (0, FLOOR2)], "wall_plaster", 0.0)
     wall(origin, along, UP, [(0, FLOOR2), (length, FLOOR2), (length, EAVE), (0, EAVE)], "wall_halftimber", FLOOR2)
     if name.startswith("end"):                                        # the gable, plastered
