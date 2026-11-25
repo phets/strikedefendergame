@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, velocity } from 'three/tsl';
+import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, velocity } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -82,6 +82,21 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   renderer.toneMappingExposure = 1.15;
   void VALLEY;
 }
+
+/** The game's look view (lookView.ts), with the far ground round the patch (farGround.ts): depth haze only, over real
+ * ground, thickening with the distance from the camera (never a wall at a map coordinate), translucent, the colour of
+ * the sky near the horizon (the lead on the first edge: "haze the colour of the sky near the horizon and translucent, so
+ * ground shows through it until far away"). */
+export function depthHaze(scene: THREE.Scene): void {
+  type F = THREE.Node<'float'>;
+  // (No valley fog here: over the far ground's low fields it pooled into white blotches.)
+  const depth = densityFogFactor(float(1 / DEPTH_HAZE.halfAt)) as unknown as F;
+  scene.fogNode = fog(vec3(HORIZON.r, HORIZON.g, HORIZON.b), depth.mul(DEPTH_HAZE.most));
+}
+
+/** The depth haze: the distance at which it reaches 63 % of DEPTH_HAZE.most (exp2: a tenth at a third of it), m, and its
+ * most; and the sky's colour near the horizon (the day's sky shader at the horizon, measured off its pictures). */
+const DEPTH_HAZE = { halfAt: 7000, most: 0.96 } as const, HORIZON = new THREE.Color(0xd4e0ea);
 
 /** The sun's shadows in cascades (from step 5, for the trees): four, split between near and far, out to 4 km, so a
  * tree's shadow is sharp at treetop and the patch's still fall from 1,500 m. And more of the sky's fill in `scene`: the

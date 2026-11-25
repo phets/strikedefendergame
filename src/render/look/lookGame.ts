@@ -77,6 +77,12 @@ async function start(): Promise<void> {
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
     column300: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }); },
     column1500: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 2121 }); },
+    // The worst case for the edge: the game's lowest tilt (0.2 rad) at its farthest (2 km), looking out over the west edge
+    // from just inside the camera's box.
+    shallow: () => Object.assign(camera, { at: { x: 60, y: -4300 }, az: (270 * Math.PI) / 180, el: 0.2, dist: 2000 }),
+    shallowNorth: () => Object.assign(camera, { at: { x: 900, y: -3540 }, az: 0, el: 0.2, dist: 2000 }),
+    // The lead's two edge views: the 1,500 m one over a column, and one looking straight out from 300 m over the south entry.
+    south300: () => Object.assign(camera, { at: { x: 603, y: -5200 }, az: Math.PI, el: 0.35, dist: 424 }),
     column: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (10 * Math.PI) / 180, el: 0.6, dist: 300 }); },
   };
   // Two minutes of the battle before the pictures, so both columns are in and strikes have landed.
