@@ -22,6 +22,7 @@ import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
 import { footprintsIn, village } from '../houses/village';
 import { column } from '../units/column';
+import { tracks } from '../ground/tracks';
 import networkJson from '../../../areas/pointalpha-1985/network.json?url';
 import balance from '../../balance.json';
 import buildingsBin from '../../../areas/pointalpha-1985/buildings.bin?url';
@@ -222,6 +223,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const c = await column(new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, line.slice(1), { count: balance.column.vehicles, gap: balance.column.gap, body: balance.column.body, size }, groundAt);
     scene.add(c.group);
     Object.assign(info, { tanks: { size, scale: c.scale, at: c.at.length } });
+  }
+  // The farm tracks' ruts and concrete strips, along their lines (tracks.ts).
+  if (s.edges) {
+    const net = (await (await fetch(networkJson)).json()) as { roads: { cls?: string; surface?: string; pts: [number, number][] }[] };
+    scene.add(tracks(net.roads, p.box, bilinear));
   }
   let near: NearGround | undefined;
   if (s.near && fields && edges) {

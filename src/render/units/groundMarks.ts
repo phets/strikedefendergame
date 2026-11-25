@@ -4,8 +4,8 @@
  *
  * - **finding rings**: under a vehicle too small on the screen to find, a soft ring on the ground round it, a fixed size
  *   on the screen, its colour its health;
- * - **scorch marks**: where a hit landed, a crater burnt dark at its middle and the hit's true area a faint scorch
- *   round it, its edge ragged and soft;
+ * - **scorch marks**: where a hit landed, a crater burnt dark at its middle, the scorch falling off round it, its edge
+ *   ragged and soft (no stain over the hit's area);
  * - **bursts**: the flash at the hit's true size, glowing at its middle and soft at its rim, growing then sinking.
  *
  * The rings and marks lie on the drawn ground's plane under their middle (tilted with its slope), lifted clear of its
@@ -22,6 +22,8 @@ import type { BurstPose, UnitPose } from '../view';
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 /** Under this length on the screen, px, a vehicle gets its finding ring, this radius on the screen, px. */
 const RING_FROM_PX = 14, RING_PX = 9;
+/** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
+const MARK_SIZE = 0.3;
 /** How long a burst shows, s. */
 const BURST_S = 1.6;
 /** The vehicle's drawn length per metre of body radius (lookUnits.ts). */
@@ -41,10 +43,10 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
   const markMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   // Burnt dark in the middle, browner out to a ragged rim.
   const rag = mx_noise_float(positionWorld.mul(0.35)).mul(0.18), rm = radial().add(rag);
-  // The crater burnt dark at its middle (a quarter of the radius), the hit's true area a faint soft scorch round it,
-  // so overlapping hits darken the ground and do not wash it out.
-  markMat.colorNode = mix(vec3(0.04, 0.035, 0.03), vec3(0.18, 0.14, 0.1), smoothstep(0.12, 0.4, rm));
-  markMat.opacityNode = mix(float(0.85), float(0.16), smoothstep(0.15, 0.32, rm)).mul(float(1).sub(smoothstep(0.75, 1, rm)));
+  // The crater burnt dark at its middle, the scorch falling off round it to nothing at the disc's rim (MARK_SIZE of the
+  // hit's radius): damage where the bomb fell, no stain over the hit's area (the lead on the first cut).
+  markMat.colorNode = mix(vec3(0.035, 0.03, 0.025), vec3(0.16, 0.13, 0.09), smoothstep(0.1, 0.55, rm));
+  markMat.opacityNode = float(1).sub(smoothstep(0.15, 1, rm)).pow(1.4).mul(0.9);
   const marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), markMat, MAX_MARKS);
   // The flash: additive, bright where the sphere faces the eye, nothing at its rim.
   const burstMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -77,7 +79,7 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
       let j = 0;
       for (const h of landed) {
         if (h.t > time || j >= MAX_MARKS) continue;
-        lay(h.x, h.y, h.radius);
+        lay(h.x, h.y, h.radius * MARK_SIZE);
         marks.setMatrixAt(j++, m);
       }
       marks.count = j;

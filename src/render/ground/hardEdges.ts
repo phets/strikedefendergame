@@ -79,12 +79,10 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // Roads: a verge of trodden, drier grass 1 m wide (not a drawn band), then the surface by kind.
   const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge);
   color = mix(color, color.mul(vec3(1.04, 0.98, 0.82)), inside(roadEdge.sub(1)).mul(onRoad.oneMinus()).mul(0.7));
-  // A farm track: ruts 0.35 m wide at 0.85 m either side of its centre, grass between and beside them.
-  const rut = smoothstep(float(0.3), float(0.12), abs(roadD.sub(0.85)));
-  const track = mix(s.grass.mul(0.85), s.soil.mul(0.8), rut);
-  // A concrete track: two pale strips from 0.4 to 1.2 m out.
-  const strip = smoothstep(float(0.35), float(0.45), roadD).mul(smoothstep(float(1.25), float(1.15), roadD));
-  const concrete = mix(s.grass.mul(0.85), s.asphalt.mul(vec3(1.9, 1.85, 1.75)), strip);
+  // A farm track or a concrete one: the ground's own grass, trodden a little darker; its ruts or strips are geometry
+  // along the track's line (tracks.ts: the distance field, 2 m a sample, pinched them into ovals).
+  const rut = float(0);
+  const track = color.mul(0.92), concrete = track;
   // Asphalt of 1985: dark, patched, its edges broken into the verge's soil.
   const patches = smoothstep(float(0.1), float(0.4), mx_noise_float(vec3(east.div(6), north.div(6), 81)));
   const asphalt = mix(s.asphalt.mul(0.55).mul(patches.mul(0.25).add(0.85)), s.soil.mul(0.7), smoothstep(float(-0.35), float(-0.02), roadEdge).mul(0.6));
