@@ -15,6 +15,7 @@ import { startReport } from './report';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
+import { dayPost, lightTheDay } from './daylight';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
@@ -120,13 +121,13 @@ function postChain(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: T
 }
 
 /** What a step adds to the patch: from step 2, the fields. */
-export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean }
+export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean; day?: boolean }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
 async function start(s: PatchStep): Promise<void> {
   // No MSAA with the post chain: its ambient occlusion reads the depth buffer, which a multisampled one denies it
   // (step 4's TRAA antialiases).
-  const renderer = new THREE.WebGPURenderer({ antialias: !s.sun, trackTimestamp: true });
+  const renderer = new THREE.WebGPURenderer({ antialias: !s.sun && !s.day, trackTimestamp: true });
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.AgXToneMapping;
   await renderer.init();
@@ -137,7 +138,7 @@ async function start(s: PatchStep): Promise<void> {
   const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
   const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
-  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weightTextures(p, await bytesOf(patchWeights)), { color, normal, roughness }, fields, edges));
+  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weightTextures(p, await bytesOf(patchWeights)), { color, normal, roughness }, fields, edges, !!s.day));
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
@@ -146,24 +147,26 @@ async function start(s: PatchStep): Promise<void> {
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
-  if (s.sun) lightBySun(renderer, scene, sun, ground);
+  if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(GEISA.x, 300, -GEISA.y));
+  else if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000);
   const groundAt = (x: number, y: number) => {
     const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
     return heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]!;
   };
-  const draw = s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  const draw = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   Object.assign(window.__look, {
     views: Object.keys(VIEWS),
     setView: (v: string) => place(camera, VIEWS[v]!, groundAt),
+    // The GPU time of each frame: every pass's timestamps summed (resolveTimestampsAsync's own return: the renderer's
+    // info held only the last pass's, which under-read a post chain). cpuMs: the frame's own time on the page.
     frames: async (count: number) => {
       let cpu = 0, gpu = 0, gpuN = 0;
       for (let k = 0; k < count; k++) {
         const t0 = performance.now();
         await draw.render();
-        await renderer.resolveTimestampsAsync('render');
         cpu += performance.now() - t0;
-        const ms = (renderer.info.render as { timestamp?: number }).timestamp;
+        const ms = await renderer.resolveTimestampsAsync('render');
         if (typeof ms === 'number' && ms > 0) { gpu += ms; gpuN++; }
       }
       return { cpuMs: cpu / count, gpuMs: gpuN ? gpu / gpuN : null };

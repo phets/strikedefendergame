@@ -42,8 +42,8 @@ const LOOK = [
   { green: [0.11, 0.16, 0.05], ripe: [0.34, 0.28, 0.13], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
   { green: [0.03, 0.09, 0.015], ripe: [0.04, 0.1, 0.02], rows: 0.75, relief: 0.35, tram: 0, grain: 0, soil: 0.25 },
   { green: [0.04, 0.08, 0.02], ripe: [0.05, 0.09, 0.025], rows: 0.75, relief: 0.25, tram: 1, grain: 0, soil: 0.45 },
-  { green: [0.07, 0.13, 0.03], ripe: [0.16, 0.18, 0.06], rows: 5, relief: 0.1, tram: 0, grain: 0, soil: 0 },
-  { green: [0.36, 0.28, 0.12], ripe: [0.42, 0.33, 0.15], rows: 6, relief: 0.12, tram: 0, grain: 0, soil: 0.2 },
+  { green: [0.07, 0.13, 0.03], ripe: [0.16, 0.18, 0.06], rows: 5, relief: 0, tram: 0, grain: 0, soil: 0 },
+  { green: [0.36, 0.28, 0.12], ripe: [0.42, 0.33, 0.15], rows: 6, relief: 0, tram: 0, grain: 0, soil: 0 },
   { green: [0.1, 0.07, 0.04], ripe: [0.1, 0.07, 0.04], rows: 0.35, relief: 0.12, tram: 0, grain: 0, soil: 1 },
 ] as const;
 
@@ -110,8 +110,10 @@ export function fieldLook(f: FieldTextures, p: PatchFile, east: F, north: F, soi
   const soilShare = perCrop(crop, LOOK.map(l => l.soil)).mul(ridge.oneMinus().mul(seen).add(float(1).sub(seen).mul(0.5)));
   let color: V = mix(crown, soil.mul(mix(float(0.7), float(1), ridge)), soilShare.clamp(0, 1));
   // Stubble's straw swaths lie lighter than the stubble; clover's mown swaths likewise.
-  const swath = select(crop.equal(int(6)).or(crop.equal(int(5))), band(coord, 6, float(0.8)), float(0));
-  color = mix(color, color.mul(1.3), swath.mul(0.6));
+  // Hay and straw lie in narrow windrows (about a metre wide, 6 m apart), not broad waves: a smooth 5 m relief read as
+  // smeared streaks at treetop height.
+  const swath = select(crop.equal(int(6)).or(crop.equal(int(5))), band(coord, 6, float(0.55)), float(0));
+  color = mix(color, color.mul(1.35), swath.mul(0.65));
   // Tramlines: two wheel tracks of wavering width, broken here and there, and one round the headland.
   const wobble = mx_noise_float(vec3(along.div(7), coord.div(30), 13)).mul(0.12).add(0.3);
   const broken = smoothstep(float(-0.55), float(-0.35), mx_noise_float(vec3(along.div(45), coord.div(45), 17)));

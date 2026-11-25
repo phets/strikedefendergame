@@ -13,7 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
 import { hardEdges, type EdgeTextures } from './hardEdges';
-import { float, int, mix, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
 
 /** patch.json as the baker writes it. */
 export interface PatchFile {
@@ -107,7 +107,7 @@ export function weightTextures(p: PatchFile, bytes: Uint8Array): [THREE.DataText
 }
 
 /** The ground's material: the eight materials blended by the weights (the module comment). */
-export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures): THREE.MeshStandardNodeMaterial {
+export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures, cloudShadows = false): THREE.MeshStandardNodeMaterial {
   // The area's frame from three's world position: x east, y north (three's −z).
   const east = positionWorld.x, north = positionWorld.z.negate();
   // The weights' lookup warped by smooth noise (about 1.5 m, wandering over about 12 m), so material borders run
@@ -141,7 +141,10 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const natural = mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(shade);
   // From step 3: the hard features by their distance fields (water, roads, yards, gateways) over the natural ground.
   const hard = edges ? hardEdges(edges, p, east, north, natural, weight[1]!, { soil: sample(1), gravel: sample(3), asphalt: sample(4), grass: sample(0), yard: sample(7) }) : null;
-  mat.colorNode = hard ? hard.color : natural;
+  // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.
+  const cloud = smoothstep(float(0.12), float(0.42), mx_noise_float(vec3(east.div(650).add(3.1), north.div(650), 21)));
+  const ground = hard ? hard.color : natural;
+  mat.colorNode = cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
   mat.roughnessNode = rough.clamp(0.35, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
   let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
