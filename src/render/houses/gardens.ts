@@ -13,7 +13,8 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { abs, clamp, cos, float, Fn, fract, If, int, ivec2, mix, mx_noise_float, normalize, normalWorld, select, sin, smoothstep, textureLoad, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { abs, clamp, cos, float, Fn, fract, If, int, ivec2, mix, mx_noise_float, mx_noise_vec3, normalize, normalWorld, positionWorld, select, sin, smoothstep, textureLoad, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { PatchFile } from '../ground/patchGround';
 
 /** TSL values: a number, a colour. */
@@ -40,25 +41,19 @@ export function plotTextures(p: PatchFile, bytes: Uint8Array): PlotTextures {
 
 /** The plot at (`east`, `north`): its use (0 none, 1 lawn, 2 yard, 3 beds, 4 orchard), hash (0..1) and distance to
  * its edge, m. The lookup is warped by noise (1.7 m over about 3 m) so a plot's 2 m cells do not stair its edges. */
-export function plotAt(t: PlotTextures, p: PatchFile, east: F, north: F): { use: THREE.Node<'int'>; hash: F; edge: F; house: F } {
+export function plotAt(t: PlotTextures, p: PatchFile, east: F, north: F): { use: THREE.Node<'int'>; hash: F; edge: F } {
   const n = mx_noise_float(vec3(east.div(3.2), north.div(3.2), 71)), w = vec2(n, mx_noise_float(vec3(east.div(3.2), north.div(3.2), 73))).mul(1.7);
   const cx = int(clamp(east.add(w.x).sub(p.box.x0).div(t.step).round(), 0, t.n - 1)), cy = int(clamp(north.add(w.y).sub(p.box.y0).div(t.step).round(), 0, t.n - 1));
   const c = textureLoad(t.cells, ivec2(cx, cy));
-  // The distance to the house, bilinear between the cells by hand (unwarped; the ground's shader is at WebGPU's 16
-  // sampled textures, so no second, filtered copy): the yard's edge follows the walls.
-  const gx = clamp(east.sub(p.box.x0).div(t.step), 0, t.n - 1.001), gy = clamp(north.sub(p.box.y0).div(t.step), 0, t.n - 1.001);
-  const ix = int(gx.floor()), iy = int(gy.floor()), fx = fract(gx), fy = fract(gy);
-  const a = (dx: number, dy: number) => textureLoad(t.cells, ivec2(ix.add(dx), iy.add(dy))).a;
-  const house = mix(mix(a(0, 0), a(1, 0), fx), mix(a(0, 1), a(1, 1), fx), fy).mul(25.5);
-  return { use: int(c.r.mul(255).round()), hash: c.g, edge: c.b.mul(25.5), house };
+  return { use: int(c.r.mul(255).round()), hash: c.g, edge: c.b.mul(25.5) };
 }
 
 /** The gardens' ground over `base` (the natural ground's colour) at (`east`, `north`), with the ground's own grass,
  * soil and gravel colours there. */
-export function plotLook(t: PlotTextures, p: PatchFile, east: F, north: F, base: V, s: { grass: V; soil: V; gravel: V }): V {
+export function plotLook(t: PlotTextures, p: PatchFile, east: F, north: F, base: V, s: { grass: V; soil: V; gravel: V }, house: F): V {
   // Worked out only where there is a plot (most of the patch has none, and every branch of a select is computed).
   return Fn(() => {
-    const { use, hash, edge, house } = plotAt(t, p, east, north), out = vec3(base).toVar();
+    const { use, hash, edge } = plotAt(t, p, east, north), out = vec3(base).toVar();
     If(use.greaterThan(int(0)), () => { out.assign(gardenLook(use, hash, edge, house, east, north, base, s)); });
     return out;
   })() as unknown as V;
@@ -76,11 +71,14 @@ function gardenLook(use: THREE.Node<'int'>, hash: F, edge: F, house: F, east: F,
   const stone = s.gravel.mul(vec3(0.5, 0.44, 0.36)).mul(cellHash(cob.x.floor(), cob.y.floor()).mul(0.3).add(0.75)).mul(joint.mul(0.45).add(0.55));
   // Packed earth is trodden grey-brown (the soil texture alone is a ploughed field's rust).
   const earth = mix(s.soil, s.gravel, 0.35).mul(vec3(0.8, 0.7, 0.55)).mul(cellHash(east.div(1.5).floor(), north.div(1.5).floor()).mul(0.1).add(0.9));
-  // The yard reaches YARD_DEPTH from the house, its edge a kerb of stone 0.25 m wide; behind it the plot's garden.
-  const kerb = smoothstep(float(0.22), float(0.12), abs(house.sub(YARD_DEPTH)));
-  const paving = mix(select(hash.greaterThan(0.6), stone, earth), s.gravel.mul(vec3(0.55, 0.53, 0.5)), kerb);
+  // The yard reaches YARD_DEPTH from the nearest house's walls (so neighbours' yards join into one, its edges the walls'
+  // offsets, squared to them; the lead on step 7): cobbles end at a kerb of stone 0.25 m wide; packed earth fades into
+  // the garden over its last 2.5 m.
+  const cobbled = hash.greaterThan(0.6);
+  const kerb = smoothstep(float(0.22), float(0.12), abs(house.sub(YARD_DEPTH))).mul(select(cobbled, float(1), float(0)));
+  const paving = mix(select(cobbled, stone, earth), s.gravel.mul(vec3(0.55, 0.53, 0.5)), kerb);
   const garden = select(hash.lessThan(0.25), mix(base, s.grass.mul(vec3(0.92, 1.04, 0.86)), 0.6), base.mul(vec3(1.06, 1.02, 0.84)));
-  const yard = mix(paving, garden, smoothstep(float(YARD_DEPTH + 0.1), float(YARD_DEPTH + 0.3), house));
+  const yard = mix(paving, garden, select(cobbled, smoothstep(float(YARD_DEPTH + 0.1), float(YARD_DEPTH + 0.3), house), smoothstep(float(YARD_DEPTH - 2.5), float(YARD_DEPTH + 0.3), house)));
   // Vegetable beds: rows 0.7 m apart of leaves (green) on dark soil, a path of earth between beds every 4 m.
   const row = smoothstep(float(0.15), float(0.32), abs(fract(across.div(0.7)).sub(0.5)));
   const path = smoothstep(float(0.04), float(0.08), abs(fract(along.div(4)).sub(0.5)).sub(0.42).max(0).negate().add(0.08));
@@ -97,27 +95,22 @@ function gardenLook(use: THREE.Node<'int'>, hash: F, edge: F, house: F, east: F,
 /** The hedges: a rounded, leafy bush at each place in `bin` (hedges.bin: x, y, z, turn per bush), its shape and leaves
  * from noise in the world, each bush its own size. */
 export function hedges(bin: Float32Array): THREE.InstancedMesh {
-  // Low detail (20 triangles: 19,000 bushes cast shadows in four cascades): a hedge is seen from 30 m and more. Its lumps are in the geometry (each vertex pushed out
-  // or in a little), its tone in vertex colours; each bush is turned and sized on its own, so neighbours differ.
-  const geo = new THREE.IcosahedronGeometry(1, 0), pos = geo.getAttribute('position') as THREE.BufferAttribute, n = bin.length / 4;
-  const tones = new Float32Array(pos.count * 3);
-  for (let k = 0; k < pos.count; k++) {
-    const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453, r = h - Math.floor(h);
-    pos.setXYZ(k, x * (0.85 + r * 0.3), y * (0.85 + r * 0.3), z * (0.85 + r * 0.3));
-    const t = 0.6 + 0.4 * r + 0.3 * y;
-    tones.set([0.045 * t, 0.09 * t, 0.028 * t], 3 * k);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(tones, 3));
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, vertexColors: true });
-  // A hedge's top catches the sun: its normal leans up.
-  mat.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(0, 0.7, 0))));
+  // A clipped hedge's block: a box with rounded edges and a soft top (the lead on step 7: faceted boulders close up),
+  // few triangles (21,000 bushes cast shadows in four cascades); each bush sized on its own, the row's bushes
+  // overlapping into one hedge; its leaves in the surface, per pixel (only where hedges are drawn).
+  const geo = new RoundedBoxGeometry(2, 2, 2, 1, 0.35), n = bin.length / 4;
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0 });
+  const leaf = positionWorld.mul(11);
+  const tone = mx_noise_float(leaf).mul(0.5).add(0.5), clump = mx_noise_float(positionWorld.mul(1.3)).mul(0.5).add(0.5);
+  mat.colorNode = mix(vec3(0.025, 0.055, 0.018), vec3(0.07, 0.125, 0.032), tone.mul(0.6).add(clump.mul(0.4)));
+  // The leaves' facets break the block's normal; its top leans up to the sun.
+  mat.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(0, 0.25, 0)).add(mx_noise_vec3(leaf).mul(0.55))));
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, n)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < n; k++) {
-    const h = 0.6 + rnd() * 0.35;
-    m.compose(new THREE.Vector3(bin[4 * k]!, bin[4 * k + 2]! + h * 0.7, -bin[4 * k + 1]!), q.setFromAxisAngle(up, bin[4 * k + 3]! + (rnd() - 0.5) * 0.6), new THREE.Vector3(1.25 + rnd() * 0.3, h, 0.55 + rnd() * 0.15)).toArray(mesh.instanceMatrix.array as Float32Array, 16 * k);
+    const h = 0.55 + rnd() * 0.3;
+    m.compose(new THREE.Vector3(bin[4 * k]!, bin[4 * k + 2]! + h - 0.1, -bin[4 * k + 1]!), q.setFromAxisAngle(up, bin[4 * k + 3]! + (rnd() - 0.5) * 0.15), new THREE.Vector3(1.45 + rnd() * 0.15, h, 0.4 + rnd() * 0.06)).toArray(mesh.instanceMatrix.array as Float32Array, 16 * k);
   }
   mesh.count = new URLSearchParams(globalThis.location?.search ?? '').get('hedges') === '0' ? 0 : n;
   mesh.castShadow = mesh.receiveShadow = true;

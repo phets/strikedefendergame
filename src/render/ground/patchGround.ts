@@ -152,7 +152,9 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   const wild = groundLife(color, east, north);
   // From step 6b: the gardens' ground round the houses (lawns, yards, vegetable beds, orchard grass).
-  const natural = plots ? plotLook(plots, p, east, north, wild, { grass: sample(0), soil: sample(1), gravel: sample(3) }) : wild;
+  // The distance to the nearest house's walls (the edges' signed distance), for the yards.
+  const houseDist = edges ? texture(edges.roads, vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size))).a.mul(25.5).sub(12.8) : float(99);
+  const natural = plots ? plotLook(plots, p, east, north, wild, { grass: sample(0), soil: sample(1), gravel: sample(3) }, houseDist) : wild;
   // From step 3: the hard features by their distance fields (water, roads, yards, gateways) over the natural ground.
   const hard = edges ? hardEdges(edges, p, east, north, natural, weight[1]!, { soil: sample(1), gravel: sample(3), asphalt: sample(4), grass: sample(0), yard: sample(7) }) : null;
   // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.
