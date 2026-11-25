@@ -42,7 +42,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   await renderer.init();
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
   ktx2Loader(renderer);
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, trees: true, near: true, houses: true });
+  // The whole play area's trees (the patch's own, and stand-ins beyond it): the woods round the patch hide its edge.
+  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true });
   const { scene, camera: cam, patch } = look;
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */

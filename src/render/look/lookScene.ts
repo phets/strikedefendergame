@@ -8,19 +8,20 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { mrt, normalView, output, pass, uniform } from 'three/tsl';
+import { attribute, mrt, mx_noise_float, normalView, output, pass, positionWorld, uniform } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
-import { cascadeShadows, dayPost, lightTheDay } from './daylight';
+import { cascadeShadows, dayPost, depthHaze, lightTheDay } from './daylight';
+import { farGround, farHeight, farRoads } from '../ground/farGround';
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTrees, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
-import { footprintsIn, village } from '../houses/village';
+import { footprintsAround, footprintsIn, village } from '../houses/village';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
 import networkJson from '../../../areas/pointalpha-1985/network.json?url';
@@ -58,7 +59,10 @@ const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#
 
 
 /** The colour of each land class on the backdrop (the area's LAND codes). */
-const BACKDROP_COLOR: Record<number, number> = { 0: 0x6b8a45, 1: 0x8a7552, 2: 0x2f4a2a, 3: 0x7d7a72, 5: 0x3c5a6e, 6: 0x3c5a6e, 7: 0x7a7a6c, 16: 0x3c5a6e };
+const BACKDROP_COLOR: Record<number, number> = { 0: 0xb2b65e, 1: 0xc8b88a, 2: 0x2f4a2a, 3: 0x8d8a80, 5: 0x3c5a6e, 6: 0x3c5a6e, 7: 0x9c968a, 16: 0x3c5a6e };
+/** Farmland beyond the patch, field by field (cells of FIELD m, each its own): ripe grain, a green crop, ploughed soil,
+ * in the patch's own tones as the day's light draws them (measured off its pictures), so its edge does not read. */
+const FIELDS = [0xd4c48c, 0xcfbd82, 0x93ad5a, 0x86a052, 0xa08060] as const, FIELD = { w: 260, h: 170 } as const;
 
 /** The area's grid round the patch as a mesh coloured by class, out to BACKDROP: shared corners, so the colours blend
  * between cells, and 1.5 m below the grid, so the patch (on the same heights) covers it where they overlap with no gap
@@ -72,7 +76,10 @@ function backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile): THREE.Mesh {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const k = (j0 + j) * g.nx + i0 + i, v = j * w + i;
     pos.set([g.x0 + (i0 + i) * g.step, heights[k]! - 1.5, -(g.y0 + (j0 + j) * g.step)], 3 * v);
-    c.setHex(BACKDROP_COLOR[classes[k]!] ?? 0x6b8a45).convertSRGBToLinear();
+    const x = g.x0 + (i0 + i) * g.step, y = g.y0 + (j0 + j) * g.step, cls = classes[k]!;
+    // A field's cell by a hash of its place (the grid's farmland has no fields of its own).
+    const fi = Math.floor(x / FIELD.w + Math.floor(y / FIELD.h) * 0.37), fj = Math.floor(y / FIELD.h), hash = Math.abs(Math.sin(fi * 127.1 + fj * 311.7) * 43758.5453) % 1;
+    c.setHex(cls === 1 ? FIELDS[Math.floor(hash * FIELDS.length)]! : BACKDROP_COLOR[cls] ?? BACKDROP_COLOR[0]!).convertSRGBToLinear();
     col.set([c.r, c.g, c.b], 3 * v);
     if (i < w - 1 && j < h - 1) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
   }
@@ -81,7 +88,10 @@ function backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile): THREE.Mesh {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 }));
+  // Mottled at a few tens of metres (meadows and crops are never one flat colour).
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
+  mat.colorNode = attribute<'vec3'>('color', 'vec3').mul(mx_noise_float(positionWorld.mul(0.025)).mul(0.14).add(mx_noise_float(positionWorld.mul(0.11)).mul(0.06)).add(1));
+  return new THREE.Mesh(geo, mat);
 }
 
 /** Gunzips bytes. */
@@ -129,6 +139,9 @@ export interface PatchStep {
   tanks?: boolean;
   /** The owner's preview (look/preview.html): flown with the game's own camera controls, drawn every frame. */
   fly?: boolean;
+  /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
+   * (daylight.ts depthHaze), so the patch has no outline. */
+  far?: boolean;
 }
 
 /** The look's scene over the patch: the ground made, lit and dressed with what `s` has (the look pages' steps, the
@@ -169,6 +182,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
   if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(GEISA.x, 300, -GEISA.y));
+  if (s.day && s.far) depthHaze(scene);
   else if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000), info: Record<string, unknown> = {};
   let stands: TreeStands | undefined, woods: Forest | undefined;
@@ -203,6 +217,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
     return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
   };
+  // The area's ground round the patch, in the patch's materials (farGround.ts).
+  if (s.far) {
+    const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoads>[0] };
+    scene.add(farGround(grid, p, bilinear, color), farRoads(net.roads, grid, p, bilinear));
+  }
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -211,7 +230,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       return (eb[k]! - eb[k + 1]!) / 10;
     };
     const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear);
-    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge);
+    // With the far ground, the villages round the patch too (on its heights).
+    const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
+    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
+    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond);
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
   }
