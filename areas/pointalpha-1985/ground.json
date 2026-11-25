@@ -1,0 +1,1016 @@
+{
+ "about": "Point Alpha 1985's battle ground, shipped with the game: game/shippedGround.ts reads it, tools/pointAlphaGround.ts made it. Heights a 16-bit row step each (heightScale m), then one land class byte a cell (terrain/types.ts Face; 255 none), rows south to north, gzipped.",
+ "grid": {
+  "x0": -16320,
+  "y0": -15000,
+  "step": 30,
+  "nx": 1044,
+  "ny": 667,
+  "heightScale": 0.1,
+  "floor": 734
+ },
+ "frame": {
+  "centre": {
+   "lat": 50.754813552752964,
+   "lon": 9.939624948028763
+  },
+  "kx": 70425.19246551901,
+  "ky": 111319.49079327357
+ },
+ "file": {
+  "bytes": 687043,
+  "sha256": "54e53ac5e9bebb3460a6107f69ef170089f1f4658ae6f2325741988e188f84fd"
+ },
+ "tiles": [
+  {
+   "key": "69,564",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution)",
+    "Roads, railways, stations, churches, taxiways, aprons (and buildings when read from it): OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors · Water, woods, land use, power lines: © Overture Maps Foundation (ODbL), incl. © OpenStreetMap contributors",
+    "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)"
+   ]
+  },
+  {
+   "key": "70,564",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution)",
+    "Roads, railways, stations, churches, taxiways, aprons (and buildings when read from it): OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors · Water, woods, land use, power lines: © Overture Maps Foundation (ODbL), incl. © OpenStreetMap contributors",
+    "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)"
+   ]
+  },
+  {
+   "key": "71,564",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution)",
+    "Roads, railways, stations, churches, taxiways, aprons (and buildings when read from it): OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors · Water, woods, land use, power lines: © Overture Maps Foundation (ODbL), incl. © OpenStreetMap contributors",
+    "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)"
+   ]
+  },
+  {
+   "key": "69,565",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution)",
+    "Roads, railways, stations, churches, taxiways, aprons (and buildings when read from it): OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors · Water, woods, land use, power lines: © Overture Maps Foundation (ODbL), incl. © OpenStreetMap contributors",
+    "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)"
+   ]
+  },
+  {
+   "key": "70,565",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution)",
+    "Roads, railways, stations, churches, taxiways, aprons (and buildings when read from it): OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors · Water, woods, land use, power lines: © Overture Maps Foundation (ODbL), incl. © OpenStreetMap contributors",
+    "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)"
+   ]
+  },
+  {
+   "key": "71,565",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution)",
+    "Roads, railways, stations, churches, taxiways, aprons (and buildings when read from it): OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors · Water, woods, land use, power lines: © Overture Maps Foundation (ODbL), incl. © OpenStreetMap contributors",
+    "Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "name": "Mapterhorn",
+   "gives": "the heights (its terrain tiles, from the sources below)",
+   "licence": "not stated on its pages",
+   "attribution": "Elevation: Mapterhorn (terrain tiles)",
+   "read": "https://mapterhorn.com/attribution; https://download.mapterhorn.com/attribution.json",
+   "unverified": "Mapterhorn's own licence for its tiles, and which source below fills each pinned tile (attribution.json gives no coverage)"
+  },
+  {
+   "name": "DGM 1 Thüringen (GDI-Th), through Mapterhorn",
+   "gives": "heights in Thuringia (Geisa)",
+   "licence": "Datenlizenz Deutschland - Namensnennung - Version 2.0",
+   "attribution": "© GDI-Th",
+   "read": "https://download.mapterhorn.com/attribution.json (source dethueringen); https://tlbg.thueringen.de/geobasisdaten/3d-informationen/digitale-gelaendemodelle",
+   "unverified": "the exact attribution wording the licence asks for (its LICENSE.pdf was not read)"
+  },
+  {
+   "name": "ATKIS-DGM 1 (Hesse), through Mapterhorn",
+   "gives": "heights in Hesse (OP Alpha, the ridge)",
+   "licence": "Datenlizenz Deutschland - Zero - Version 2.0",
+   "attribution": "none required by that licence",
+   "read": "https://download.mapterhorn.com/attribution.json (source dehessen)"
+  },
+  {
+   "name": "Copernicus GLO-30 DEM, through Mapterhorn",
+   "gives": "heights where no finer source covers",
+   "licence": "as attribution.json lists it (source glo30)",
+   "attribution": "not stated on the pages read",
+   "read": "https://download.mapterhorn.com/attribution.json (source glo30)",
+   "unverified": "whether it fills any of the pinned tiles"
+  },
+  {
+   "name": "ESA WorldCover 2021 v200",
+   "gives": "the land cover the classes are made from (woods, fields, built-up land)",
+   "licence": "CC BY 4.0",
+   "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+   "read": "src/terrain/landcover.ts (the game's credit line)"
+  },
+  {
+   "name": "OpenStreetMap, through Overture Maps and OpenFreeMap",
+   "gives": "woods, land use and built-up land mapped (the classes), and the roads the tiles are built with",
+   "licence": "ODbL",
+   "attribution": "© OpenStreetMap contributors; © Overture Maps Foundation (ODbL); OpenFreeMap © OpenMapTiles",
+   "read": "src/terrain/overture.ts, src/terrain/staticMap.ts (the game's credit lines)",
+   "unverified": "nothing beyond the licence's own terms: a class grid made from it is a derived database (docs/DATA-LICENCES.md)"
+  },
+  {
+   "name": "ESA CCI land cover (C3S)",
+   "gives": "the leaf type of woods (drawing only: not in the file)",
+   "licence": "contains modified C3S information",
+   "attribution": "Leaf type: ESA CCI / Copernicus Climate Change Service land cover 2020 (contains modified C3S information)",
+   "read": "src/terrain/leaftype.ts (the game's credit line)"
+  }
+ ],
+ "checks": [
+  {
+   "name": "OP Alpha",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 411.8,
+   "cellHeight": 411.70000000000005
+  },
+  {
+   "name": "Hog IP",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 344.5,
+   "cellHeight": 343.90000000000003
+  },
+  {
+   "name": "Viper IP",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 325.3,
+   "cellHeight": 325.40000000000003
+  },
+  {
+   "name": "team",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 320.7,
+   "cellHeight": 321.3
+  },
+  {
+   "name": "plan J",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 280.2,
+   "cellHeight": 280.2
+  },
+  {
+   "name": "plan R1",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 277.9,
+   "cellHeight": 277.90000000000003
+  },
+  {
+   "name": "plan R2",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 279.3,
+   "cellHeight": 280
+  },
+  {
+   "name": "plan R3",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 311.9,
+   "cellHeight": 310.40000000000003
+  },
+  {
+   "name": "plan R4",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 338.6,
+   "cellHeight": 338.6
+  },
+  {
+   "name": "plan R5",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 396.7,
+   "cellHeight": 397.40000000000003
+  },
+  {
+   "name": "plan R6",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 408.2,
+   "cellHeight": 408.5
+  },
+  {
+   "name": "plan OP",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 411.8,
+   "cellHeight": 411.70000000000005
+  },
+  {
+   "name": "plan D-N",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 356.2,
+   "cellHeight": 357.5
+  },
+  {
+   "name": "plan N1",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 377.5,
+   "cellHeight": 376.40000000000003
+  },
+  {
+   "name": "plan N2",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 398.1,
+   "cellHeight": 397.20000000000005
+  },
+  {
+   "name": "plan S1",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 352.5,
+   "cellHeight": 351.90000000000003
+  },
+  {
+   "name": "plan S2",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 366.4,
+   "cellHeight": 364.6
+  },
+  {
+   "name": "plan S3",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 382.1,
+   "cellHeight": 383.5
+  },
+  {
+   "name": "plan OW",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 311,
+   "cellHeight": 310.90000000000003
+  },
+  {
+   "name": "plan BP-N1",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 392.5,
+   "cellHeight": 392.3
+  },
+  {
+   "name": "plan BP-N2",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 377.7,
+   "cellHeight": 376.1
+  },
+  {
+   "name": "plan BP-N3",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 405.1,
+   "cellHeight": 405.6
+  },
+  {
+   "name": "plan BP-S1",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 406.4,
+   "cellHeight": 405.90000000000003
+  },
+  {
+   "name": "plan BP-S2",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 393.8,
+   "cellHeight": 393
+  },
+  {
+   "name": "plan BP-S3",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 404.2,
+   "cellHeight": 402.3
+  },
+  {
+   "name": "plan TEAM0",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 320.7,
+   "cellHeight": 321.3
+  },
+  {
+   "name": "plan TEAM0-C",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 282.6,
+   "cellHeight": 282.40000000000003
+  },
+  {
+   "name": "plan TEAM1",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 342.2,
+   "cellHeight": 341.1
+  },
+  {
+   "name": "plan TEAM1-C",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 282.4,
+   "cellHeight": 282.3
+  },
+  {
+   "name": "plan SHILKA-A",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 372.9,
+   "cellHeight": 371.8
+  },
+  {
+   "name": "plan SHILKA-B",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 359.3,
+   "cellHeight": 361.1
+  },
+  {
+   "name": "plan SHILKA-C",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 343.9,
+   "cellHeight": 344.8
+  },
+  {
+   "name": "plan OBJ-C",
+   "verdict": "ok",
+   "live": 0,
+   "cell": 0,
+   "liveHeight": 407.7,
+   "cellHeight": 407.8
+  },
+  {
+   "name": "Geisa road 0",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 280.2,
+   "cellHeight": 280.2
+  },
+  {
+   "name": "Geisa road 1",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 282.9,
+   "cellHeight": 283.1
+  },
+  {
+   "name": "Geisa road 2",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 286.1,
+   "cellHeight": 286.90000000000003
+  },
+  {
+   "name": "Geisa road 3",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 291.8,
+   "cellHeight": 291.40000000000003
+  },
+  {
+   "name": "Geisa road 4",
+   "verdict": "ok",
+   "live": 7,
+   "cell": 7,
+   "liveHeight": 307.6,
+   "cellHeight": 308.3
+  },
+  {
+   "name": "troop M1-1",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 396,
+   "cellHeight": 395.6
+  },
+  {
+   "name": "troop M3-1",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 394.2,
+   "cellHeight": 394
+  },
+  {
+   "name": "troop M1-2",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 390.8,
+   "cellHeight": 391.1
+  },
+  {
+   "name": "troop M3-2",
+   "verdict": "ok",
+   "live": 2,
+   "cell": 2,
+   "liveHeight": 387.4,
+   "cellHeight": 386.90000000000003
+  },
+  {
+   "name": "troop M1-3",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 407.3,
+   "cellHeight": 407.3
+  },
+  {
+   "name": "troop M3-3",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 406.7,
+   "cellHeight": 406.20000000000005
+  },
+  {
+   "name": "troop M1-4",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 406,
+   "cellHeight": 405.90000000000003
+  },
+  {
+   "name": "troop M3-4",
+   "verdict": "ok",
+   "live": 1,
+   "cell": 1,
+   "liveHeight": 405.5,
+   "cellHeight": 404.6
+  }
+ ],
+ "tolerance": {
+  "points": 694638,
+  "mean": 0.16598176265633885,
+  "p99": 1.5206173061464483,
+  "p999": 2.9016493616794037,
+  "worst": 10.683414247790665,
+  "worstCells": [
+   {
+    "x": -7095,
+    "y": -9885,
+    "off": 10.68,
+    "nearest": "Viper IP",
+    "distance": 4054
+   },
+   {
+    "x": 6315,
+    "y": 2865,
+    "off": 8.37,
+    "nearest": "Geisa road 4",
+    "distance": 7798
+   },
+   {
+    "x": -7005,
+    "y": -9885,
+    "off": 7.9,
+    "nearest": "Viper IP",
+    "distance": 4069
+   },
+   {
+    "x": -10785,
+    "y": -4575,
+    "off": 7.07,
+    "nearest": "Hog IP",
+    "distance": 2109
+   },
+   {
+    "x": 9075,
+    "y": -2265,
+    "off": 7.04,
+    "nearest": "Geisa road 4",
+    "distance": 7097
+   },
+   {
+    "x": -6285,
+    "y": -8235,
+    "off": 6.89,
+    "nearest": "Viper IP",
+    "distance": 2759
+   },
+   {
+    "x": -7065,
+    "y": -9885,
+    "off": 6.83,
+    "nearest": "Viper IP",
+    "distance": 4059
+   },
+   {
+    "x": 8085,
+    "y": -2955,
+    "off": 6.76,
+    "nearest": "Geisa road 4",
+    "distance": 6006
+   },
+   {
+    "x": 14235,
+    "y": 3075,
+    "off": 6.76,
+    "nearest": "Geisa road 4",
+    "distance": 13881
+   },
+   {
+    "x": -3855,
+    "y": -3345,
+    "off": 6.75,
+    "nearest": "plan BP-S2",
+    "distance": 2511
+   },
+   {
+    "x": -7125,
+    "y": -9885,
+    "off": 6.73,
+    "nearest": "Viper IP",
+    "distance": 4050
+   },
+   {
+    "x": 2115,
+    "y": 255,
+    "off": 6.45,
+    "nearest": "team",
+    "distance": 3347
+   },
+   {
+    "x": 1425,
+    "y": -13305,
+    "off": 6.42,
+    "nearest": "plan TEAM0-C",
+    "distance": 8249
+   },
+   {
+    "x": 13635,
+    "y": -6975,
+    "off": 6.42,
+    "nearest": "Geisa road 4",
+    "distance": 11961
+   },
+   {
+    "x": 13635,
+    "y": -7005,
+    "off": 6.3,
+    "nearest": "Geisa road 4",
+    "distance": 11969
+   },
+   {
+    "x": 885,
+    "y": -13965,
+    "off": 6.29,
+    "nearest": "plan TEAM0-C",
+    "distance": 8883
+   },
+   {
+    "x": 14235,
+    "y": 3105,
+    "off": 6.26,
+    "nearest": "Geisa road 4",
+    "distance": 13895
+   },
+   {
+    "x": 3405,
+    "y": -12045,
+    "off": 6.25,
+    "nearest": "plan TEAM1-C",
+    "distance": 7444
+   },
+   {
+    "x": 1425,
+    "y": -13275,
+    "off": 6.22,
+    "nearest": "plan TEAM0-C",
+    "distance": 8219
+   },
+   {
+    "x": 6615,
+    "y": 2805,
+    "off": 6.11,
+    "nearest": "Geisa road 4",
+    "distance": 7913
+   }
+  ],
+  "within500mOverTwo": [
+   {
+    "x": 405,
+    "y": -5385,
+    "off": 2.21,
+    "nearest": "plan TEAM0-C",
+    "distance": 470
+   },
+   {
+    "x": 585,
+    "y": -4875,
+    "off": 2.63,
+    "nearest": "plan TEAM0-C",
+    "distance": 275
+   },
+   {
+    "x": 645,
+    "y": -4755,
+    "off": 2.15,
+    "nearest": "plan TEAM0-C",
+    "distance": 349
+   },
+   {
+    "x": -1215,
+    "y": -4635,
+    "off": 2.17,
+    "nearest": "troop M1-3",
+    "distance": 453
+   },
+   {
+    "x": -1185,
+    "y": -4635,
+    "off": 2.23,
+    "nearest": "plan S3",
+    "distance": 453
+   },
+   {
+    "x": -1155,
+    "y": -4635,
+    "off": 3.17,
+    "nearest": "plan S3",
+    "distance": 436
+   },
+   {
+    "x": -1125,
+    "y": -4635,
+    "off": 2.43,
+    "nearest": "plan S3",
+    "distance": 421
+   },
+   {
+    "x": -1035,
+    "y": -4575,
+    "off": 2.27,
+    "nearest": "plan S3",
+    "distance": 329
+   },
+   {
+    "x": 735,
+    "y": -4575,
+    "off": 2.78,
+    "nearest": "plan R1",
+    "distance": 381
+   },
+   {
+    "x": 735,
+    "y": -4545,
+    "off": 2.71,
+    "nearest": "plan R1",
+    "distance": 354
+   },
+   {
+    "x": 915,
+    "y": -4545,
+    "off": 2.82,
+    "nearest": "plan R1",
+    "distance": 314
+   },
+   {
+    "x": 735,
+    "y": -4515,
+    "off": 2.56,
+    "nearest": "plan R1",
+    "distance": 328
+   },
+   {
+    "x": 735,
+    "y": -4485,
+    "off": 2.18,
+    "nearest": "plan R1",
+    "distance": 302
+   },
+   {
+    "x": -825,
+    "y": -4395,
+    "off": 2.01,
+    "nearest": "plan S3",
+    "distance": 164
+   },
+   {
+    "x": -735,
+    "y": -4365,
+    "off": 2.58,
+    "nearest": "plan S3",
+    "distance": 214
+   },
+   {
+    "x": -735,
+    "y": -4335,
+    "off": 2.01,
+    "nearest": "plan S3",
+    "distance": 202
+   },
+   {
+    "x": -855,
+    "y": -4305,
+    "off": 2.48,
+    "nearest": "plan S3",
+    "distance": 80
+   },
+   {
+    "x": 915,
+    "y": -4215,
+    "off": 2.14,
+    "nearest": "plan R1",
+    "distance": 23
+   },
+   {
+    "x": -435,
+    "y": -4125,
+    "off": 2.77,
+    "nearest": "plan S2",
+    "distance": 88
+   },
+   {
+    "x": -465,
+    "y": -4095,
+    "off": 2.86,
+    "nearest": "plan S2",
+    "distance": 53
+   },
+   {
+    "x": -585,
+    "y": -4035,
+    "off": 2.65,
+    "nearest": "plan S2",
+    "distance": 119
+   },
+   {
+    "x": -555,
+    "y": -4035,
+    "off": 2.04,
+    "nearest": "plan S2",
+    "distance": 89
+   },
+   {
+    "x": 15,
+    "y": -3645,
+    "off": 2,
+    "nearest": "plan R4",
+    "distance": 122
+   },
+   {
+    "x": -135,
+    "y": -3585,
+    "off": 2.15,
+    "nearest": "plan SHILKA-B",
+    "distance": 209
+   },
+   {
+    "x": -1185,
+    "y": -3435,
+    "off": 2.38,
+    "nearest": "plan BP-N2",
+    "distance": 493
+   },
+   {
+    "x": -945,
+    "y": -3405,
+    "off": 2.24,
+    "nearest": "plan BP-N2",
+    "distance": 369
+   },
+   {
+    "x": -915,
+    "y": -3405,
+    "off": 2.41,
+    "nearest": "plan BP-N2",
+    "distance": 365
+   },
+   {
+    "x": -885,
+    "y": -3405,
+    "off": 2.43,
+    "nearest": "plan BP-N2",
+    "distance": 364
+   },
+   {
+    "x": -855,
+    "y": -3405,
+    "off": 2.36,
+    "nearest": "plan BP-N2",
+    "distance": 366
+   },
+   {
+    "x": -885,
+    "y": -3345,
+    "off": 2.29,
+    "nearest": "plan BP-N2",
+    "distance": 304
+   },
+   {
+    "x": 1035,
+    "y": -3165,
+    "off": 2.16,
+    "nearest": "team",
+    "distance": 497
+   },
+   {
+    "x": 1035,
+    "y": -3135,
+    "off": 2.04,
+    "nearest": "team",
+    "distance": 474
+   },
+   {
+    "x": 1035,
+    "y": -3105,
+    "off": 2.13,
+    "nearest": "team",
+    "distance": 453
+   },
+   {
+    "x": 1035,
+    "y": -3075,
+    "off": 3.16,
+    "nearest": "team",
+    "distance": 432
+   },
+   {
+    "x": 975,
+    "y": -3045,
+    "off": 2.78,
+    "nearest": "team",
+    "distance": 368
+   },
+   {
+    "x": 1005,
+    "y": -2985,
+    "off": 2.55,
+    "nearest": "team",
+    "distance": 352
+   },
+   {
+    "x": 1065,
+    "y": -2985,
+    "off": 3.78,
+    "nearest": "team",
+    "distance": 403
+   },
+   {
+    "x": 405,
+    "y": -2955,
+    "off": 2.02,
+    "nearest": "plan TEAM1",
+    "distance": 160
+   },
+   {
+    "x": -765,
+    "y": -2925,
+    "off": 2.16,
+    "nearest": "plan BP-N2",
+    "distance": 170
+   },
+   {
+    "x": -195,
+    "y": -2925,
+    "off": 2.01,
+    "nearest": "plan N2",
+    "distance": 264
+   },
+   {
+    "x": 435,
+    "y": -2895,
+    "off": 2.2,
+    "nearest": "plan TEAM1",
+    "distance": 141
+   },
+   {
+    "x": -915,
+    "y": -2835,
+    "off": 2.69,
+    "nearest": "plan BP-N2",
+    "distance": 207
+   },
+   {
+    "x": -165,
+    "y": -2835,
+    "off": 2.33,
+    "nearest": "plan N2",
+    "distance": 351
+   },
+   {
+    "x": 585,
+    "y": -2805,
+    "off": 2.06,
+    "nearest": "team",
+    "distance": 132
+   },
+   {
+    "x": 1185,
+    "y": -2805,
+    "off": 2.49,
+    "nearest": "team",
+    "distance": 470
+   },
+   {
+    "x": -1005,
+    "y": -2775,
+    "off": 2.04,
+    "nearest": "plan BP-N2",
+    "distance": 290
+   },
+   {
+    "x": -945,
+    "y": -2625,
+    "off": 2.51,
+    "nearest": "plan BP-N2",
+    "distance": 419
+   },
+   {
+    "x": 735,
+    "y": -2355,
+    "off": 2.32,
+    "nearest": "team",
+    "distance": 430
+   }
+  ]
+ },
+ "made": {
+  "date": "2026-11-25",
+  "commit": "08113430e49764713840d092081b8b73e3729475",
+  "isClean": true,
+  "openFreeMap": "20261101_080013_pt",
+  "overture": "2026-10-21.0",
+  "rules": {
+   "src/terrain/build.ts": "3592d434342888c0",
+   "src/terrain/buildContext.ts": "3ed4d1c6036316f2",
+   "src/terrain/buildHeights.ts": "d567e053bf8d8f67",
+   "src/terrain/buildMesh.ts": "962a738cb3564a0d",
+   "src/terrain/buildFaces.ts": "f860df58d6c397c1",
+   "src/terrain/buildFeatures.ts": "6db52070a22fbffb",
+   "src/terrain/meshPoints.ts": "e92d23ea7103666f",
+   "src/terrain/elevation.ts": "b5602cd6f4a2b86e",
+   "src/terrain/landcover.ts": "2429b29ece7305a5",
+   "src/terrain/leaftype.ts": "394eae0ea6c468a8",
+   "src/terrain/raster.ts": "f02d8f885eae75b9",
+   "src/terrain/features.ts": "a8a6ffb5a7e1b38c",
+   "src/terrain/mapVersion.ts": "2bcc9f86248bda6c",
+   "src/terrain/types.ts": "653eb8553e43847d",
+   "src/game/tileGround.ts": "83ada4bf84367ac1"
+  }
+ }
+}
