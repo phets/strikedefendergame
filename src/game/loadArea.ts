@@ -1,10 +1,13 @@
 /**
- * The area package loaded by the page (areas/ is served beside the page: vite.config.ts): its file, its grid gunzipped
- * in the page, and its roads when the package has them.
+ * The area package loaded by the page. Its files are imported as URLs, which the build inlines as data URLs
+ * (vite.config.ts), so the one HTML file opened from disk carries its ground with it; the grid is gunzipped in the page.
  *
  * @module
  */
 import { makeArea, type Area, type AreaFile, type Road } from '../area/area';
+import groundJson from '../../areas/pointalpha-1985/ground.json?url';
+import groundBin from '../../areas/pointalpha-1985/ground.bin?url';
+import roadsJson from '../../areas/pointalpha-1985/roads.json?url';
 
 /** Gunzips bytes in the page. */
 async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
@@ -12,12 +15,10 @@ async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** The area `id` (areas/<id>/). */
-export async function loadArea(id: string): Promise<Area> {
-  const base = `./${id}/`;
-  const file = (await (await fetch(`${base}ground.json`)).json()) as AreaFile;
-  const raw = await gunzip(await (await fetch(`${base}ground.bin`)).arrayBuffer());
-  const roadsAt = await fetch(`${base}roads.json`);
-  const roads = roadsAt.ok ? ((await roadsAt.json()) as Road[]) : [];
+/** Point Alpha's area (the one the game plays for now: docs/STRIKE-GAME-PLAN.md). */
+export async function loadArea(): Promise<Area> {
+  const file = (await (await fetch(groundJson)).json()) as AreaFile;
+  const raw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
+  const roads = (await (await fetch(roadsJson)).json()) as Road[];
   return makeArea(file, raw, roads);
 }

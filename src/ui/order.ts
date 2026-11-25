@@ -5,7 +5,8 @@
  *
  * @module
  */
-import { aimPoints, type Balance } from '../rules/battle';
+import type { Balance } from '../rules/battle';
+import { isDirected, previewOf } from '../rules/pattern';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -51,11 +52,14 @@ export function listenOrders(el: HTMLElement, c: OrderContext, b: Balance): { dr
   return {
     draw() {
       if (!drag) return '';
-      const pts = aimPoints(b, drag.at, headingOf(drag)).map(p => on(p.x, p.y)).filter(p => p.isVisible);
-      if (pts.length < 2) return '';
-      const a = pts[0]!, z = pts[pts.length - 1]!, mid = on(drag.at.x, drag.at.y);
-      return `<line x1="${a.x}" y1="${a.y}" x2="${z.x}" y2="${z.y}" stroke="#ffd24a" stroke-width="3" stroke-dasharray="8 5"/>`
-        + pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#ffd24a" stroke="#000"/>`).join('')
+      const pat = b.asset.pattern, heading = isDirected(pat) ? headingOf(drag) : 0;
+      const pts = previewOf(pat, drag.at, heading).map(p => on(p.x, p.y)).filter(p => p.isVisible), mid = on(drag.at.x, drag.at.y);
+      const isOutline = pat.shape === 'cluster' || pat.shape === 'salvo';
+      const shape = isOutline
+        ? `<polygon points="${pts.map(p => `${p.x},${p.y}`).join(' ')}" fill="rgba(255,210,74,.15)" stroke="#ffd24a" stroke-width="2"/>`
+        : (pts.length > 1 ? `<line x1="${pts[0]!.x}" y1="${pts[0]!.y}" x2="${pts[pts.length - 1]!.x}" y2="${pts[pts.length - 1]!.y}" stroke="#ffd24a" stroke-width="3" stroke-dasharray="8 5"/>` : '')
+          + pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#ffd24a" stroke="#000"/>`).join('');
+      return shape
         + `<text x="${mid.x + 14}" y="${mid.y - 14}" fill="#ffd24a" stroke="#000" stroke-width="3" paint-order="stroke" style="font:bold 14px monospace">IMPACT IN ${mmss(b.asset.toImpact)}</text>`;
     },
   };

@@ -32,7 +32,7 @@ export interface Snapshot {
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
 export interface View {
-  /** Which backend three chose ('webgpu', or 'webgl2' where WebGPU is missing). */
+  /** The backend three draws with: always 'webgpu' (the game requires it). */
   readonly backend: string;
   draw(s: Snapshot): void;
   resize(w: number, h: number): void;
@@ -53,11 +53,13 @@ function placeCamera(cam: THREE.PerspectiveCamera, v: CameraState, area: Area): 
 
 /** The picture over `area`, drawing into `canvas`. */
 export async function createView(area: Area, canvas: HTMLCanvasElement): Promise<View> {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
   await renderer.init();
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
+  // WebGPU only (the owner's choice of 2026-11-25): three would fall back to WebGL2; the game does not.
+  if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
+  const backend = 'webgpu';
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xb9cfe0);

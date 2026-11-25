@@ -3,19 +3,20 @@
 Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha where the player calls strikes
 (docs/STRIKE-GAME-CONCEPT.md, docs/STRIKE-GAME-PLAN.md).
 
+0. **A browser game, WebGPU required** (the owner's choice of 2026-11-25). It runs in Chrome or Edge on Windows first. Where WebGPU is missing, a plain page says so; there is no fallback renderer. The desktop app is on the shelf for later.
 1. **The rules decide; the picture only draws.** `src/rules` steps at a fixed 1/50 s (`src/rules/clock.ts`). Real time
    with pause and speed is only how many steps a frame takes. There are no turns. The rules are seeded and never read
    the wall clock, so a scripted game is the same game every run. The lint enforces it: `src/rules` and `src/area`
    import neither three nor the page.
 2. **One ground.** The rules and the picture read the same area package (`areas/<id>/`) through `src/area`. Its
    format changes only by agreement between the game track and the engine track, in a PR both look at.
-3. **Balance before realism.** Every number a player would feel lives in one table. Sizes and speeds are faked freely
+3. **Balance before realism.** Every number a player would feel lives in one table (`src/balance.json`), each weapon's pattern shape among them (stick, cluster, point, salvo, strafe: `src/rules/pattern.ts`). Sizes and speeds are faked freely
    wherever that reads and plays better.
 4. **The check:** `npm run check` (lint, types and build, the rules' tests, a headless smoke), under 3 minutes. It
    runs in the pre-push hook (`npm run hooks` installs it). Never skip hooks, never force-push.
-5. **The preview:** `npm run preview` builds the desktop app as one portable Windows `.exe` on this computer and
-   publishes it as the pre-release `preview-<branch>`, with the link in the pull request. The owner downloads it and
-   double-clicks it.
+5. **The preview:** `npm run preview` builds the game as one HTML file, `dist/strikedefender.html`, with the area
+   inside it. It publishes the file as the pre-release `preview-<branch>`, with the link in the pull request. The
+   owner downloads it and opens it in Chrome or Edge. The check opens that same file from disk.
 6. **"Done" for a step:** the check passes, a preview is published, the lead has played it as a newcomer, and the
    owner has played it. A report alone is never done.
 7. **No mechanic the owner didn't ask for.** An idea goes to him as a question.
@@ -23,7 +24,7 @@ Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha w
    adds, changes or deletes a binary (model, texture, sound, area data) names it in its message (`Binary-change:
    <path>`).
 9. **Who owns which folders:**
-   - The game track: `src/rules`, `src/game`, `src/ui`, `electron`, `tools` (but not `tools/bake`).
+   - The game track: `src/rules`, `src/game`, `src/ui`, `tools` (but not `tools/bake`), `package.json`.
    - The engine track: `src/render` and `tools/bake`.
    - Shared: `src/area` and `areas/`.
    - Until the engine's renderer lands, the game track keeps a stand-in in `src/render/standin` only.

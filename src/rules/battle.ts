@@ -1,7 +1,7 @@
 /**
  * The battle as step A plays it (the lead's re-cut, 2026-11-25: something ugly to play first): columns of vehicles
  * enter along one road at a set interval and drive it to its end; the player has one asset, ordered by a point and a
- * direction; after its time to impact its bombs land along that line, scattered, and each burst takes hit points from
+ * drag; after its time to impact its hits land in its weapon's pattern (src/rules/pattern.ts), scattered, and each burst takes hit points from
  * the vehicles near it. Every number comes from the balance table (src/balance.json). Pure and seeded; stepped at the
  * clock's fixed STEP.
  *
@@ -10,11 +10,12 @@
 import { createRng, type Rng } from './rng';
 import { placeAlong, type Route } from './road';
 import { STEP } from './clock';
+import { aimsOf, type Pattern } from './pattern';
 
 /** The balance table's numbers the battle reads (src/balance.json). */
 export interface Balance {
   column: { vehicles: number; gap: number; speed: number; hp: number; every: number; firstAt: number };
-  asset: { name: string; bombs: number; spacing: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number };
+  asset: { name: string; weapon: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rearm: number };
 }
 
 /** A vehicle: its id, how far along the road it is, m, its hit points; out of action at 0. */
@@ -48,12 +49,6 @@ export function newBattle(route: Route, b: Balance, seed: number): Battle {
   return { time: 0, rng: createRng(seed), route, vehicles: [], strikes: [], bursts: [], readyAt: 0, sent: 0, kills: 0, through: 0, nextColumn: b.column.firstAt };
 }
 
-/** The place each bomb of a strike centred on `at` along `heading` (rad, clockwise from north) is aimed at. */
-export function aimPoints(b: Balance, at: { x: number; y: number }, heading: number): { x: number; y: number }[] {
-  const n = b.asset.bombs, sx = Math.sin(heading), sy = Math.cos(heading);
-  return Array.from({ length: n }, (_, k) => { const d = (k - (n - 1) / 2) * b.asset.spacing; return { x: at.x + sx * d, y: at.y + sy * d }; });
-}
-
 /** Whether the asset can be ordered now. */
 export const isReady = (s: Battle): boolean => s.time >= s.readyAt;
 
@@ -61,13 +56,27 @@ export const isReady = (s: Battle): boolean => s.time >= s.readyAt;
  * False (and nothing done) while it is not ready. */
 export function orderStrike(s: Battle, b: Balance, at: { x: number; y: number }, heading: number): boolean {
   if (!isReady(s)) return false;
-  const impacts = aimPoints(b, at, heading).map(p => {
+  // A point weapon takes the vehicle on the road nearest the point (the owner's "one chosen vehicle").
+  const target = b.asset.pattern.shape === 'point' ? nearestVehicle(s, at) : null;
+  const aims = target ? [vehiclePlace(s, target)] : aimsOf(b.asset.pattern, at, heading, s.rng);
+  const impacts = aims.map(p => {
     const r = b.asset.scatter * Math.sqrt(s.rng.next()), a = s.rng.next() * 2 * Math.PI;
     return { x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r };
   });
   s.strikes.push({ impacts, at: s.time + b.asset.toImpact });
   s.readyAt = s.time + b.asset.toImpact + b.asset.rearm;
   return true;
+}
+
+/** The running vehicle on the road nearest `at`, or null. */
+function nearestVehicle(s: Battle, at: { x: number; y: number }): Vehicle | null {
+  let best: Vehicle | null = null, bestD = Infinity;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.along < 0) continue;
+    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    if (d < bestD) { best = v; bestD = d; }
+  }
+  return best;
 }
 
 /** Where a vehicle is (m, the area's frame) and its heading. */

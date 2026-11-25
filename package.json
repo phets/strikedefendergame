@@ -2,13 +2,11 @@
   "name": "strikedefender",
   "private": true,
   "version": "0.0.1",
-  "description": "A tower defence where the player calls strikes (1985, Point Alpha): the desktop app first.",
+  "description": "A tower defence where the player calls strikes (1985, Point Alpha): a browser game, WebGPU required.",
   "type": "module",
-  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "app": "npm run build && electron .",
+    "build": "tsc --noEmit && vite build && node tools/inline.mjs",
     "test": "vitest run",
     "lint": "eslint .",
     "smoke": "node tools/smoke.mjs",
@@ -19,8 +17,6 @@
   "devDependencies": {
     "@types/node": "26.6.6",
     "@types/three": "0.186.0",
-    "electron": "45.5.0",
-    "electron-builder": "26.18.0",
     "eslint": "^10.14.0",
     "playwright": "^1.49.1",
     "typescript": "5.6.3",
@@ -30,12 +26,5 @@
   },
   "dependencies": {
     "three": "0.186.1"
-  },
-  "build": {
-    "appId": "com.phets.strikedefender",
-    "productName": "Strike Defender (preview)",
-    "files": ["dist/**", "electron/**", "package.json"],
-    "directories": { "output": "release" },
-    "win": { "target": "portable" }
   }
 }

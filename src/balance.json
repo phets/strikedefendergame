@@ -1,5 +1,26 @@
 {
   "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code.",
-  "column": { "vehicles": 8, "gap": 45, "speed": 9, "hp": 100, "every": 75, "firstAt": 3 },
-  "asset": { "name": "BUFF 31", "bombs": 12, "spacing": 40, "toImpact": 20, "scatter": 12, "radius": 40, "damage": 140, "rearm": 60 }
+  "column": {
+    "vehicles": 8,
+    "gap": 45,
+    "speed": 9,
+    "hp": 100,
+    "every": 75,
+    "firstAt": 3
+  },
+  "asset": {
+    "name": "BUFF 31",
+    "weapon": "Mk 82 stick",
+    "pattern": {
+      "shape": "stick",
+      "count": 12,
+      "spacing": 40
+    },
+    "toImpact": 20,
+    "scatter": 12,
+    "radius": 40,
+    "damage": 140,
+    "rearm": 60
+  },
+  "shapes": "A pattern's shape: stick {count, spacing} | cluster {count, length, width} | point {} | salvo {count, radius} | strafe {count, length, width} (src/rules/pattern.ts)."
 }

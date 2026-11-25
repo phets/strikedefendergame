@@ -1,5 +1,5 @@
 /**
- * The page (step A): the area loaded, the picture made (src/render/view.ts), the battle stepped at the clock's fixed
+ * The page (step A): WebGPU required (else a plain page says so), the area loaded, the picture made (src/render/view.ts), the battle stepped at the clock's fixed
  * step in real time with pause (P) and speed ([ and ]); columns drive the area's first road; the player orders the
  * one asset by click and drag (src/ui/order.ts); one line of text says its state.
  *
@@ -14,8 +14,6 @@ import { createView, type CameraState } from './render/view';
 import { listenCamera } from './ui/camera';
 import { listenOrders } from './ui/order';
 
-/** The area played (docs/STRIKE-GAME-PLAN.md: 1985, Point Alpha). */
-const AREA = 'pointalpha-1985';
 /** The balance table (docs/HOUSE-RULES.md 3). */
 const BALANCE = balanceTable as Balance;
 
@@ -30,13 +28,26 @@ declare global {
   }
 }
 
+/** Whether this browser can draw with WebGPU: the API, and an adapter for this machine's graphics. */
+async function hasWebGpu(): Promise<boolean> {
+  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  try { return !!(await gpu?.requestAdapter()); } catch { return false; }
+}
+
+/** The page shown where WebGPU is missing. */
+function showNoWebGpu(): void {
+  document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
+}
+
 /** Minutes and seconds. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 async function start(): Promise<void> {
-  const area = await loadArea(AREA);
+  // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
+  if (!(await hasWebGpu())) { showNoWebGpu(); return; }
+  const area = await loadArea();
   const road = area.roads[0];
-  if (!road) throw new Error(`the area ${AREA} has no road for the column`);
+  if (!road) throw new Error('the area has no road for the column');
   const battle = newBattle(routeOf(road.pts), BALANCE, 1985);
   const canvas = document.body.appendChild(document.createElement('canvas'));
   const view = await createView(area, canvas);
@@ -62,7 +73,7 @@ async function start(): Promise<void> {
     const a = BALANCE.asset, landing = battle.strikes[0];
     if (landing) return `${a.name}: BOMBS LAND IN ${mmss(landing.at - battle.time)}`;
     if (!isReady(battle)) return `${a.name}: REARMING ${mmss(battle.readyAt - battle.time)}`;
-    return `${a.name} (${a.bombs} bombs): READY · click the ground ahead of the column and drag along the road`;
+    return `${a.name} (${a.weapon}): READY · click the ground ahead of the column and drag along the road`;
   };
 
   let last = performance.now(), frames = 0;
