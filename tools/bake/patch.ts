@@ -347,11 +347,42 @@ function patchPlots(raw: Raw, natural: Uint8Array, fieldOf: Uint16Array, e: Retu
   return plots({ n, step: WSTEP, x0: PATCH.x0, y0: PATCH.y0, open, roadEdge, houseOf, church: CHURCH }, seeded(1961));
 }
 
+/** The river's old wide channel levelled (the lead on step 8a: the land cover's 25 m water area had carved a channel
+ * between embankments into the 30 m grid's heights, and the river now drawn at its 10 m showed as a canal): within
+ * BANK_REACH m of a river's line the ground is lifted to the meadow's level round it (the heights at BANK_REACH to
+ * BANK_REACH + 12 m, averaged nearby), then a gentle bank carved down to the water: level from BANK_FLAT m, the water
+ * BANK_DEPTH m below it at the line. */
+const BANK_REACH = 26, BANK_FLAT = 9, BANK_DEPTH = 1.1;
+function levelRiverBanks(raw: Raw, heights: Float32Array, n: number): void {
+  const rivers = raw.tiles.flatMap(t => t.lines).filter(l => l.kind === 'river').map(l => ({ pts: l.pts, width: waterWidth(l), kind: 1 }));
+  if (!rivers.length) return;
+  const g = { n, step: HSTEP, x0: PATCH.x0, y0: PATCH.y0 }, d = lineDistance(rivers, g, BANK_REACH + 14).dist;
+  // The meadow's level: each cell's mean over the ring of cells BANK_REACH to BANK_REACH + 12 m from the line, within
+  // 40 m of it (a box blur of the ring's heights and of its count).
+  const ring = new Float32Array(n * n), count = new Float32Array(n * n), r = Math.ceil(40 / HSTEP);
+  for (let c = 0; c < n * n; c++) if (d[c]! >= BANK_REACH && d[c]! <= BANK_REACH + 12) { ring[c] = heights[c]!; count[c] = 1; }
+  const blur = (a: Float32Array) => {
+    const t = new Float32Array(n * n), o = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) { let acc = 0; for (let i = -r; i < n; i++) { if (i + r < n) acc += a[j * n + i + r]!; if (i - r - 1 >= 0) acc -= a[j * n + i - r - 1]!; if (i >= 0) t[j * n + i] = acc; } }
+    for (let i = 0; i < n; i++) { let acc = 0; for (let j = -r; j < n; j++) { if (j + r < n) acc += t[(j + r) * n + i]!; if (j - r - 1 >= 0) acc -= t[(j - r - 1) * n + i]!; if (j >= 0) o[j * n + i] = acc; } }
+    return o;
+  };
+  const sum = blur(ring), num = blur(count);
+  for (let c = 0; c < n * n; c++) {
+    if (d[c]! >= BANK_REACH || num[c]! < 1) continue;
+    const meadow = sum[c]! / num[c]!, fade = Math.min(1, Math.max(0, (BANK_REACH - d[c]!) / 6));
+    const bank = meadow - BANK_DEPTH * Math.max(0, Math.min(1, (BANK_FLAT - d[c]!) / (BANK_FLAT - 3)));
+    // The bank's profile, blended in over the reach's outer 6 m.
+    heights[c] = heights[c]! + (bank - heights[c]!) * fade;
+  }
+}
+
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`. */
 export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<string, number> {
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);
   for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, PATCH.x0 + i * HSTEP, PATCH.y0 + j * HSTEP);
+  levelRiverBanks(raw, heights, hn);
   const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw);
   // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
   // they are meadow, so no blue smears past their banks.

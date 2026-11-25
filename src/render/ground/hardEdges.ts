@@ -70,8 +70,8 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   let color: V = mix(base, s.soil.mul(0.85), bare.mul(farm).mul(0.85));
   // The nearer of a river's line and a mapped water area's edge.
   // The land cover's water areas (30 m cells) widened the river to some 25 m: the lines draw rivers and streams, and an
-  // area counts only as a pond, more than 15 m from any line.
-  const waterEdge = waterD.sub(waterH).min(select(waterD.greaterThan(15), areaD, float(99)));
+  // area counts only as a pond out of every line's reach (25 m; a cut at 15 m left the old channel's edges as lines).
+  const waterEdge = waterD.sub(waterH).min(select(waterD.greaterThan(25), areaD, float(99)));
   // A bank of reeds and wet grass 2.5 m wide, darker and greener, then the water.
   const reeds = mx_noise_float(vec3(east.div(1.3), north.div(1.3), 91)).mul(0.25).add(0.75);
   color = mix(color, vec3(0.045, 0.075, 0.025).mul(reeds), inside(waterEdge.sub(2.5)).mul(0.75));
