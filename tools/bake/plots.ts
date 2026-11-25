@@ -24,6 +24,8 @@
 const PLOT = 22, OLD_TOWN = 180, OLD_TOWN_RADIUS = 260;
 /** The uses. */
 export const USE = { none: 0, lawn: 1, yard: 2, beds: 3, orchard: 4 } as const;
+/** How deep an old-town yard reaches from its house, m (the shader's cut: gardens.ts YARD_DEPTH). */
+export const YARD_DEPTH = 8;
 
 /** What the plots read: the grid, its open cells, the roads' edge distance and the houses' cells (house index + 1, 0
  * none), the church's place. */
@@ -78,19 +80,19 @@ export function plots(t: PlotInputs, rnd: () => number): { cells: Uint8Array; he
   for (let c = 0; c < N; c++) {
     const o = owner[c]!;
     if (!o || t.houseOf[c]) continue;
-    const p = plotsOf.get(o)!, front = t.roadEdge[c]! < p.road, near = dist[c]! * t.step <= YARD_DEPTH;
+    const p = plotsOf.get(o)!, front = t.roadEdge[c]! < p.road;
     // The old town: a yard by the house, a garden behind it; elsewhere a lawn in front. A garden's beds are a patch of
     // it (a few metres, by noise), the rest orchard grass or lawn.
     const back = p.use === USE.beds && !inBeds(c % t.n, Math.floor(c / t.n), p.hash) ? USE.orchard : p.use;
     // (An old-town garden behind its yard is grass, rarely beds.)
-    const use = p.old ? (near ? USE.yard : p.hash < 60 ? back : USE.orchard) : front ? USE.lawn : back;
+    // (The old town's plots are marked yard throughout: the shader cuts the yard at YARD_DEPTH by the smooth distance
+    // to the house in A, so its edge follows the walls; behind it, a garden.)
+    const use = p.old ? USE.yard : front ? USE.lawn : back;
     cells.set([use, p.hash, Math.min(255, Math.round(edge[c]! * 10)), Math.min(255, Math.round(dist[c]! * t.step * 10))], 4 * c);
   }
-  return { cells, hedges: hedgesOf(t, owner, rnd, plotsOf), fruit: fruitOf(t, owner, cells, plotsOf, rnd), counts };
+  return { cells, hedges: hedgesOf(t, owner, rnd, plotsOf, c => dist[c]! * t.step), fruit: fruitOf(t, owner, cells, plotsOf, rnd), counts };
 }
 
-/** How deep an old-town yard reaches from its house, m. */
-const YARD_DEPTH = 8;
 
 /** Whether cell (i, j) of a plot with `hash` lies in its vegetable beds: patches about 8 m across, a third of the
  * garden. */
@@ -119,11 +121,12 @@ function edgeDistance(owner: Int32Array, n: number, step: number): Float32Array 
 /** A hedge's bushes: one on each edge between a garden cell and a cell of another plot or a road (not the house, not
  * the open field beyond, which a plot meets without a hedge), jittered off the edge's middle; the old town's yards are
  * walled by their houses, so only the gardens get hedges. */
-function hedgesOf(t: PlotInputs, owner: Int32Array, rnd: () => number, plotsOf: Map<number, { old: boolean }>): number[] {
+function hedgesOf(t: PlotInputs, owner: Int32Array, rnd: () => number, plotsOf: Map<number, { old: boolean }>, near: (c: number) => number): number[] {
   const out: number[] = [];
   for (let c = 0; c < t.n * t.n; c++) {
     const o = owner[c]!;
-    if (!o || t.houseOf[c] || plotsOf.get(o)!.old) continue;
+    // The old town's yards are walled by their houses; the gardens behind them are hedged as any.
+    if (!o || t.houseOf[c] || (plotsOf.get(o)!.old && near(c) <= YARD_DEPTH + 1)) continue;
     const i = c % t.n, j = (c - i) / t.n;
     for (const [di, dj] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
       const ni = i + di, nj = j + dj;
@@ -146,7 +149,8 @@ function fruitOf(t: PlotInputs, owner: Int32Array, cells: Uint8Array, plotsOf: M
   const byPlot = new Map<number, number[]>();
   for (let c = 0; c < t.n * t.n; c++) {
     const use = cells[4 * c]!;
-    if ((use === USE.orchard || use === USE.beds) && cells[4 * c + 2]! >= 30 && !plotsOf.get(owner[c]!)!.old) {
+    const old = plotsOf.get(owner[c]!)?.old, behind = old && cells[4 * c + 3]! >= (YARD_DEPTH + 3) * 10;
+    if ((use === USE.orchard || use === USE.beds || behind) && cells[4 * c + 2]! >= 30) {
       let l = byPlot.get(owner[c]!);
       if (!l) byPlot.set(owner[c]!, (l = []));
       l.push(c);

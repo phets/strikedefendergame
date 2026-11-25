@@ -184,12 +184,16 @@ function edgeFields(raw: Raw, n: number): { roads: ReturnType<typeof lineDistanc
   for (const t of raw.tiles) {
     for (const l of t.lines) {
       if (l.kind === 'river' || l.kind === 'stream') waterLines.push({ pts: l.pts, width: Math.max(1.5, waterWidth(l)), kind: 1 });
-      else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) roadLines.push({ pts: l.pts, width: l.width, kind: roadKind(l) });
+      else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) roadLines.push({ pts: l.pts, width: ROAD_WIDTH[l.cls] ?? l.width, kind: roadKind(l) });
     }
     for (const b of t.buildings) rings.push(b.ring);
   }
   return { roads: lineDistance(roadLines, g, REACH), houses: footprintDistance(rings, g, 12.7), water: lineDistance(waterLines, g, REACH) };
 }
+
+/** The roads' widths as a border village's were in 1985, m (the map's class defaults, residential 5, tertiary 8,
+ * secondary 10, primary 12, trunk 16, drew them as wide as motorways: the lead on step 6). */
+const ROAD_WIDTH: Record<string, number> = { residential: 4.2, living_street: 4, service: 3, unclassified: 4.5, tertiary: 5.5, secondary: 6.2, primary: 6.8, trunk: 7.5, pedestrian: 3.5 };
 
 /** A road's kind for the shader. */
 function roadKind(l: Line): number {

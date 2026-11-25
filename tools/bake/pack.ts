@@ -1,4 +1,6 @@
 /**
+ * (Runs on Node 23.6 or later, which runs TypeScript by stripping its types: `node tools/bake/pack.ts`.)
+ *
  * The textures packed for the GPU (the owner's yes of 2026-11-25: KTX-Software's toktx and @gltf-transform/cli, dev
  * only): every model's and sheet's PNGs as KTX2 (Basis Universal), so the one-file build stays small and the GPU holds
  * them compressed. `npm run pack:assets` packs everything the look pages draw into packed/ (not committed: made from

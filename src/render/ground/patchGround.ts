@@ -159,7 +159,8 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const cloud = smoothstep(float(0.12), float(0.42), mx_noise_float(vec3(east.div(650).add(3.1), north.div(650), 21)));
   const ground = hard ? hard.color : natural;
   mat.colorNode = cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
-  mat.roughnessNode = rough.clamp(0.35, 1);
+  // The river shines (the sun's glint on it): low roughness where the water is.
+  mat.roughnessNode = hard ? mix(rough.clamp(0.35, 1), float(0.06), hard.wet) : rough.clamp(0.35, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
   let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).

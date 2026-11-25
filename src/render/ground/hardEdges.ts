@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { abs, clamp, float, fwidth, int, ivec2, mix, select, smoothstep, texture, textureLoad, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, clamp, float, fwidth, int, ivec2, mix, mx_noise_float, normalize, positionWorld, select, smoothstep, texture, textureLoad, time, vec2, vec3 } from 'three/tsl';
 import type { PatchFile } from './patchGround';
 
 /** TSL values: a number, a pair, a colour. */
@@ -41,12 +41,21 @@ export function edgeTextures(p: PatchFile, roads: Uint8Array, water: Uint8Array)
 /** What the ground's textures give the hard features: its soil, gravel, asphalt, grass and yard colours there. */
 export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
 
+/** The river's surface (step 7): deep green-brown water, the sky in it by the Fresnel term (more at a grazing view),
+ * broken by slow ripples drifting downstream; the sun's glint is the material's (low roughness: patchGround.ts). */
+function water(east: F, north: F): V {
+  const view = normalize(cameraPosition.sub(positionWorld));
+  const ripple = mx_noise_float(vec3(east.div(2.2).add(time.mul(0.25)), north.div(2.2), time.mul(0.15))).mul(0.12);
+  const fresnel = float(1).sub(abs(view.y).add(ripple).clamp(0, 1)).pow(4).mul(0.85).add(0.04);
+  return mix(vec3(0.03, 0.045, 0.035), vec3(0.42, 0.52, 0.62), fresnel);
+}
+
 /** An edge's coverage: 1 inside (`d` < 0), 0 outside, about a pixel wide across the line. */
 const inside = (d: F): F => { const aa = fwidth(d).mul(0.75).add(0.01); return smoothstep(aa, aa.negate(), d); };
 
 /** The hard features over `base` (the natural ground's colour at (`east`, `north`)), with `farm` (the farm layer's
  * share there, for the gateways): the colour, and the tilt the ruts give. */
-export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base: V, farm: F, s: Surfaces): { color: V; tilt: V2 } {
+export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base: V, farm: F, s: Surfaces): { color: V; tilt: V2; wet: F } {
   const uv = vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size));
   const r = texture(e.roads, uv), w = texture(e.water, uv);
   const cx = int(clamp(east.sub(p.box.x0).div(e.step).round(), 0, e.n - 1)), cy = int(clamp(north.sub(p.box.y0).div(e.step).round(), 0, e.n - 1));
@@ -59,18 +68,19 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // The nearer of a river's line and a mapped water area's edge.
   const waterEdge = waterD.sub(waterH).min(areaD);
   color = mix(color, color.mul(vec3(0.62, 0.7, 0.6)), inside(waterEdge.sub(1.5)).mul(0.7));
-  color = mix(color, vec3(0.035, 0.06, 0.055), inside(waterEdge));
-  // Roads: a worn verge 1.2 m wide, then the surface by kind.
+  color = mix(color, water(east, north), inside(waterEdge));
+  // Roads: a verge of trodden, drier grass 1 m wide (not a drawn band), then the surface by kind.
   const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge);
-  color = mix(color, mix(color, s.gravel, 0.35).mul(0.85), inside(roadEdge.sub(1.2)).mul(onRoad.oneMinus()).mul(0.8));
+  color = mix(color, color.mul(vec3(1.04, 0.98, 0.82)), inside(roadEdge.sub(1)).mul(onRoad.oneMinus()).mul(0.7));
   // A farm track: ruts 0.35 m wide at 0.85 m either side of its centre, grass between and beside them.
   const rut = smoothstep(float(0.3), float(0.12), abs(roadD.sub(0.85)));
   const track = mix(s.grass.mul(0.85), s.soil.mul(0.8), rut);
   // A concrete track: two pale strips from 0.4 to 1.2 m out.
   const strip = smoothstep(float(0.35), float(0.45), roadD).mul(smoothstep(float(1.25), float(1.15), roadD));
   const concrete = mix(s.grass.mul(0.85), s.asphalt.mul(vec3(1.9, 1.85, 1.75)), strip);
-  // Asphalt, its edges worn lighter.
-  const asphalt = mix(s.asphalt, s.gravel, smoothstep(float(-0.6), float(-0.05), roadEdge).mul(0.5));
+  // Asphalt of 1985: dark, patched, its edges broken into the verge's soil.
+  const patches = smoothstep(float(0.1), float(0.4), mx_noise_float(vec3(east.div(6), north.div(6), 81)));
+  const asphalt = mix(s.asphalt.mul(0.55).mul(patches.mul(0.25).add(0.85)), s.soil.mul(0.7), smoothstep(float(-0.35), float(-0.02), roadEdge).mul(0.6));
   const surface = select(kind.equal(int(1)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
   color = mix(color, surface, onRoad);
   // Houses: a drip strip of gravel half a metre round each footprint (from step 6b the gardens and yards are the plots';
@@ -80,5 +90,6 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const grad = vec2(texture(e.roads, uv.add(vec2(1 / p.box.size, 0))).r.sub(texture(e.roads, uv.sub(vec2(1 / p.box.size, 0))).r),
     texture(e.roads, uv.add(vec2(0, 1 / p.box.size))).r.sub(texture(e.roads, uv.sub(vec2(0, 1 / p.box.size))).r));
   const tilt = grad.div(grad.length().max(1e-4)).mul(rut.mul(0.3)).mul(select(kind.equal(int(3)), float(1), float(0))).mul(onRoad);
-  return { color: vec3(color), tilt };
+  // Where the water is, for the material's roughness (its glint).
+  return { color: vec3(color), tilt, wet: inside(waterEdge) };
 }

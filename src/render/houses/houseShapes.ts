@@ -223,11 +223,13 @@ function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: numb
  * ridge cap, the fascias, the chimneys. */
 function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: number[]): void {
   const { cx, cy, ux, uy } = box, L = box.length, W = box.width, vx = -uy, vy = ux;
-  const pitch = c.look.form === 'gable' ? c.look.pitch : c.look.form === 'pent' ? c.look.pitch : 0;
+  // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof (the lead on
+  // step 6).
+  const pitch = c.look.form === 'flat' ? 0 : c.look.pitch + (c.rnd() - 0.5) * 12;
   const rise = c.look.form === 'gable' ? (W / 2) * Math.tan((pitch * Math.PI) / 180) : W * Math.tan((pitch * Math.PI) / 180);
   // The eaves from the map's top less the roof's rise, at least a storey over the plinth.
   const low = LOW_WALLS[c.look.name as keyof typeof LOW_WALLS];
-  const eaves = low ? c.f.base + low : Math.max(c.f.base + PLINTH + 2.6, c.f.top - (c.look.form === 'gable' ? rise : 0));
+  const eaves = low ? c.f.base + low : Math.max(c.f.base + PLINTH + 2.6, c.f.top - (c.look.form === 'gable' ? rise : 0) + (c.rnd() - 0.5) * 0.8);
   c.B.house.wallTop = eaves - c.f.base;
   // Roof height at t across the box (−W/2 … W/2).
   const at = (t: number) => (c.look.form === 'gable' ? eaves + rise * (1 - Math.abs(t) / (W / 2)) : c.look.form === 'pent' ? eaves + rise * (0.5 - t / W) : eaves);

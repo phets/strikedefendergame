@@ -26,9 +26,13 @@ test('the ground round each house goes to it: a lawn in front (nearer the road t
   expect(r.fruit.length % 2).toBe(0);
 });
 
-test("the old town (near the church): a yard by the house, no hedges", () => {
+test("the old town (near the church): a yard by the house, hedges only round the gardens behind the yards", () => {
   const r = plots({ ...base, church: { x: 20, y: 30 } }, seeded(3));
   expect(r.cells[4 * (13 * n + 10)]).toBe(USE.yard);
   expect(r.counts.yards).toBe(2);
-  expect(r.hedges.length).toBe(0);
+  // No hedge within the yards' reach of a house (8 m, less a hedge's place on its cell's edge and its jitter).
+  for (let k = 0; k < r.hedges.length; k += 3) {
+    const x = r.hedges[k]!, y = r.hedges[k + 1]!, d = Math.min(Math.hypot(Math.max(16 - x, 0, x - 28), Math.max(30 - y, 0, y - 40)), Math.hypot(Math.max(60 - x, 0, x - 72), Math.max(30 - y, 0, y - 40)));
+    expect(d).toBeGreaterThan(7);
+  }
 });

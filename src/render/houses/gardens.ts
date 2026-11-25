@@ -23,8 +23,12 @@ type V = THREE.Node<'vec3'>;
 /** A cheap hash of a 2D cell, 0..1 (instead of noise where only a random tone per cell is wanted). */
 const cellHash = (x: F, y: F): F => fract(sin(x.mul(127.1).add(y.mul(311.7))).mul(43758.5453));
 
-/** The plots' texture (nearest: a plot's use and hash are a cell's) and its grid. */
+/** The plots' texture (nearest: a plot's use and hash are a cell's; its distances are filtered by hand: plotAt) and its
+ * grid. */
 export interface PlotTextures { cells: THREE.DataTexture; n: number; step: number }
+
+/** How deep an old-town yard reaches from its house, m (tools/bake/plots.ts YARD_DEPTH). */
+const YARD_DEPTH = 8;
 
 /** The plots' texture from plots.bin. */
 export function plotTextures(p: PatchFile, bytes: Uint8Array): PlotTextures {
@@ -36,11 +40,17 @@ export function plotTextures(p: PatchFile, bytes: Uint8Array): PlotTextures {
 
 /** The plot at (`east`, `north`): its use (0 none, 1 lawn, 2 yard, 3 beds, 4 orchard), hash (0..1) and distance to
  * its edge, m. The lookup is warped by noise (1.7 m over about 3 m) so a plot's 2 m cells do not stair its edges. */
-export function plotAt(t: PlotTextures, p: PatchFile, east: F, north: F): { use: THREE.Node<'int'>; hash: F; edge: F } {
+export function plotAt(t: PlotTextures, p: PatchFile, east: F, north: F): { use: THREE.Node<'int'>; hash: F; edge: F; house: F } {
   const n = mx_noise_float(vec3(east.div(3.2), north.div(3.2), 71)), w = vec2(n, mx_noise_float(vec3(east.div(3.2), north.div(3.2), 73))).mul(1.7);
   const cx = int(clamp(east.add(w.x).sub(p.box.x0).div(t.step).round(), 0, t.n - 1)), cy = int(clamp(north.add(w.y).sub(p.box.y0).div(t.step).round(), 0, t.n - 1));
   const c = textureLoad(t.cells, ivec2(cx, cy));
-  return { use: int(c.r.mul(255).round()), hash: c.g, edge: c.b.mul(25.5) };
+  // The distance to the house, bilinear between the cells by hand (unwarped; the ground's shader is at WebGPU's 16
+  // sampled textures, so no second, filtered copy): the yard's edge follows the walls.
+  const gx = clamp(east.sub(p.box.x0).div(t.step), 0, t.n - 1.001), gy = clamp(north.sub(p.box.y0).div(t.step), 0, t.n - 1.001);
+  const ix = int(gx.floor()), iy = int(gy.floor()), fx = fract(gx), fy = fract(gy);
+  const a = (dx: number, dy: number) => textureLoad(t.cells, ivec2(ix.add(dx), iy.add(dy))).a;
+  const house = mix(mix(a(0, 0), a(1, 0), fx), mix(a(0, 1), a(1, 1), fx), fy).mul(25.5);
+  return { use: int(c.r.mul(255).round()), hash: c.g, edge: c.b.mul(25.5), house };
 }
 
 /** The gardens' ground over `base` (the natural ground's colour) at (`east`, `north`), with the ground's own grass,
@@ -48,24 +58,29 @@ export function plotAt(t: PlotTextures, p: PatchFile, east: F, north: F): { use:
 export function plotLook(t: PlotTextures, p: PatchFile, east: F, north: F, base: V, s: { grass: V; soil: V; gravel: V }): V {
   // Worked out only where there is a plot (most of the patch has none, and every branch of a select is computed).
   return Fn(() => {
-    const { use, hash, edge } = plotAt(t, p, east, north), out = vec3(base).toVar();
-    If(use.greaterThan(int(0)), () => { out.assign(gardenLook(use, hash, edge, east, north, base, s)); });
+    const { use, hash, edge, house } = plotAt(t, p, east, north), out = vec3(base).toVar();
+    If(use.greaterThan(int(0)), () => { out.assign(gardenLook(use, hash, edge, house, east, north, base, s)); });
     return out;
   })() as unknown as V;
 }
 
 /** A plot's ground (plotLook), its use, hash and edge distance given. */
-function gardenLook(use: THREE.Node<'int'>, hash: F, edge: F, east: F, north: F, base: V, s: { grass: V; soil: V; gravel: V }): V {
+function gardenLook(use: THREE.Node<'int'>, hash: F, edge: F, house: F, east: F, north: F, base: V, s: { grass: V; soil: V; gravel: V }): V {
   const a = hash.mul(Math.PI), along = east.mul(cos(a)).add(north.mul(sin(a))), across = east.mul(sin(a).negate()).add(north.mul(cos(a)));
   // Lawn: even, a touch greener, mown in bands 1.6 m wide.
   const bands = smoothstep(float(0.4), float(0.6), fract(across.div(3.2))).mul(0.08).add(0.96);
   const lawn = mix(base, s.grass.mul(vec3(0.92, 1.04, 0.86)), 0.6).mul(bands);
   // Yards: cobbles (cells of 0.25 m, each its own tone, dark joints) or packed earth, by plot; grass along the edge.
   const cob = vec2(east.div(0.25), north.div(0.25)), cell = fract(cob), joint = smoothstep(float(0.06), float(0.14), cell.x.min(cell.y).min(float(1).sub(cell.x)).min(float(1).sub(cell.y)));
-  const stone = s.gravel.mul(vec3(0.42, 0.4, 0.37)).mul(cellHash(cob.x.floor(), cob.y.floor()).mul(0.3).add(0.75)).mul(joint.mul(0.45).add(0.55));
+  // Cobbles a warm grey-brown (not the road's grey), packed earth browner.
+  const stone = s.gravel.mul(vec3(0.5, 0.44, 0.36)).mul(cellHash(cob.x.floor(), cob.y.floor()).mul(0.3).add(0.75)).mul(joint.mul(0.45).add(0.55));
   // Packed earth is trodden grey-brown (the soil texture alone is a ploughed field's rust).
-  const earth = mix(s.soil, s.gravel, 0.55).mul(vec3(0.82, 0.8, 0.74)).mul(cellHash(east.div(1.5).floor(), north.div(1.5).floor()).mul(0.1).add(0.9));
-  const yard = mix(select(hash.greaterThan(0.7), stone, earth.mul(0.85)), base, smoothstep(float(1), float(0.4), edge));
+  const earth = mix(s.soil, s.gravel, 0.35).mul(vec3(0.8, 0.7, 0.55)).mul(cellHash(east.div(1.5).floor(), north.div(1.5).floor()).mul(0.1).add(0.9));
+  // The yard reaches YARD_DEPTH from the house, its edge a kerb of stone 0.25 m wide; behind it the plot's garden.
+  const kerb = smoothstep(float(0.22), float(0.12), abs(house.sub(YARD_DEPTH)));
+  const paving = mix(select(hash.greaterThan(0.6), stone, earth), s.gravel.mul(vec3(0.55, 0.53, 0.5)), kerb);
+  const garden = select(hash.lessThan(0.25), mix(base, s.grass.mul(vec3(0.92, 1.04, 0.86)), 0.6), base.mul(vec3(1.06, 1.02, 0.84)));
+  const yard = mix(paving, garden, smoothstep(float(YARD_DEPTH + 0.1), float(YARD_DEPTH + 0.3), house));
   // Vegetable beds: rows 0.7 m apart of leaves (green) on dark soil, a path of earth between beds every 4 m.
   const row = smoothstep(float(0.15), float(0.32), abs(fract(across.div(0.7)).sub(0.5)));
   const path = smoothstep(float(0.04), float(0.08), abs(fract(along.div(4)).sub(0.5)).sub(0.42).max(0).negate().add(0.08));
