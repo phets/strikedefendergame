@@ -88,7 +88,9 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ m
   scene.add(sun);
   const cam = new THREE.OrthographicCamera(-width / 2, width / 2, height, 0, -100, 100);
   cam.position.set(0, 0, 50);
-  const rt = new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType });
+  // (Mipmapped: unfiltered, a far stand-in's few pixels each picked one texel of the picture, its sunlit tops
+  // sparkling as pale wisps in the haze.)
+  const rt = new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const tone = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setRenderTarget(rt);
@@ -122,7 +124,8 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
   const px = texture(pic.map, uv());
   mat.colorNode = px.rgb.mul(pic.gain * STAND_IN_LIGHT);
-  mat.opacityNode = px.a;
+  // (The mips' alpha thins toward the outline's average; raised, so a far crown keeps its size.)
+  mat.opacityNode = px.a.mul(1.6);
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
   mesh.count = 0;
