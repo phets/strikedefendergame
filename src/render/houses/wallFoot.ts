@@ -2,12 +2,12 @@
  * Where the walls meet the ground (the owner on the look trial: the wall-ground line "far too sharp"): round every
  * wall's foot (houseShapes.ts `feet`),
  *
- * - **an apron** on the ground: a gravel drip strip 0.45 m wide, or on an old-town street front a pavement of concrete
+ * - **an apron** on the ground: a gravel drip strip 0.6 m wide, light (the lead: "wider, lighter gravel"), damp toward the wall, or on an old-town street front a pavement of concrete
  *   slabs up to 1.2 m (short of the road), its outer edge dissolved (alpha-hashed, TRAA resolves it);
- * - **a damp band**: the ground darkened from the wall out over a metre (rain off the roof, the wall's shade);
+ * - **a damp band**: the ground darkened from the wall out over 1.3 m (rain off the roof, the wall's shade);
  * - **the wall-foot kit** (3D MODELS' assets/wallfoot, packed/wallfoot/wallfoot_kit.glb), by rule and seed: a step
  *   under each door sill (one or two treads by the sill's height), weeds along the yards' and gardens' walls (fewer on
- *   the streets, no nettles there), a shrub on some garden walls, ivy or a vine on a few walls.
+ *   the streets, no nettles there) and grass tufts at the very foot, both leaning over the plinth's edge, a shrub on some garden walls, ivy or a vine on a few walls.
  *
  * Every piece's origin is at the wall's foot with the wall toward −Z (the kit's form).
  *
@@ -15,7 +15,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, fract, smoothstep, texture, vec2, float } from 'three/tsl';
+import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, float } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { WallFoot } from './houseShapes';
 
@@ -24,9 +24,10 @@ import type { WallFoot } from './houseShapes';
 const REGION = { slabs: { uv: [0.5, 0.25, 0.75, 0.5], metres: 1.2 }, gravel: { uv: [0.5, 0.5390625, 0.75, 0.7890625], metres: 1 } } as const;
 /** The apron's widths, m: the drip strip, the pavement at most, and the room it leaves the road; the damp band's width
  * and its darkest. */
-const DRIP_STRIP = 0.45, PAVEMENT = 1.2, ROAD_ROOM = 0.3, DAMP = 1.1, DAMP_DARK = 0.42;
-/** The damp soil's colour (sRGB 0–1), and the gravel's and slabs' darkening toward the ground's tone (dust, soil). */
-const DAMP_SOIL = [0.16, 0.14, 0.1] as const, APRON_TONE = 0.72;
+const DRIP_STRIP = 0.6, PAVEMENT = 1.2, ROAD_ROOM = 0.3, DAMP = 1.3, DAMP_DARK = 0.6;
+/** The damp soil's colour (sRGB 0–1); the gravel's and slabs' darkening toward the ground's tone (dust, soil), and
+ * how much darker still they are at the wall (damp). */
+const DAMP_SOIL = [0.16, 0.14, 0.1] as const, APRON_TONE = 0.9, APRON_DAMP = 0.3;
 /** The apron's and the band's lift over the drawn ground, m (over the ground's own relief between the samples). */
 const LIFT = { apron: 0.07, damp: 0.04 } as const;
 
@@ -80,9 +81,15 @@ function place(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
     if (len < 1.5 || f.look === 'garage') return;
     // Weeds along the foot: a yard's or garden's wall one in three spots of 0.9 m, a street's one in eight (no nettles).
     const weeds = f.street ? ['weed_grass', 'weed_moss', 'weed_dandelion'] : ['weed_grass', 'weed_grass', 'weed_nettle', 'weed_dandelion', 'weed_moss'];
+    // (Set close to the wall, so they lean over the plinth's 3.5 cm and break its edge.)
     for (let s = 0.4; s < len - 0.4; s += 0.9) {
-      if (rnd() > (f.street ? 0.12 : 0.34) || nearDoor(s, 0.9)) continue;
-      put(weeds[Math.floor(rnd() * weeds.length)]!, f, s + (rnd() - 0.5) * 0.5, 0.06 + rnd() * 0.14, (rnd() - 0.5) * 1.2, 0.7 + rnd() * 0.6);
+      if (rnd() > (f.street ? 0.18 : 0.5) || nearDoor(s, 0.9)) continue;
+      put(weeds[Math.floor(rnd() * weeds.length)]!, f, s + (rnd() - 0.5) * 0.5, 0.02 + rnd() * 0.1, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7);
+    }
+    // Grass tufts at the very foot, one in three spots of 0.5 m (one in six on a street), small.
+    for (let s = 0.3; s < len - 0.3; s += 0.5) {
+      if (rnd() > (f.street ? 0.16 : 0.34) || nearDoor(s, 0.7)) continue;
+      put('weed_grass', f, s + (rnd() - 0.5) * 0.3, 0.01 + rnd() * 0.04, (rnd() - 0.5) * 2, 0.9 + rnd() * 0.5);
     }
     if (!house || f.street) return;
     // A shrub on some garden walls (box and lilac in the old town, privet too in the newer streets).
@@ -144,9 +151,11 @@ function apron(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
   const uv = vec2(reg.x.add(fract(t.x.div(reg.w)).mul(reg.z)), reg.y.add(fract(t.y.div(reg.w)).mul(reg.z)));
   const sample = (tex: THREE.Texture) => texture(tex, uv).grad(flat.dFdx(), flat.dFdy());
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaHash: true });
-  mat.colorNode = sample(sheet.map!).rgb.mul(APRON_TONE);
+  mat.colorNode = sample(sheet.map!).rgb.mul(APRON_TONE).mul(float(1).sub(float(1).sub(smoothstep(0, 0.45, across)).mul(APRON_DAMP)));
   mat.roughnessNode = sheet.roughnessMap ? sample(sheet.roughnessMap).g : float(0.9);
-  mat.opacityNode = float(1).sub(smoothstep(0.55, 1, across));
+  // Its outer edge ragged: grass creeping in, stones spilt out.
+  const ragged = mx_noise_float(vec3(t.x.mul(2.3), t.y.mul(2.3), 7)).mul(0.22);
+  mat.opacityNode = float(1).sub(smoothstep(0.45, 0.9, across.add(ragged)));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
