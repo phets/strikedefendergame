@@ -76,14 +76,29 @@ const band = (x: F, p: number | F, w: F): F => smoothstep(w, w.mul(0.5), abs(fra
 const perCrop = (crop: THREE.Node<'int'>, values: readonly number[]) => uniformArray([...values]).element(crop) as unknown as F;
 const perCropColor = (crop: THREE.Node<'int'>, values: readonly (readonly number[])[]) => uniformArray(values.map(v => new THREE.Color(v[0]!, v[1]!, v[2]!)), 'color').element(crop) as unknown as V;
 
+/** The field at (`east`, `north`): whether there is one, its crop, direction, tint and stage. */
+export function fieldAt(f: FieldTextures, p: PatchFile, east: F, north: F): { isField: THREE.Node<'bool'>; crop: THREE.Node<'int'>; angle: F; tint: F; stage: F } {
+  const { n, step } = (p as PatchFile & { fields: { n: number; step: number } }).fields;
+  const cx = int(clamp(east.sub(p.box.x0).div(step).round(), 0, n - 1)), cy = int(clamp(north.sub(p.box.y0).div(step).round(), 0, n - 1));
+  const cell = textureLoad(f.cells, ivec2(cx, cy)), id = int(cell.r.mul(255).add(cell.g.mul(255 * 256)).round());
+  const row = textureLoad(f.table, ivec2(id, int(0)));
+  return { isField: id.greaterThan(int(0)), crop: int(row.x), angle: row.y, tint: row.z, stage: row.w };
+}
+
+/** How tall each crop stands in late summer, m (wheat, barley, rye, maize, potato, clover, stubble, ploughed). */
+const STAND = [0.85, 0.75, 1.1, 2.1, 0.5, 0.3, 0.12, 0];
+
+/** A crop's standing look near the camera (the near ground's stalks, nearGround.ts): its height, m, its rows' spacing,
+ * m, and its colour at ripeness `ripe` and `tint` (as the field's crown, fieldLook). */
+export function cropStand(crop: THREE.Node<'int'>, ripe: F, tint: F): { height: F; rows: F; color: V } {
+  const color = mix(perCropColor(crop, LOOK.map(l => l.green)), perCropColor(crop, LOOK.map(l => l.ripe)), ripe).mul(tint.mul(0.18).add(1));
+  return { height: perCrop(crop, STAND), rows: perCrop(crop, LOOK.map(l => l.rows)), color };
+}
+
 /** The farm layer at (`east`, `north`) (the area's frame, m), over `soil` and `grass` (the ground's own textures
  * there): its colour, and the tilt of its relief (the ground's slope from rows, tracks and lodging, east and north). */
 export function fieldLook(f: FieldTextures, p: PatchFile, east: F, north: F, soil: V, grass: V): { color: V; tilt: V2 } {
-  const { n, step } = (p as PatchFile & { fields: { n: number; step: number } }).fields;
-  const cx = int(clamp(east.sub(p.box.x0).div(step).round(), 0, n - 1)), cy = int(clamp(north.sub(p.box.y0).div(step).round(), 0, n - 1));
-  const cell = textureLoad(f.cells, ivec2(cx, cy));
-  const row = textureLoad(f.table, ivec2(int(cell.r.mul(255).add(cell.g.mul(255 * 256)).round()), int(0)));
-  const crop = int(row.x), angle = row.y, tint = row.z, stage = row.w;
+  const { crop, angle, tint, stage } = fieldAt(f, p, east, north);
   const at = (de: number, dn: number) => texture(f.edge, vec2(east.add(de).sub(p.box.x0).div(p.box.size), north.add(dn).sub(p.box.y0).div(p.box.size)));
   const here = at(0, 0), edge = here.r.mul(255 * f.edgeUnit), wet = here.g;
   // The edge distance's gradient (its contours run along the edge): the headland's rows run across it.

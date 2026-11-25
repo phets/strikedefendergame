@@ -17,6 +17,7 @@ import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
 import { cascadeShadows, dayPost, lightTheDay } from './daylight';
 import { treeStands, type TreeStands } from '../trees/treeStands';
+import { nearGround, type NearGround } from '../ground/nearGround';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
@@ -51,6 +52,8 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   edge: { dist: 60, el: 35, from: 200, at: { x: 900, y: -4376 } },
   // From step 5: a wood south-west of the village from about 60 m up, the sun behind the camera.
   wood: { dist: 380, el: 9, from: 200, at: { x: 600, y: -4800 } },
+  // From step 4b: standing at a field's edge, about 3 m up (the near ground's grass and stalks).
+  ground: { dist: 25, el: 7, from: 230, at: { x: 1600, y: -4660 } },
 };
 
 /** The tree files (3D MODELS' assets/trees), in trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
@@ -94,7 +97,7 @@ const bytesOf = async (url: string) => new Uint8Array(await (await fetch(url)).a
 function place(camera: THREE.PerspectiveCamera, v: (typeof VIEWS)[string] & object, groundAt: (x: number, y: number) => number): void {
   const c = v.at ?? GEISA, el = (v.el * Math.PI) / 180, az = (v.from * Math.PI) / 180, gz = groundAt(c.x, c.y);
   const x = c.x + Math.sin(az) * Math.cos(el) * v.dist, y = c.y + Math.cos(az) * Math.cos(el) * v.dist;
-  const z = Math.max(groundAt(x, y) + 20, gz + Math.sin(el) * v.dist);
+  const z = Math.max(groundAt(x, y) + Math.min(20, v.dist * 0.12), gz + Math.sin(el) * v.dist);
   camera.position.set(x, z, -y);
   camera.lookAt(c.x, gz, -c.y);
 }
@@ -128,7 +131,7 @@ function postChain(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: T
 }
 
 /** What a step adds to the patch: from step 2, the fields. */
-export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean }
+export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean; near?: boolean }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
 async function start(s: PatchStep): Promise<void> {
@@ -145,7 +148,8 @@ async function start(s: PatchStep): Promise<void> {
   const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
   const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
-  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weightTextures(p, await bytesOf(patchWeights)), { color, normal, roughness }, fields, edges, !!s.day));
+  const weights = weightTextures(p, await bytesOf(patchWeights));
+  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day));
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
@@ -168,8 +172,13 @@ async function start(s: PatchStep): Promise<void> {
     const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
     return heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]!;
   };
+  let near: NearGround | undefined;
+  if (s.near && fields && edges) {
+    near = nearGround({ p, heights, weights, colors: color, fields, edges });
+    scene.add(near.mesh);
+  }
   const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
-  const draw = { render: async () => { stands?.update(camera); await drawn.render(); } };
+  const draw = { render: async () => { stands?.update(camera); near?.update(camera); await drawn.render(); } };
   Object.assign(window.__look, {
     views: Object.keys(VIEWS),
     setView: (v: string) => place(camera, VIEWS[v]!, groundAt),

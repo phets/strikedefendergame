@@ -106,6 +106,29 @@ export function weightTextures(p: PatchFile, bytes: Uint8Array): [THREE.DataText
   }) as [THREE.DataTexture, THREE.DataTexture];
 }
 
+/** TSL values: a number, a colour. */
+type F = THREE.Node<'float'>;
+type V = THREE.Node<'vec3'>;
+
+/** Material `m`'s colour at (`east`, `north`) (the area's frame, m) from the ground's colour array, as the ground
+ * draws it: three samples, its own scale, a quarter scale turned by about 37° (so two grids never line up), and a
+ * sixteenth, whose structure still shows at a few hundred metres where the finer two have averaged to one colour.
+ * `level`: a fixed mip level (for a vertex stage, which has no derivatives). */
+export function groundSample(colors: THREE.DataArrayTexture, m: number, east: F, north: F, level?: number): V {
+  const at = vec2(east, north), turned = vec2(at.x.mul(0.8).sub(at.y.mul(0.6)), at.x.mul(0.6).add(at.y.mul(0.8))).mul(0.27);
+  const read = (uv: THREE.Node<'vec2'>, w: number) => { const t = texture(colors, uv).depth(int(m)); return (level === undefined ? t : t.level(float(level))).rgb.mul(w); };
+  return read(at.div(TILE_M[m]!), 0.5).add(read(turned.div(TILE_M[m]!), 0.25)).add(read(at.div(TILE_M[m]! * 16), 0.25));
+}
+
+/** The ground's life between the textures and the map over `color` at (`east`, `north`): brightness wandering over
+ * about 30 m and 140 m, and a slow drift towards dry, yellower ground over about 70 m, so no meadow or field is one
+ * even colour. */
+export function groundLife(color: V, east: F, north: F): V {
+  const near = mx_noise_float(vec3(east.div(30), north.div(30), 1)), far = mx_noise_float(vec3(east.div(140), north.div(140), 2));
+  const dry = mx_noise_float(vec3(east.div(70), north.div(70), 3)).mul(0.5).add(0.5).clamp(0, 1);
+  return mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(near.mul(0.22).add(far.mul(0.28)).add(1));
+}
+
 /** The ground's material: the eight materials blended by the weights (the module comment). */
 export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures, cloudShadows = false): THREE.MeshStandardNodeMaterial {
   // The area's frame from three's world position: x east, y north (three's −z).
@@ -117,28 +140,16 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // Bicubic between the weights' 2 m cells, so a footprint's or a road's edge is a curve, not a stair.
   const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
   const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
-  const at = vec2(east, north);
-  // The second sample: a quarter scale and turned by about 37°, so two grids never line up.
-  const turned = vec2(at.x.mul(0.8).sub(at.y.mul(0.6)), at.x.mul(0.6).add(at.y.mul(0.8))).mul(0.27);
-  const layers = [0, 1, 2, 3, 4, 5, 6, 7], uvA = (m: number) => at.div(TILE_M[m]!), uvB = (m: number) => turned.div(TILE_M[m]!);
-  // Three samples of each material: its own scale, a quarter scale turned (so two grids never line up), and a
-  // sixteenth, whose structure still shows at a few hundred metres where the finer two have averaged to one colour.
-  const uvC = (m: number) => at.div(TILE_M[m]! * 16);
-  const sample = (m: number) => texture(arrays.color, uvA(m)).depth(int(m)).rgb.mul(0.5)
-    .add(texture(arrays.color, uvB(m)).depth(int(m)).rgb.mul(0.25)).add(texture(arrays.color, uvC(m)).depth(int(m)).rgb.mul(0.25));
+  const at = vec2(east, north), layers = [0, 1, 2, 3, 4, 5, 6, 7], uvA = (m: number) => at.div(TILE_M[m]!);
+  const sample = (m: number) => groundSample(arrays.color, m, east, north);
   // The farm layer (index 1): the fields' own look over its soil when the patch has fields (step 2), else the soil.
   const farm = fields ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
   const layerColor = (m: number) => (m === 1 && farm ? farm.color : sample(m));
   const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const rough = layers.map(m => texture(arrays.roughness, uvA(m)).depth(int(m)).r.mul(weight[m]!)).reduce((a, b) => a.add(b));
-  // The ground's life between the textures and the map: brightness wandering over about 30 m and 140 m, and a slow
-  // drift towards dry, yellower ground over about 70 m, so no meadow or field is one even colour.
-  const near = mx_noise_float(vec3(east.div(30), north.div(30), 1)), far = mx_noise_float(vec3(east.div(140), north.div(140), 2));
-  const dry = mx_noise_float(vec3(east.div(70), north.div(70), 3)).mul(0.5).add(0.5).clamp(0, 1);
-  const shade = near.mul(0.22).add(far.mul(0.28)).add(1);
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
-  const natural = mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(shade);
+  const natural = groundLife(color, east, north);
   // From step 3: the hard features by their distance fields (water, roads, yards, gateways) over the natural ground.
   const hard = edges ? hardEdges(edges, p, east, north, natural, weight[1]!, { soil: sample(1), gravel: sample(3), asphalt: sample(4), grass: sample(0), yard: sample(7) }) : null;
   // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.
