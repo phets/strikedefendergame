@@ -78,7 +78,9 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
-export function startGame(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits): void {
+export function startGame(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
+  // The look plays with its own figures laid over the table (src/balance.json look).
+  if (mode === 'look') Object.assign(BALANCE.column, BALANCE.look?.column ?? {});
   start(makeView, limits).catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
 }
 

@@ -45,12 +45,10 @@
     }
   },
   "waves": {
-    "first": 3,
+    "first": 20,
     "every": 75,
     "mixes": [
       [
-        "t72",
-        "t72",
         "t72",
         "t72"
       ],
@@ -89,7 +87,11 @@
       "t72"
     ],
     "bonus": 150,
-    "bonusGrowth": 50
+    "bonusGrowth": 50,
+    "pace": {
+      "start": 0.5,
+      "waves": 3
+    }
   },
   "economy": {
     "start": 200
@@ -172,7 +174,7 @@
           },
           "toImpact": 20,
           "scatter": 18,
-          "radius": 60,
+          "radius": 70,
           "damage": 140,
           "rounds": 1
         }
@@ -221,7 +223,7 @@
           },
           "toImpact": 10,
           "scatter": 9,
-          "radius": 25,
+          "radius": 30,
           "damage": 55,
           "rounds": 1
         },
@@ -237,7 +239,7 @@
           },
           "toImpact": 7,
           "scatter": 4,
-          "radius": 9,
+          "radius": 12,
           "damage": 30,
           "rounds": 2
         }
@@ -261,12 +263,18 @@
           },
           "toImpact": 25,
           "scatter": 22,
-          "radius": 40,
+          "radius": 48,
           "damage": 70,
           "rounds": 1
         }
       ]
     }
   ],
-  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s."
+  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s.",
+  "look": {
+    "about": "The look on the Geisa patch (src/lookMain.ts) lays these over the table: the owner chose vehicles about 1.5 times life there, 2026-11-25 (about 10 m long, a body of 5.7 m radius).",
+    "column": {
+      "body": 5.7
+    }
+  }
 }

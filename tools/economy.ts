@@ -5,12 +5,13 @@
 // minutes); run it after a balance change: npx vite-node tools/economy.ts [runs]
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
-import { isLost, newBattle, routesOf, step, type Balance, type Battle } from '../src/rules/battle';
+import { isLost, lookBalance, newBattle, routesOf, step, type Balance, type Battle } from '../src/rules/battle';
 import { play, type Strategy } from '../src/rules/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 
-const B = balance as unknown as Balance;
-const RUNS = Number(process.argv[2] ?? 20), LIMIT_S = 25 * 60;
+// --look: the look's figures laid over the table (src/balance.json look), as the look plays.
+const B = process.argv.includes('--look') ? lookBalance(balance as unknown as Balance) : (balance as unknown as Balance);
+const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 20), LIMIT_S = 25 * 60;
 const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8'));
 const routes = routesOf(roadGraph(net.roads), B);
 

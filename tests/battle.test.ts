@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { isLost, lookBalance, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules, tested on a small made-up road: east to west into the position at the origin.
-const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
-const A = B.assets[0]!, W = A.weapons[0]!;
+const BASE: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
+const B = BASE, A = B.assets[0]!, W = A.weapons[0]!;
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
 const run = (s: ReturnType<typeof newBattle>, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, B); };
 
@@ -48,7 +48,8 @@ describe('the battle', () => {
     // Every asset, a strike drawn over the column, many seeds: when the hits land, any mark (the hit's area at its
     // true radius) that touches a vehicle's body must have taken hit points from it.
     // Every weapon that lands on an area (the guided missile's own test is in tests/air.test.ts).
-    for (const a of B.assets) for (const w of a.weapons.filter(q => !q.guided)) for (let seed = 1; seed <= 6; seed++) {
+    // With the map's body and the look's (the owner's 1.5x life on the patch).
+    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of a.weapons.filter(q => !q.guided)) for (let seed = 1; seed <= 6; seed++) {
       const s = newBattle([route], B, seed);
       run(s, B.column.firstAt + 25);
       const lead = s.vehicles[0]!, at = lead.along + B.column.speed * w.toImpact - 2 * B.column.gap;
@@ -59,7 +60,7 @@ describe('the battle', () => {
       expect(s.bursts.length).toBeGreaterThan(0);
       for (const v of s.vehicles.filter(w => w.along >= 0)) {
         const where = vehiclePlace(s, v), isTouched = s.bursts.some(b => Math.hypot(b.x - where.x, b.y - where.y) < b.radius + B.column.body);
-        if (isTouched) expect(v.hp, `${a.id} ${w.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(typeOf(B, v).hp);
+        if (isTouched) expect(v.hp, `body ${B.column.body} ${a.id} ${w.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(typeOf(B, v).hp);
       }
     }
   });
