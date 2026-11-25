@@ -137,7 +137,7 @@ put("iron", 1280, 512, tint(CONC.resize((128, 128)), (64, 62, 60)), Image.new("R
 w, h = 768, 192
 ln = Image.new("RGBA", (w, h), (0, 0, 0, 0)); dl = ImageDraw.Draw(ln)
 x = 10
-colours = [(232, 230, 222), (214, 224, 236), (200, 70, 60), (90, 110, 160), (232, 230, 222), (236, 210, 120), (150, 170, 150)]
+colours = [(226, 224, 216), (208, 214, 222), (172, 104, 94), (116, 126, 150), (226, 224, 216), (214, 200, 150), (150, 164, 150)]   # faded: never louder than the roofs
 while x < w - 60:
     kind = rng.choice(["sheet", "shirt", "towel", "sock"]); col = colours[rng.integers(len(colours))] + (255,)
     if kind == "sheet":
