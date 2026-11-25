@@ -1,15 +1,93 @@
 {
   "about": "The house trim sheet's sources (a video game: 1985, the villages round Geisa). All CC0 1.0. Read with README.md.",
   "sources": [
-    { "what": "wall_plaster and the half-timbering's infill", "name": "Plaster 003", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Plaster003", "set": "Plaster003_1K-JPG" },
-    { "what": "the half-timbering's oak beams", "name": "Wood 051", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Wood051", "set": "Wood051_1K-JPG" },
-    { "what": "wall_brick", "name": "Bricks 085", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bricks085", "set": "Bricks085_1K-JPG" },
-    { "what": "wall_roughcast_grey", "name": "Concrete 017", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Concrete017", "set": "Concrete017_1K-JPG" },
-    { "what": "wall_barn_boards, door_barn, door_garage", "name": "Planks 012", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Planks012", "set": "Planks012_1K-JPG" },
-    { "what": "roof_clay", "name": "Roof Tiles (roof_tiles)", "author": "Poly Haven", "licence": "CC0 1.0", "url": "https://polyhaven.com/a/roof_tiles", "set": "PH_roof_tiles" },
-    { "what": "roof_slate", "name": "Roofing Tiles 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=RoofingTiles001", "set": "RoofingTiles001_1K-JPG" },
-    { "what": "roof_corrugated", "name": "Corrugated Steel 005", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=CorrugatedSteel005", "set": "CorrugatedSteel005_1K-JPG" },
-    { "what": "plinth", "name": "Bricks 066", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bricks066", "set": "Bricks066_1K-JPG" },
-    { "what": "door_front", "name": "Door 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Door001", "set": "Door001_1K-JPG" }
+    {
+      "what": "wall_plaster and the half-timbering's infill",
+      "name": "Plaster 003",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Plaster003",
+      "set": "Plaster003_1K-JPG"
+    },
+    {
+      "what": "the half-timbering's oak beams",
+      "name": "Wood 051",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Wood051",
+      "set": "Wood051_1K-JPG"
+    },
+    {
+      "what": "wall_brick",
+      "name": "Bricks 085",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Bricks085",
+      "set": "Bricks085_1K-JPG"
+    },
+    {
+      "what": "wall_roughcast_grey, wall_concrete_block",
+      "name": "Concrete 017",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Concrete017",
+      "set": "Concrete017_1K-JPG"
+    },
+    {
+      "what": "wall_barn_boards, wall_planks_rough, door_barn, door_garage, door_shed, vent_barn",
+      "name": "Planks 012",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Planks012",
+      "set": "Planks012_1K-JPG"
+    },
+    {
+      "what": "roof_clay",
+      "name": "Roof Tiles (roof_tiles)",
+      "author": "Poly Haven",
+      "licence": "CC0 1.0",
+      "url": "https://polyhaven.com/a/roof_tiles",
+      "set": "PH_roof_tiles"
+    },
+    {
+      "what": "roof_slate",
+      "name": "Roofing Tiles 001",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=RoofingTiles001",
+      "set": "RoofingTiles001_1K-JPG"
+    },
+    {
+      "what": "roof_corrugated, wall_corrugated",
+      "name": "Corrugated Steel 005",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=CorrugatedSteel005",
+      "set": "CorrugatedSteel005_1K-JPG"
+    },
+    {
+      "what": "plinth",
+      "name": "Bricks 066",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Bricks066",
+      "set": "Bricks066_1K-JPG"
+    },
+    {
+      "what": "door_front",
+      "name": "Door 001",
+      "author": "ambientCG (Lennart Demes)",
+      "licence": "CC0 1.0",
+      "url": "https://ambientcg.com/view?id=Door001",
+      "set": "Door001_1K-JPG"
+    },
+    {
+      "what": "roof_felt",
+      "name": "Bitumen (bitumen)",
+      "author": "Poly Haven",
+      "licence": "CC0 1.0",
+      "url": "https://polyhaven.com/a/bitumen",
+      "set": "PH_bitumen"
+    }
   ]
 }
