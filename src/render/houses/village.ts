@@ -1,0 +1,104 @@
+/**
+ * The patch's buildings drawn (the look trial's step 6): every building of the area package in the patch made by
+ * houseShapes.ts as one mesh in the trim sheet's material (houseMaterial.ts), their chimneys instanced from the sheet's
+ * chimneys.glb, and Geisa's parish church, the 3D MODELS expert's landmark, in place of the map's outline of it.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { gltfLoader } from '../look/ktx2';
+import { houseShapes, type Footprint, type Trim } from './houseShapes';
+import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
+import { wallFoot } from './wallFoot';
+
+/** Geisa's church: its origin in the area's frame and its ground (assets/landmarks/geisa-church README), and how far
+ * round it the map's own outline of it is left out, m. */
+const CHURCH = { x: 705, y: -4459, ground: 293.8, clear: 20 };
+/** The old town's reach round the church, m (tools/bake/plots.ts OLD_TOWN_RADIUS). */
+const OLD_TOWN = 260;
+
+/** The buildings of the area package (buildings.bin: rings as float pairs; buildings.json: offsets in points, base,
+ * top) whose middle lies in `box`, less the church's. */
+export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: (x: number, y: number) => number): Footprint[] {
+  const out: Footprint[] = [];
+  for (let k = 0; k + 1 < json.offsets.length; k++) {
+    const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
+    let cx = 0, cy = 0;
+    for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; }
+    cx /= ring.length / 2;
+    cy /= ring.length / 2;
+    if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.size || cy >= box.y0 + box.size) continue;
+    if (Math.hypot(cx - CHURCH.x, cy - CHURCH.y) < CHURCH.clear) continue;
+    // The drawn ground under the outline (its corners, its edges' middles and its middle), and the old town's reach.
+    let min = Infinity, max = -Infinity;
+    const probe = (x: number, y: number) => { const g = groundAt!(x, y); min = Math.min(min, g); max = Math.max(max, g); };
+    if (groundAt) {
+      probe(cx, cy);
+      for (let j = 0, m = ring.length / 2; j < m; j++) { const i2 = (j + 1) % m; probe(ring[2 * j]!, ring[2 * j + 1]!); probe((ring[2 * j]! + ring[2 * i2]!) / 2, (ring[2 * j + 1]! + ring[2 * i2 + 1]!) / 2); }
+    }
+    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ...(groundAt ? { ground: { min, max } } : {}), oldTown: Math.hypot(cx - CHURCH.x, cy - CHURCH.y) < OLD_TOWN });
+  }
+  return out;
+}
+
+/** The village: the houses' mesh, the chimneys and the church, and the houses' counts by look. */
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+  const trim = (await (await fetch(dir.trim)).json()) as Trim;
+  const s = houseShapes(footprints, trim, 1985, groundAt, roadAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
+  geo.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
+  geo.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
+  geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 3));
+  geo.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
+  geo.setIndex(new THREE.BufferAttribute(s.index, 1));
+  geo.computeBoundingSphere();
+  const houses = new THREE.Mesh(geo, houseMaterial(tex));
+  houses.castShadow = houses.receiveShadow = true;
+  group.add(houses);
+  group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
+  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
+  // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
+  const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
+  if (foot) group.add(foot.group);
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
+}
+
+/** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster). */
+async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<THREE.Group> {
+  // Packed without textures: drawn with the trim sheet's (they are mapped on it).
+  const sheet = new THREE.MeshStandardNodeMaterial({ map: tex.albedo, normalMap: tex.normal, roughnessMap: tex.orm, aoMap: tex.orm, metalness: 0 });
+  const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  ['chimney_brick', 'chimney_plaster'].forEach((name, kind) => {
+    const node = gltf.scene.getObjectByName(name);
+    const mesh = (node as THREE.Mesh | undefined)?.isMesh ? (node as THREE.Mesh) : (node?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined);
+    if (!mesh) return;
+    const mine = [];
+    for (let k = 0; k < at.length / 5; k++) if (at[5 * k + 4] === kind) mine.push(k);
+    const inst = new THREE.InstancedMesh(mesh.geometry, sheet, Math.max(1, mine.length));
+    mine.forEach((k, c) => m.compose(new THREE.Vector3(at[5 * k]!, at[5 * k + 2]!, -at[5 * k + 1]!), q.setFromAxisAngle(up, at[5 * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c));
+    inst.count = mine.length;
+    inst.castShadow = inst.receiveShadow = true;
+    group.add(inst);
+  });
+  return group;
+}
+
+/** Geisa's church, its near level, in place (built in place: +X east, +Z south, the origin on its ground). */
+/** The church's outline round its origin (assets/landmarks/geisa-church: the area package's ring). */
+const CHURCH_RING = [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]];
+
+async function church(url: string, groundAt?: (x: number, y: number) => number): Promise<THREE.Object3D> {
+  const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
+  for (const name of ['middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = false; }
+  // On the drawn ground as the houses are (the lead: the houses round it stood nearly as high as its nave): its base at
+  // the drawn ground's highest under its outline, which its 0.5 m skirt covers downhill; the model's own ground where the
+  // drawing has none.
+  const ground = groundAt ? Math.max(...CHURCH_RING.map(([dx, dy]) => groundAt(CHURCH.x + dx!, CHURCH.y + dy!)), groundAt(CHURCH.x, CHURCH.y)) : CHURCH.ground;
+  gltf.scene.position.set(CHURCH.x, ground, -CHURCH.y);
+  gltf.scene.traverse(o => { o.castShadow = o.receiveShadow = true; });
+  void near;
+  return gltf.scene;
+}
