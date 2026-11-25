@@ -1,32 +1,41 @@
 /**
- * The stand-in's roads: each a flat strip over the ground, wider than life so it reads from far off (balance before
- * realism), lifted a little above the ground mesh so it is not hidden in it.
+ * The stand-in's roads (until the engine track's true-width strips replace them): each a flat strip over the ground,
+ * wider than life so it reads from far off (balance before realism), lifted a little above the ground mesh so it is
+ * not hidden in it; the big roads widest and palest, field tracks narrow and faint.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { Area } from '../../area/area';
+import type { Area, Road } from '../../area/area';
 
-/** The strip's width, m, and its lift above the ground, m. */
-const WIDTH = 14, LIFT = 1.5;
+/** Each kind's drawn width, m, colour, and the step between its strip's points, m (so it follows the ground). */
+const LOOK: Record<Road['kind'], { width: number; colour: number; step: number }> = {
+  major: { width: 16, colour: 0xe4dfd0, step: 15 },
+  minor: { width: 10, colour: 0xcfc8b4, step: 20 },
+  track: { width: 5, colour: 0x9c9172, step: 30 },
+};
+/** The strips' lift above the ground, m. */
+const LIFT = 1.5;
 
 /** The area's roads as one mesh. */
 export function roadsMesh(area: Area): THREE.Mesh {
-  const pos: number[] = [], idx: number[] = [];
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
   for (const r of area.roads) {
-    // Each segment a quad, with points every 15 m so the strip follows the ground.
+    const look = LOOK[r.kind] ?? LOOK.minor, half = look.width / 2;
+    c.setHex(look.colour, THREE.SRGBColorSpace);
     for (let k = 1; k < r.pts.length; k++) {
       const [ax, ay] = r.pts[k - 1]!, [bx, by] = r.pts[k]!, len = Math.hypot(bx - ax, by - ay) || 1;
-      const nx = (-(by - ay) / len) * (WIDTH / 2), ny = ((bx - ax) / len) * (WIDTH / 2), steps = Math.max(1, Math.ceil(len / 15));
+      const nx = (-(by - ay) / len) * half, ny = ((bx - ax) / len) * half, steps = Math.max(1, Math.ceil(len / look.step));
       for (let s = 0; s <= steps; s++) {
         const x = ax + ((bx - ax) * s) / steps, y = ay + ((by - ay) * s) / steps, base = pos.length / 3;
-        for (const side of [-1, 1]) { const px = x + nx * side, py = y + ny * side; pos.push(px, area.heightAt(px, py) + LIFT, -py); }
+        for (const side of [-1, 1]) { const px = x + nx * side, py = y + ny * side; pos.push(px, area.heightAt(px, py) + LIFT, -py); col.push(c.r, c.g, c.b); }
         if (s > 0) idx.push(base - 2, base, base - 1, base - 1, base, base + 1);
       }
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd9d4c4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
 }

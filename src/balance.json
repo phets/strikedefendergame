@@ -1,28 +1,85 @@
 {
-  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code.",
+  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code (or press F2 in the game). Places are metres east and north of the area's centre. Sizes are faked for play: a vehicle's body is 14 m, about 3.5 times life, and the column's spacing, the position and the weapons' reach are scaled with it, so what is drawn and what is hit stay true to each other.",
   "column": {
+    "type": "t72",
     "vehicles": 8,
-    "gap": 45,
-    "speed": 9,
+    "gap": 70,
+    "speed": 12,
     "hp": 100,
-    "every": 75,
-    "firstAt": 3
+    "every": 60,
+    "firstAt": 3,
+    "body": 14
   },
-  "asset": {
-    "name": "BUFF 31",
-    "weapon": "Mk 82 stick",
-    "pattern": {
-      "shape": "stick",
-      "count": 12,
-      "minSpacing": 10,
-      "maxSpacing": 60
+  "position": {
+    "x": -780,
+    "y": -3930,
+    "radius": 400,
+    "hold": 240,
+    "drain": 1
+  },
+  "entries": [
+    [
+      1519,
+      -3319
+    ],
+    [
+      567,
+      -248
+    ]
+  ],
+  "assets": [
+    {
+      "id": "buff",
+      "name": "BUFF 31",
+      "weapon": "Mk 82 stick",
+      "pattern": {
+        "shape": "stick",
+        "count": 12,
+        "minSpacing": 15,
+        "maxSpacing": 90
+      },
+      "toImpact": 20,
+      "scatter": 18,
+      "radius": 60,
+      "damage": 140,
+      "rearm": 90,
+      "approach": 270
     },
-    "toImpact": 20,
-    "scatter": 12,
-    "radius": 40,
-    "damage": 140,
-    "rearm": 60,
-    "approach": 270
-  },
+    {
+      "id": "hog",
+      "name": "HOG 11",
+      "weapon": "Mk 20 Rockeye",
+      "pattern": {
+        "shape": "cluster",
+        "count": 40,
+        "minLength": 90,
+        "maxLength": 480,
+        "widthRatio": 0.35
+      },
+      "approach": 270,
+      "toImpact": 10,
+      "scatter": 9,
+      "radius": 25,
+      "damage": 55,
+      "rearm": 45
+    },
+    {
+      "id": "guns",
+      "name": "GUNS",
+      "weapon": "155 mm \u00d7 8",
+      "pattern": {
+        "shape": "salvo",
+        "count": 8,
+        "minRadius": 45,
+        "maxRadius": 240
+      },
+      "approach": 0,
+      "toImpact": 25,
+      "scatter": 22,
+      "radius": 40,
+      "damage": 70,
+      "rearm": 30
+    }
+  ],
   "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north."
 }
