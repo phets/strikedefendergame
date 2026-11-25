@@ -49,11 +49,15 @@ try {
   const kills = await page.evaluate(() => window.__strike.kills());
   // The warning is what happens, in the game itself: a low pass drawn over the column (its anti-aircraft with it), the
   // loss shown before the release, then the aircraft's hit points after its pass.
-  // Once the first column's anti-aircraft is on the map.
-  await page.waitForFunction(() => window.__strike.time() > 70, null, { timeout: 60000 });
+  // Once a running anti-aircraft vehicle is on the map.
+  await page.waitForFunction(() => window.__strike.overAa(10) !== null, null, { timeout: 90000, polling: 250 });
   await page.keyboard.press('KeyP');
   await page.evaluate(() => window.__strike.pick(1));
-  const low = await page.evaluate(() => window.__strike.aheadOfLead(10));
+  // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
+  // it first, so the drawing is on screen).
+  await page.evaluate(() => window.__strike.overAa(10));
+  await page.waitForTimeout(300);
+  const low = await page.evaluate(() => window.__strike.overAa(10));
   let shown = null, flown = null;
   if (low && await page.evaluate(() => window.__strike.isReady())) {
     const hpBefore = await page.evaluate(() => window.__strike.airHp('hog'));

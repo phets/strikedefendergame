@@ -1,5 +1,5 @@
 {
-  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code (or press F2 in the game). Places are metres east and north of the area's centre. Sizes are faked for play: a vehicle's body is 14 m, about 3.5 times life, and the column's spacing, the position and the weapons' reach are scaled with it, so what is drawn and what is hit stay true to each other.",
+  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code (or press F2 in the game). Places are metres east and north of the area's centre. Sizes are faked for play: a vehicle's body is 14 m, about 3.5 times life, and the column's spacing, the position and the weapons' reach are scaled with it, so what is drawn and what is hit stay true to each other. The anti-aircraft's reaches (700 m gun, 1,500 m missile) are faked small too, so both rings fit the view a pass is drawn in and its direction matters; the real ones are 2.5 and 4 km (try them on F2).",
   "column": {
     "types": [
       "t72",
@@ -25,18 +25,18 @@
       "hp": 60,
       "aa": {
         "kind": "gun",
-        "range": 2500,
+        "range": 700,
         "ceiling": 1500,
-        "dps": 2
+        "dps": 6
       }
     },
     "sa9": {
       "hp": 60,
       "aa": {
         "kind": "missile",
-        "range": 4000,
+        "range": 1500,
         "ceiling": 3500,
-        "damage": 25,
+        "damage": 30,
         "reload": 8
       }
     }
@@ -78,8 +78,8 @@
       "pass": {
         "height": 3000,
         "speed": 220,
-        "fall": 12,
-        "runOut": 2500,
+        "fall": 16.4,
+        "runOut": 1000,
         "hp": 150
       }
     },
@@ -103,8 +103,8 @@
       "pass": {
         "height": 150,
         "speed": 160,
-        "fall": 2,
-        "runOut": 2500,
+        "fall": 5,
+        "runOut": 1000,
         "hp": 100
       }
     },

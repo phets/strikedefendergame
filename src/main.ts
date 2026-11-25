@@ -35,6 +35,9 @@ declare global {
       forecastLoss(): number | null;
       airHp(id: string): number;
       time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
+      /** The screen points of a drawing along the road over the first anti-aircraft vehicle still running, where it
+       * will be in `seconds` (for the smoke's low pass), or null. */
+      overAa(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
       lookAtPosition(dist: number): void;
@@ -160,6 +163,14 @@ async function start(): Promise<void> {
       // Drawn along the road over the column's place at the impact: 150 m either side of it.
       const d = lead.along + BALANCE.column.speed * seconds - 3 * BALANCE.column.gap;
       const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
+      return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
+    },
+    overAa(seconds) {
+      const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(BALANCE, w).aa);
+      if (!v) return null;
+      camera.at = (({ x, y }) => ({ x, y }))(vehiclePlace(battle, v));
+      const d = v.along + BALANCE.column.speed * seconds;
+      const p = vehiclePlace(battle, { ...v, along: d + 200 }), q = vehiclePlace(battle, { ...v, along: d + 290 });
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
     lookAtPlane(dist) {

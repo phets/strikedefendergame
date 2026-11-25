@@ -12,11 +12,11 @@ const route = routeOf([[300, 0], [0, 0]]);
 const asset = (b: Balance, id: string) => b.assets.find(a => a.id === id)!;
 /** A battle whose column has parked at the origin. */
 const parked = (b: Balance) => { const s = newBattle([route], b, 1); for (let k = 0; k < 60 * 50; k++) step(s, b); return s; };
-/** Flies asset `id` east-bound over the origin to the end of its pass, its bombs falling 600 m past the origin (a
- * careless pass: over the anti-aircraft, not at it); its hit points lost. */
-const pass = (b: Balance, id: string) => {
+/** Flies asset `id` east-bound with the anti-aircraft at the origin mid-way along its pass, its bombs falling from
+ * 100 m past it (a careless pass: over the anti-aircraft, not at it); its hit points lost. */
+const pass = (b: Balance, id: string, start = { x: 100, y: 0 }, end = { x: 190, y: 0 }) => {
   const s = parked(b), a = asset(b, id), before = s.airHp[id]!;
-  expect(orderStrike(s, a, { x: 600, y: 0 }, { x: 700, y: 0 })).toBe(true);
+  expect(orderStrike(s, a, start, end)).toBe(true);
   for (let k = 0; k < 60 * 50; k++) step(s, b);
   return { s, loss: before - Math.max(0, s.airHp[id]!) };
 };
@@ -42,6 +42,14 @@ describe('aircraft on a pass', () => {
     expect(overGun.loss).toBeLessThan(65);
     const overBoth = pass(withColumn(['zsu234', 'sa9']), 'hog');
     expect(overBoth.s.airHp.hog).toBeLessThanOrEqual(0);
+  });
+  it('the drag’s direction matters: the same pattern drawn so the pass keeps off the gun costs clearly less', () => {
+    // The pattern 900 m north of the gun: drawn northward its pass comes in over the gun; drawn eastward it keeps
+    // 900 m off it, outside the gun's reach.
+    const b = withColumn(['zsu234']);
+    const overIt = pass(b, 'hog', { x: 0, y: 900 }, { x: 0, y: 990 }), offIt = pass(b, 'hog', { x: -45, y: 900 }, { x: 45, y: 900 });
+    expect(overIt.loss).toBeGreaterThan(20);
+    expect(offIt.loss).toBeLessThan(overIt.loss / 4);
   });
   it('shot down before it lets go, it drops nothing, and the asset is gone for the mission', () => {
     const b = withColumn(['zsu234', 'sa9']);
