@@ -47,6 +47,29 @@ try {
   const isOrdered = await page.evaluate(() => !window.__strike.isReady());
   await page.waitForFunction(() => window.__strike.kills() > 0, null, { timeout: 30000 }).catch(() => {});
   const kills = await page.evaluate(() => window.__strike.kills());
+  // The warning is what happens, in the game itself: a low pass drawn over the column (its anti-aircraft with it), the
+  // loss shown before the release, then the aircraft's hit points after its pass.
+  // Once a running anti-aircraft vehicle is on the map.
+  await page.waitForFunction(() => window.__strike.overAa(10) !== null, null, { timeout: 90000, polling: 250 });
+  await page.keyboard.press('KeyP');
+  await page.evaluate(() => window.__strike.pick(1));
+  // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
+  // it first, so the drawing is on screen).
+  await page.evaluate(() => window.__strike.overAa(10));
+  await page.waitForTimeout(300);
+  const low = await page.evaluate(() => window.__strike.overAa(10));
+  let shown = null, flown = null;
+  if (low && await page.evaluate(() => window.__strike.isReady())) {
+    const hpBefore = await page.evaluate(() => window.__strike.airHp('hog'));
+    await page.mouse.move(low.a.x, low.a.y); await page.mouse.down(); await page.mouse.move(low.b.x, low.b.y, { steps: 6 });
+    await page.waitForTimeout(200);
+    shown = await page.evaluate(() => window.__strike.forecastLoss());
+    await page.mouse.up();
+    await page.keyboard.press('KeyP');
+    const t = await page.evaluate(() => window.__strike.time());
+    await page.waitForFunction(t0 => window.__strike.time() > t0 + 30, t, { timeout: 60000 });
+    flown = hpBefore - Math.max(0, await page.evaluate(() => window.__strike.airHp('hog')));
+  }
   // A picture that is all one colour compresses to almost nothing: the ground must be drawn, not only the sky.
   const shot = await page.screenshot(process.argv[2] ? { path: process.argv[2] } : {});
   const fails = [];
@@ -55,8 +78,9 @@ try {
   if (shot.length < 60000) fails.push(`the picture is nearly blank (${shot.length} bytes of PNG)`);
   if (!line || !isOrdered) fails.push('the strike could not be ordered by a drag');
   if (kills < 1) fails.push('the strike knocked nothing out');
+  if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}`);
+  console.log(`smoke: backend ${backend}, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

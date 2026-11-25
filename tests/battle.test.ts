@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { isLost, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules, tested on a small made-up road: east to west into the position at the origin.
@@ -13,7 +13,7 @@ describe('the battle', () => {
   it('sends a column down the road at its speed', () => {
     const s = newBattle([route], B, 1);
     run(s, B.column.firstAt + 10);
-    expect(s.vehicles.length).toBe(B.column.vehicles);
+    expect(s.vehicles.length).toBe(B.column.types.length);
     expect(s.vehicles[0]!.along).toBeCloseTo(10 * B.column.speed, 0);
   });
   it('knocks out vehicles where a strike drawn over the column lands', () => {
@@ -58,7 +58,7 @@ describe('the battle', () => {
       expect(s.bursts.length).toBeGreaterThan(0);
       for (const v of s.vehicles.filter(w => w.along >= 0)) {
         const where = vehiclePlace(s, v), isTouched = s.bursts.some(b => Math.hypot(b.x - where.x, b.y - where.y) < b.radius + B.column.body);
-        if (isTouched) expect(v.hp, `${a.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(B.column.hp);
+        if (isTouched) expect(v.hp, `${a.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(typeOf(B, v).hp);
       }
     }
   });
