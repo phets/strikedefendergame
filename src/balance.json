@@ -40,8 +40,43 @@
       "scatter": 12,
       "radius": 40,
       "damage": 140,
-      "rearm": 60,
+      "rearm": 90,
       "approach": 270
+    },
+    {
+      "id": "hog",
+      "name": "HOG 11",
+      "weapon": "Mk 20 Rockeye",
+      "pattern": {
+        "shape": "cluster",
+        "count": 40,
+        "minLength": 60,
+        "maxLength": 320,
+        "widthRatio": 0.35
+      },
+      "approach": 270,
+      "toImpact": 10,
+      "scatter": 6,
+      "radius": 14,
+      "damage": 55,
+      "rearm": 45
+    },
+    {
+      "id": "guns",
+      "name": "GUNS",
+      "weapon": "155 mm \u00d7 8",
+      "pattern": {
+        "shape": "salvo",
+        "count": 8,
+        "minRadius": 30,
+        "maxRadius": 160
+      },
+      "approach": 0,
+      "toImpact": 25,
+      "scatter": 15,
+      "radius": 25,
+      "damage": 70,
+      "rearm": 30
     }
   ],
   "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north."

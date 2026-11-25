@@ -8,6 +8,18 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; }
       canvas { display: block; width: 100vw; height: 100vh; }
+      .assets { position: fixed; left: 12px; bottom: 64px; display: flex; gap: 8px; font: bold 13px monospace; color: #cfd6dc; user-select: none; }
+      .assets .card { width: 150px; padding: 8px 10px 6px; background: rgba(10, 14, 18, 0.72); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 6px; cursor: pointer; opacity: 0.75; }
+      .assets .card.ready { opacity: 1; color: #f2f2f2; }
+      .assets .card.picked { border-color: #ffd24a; box-shadow: 0 0 12px rgba(255, 210, 74, 0.45); opacity: 1; }
+      .assets .top { display: flex; align-items: center; gap: 6px; }
+      .assets .key { display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 3px; background: rgba(255, 255, 255, 0.15); font-size: 11px; }
+      .assets .card.ready svg { color: #ffd24a; }
+      .assets .weapon { font-weight: normal; font-size: 11px; opacity: 0.75; margin: 3px 0; }
+      .assets .state { font-size: 15px; }
+      .assets .card.ready .state { color: #ffd24a; }
+      .assets .bar { height: 3px; background: rgba(255, 255, 255, 0.12); margin-top: 4px; }
+      .assets .bar i { display: block; height: 100%; background: #ffd24a; }
       .nogpu { color: #e8e8e8; font: 16px sans-serif; max-width: 560px; margin: 20vh auto; }
       .overlay, .overlay svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       .hud { white-space: pre; position: fixed; left: 12px; bottom: 12px; font: bold 17px monospace; color: #e8e8e8; background: rgba(0, 0, 0, 0.55); padding: 10px 14px; border-radius: 4px; pointer-events: none; }
