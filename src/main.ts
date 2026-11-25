@@ -129,7 +129,7 @@ async function start(): Promise<void> {
     const n = frameSteps(clock, dt);
     for (let k = 0; k < n; k++) step(battle, BALANCE);
     input.keyPan(dt);
-    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, health: v.hp / BALANCE.column.hp }; });
+    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, health: v.hp / BALANCE.column.hp, body: BALANCE.column.body }; });
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks });

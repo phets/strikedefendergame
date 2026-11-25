@@ -11,15 +11,17 @@
  */
 import * as THREE from 'three/webgpu';
 
-/** A vehicle as the picture is handed it: its hit points left as a share (1 unhurt, 0 knocked out). */
-export interface UnitPose { id: string; x: number; y: number; z: number; heading: number; health: number }
+/** A vehicle as the picture is handed it: its hit points left as a share (1 unhurt, 0 knocked out), and the radius of
+ * its body in the rules, m (its box is drawn to it). */
+export interface UnitPose { id: string; x: number; y: number; z: number; heading: number; health: number; body: number }
 /** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */
 export interface BurstPose { x: number; y: number; z: number; t: number; radius: number }
 
 /** The most vehicles, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
-/** A vehicle's box, m (length, width, height): about its body in the rules (balance.json column.body, 4 m). */
-const BOX = { l: 7, w: 3.4, h: 2.6 };
+/** A vehicle's box for a body of radius 1 m (length, width, height): drawn scaled by the body's radius (balance.json
+ * column.body), so the box is the body's true size. */
+const BOX = { l: 1.75, w: 0.85, h: 0.65 };
 /** Under this length on screen, px, a vehicle also gets its finding ring, this radius on screen, px. */
 const RING_FROM_PX = 14, RING_PX = 9;
 /** How long a burst shows, s. */
@@ -57,12 +59,12 @@ export function unitsLayer(scene: THREE.Scene) {
         const u = units[k]!, mpp = perPx(u.x, u.y, u.z);
         c.copy(u.health <= 0 ? out : hurt).lerp(unhurt, Math.max(0, u.health));
         if (u.health <= 0) c.copy(out);
-        p.set(u.x, u.z + BOX.h / 2, -u.y);
+        p.set(u.x, u.z + (BOX.h * u.body) / 2, -u.y);
         q.setFromEuler(e.set(0, -u.heading, 0));
-        m.compose(p, q, sc.set(1, 1, 1));
+        m.compose(p, q, sc.set(u.body, u.body, u.body));
         boxes.setMatrixAt(k, m);
         boxes.setColorAt(k, c);
-        if (BOX.l / mpp < RING_FROM_PX) {
+        if ((BOX.l * u.body) / mpp < RING_FROM_PX) {
           const r = RING_PX * mpp;
           m.compose(p.set(u.x, u.z + 1, -u.y), q.identity(), sc.set(r, 1, r));
           rings.setMatrixAt(k2, m);
