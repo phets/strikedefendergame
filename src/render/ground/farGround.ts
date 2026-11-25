@@ -134,7 +134,9 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   const meadow = groundLife(groundSample(colors, 0, east, north), east, north), soil = groundSample(colors, 1, east, north);
   const farm = fields(east, north, soil, meadow);
   const color: V = meadow.mul(A.x).add(farm.mul(A.y)).add(groundSample(colors, 2, east, north).mul(A.z)).add(groundSample(colors, 5, east, north).mul(A.w))
-    .add(mix(meadow, groundSample(colors, 3, east, north), 0.6).mul(B.x)).add(vec3(0.05, 0.075, 0.085).mul(B.y));
+    // (Built-up: mostly gardens and yards, a little gravel, darker than either (roofs' and walls' shade). Gravel-pale,
+    // the haze made the far villages' ground white mist.)
+    .add(mix(meadow, groundSample(colors, 3, east, north), 0.3).mul(0.8).mul(B.x)).add(vec3(0.05, 0.075, 0.085).mul(B.y));
   const total = A.x.add(A.y).add(A.z).add(A.w).add(B.x).add(B.y).max(0.001);
   mat.colorNode = color.div(total);
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
