@@ -1,0 +1,141 @@
+/**
+ * The look trial's patch page (steps 1 on: look/step<N>.html): the patch round Geisa drawn with what each step has
+ * added, at the three fixed heights every step is pictured from (about 1,500 m, 300 m and treetop). The patch (2 km) is drawn by
+ * src/render/ground/patchGround.ts. Round it, out to the haze, the area's 30 m grid stands as a plain backdrop coloured
+ * by land class. A development page; tools/look/measure.mjs takes its pictures and frame times.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { decodeGrid, type AreaFile } from '../../area/area';
+import { startReport } from './report';
+import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
+import { fieldTextures } from '../ground/fieldShading';
+import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
+import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
+import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
+import patchHeights from '../../../areas/pointalpha-1985/patch-geisa/heights.bin?url';
+import patchWeights from '../../../areas/pointalpha-1985/patch-geisa/weights.bin?url';
+import patchFields from '../../../areas/pointalpha-1985/patch-geisa/fields.bin?url';
+import colorStrip from '../../../assets/ground/ground-color.jpg?url';
+import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
+import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
+
+/** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E). */
+const GEISA = { x: 900, y: -4376 };
+/** The backdrop's half-width round the patch, m. */
+const BACKDROP = 7000;
+/** The haze's colour (the sky near the horizon). */
+const HAZE = 0xb4c6d6;
+
+/** The three heights every step is pictured from: the camera's distance from Geisa's middle along its line of sight,
+ * m, its angle above the ground, °, and its bearing from Geisa, ° from north. */
+export const VIEWS: Record<string, { dist: number; el: number; from: number; at?: { x: number; y: number } }> = {
+  high: { dist: 1500, el: 35, from: 200 },
+  mid: { dist: 300, el: 30, from: 210 },
+  treetop: { dist: 260, el: 5, from: 225 },
+  // From step 2: 300 m over the fields east of Geisa (the three views above are centred on the village).
+  fields: { dist: 320, el: 32, from: 230, at: { x: 1620, y: -4700 } },
+};
+
+
+/** The colour of each land class on the backdrop (the area's LAND codes). */
+const BACKDROP_COLOR: Record<number, number> = { 0: 0x6b8a45, 1: 0x8a7552, 2: 0x2f4a2a, 3: 0x7d7a72, 5: 0x3c5a6e, 6: 0x3c5a6e, 7: 0x7a7a6c, 16: 0x3c5a6e };
+
+/** The area's grid round the patch as a mesh coloured by class, out to BACKDROP: shared corners, so the colours blend
+ * between cells, and 1.5 m below the grid, so the patch (on the same heights) covers it where they overlap with no gap
+ * between them. */
+function backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile): THREE.Mesh {
+  const g = file.grid, { heights, classes } = decodeGrid(g, raw), c = new THREE.Color();
+  const cx = p.box.x0 + p.box.size / 2, cy = p.box.y0 + p.box.size / 2;
+  const i0 = Math.max(0, Math.floor((cx - BACKDROP - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((cx + BACKDROP - g.x0) / g.step));
+  const j0 = Math.max(0, Math.floor((cy - BACKDROP - g.y0) / g.step)), j1 = Math.min(g.ny - 1, Math.ceil((cy + BACKDROP - g.y0) / g.step));
+  const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), col = new Float32Array(w * h * 3), idx: number[] = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = (j0 + j) * g.nx + i0 + i, v = j * w + i;
+    pos.set([g.x0 + (i0 + i) * g.step, heights[k]! - 1.5, -(g.y0 + (j0 + j) * g.step)], 3 * v);
+    c.setHex(BACKDROP_COLOR[classes[k]!] ?? 0x6b8a45).convertSRGBToLinear();
+    col.set([c.r, c.g, c.b], 3 * v);
+    if (i < w - 1 && j < h - 1) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 }));
+}
+
+/** Gunzips bytes. */
+async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+const bytesOf = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+
+/** The camera put at view `v` round Geisa, on the patch's ground. */
+function place(camera: THREE.PerspectiveCamera, v: (typeof VIEWS)[string] & object, groundAt: (x: number, y: number) => number): void {
+  const c = v.at ?? GEISA, el = (v.el * Math.PI) / 180, az = (v.from * Math.PI) / 180, gz = groundAt(c.x, c.y);
+  const x = c.x + Math.sin(az) * Math.cos(el) * v.dist, y = c.y + Math.cos(az) * Math.cos(el) * v.dist;
+  const z = Math.max(groundAt(x, y) + 20, gz + Math.sin(el) * v.dist);
+  camera.position.set(x, z, -y);
+  camera.lookAt(c.x, gz, -c.y);
+}
+
+/** What a step adds to the patch: from step 2, the fields. */
+export interface PatchStep { fields: boolean }
+
+/** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
+async function start(s: PatchStep): Promise<void> {
+  const renderer = new THREE.WebGPURenderer({ antialias: true, trackTimestamp: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.AgXToneMapping;
+  await renderer.init();
+  if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('three chose a backend other than WebGPU');
+  document.body.appendChild(renderer.domElement);
+  const p = (await (await fetch(patchJson)).json()) as PatchFile, n = p.heights.n;
+  const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
+  const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
+  const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
+  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weightTextures(p, await bytesOf(patchWeights)), { color, normal, roughness }, fields));
+  const area = (await (await fetch(groundJson)).json()) as AreaFile;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(HAZE);
+  scene.fog = new THREE.Fog(HAZE, 3000, 12000);
+  scene.add(ground, backdrop(area, await gunzip(await (await fetch(groundBin)).arrayBuffer()), p));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
+  sun.position.set(-3000, 4200, 1500);
+  scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
+  const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000);
+  const groundAt = (x: number, y: number) => {
+    const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
+    return heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]!;
+  };
+  Object.assign(window.__look, {
+    views: Object.keys(VIEWS),
+    setView: (v: string) => place(camera, VIEWS[v]!, groundAt),
+    frames: async (count: number) => {
+      let cpu = 0, gpu = 0, gpuN = 0;
+      for (let k = 0; k < count; k++) {
+        const t0 = performance.now();
+        await renderer.renderAsync(scene, camera);
+        await renderer.resolveTimestampsAsync('render');
+        cpu += performance.now() - t0;
+        const ms = (renderer.info.render as { timestamp?: number }).timestamp;
+        if (typeof ms === 'number' && ms > 0) { gpu += ms; gpuN++; }
+      }
+      return { cpuMs: cpu / count, gpuMs: gpuN ? gpu / gpuN : null };
+    },
+  });
+  place(camera, VIEWS.high!, groundAt);
+  await renderer.renderAsync(scene, camera);
+  window.__look.adapter = 'webgpu';
+  window.__look.shortfall = [];
+  window.__look.ready = true;
+}
+
+/** Starts the patch page for step `s`. */
+export function startPatchPage(s: PatchStep): void {
+  startReport();
+  start(s).catch(e => { window.__look.ready = true; window.__look.shortfall = [`failed: ${String(e)}`]; });
+}

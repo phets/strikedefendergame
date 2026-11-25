@@ -11,6 +11,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { fieldLook, type FieldTextures } from './fieldShading';
 import { float, int, mix, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
 
 /** patch.json as the baker writes it. */
@@ -105,10 +106,13 @@ export function weightTextures(p: PatchFile, bytes: Uint8Array): [THREE.DataText
 }
 
 /** The ground's material: the eight materials blended by the weights (the module comment). */
-export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }): THREE.MeshStandardNodeMaterial {
+export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures): THREE.MeshStandardNodeMaterial {
   // The area's frame from three's world position: x east, y north (three's −z).
   const east = positionWorld.x, north = positionWorld.z.negate();
-  const wuv = vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size));
+  // The weights' lookup warped by smooth noise (about 1.5 m, wandering over about 12 m), so material borders run
+  // organically without the saw-teeth of a cell-by-cell shift.
+  const warp = vec2(mx_noise_float(vec3(east.div(12), north.div(12), 7)), mx_noise_float(vec3(east.div(12), north.div(12), 11))).mul(1.5);
+  const wuv = vec2(east.add(warp.x).sub(p.box.x0).div(p.box.size), north.add(warp.y).sub(p.box.y0).div(p.box.size));
   // Bicubic between the weights' 2 m cells, so a footprint's or a road's edge is a curve, not a stair.
   const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
   const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
@@ -121,7 +125,10 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const uvC = (m: number) => at.div(TILE_M[m]! * 16);
   const sample = (m: number) => texture(arrays.color, uvA(m)).depth(int(m)).rgb.mul(0.5)
     .add(texture(arrays.color, uvB(m)).depth(int(m)).rgb.mul(0.25)).add(texture(arrays.color, uvC(m)).depth(int(m)).rgb.mul(0.25));
-  const color = layers.map(m => sample(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
+  // The farm layer (index 1): the fields' own look over its soil when the patch has fields (step 2), else the soil.
+  const farm = fields ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
+  const layerColor = (m: number) => (m === 1 && farm ? farm.color : sample(m));
+  const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const rough = layers.map(m => texture(arrays.roughness, uvA(m)).depth(int(m)).r.mul(weight[m]!)).reduce((a, b) => a.add(b));
   // The ground's life between the textures and the map: brightness wandering over about 30 m and 140 m, and a slow
@@ -133,7 +140,9 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   mat.colorNode = mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(shade);
   mat.roughnessNode = rough.clamp(0.35, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
-  const tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
+  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
+  // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
+  if (farm) tilt = tilt.add(vec3(farm.relief.mul(-0.25), float(0), farm.relief.mul(-0.25)).mul(weight[1]!));
   mat.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(tilt)));
   return mat;
 }

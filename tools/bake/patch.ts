@@ -8,7 +8,9 @@
  *   rasterised from the meshes' land-cover triangles (whose edges follow the map's own), with the roads, the water
  *   and the buildings' yards painted over them, then softened over a few metres and broken by noise so no border is
  *   a straight pixel line;
- * - `patch.json`: the box, the steps, the materials and their sources.
+ * - `fields.bin`: the farmland's fields every WSTEP m (fields.ts): each cell's field (two bytes) and its distance to
+ *   the field's edge (m), RGBA8; the fields' crops, directions, tints and stages in patch.json;
+ * - `patch.json`: the box, the steps, the materials and their sources, the fields.
  *
  * Render-only: the rules never read it.
  *
@@ -20,6 +22,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import type { Line } from './roadGraph.ts';
+import { CROPS, splitFields } from './fields.ts';
 
 /** The patch: 2 km square round Geisa's middle, in the area's frame (the grid's centre: ground.json frame). */
 export const PATCH = { x0: -100, y0: -5376, size: 2000 } as const;
@@ -146,13 +149,14 @@ function noise(x: number, y: number): number {
   return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
 }
 
-/** The ids as soft weights: each cell's share of each material over a small disc (radius SOFT cells), its sample
- * point pushed about by noise so borders wander; two RGBA8 layers. */
+/** The ids as soft weights: each cell's share of each material over a small disc (radius SOFT cells); two RGBA8
+ * layers. The borders' wander is the shader's (patchGround.ts). */
 function softWeights(ids: Uint8Array, n: number): Uint8Array {
   const SOFT = 1, out = new Uint8Array(n * n * 8), w = new Float32Array(8);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     w.fill(0);
-    const ox = (noise(x / 6, y / 6) - 0.5) * 2, oy = (noise(x / 6 + 40, y / 6 + 40) - 0.5) * 2;
+    // No noise here: shifting the samples by whole cells made saw-toothed edges; the shader warps the lookup smoothly.
+    const ox = 0, oy = 0;
     let sum = 0;
     for (let dy = -SOFT; dy <= SOFT; dy++) for (let dx = -SOFT; dx <= SOFT; dx++) {
       if (dx * dx + dy * dy > SOFT * SOFT) continue;
@@ -169,14 +173,19 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);
   for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, PATCH.x0 + i * HSTEP, PATCH.y0 + j * HSTEP);
-  const wn = PATCH.size / WSTEP + 1, weights = softWeights(materialIds(raw), wn);
+  const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw), weights = softWeights(ids, wn);
+  // The fields (fields.ts): Geisa's side of the 1985 line, so the collective farms' fields.
+  const fields = splitFields(ids, wn, WSTEP, M.field), cells = new Uint8Array(wn * wn * 4);
+  for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, 255], 4 * c); }
   mkdirSync(outDir, { recursive: true });
   writeFileSync(`${outDir}/heights.bin`, Buffer.from(heights.buffer));
   writeFileSync(`${outDir}/weights.bin`, Buffer.from(weights.buffer));
-  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-1', box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS }, null, 1));
+  writeFileSync(`${outDir}/fields.bin`, Buffer.from(cells.buffer));
+  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-2', box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
+    fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance m, 255', crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi) };
+  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length };
 }
 
 if (import.meta.main) {
