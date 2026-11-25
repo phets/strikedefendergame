@@ -27,9 +27,16 @@ export interface Flight { id: string; asset: string; from: XY; heading: number; 
 
 /** The flight for asset `asset` ordered at `now` on the pattern `laid`, its hits due at `impactAt`. */
 export function flightOf(id: string, asset: string, p: PassSpec, laid: Laid, now: number, impactAt: number): Flight {
-  const releaseAt = impactAt - p.fall, back = p.speed * Math.max(0, releaseAt - now);
-  const from = { x: laid.start.x - Math.sin(laid.heading) * back, y: laid.start.y - Math.cos(laid.heading) * back };
-  return { id, asset, from, heading: laid.heading, speed: p.speed, height: p.height, t0: now, releaseAt, endAt: releaseAt + (laid.length + p.runOut) / p.speed };
+  const releaseAt = impactAt - p.fall;
+  return flightTo(id, asset, p, laid.start, laid.heading, now, releaseAt, laid.length + p.runOut);
+}
+
+/** A flight that is over `at` (m) on `heading` at `releaseAt`, ordered at `now`, and flies on `after` metres past it
+ * before it leaves (a guided missile's launch: it turns away at once). */
+export function flightTo(id: string, asset: string, p: PassSpec, at: XY, heading: number, now: number, releaseAt: number, after: number): Flight {
+  const back = p.speed * Math.max(0, releaseAt - now);
+  const from = { x: at.x - Math.sin(heading) * back, y: at.y - Math.cos(heading) * back };
+  return { id, asset, from, heading, speed: p.speed, height: p.height, t0: now, releaseAt, endAt: releaseAt + after / p.speed };
 }
 
 /** Where a flight is at time `t` (m, the area's frame; its height above the ground is `f.height`). */

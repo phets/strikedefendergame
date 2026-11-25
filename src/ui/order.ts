@@ -23,9 +23,10 @@
  *
  * @module
  */
-import type { AssetSpec } from '../rules/battle';
+import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
+import { glyph } from './assets';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -44,12 +45,16 @@ export interface OrderContext {
   approach(): number;
   /** Orders the strike drawn from `start` to `end`. */
   order(start: XY, end: XY): void;
+  /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
+  target(at: XY): XY | null;
   /** Where each enemy vehicle running now will be in `dt` s if nothing stops it, and where it is now. */
   vehiclesIn(dt: number): { now: XY; then: XY }[];
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
-  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean } | null;
+  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY } | null;
+  /** The picked weapon's rounds left. */
+  rounds(): number;
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
   pending(): { laid: Laid; aims: XY[]; inS: number }[];
 }
@@ -63,7 +68,7 @@ const GOLD = '255,210,74', DIM = '200,200,200';
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame. */
-export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => AssetSpec): { draw(): string; isDrawing(): boolean } {
+export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec): { draw(): string; isDrawing(): boolean } {
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
@@ -94,9 +99,17 @@ export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => Asse
   const path = (pts: { x: number; y: number }[], close: boolean) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
   const small = (p: { x: number; y: number }, text: string, alpha: number) => `<text x="${p.x + 12}" y="${p.y - 10}" fill="rgba(${GOLD},${alpha})" stroke="rgba(0,0,0,${alpha})" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${text}</text>`;
 
+  /** A guided weapon's target: a ring round the vehicle with four ticks, and its number (the time to impact). */
+  const targetRing = (p: XY, alpha: number, label: string) => {
+    const q = on(p), r = 16;
+    return `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}" fill="none" stroke="rgba(${GOLD},${alpha})" stroke-width="2.5"/>`
+      + [0, 1, 2, 3].map(k => { const a = (k * Math.PI) / 2; return `<line x1="${(q.x + Math.cos(a) * (r - 6)).toFixed(1)}" y1="${(q.y + Math.sin(a) * (r - 6)).toFixed(1)}" x2="${(q.x + Math.cos(a) * (r + 6)).toFixed(1)}" y2="${(q.y + Math.sin(a) * (r + 6)).toFixed(1)}" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`; }).join('')
+      + (label ? small(q, label, alpha) : '');
+  };
+
   /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
   const pattern = (laid: Laid, aims: XY[], alpha: number, label: string) => {
-    const p = asset().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
+    const p = weapon().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
     let svg = '';
     if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
     else if (laid.length > 0) svg += `<path d="${path([on(laid.start), on(offset(laid.start, laid.heading, laid.length, 0))], false)}" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
@@ -112,13 +125,13 @@ export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => Asse
       let svg = '';
       for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
       if (start) {
-        for (const v of c.vehiclesIn(asset().toImpact)) {
+        for (const v of c.vehiclesIn(weapon().toImpact)) {
           const a = on(v.now), z = on(v.then);
           if (!z.isVisible) continue;
           svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${z.x.toFixed(1)}" y2="${z.y.toFixed(1)}" stroke="rgba(240,80,60,0.25)" stroke-width="1"/>`
             + `<circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="6" fill="none" stroke="rgba(245,85,60,0.95)" stroke-width="2"/>`;
         }
-        const end = cursor ?? start, laid = layPattern(asset().pattern, start, end, c.approach());
+        const end = cursor ?? start, laid = layPattern(weapon().pattern, start, end, c.approach());
         const pass = c.forecast(start, end);
         if (pass) {
           const along = (d: number) => ({ x: pass.from.x + Math.sin(pass.heading) * d, y: pass.from.y + Math.cos(pass.heading) * d });
@@ -136,14 +149,31 @@ export function listenOrders(el: HTMLElement, c: OrderContext, asset: () => Asse
           }
         }
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
-        svg += pattern(laid, aimsOf(asset().pattern, laid, createRng(7)), 1, mmss(asset().toImpact));
+        const taken = weapon().guided ? c.target(start) : null;
+        // A guided weapon's launch: a mark where it is let go and the aircraft turns away, a line from there to its target.
+        if (taken && pass?.launch) {
+          const l = on(pass.launch), t = on(taken), back = pass.heading + Math.PI;
+          const turn = on({ x: pass.launch.x + Math.sin(back + 0.9) * 180, y: pass.launch.y + Math.cos(back + 0.9) * 180 });
+          svg += `<line x1="${l.x.toFixed(1)}" y1="${l.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="rgba(${GOLD},0.85)" stroke-width="1.5" stroke-dasharray="6 4"/>`
+            + `<path d="M${l.x.toFixed(1)},${l.y.toFixed(1)}Q${((l.x + turn.x) / 2 + 10).toFixed(1)},${((l.y + turn.y) / 2 - 10).toFixed(1)} ${turn.x.toFixed(1)},${turn.y.toFixed(1)}" fill="none" stroke="rgba(150,205,255,0.9)" stroke-width="2"/>`
+            + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="#fffbe0" stroke="#000"/>`;
+        }
+        if (taken) svg += targetRing(taken, 1, mmss(pass?.impactIn ?? weapon().toImpact));
+        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, mmss(pass?.impactIn ?? weapon().toImpact));
         if (laid.isAtMax) svg += `<path d="${path([on(offset(laid.start, laid.heading, laid.length, 0)), on(end)], false)}" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
         svg += `<path d="${path(ring(start, RING_PX), true)}" fill="none" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
         return svg;
       }
       if (!cursor) return svg;
       const ready = c.readiness();
-      if (ready >= 1) return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="rgba(${GOLD},0.15)" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+      // The cursor carries the picked weapon and its rounds: what a click will spend, without looking at the card.
+      { const q = on(cursor); svg += `<g transform="translate(${(q.x + 18).toFixed(1)},${(q.y + 10).toFixed(1)})" style="color:${ready >= 1 ? '#ffd24a' : '#bbbbbb'}"><rect x="-3" y="-2" width="56" height="22" rx="3" fill="rgba(10,12,16,0.7)"/>${glyph(weapon())}<text x="34" y="14" fill="currentColor" style="font:bold 13px monospace">${c.rounds()}</text></g>`; }
+      if (ready >= 1) {
+        // A guided weapon's cursor snaps to the vehicle a press would take: rung, with a thin line from the pointer.
+        const taken = weapon().guided ? c.target(cursor) : null;
+        if (taken) { const a = on(cursor), b = on(taken); svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="rgba(${GOLD},0.6)" stroke-width="1" stroke-dasharray="3 3"/>` + targetRing(taken, 0.85, ''); }
+        return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="rgba(${GOLD},0.15)" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+      }
       // Not ready: hollow and dim, a thin arc filling as it rearms.
       // The seconds left, small, by the ring: the asset's state where the eye is (a number, never a sentence).
       const mid = on(cursor);

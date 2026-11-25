@@ -52,7 +52,7 @@ try {
   // Once a running anti-aircraft vehicle is on the map.
   await page.waitForFunction(() => window.__strike.overAa(10) !== null, null, { timeout: 90000, polling: 250 });
   await page.keyboard.press('KeyP');
-  await page.evaluate(() => window.__strike.pick(1));
+  await page.evaluate(() => { window.__strike.pick(1); window.__strike.pickWeapon('mk20'); });
   // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
   // it first, so the drawing is on screen).
   await page.evaluate(() => window.__strike.overAa(10));

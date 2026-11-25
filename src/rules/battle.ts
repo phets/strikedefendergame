@@ -15,10 +15,21 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { flightAt, flightOf, reaches, type AaSpec, type Flight, type PassSpec } from './air';
+import { flightAt, flightOf, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 
-/** An asset's numbers (src/balance.json `assets`); an aircraft asset has its `pass`. */
-export interface AssetSpec { id: string; name: string; weapon: string; pattern: Pattern; approach: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number; pass?: PassSpec }
+/** A guided weapon's flight (src/balance.json `weapons[].guided`): how long before launch the aircraft appears, s, how
+ * far short of its target it launches, m, and the missile's speed, m/s. */
+export interface GuidedSpec { lead: number; standOff: number; speed: number }
+
+/** A weapon (src/balance.json `assets[].weapons`): its name, its pattern, its time to impact, s (a guided one's is
+ * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
+ * carries per sortie, and, for a guided missile, its flight. */
+export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec }
+
+/** An asset's numbers (src/balance.json `assets`): its weapons, its approach for a click, deg, the time it needs between
+ * passes while it has rounds left, s, its rearm once every weapon is empty, s (which refills them all), and, for an
+ * aircraft, its pass. */
+export interface AssetSpec { id: string; name: string; weapons: WeaponSpec[]; approach: number; turn: number; rearm: number; pass?: PassSpec }
 
 /** A vehicle type (src/balance.json `types`): its hit points, and its anti-aircraft weapon if it has one. */
 export interface VehicleType { hp: number; aa?: AaSpec }
@@ -43,9 +54,14 @@ export interface Balance {
 export interface Vehicle { id: string; type: string; route: number; slot: number; along: number; hp: number; reloadAt: number }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
-export interface Strike { asset: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
+export interface Strike { asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
 export interface Burst { x: number; y: number; t: number; radius: number }
+/** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
+ * its asset and weapon, its target, its flight, when it is launched, and where it is (m; z its height above the ground)
+ * once launched. */
+export interface Missile { id: string; asset: string; weapon: string; target: string; flight: string; launchAt: number; at?: { x: number; y: number; z: number } }
+
 /** An aircraft shot down: where it was hit, its heading, height and speed, and when (s) (the picture draws it
  * falling). */
 export interface Fall { x: number; y: number; heading: number; height: number; speed: number; t: number }
@@ -69,6 +85,10 @@ export interface Battle {
   gunsOn: Record<string, string>;
   /** The aircraft shot down so far. */
   falls: Fall[];
+  /** The guided missiles due or in the air. */
+  missiles: Missile[];
+  /** Each asset's rounds left, by weapon id. */
+  rounds: Record<string, Record<string, number>>;
   /** The bursts so far (the picture draws the recent ones by time, and a mark for each). */
   bursts: Burst[];
   /** When each asset is ready again (game time, s), by its id. */
@@ -83,6 +103,8 @@ export interface Battle {
   flown: number;
   /** When the next column enters (game time, s). */
   nextColumn: number;
+  /** The balance table the battle runs on. */
+  cfg: Balance;
 }
 
 /** The routes from each entry to the position along the roads, each entry snapped to the nearest road joined to the
@@ -96,14 +118,17 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
   const airHp = Object.fromEntries(b.assets.filter(a => a.pass).map(a => [a.id, a.pass!.hp]));
-  return { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp, shots: [], gunsOn: {}, falls: [], bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.column.firstAt };
+  return { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: Object.fromEntries(b.assets.map(a => [a.id, fullRounds(a)])), bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.column.firstAt, cfg: b };
 }
+
+/** An asset's rounds when it is rearmed. */
+const fullRounds = (a: AssetSpec): Record<string, number> => Object.fromEntries(a.weapons.map(w => [w.id, w.rounds]));
 
 /** A copy of the battle that can be stepped on without touching it (the forecast while ordering). */
 export function cloneBattle(s: Battle): Battle {
   const rng = createRng(1);
   rng.state = s.rng.state;
-  return { ...structuredClone({ ...s, rng: undefined, routes: [] }), routes: s.routes, rng };
+  return { ...structuredClone({ ...s, rng: undefined, routes: [], cfg: undefined }), routes: s.routes, rng, cfg: s.cfg };
 }
 
 /** Whether the battle is lost: the position has fallen. */
@@ -112,8 +137,14 @@ export const isLost = (s: Battle): boolean => s.hold <= 0;
 /** Whether an aircraft asset has been shot down (gone for the mission). */
 export const isDown = (s: Battle, a: AssetSpec): boolean => !!a.pass && (s.airHp[a.id] ?? 0) <= 0;
 
-/** Whether an asset can be ordered now. */
-export const isReady = (s: Battle, a: AssetSpec): boolean => !isLost(s) && !isDown(s, a) && s.time >= (s.readyAt[a.id] ?? 0);
+/** Whether an asset can be ordered now (with weapon `w`, when given: it must have rounds of it left). */
+export const isReady = (s: Battle, a: AssetSpec, w?: WeaponSpec): boolean => !isLost(s) && !isDown(s, a) && s.time >= (s.readyAt[a.id] ?? 0) && (!w || (s.rounds[a.id]?.[w.id] ?? 0) > 0);
+
+/** An asset's weapon `k` (the first when out of range). */
+export const weaponOf = (a: AssetSpec, k: number): WeaponSpec => a.weapons[k] ?? a.weapons[0]!;
+
+/** The running vehicle a guided weapon pressed at `at` takes: the nearest (never a refusal), or null when none runs. */
+export const guidedTarget = (s: Battle, at: XY): Vehicle | null => nearestVehicle(s, at);
 
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
 export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
@@ -121,24 +152,39 @@ export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180
 /** A vehicle's type. */
 export const typeOf = (b: Balance, v: Vehicle): VehicleType => b.types[v.type] ?? { hp: 100 };
 
-/** Orders asset `a` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits land after
- * its time to impact, each scattered; an aircraft asset flies the pass that carries them. False (and nothing done)
- * while it is not ready. */
-export function orderStrike(s: Battle, a: AssetSpec, start: XY, end: XY): boolean {
-  if (!isReady(s, a)) return false;
-  const laid = layPattern(a.pattern, start, end, approachOf(a));
-  // A point weapon takes the vehicle nearest the press (the owner's "one chosen vehicle").
-  const target = a.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
-  const aims = target ? [vehiclePlace(s, target)] : aimsOf(a.pattern, laid, s.rng);
-  const impacts = aims.map(p => {
-    const r = a.scatter * Math.sqrt(s.rng.next()), t = s.rng.next() * 2 * Math.PI;
-    return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
-  });
-  const at = s.time + a.toImpact;
-  const flight = a.pass ? flightOf(`f${s.flown++}`, a.id, a.pass, laid, s.time, at) : null;
-  if (flight) s.flights.push(flight);
-  s.strikes.push({ asset: a.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at, ...(flight ? { flight: flight.id } : {}) });
-  s.readyAt[a.id] = at + a.rearm;
+/** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
+ * land after its time to impact, each scattered; an aircraft asset flies the pass that carries them. A guided weapon
+ * takes the vehicle nearest the press; its aircraft launches it short of that vehicle (the drag, if any, sets the
+ * approach) and the missile follows its target. One round of the weapon is spent; the asset then turns, or rearms once
+ * it is empty. False (and nothing done) while it is not ready or has no round of `w`. */
+export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
+  if (!isReady(s, a, w)) return false;
+  const laid = layPattern(w.pattern, start, end, approachOf(a));
+  let impactAt = s.time + w.toImpact;
+  if (w.guided && a.pass) {
+    const target = guidedTarget(s, start);
+    if (!target) return false;
+    const g = w.guided, launchAt = s.time + g.lead, then = placeIn(s, s.cfg, target, g.lead);
+    const at = { x: then.x - Math.sin(laid.heading) * g.standOff, y: then.y - Math.cos(laid.heading) * g.standOff };
+    const flight = flightTo(`f${s.flown++}`, a.id, a.pass, at, laid.heading, s.time, launchAt, 200);
+    s.flights.push(flight);
+    s.missiles.push({ id: `m${s.flown}`, asset: a.id, weapon: w.id, target: target.id, flight: flight.id, launchAt });
+    impactAt = launchAt + g.standOff / g.speed;
+  } else {
+    // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
+    const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
+    const aims = target ? [vehiclePlace(s, target)] : aimsOf(w.pattern, laid, s.rng);
+    const impacts = aims.map(p => {
+      const r = w.scatter * Math.sqrt(s.rng.next()), t = s.rng.next() * 2 * Math.PI;
+      return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
+    });
+    const flight = a.pass ? flightOf(`f${s.flown++}`, a.id, a.pass, laid, s.time, impactAt) : null;
+    if (flight) s.flights.push(flight);
+    s.strikes.push({ asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}) });
+  }
+  const left = s.rounds[a.id]!;
+  left[w.id] = (left[w.id] ?? 0) - 1;
+  s.readyAt[a.id] = Object.values(left).some(n => n > 0) ? s.time + a.turn : impactAt + a.rearm;
   return true;
 }
 
@@ -198,8 +244,34 @@ export function step(s: Battle, b: Balance): void {
   s.lost += downed.size;
   for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightAt(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: f.heading, height: f.height, speed: f.speed, t: s.time }); }
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
-  for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b.assets.find(a => a.id === k.asset)!, p, b.column.body);
+  for (const k of s.strikes.filter(q => q.at <= s.time)) { const w = weaponById(b, k.asset, k.weapon); for (const p of k.impacts) burst(s, w.radius, w.damage, p, b.column.body); }
   s.strikes = s.strikes.filter(q => q.at > s.time);
+  flyMissiles(s, b, downed);
+  // An asset emptied and past its rearm has all its rounds again.
+  for (const a of b.assets) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
+}
+
+/** An asset's weapon by its id. */
+const weaponById = (b: Balance, asset: string, weapon: string): WeaponSpec => { const a = b.assets.find(q => q.id === asset)!; return a.weapons.find(w => w.id === weapon) ?? a.weapons[0]!; };
+
+/** The guided missiles: launched from their aircraft when it reaches its launch point (none if it was shot down first),
+ * then flown straight at their target's place each step; a hit bursts on the target (where it was, if it is gone). */
+function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
+  const done = new Set<string>();
+  for (const m of s.missiles) {
+    if (!m.at) {
+      if (s.time < m.launchAt) continue;
+      const f = s.flights.find(q => q.id === m.flight);
+      if (!f || downed.has(f.id)) { done.add(m.id); continue; }
+      const p = flightAt(f, m.launchAt);
+      m.at = { x: p.x, y: p.y, z: f.height };
+    }
+    const w = weaponById(b, m.asset, m.weapon), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
+    const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
+    if (d <= stepM) { burst(s, w.radius, w.damage, { x: to.x, y: to.y }, b.column.body); done.add(m.id); continue; }
+    m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
+  }
+  s.missiles = s.missiles.filter(m => !done.has(m.id));
 }
 
 /** The anti-aircraft's fire this step: each running anti-aircraft vehicle at the nearest flight it reaches (its range
@@ -232,17 +304,17 @@ function fireAa(s: Battle, b: Balance): void {
 /** The least share of a hit's damage a vehicle takes when the hit's area only grazes its body. */
 const GRAZE = 0.25;
 
-/** A hit bursts at `p` with its asset's area (radius `a.radius`): every vehicle whose body (radius `body`) the area
+/** A hit bursts at `p` with its weapon's area (radius `radius`) and damage: every vehicle whose body (radius `body`) the area
  * touches loses hit points, all of the damage at the centre down to GRAZE of it where the area only grazes the body.
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. */
-function burst(s: Battle, a: AssetSpec, p: XY, body: number): void {
-  s.bursts.push({ x: p.x, y: p.y, t: s.time, radius: a.radius });
+function burst(s: Battle, radius: number, damage: number, p: XY, body: number): void {
+  s.bursts.push({ x: p.x, y: p.y, t: s.time, radius });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
     const at = vehiclePlace(s, v), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);
-    if (gap >= a.radius) continue;
-    v.hp -= a.damage * (1 - (1 - GRAZE) * (gap / a.radius));
+    if (gap >= radius) continue;
+    v.hp -= damage * (1 - (1 - GRAZE) * (gap / radius));
     if (v.hp <= 0) { v.hp = 0; s.kills++; }
   }
 }
@@ -255,10 +327,12 @@ export interface HotStretch { from: number; to: number; by: { id: string; at: XY
  * lose, whether it would be shot down, and the stretches of its flight within reach of an anti-aircraft weapon that can
  * hit it (distances along it from where it comes in, m; each starts where the flight enters a reach), with the vehicles
  * that reach it. The same rules as the battle, so the warning is what happens unless the player changes things first. */
-export function forecastPass(s: Battle, b: Balance, a: AssetSpec, start: XY, end: XY): { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[] } | null {
-  if (!a.pass || !isReady(s, a)) return null;
+export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[]; impactAt: number; target: string | null } | null {
+  if (!a.pass || !isReady(s, a, w)) return null;
   const c = cloneBattle(s), before = c.airHp[a.id] ?? 0;
-  orderStrike(c, a, start, end);
+  if (!orderStrike(c, a, w, start, end)) return null;
+  const missile = w.guided ? c.missiles[c.missiles.length - 1] : undefined, strike = c.strikes[c.strikes.length - 1];
+  const impactAt = w.guided ? s.time + w.guided.lead + w.guided.standOff / w.guided.speed : strike?.at ?? s.time + w.toImpact;
   const flight = c.flights[c.flights.length - 1]!, hot: HotStretch[] = [];
   let open: { from: number; to: number; by: Map<string, XY> } | null = null;
   while (c.time < flight.endAt && c.flights.some(f => f.id === flight.id)) {
@@ -278,5 +352,5 @@ export function forecastPass(s: Battle, b: Balance, a: AssetSpec, start: XY, end
   }
   if (open) hot.push({ from: open.from, to: open.to, by: [...open.by].map(([id, at]) => ({ id, at })) });
   const after = Math.max(0, c.airHp[a.id] ?? 0);
-  return { flight, loss: before - after, isDown: after <= 0, hot };
+  return { flight, loss: before - after, isDown: after <= 0, hot, impactAt, target: missile ? missile.target : null };
 }

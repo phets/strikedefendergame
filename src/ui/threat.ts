@@ -30,6 +30,8 @@ export interface ThreatState {
    * out of view; and the screen's size, px. */
   planes: { x: number; y: number; z: number }[];
   view: { w: number; h: number };
+  /** The player's guided missiles in the air: where each is (z its height above sea level) and the vehicle it follows. */
+  outgoing: { track: { x: number; y: number; z: number; age: number }[]; head: { x: number; y: number; z: number } | null; flash: { x: number; y: number; z: number; age: number } | null }[];
 }
 
 /** How long a missile's trail shows after its hit, s. */
@@ -68,6 +70,23 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   for (const sm of s.smoke) {
     const pts = sm.track.map(p => c.project(p)).filter(p => p.isVisible);
     if (pts.length > 1) svg += `<path d="${path(pts)}" fill="none" stroke="rgba(60,60,60,0.55)" stroke-width="5" stroke-linecap="round"/>`;
+  }
+  // The player's missiles: a smoke trail that lingers (each piece fading with its age), a bright head while it flies,
+  // and a flash where it hits.
+  for (const m of s.outgoing) {
+    const pts = m.track.map(p => ({ q: c.project(p), age: p.age })).filter(p => p.q.isVisible);
+    for (let k = 1; k < pts.length; k++) {
+      const a = pts[k - 1]!, b = pts[k]!, fade = Math.max(0, 1 - b.age / TRAIL_S);
+      svg += `<line x1="${a.q.x.toFixed(1)}" y1="${a.q.y.toFixed(1)}" x2="${b.q.x.toFixed(1)}" y2="${b.q.y.toFixed(1)}" stroke="rgba(225,225,225,${(0.75 * fade).toFixed(2)})" stroke-width="${(3 + 5 * (1 - fade)).toFixed(1)}" stroke-linecap="round"/>`;
+    }
+    if (m.head) {
+      const h = c.project(m.head);
+      if (h.isVisible) svg += `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="9" fill="rgba(255,190,80,0.35)"/><circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5" fill="#fffbe0" stroke="#ffb040" stroke-width="2"/>`;
+    }
+    if (m.flash && m.flash.age < 0.7) {
+      const f = c.project(m.flash), r = 10 + 50 * (m.flash.age / 0.7);
+      if (f.isVisible) svg += `<circle cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" r="${r.toFixed(1)}" fill="rgba(255,240,190,${(0.9 * (1 - m.flash.age / 0.7)).toFixed(2)})"/>`;
+    }
   }
   // An aircraft out of view: a chip at the screen's edge pointing to it (as the position's), in its own pale blue.
   for (const pl of s.planes) {
