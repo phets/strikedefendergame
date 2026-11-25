@@ -7,12 +7,16 @@ roofs need from above, and the outbuildings' surfaces.
 ## The files
 
 - **Textures:** 2048 × 4096, physically based, metalness 0.
-  - The first square holds the houses' strips. The second holds the outbuildings' strips, the ridge and the openings.
+  - The strips run down the sheet, then the openings in rows below them.
+  - **Gutters:** every strip and opening sits in a 16-texel gutter (`gutter`), filled by extending its own edge texels,
+    so the shader may wrap a tile inside its rectangle without mips bleeding one strip into the next.
+    `trim.json` gives each rectangle in texels (`rect`) as well as in uv.
   - `trim_albedo.png`: sRGB colour. Its alpha is the tint mask: 255 where the generator may tint per house, 0
     elsewhere. The tintable parts are the plaster, the half-timbering's infill, the clay and slate roofs and the ridge.
   - `trim_normal.png`: tangent-space normal, OpenGL's convention (+Y up), as glTF reads it.
   - `trim_orm.png`: R ambient occlusion, G roughness, B metalness (0).
-  - `trim_weather.png`: four weathering masks in the same layout, which the generator dials per house (see Weathering).
+  - `trim_weather.png`: four weathering masks in the same layout at half the resolution (1024 × 2048), linear data,
+    which the generator dials per house (see Weathering).
 - **`trim.json`** (version 2) holds:
   - every strip and opening in metres, with u and v as fractions of the sheet from its top-left corner, as glTF reads
     uvs;
@@ -50,7 +54,8 @@ Each strip spans the sheet's full width, at 64 texels a metre. Each tiles left t
 | `roof_felt` | 2 m | 32 m | 2 m | bitumen roofing felt in rolls: flat and pent roofs |
 
 How the generator maps a wall:
-- **Across:** u = metres along the wall ÷ `tileWidthMetres`.
+- **Across:** u = u0 + fract(metres along the wall ÷ `tileWidthMetres`) × (u1 − u0), inside the strip's rectangle. The
+  sample scripts cut faces at the tile's edges to bake this into a GLB's uvs.
 - **Up:** v is taken by metres within the strip: `heightMetres` from its bottom edge, `v1`, to its top, `v0`.
 - **Taller walls:** a wall taller than a strip starts a new strip at a multiple of `repeatMetres`.
 - **Ridge cap:** build one along every ridge, about 0.25 m across, mapped on `roof_ridge` with v across it.
@@ -85,7 +90,10 @@ formula.
 | R | grime: upright streaks and blotches, darkening toward a dirty brown | all surfaces |
 | G | patches: repaired or flaking plaster, lighter or darker per house | tintable walls only |
 | B | moss and lichen, toward a moss green | roofs fully; walls through the foot gradient |
-| A | large soft variation | walls: fade toward a greyed colour; roofs: tile tone within one roof (× 0.85 to 1.15) |
+| A | the tone of each roof tile, slate, brick, block, board or sheet; a fine mottle on plaster and render | all surfaces: albedo × (1 ± 0.12) |
+
+Large, low-frequency patches (fade, sun-bleach, retiled areas) are not in the masks: a strip repeats every few metres,
+so they would repeat with it. Rendering's shader makes them in world space, per house.
 
 - **Gradients:** a tiling strip cannot know where its eaves are, so the generator adds two from each wall's own height.
   Grime gathers within `underEavesMetres` (1.2 m) of the wall's top and within `atFootMetres` (0.8 m) of the ground.
@@ -136,3 +144,12 @@ the build script:
 - the windows and shutters, and the barn, shed and garage doors;
 - the vents, the eaves and the ridge tiles;
 - the block joints and the weathering masks.
+
+## Tints and looks
+
+- **Tints:** `trim.json`'s `tints` gives each tintable strip a palette, with names and weights. Geisa's plaster is mostly
+  pale pink, ochre, pale yellow and pale grey; white is the exception. The tint is applied in linear light:
+  albedo × linear(tint) ÷ linear(baseMean).
+- **Looks:** each look in `looks` names the map tags it matches (`building=*`), the area range for untagged buildings
+  (`untaggedArea`, m²) and the range it is drawn for (`areaM2`).
+- **Chimneys:** 36 triangles each.

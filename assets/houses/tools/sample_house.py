@@ -49,9 +49,26 @@ def clip(poly, k, above):
     return out
 
 
+def clip_s(poly, k, above):
+    """The same cut on the first coordinate (along the wall)."""
+    return [(b, a) for a, b in clip([(t, s) for s, t in poly], k, above)]
+
+
+def tiles(poly, st):
+    """The polygon cut at its strip's tile edges along the wall, each piece with u inside the strip's rectangle
+    (u0..u1): u = u0 + fract(s / tileWidth) * (u1 - u0)."""
+    tw = st["tileWidthMetres"]
+    lo, hi = min(p[0] for p in poly), max(p[0] for p in poly)
+    for j in range(math.floor(lo / tw + 1e-9), math.ceil(hi / tw - 1e-9)):
+        part = clip_s(clip_s(poly, j * tw, True), (j + 1) * tw, False)
+        if len(part) >= 3:
+            yield part, (lambda s, j=j: st["u0"] + (s / tw - j) * (st["u1"] - st["u0"]))
+
+
 def wall(origin, along, up, poly, strip, base):
     """A planar wall: `poly` in its own plane (s metres along `along`, t metres up `up` from `origin`), mapped on a
-    strip: u = s / tileWidth, v by t - base within the strip, cut where the strip repeats."""
+    strip: u by s inside the strip's rectangle, v by t - base within the strip, cut where the strip repeats and at
+    its tile edges."""
     st = S[strip]; H = st["heightMetres"]; R = st["repeatMetres"]
     lo, hi = min(p[1] for p in poly), max(p[1] for p in poly)
     k0 = base + math.floor((lo - base) / R + 1e-9) * R
@@ -59,9 +76,10 @@ def wall(origin, along, up, poly, strip, base):
     while k < hi - 1e-9:
         part = clip(clip(poly, k, True), k + R, False)
         if len(part) >= 3:
-            pts = [tuple(origin[i] + along[i] * s + up[i] * t for i in range(3)) for s, t in part]
-            uvs = [(s / st["tileWidthMetres"], st["v1"] - ((t - k) / H) * (st["v1"] - st["v0"])) for s, t in part]
-            face(pts, uvs)
+            for piece, U in tiles(part, st):
+                pts = [tuple(origin[i] + along[i] * s + up[i] * t for i in range(3)) for s, t in piece]
+                uvs = [(U(s), st["v1"] - ((t - k) / H) * (st["v1"] - st["v0"])) for s, t in piece]
+                face(pts, uvs)
         k += R
 
 

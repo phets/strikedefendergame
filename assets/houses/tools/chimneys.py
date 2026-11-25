@@ -37,7 +37,8 @@ def build(name, body, top_band):
             while k < z1 - 1e-9:
                 za, zb = max(z0, k), min(z1, k + R)
                 v = lambda z: st["v1"] - ((z - k) / H) * (st["v1"] - st["v0"])
-                u0, u1 = s0 / st["tileWidthMetres"], (s0 + 2 * HALF) / st["tileWidthMetres"]
+                U = lambda s: st["u0"] + s / st["tileWidthMetres"] * (st["u1"] - st["u0"])
+                u0, u1 = U(s0), U(s0 + 2 * HALF)
                 quad([(p0[0], p0[1], za), (p1[0], p1[1], za), (p1[0], p1[1], zb), (p0[0], p0[1], zb)],
                      [(u0, v(za)), (u1, v(za)), (u1, v(zb)), (u0, v(zb))])
                 k += R
@@ -48,16 +49,16 @@ def build(name, body, top_band):
         band("wall_brick", TOP - top_band, TOP, TOP - top_band)
     # the cap: a concrete slab 0.65 m square, 8 cm thick, its edge and top on the plinth's stone; the flue dark
     c = 0.325
-    st = S["plinth"]; v0, v1 = st["v0"], st["v0"] + (st["v1"] - st["v0"]) * 0.08
+    st = S["plinth"]; v0, v1 = st["v0"], st["v0"] + (st["v1"] - st["v0"]) * 0.08; a = st["u0"]
     ring = [(-c, -c), (c, -c), (c, c), (-c, c)]
     for i in range(4):
         p0, p1 = ring[i], ring[(i + 1) % 4]
         quad([(p0[0], p0[1], TOP), (p1[0], p1[1], TOP), (p1[0], p1[1], TOP + 0.08), (p0[0], p0[1], TOP + 0.08)],
-             [(0, v1), (0.02, v1), (0.02, v0), (0, v0)])
-    quad([(x, y, TOP + 0.08) for x, y in ring], [(0, v0), (0.02, v0), (0.02, v0 + 0.002), (0, v0 + 0.002)])
+             [(a, v1), (a + 0.02, v1), (a + 0.02, v0), (a, v0)])
+    quad([(x, y, TOP + 0.08) for x, y in ring], [(a, v0), (a + 0.02, v0), (a + 0.02, v0 + 0.002), (a, v0 + 0.002)])
     f = 0.12; ro = S["roof_felt"]                                      # the flue: a dark square on the cap
     quad([(-f, -f, TOP + 0.085), (f, -f, TOP + 0.085), (f, f, TOP + 0.085), (-f, f, TOP + 0.085)],
-         [(0, ro["v0"]), (0.01, ro["v0"]), (0.01, ro["v0"] + 0.002), (0, ro["v0"] + 0.002)])
+         [(ro["u0"], ro["v0"]), (ro["u0"] + 0.01, ro["v0"]), (ro["u0"] + 0.01, ro["v0"] + 0.002), (ro["u0"], ro["v0"] + 0.002)])
     me = bpy.data.meshes.new(name); bm.normal_update(); bm.to_mesh(me); bm.free()
     return me
 

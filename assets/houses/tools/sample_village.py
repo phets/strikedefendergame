@@ -70,7 +70,7 @@ def material(name, tint_rgb, base_rgb, wear, is_roof, eave, darker):
     R, G, B, A = sw.outputs[0], sw.outputs[1], sw.outputs[2], tw.outputs["Alpha"]
     alpha = ta.outputs["Alpha"]
     # the tint: albedo * tint / baseMean where the alpha says
-    k = tuple(tint_rgb[i] / base_rgb[i] for i in range(3)) + (1.0,)
+    k = tuple(rgb(tint_rgb)[i] / rgb(base_rgb)[i] for i in range(3)) + (1.0,)       # the ratio in linear light
     mul = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); mul.inputs[0].default_value = 1.0
     Lk(ta.outputs["Color"], mul.inputs[6]); mul.inputs[7].default_value = k
     c = mix(ta.outputs["Color"], mul.outputs[2], alpha)
@@ -92,16 +92,12 @@ def material(name, tint_rgb, base_rgb, wear, is_roof, eave, darker):
     if not is_roof:
         mf = math_("MULTIPLY", mf, foot)
     c = mix(c, rgb(WX["moss"]["colour"]), mf)
-    if is_roof:                                                       # tile tone within the roof
-        f = math_("ADD", 0.85, math_("MULTIPLY", A, 0.3))
-        mm = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); mm.inputs[0].default_value = 1.0
-        Lk(c, mm.inputs[6]); cc = node("ShaderNodeCombineColor"); Lk(f, cc.inputs[0]); Lk(f, cc.inputs[1]); Lk(f, cc.inputs[2])
-        Lk(cc.outputs[0], mm.inputs[7]); c = mm.outputs[2]
-    else:                                                             # fade toward grey
-        bw = node("ShaderNodeRGBToBW"); Lk(c, bw.inputs[0])
-        grey = math_("MULTIPLY", bw.outputs[0], 1.1)
-        gc = node("ShaderNodeCombineColor"); Lk(grey, gc.inputs[0]); Lk(grey, gc.inputs[1]); Lk(grey, gc.inputs[2])
-        c = mix(c, gc.outputs[0], math_("MULTIPLY", A, wear * 0.35))
+    # each tile's, brick's or board's tone (trim.json's variation): albedo *= 1 + toneStrength * (a - 0.5) * 2
+    k_ = WX["variation"]["toneStrength"] * 2
+    f = math_("ADD", 1.0 - k_ * 0.5, math_("MULTIPLY", A, k_))
+    mm = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); mm.inputs[0].default_value = 1.0
+    Lk(c, mm.inputs[6]); cc = node("ShaderNodeCombineColor"); Lk(f, cc.inputs[0]); Lk(f, cc.inputs[1]); Lk(f, cc.inputs[2])
+    Lk(cc.outputs[0], mm.inputs[7]); c = mm.outputs[2]
     Lk(c, bsdf.inputs["Base Color"])
     to = node("ShaderNodeTexImage"); to.image = image("trim_orm.png", False); so = node("ShaderNodeSeparateColor"); Lk(to.outputs["Color"], so.inputs[0])
     Lk(so.outputs[1], bsdf.inputs["Roughness"]); bsdf.inputs["Metallic"].default_value = 0.0
@@ -121,6 +117,22 @@ def clip(poly, k, above):
     return out
 
 
+def clip_s(poly, k, above):
+    """The same cut on the first coordinate (along the wall)."""
+    return [(b, a) for a, b in clip([(t, s) for s, t in poly], k, above)]
+
+
+def tiles(poly, st):
+    """The polygon cut at its strip's tile edges along the wall, each piece with u inside the strip's rectangle
+    (u0..u1): u = u0 + fract(s / tileWidth) * (u1 - u0)."""
+    tw = st["tileWidthMetres"]
+    lo, hi = min(p[0] for p in poly), max(p[0] for p in poly)
+    for j in range(math.floor(lo / tw + 1e-9), math.ceil(hi / tw - 1e-9)):
+        part = clip_s(clip_s(poly, j * tw, True), (j + 1) * tw, False)
+        if len(part) >= 3:
+            yield part, (lambda s, j=j: st["u0"] + (s / tw - j) * (st["u1"] - st["u0"]))
+
+
 class Part:
     """Faces of one material."""
     def __init__(self):
@@ -138,8 +150,9 @@ class Part:
         while k < hi - 1e-9:
             part = clip(clip(poly, k, True), k + R, False)
             if len(part) >= 3:
-                self.face([tuple(origin[i] + along[i] * s + up[i] * t for i in range(3)) for s, t in part],
-                          [(s / st["tileWidthMetres"], st["v1"] - ((t - k) / H) * (st["v1"] - st["v0"])) for s, t in part])
+                for piece, U in tiles(part, st):
+                    self.face([tuple(origin[i] + along[i] * s + up[i] * t for i in range(3)) for s, t in piece],
+                              [(U(s), st["v1"] - ((t - k) / H) * (st["v1"] - st["v0"])) for s, t in piece])
             k += R
 
     def opening(self, name, origin, along, up, s0, t0):
@@ -210,8 +223,8 @@ def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, we
             r0 = (-(hx + 0.3), 0, ridge + 0.12); r1 = (hx + 0.3, 0, ridge + 0.12)
             vm = (st["v0"] + st["v1"]) / 2; va = st["v1"] if side < 0 else st["v0"]
             pts = [p0, p1, r1, r0] if side < 0 else [p1, p0, r0, r1]
-            uu = (L + 0.6) / st["tileWidthMetres"]
-            roofp.face(pts, [(0, va), (uu, va), (uu, vm), (0, vm)] if side < 0 else [(uu, va), (0, va), (0, vm), (uu, vm)])
+            ua = st["u0"]; uu = st["u0"] + (L + 0.6) / st["tileWidthMetres"] * (st["u1"] - st["u0"])
+            roofp.face(pts, [(ua, va), (uu, va), (uu, vm), (ua, vm)] if side < 0 else [(uu, va), (ua, va), (ua, vm), (uu, vm)])
     else:
         rise = ridge - eave
         length = math.hypot(D + 2 * ov, rise)

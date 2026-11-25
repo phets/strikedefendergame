@@ -1,17 +1,26 @@
 {
- "about": "The strike game's house trim sheet (a video game: 1985, the villages round Geisa). u and v are fractions of the sheet from its top-left corner, as glTF reads uvs. A strip tiles left to right: the generator maps u = metres along the wall / tileWidthMetres, and v by metres within the strip (heightMetres from its bottom edge v1 to its top edge v0); a strip's content repeats every repeatMetres upward, so storeys stack by starting a new strip at a repeat. An opening is one rectangle, its size in metres as it is on the wall.",
+ "about": "The strike game's house trim sheet (a video game: 1985, the villages round Geisa). u and v are fractions of the sheet from its top-left corner, as glTF reads uvs; `rect` is the same in texels [x, y, width, height]. Every strip and opening sits in a gutter of `gutter` texels, its edge texels extended, so the shader may wrap inside the rectangle. A strip tiles left to right inside u0..u1: u = u0 + fract(metres along the wall / tileWidthMetres) * (u1 - u0), and v by metres within the strip (heightMetres from its bottom edge v1 to its top edge v0); a strip's content repeats every repeatMetres upward, so storeys stack by starting a new strip at a repeat. An opening is one rectangle, its size in metres as it is on the wall.",
  "version": 2,
  "size": [
   2048,
   4096
  ],
+ "gutter": 16,
  "pxPerMetre": 64,
  "openingPxPerMetre": 160,
  "strips": [
   {
    "name": "wall_plaster",
-   "v0": 0.0,
-   "v1": 0.046875,
+   "rect": [
+    16,
+    16,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.00390625,
+   "v1": 0.05078125,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -20,8 +29,16 @@
   },
   {
    "name": "wall_halftimber",
-   "v0": 0.046875,
-   "v1": 0.09375,
+   "rect": [
+    16,
+    240,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.05859375,
+   "v1": 0.10546875,
    "heightMetres": 3.0,
    "tileWidthMetres": 32.4,
    "repeatMetres": 3.0,
@@ -30,8 +47,16 @@
   },
   {
    "name": "wall_brick",
-   "v0": 0.09375,
-   "v1": 0.140625,
+   "rect": [
+    16,
+    464,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.11328125,
+   "v1": 0.16015625,
    "heightMetres": 3.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 1.0,
@@ -40,8 +65,16 @@
   },
   {
    "name": "wall_roughcast_grey",
-   "v0": 0.140625,
-   "v1": 0.1875,
+   "rect": [
+    16,
+    688,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.16796875,
+   "v1": 0.21484375,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -50,8 +83,16 @@
   },
   {
    "name": "wall_barn_boards",
-   "v0": 0.1875,
-   "v1": 0.234375,
+   "rect": [
+    16,
+    912,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.22265625,
+   "v1": 0.26953125,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -60,8 +101,16 @@
   },
   {
    "name": "roof_clay",
-   "v0": 0.234375,
-   "v1": 0.28125,
+   "rect": [
+    16,
+    1136,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.27734375,
+   "v1": 0.32421875,
    "heightMetres": 3.0,
    "tileWidthMetres": 33.0,
    "repeatMetres": 3.0,
@@ -70,8 +119,16 @@
   },
   {
    "name": "roof_slate",
-   "v0": 0.28125,
-   "v1": 0.328125,
+   "rect": [
+    16,
+    1360,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.33203125,
+   "v1": 0.37890625,
    "heightMetres": 3.0,
    "tileWidthMetres": 33.0,
    "repeatMetres": 3.0,
@@ -80,8 +137,16 @@
   },
   {
    "name": "roof_corrugated",
-   "v0": 0.328125,
-   "v1": 0.359375,
+   "rect": [
+    16,
+    1584,
+    2016,
+    128
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.38671875,
+   "v1": 0.41796875,
    "heightMetres": 2.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 2.0,
@@ -90,8 +155,16 @@
   },
   {
    "name": "plinth",
-   "v0": 0.359375,
-   "v1": 0.375,
+   "rect": [
+    16,
+    1744,
+    2016,
+    64
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.42578125,
+   "v1": 0.44140625,
    "heightMetres": 1.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 1.0,
@@ -100,8 +173,16 @@
   },
   {
    "name": "eaves",
-   "v0": 0.375,
-   "v1": 0.3828125,
+   "rect": [
+    16,
+    1840,
+    2016,
+    32
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.44921875,
+   "v1": 0.45703125,
    "heightMetres": 0.5,
    "tileWidthMetres": 32.0,
    "repeatMetres": 0.5,
@@ -110,8 +191,16 @@
   },
   {
    "name": "roof_ridge",
-   "v0": 0.3828125,
-   "v1": 0.390625,
+   "rect": [
+    16,
+    1904,
+    2016,
+    32
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.46484375,
+   "v1": 0.47265625,
    "heightMetres": 0.5,
    "tileWidthMetres": 32.0,
    "repeatMetres": 0.5,
@@ -120,8 +209,16 @@
   },
   {
    "name": "wall_concrete_block",
-   "v0": 0.390625,
-   "v1": 0.4375,
+   "rect": [
+    16,
+    1968,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.48046875,
+   "v1": 0.52734375,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -130,8 +227,16 @@
   },
   {
    "name": "wall_corrugated",
-   "v0": 0.4375,
-   "v1": 0.484375,
+   "rect": [
+    16,
+    2192,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.53515625,
+   "v1": 0.58203125,
    "heightMetres": 3.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 3.0,
@@ -140,8 +245,16 @@
   },
   {
    "name": "wall_planks_rough",
-   "v0": 0.484375,
-   "v1": 0.53125,
+   "rect": [
+    16,
+    2416,
+    2016,
+    192
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.58984375,
+   "v1": 0.63671875,
    "heightMetres": 3.0,
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
@@ -150,8 +263,16 @@
   },
   {
    "name": "roof_felt",
-   "v0": 0.53125,
-   "v1": 0.5625,
+   "rect": [
+    16,
+    2640,
+    2016,
+    128
+   ],
+   "u0": 0.0078125,
+   "u1": 0.9921875,
+   "v0": 0.64453125,
+   "v1": 0.67578125,
    "heightMetres": 2.0,
    "tileWidthMetres": 32.0,
    "repeatMetres": 2.0,
@@ -162,100 +283,160 @@
  "openings": [
   {
    "name": "window_shutters",
-   "u0": 0.00390625,
-   "v0": 0.564453125,
-   "u1": 0.16015625,
-   "v1": 0.615234375,
+   "rect": [
+    16,
+    2800,
+    320,
+    208
+   ],
+   "u0": 0.0078125,
+   "v0": 0.68359375,
+   "u1": 0.1640625,
+   "v1": 0.734375,
    "widthMetres": 2.0,
    "heightMetres": 1.3,
    "note": "a two-leaf casement window 1.0 m wide with a transom, louvred shutters open either side (the whole 2.0 m)"
   },
   {
    "name": "window_small",
-   "u0": 0.166015625,
-   "v0": 0.564453125,
-   "u1": 0.228515625,
-   "v1": 0.603515625,
+   "rect": [
+    368,
+    2800,
+    128,
+    160
+   ],
+   "u0": 0.1796875,
+   "v0": 0.68359375,
+   "u1": 0.2421875,
+   "v1": 0.72265625,
    "widthMetres": 0.8,
    "heightMetres": 1.0,
    "note": "a small single window (stair, bath, stable)"
   },
   {
    "name": "window_wide",
-   "u0": 0.234375,
-   "v0": 0.564453125,
-   "u1": 0.34375,
-   "v1": 0.619140625,
+   "rect": [
+    528,
+    2800,
+    224,
+    224
+   ],
+   "u0": 0.2578125,
+   "v0": 0.68359375,
+   "u1": 0.3671875,
+   "v1": 0.73828125,
    "widthMetres": 1.4,
    "heightMetres": 1.4,
    "note": "a three-leaf window of the 1960s and 70s, no shutters"
   },
   {
    "name": "door_front",
-   "u0": 0.349609375,
-   "v0": 0.564453125,
-   "u1": 0.427734375,
-   "v1": 0.646484375,
+   "rect": [
+    784,
+    2800,
+    160,
+    336
+   ],
+   "u0": 0.3828125,
+   "v0": 0.68359375,
+   "u1": 0.4609375,
+   "v1": 0.765625,
    "widthMetres": 1.0,
    "heightMetres": 2.1,
    "note": "a panelled wooden front door with glazing (ambientCG Door001)"
   },
   {
    "name": "door_barn",
-   "u0": 0.43359375,
-   "v0": 0.564453125,
-   "u1": 0.65234375,
-   "v1": 0.673828125,
+   "rect": [
+    976,
+    2800,
+    448,
+    448
+   ],
+   "u0": 0.4765625,
+   "v0": 0.68359375,
+   "u1": 0.6953125,
+   "v1": 0.79296875,
    "widthMetres": 2.8,
    "heightMetres": 2.8,
    "note": "a two-leaf barn door of boards with Z braces"
   },
   {
    "name": "door_garage",
-   "u0": 0.658203125,
-   "v0": 0.564453125,
-   "u1": 0.853515625,
-   "v1": 0.650390625,
+   "rect": [
+    1456,
+    2800,
+    400,
+    352
+   ],
+   "u0": 0.7109375,
+   "v0": 0.68359375,
+   "u1": 0.90625,
+   "v1": 0.76953125,
    "widthMetres": 2.5,
    "heightMetres": 2.2,
    "note": "an up-and-over garage door of upright boards"
   },
   {
    "name": "door_shed",
-   "u0": 0.859375,
-   "v0": 0.564453125,
-   "u1": 0.9375,
-   "v1": 0.642578125,
+   "rect": [
+    16,
+    3280,
+    160,
+    320
+   ],
+   "u0": 0.0078125,
+   "v0": 0.80078125,
+   "u1": 0.0859375,
+   "v1": 0.87890625,
    "widthMetres": 1.0,
    "heightMetres": 2.0,
    "note": "a single board door with a Z brace: sheds and byres"
   },
   {
    "name": "door_garage_metal",
-   "u0": 0.00390625,
-   "v0": 0.6767578125,
-   "u1": 0.19140625,
-   "v1": 0.7587890625,
+   "rect": [
+    208,
+    3280,
+    384,
+    336
+   ],
+   "u0": 0.1015625,
+   "v0": 0.80078125,
+   "u1": 0.2890625,
+   "v1": 0.8828125,
    "widthMetres": 2.4,
    "heightMetres": 2.1,
    "note": "the GDR up-and-over garage door of ribbed sheet metal"
   },
   {
    "name": "window_stable",
-   "u0": 0.197265625,
-   "v0": 0.6767578125,
-   "u1": 0.259765625,
-   "v1": 0.7001953125,
+   "rect": [
+    624,
+    3280,
+    128,
+    96
+   ],
+   "u0": 0.3046875,
+   "v0": 0.80078125,
+   "u1": 0.3671875,
+   "v1": 0.82421875,
    "widthMetres": 0.8,
    "heightMetres": 0.6,
    "note": "a small low stable window, two panes"
   },
   {
    "name": "vent_barn",
-   "u0": 0.265625,
-   "v0": 0.6767578125,
-   "u1": 0.3125,
-   "v1": 0.7119140625,
+   "rect": [
+    784,
+    3280,
+    96,
+    144
+   ],
+   "u0": 0.3828125,
+   "v0": 0.80078125,
+   "u1": 0.4296875,
+   "v1": 0.8359375,
    "widthMetres": 0.6,
    "heightMetres": 0.9,
    "note": "a louvred board vent: barns and haylofts"
@@ -263,7 +444,12 @@
  ],
  "weathering": {
   "texture": "trim_weather.png",
-  "about": "Four masks in the same layout as the sheet, each 0 to 1, dialled per house by `wear` (0 new, 1 a border village of 1985 at its worst; most houses 0.4 to 0.8). The generator computes two gradients itself from each wall's own height, since a tiling strip cannot know where its eaves are.",
+  "size": [
+   1024,
+   2048
+  ],
+  "colorSpace": "linear",
+  "about": "Half the sheet's resolution, its layout the same (the rects scale by 0.5; the gutters are 8 texels). Four masks in the same layout as the sheet, each 0 to 1, dialled per house by `wear` (0 new, 1 a border village of 1985 at its worst; most houses 0.4 to 0.8). The generator computes two gradients itself from each wall's own height, since a tiling strip cannot know where its eaves are.",
   "wear": {
    "new": 0.0,
    "typical1985": [
@@ -314,12 +500,13 @@
   },
   "variation": {
    "channel": "a",
-   "walls": "fade: albedo = mix(albedo, luminance(albedo) * 1.1, wear * 0.35 * a)",
-   "roofs": "tile tone within a roof: albedo *= 0.85 + 0.3 * a"
+   "what": "the tone of each roof tile, slate, brick, block, board or sheet; a fine mottle on plaster and render; 0.5 on openings. Large fades and sun-bleach are the shader's, in world space.",
+   "formula": "albedo *= 1 + toneStrength * (a - 0.5) * 2",
+   "toneStrength": 0.12
   }
  },
  "tints": {
-  "about": "Per-house colours for the tintable strips (albedo alpha 1): the shader moves the strip's mean colour (baseMean) to the picked tint, albedo * tint / baseMean. From Geisa's photos and the region's roofs.",
+  "about": "Per-house colours for the tintable strips (albedo alpha 1): the shader moves the strip's mean colour (baseMean) to the picked tint, in linear light: albedo * linear(tint) / linear(baseMean), the colours given in sRGB. From Geisa's photos and the region's roofs. Pick by `weights`: Geisa's plaster is mostly pale pink, ochre, pale yellow and pale grey; white is the exception.",
   "wall_plaster": {
    "baseMean": [
     226,
@@ -329,34 +516,64 @@
    "palette": [
     [
      228,
-     222,
-     208
+     186,
+     172
     ],
     [
-     226,
-     198,
-     186
+     216,
+     176,
+     116
     ],
     [
-     218,
+     232,
+     210,
+     138
+    ],
+    [
      192,
-     142
+     192,
+     188
+    ],
+    [
+     224,
+     172,
+     136
+    ],
+    [
+     204,
+     184,
+     146
+    ],
+    [
+     216,
+     204,
+     178
     ],
     [
      228,
-     214,
-     162
-    ],
-    [
-     198,
-     196,
-     190
-    ],
-    [
-     214,
-     206,
-     188
+     222,
+     208
     ]
+   ],
+   "names": [
+    "pale pink",
+    "ochre",
+    "pale yellow",
+    "pale grey",
+    "apricot",
+    "sand",
+    "cream",
+    "off-white"
+   ],
+   "weights": [
+    0.2,
+    0.17,
+    0.17,
+    0.14,
+    0.1,
+    0.1,
+    0.07,
+    0.05
    ]
   },
   "wall_halftimber": {
@@ -367,20 +584,44 @@
    ],
    "palette": [
     [
-     228,
      222,
-     208
+     202,
+     172
     ],
     [
-     220,
-     214,
-     196
+     230,
+     208,
+     150
+    ],
+    [
+     226,
+     192,
+     178
     ],
     [
      214,
      206,
      188
+    ],
+    [
+     228,
+     222,
+     208
     ]
+   ],
+   "names": [
+    "warm cream",
+    "pale yellow",
+    "pale pink",
+    "cream",
+    "off-white"
+   ],
+   "weights": [
+    0.3,
+    0.25,
+    0.2,
+    0.15,
+    0.1
    ]
   },
   "roof_clay": {
@@ -451,8 +692,24 @@
   }
  },
  "looks": {
-  "about": "Recipes for the generator to pick by footprint size and tag: which strips and openings each look uses.",
+  "about": "Recipes for the generator, picked by the map's tags and the footprint's area (m²): the first look whose `tags` holds the building's building=* value wins; an untagged building (building=yes) takes the look whose `untaggedArea` holds its area. `areaM2` is the range the look is drawn for; outside it the generator still uses it, clamped.",
   "house": {
+   "tags": [
+    "house",
+    "detached",
+    "semidetached_house",
+    "terrace",
+    "residential",
+    "farm"
+   ],
+   "untaggedArea": [
+    60,
+    400
+   ],
+   "areaM2": [
+    50,
+    400
+   ],
    "walls": [
     "wall_plaster",
     "wall_halftimber"
@@ -474,6 +731,15 @@
    ]
   },
   "house_gdr": {
+   "tags": [
+    "apartments"
+   ],
+   "untaggedArea": null,
+   "areaM2": [
+    80,
+    600
+   ],
+   "side": "east of the border only",
    "walls": [
     "wall_roughcast_grey",
     "wall_plaster"
@@ -493,6 +759,21 @@
    ]
   },
   "barn": {
+   "tags": [
+    "barn",
+    "farm_auxiliary",
+    "cowshed",
+    "stable",
+    "agricultural"
+   ],
+   "untaggedArea": [
+    400,
+    5000
+   ],
+   "areaM2": [
+    60,
+    1500
+   ],
    "walls": [
     "wall_barn_boards"
    ],
@@ -513,6 +794,20 @@
    ]
   },
   "shed": {
+   "tags": [
+    "shed",
+    "hut",
+    "roof",
+    "carport"
+   ],
+   "untaggedArea": [
+    0,
+    25
+   ],
+   "areaM2": [
+    4,
+    40
+   ],
    "walls": [
     "wall_planks_rough",
     "wall_corrugated"
@@ -532,6 +827,18 @@
    ]
   },
   "garage": {
+   "tags": [
+    "garage",
+    "garages"
+   ],
+   "untaggedArea": [
+    25,
+    60
+   ],
+   "areaM2": [
+    12,
+    300
+   ],
    "walls": [
     "wall_concrete_block",
     "wall_roughcast_grey"

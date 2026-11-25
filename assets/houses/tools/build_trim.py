@@ -22,6 +22,9 @@ W = 2048                       # the sheet's width
 HS = 4096                      # its height: two squares, the second for the outbuildings, the ridge and the openings
 PX = 64                        # texels a metre in the strips
 OPX = 160                      # texels a metre in the openings
+G = 16                         # the gutter round every strip and opening, its own edge texels extended (mips never
+CW = W - 2 * G                 # bleed one into the next when the shader wraps a tile inside its rectangle); a strip's
+                               # content is CW wide
 
 
 def find(folder, *keys):
@@ -93,29 +96,38 @@ normal = Image.new("RGB", (W, HS), (128, 128, 255))
 orm = Image.new("RGB", (W, HS), (255, 220, 0))
 regions = []                   # each strip's and opening's rectangle and repeat, for the weathering masks
 spec = {"about": "The strike game's house trim sheet (a video game: 1985, the villages round Geisa). u and v are "
-                 "fractions of the sheet from its top-left corner, as glTF reads uvs. A strip tiles left to right: the "
-                 "generator maps u = metres along the wall / tileWidthMetres, and v by metres within the strip "
+                 "fractions of the sheet from its top-left corner, as glTF reads uvs; `rect` is the same in texels "
+                 "[x, y, width, height]. Every strip and opening sits in a gutter of `gutter` texels, its edge texels "
+                 "extended, so the shader may wrap inside the rectangle. A strip tiles left to right inside u0..u1: "
+                 "u = u0 + fract(metres along the wall / tileWidthMetres) * (u1 - u0), and v by metres within the strip "
                  "(heightMetres from its bottom edge v1 to its top edge v0); a strip's content repeats every "
                  "repeatMetres upward, so storeys stack by starting a new strip at a repeat. An opening is one "
                  "rectangle, its size in metres as it is on the wall.",
-        "version": 2, "size": [W, HS], "pxPerMetre": PX, "openingPxPerMetre": OPX, "strips": [], "openings": []}
-y = 0
+        "version": 2, "size": [W, HS], "gutter": G, "pxPerMetre": PX, "openingPxPerMetre": OPX, "strips": [], "openings": []}
+y = G
+
+
+def padded(im):
+    """An image with a gutter G wide on all four sides, its own edge texels extended."""
+    a = np.asarray(im)
+    pad = ((G, G), (G, G)) + (((0, 0),) if a.ndim == 3 else ())
+    return Image.fromarray(np.pad(a, pad, mode="edge"))
 
 
 def put(name, layers, tile_w, height_m, repeat_m, tintable, note):
-    """Lays a strip at the next row down and records it."""
+    """Lays a strip at the next row down, its content CW wide inside a gutter, and records it."""
     global y
     h = layers["c"].size[1]
-    c = layers["c"].convert("RGBA"); c.putalpha(255 if tintable else 0)
-    if "mask" in layers:
-        c.putalpha(layers["mask"])
-    albedo.paste(c, (0, y)); normal.paste(layers["n"], (0, y))
-    orm.paste(Image.merge("RGB", (layers["a"], layers["r"], Image.new("L", (W, h), 0))), (0, y))
-    spec["strips"].append({"name": name, "v0": y / HS, "v1": (y + h) / HS, "heightMetres": height_m,
-                           "tileWidthMetres": round(tile_w, 4), "repeatMetres": repeat_m, "tintable": tintable,
-                           "note": note})
-    regions.append(("strip", name, 0, y, W, h, round(repeat_m * PX)))
-    y += h
+    fit = lambda im, how=Image.LANCZOS: im if im.size[0] == CW else im.resize((CW, h), how)
+    c = fit(layers["c"]).convert("RGBA")
+    c.putalpha(fit(layers["mask"], Image.NEAREST) if "mask" in layers else Image.new("L", (CW, h), 255 if tintable else 0))
+    albedo.paste(padded(c), (0, y - G)); normal.paste(padded(fit(layers["n"])), (0, y - G))
+    orm.paste(padded(Image.merge("RGB", (fit(layers["a"]), fit(layers["r"]), Image.new("L", (CW, h), 0)))), (0, y - G))
+    spec["strips"].append({"name": name, "rect": [G, y, CW, h], "u0": G / W, "u1": (G + CW) / W, "v0": y / HS,
+                           "v1": (y + h) / HS, "heightMetres": height_m, "tileWidthMetres": round(tile_w, 4),
+                           "repeatMetres": repeat_m, "tintable": tintable, "note": note})
+    regions.append({"kind": "strip", "name": name, "rect": (G, y, CW, h), "rep": round(repeat_m * PX), "tile": tile_w})
+    y += h + 2 * G
 
 
 # --- the walls (3 m: one storey)
@@ -262,28 +274,30 @@ s, tw = strip(felt, 2.0, 2.0)
 put("roof_felt", s, tw, 2.0, 2.0, False, "bitumen roofing felt in rolls: the flat and pent roofs of garages and sheds")
 
 # --- the openings, at OPX texels a metre, in rows below
-oy = y + 8
-ox = 8
+oy = y
+ox = G
 row_h = 0
 
 
 def opening(name, w_m, h_m, draw, note):
-    """Paints an opening (draw(colour, height, roughness) paints on the three images it is given) and records it."""
+    """Paints an opening (draw(colour, height, roughness) paints on the three images it is given) inside its gutter,
+    and records it."""
     global ox, oy, row_h
     w, h = round(w_m * OPX), round(h_m * OPX)
-    if ox + w > W - 8:                                                # a new row of openings
-        ox, oy, row_h = 8, oy + row_h + 12, 0
+    if ox + w > W - G:                                                # a new row of openings
+        ox, oy, row_h = G, oy + row_h + 2 * G, 0
     c = Image.new("RGB", (w, h)); hh = Image.new("L", (w, h), 128); r = Image.new("L", (w, h), 200)
     draw(c, hh, r)
     a = Image.fromarray(np.uint8(140 + np.asarray(hh.filter(ImageFilter.GaussianBlur(4))).astype(np.float32) * 115 / 255))
     ca = c.convert("RGBA"); ca.putalpha(0)                           # an opening is never tinted
-    albedo.paste(ca, (ox, oy))
-    normal.paste(solid_normal(hh.filter(ImageFilter.GaussianBlur(1.5)), 4), (ox, oy))
-    orm.paste(Image.merge("RGB", (a, r, Image.new("L", (w, h), 0))), (ox, oy))
-    spec["openings"].append({"name": name, "u0": ox / W, "v0": oy / HS, "u1": (ox + w) / W, "v1": (oy + h) / HS,
-                             "widthMetres": w_m, "heightMetres": h_m, "note": note})
-    regions.append(("opening", name, ox, oy, w, h, h))
-    ox += w + 12; row_h = max(row_h, h)
+    albedo.paste(padded(ca), (ox - G, oy - G))
+    normal.paste(padded(solid_normal(hh.filter(ImageFilter.GaussianBlur(1.5)), 4)), (ox - G, oy - G))
+    orm.paste(padded(Image.merge("RGB", (a, r, Image.new("L", (w, h), 0)))), (ox - G, oy - G))
+    spec["openings"].append({"name": name, "rect": [ox, oy, w, h], "u0": ox / W, "v0": oy / HS, "u1": (ox + w) / W,
+                             "v1": (oy + h) / HS, "widthMetres": w_m, "heightMetres": h_m, "note": note})
+    regions.append({"kind": "opening", "name": name, "rect": (ox, oy, w, h), "rep": h, "tile": w_m})
+    ox += w + 2 * G; row_h = max(row_h, h)
+    assert oy + h + G <= HS, "the openings overflow the sheet"
 
 
 FRAME, GLASS, SHUTTER = (226, 224, 214), (46, 56, 64), (58, 84, 58)
@@ -440,24 +454,53 @@ def smooth(x, a, b):
     return t * t * (3 - 2 * t)
 
 
+# channel A: the tone of each tile, brick, block or sheet (a cell grid that tiles with its strip: cell width and
+# height in metres, every other row offset by half a cell); elsewhere a fine mottle. Large soft patches (fade,
+# sun-bleach, retiled areas) are the shader's, in world space, since a strip repeats every few metres.
+CELLS = {"roof_clay": (0.21, 0.25, True), "roof_slate": (0.25, 3.0 / 16, True), "wall_brick": (0.25, 1 / 14, True),
+         "plinth": (0.5, 0.25, True), "wall_concrete_block": (0.5, 0.25, True), "roof_ridge": (0.4, None, False),
+         "roof_corrugated": (1.0, None, False), "wall_corrugated": (1.0, None, False), "roof_felt": (None, 1.0, False),
+         "wall_planks_rough": (None, 0.2, False), "wall_barn_boards": (0.2, None, False)}
+
+
+def cell_tone(name, rep, w, tile_m):
+    cw_m, ch_m, offset = CELLS[name]
+    nx = 1 if cw_m is None else max(1, round(tile_m / cw_m))            # cells across the tile, a whole number
+    ny = 1 if ch_m is None else max(1, round(rep / (ch_m * PX)))        # rows in a repeat, a whole number
+    vals = rng.random((ny, nx))
+    ys = (np.arange(rep) * ny // rep)[:, None]
+    xs = np.arange(w)[None, :] * nx / w
+    xs = (xs + np.where(ys % 2 == 1, 0.5 if offset else 0, 0)).astype(int) % nx
+    return 0.15 + 0.7 * vals[ys, xs]
+
+
 weather = np.zeros((HS, W, 4), np.float32)
-for kind, name, x0, y0, w, h, rep in regions:
-    rep = max(8, min(rep, h)) if kind == "strip" else h
-    ww = w if kind == "strip" else w
-    streaks = periodic_noise(rep, ww, 0.15, 1.6)                       # grime: upright streaks and blotches
-    blots = periodic_noise(rep, ww, 0.6, 0.6)
+for reg in regions:
+    x0, y0, w, h = reg["rect"]; name = reg["name"]
+    rep = max(8, min(reg["rep"], h)) if reg["kind"] == "strip" else h
+    streaks = periodic_noise(rep, w, 0.15, 1.6)                       # grime: upright streaks and blotches
+    blots = periodic_noise(rep, w, 0.6, 0.6)
     grime = np.clip(0.65 * smooth(streaks, 0.55, 0.85) + 0.5 * smooth(blots, 0.6, 0.9), 0, 1)
-    patches = smooth(periodic_noise(rep, ww, 0.9, 0.7), 0.62, 0.7)      # patched and flaking plaster: hard-edged blobs
-    moss = smooth(periodic_noise(rep, ww, 0.25, 0.25), 0.5, 0.8)        # moss and lichen: small clumps
-    var = periodic_noise(rep, ww, 3.0, 2.0)                             # fade, or a roof's tile tone: large and soft
+    patches = smooth(periodic_noise(rep, w, 0.9, 0.7), 0.62, 0.7)      # patched and flaking plaster: hard-edged blobs
+    moss = smooth(periodic_noise(rep, w, 0.25, 0.25), 0.5, 0.8)        # moss and lichen: small clumps
+    if reg["kind"] == "opening":
+        var = np.full((rep, w), 0.5)
+    elif name in CELLS:
+        var = cell_tone(name, rep, w, reg["tile"])
+    else:                                                              # plaster and render: a fine mottle
+        m = periodic_noise(rep, w, 0.06, 0.06)
+        var = smooth(m, np.quantile(m, 0.03), np.quantile(m, 0.97))
     tile = np.stack([grime, patches, moss, var], axis=-1)
-    reps = math.ceil(h / rep)
-    weather[y0:y0 + h, x0:x0 + w] = np.tile(tile, (reps, 1, 1))[:h]
-Image.fromarray(np.uint8(np.clip(weather * 255, 0, 255)), "RGBA").save(os.path.join(OUT, "trim_weather.png"))
+    full = np.tile(tile, (math.ceil(h / rep), 1, 1))[:h]
+    weather[y0 - G:y0 + h + G, x0 - G:x0 + w + G] = np.pad(full, ((G, G), (G, G), (0, 0)), mode="edge")
+# half the sheet's resolution, the same layout: the masks are soft
+Image.fromarray(np.uint8(np.clip(weather * 255, 0, 255)), "RGBA").resize((W // 2, HS // 2), Image.BOX).save(
+    os.path.join(OUT, "trim_weather.png"))
 
 spec["weathering"] = {
-    "texture": "trim_weather.png",
-    "about": "Four masks in the same layout as the sheet, each 0 to 1, dialled per house by `wear` (0 new, 1 a border "
+    "texture": "trim_weather.png", "size": [W // 2, HS // 2], "colorSpace": "linear",
+    "about": "Half the sheet's resolution, its layout the same (the rects scale by 0.5; the gutters are 8 texels). "
+             +"Four masks in the same layout as the sheet, each 0 to 1, dialled per house by `wear` (0 new, 1 a border "
              "village of 1985 at its worst; most houses 0.4 to 0.8). The generator computes two gradients itself from "
              "each wall's own height, since a tiling strip cannot know where its eaves are.",
     "wear": {"new": 0.0, "typical1985": [0.4, 0.8], "worst": 1.0},
@@ -472,29 +515,50 @@ spec["weathering"] = {
              "appliesTo": "roofs fully; the plinth and the foot of walls through the foot gradient",
              "formula": "albedo = mix(albedo, colour, wear * strength * b * (isRoof ? 1 : foot))"},
     "variation": {"channel": "a",
-                  "walls": "fade: albedo = mix(albedo, luminance(albedo) * 1.1, wear * 0.35 * a)",
-                  "roofs": "tile tone within a roof: albedo *= 0.85 + 0.3 * a"},
+                  "what": "the tone of each roof tile, slate, brick, block, board or sheet; a fine mottle on plaster "
+                          "and render; 0.5 on openings. Large fades and sun-bleach are the shader's, in world space.",
+                  "formula": "albedo *= 1 + toneStrength * (a - 0.5) * 2", "toneStrength": 0.12},
 }
 spec["tints"] = {
     "about": "Per-house colours for the tintable strips (albedo alpha 1): the shader moves the strip's mean colour "
-             "(baseMean) to the picked tint, albedo * tint / baseMean. From Geisa's photos and the region's roofs.",
-    "wall_plaster": {"baseMean": [226, 220, 206], "palette": [[228, 222, 208], [226, 198, 186], [218, 192, 142], [228, 214, 162], [198, 196, 190], [214, 206, 188]]},
-    "wall_halftimber": {"baseMean": [226, 220, 206], "palette": [[228, 222, 208], [220, 214, 196], [214, 206, 188]]},
+             "(baseMean) to the picked tint, in linear light: albedo * linear(tint) / linear(baseMean), the colours "
+             "given in sRGB. From Geisa's photos and the region's roofs. "
+             "Pick by `weights`: Geisa's plaster is mostly pale pink, ochre, pale yellow and pale grey; white is the "
+             "exception.",
+    "wall_plaster": {"baseMean": [226, 220, 206],
+                     "palette": [[228, 186, 172], [216, 176, 116], [232, 210, 138], [192, 192, 188], [224, 172, 136],
+                                 [204, 184, 146], [216, 204, 178], [228, 222, 208]],
+                     "names": ["pale pink", "ochre", "pale yellow", "pale grey", "apricot", "sand", "cream", "off-white"],
+                     "weights": [0.2, 0.17, 0.17, 0.14, 0.1, 0.1, 0.07, 0.05]},
+    "wall_halftimber": {"baseMean": [226, 220, 206],
+                        "palette": [[222, 202, 172], [230, 208, 150], [226, 192, 178], [214, 206, 188], [228, 222, 208]],
+                        "names": ["warm cream", "pale yellow", "pale pink", "cream", "off-white"],
+                        "weights": [0.3, 0.25, 0.2, 0.15, 0.1]},
     "roof_clay": {"baseMean": [132, 70, 50], "palette": [[132, 70, 50], [118, 62, 46], [146, 82, 58], [104, 66, 52], [124, 78, 60]]},
     "roof_slate": {"baseMean": [78, 82, 88], "palette": [[78, 82, 88], [66, 70, 76], [90, 92, 96]]},
     "roof_ridge": {"baseMean": [140, 74, 52], "palette": "the roof's own tint"},
 }
 spec["looks"] = {
-    "about": "Recipes for the generator to pick by footprint size and tag: which strips and openings each look uses.",
-    "house": {"walls": ["wall_plaster", "wall_halftimber"], "roof": ["roof_clay", "roof_slate"], "plinth": "plinth",
+    "about": "Recipes for the generator, picked by the map's tags and the footprint's area (m²): the first look whose "
+             "`tags` holds the building's building=* value wins; an untagged building (building=yes) takes the look "
+             "whose `untaggedArea` holds its area. `areaM2` is the range the look is drawn for; outside it the "
+             "generator still uses it, clamped.",
+    "house": {"tags": ["house", "detached", "semidetached_house", "terrace", "residential", "farm"], "untaggedArea": [60, 400],
+              "areaM2": [50, 400],
+              "walls": ["wall_plaster", "wall_halftimber"], "roof": ["roof_clay", "roof_slate"], "plinth": "plinth",
               "openings": ["window_shutters", "window_wide", "window_small", "door_front"], "chimneys": [1, 2]},
-    "house_gdr": {"walls": ["wall_roughcast_grey", "wall_plaster"], "roof": ["roof_clay"], "plinth": "plinth",
+    "house_gdr": {"tags": ["apartments"], "untaggedArea": None, "areaM2": [80, 600], "side": "east of the border only",
+                  "walls": ["wall_roughcast_grey", "wall_plaster"], "roof": ["roof_clay"], "plinth": "plinth",
                   "openings": ["window_wide", "window_small", "door_front"], "chimneys": [1, 1]},
-    "barn": {"walls": ["wall_barn_boards"], "lower": "wall_plaster or wall_concrete_block to 1 m", "roof": ["roof_clay", "roof_corrugated"],
+    "barn": {"tags": ["barn", "farm_auxiliary", "cowshed", "stable", "agricultural"], "untaggedArea": [400, 5000],
+             "areaM2": [60, 1500],
+             "walls": ["wall_barn_boards"], "lower": "wall_plaster or wall_concrete_block to 1 m", "roof": ["roof_clay", "roof_corrugated"],
              "plinth": "plinth", "openings": ["door_barn", "vent_barn", "window_stable"], "chimneys": [0, 0]},
-    "shed": {"walls": ["wall_planks_rough", "wall_corrugated"], "roof": ["roof_corrugated", "roof_felt"], "roofForm": "pent",
+    "shed": {"tags": ["shed", "hut", "roof", "carport"], "untaggedArea": [0, 25], "areaM2": [4, 40],
+             "walls": ["wall_planks_rough", "wall_corrugated"], "roof": ["roof_corrugated", "roof_felt"], "roofForm": "pent",
              "openings": ["door_shed", "window_stable"], "chimneys": [0, 0]},
-    "garage": {"walls": ["wall_concrete_block", "wall_roughcast_grey"], "roof": ["roof_felt"], "roofForm": "flat or pent",
+    "garage": {"tags": ["garage", "garages"], "untaggedArea": [25, 60], "areaM2": [12, 300],
+               "walls": ["wall_concrete_block", "wall_roughcast_grey"], "roof": ["roof_felt"], "roofForm": "flat or pent",
                "openings": ["door_garage_metal", "door_garage"], "chimneys": [0, 0]},
 }
 spec["pieces"] = {"chimneys": "chimneys.glb: nodes chimney_brick and chimney_plaster; the pivot at the base's middle, "
