@@ -11,7 +11,7 @@ patch. The old game's downloaded T-72 is not used or restyled.
 |---|---|---|
 | `near` | 4,404 | `hull` › `turret` › `gun` › `muzzle`; `hull` › `wheels_L`, `wheels_R`, `tracks_L`, `tracks_R` |
 | `middle` | 1,038 | `hull` (the wheels in it) › `turret` › `gun` › `muzzle`; `hull` › `tracks_L`, `tracks_R` |
-| `far` | 154 | `hull` (the tracks as blocks) › `turret` › `gun` › `muzzle` |
+| `far` | 156 | `hull` (the tracks as blocks) › `turret` › `gun` › `muzzle` |
 
 - **Detail:** near holds the glacis and its splash board, the skirts, fender boxes and tanks, the rear drums and log, and
   six road wheels, an idler, a sprocket and three return rollers a side. Its tracks have 97 links a side. Its turret

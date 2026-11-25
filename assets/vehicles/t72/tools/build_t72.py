@@ -315,7 +315,8 @@ def hull_far():
     for s in (-1, 1):
         b.prism([(-3.45, 0.55), (-3.0, 0.0), (2.4, 0.0), (3.3, 0.55), (3.3, 0.80), (-3.45, 0.80)],
                 s * TRACK_X - TRACK_W / 2, s * TRACK_X + TRACK_W / 2, "track")
-    b.box((0, YR - 0.3, 1.22), (1.9, 0.55, 0.55), "paint", faces=("top", "back", "left", "right"))
+    b.box((0, YR - 0.3, 1.22), (1.9, 0.55, 0.55), "steel", faces=("top", "back", "left", "right"))
+    b.box((0, -2.35, DECK + 0.012), (2.1, 1.7, 0.024), "grille", faces=("top",))     # the engine deck's dark grille
     return b
 
 
