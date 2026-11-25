@@ -37,14 +37,18 @@ try {
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
   await page.waitForFunction(() => window.__strike.time() > 25, null, { timeout: 60000 });
-  const line = await page.evaluate(() => window.__strike.aheadOfLead(20));
+  // GUNS (the fleet's second asset) clicked on the column, ahead of its lead: paused to aim, as a player would.
+  await page.keyboard.press('KeyP');
+  await page.evaluate(() => window.__strike.pick(1));
+  const line = await page.evaluate(() => window.__strike.aheadOfLead(25));
   if (line) {
-    await page.mouse.move(line.a.x, line.a.y);
+    // A click: the tightest salvo, on the middle of the drawing (where the lead will be).
+    await page.mouse.move((line.a.x + line.b.x) / 2, (line.a.y + line.b.y) / 2);
     await page.mouse.down();
-    await page.mouse.move(line.b.x, line.b.y, { steps: 6 });
     await page.mouse.up();
   }
   const isOrdered = await page.evaluate(() => !window.__strike.isReady());
+  await page.keyboard.press('KeyP');
   await page.waitForFunction(() => window.__strike.kills() > 0, null, { timeout: 30000 }).catch(() => {});
   const kills = await page.evaluate(() => window.__strike.kills());
   // The warning is what happens, in the game itself: a low pass drawn over the column (its anti-aircraft with it), the
@@ -52,7 +56,7 @@ try {
   // Once a running anti-aircraft vehicle is on the map.
   await page.waitForFunction(() => window.__strike.overAa(10) !== null, null, { timeout: 90000, polling: 250 });
   await page.keyboard.press('KeyP');
-  await page.evaluate(() => { window.__strike.pick(1); window.__strike.pickWeapon('mk20'); });
+  await page.evaluate(() => { window.__strike.pick(0); window.__strike.pickWeapon('mk20'); });
   // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
   // it first, so the drawing is on screen).
   await page.evaluate(() => window.__strike.overAa(10));

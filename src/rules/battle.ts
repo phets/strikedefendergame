@@ -29,10 +29,21 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
 /** An asset's numbers (src/balance.json `assets`): its weapons, its approach for a click, deg, the time it needs between
  * passes while it has rounds left, s, its rearm once every weapon is empty, s (which refills them all), and, for an
  * aircraft, its pass. */
-export interface AssetSpec { id: string; name: string; weapons: WeaponSpec[]; approach: number; turn: number; rearm: number; pass?: PassSpec }
+export interface AssetSpec { id: string; name: string; weapons: WeaponSpec[]; approach: number; turn: number; rearm: number; pass?: PassSpec; template?: string }
 
-/** A vehicle type (src/balance.json `types`): its hit points, and its anti-aircraft weapon if it has one. */
-export interface VehicleType { hp: number; aa?: AaSpec }
+/** A vehicle type (src/balance.json `types`): its hit points, the money it pays when knocked out, and its
+ * anti-aircraft weapon if it has one. */
+export interface VehicleType { hp: number; reward?: number; aa?: AaSpec }
+
+/** The waves (src/balance.json `waves`): when the first comes and the time between waves, s; each wave's vehicles in
+ * order (`mixes`, one list a wave); past the last, the last again with `growth` added once more for every wave further;
+ * and the money for beating a wave (every vehicle of it knocked out), growing by `bonusGrowth` a wave. */
+export interface WavesSpec { first: number; every: number; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number }
+
+/** A shop item (src/balance.json `shop`): another of an asset (by its template's id) or an upgrade (one more round of a
+ * weapon for every asset that carries it, now and bought later), its price, and how long a bought asset takes to
+ * arrive, s. */
+export interface ShopItem { id: string; asset?: string; upgrade?: { weapon: string; rounds: number }; price: number; delay: number }
 
 /** The balance table's numbers the battle reads (src/balance.json). */
 export interface Balance {
@@ -46,12 +57,19 @@ export interface Balance {
   position: { x: number; y: number; radius: number; hold: number; drain: number };
   /** Where the columns come in (m, the area's frame), taken in turn. */
   entries: [number, number][];
+  /** The assets' templates; the player's fleet is made of copies of them (`fleet.start` at the start, bought later). */
   assets: AssetSpec[];
+  /** Waves of columns in place of the fixed column (absent: one column of `column.types` every `column.every` s). */
+  waves?: WavesSpec;
+  /** The money at the start, the fleet at the start (template ids), and the shop. */
+  economy?: { start: number };
+  fleet?: { start: string[] };
+  shop?: ShopItem[];
 }
 
 /** A vehicle: its id, its type, its route, its place in its column (0 the lead), how far along its route, m, its hit
  * points (out of action at 0), and when its missile is ready again (game time, s). */
-export interface Vehicle { id: string; type: string; route: number; slot: number; along: number; hp: number; reloadAt: number }
+export interface Vehicle { id: string; type: string; route: number; slot: number; along: number; hp: number; reloadAt: number; wave: number }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 export interface Strike { asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
@@ -105,6 +123,17 @@ export interface Battle {
   nextColumn: number;
   /** The balance table the battle runs on. */
   cfg: Balance;
+  /** The player's fleet now (copies of the asset templates, each under its own id), and the assets bought on their way
+   * (each arriving at its time). */
+  fleet: AssetSpec[];
+  arriving: { asset: AssetSpec; at: number }[];
+  /** The upgrades bought (src/balance.json `shop[].upgrade`), applied to every asset of the fleet now and later. */
+  upgrades: { weapon: string; rounds: number }[];
+  /** The money now, and each sum earned (where, how much, when: the picture shows it rising from the wreck). */
+  money: number;
+  earned: { x: number; y: number; amount: number; t: number }[];
+  /** The waves beaten. */
+  beaten: number[];
 }
 
 /** The routes from each entry to the position along the roads, each entry snapped to the nearest road joined to the
@@ -117,12 +146,49 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const airHp = Object.fromEntries(b.assets.filter(a => a.pass).map(a => [a.id, a.pass!.hp]));
-  return { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: Object.fromEntries(b.assets.map(a => [a.id, fullRounds(a)])), bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.column.firstAt, cfg: b };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], upgrades: [], money: b.economy?.start ?? 0, earned: [], beaten: [] };
+  // The fleet at the start: the templates named (all of them when the table names none).
+  for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
+  return s;
 }
 
 /** An asset's rounds when it is rearmed. */
 const fullRounds = (a: AssetSpec): Record<string, number> => Object.fromEntries(a.weapons.map(w => [w.id, w.rounds]));
+
+/** A copy of template `t` joins the fleet under its own id (the template's for the first, then numbered), with the
+ * upgrades bought so far, its hit points and its rounds full. */
+function join(s: Battle, t: AssetSpec): AssetSpec {
+  // The template's own id the first time; then numbered by every asset the battle has had (never used twice).
+  const id = s.rounds[t.id] === undefined ? t.id : `${t.id}-${Object.keys(s.rounds).length + 1}`;
+  const a: AssetSpec = { ...structuredClone(t), id, template: t.id };
+  for (const u of s.upgrades) for (const w of a.weapons) if (w.id === u.weapon) w.rounds += u.rounds;
+  s.fleet.push(a);
+  if (a.pass) s.airHp[a.id] = a.pass.hp;
+  s.rounds[a.id] = fullRounds(a);
+  return a;
+}
+
+/** Buys shop item `id` if the money is there: an asset on its way (it arrives after the item's delay), or an upgrade
+ * applied at once. False (and nothing done) when it cannot be afforded or the battle is lost. */
+export function buy(s: Battle, id: string): boolean {
+  const item = s.cfg.shop?.find(q => q.id === id);
+  if (!item || isLost(s) || s.money < item.price) return false;
+  s.money -= item.price;
+  const t = item.asset ? s.cfg.assets.find(a => a.id === item.asset) : undefined;
+  if (t) s.arriving.push({ asset: t, at: s.time + item.delay });
+  if (item.upgrade) {
+    s.upgrades.push(item.upgrade);
+    for (const a of s.fleet) for (const w of a.weapons) if (w.id === item.upgrade.weapon) { w.rounds += item.upgrade.rounds; const left = s.rounds[a.id]; if (left) left[w.id] = (left[w.id] ?? 0) + item.upgrade.rounds; }
+  }
+  return true;
+}
+
+/** The vehicles of wave `n` (from 0): its mix, or past the last the last with the growth added once more a wave. */
+export function waveMix(w: WavesSpec, n: number): string[] {
+  const last = w.mixes.length - 1;
+  if (n <= last) return w.mixes[n]!;
+  return [...w.mixes[last]!, ...Array.from({ length: n - last }, () => w.growth).flat()];
+}
 
 /** A copy of the battle that can be stepped on without touching it (the forecast while ordering). */
 export function cloneBattle(s: Battle): Battle {
@@ -222,11 +288,14 @@ export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: 
 export function step(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
-    const route = s.sent % s.routes.length;
-    b.column.types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: -k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0 }));
+    const route = s.sent % s.routes.length, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
+    types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: -k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
-    s.nextColumn += b.column.every;
+    s.nextColumn += b.waves?.every ?? b.column.every;
   }
+  // The assets bought join the fleet when they arrive.
+  for (const r of s.arriving.filter(q => q.at <= s.time)) join(s, r.asset);
+  s.arriving = s.arriving.filter(q => q.at > s.time);
   let inside = 0;
   for (const v of s.vehicles) {
     if (v.hp <= 0) continue;
@@ -244,15 +313,32 @@ export function step(s: Battle, b: Balance): void {
   s.lost += downed.size;
   for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightAt(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: f.heading, height: f.height, speed: f.speed, t: s.time }); }
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
-  for (const k of s.strikes.filter(q => q.at <= s.time)) { const w = weaponById(b, k.asset, k.weapon); for (const p of k.impacts) burst(s, w.radius, w.damage, p, b.column.body); }
+  // An aircraft shot down leaves the fleet (it can be bought again).
+  if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
+  for (const k of s.strikes.filter(q => q.at <= s.time)) { const w = weaponById(s, k.asset, k.weapon); for (const p of k.impacts) burst(s, w.radius, w.damage, p, b.column.body); }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
   // An asset emptied and past its rearm has all its rounds again.
-  for (const a of b.assets) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
+  for (const a of s.fleet) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
+  payWaves(s, b);
+}
+
+/** A wave beaten (all of it sent and every vehicle of it knocked out) pays its bonus, once. */
+function payWaves(s: Battle, b: Balance): void {
+  if (!b.waves) return;
+  for (let n = 0; n < s.sent; n++) {
+    if (s.beaten.includes(n)) continue;
+    const of = s.vehicles.filter(v => v.wave === n);
+    if (!of.length || of.some(v => v.hp > 0)) continue;
+    s.beaten.push(n);
+    const bonus = b.waves.bonus + b.waves.bonusGrowth * n;
+    s.money += bonus;
+    s.earned.push({ x: b.position.x, y: b.position.y, amount: bonus, t: s.time });
+  }
 }
 
 /** An asset's weapon by its id. */
-const weaponById = (b: Balance, asset: string, weapon: string): WeaponSpec => { const a = b.assets.find(q => q.id === asset)!; return a.weapons.find(w => w.id === weapon) ?? a.weapons[0]!; };
+const weaponById = (s: Battle, asset: string, weapon: string): WeaponSpec => { const a = s.fleet.find(q => q.id === asset) ?? s.cfg.assets.find(q => q.id === asset || asset.startsWith(`${q.id}-`))!; return a.weapons.find(w => w.id === weapon) ?? a.weapons[0]!; };
 
 /** The guided missiles: launched from their aircraft when it reaches its launch point (none if it was shot down first),
  * then flown straight at their target's place each step; a hit bursts on the target (where it was, if it is gone). */
@@ -266,7 +352,7 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
       const p = flightAt(f, m.launchAt);
       m.at = { x: p.x, y: p.y, z: f.height };
     }
-    const w = weaponById(b, m.asset, m.weapon), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
+    const w = weaponById(s, m.asset, m.weapon), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
     if (d <= stepM) { burst(s, w.radius, w.damage, { x: to.x, y: to.y }, b.column.body); done.add(m.id); continue; }
     m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
@@ -315,8 +401,17 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number): 
     const at = vehiclePlace(s, v), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);
     if (gap >= radius) continue;
     v.hp -= damage * (1 - (1 - GRAZE) * (gap / radius));
-    if (v.hp <= 0) { v.hp = 0; s.kills++; }
+    if (v.hp <= 0) { v.hp = 0; s.kills++; pay(s, v); }
   }
+}
+
+/** A vehicle knocked out pays its type's reward, shown rising from where it stands. */
+function pay(s: Battle, v: Vehicle): void {
+  const reward = s.cfg.types[v.type]?.reward ?? 0;
+  if (!reward) return;
+  s.money += reward;
+  const p = vehiclePlace(s, v);
+  s.earned.push({ x: p.x, y: p.y, amount: reward, t: s.time });
 }
 
 /** A stretch of a pass under fire: from and to, m along the flight from where it comes in, and the anti-aircraft

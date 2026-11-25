@@ -41,6 +41,15 @@
       .assets .hp b s { display: block; height: 100%; background: #ff4a36; animation: drain 0.8s ease-in-out infinite alternate; }
       @keyframes drain { from { opacity: 0.4; } to { opacity: 1; } }
       .assets .card.down { opacity: 0.35; filter: grayscale(1); cursor: default; border-color: rgba(255, 255, 255, 0.05); box-shadow: none; }
+      .economy { position: fixed; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font: bold 13px monospace; color: #e8e8e8; user-select: none; }
+      .economy .money { background: rgba(10, 14, 18, 0.72); border: 2px solid rgba(140, 230, 120, 0.35); border-radius: 6px; padding: 6px 12px; font-size: 22px; color: #8ce678; display: flex; gap: 10px; align-items: baseline; }
+      .economy .money .wave { font-size: 14px; color: #ffb0a0; }
+      .economy .shop { display: flex; gap: 6px; }
+      .economy .item { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 74px; padding: 6px 4px; background: rgba(10, 14, 18, 0.72); border: 2px solid rgba(255, 210, 74, 0.5); border-radius: 6px; cursor: pointer; }
+      .economy .item .label { font-size: 11px; }
+      .economy .item .price { color: #8ce678; }
+      .economy .item.dim { opacity: 0.35; cursor: default; border-color: rgba(255, 255, 255, 0.1); }
+      .assets .card.arriving { opacity: 0.5; border-style: dashed; }
       .nogpu { color: #e8e8e8; font: 16px sans-serif; max-width: 560px; margin: 20vh auto; }
       .overlay, .overlay svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       .hud { white-space: pre; position: fixed; left: 12px; bottom: 12px; font: bold 17px monospace; color: #e8e8e8; background: rgba(0, 0, 0, 0.55); padding: 10px 14px; border-radius: 4px; pointer-events: none; }
