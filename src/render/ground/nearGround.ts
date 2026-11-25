@@ -25,6 +25,7 @@ import { clamp, float, fract, instanceIndex, int, ivec2, mix, mx_noise_float, po
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 import { cropStand, fieldAt, type FieldTextures } from './fieldShading';
 import type { EdgeTextures } from './hardEdges';
+import { plotAt, type PlotTextures } from '../houses/gardens';
 
 /** TSL values: a number, a colour. */
 type F = THREE.Node<'float'>;
@@ -70,6 +71,8 @@ export interface NearInputs {
   colors: THREE.DataArrayTexture;
   fields: FieldTextures;
   edges: EdgeTextures;
+  /** From step 6b: the plots (mown lawns, bare yards, beds, the orchards' longer grass). */
+  plots?: PlotTextures;
 }
 
 /** The near ground over the patch (the module comment). */
@@ -102,7 +105,10 @@ export function nearGround(t: NearInputs): NearGround {
   north = north.add(across.y.mul(onRow));
   // Grass: on the meadows and the fields' margins, its height wandering.
   const grassH = mx_noise_float(vec3(east.div(6), north.div(6), 61)).mul(0.14).add(0.38).mul(meadow.add(select(f.isField, float(1), float(0)).mul(farm)).clamp(0, 1));
-  const height = select(inCrop, stand.height.mul(h1.mul(0.25).add(0.85)), grassH);
+  // In the gardens: a lawn mown short, a yard bare, beds low, an orchard's grass long.
+  const use = t.plots ? plotAt(t.plots, p, east, north).use : null;
+  const mown = use ? select(use.equal(int(1)), float(0.25), select(use.equal(int(2)), float(0), select(use.equal(int(3)), float(0.6), select(use.equal(int(4)), float(1.3), float(1))))) : float(1);
+  const height = select(inCrop, stand.height.mul(h1.mul(0.25).add(0.85)), grassH.mul(mown));
   // Nothing on roads, yards or water.
   const r = texture(t.edges.roads, wuv).level(float(0)), wt = texture(t.edges.water, wuv).level(float(0));
   const clear = smoothstep(float(0), float(0.4), r.r.sub(r.g).mul(25.5)).mul(smoothstep(float(1), float(1.6), r.a.mul(25.5).sub(12.8)))

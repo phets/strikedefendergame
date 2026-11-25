@@ -53,20 +53,18 @@ export async function village(footprints: Footprint[], dir: { houses: string; ch
   return { group, counts: s.counts, triangles: s.index.length / 3 };
 }
 
-/** The chimneys at `at` (x, y, z, turn per chimney), alternately brick and plaster. */
+/** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster). */
 async function chimneys(url: string, at: number[]): Promise<THREE.Group> {
   const gltf = await new GLTFLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const kinds = ['chimney_brick', 'chimney_plaster'].map(n => gltf.scene.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
-  kinds.forEach((node, kind) => {
-    node.updateWorldMatrix(true, true);
-    const mesh = node.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined ?? (node as THREE.Mesh);
-    if (!mesh.isMesh) return;
-    const n = Math.ceil(at.length / 4 / kinds.length), inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, n);
-    let c = 0;
-    for (let k = kind; k < at.length / 4; k += kinds.length) {
-      m.compose(new THREE.Vector3(at[4 * k]!, at[4 * k + 2]!, -at[4 * k + 1]!), q.setFromAxisAngle(up, at[4 * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c++);
-    }
-    inst.count = c;
+  ['chimney_brick', 'chimney_plaster'].forEach((name, kind) => {
+    const node = gltf.scene.getObjectByName(name);
+    const mesh = (node as THREE.Mesh | undefined)?.isMesh ? (node as THREE.Mesh) : (node?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined);
+    if (!mesh) return;
+    const mine = [];
+    for (let k = 0; k < at.length / 5; k++) if (at[5 * k + 4] === kind) mine.push(k);
+    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, Math.max(1, mine.length));
+    mine.forEach((k, c) => m.compose(new THREE.Vector3(at[5 * k]!, at[5 * k + 2]!, -at[5 * k + 1]!), q.setFromAxisAngle(up, at[5 * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c));
+    inst.count = mine.length;
     inst.castShadow = inst.receiveShadow = true;
     group.add(inst);
   });

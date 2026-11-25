@@ -65,6 +65,17 @@
    "oak_b"
   ]
  },
+ "plots": {
+  "file": "plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare",
+  "uses": {
+   "none": 0,
+   "lawn": 1,
+   "yard": 2,
+   "beds": 3,
+   "orchard": 4
+  },
+  "hedges": "hedges.bin Float32: x, y, z, turn per bush"
+ },
  "fields": {
   "step": 2,
   "n": 1001,

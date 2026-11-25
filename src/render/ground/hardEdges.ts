@@ -9,7 +9,7 @@
  * - roads, by kind: asphalt with lighter worn edges; an unpaved road's gravel; a farm track's two soil ruts with grass
  *   between and beside them (the unsigned distance from its centre is all a track's profile needs); a concrete
  *   track's two pale strips; a worn verge along every road;
- * - houses: the yard under each footprint and a metre round it (the house stands on it from step 6);
+ * - houses: a drip strip of gravel half a metre round each footprint (the plots round them: gardens.ts);
  * - the gateways: trampled bare soil where a track meets a field.
  *
  * @module
@@ -73,8 +73,9 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const asphalt = mix(s.asphalt, s.gravel, smoothstep(float(-0.6), float(-0.05), roadEdge).mul(0.5));
   const surface = select(kind.equal(int(1)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
   color = mix(color, surface, onRoad);
-  // Houses: the yard under each footprint and a metre round it.
-  color = mix(color, s.yard, inside(houseD.sub(1)));
+  // Houses: a drip strip of gravel half a metre round each footprint (from step 6b the gardens and yards are the plots';
+  // the lead on step 6: a pale kerb round every house).
+  color = mix(color, s.yard.mul(0.75), inside(houseD.sub(0.5)));
   // The ruts sink a little: a tilt across them (the distance's gradient direction is across the track).
   const grad = vec2(texture(e.roads, uv.add(vec2(1 / p.box.size, 0))).r.sub(texture(e.roads, uv.sub(vec2(1 / p.box.size, 0))).r),
     texture(e.roads, uv.add(vec2(0, 1 / p.box.size))).r.sub(texture(e.roads, uv.sub(vec2(0, 1 / p.box.size))).r));

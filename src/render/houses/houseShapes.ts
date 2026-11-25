@@ -109,7 +109,7 @@ const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.
 class Builder {
   pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; idx: number[] = [];
   /** The house being built: its tint for the strip, wear, the ground under it and its walls' top. */
-  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>() };
+  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0 };
   /** A planar polygon (convex, a fan from its first point) of points (x, y, z: the area's frame, z up), with its
    * outward normal and the direction along its strip, mapped on `strip` (`s` and `h`: each point's metres along and
    * up the strip, offset by the strip's start). */
@@ -122,7 +122,7 @@ class Builder {
       this.tan.push(along[0]!, along[2]!, -along[1]!);
       this.rect.push(strip.u0, strip.u1, strip.v0, strip.v1);
       // An opening's picture fills its quad once (just inside 0..1, so the shader's wrap never folds its edge back).
-      this.tile.push(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : sh[k]![0]! / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
+      this.tile.push(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
       this.tint.push(tint[0]!, tint[1]!, tint[2]!);
       this.info.push(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
     });
@@ -158,15 +158,20 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985)
     const look = byArea.name === 'garage' && f.top - f.base > SMALL_HOUSE ? LOOKS[2]!.look : byArea;
     const wall = pick(look.walls, rnd), roof = pick(look.roofs, rnd);
     B.house.wear = 0.35 + rnd() * 0.5;
+    // Each house starts its strips at its own place along them, so no two show the same patches and stains (the lead on
+    // step 6: the same cloud-shaped blotches on every house).
+    B.house.offset = rnd() * 30;
     B.house.base = f.base;
     B.house.tints = new Map([[wall, tintOf(trim, wall, rnd)], [roof, tintOf(trim, roof, rnd)]]);
     B.house.tints.set('roof_ridge', B.house.tints.get(roof)!);
     const rect = box.fill >= FILL;
     const kind = look.name + (rect ? '' : wings(f.ring, box) ? '_wings' : '_outline');
     counts[kind] = (counts[kind] ?? 0) + 1;
-    const ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip };
     const parts = rect ? [box] : wings(f.ring, box);
-    if (parts) for (const part of parts) boxBuilding(ctx, part, chimneys);
+    // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
+    const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
+    if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
   });
   return {
@@ -176,7 +181,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985)
 }
 
 /** What a building's parts share. */
-interface Ctx { B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip }
+interface Ctx { B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number }
 
 /** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
  * metres along, linear between its ends), with its plinth and its openings. */
@@ -236,9 +241,12 @@ function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: numb
     else gableWall(c, a, b, k === 1 ? L / 2 : -L / 2, W, at, k === 1 ? 1 : -1, G);
   }
   roofOf(c, G, L, W, at, eaves);
-  if (c.look.chimneys && c.look.form === 'gable') {
-    const n = 1 + Math.floor(c.rnd() * c.look.chimneys);
-    for (let k = 0; k < n; k++) { const s = (c.rnd() - 0.5) * L * 0.6, p = G(s, (c.rnd() - 0.5) * 0.8, at(0) - 0.3); chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux)); }
+  if (c.flues && c.look.form === 'gable') {
+    // Near the ridge, apart along it; brick three times in four.
+    for (let k = 0; k < c.flues; k++) {
+      const s = (c.flues === 1 ? (c.rnd() - 0.5) * 0.5 : k === 0 ? -0.3 : 0.3) * L, p = G(s, (c.rnd() - 0.5) * 0.8, at(0) - 0.3);
+      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1);
+    }
   }
 }
 
@@ -307,6 +315,13 @@ function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (
   const zp = c.f.base + (c.look.plinth ? PLINTH : 0), e = at(ta);
   const ridge = G(s, 0, at(0));
   c.B.poly([[a[0]!, a[1]!, e], [b[0]!, b[1]!, e], ridge], out, along, c.wall, [[0, e - zp], [len, e - zp], [len / 2, at(0) - zp]], false);
+  // An attic window in a house's gable, where the triangle has room (the lead on step 6: blank gable ends).
+  const attic = c.opening(c.look.name === 'barn' ? 'vent_barn' : 'window_small'), sill = e + 0.5;
+  if (c.look.name !== 'shed' && sill + attic.heightMetres + 0.3 < at(0) - (attic.widthMetres / 2) * ((at(0) - e) / (W / 2))) {
+    const w = attic.widthMetres / 2, off = out.map(v => v * OFF_WALL), mid = [a[0]! + along[0]! * len / 2, a[1]! + along[1]! * len / 2];
+    const Q = (ds: number, z: number) => [mid[0]! + along[0]! * ds + off[0]!, mid[1]! + along[1]! * ds + off[1]!, z];
+    c.B.poly([Q(-w, sill), Q(w, sill), Q(w, sill + attic.heightMetres), Q(-w, sill + attic.heightMetres)], out, along, attic, [[0, 0], [1, 0], [1, 1], [0, 1]], false, true);
+  }
 }
 
 /** The roof over the box: each slope of the profile as a plane overhanging at the eaves and gables, the ridge cap, the

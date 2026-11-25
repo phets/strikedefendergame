@@ -24,6 +24,9 @@ import { canopyHull } from '../trees/canopyHull';
 import { footprintsIn, village } from '../houses/village';
 import buildingsBin from '../../../areas/pointalpha-1985/buildings.bin?url';
 import buildingsJson from '../../../areas/pointalpha-1985/buildings.json?url';
+import patchPlots from '../../../areas/pointalpha-1985/patch-geisa/plots.bin?url';
+import patchHedges from '../../../areas/pointalpha-1985/patch-geisa/hedges.bin?url';
+import { hedges, plotTextures } from '../houses/gardens';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
@@ -194,7 +197,8 @@ async function start(s: PatchStep): Promise<void> {
   const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
   const weights = weightTextures(p, await bytesOf(patchWeights));
-  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day));
+  const plots = s.houses ? plotTextures(p, await bytesOf(patchPlots)) : undefined;
+  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day, plots));
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
@@ -237,12 +241,12 @@ async function start(s: PatchStep): Promise<void> {
   if (s.houses) {
     const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box);
     const v = await village(fp, { houses: new URL('../../../assets/houses', import.meta.url).href, church: new URL('../../../assets/landmarks/geisa-church', import.meta.url).href });
-    scene.add(v.group);
+    scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(window.__look, { houses: v.counts, houseTriangles: v.triangles });
   }
   let near: NearGround | undefined;
   if (s.near && fields && edges) {
-    near = nearGround({ p, heights, weights, colors: color, fields, edges });
+    near = nearGround({ p, heights, weights, colors: color, fields, edges, plots });
     scene.add(near.mesh);
   }
   const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };

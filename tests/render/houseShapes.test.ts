@@ -40,7 +40,8 @@ test('a house of 14 × 9 m: walls facing out, a gable roof facing up, its ridge 
   }
   // Ridge at the map's top (eaves 309 − 4.5), its cap 8 cm over it.
   expect(top).toBeCloseTo(309.08, 2);
-  expect(s.chimneys.length).toBeGreaterThanOrEqual(4);
+  // 126 m²: one chimney.
+  expect(s.chimneys.length).toBe(5);
 });
 
 test('a building by its area: a shed, a garage, a barn; an L-shaped outline built as two wings', () => {

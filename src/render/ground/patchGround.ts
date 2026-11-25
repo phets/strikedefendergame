@@ -13,6 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
 import { hardEdges, type EdgeTextures } from './hardEdges';
+import { plotLook, type PlotTextures } from '../houses/gardens';
 import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
 
 /** patch.json as the baker writes it. */
@@ -130,7 +131,7 @@ export function groundLife(color: V, east: F, north: F): V {
 }
 
 /** The ground's material: the eight materials blended by the weights (the module comment). */
-export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures, cloudShadows = false): THREE.MeshStandardNodeMaterial {
+export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures, cloudShadows = false, plots?: PlotTextures): THREE.MeshStandardNodeMaterial {
   // The area's frame from three's world position: x east, y north (three's −z).
   const east = positionWorld.x, north = positionWorld.z.negate();
   // The weights' lookup warped by smooth noise (about 1.5 m, wandering over about 12 m), so material borders run
@@ -149,7 +150,9 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const rough = layers.map(m => texture(arrays.roughness, uvA(m)).depth(int(m)).r.mul(weight[m]!)).reduce((a, b) => a.add(b));
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
-  const natural = groundLife(color, east, north);
+  const wild = groundLife(color, east, north);
+  // From step 6b: the gardens' ground round the houses (lawns, yards, vegetable beds, orchard grass).
+  const natural = plots ? plotLook(plots, p, east, north, wild, { grass: sample(0), soil: sample(1), gravel: sample(3) }) : wild;
   // From step 3: the hard features by their distance fields (water, roads, yards, gateways) over the natural ground.
   const hard = edges ? hardEdges(edges, p, east, north, natural, weight[1]!, { soil: sample(1), gravel: sample(3), asphalt: sample(4), grass: sample(0), yard: sample(7) }) : null;
   // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.

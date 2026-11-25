@@ -22,7 +22,7 @@ export const VARIANTS = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 
 const SPACING = 6, EDGE = 9;
 /** How far a tree stands from a house's walls, m: a wood's (its crown clear of the yard: the lead's finding on step 5,
  * woods standing in yards where the land cover calls a built place wood), and a lone or lined tree's. */
-const FROM_HOUSES = { wood: 11, single: 6 } as const;
+const FROM_HOUSES = { wood: 11, single: 6, fruit: 4 } as const;
 /** The share of a wood's inside that stands in spruce plantations (the Rhön's hill woods are largely spruce and beech
  * in blocks; the land cover gives no forest type, so the stands are drawn by place). */
 const SPRUCE_SHARE = 0.6;
@@ -41,6 +41,9 @@ export interface TreeInputs {
   lines: { pts: readonly number[]; offset: number; every: [number, number]; share: number; broadleaf: boolean }[];
   /** The map's own single trees: x, y, conifer or not. */
   single: { x: number; y: number; conifer: boolean }[];
+  /** The gardens' fruit trees (plots.ts): x, y; small broadleaves (a quarter of an oak's height, until 3D MODELS' fruit
+   * tree), 4 m from a house's walls. */
+  fruit?: { x: number; y: number }[];
 }
 
 /** A smooth value from 0 to 1 at (x, y) on a lattice of `cell` m: which stand, which stretch. */
@@ -61,6 +64,8 @@ export function placeTrees(t: TreeInputs, rnd: () => number): Tree[] {
   const add = adder(FROM_HOUSES.single);
   for (const l of t.lines) lineTrees(l, rnd, add);
   for (const s of t.single) add(s.x, s.y, s.conifer ? (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1), 0.8 + rnd() * 0.35);
+  const garden = adder(FROM_HOUSES.fruit);
+  for (const f of t.fruit ?? []) garden(f.x, f.y, 4 + (rnd() < 0.5 ? 0 : 1), 0.26 + rnd() * 0.06);
   return out;
 }
 
