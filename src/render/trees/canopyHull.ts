@@ -14,8 +14,9 @@ import type { Box, LandGrid } from './areaForest';
 /** The canopy's height over the ground, m, and the forest class (area.ts LAND). */
 const CANOPY = 22, FOREST = 2;
 
-/** The hull over `box` of grid `g`, `sink` m below its heights (as the backdrop), faded in from `from` m. */
-export function canopyHull(g: LandGrid, box: Box, sink: number, from: number): THREE.Mesh {
+/** The hull over `box` of grid `g`, `sink` m below its heights (as the backdrop), faded in from `from` m (a uniform:
+ * the stand-ins' reach, which grows with the camera's height). */
+export function canopyHull(g: LandGrid, box: Box, sink: number, from: THREE.UniformNode<'float', number>): THREE.Mesh {
   const i0 = Math.max(0, Math.floor((box.x0 - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((box.x0 + box.w - g.x0) / g.step));
   const j0 = Math.max(0, Math.floor((box.y0 - g.y0) / g.step)), j1 = Math.min(g.ny - 1, Math.ceil((box.y0 + box.h - g.y0) / g.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), share = new Float32Array(w * h), idx: number[] = [];
@@ -43,7 +44,7 @@ export function canopyHull(g: LandGrid, box: Box, sink: number, from: number): T
   // Faded in past `from` (dithered), and only where the cell is wood.
   const d = cameraPosition.sub(positionWorld).length();
   const dither = fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5453));
-  mat.opacityNode = smoothstep(float(from), float(from * 1.12), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float')));
+  mat.opacityNode = smoothstep(from, from.mul(1.12), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float')));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;

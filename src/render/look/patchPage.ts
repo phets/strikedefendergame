@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { mrt, normalView, output, pass } from 'three/tsl';
+import { mrt, normalView, output, pass, uniform } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { startReport } from './report';
@@ -67,6 +67,11 @@ export const AREA_VIEWS: typeof VIEWS = {
   areaWood: { dist: 300, el: 12, from: 250, at: { x: 5900, y: -7876 } },
   areaHill: { dist: 1200, el: 25, from: 250, at: { x: 5900, y: -7876 } },
   areaHigh: { dist: 4000, el: 50, from: 200, at: { x: GEISA.x, y: GEISA.y } },
+  // The play camera (the lead's typical frame: a wood's edge, fields and the village): 300, 800 and 1,500 m up, 45°,
+  // the sun from the side (shadows across the view, not hidden behind the trees).
+  play300: { dist: 424, el: 45, from: 110, at: { x: 1100, y: -4750 } },
+  play800: { dist: 1131, el: 45, from: 110, at: { x: 1100, y: -4750 } },
+  play1500: { dist: 2121, el: 45, from: 110, at: { x: 1100, y: -4750 } },
 };
 
 /** The tree files (3D MODELS' assets/trees), in trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
@@ -197,12 +202,13 @@ async function start(s: PatchStep): Promise<void> {
   else if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000);
   let stands: TreeStands | undefined, woods: Forest | undefined;
+  const hullFrom = uniform(BANDS.standIn);
   const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
   if (s.area) {
     const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
     const t = areaTrees(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5);
-    woods = await forest(renderer, t, TREE_FILES);
-    scene.add(woods.group, canopyHull(grid, PLAY, 1.5, BANDS.standIn));
+    woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
+    scene.add(woods.group, canopyHull(grid, PLAY, 1.5, hullFrom));
     window.__look.trees = woods.stats.total;
     if (s.day) cascadeShadows(scene, sun);
   } else if (s.trees) {
@@ -227,7 +233,7 @@ async function start(s: PatchStep): Promise<void> {
     scene.add(near.mesh);
   }
   const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
-  const draw = { render: async () => { stands?.update(camera); woods?.update(camera); near?.update(camera); await drawn.render(); } };
+  const draw = { render: async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } near?.update(camera); await drawn.render(); } };
   Object.assign(window.__look, {
     views: Object.keys(views),
     setView: (v: string) => place(camera, views[v]!, groundAt),
@@ -243,7 +249,7 @@ async function start(s: PatchStep): Promise<void> {
         if (typeof ms === 'number' && ms > 0) { gpu += ms; gpuN++; }
       }
       // The full-area measure also reports the trees drawn by band and the memory held.
-      const extra = woods ? { drawn: { ...woods.stats }, heapMB: Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 2 ** 20), buffersMB: Math.round(bufferBytes(scene) / 2 ** 20) } : {};
+      const extra = woods ? { drawn: { ...woods.stats }, bands: { ...woods.bands }, heapMB: Math.round(((performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 2 ** 20), buffersMB: Math.round(bufferBytes(scene) / 2 ** 20) } : {};
       return { cpuMs: cpu / count, gpuMs: gpuN ? gpu / gpuN : null, ...extra };
     },
   });

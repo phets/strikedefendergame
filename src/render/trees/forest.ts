@@ -29,16 +29,22 @@ function band(name: string, fallback: number): number {
   const v = Number(new URLSearchParams(globalThis.location?.search ?? '').get(name));
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
+/** How far the bands reach for each metre of the camera's height over the ground (middle with shadows, middle
+ * without, stand-ins). */
+const MIDDLE_PER_ALT = band('middlePerAlt', 2.5), FAR_PER_ALT = band('farPerAlt', 3.5), STAND_PER_ALT = band('standPerAlt', 5);
+/** The most trees a band draws in one view: what the full-area measure's worst views cost within about 7 ms. */
+const BUDGET = { near: 4000, middle: band('middleBudget', 5000), middleFar: band('farBudget', 8000), standIn: band('standInBudget', 100000) };
 /** How far the camera moves, or how far its view turns (radians), before the lists are rebuilt. */
 const RECHOOSE = 8, RETURN = 0.05;
 /** The stand-in's picture, px, and the light it is drawn with (the day's on a middle tree, on average). */
+const SHADOWED_STAND_INS = band('standInShadows', 1) > 0.5;
 const PICTURE = 256, STAND_IN_LIGHT = band('standInLight', 1), CROWN = 0.045;
 
 /** How many trees each band drew at the last rebuild, and in all. */
 export interface ForestStats { near: number; middle: number; middleFar: number; standIn: number; total: number; chunks: number }
 
 /** The forest: what to add to the scene, `update` (the lists for the camera), and the counts. */
-export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats }
+export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number } }
 
 /** A band's meshes for one variant: one instanced mesh per part (bark, leaves), grown as needed. */
 class BandMeshes {
@@ -121,12 +127,15 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   mesh.frustumCulled = false;
   mesh.count = 0;
   mesh.receiveShadow = true;
+  // A stand-in casts its tree's shadow: in the shadow's pass the quad turns to that pass's camera, the sun's, so its
+  // shadow is the tree's outline seen from the sun (two triangles a tree).
+  mesh.castShadow = SHADOWED_STAND_INS;
   group.add(mesh);
   return { mesh, foot };
 }
 
 /** The forest of `t` drawn with the tree files at `urls` (the module comment). */
-export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[]): Promise<Forest> {
+export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: (x: number, y: number) => number): Promise<Forest> {
   const files = await Promise.all(urls.map(loadTree)), group = new THREE.Group();
   const near = files.map(f => new BandMeshes(group, f.near, true, 2048));
   const middle = files.map(f => new BandMeshes(group, f.middle, true, 16384));
@@ -143,45 +152,66 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
   const grow = (a: Float32Array, need: number) => { if (a.length >= need) return a; const b = new Float32Array(Math.ceil(need * 1.5)); b.set(a); return b; };
   for (let v = 0; v < V; v++) { mats.near.push(new Float32Array(16 * 2048)); mats.middle.push(new Float32Array(16 * 16384)); mats.middleFar.push(new Float32Array(16 * 16384)); }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
+  const seen: { c: number; d: number }[] = [];
   const frustum = new THREE.Frustum(), sphere = new THREE.Sphere(), last = new THREE.Vector3(Infinity, 0, 0), lastDir = new THREE.Vector3(), dir = new THREE.Vector3();
+  // The bands this frame: the measure's, widened with the camera's height over the ground (the play camera, 300 to
+  // 1,500 m up, sees trees as large as a low camera does at the same distance: they keep their level and their shadows).
+  const b = { near: 0, middle: 0, middleFar: 0, standIn: 0 };
   const update = (camera: THREE.PerspectiveCamera) => {
     camera.getWorldDirection(dir);
     if (camera.position.distanceTo(last) < RECHOOSE && dir.angleTo(lastDir) < RETURN) return;
     last.copy(camera.position);
     lastDir.copy(dir);
+    const alt = Math.max(0, camera.position.y - groundAt(camera.position.x, -camera.position.z));
+    Object.assign(b, { near: BANDS.near, middle: Math.max(BANDS.middle, alt * MIDDLE_PER_ALT), middleFar: Math.max(BANDS.middleFar, alt * FAR_PER_ALT), standIn: Math.max(BANDS.standIn, alt * STAND_PER_ALT) });
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const c of Object.values(counts)) c.fill(0);
     const ce = camera.position.x, cn = -camera.position.z, { box, chunk, nx, ny, start, trees } = t;
-    const reach = Math.ceil(Math.sqrt(Math.max(0, BANDS.standIn ** 2 - (camera.position.y - 300) ** 2)) / chunk) + 1;
+    const reach = Math.ceil(Math.sqrt(Math.max(0, b.standIn ** 2 - alt ** 2)) / chunk) + 1;
     const ci = Math.floor((ce - box.x0) / chunk), cj = Math.floor((cn - box.y0) / chunk);
-    stats.chunks = 0;
+    // The chunks in view, nearest first; each takes the nearest band its distance allows that still has room in its
+    // budget (BUDGET: no view, however much wood it holds, draws more than these), so the trees nearest the camera keep
+    // their level and their shadows, and the farthest go to the stand-ins, then to the hull.
+    seen.length = 0;
     for (let j = Math.max(0, cj - reach); j <= Math.min(ny - 1, cj + reach); j++) for (let i = Math.max(0, ci - reach); i <= Math.min(nx - 1, ci + reach); i++) {
       const c = j * nx + i, k0 = start[c]!, k1 = start[c + 1]!;
       if (k0 === k1) continue;
       // The distance in three dimensions (a camera high over the ground is far from all of it).
       const x = box.x0 + (i + 0.5) * chunk, y = box.y0 + (j + 0.5) * chunk;
       const d = Math.hypot(x - ce, y - cn, trees[6 * k0 + 2]! - camera.position.y) - chunk * 0.71;
-      if (d > BANDS.standIn) continue;
+      if (d > b.standIn) continue;
       // The chunk's sphere at its trees' height, grown by a tree's shadow (the trees just outside the view cast into it).
       sphere.center.set(x, trees[6 * k0 + 2]! + 12, -y);
-      sphere.radius = chunk * 0.71 + 40 + (d < BANDS.middle ? 60 : 0);
-      if (!frustum.intersectsSphere(sphere)) continue;
-      stats.chunks++;
-      const band = d < BANDS.near ? 'near' : d < BANDS.middle ? 'middle' : d < BANDS.middleFar ? 'middleFar' : 'standIn';
+      sphere.radius = chunk * 0.71 + 60;
+      if (frustum.intersectsSphere(sphere)) seen.push({ c, d });
+    }
+    seen.sort((p, q2) => p.d - q2.d);
+    stats.chunks = seen.length;
+    const used = { near: 0, middle: 0, middleFar: 0, standIn: 0 };
+    let reached = 0;
+    for (const { c, d } of seen) {
+      const k0 = start[c]!, k1 = start[c + 1]!, n = k1 - k0;
+      const fits = (name: keyof typeof used, limit: number) => d < limit && used[name] + n <= BUDGET[name];
+      const band = fits('near', b.near) ? 'near' : fits('middle', b.middle) ? 'middle' : fits('middleFar', b.middleFar) ? 'middleFar' : fits('standIn', b.standIn) ? 'standIn' : null;
+      if (!band) break;
+      used[band] += n;
+      reached = d + chunk * 0.71;
       for (let k = k0; k < k1; k++) {
         const v = trees[6 * k + 5]!, s = trees[6 * k + 3]!;
         if (band === 'standIn') {
-          const n = counts.standIn[v]!++;
-          if (4 * (n + 1) > feet[v]!.length) feet[v] = grow(feet[v]!, 4 * (n + 1));
-          feet[v]!.set([trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!, s], 4 * n);
+          const i = counts.standIn[v]!++;
+          if (4 * (i + 1) > feet[v]!.length) feet[v] = grow(feet[v]!, 4 * (i + 1));
+          feet[v]!.set([trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!, s], 4 * i);
           continue;
         }
-        const n = counts[band][v]!++;
-        mats[band][v] = grow(mats[band][v]!, 16 * (n + 1));
-        m.compose(pos.set(trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!), q.setFromAxisAngle(up, trees[6 * k + 4]!), scl.set(s, s, s)).toArray(mats[band][v]!, 16 * n);
+        const i = counts[band][v]!++;
+        mats[band][v] = grow(mats[band][v]!, 16 * (i + 1));
+        m.compose(pos.set(trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!), q.setFromAxisAngle(up, trees[6 * k + 4]!), scl.set(s, s, s)).toArray(mats[band][v]!, 16 * i);
       }
     }
+    // The hull starts where the trees stopped.
+    b.standIn = Math.max(reached, 200);
     for (let v = 0; v < V; v++) {
       near[v]!.set(mats.near[v]!, counts.near[v]!);
       middle[v]!.set(mats.middle[v]!, counts.middle[v]!);
@@ -201,5 +231,5 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     const sum = (a: Uint32Array) => a.reduce((p, c) => p + c, 0);
     Object.assign(stats, { near: sum(counts.near), middle: sum(counts.middle), middleFar: sum(counts.middleFar), standIn: sum(counts.standIn) });
   };
-  return { group, update, stats };
+  return { group, update, stats, bands: b };
 }
