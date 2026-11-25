@@ -1,0 +1,94 @@
+/**
+ * The money loop on screen, with no sentences (docs/HOUSE-RULES.md 0b):
+ *
+ * - the money, always in view at the top right, and the wave's number;
+ * - each sum earned rising from where it was earned (a wreck, or the position for a wave's bonus) and fading;
+ * - the shop, a row of cards under the money (open at any time, also paused): each a drawing of what it gives, its
+ *   name and its price, dim when the money does not cover it; a click buys;
+ * - the next wave at the map's edge where it will come in: an icon for each vehicle type with its count, and the
+ *   seconds until it comes.
+ *
+ * Drawing and input only: the rules take the purchase (src/rules/battle.ts buy).
+ *
+ * @module
+ */
+import type { ShopItem } from '../rules/battle';
+
+/** Seconds as m:ss. */
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+
+/** What drawing the money loop needs of the page. */
+export interface EconomyContext {
+  project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  heightAt(x: number, y: number): number;
+  view(): { w: number; h: number };
+}
+
+/** How long a sum earned rises, s. */
+const RISE_S = 2.5;
+
+/** A vehicle type's icon (the gun and the missile launcher in their rings' colours, a tank plain). */
+function typeIcon(type: string): string {
+  const colour = type === 'zsu234' ? '#ffaa28' : type === 'sa9' ? '#be6eff' : '#d03a2a';
+  const body = type === 'zsu234' || type === 'sa9' ? `<path d="M7 1L13 7L7 13L1 7Z" fill="${colour}" stroke="#000"/>` : `<rect x="1" y="4" width="12" height="7" rx="1" fill="${colour}" stroke="#000"/><rect x="5" y="2" width="5" height="4" fill="${colour}" stroke="#000"/>`;
+  return `<svg width="14" height="14" viewBox="0 0 14 14">${body}</svg>`;
+}
+
+/** A shop item's drawing: an aircraft's arrowhead, a gun battery's salvo, an upgrade's plus. */
+function itemIcon(i: ShopItem): string {
+  const body = i.upgrade ? '<path d="M7 2V12M2 7H12" stroke="#ffd24a" stroke-width="2.5"/>'
+    : i.asset === 'guns' ? '<circle cx="7" cy="7" r="5" fill="none" stroke="#ffd24a"/><circle cx="5" cy="6" r="1.2" fill="#ffd24a"/><circle cx="9" cy="8" r="1.2" fill="#ffd24a"/>'
+      : '<path d="M7 1L13 12L7 9L1 12Z" fill="#c9d6e6"/>';
+  return `<svg width="16" height="16" viewBox="0 0 14 14">${body}</svg>`;
+}
+
+/** The money, the wave and the shop in `host`; `buyItem(id)` is called when a shop card is clicked. */
+export function economyPanel(host: HTMLElement, items: readonly ShopItem[], names: Record<string, string>, buyItem: (id: string) => void) {
+  host.className = 'economy';
+  host.innerHTML = `<div class="money"><b>$</b><span class="cash"></span><span class="wave"></span></div><div class="shop">${items.map(i => `<div class="item" data-id="${i.id}">${itemIcon(i)}<span class="label">${i.upgrade ? names[i.upgrade.weapon] ?? i.upgrade.weapon : names[i.asset ?? ''] ?? i.asset} ${i.upgrade ? `+${i.upgrade.rounds}` : '+1'}</span><span class="price">$${i.price}</span></div>`).join('')}</div>`;
+  host.addEventListener('pointerdown', e => { const it = (e.target as HTMLElement).closest<HTMLElement>('.item'); if (it) { e.stopPropagation(); buyItem(it.dataset.id!); } });
+  const cash = host.querySelector<HTMLElement>('.cash')!, wave = host.querySelector<HTMLElement>('.wave')!, cards = [...host.querySelectorAll<HTMLElement>('.item')];
+  return {
+    /** The money and the wave's number now; each shop card lit or dim by what the money covers. */
+    update(money: number, waveNumber: number) {
+      cash.textContent = `${Math.floor(money)}`;
+      wave.textContent = waveNumber > 0 ? `▼${waveNumber}` : '';
+      cards.forEach((c, k) => c.classList.toggle('dim', money < items[k]!.price));
+    },
+  };
+}
+
+/** The sums earned rising from where they were earned, and the next wave at the map's edge, as SVG for this frame. */
+export function economySvg(c: EconomyContext, s: {
+  time: number;
+  earned: readonly { x: number; y: number; amount: number; t: number }[];
+  next: { at: { x: number; y: number }; inS: number; mix: string[] } | null;
+}): string {
+  let svg = '';
+  for (const e of s.earned) {
+    const age = s.time - e.t;
+    if (age < 0 || age > RISE_S) continue;
+    const q = c.project({ x: e.x, y: e.y, z: c.heightAt(e.x, e.y) + 10 });
+    if (!q.isVisible) continue;
+    const fade = 1 - age / RISE_S, y = q.y - 20 - 40 * (age / RISE_S);
+    svg += `<text x="${q.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="rgba(140,230,120,${fade.toFixed(2)})" stroke="rgba(0,0,0,${(0.8 * fade).toFixed(2)})" stroke-width="3" paint-order="stroke" style="font:bold 16px monospace">+${e.amount}</text>`;
+  }
+  if (s.next) {
+    // Where the wave will come in, held inside the screen's edge.
+    const { w, h } = c.view(), m = 60, q = c.project({ x: s.next.at.x, y: s.next.at.y, z: c.heightAt(s.next.at.x, s.next.at.y) });
+    let x = q.x, y = q.y;
+    if (!q.isVisible || x < m || x > w - m || y < m || y > h - m) {
+      let dx = q.x - w / 2, dy = q.y - h / 2;
+      if (!q.isVisible) { dx = -dx; dy = -dy; }
+      const k = Math.min((w / 2 - m) / Math.max(1e-6, Math.abs(dx)), (h / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+      x = w / 2 + dx * k; y = h / 2 + dy * k;
+    }
+    const counts = new Map<string, number>();
+    for (const t of s.next.mix) counts.set(t, (counts.get(t) ?? 0) + 1);
+    const rows = [...counts], wd = 58 + rows.length * 38;
+    svg += `<g transform="translate(${(x - wd / 2).toFixed(1)},${(y - 16).toFixed(1)})"><rect width="${wd}" height="32" rx="5" fill="rgba(40,8,6,0.85)" stroke="#d03a2a" stroke-width="1.5"/>`
+      + rows.map(([t, n], k) => `<g transform="translate(${8 + k * 38},9)">${typeIcon(t)}<text x="17" y="11" fill="#f0d0c8" style="font:bold 12px monospace">${n}</text></g>`).join('')
+      + `<text x="${wd - 46}" y="21" fill="#ffb0a0" style="font:bold 13px monospace">${mmss(s.next.inS)}</text></g>`;
+  }
+  return svg;
+}
