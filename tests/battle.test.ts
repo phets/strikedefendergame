@@ -44,6 +44,24 @@ describe('the battle', () => {
     expect(Math.hypot(lead.then.x - lead.now.x, lead.then.y - lead.now.y)).toBeGreaterThan(200);
     expect(lead.then.x).toBeLessThan(lead.now.x);
   });
+  it('hurts every vehicle the mark of a hit touches: what is seen is what happened', () => {
+    // Every asset, a strike drawn over the column, many seeds: when the hits land, any mark (the hit's area at its
+    // true radius) that touches a vehicle's body must have taken hit points from it.
+    for (const a of B.assets) for (let seed = 1; seed <= 6; seed++) {
+      const s = newBattle([route], B, seed);
+      run(s, B.column.firstAt + 25);
+      const lead = s.vehicles[0]!, at = lead.along + B.column.speed * a.toImpact - 2 * B.column.gap;
+      const p = vehiclePlace(s, { ...lead, along: at - 120 }), q = vehiclePlace(s, { ...lead, along: at + 120 });
+      expect(orderStrike(s, a, p, q)).toBe(true);
+      // Stepped to the step the hits land on: the vehicles stand where they were when the hits burst.
+      while (s.strikes.length) step(s, B);
+      expect(s.bursts.length).toBeGreaterThan(0);
+      for (const v of s.vehicles.filter(w => w.along >= 0)) {
+        const where = vehiclePlace(s, v), isTouched = s.bursts.some(b => Math.hypot(b.x - where.x, b.y - where.y) < b.radius + B.column.body);
+        if (isTouched) expect(v.hp, `${a.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(B.column.hp);
+      }
+    }
+  });
   it('plays the same battle for the same seed', () => {
     const play = (seed: number) => {
       const s = newBattle([route], B, seed);

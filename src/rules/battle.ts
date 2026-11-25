@@ -19,7 +19,9 @@ export interface AssetSpec { id: string; name: string; weapon: string; pattern: 
 
 /** The balance table's numbers the battle reads (src/balance.json). */
 export interface Balance {
-  column: { vehicles: number; gap: number; speed: number; hp: number; every: number; firstAt: number };
+  /** The columns: vehicles each, the gap between them, m, speed, m/s, hit points, the radius of a vehicle's body, m
+   * (a hit's area touching it hurts it), and when they come, s. */
+  column: { vehicles: number; gap: number; speed: number; hp: number; body: number; every: number; firstAt: number };
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
    * inside it takes from the hold each second. */
   position: { x: number; y: number; radius: number; hold: number; drain: number };
@@ -32,8 +34,8 @@ export interface Balance {
 export interface Vehicle { id: string; route: number; slot: number; along: number; hp: number }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, and when (s). */
 export interface Strike { asset: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number }
-/** A burst: where and when (game time, s). */
-export interface Burst { x: number; y: number; t: number }
+/** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
+export interface Burst { x: number; y: number; t: number; radius: number }
 
 /** The battle's state. */
 export interface Battle {
@@ -138,18 +140,24 @@ export function step(s: Battle, b: Balance): void {
   }
   s.inside = inside;
   if (!isLost(s)) s.hold = Math.max(0, s.hold - inside * b.position.drain * STEP);
-  for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b.assets.find(a => a.id === k.asset)!, p);
+  for (const k of s.strikes.filter(q => q.at <= s.time)) for (const p of k.impacts) burst(s, b.assets.find(a => a.id === k.asset)!, p, b.column.body);
   s.strikes = s.strikes.filter(q => q.at > s.time);
 }
 
-/** A hit bursts at `p`: each vehicle within the asset's radius loses hit points, the more the nearer. */
-function burst(s: Battle, a: AssetSpec, p: XY): void {
-  s.bursts.push({ x: p.x, y: p.y, t: s.time });
+/** The least share of a hit's damage a vehicle takes when the hit's area only grazes its body. */
+const GRAZE = 0.25;
+
+/** A hit bursts at `p` with its asset's area (radius `a.radius`): every vehicle whose body (radius `body`) the area
+ * touches loses hit points, all of the damage at the centre down to GRAZE of it where the area only grazes the body.
+ * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
+ * touches a vehicle means that vehicle was hurt. */
+function burst(s: Battle, a: AssetSpec, p: XY, body: number): void {
+  s.bursts.push({ x: p.x, y: p.y, t: s.time, radius: a.radius });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
-    const at = vehiclePlace(s, v), d = Math.hypot(at.x - p.x, at.y - p.y);
-    if (d >= a.radius) continue;
-    v.hp -= a.damage * (1 - d / a.radius);
+    const at = vehiclePlace(s, v), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);
+    if (gap >= a.radius) continue;
+    v.hp -= a.damage * (1 - (1 - GRAZE) * (gap / a.radius));
     if (v.hp <= 0) { v.hp = 0; s.kills++; }
   }
 }

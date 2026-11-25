@@ -6,7 +6,8 @@
     "speed": 12,
     "hp": 100,
     "every": 60,
-    "firstAt": 3
+    "firstAt": 3,
+    "body": 4
   },
   "position": {
     "x": -780,

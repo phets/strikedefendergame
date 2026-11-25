@@ -11,6 +11,7 @@ import balanceTable from './balance.json';
 import { frameSteps, newClock, nextSpeed } from './rules/clock';
 import { approachOf, isLost, isReady, newBattle, orderStrike, routesOf, step, vehiclePlace, vehiclesIn, type AssetSpec, type Balance } from './rules/battle';
 import { assetList, type AssetState } from './ui/assets';
+import { balancePanel, loadKept } from './ui/balancePanel';
 import { roadGraph } from './rules/roadGraph';
 import { positionSvg } from './ui/position';
 import { loadArea } from './game/loadArea';
@@ -19,7 +20,9 @@ import { listenCamera } from './ui/camera';
 import { listenOrders } from './ui/order';
 
 /** The balance table (docs/HOUSE-RULES.md 3). */
-const BALANCE = balanceTable as unknown as Balance;
+const BALANCE = structuredClone(balanceTable) as unknown as Balance;
+// The table as changed in this browser with F2 (src/ui/balancePanel.ts), laid over the shipped one.
+loadKept(BALANCE as unknown as Record<string, unknown>);
 
 /** What the smoke check reads and does (window.__strike). */
 declare global {
@@ -69,7 +72,7 @@ async function start(): Promise<void> {
   const clock = newClock();
   const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
   const hud = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
-  const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y) };
+  const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
     readiness: () => readinessOf(asset()),
@@ -78,6 +81,7 @@ async function start(): Promise<void> {
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
   }, asset);
+  balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
   const list = assetList(document.body.appendChild(document.createElement('div')), BALANCE.assets, k => { picked = k; });
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyP') clock.isPaused = !clock.isPaused;
@@ -97,7 +101,7 @@ async function start(): Promise<void> {
   };
 
   /** Every hit landed, with its ground height (kept, not made again each frame). */
-  const marks: { x: number; y: number; z: number; t: number }[] = [];
+  const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let last = performance.now(), frames = 0;
   window.__strike = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset()),
@@ -125,7 +129,7 @@ async function start(): Promise<void> {
     const n = frameSteps(clock, dt);
     for (let k = 0; k < n; k++) step(battle, BALANCE);
     input.keyPan(dt);
-    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, isOut: v.hp <= 0 }; });
+    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, health: v.hp / BALANCE.column.hp }; });
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks });
