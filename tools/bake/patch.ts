@@ -142,25 +142,16 @@ function paintLine(ids: Uint8Array, n: number, l: Line, width: number, id: numbe
   }
 }
 
-/** A value from 0 to 1 for the cell (x, y): smooth noise, the same every bake. */
-function noise(x: number, y: number): number {
-  const h = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-  return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
-}
-
 /** The ids as soft weights: each cell's share of each material over a small disc (radius SOFT cells); two RGBA8
  * layers. The borders' wander is the shader's (patchGround.ts). */
 function softWeights(ids: Uint8Array, n: number): Uint8Array {
   const SOFT = 1, out = new Uint8Array(n * n * 8), w = new Float32Array(8);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     w.fill(0);
-    // No noise here: shifting the samples by whole cells made saw-toothed edges; the shader warps the lookup smoothly.
-    const ox = 0, oy = 0;
     let sum = 0;
     for (let dy = -SOFT; dy <= SOFT; dy++) for (let dx = -SOFT; dx <= SOFT; dx++) {
       if (dx * dx + dy * dy > SOFT * SOFT) continue;
-      const sx = Math.min(n - 1, Math.max(0, Math.round(x + dx + ox))), sy = Math.min(n - 1, Math.max(0, Math.round(y + dy + oy)));
+      const sx = Math.min(n - 1, Math.max(0, x + dx)), sy = Math.min(n - 1, Math.max(0, y + dy));
       w[ids[sy * n + sx]!]! += 1; sum++;
     }
     for (let m = 0; m < 8; m++) out[(m < 4 ? 0 : n * n * 4) + (y * n + x) * 4 + (m % 4)] = Math.round((255 * w[m]!) / sum);
