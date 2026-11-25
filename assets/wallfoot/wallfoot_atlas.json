@@ -1,0 +1,318 @@
+{
+ "about": "The wall-foot kit's atlas (a video game asset). rect: [x, y, width, height] in texels from the top-left; uv: [u0, v0, u1, v1] as glTF reads it; metres: the region's size where it lies.",
+ "size": [
+  2048,
+  2048
+ ],
+ "regions": {
+  "leaves_box": {
+   "rect": [
+    0,
+    0,
+    512,
+    512
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    0.25,
+    0.25
+   ],
+   "metres": [
+    0.6,
+    0.6
+   ]
+  },
+  "leaves_lilac": {
+   "rect": [
+    512,
+    0,
+    512,
+    512
+   ],
+   "uv": [
+    0.25,
+    0.0,
+    0.5,
+    0.25
+   ],
+   "metres": [
+    0.9,
+    0.9
+   ]
+  },
+  "leaves_privet": {
+   "rect": [
+    1024,
+    0,
+    512,
+    512
+   ],
+   "uv": [
+    0.5,
+    0.0,
+    0.75,
+    0.25
+   ],
+   "metres": [
+    0.7,
+    0.7
+   ]
+  },
+  "ivy": {
+   "rect": [
+    1536,
+    0,
+    512,
+    768
+   ],
+   "uv": [
+    0.75,
+    0.0,
+    1.0,
+    0.375
+   ],
+   "metres": [
+    2.0,
+    3.0
+   ]
+  },
+  "vine": {
+   "rect": [
+    1536,
+    768,
+    384,
+    576
+   ],
+   "uv": [
+    0.75,
+    0.375,
+    0.9375,
+    0.65625
+   ],
+   "metres": [
+    1.6,
+    2.4
+   ]
+  },
+  "weed_grass": {
+   "rect": [
+    1536,
+    1344,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.65625,
+    0.875,
+    0.78125
+   ],
+   "metres": [
+    0.4,
+    0.4
+   ]
+  },
+  "weed_nettle": {
+   "rect": [
+    1792,
+    1344,
+    256,
+    256
+   ],
+   "uv": [
+    0.875,
+    0.65625,
+    1.0,
+    0.78125
+   ],
+   "metres": [
+    0.4,
+    0.4
+   ]
+  },
+  "weed_dandelion": {
+   "rect": [
+    1536,
+    1600,
+    256,
+    256
+   ],
+   "uv": [
+    0.75,
+    0.78125,
+    0.875,
+    0.90625
+   ],
+   "metres": [
+    0.4,
+    0.4
+   ]
+  },
+  "weed_moss": {
+   "rect": [
+    1792,
+    1600,
+    256,
+    256
+   ],
+   "uv": [
+    0.875,
+    0.78125,
+    1.0,
+    0.90625
+   ],
+   "metres": [
+    0.4,
+    0.4
+   ]
+  },
+  "step_sandstone": {
+   "rect": [
+    0,
+    512,
+    512,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.25,
+    0.25,
+    0.375
+   ],
+   "metres": [
+    1.4,
+    0.7
+   ]
+  },
+  "step_concrete": {
+   "rect": [
+    512,
+    512,
+    512,
+    256
+   ],
+   "uv": [
+    0.25,
+    0.25,
+    0.5,
+    0.375
+   ],
+   "metres": [
+    1.4,
+    0.7
+   ]
+  },
+  "slabs": {
+   "rect": [
+    1024,
+    512,
+    512,
+    512
+   ],
+   "uv": [
+    0.5,
+    0.25,
+    0.75,
+    0.5
+   ],
+   "metres": [
+    1.2,
+    1.2
+   ]
+  },
+  "kerb": {
+   "rect": [
+    1024,
+    1024,
+    512,
+    76
+   ],
+   "uv": [
+    0.5,
+    0.5,
+    0.75,
+    0.537109375
+   ],
+   "metres": [
+    2.0,
+    0.3
+   ]
+  },
+  "gravel": {
+   "rect": [
+    1024,
+    1104,
+    512,
+    512
+   ],
+   "uv": [
+    0.5,
+    0.5390625,
+    0.75,
+    0.7890625
+   ],
+   "metres": [
+    1.0,
+    1.0
+   ]
+  },
+  "stems": {
+   "rect": [
+    1536,
+    1856,
+    256,
+    128
+   ],
+   "uv": [
+    0.75,
+    0.90625,
+    0.875,
+    0.96875
+   ],
+   "metres": [
+    0.3,
+    0.6
+   ]
+  }
+ },
+ "weathering": {
+  "texture": "wallfoot_weather.png",
+  "size": [
+   1024,
+   1024
+  ],
+  "colorSpace": "linear",
+  "about": "The house trim sheet's weathering (assets/houses/trim.json), dialled by the house's `wear`.",
+  "grime": {
+   "channel": "r",
+   "colour": [
+    58,
+    52,
+    44
+   ],
+   "strength": 0.5,
+   "formula": "albedo = mix(albedo, colour, clamp(wear * strength * r, 0, 1))"
+  },
+  "patches": {
+   "channel": "g",
+   "note": "unused here (0)"
+  },
+  "moss": {
+   "channel": "b",
+   "colour": [
+    70,
+    82,
+    46
+   ],
+   "strength": 0.6,
+   "appliesTo": "the steps, slabs, kerb and gravel",
+   "formula": "albedo = mix(albedo, colour, wear * strength * b)"
+  },
+  "variation": {
+   "channel": "a",
+   "formula": "albedo *= 1 + toneStrength * (a - 0.5) * 2",
+   "toneStrength": 0.1
+  }
+ }
+}
