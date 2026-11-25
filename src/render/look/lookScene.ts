@@ -14,13 +14,14 @@ import { decodeGrid, type AreaFile } from '../../area/area';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
-import { cascadeShadows, dayPost, islandHaze, lightTheDay } from './daylight';
+import { cascadeShadows, dayPost, depthHaze, lightTheDay } from './daylight';
+import { farGround, farHeight, farRoads } from '../ground/farGround';
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTrees, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
-import { footprintsIn, village } from '../houses/village';
+import { footprintsAround, footprintsIn, village } from '../houses/village';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
 import networkJson from '../../../areas/pointalpha-1985/network.json?url';
@@ -138,8 +139,9 @@ export interface PatchStep {
   tanks?: boolean;
   /** The owner's preview (look/preview.html): flown with the game's own camera controls, drawn every frame. */
   fly?: boolean;
-  /** The game's look view: the haze thickened outside the patch, so its edge fades (daylight.ts islandHaze). */
-  island?: boolean;
+  /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
+   * (daylight.ts depthHaze), so the patch has no outline. */
+  far?: boolean;
 }
 
 /** The look's scene over the patch: the ground made, lit and dressed with what `s` has (the look pages' steps, the
@@ -180,7 +182,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
   if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(GEISA.x, 300, -GEISA.y));
-  if (s.day && s.island) islandHaze(scene, p.box);
+  if (s.day && s.far) depthHaze(scene);
   else if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000), info: Record<string, unknown> = {};
   let stands: TreeStands | undefined, woods: Forest | undefined;
@@ -215,6 +217,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
     return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
   };
+  // The area's ground round the patch, in the patch's materials (farGround.ts).
+  if (s.far) {
+    const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoads>[0] };
+    scene.add(farGround(grid, p, bilinear, color), farRoads(net.roads, grid, p, bilinear));
+  }
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -223,7 +230,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       return (eb[k]! - eb[k + 1]!) / 10;
     };
     const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear);
-    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge);
+    // With the far ground, the villages round the patch too (on its heights).
+    const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
+    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
+    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond);
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
   }

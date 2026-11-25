@@ -43,9 +43,24 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 }
 
 /** The village: the houses' mesh, the chimneys and the church, and the houses' counts by look. */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = houseShapes(footprints, trim, 1985, groundAt, roadAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const houses = houseMesh(s, tex);
+  group.add(houses);
+  // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
+  // without chimneys or the wall foot at that distance.
+  if (beyond) group.add(houseMesh(houseShapes(beyond.footprints, trim, 1986, beyond.groundAt), tex));
+  group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
+  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
+  // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
+  const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
+  if (foot) group.add(foot.group);
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
+}
+
+/** The houses' mesh of `s`, on the trim sheet. */
+function houseMesh(s: ReturnType<typeof houseShapes>, tex: TrimTextures): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
@@ -57,13 +72,23 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   geo.computeBoundingSphere();
   const houses = new THREE.Mesh(geo, houseMaterial(tex));
   houses.castShadow = houses.receiveShadow = true;
-  group.add(houses);
-  group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
-  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
-  // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
-  const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
-  if (foot) group.add(foot.group);
-  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
+  return houses;
+}
+
+/** The buildings of the area package round (`cx`, `cy`) within `reach` m and outside `box` (the far ground's villages),
+ * on `groundAt`. */
+export function footprintsAround(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, at: { x: number; y: number; reach: number }, box: { x0: number; y0: number; size: number }, groundAt: (x: number, y: number) => number): Footprint[] {
+  const out: Footprint[] = [];
+  for (let k = 0; k + 1 < json.offsets.length; k++) {
+    const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
+    let cx = 0, cy = 0, min = Infinity, max = -Infinity;
+    for (let j = 0; j < ring.length; j += 2) { cx += ring[j]!; cy += ring[j + 1]!; const g = groundAt(ring[j]!, ring[j + 1]!); min = Math.min(min, g); max = Math.max(max, g); }
+    cx /= ring.length / 2;
+    cy /= ring.length / 2;
+    if (Math.hypot(cx - at.x, cy - at.y) > at.reach || (cx >= box.x0 && cy >= box.y0 && cx < box.x0 + box.size && cy < box.y0 + box.size)) continue;
+    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ground: { min, max } });
+  }
+  return out;
 }
 
 /** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster). */
