@@ -1,0 +1,121 @@
+/**
+ * The patch's trees drawn (the look trial's step 5): the 3D MODELS expert's six trees (assets/trees: spruce, beech and
+ * oak in two shapes, each a `near` and a `middle` level, bark and leaves) instanced where the bake placed them
+ * (tools/bake/trees.ts, trees.bin).
+ *
+ * - Levels by chunk: the trees are kept in CHUNK m squares; a chunk nearer the camera than NEAR (and its own half-diagonal) draws its trees at the
+ *   near level, the rest at the middle one (a far stand-in, rendered from `near`, comes with the backdrop's work). The
+ *   instance lists are rebuilt only when the camera has moved a few metres.
+ * - Wind: each vertex sways by its `_wind` attribute (x: how far out on the tree, squared; y: its branch's phase), a
+ *   slow lean and a quicker flutter, each tree in its own phase.
+ * - Shadows: every tree casts and receives (the sun's cascades, daylight.ts).
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { attribute, float, hash, instanceIndex, positionLocal, sin, time, vec3 } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/** The chunk's side, m, and the distance inside which a chunk draws its trees at the near level, m. */
+const CHUNK = 100, NEAR = 140;
+/** How far the camera moves before the levels are chosen again, m. */
+const RECHOOSE = 4;
+/** The sway at a tree's top, m: the slow lean and the flutter. */
+const LEAN = 0.18, FLUTTER = 0.05;
+
+/** One level of one tree: its meshes (bark, leaves), each with its geometry and material. */
+type Level = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
+
+/** A tree file's two levels. */
+interface TreeFile { near: Level; middle: Level }
+
+/** A material of the tree files as a node material that sways in the wind. */
+function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial {
+  const out = new THREE.MeshStandardNodeMaterial({
+    color: m.color, map: m.map, normalMap: m.normalMap, normalScale: m.normalScale, roughness: m.roughness, metalness: m.metalness,
+    roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap, alphaTest: m.alphaTest, side: m.side, transparent: false,
+  });
+  out.name = m.name;
+  const wind = attribute<'vec2'>('_wind', 'vec2'), phase = wind.y.mul(6.283).add(hash(instanceIndex).mul(40));
+  const lean = sin(time.mul(0.7).add(phase.mul(0.3))).mul(LEAN), flutter = sin(time.mul(3.1).add(phase)).mul(FLUTTER);
+  out.positionNode = positionLocal.add(vec3(lean.add(flutter), float(0), lean.mul(0.6).sub(flutter)).mul(wind.x));
+  return out;
+}
+
+/** The tree file at `url`, its levels' meshes with swaying materials. */
+async function loadTree(url: string): Promise<TreeFile> {
+  const gltf = await new GLTFLoader().loadAsync(url), levels: Record<string, Level> = {};
+  const cache = new Map<THREE.Material, THREE.Material>();
+  for (const name of ['near', 'middle']) {
+    const node = gltf.scene.getObjectByName(name);
+    if (!node) throw new Error(`${url}: no ${name} level`);
+    const level: Level = [];
+    node.updateWorldMatrix(true, true);
+    node.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const src = mesh.material as THREE.MeshStandardMaterial;
+      if (!cache.has(src)) cache.set(src, swaying(src));
+      level.push({ geometry: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), material: cache.get(src)! });
+    });
+    levels[name] = level;
+  }
+  return { near: levels.near!, middle: levels.middle! };
+}
+
+/** The stands: the meshes to add to the scene, how many trees, and `update` (the levels chosen for the camera). */
+export interface TreeStands { group: THREE.Group; count: number; update(camera: THREE.Camera): void }
+
+/** The trees of `bin` (trees.bin: x, y, z, scale, turn, variant per tree, the area's frame) drawn with the files at
+ * `urls` (in trees.bin's variant order). */
+export async function treeStands(bin: Float32Array, urls: readonly string[]): Promise<TreeStands> {
+  const files = await Promise.all(urls.map(loadTree)), count = bin.length / 6, group = new THREE.Group();
+  // Each tree's matrix (three's axes: the area's y is −z), and the chunks' lists of trees by variant.
+  const matrices = new Float32Array(count * 16), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const chunks = new Map<string, { x: number; z: number; byVariant: number[][] }>();
+  for (let k = 0; k < count; k++) {
+    const x = bin[6 * k]!, y = bin[6 * k + 1]!, z = bin[6 * k + 2]!, s = bin[6 * k + 3]!, variant = bin[6 * k + 5]!;
+    m.compose(new THREE.Vector3(x, z, -y), q.setFromAxisAngle(up, bin[6 * k + 4]!), new THREE.Vector3(s, s, s)).toArray(matrices, 16 * k);
+    const key = `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`;
+    let c = chunks.get(key);
+    if (!c) chunks.set(key, (c = { x: (Math.floor(x / CHUNK) + 0.5) * CHUNK, z: -(Math.floor(y / CHUNK) + 0.5) * CHUNK, byVariant: files.map(() => []) }));
+    c.byVariant[variant]!.push(k);
+  }
+  // One instanced mesh per variant, level and material, as large as that variant's trees.
+  const perVariant = files.map((_, v) => [...chunks.values()].reduce((n, c) => n + c.byVariant[v]!.length, 0));
+  const meshes = files.map((f, v) => ({
+    near: f.near.map(p => instanced(p, perVariant[v]!)),
+    middle: f.middle.map(p => instanced(p, perVariant[v]!)),
+  }));
+  for (const v of meshes) group.add(...v.near, ...v.middle);
+  const last = new THREE.Vector3(Infinity, 0, 0);
+  const update = (camera: THREE.Camera) => {
+    if (camera.position.distanceTo(last) < RECHOOSE) return;
+    last.copy(camera.position);
+    files.forEach((_, v) => {
+      let nNear = 0, nMiddle = 0;
+      const near = meshes[v]!.near, middle = meshes[v]!.middle;
+      for (const c of chunks.values()) {
+        const isNear = Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < NEAR + CHUNK * 0.71;
+        for (const k of c.byVariant[v]!) {
+          const target = isNear ? near : middle, slot = isNear ? nNear++ : nMiddle++;
+          for (const mesh of target) (mesh.instanceMatrix.array as Float32Array).set(matrices.subarray(16 * k, 16 * k + 16), 16 * slot);
+        }
+      }
+      for (const mesh of near) { mesh.count = nNear; mesh.instanceMatrix.needsUpdate = true; }
+      for (const mesh of middle) { mesh.count = nMiddle; mesh.instanceMatrix.needsUpdate = true; }
+    });
+  };
+  return { group, count, update };
+}
+
+/** An instanced mesh of part `p` for up to `n` trees, casting and receiving shadows. */
+function instanced(p: Level[number], n: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(p.geometry, p.material, Math.max(1, n));
+  mesh.count = 0;
+  mesh.castShadow = mesh.receiveShadow = true;
+  // The stands span the patch; the lists are rebuilt for the camera, so three's own culling of the whole is not needed.
+  mesh.frustumCulled = false;
+  return mesh;
+}

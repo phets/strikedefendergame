@@ -1,0 +1,97 @@
+/**
+ * Where the patch's trees stand (the look trial's step 5): its woods filled, its tree lines planted, the map's own
+ * trees kept. The old game's tiles carry only the map's single trees; its woods were filled as it drew them. So:
+ *
+ * - woods: every land-cover forest cell filled on a jittered grid about SPACING m apart; whole stands of a few hundred
+ *   metres are spruce plantations or beech woods (the Rhön's), and a wood's edge (within EDGE m of open ground) is
+ *   lower, broadleaved, ragged;
+ * - tree lines: oaks and beeches along a share of the tracks and minor roads (a stretch planted or not, by place),
+ *   every 9 to 14 m a few metres off the way; along the streams' banks, closer; along a share of the fields' edges;
+ * - the map's single trees where they stand;
+ * - never on a road, a house or in water (the patch's distance fields, edges.ts).
+ *
+ * Each tree: its place and ground height, its scale, its turn and its variant (VARIANTS). Drawn from the caller's
+ * seeded `rnd` (fields.ts `seeded`): the same trees every bake. Pure.
+ *
+ * @module
+ */
+
+/** The tree files (assets/trees), in the order a tree's variant indexes them. */
+export const VARIANTS = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b'] as const;
+/** The woods' spacing and how deep their edge is, m. */
+const SPACING = 6, EDGE = 9;
+
+/** A tree: x, y (the area's frame), z (the ground), scale, turn (radians) and variant. */
+export interface Tree { x: number; y: number; z: number; scale: number; turn: number; variant: number }
+
+/** What the placing reads: the grid and its forest cells, the ground, the clearances, the ways and banks to line. */
+export interface TreeInputs {
+  n: number; step: number; x0: number; y0: number;
+  isForest: (c: number) => boolean;
+  heightAt: (x: number, y: number) => number;
+  /** Whether a tree may stand at (x, y): off the roads, houses and water. */
+  isClear: (x: number, y: number) => boolean;
+  /** Lines to plant along: points (x, y, z triples), how far off them, how far apart, the share planted. */
+  lines: { pts: readonly number[]; offset: number; every: [number, number]; share: number; broadleaf: boolean }[];
+  /** The map's own single trees: x, y, conifer or not. */
+  single: { x: number; y: number; conifer: boolean }[];
+}
+
+/** A smooth value from 0 to 1 at (x, y) on a lattice of `cell` m: which stand, which stretch. */
+function patchNoise(x: number, y: number, cell: number, salt: number): number {
+  const h = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
+}
+
+/** The patch's trees (the module comment). */
+export function placeTrees(t: TreeInputs, rnd: () => number): Tree[] {
+  const out: Tree[] = [];
+  const add = (x: number, y: number, variant: number, scale: number) => {
+    if (t.isClear(x, y)) out.push({ x, y, z: t.heightAt(x, y), scale, turn: rnd() * Math.PI * 2, variant });
+  };
+  fillWoods(t, rnd, add);
+  for (const l of t.lines) lineTrees(l, rnd, add);
+  for (const s of t.single) add(s.x, s.y, s.conifer ? (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1), 0.8 + rnd() * 0.35);
+  return out;
+}
+
+/** The woods filled: a jittered grid over the forest cells, spruce or beech by stand, the edge lower and broadleaved. */
+function fillWoods(t: TreeInputs, rnd: () => number, add: (x: number, y: number, v: number, s: number) => void): void {
+  const size = (t.n - 1) * t.step, edgeCells = Math.ceil(EDGE / t.step);
+  const forestAt = (x: number, y: number) => {
+    const i = Math.round((x - t.x0) / t.step), j = Math.round((y - t.y0) / t.step);
+    return i >= 0 && j >= 0 && i < t.n && j < t.n && t.isForest(j * t.n + i);
+  };
+  for (let y = t.y0; y < t.y0 + size; y += SPACING) for (let x = t.x0; x < t.x0 + size; x += SPACING) {
+    const px = x + (rnd() - 0.5) * SPACING * 0.8, py = y + (rnd() - 0.5) * SPACING * 0.8;
+    if (!forestAt(px, py)) continue;
+    let isEdge = false;
+    for (let k = 0; k < 8 && !isEdge; k++) { const a = (k / 8) * Math.PI * 2; isEdge = !forestAt(px + Math.cos(a) * edgeCells * t.step, py + Math.sin(a) * edgeCells * t.step); }
+    const isSpruce = !isEdge && patchNoise(px, py, 260, 1) < 0.45;
+    if (isEdge && rnd() < 0.3) continue;
+    const variant = isSpruce ? (rnd() < 0.5 ? 0 : 1) : rnd() < 0.75 ? 2 + (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1);
+    add(px, py, variant, isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3);
+  }
+}
+
+/** Trees along line `l`: a stretch planted or not by place (its share), each tree a random spacing on, off to one side. */
+function lineTrees(l: TreeInputs['lines'][number], rnd: () => number, add: (x: number, y: number, v: number, s: number) => void): void {
+  let carry = l.every[0] * rnd();
+  for (let k = 3; k < l.pts.length; k += 3) {
+    const ax = l.pts[k - 3]!, ay = l.pts[k - 2]!, bx = l.pts[k]!, by = l.pts[k + 1]!, len = Math.hypot(bx - ax, by - ay);
+    if (len === 0) continue;
+    const nx = -(by - ay) / len, ny = (bx - ax) / len;
+    // `carry`: how far into this segment the next tree stands (the spacing runs on over the line's points).
+    let d = carry;
+    for (; d < len; d += l.every[0] + rnd() * (l.every[1] - l.every[0])) {
+      const x = ax + ((bx - ax) * d) / len, y = ay + ((by - ay) * d) / len;
+      if (patchNoise(x, y, 120, 3) > l.share) continue;
+      const side = patchNoise(x, y, 300, 5) < 0.5 ? 1 : -1, off = l.offset + rnd() * 1.5;
+      const variant = l.broadleaf ? 4 + (rnd() < 0.5 ? 0 : 1) - (rnd() < 0.25 ? 2 : 0) : 2 + (rnd() < 0.5 ? 0 : 1);
+      add(x + nx * off * side, y + ny * off * side, variant, 0.7 + rnd() * 0.45);
+    }
+    carry = d - len;
+  }
+}

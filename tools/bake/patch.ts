@@ -24,6 +24,7 @@ import { gunzipSync } from 'node:zlib';
 import type { Line } from './roadGraph.ts';
 import { CROPS, seeded, splitFields } from './fields.ts';
 import { footprintDistance, lineDistance, type EdgeLine } from './edges.ts';
+import { placeTrees, VARIANTS, type TreeInputs } from './trees.ts';
 
 /** The patch: 2 km square round Geisa's middle, in the area's frame (the grid's centre: ground.json frame). */
 export const PATCH = { x0: -100, y0: -5376, size: 2000 } as const;
@@ -55,7 +56,7 @@ const OF_CLASS: Record<number, number> = {
 const PAVED = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'pedestrian', 'living_street']);
 
 /** The dump's shape, as far as the patch reads it. */
-interface Raw { tiles: { lines: Line[]; buildings: { ring: number[] }[]; mesh: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
+interface Raw { tiles: { lines: Line[]; buildings: { ring: number[] }[]; trees?: { pts: number[]; kinds: number[] }; mesh: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
 /** The grid (ground.json `grid`). */
 interface Grid { x0: number; y0: number; step: number; nx: number; ny: number; heightScale: number }
 
@@ -96,7 +97,29 @@ function materialIds(raw: Raw): Uint8Array {
       fillTriangle(ids, n, [cell(v[3 * a]!, v[3 * a + 1]!), cell(v[3 * b]!, v[3 * b + 1]!), cell(v[3 * c]!, v[3 * c + 1]!)], id);
     }
   }
-  return ids;
+  return warpBorders(ids, n);
+}
+
+/** How far a wood's edge wanders, m. */
+const WANDER = 12;
+/** A smooth value from −1 to 1 at cell (i, j) on a lattice of `cell` cells. */
+function wobble(i: number, j: number, cell: number, salt: number): number {
+  const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const fx = i / cell, fy = j / cell, a = Math.floor(fx), b = Math.floor(fy), u = fx - a, v = fy - b, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return ((h(a, b) * (1 - su) + h(a + 1, b) * su) * (1 - sv) + (h(a, b + 1) * (1 - su) + h(a + 1, b + 1) * su) * sv) * 2 - 1;
+}
+/** The land cover's straight triangle borders made to wander (the lead's finding on step 4: angular wedges round the
+ * village): along a wood's edge each cell takes the class up to WANDER m off, by smooth noise (two scales). Only the
+ * woods' edges: the fields' are straight (worked by machine), and moving them would move the fields' middles, by which
+ * their crops are drawn (fields.ts). The roads, water and houses are drawn by their own distance fields. */
+function warpBorders(ids: Uint8Array, n: number): Uint8Array {
+  const out = new Uint8Array(ids.length), at = (i: number, j: number) => ids[Math.min(n - 1, Math.max(0, Math.round(j))) * n + Math.min(n - 1, Math.max(0, Math.round(i)))]!;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = wobble(i, j, 40, 1) * 0.7 + wobble(i, j, 9, 2) * 0.3, dy = wobble(i, j, 40, 3) * 0.7 + wobble(i, j, 9, 4) * 0.3;
+    const far = at(i + (dx * WANDER) / WSTEP, j + (dy * WANDER) / WSTEP), own = ids[j * n + i]!;
+    out[j * n + i] = own === M.forest || far === M.forest ? far : own;
+  }
+  return out;
 }
 
 /** The land cover with what cuts farmland into blocks painted over it (roads, tracks, water): for the field splitter
@@ -264,6 +287,35 @@ function wetness(heights: Float32Array, hn: number, wn: number): Uint8Array {
   return out;
 }
 
+/** The patch's trees (trees.ts) as x, y, z, scale, turn, variant: the woods of `natural`, tree lines along the tracks,
+ * minor roads and streams, the map's own trees; clear of roads, houses and water by the distance fields. */
+function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFields>, waterArea: Float32Array, heightAt: (x: number, y: number) => number): Float32Array {
+  const n = PATCH.size / WSTEP + 1, cellOf = (x: number, y: number) => {
+    const i = Math.round((x - PATCH.x0) / WSTEP), j = Math.round((y - PATCH.y0) / WSTEP);
+    return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i;
+  };
+  const isClear = (x: number, y: number) => {
+    const c = cellOf(x, y);
+    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > 2.5 && e.houses[c]! > 4 && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5;
+  };
+  const lines: TreeInputs['lines'] = [];
+  for (const t of raw.tiles) for (const l of t.lines) {
+    if (l.kind === 'road' && l.cls === 'track') lines.push({ pts: l.pts, offset: l.width / 2 + 2.5, every: [9, 14], share: 0.4, broadleaf: true });
+    else if (l.kind === 'road' && (l.cls === 'tertiary' || l.cls === 'unclassified' || l.cls === 'secondary')) lines.push({ pts: l.pts, offset: l.width / 2 + 4, every: [11, 15], share: 0.45, broadleaf: true });
+    else if (l.kind === 'stream' && l.cls !== 'canal') lines.push({ pts: l.pts, offset: Math.max(1.5, l.width) / 2 + 2, every: [5, 9], share: 0.7, broadleaf: false });
+    else if (l.kind === 'river') lines.push({ pts: l.pts, offset: waterWidth(l) / 2 + 2.5, every: [6, 10], share: 0.6, broadleaf: false });
+  }
+  const single: TreeInputs['single'] = [];
+  for (const t of raw.tiles) {
+    const pts = t.trees?.pts ?? [];
+    for (let k = 0; k < pts.length / 3; k++) single.push({ x: pts[3 * k]!, y: pts[3 * k + 1]!, conifer: t.trees!.kinds[k] === 0 });
+  }
+  const list = placeTrees({ n, step: WSTEP, x0: PATCH.x0, y0: PATCH.y0, isForest: c => natural[c] === M.forest, heightAt, isClear, lines, single }, seeded(1985));
+  const out = new Float32Array(list.length * 6);
+  list.forEach((t, k) => out.set([t.x, t.y, t.z, t.scale, t.turn, t.variant], 6 * k));
+  return out;
+}
+
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`. */
 export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<string, number> {
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
@@ -283,17 +335,20 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   }
   const wet = wetness(heights, hn, wn);
   for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
+  const trees = patchTrees(raw, natural, edges, waterArea, (x, y) => smoothHeight(g, h, x, y));
   mkdirSync(outDir, { recursive: true });
+  writeFileSync(`${outDir}/trees.bin`, Buffer.from(trees.buffer));
   writeFileSync(`${outDir}/heights.bin`, Buffer.from(heights.buffer));
   writeFileSync(`${outDir}/weights.bin`, Buffer.from(weights.buffer));
   writeFileSync(`${outDir}/fields.bin`, Buffer.from(cells.buffer));
   writeFileSync(`${outDir}/edges.bin`, Buffer.from(e1.buffer));
   writeFileSync(`${outDir}/edges2.bin`, Buffer.from(e2.buffer));
   writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
+    trees: { file: 'trees.bin Float32: x, y, z, scale, turn, variant per tree', variants: VARIANTS },
     fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length };
+  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length, trees: trees.length / 6 };
 }
 
 if (import.meta.main) {

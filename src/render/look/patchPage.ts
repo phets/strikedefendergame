@@ -15,7 +15,8 @@ import { startReport } from './report';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
-import { dayPost, lightTheDay } from './daylight';
+import { cascadeShadows, dayPost, lightTheDay } from './daylight';
+import { treeStands, type TreeStands } from '../trees/treeStands';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
@@ -24,6 +25,7 @@ import patchWeights from '../../../areas/pointalpha-1985/patch-geisa/weights.bin
 import patchFields from '../../../areas/pointalpha-1985/patch-geisa/fields.bin?url';
 import patchEdges from '../../../areas/pointalpha-1985/patch-geisa/edges.bin?url';
 import patchEdges2 from '../../../areas/pointalpha-1985/patch-geisa/edges2.bin?url';
+import patchTrees from '../../../areas/pointalpha-1985/patch-geisa/trees.bin?url';
 import colorStrip from '../../../assets/ground/ground-color.jpg?url';
 import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
 import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
@@ -47,7 +49,12 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   fieldsLow: { dist: 95, el: 10, from: 230, at: { x: 1600, y: -4660 } },
   // From step 3: one edge close up, about 35 m over the village's main crossing (roads, verges, yards).
   edge: { dist: 60, el: 35, from: 200, at: { x: 900, y: -4376 } },
+  // From step 5: a wood south-west of the village from about 60 m up, the sun behind the camera.
+  wood: { dist: 380, el: 9, from: 200, at: { x: 600, y: -4800 } },
 };
+
+/** The tree files (3D MODELS' assets/trees), in trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
+const TREE_FILES = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b'].map(v => new URL(`../../../assets/trees/${v}.glb`, import.meta.url).href);
 
 
 /** The colour of each land class on the backdrop (the area's LAND codes). */
@@ -121,7 +128,7 @@ function postChain(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: T
 }
 
 /** What a step adds to the patch: from step 2, the fields. */
-export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean; day?: boolean }
+export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
 async function start(s: PatchStep): Promise<void> {
@@ -150,11 +157,19 @@ async function start(s: PatchStep): Promise<void> {
   if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(GEISA.x, 300, -GEISA.y));
   else if (s.sun) lightBySun(renderer, scene, sun, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000);
+  let stands: TreeStands | undefined;
+  if (s.trees) {
+    stands = await treeStands(new Float32Array((await bytesOf(patchTrees)).buffer), TREE_FILES);
+    scene.add(stands.group);
+    window.__look.trees = stands.count;
+    if (s.day) cascadeShadows(scene, sun);
+  }
   const groundAt = (x: number, y: number) => {
     const i = Math.round((x - p.box.x0) / p.heights.step), j = Math.round((y - p.box.y0) / p.heights.step);
     return heights[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))]!;
   };
-  const draw = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  const draw = { render: async () => { stands?.update(camera); await drawn.render(); } };
   Object.assign(window.__look, {
     views: Object.keys(VIEWS),
     setView: (v: string) => place(camera, VIEWS[v]!, groundAt),

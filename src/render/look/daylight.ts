@@ -20,6 +20,7 @@ import { exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, 
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
 export const SUN = { el: 38, az: 200 } as const;
@@ -79,6 +80,24 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   void VALLEY;
 }
 
+/** The sun's shadows in cascades (from step 5, for the trees): four, split between near and far, out to 4 km, so a
+ * tree's shadow is sharp at treetop and the patch's still fall from 1,500 m. And more of the sky's fill in `scene`: the
+ * first pictures' shade under the woods was blue-black, darker than a sunny day's shade (about a quarter of the sun's
+ * side, not a sixth). */
+export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight): void {
+  for (const o of scene.children) {
+    const h = o as THREE.HemisphereLight;
+    if (h.isHemisphereLight) { h.color.set(0xb4cce6); h.intensity = tuned('fill', 1.25); }
+  }
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { near: 1, far: 12000 });
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.3;
+  const csm = new CSMShadowNode(sun, { cascades: 4, maxFar: 4000, mode: 'practical', lightMargin: 800 });
+  csm.fade = true;
+  sun.shadow.shadowNode = csm;
+}
+
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; AgX by the renderer at the end. */
 export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): { render(): Promise<void> } {
@@ -86,7 +105,9 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
   const occlusion = ao(depth, scenePass.getTextureNode('normal'), camera).getTextureNode().r;
-  const lit = color.rgb.mul(occlusion.mul(0.85).add(0.15));
+  // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
+  // its shadow). ?noao: the chain without GTAO (a test switch for the look pages).
+  const lit = tuned('noao', 0) ? color.rgb : color.rgb.mul(occlusion.mul(0.6).add(0.4));
   // The grade: richer colour, and contrast round mid-grey (0.18 linear).
   const graded = saturation(lit, float(1.25)).sub(0.18).mul(1.22).add(0.18).max(0);
   const pipeline = new THREE.RenderPipeline(renderer);
