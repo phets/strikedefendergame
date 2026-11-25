@@ -17,16 +17,14 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { gpuShortfall } from '../gpuNeeds';
+import { startReport } from './report';
 
 /** How many trees: the forest's worst case for a 16 × 12 km area's near view. */
 const TREES = 1_000_000;
 /** The patch's side, m. */
 const SIDE = 4000;
 
-/** The page's report to the measuring tool. */
-interface Look { ready: boolean; adapter: string; shortfall: string[]; trees: number; frames(n: number): Promise<{ cpuMs: number; gpuMs: number | null }> }
-declare global { interface Window { __look: Partial<Look> } }
-window.__look = { ready: false };
+startReport();
 
 /** A seeded number from 0 to 1 (the same forest every time). */
 function seeded(seed: number): () => number {

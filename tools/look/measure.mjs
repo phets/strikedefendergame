@@ -27,11 +27,18 @@ try {
   tab.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await tab.goto(url, { waitUntil: 'load', timeout: 120000 });
   await tab.waitForFunction(() => window.__look?.ready, null, { timeout: 300000 });
-  const report = await tab.evaluate(() => ({ adapter: window.__look.adapter, shortfall: window.__look.shortfall, trees: window.__look.trees }));
-  const warm = report.shortfall?.some(s => s.startsWith('failed')) ? null : await tab.evaluate(() => window.__look.frames(60));
-  const timed = warm ? await tab.evaluate(() => window.__look.frames(240)) : null;
-  await tab.screenshot({ path: out });
-  console.log(JSON.stringify({ page, size: `${w}x${h}`, ...report, warm, timed, errors: errors.slice(0, 5) }));
+  const report = await tab.evaluate(() => ({ adapter: window.__look.adapter, shortfall: window.__look.shortfall, trees: window.__look.trees, views: window.__look.views }));
+  const isFailed = report.shortfall?.some(s => s.startsWith('failed'));
+  // A page with views: each one pictured and timed (its picture `<out>-<view>.png`); else the one picture.
+  const shots = {};
+  for (const view of report.views ?? [null]) {
+    if (view) await tab.evaluate(v => window.__look.setView(v), view);
+    const warm = isFailed ? null : await tab.evaluate(() => window.__look.frames(60));
+    const timed = warm ? await tab.evaluate(() => window.__look.frames(180)) : null;
+    await tab.screenshot({ path: view ? out.replace(/\.png$/, `-${view}.png`) : out });
+    shots[view ?? 'one'] = timed;
+  }
+  console.log(JSON.stringify({ page, size: `${w}x${h}`, ...report, frames: shots, errors: errors.slice(0, 5) }));
 } finally {
   await browser.close();
   await server.close();

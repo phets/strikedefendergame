@@ -1,0 +1,139 @@
+/**
+ * The look trial's ground (step 1 on): the patch's baked heights as a mesh, and one material blending eight ground
+ * materials by the baked weights (tools/bake/patch.ts). Each material is a layer of three texture arrays (colour,
+ * normal, roughness: assets/ground/, CC0), laid by world position in metres. The colour is sampled at two scales and
+ * a turn apart so the tiling doesn't show, and broken by a slow macro variation. The normals tilt the mesh's own,
+ * and the roughness follows the same weights.
+ *
+ * Coordinates: the area's frame (x east, y north) is three's x and −z; heights are three's y.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { float, int, mix, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+
+/** patch.json as the baker writes it. */
+export interface PatchFile {
+  box: { x0: number; y0: number; size: number };
+  heights: { step: number; n: number };
+  weights: { step: number; n: number; layers: number };
+  materials: { id: string; source: string }[];
+}
+
+/** Each material's texture size on the ground, m (the baker's order: meadow, field, forest floor, gravel, asphalt,
+ * rock, water, yard). */
+const TILE_M = [3, 3, 4, 2, 3, 5, 12, 2];
+/** How far the ground's normals tilt by the textures' (0: flat as the mesh). */
+const NORMAL_STRENGTH = 0.6;
+
+/** The patch's heights as a mesh, three's axes. */
+export function patchMesh(p: PatchFile, heights: Float32Array): THREE.BufferGeometry {
+  const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  // The plane's rows run from its far (north) edge; the heights' from the south.
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!);
+  geo.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** The mip chain of `layers` square RGBA8 images (`side` px, stacked in `data`), each level a box filter of the one
+ * before, every level's layers stacked as the GPU upload wants them. */
+export function mipChain(data: Uint8Array, side: number, layers: number): { data: Uint8Array; width: number; height: number }[] {
+  const out = [{ data, width: side, height: side }];
+  for (let s = side; s > 1;) {
+    const prev = out.at(-1)!.data, half = s >> 1, next = new Uint8Array(half * half * 4 * layers);
+    for (let l = 0; l < layers; l++) {
+      const src = l * s * s * 4, dst = l * half * half * 4;
+      for (let y = 0; y < half; y++) for (let x = 0; x < half; x++) for (let c = 0; c < 4; c++) {
+        const a = src + ((2 * y) * s + 2 * x) * 4 + c, b = a + s * 4;
+        next[dst + (y * half + x) * 4 + c] = (prev[a]! + prev[a + 4]! + prev[b]! + prev[b + 4]! + 2) >> 2;
+      }
+    }
+    out.push({ data: next, width: half, height: half });
+    s = half;
+  }
+  return out;
+}
+
+/** A strip of `layers` square images stacked top to bottom (one image file) as a texture array with its whole mip
+ * chain. three r186's WebGPU backend uploads only the first level of a DataArrayTexture, and its own mipmap pass gave
+ * flat colours here; so three makes the texture with room for every level, and the levels made on the CPU (mipChain)
+ * are then written into it on the GPU, layer by layer. */
+export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean): Promise<THREE.DataArrayTexture> {
+  const bmp = await createImageBitmap(await (await fetch(url)).blob());
+  const side = bmp.width, canvas = new OffscreenCanvas(side, side * layers), ctx = canvas.getContext('2d')!;
+  ctx.drawImage(bmp, 0, 0);
+  const data = new Uint8Array(ctx.getImageData(0, 0, side, side * layers).data.buffer);
+  const tex = new THREE.DataArrayTexture(data, side, side, layers);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 16;
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  renderer.initTexture(tex);
+  writeMips(renderer, tex, mipChain(data, side, layers), layers);
+  return tex;
+}
+
+/** Levels 1 on of `chain` written over texture `tex`'s own on the GPU (WebGPU's queue: every layer of every level). */
+function writeMips(renderer: THREE.WebGPURenderer, tex: THREE.Texture, chain: { data: Uint8Array; width: number }[], layers: number): void {
+  type Queue = { writeTexture(dst: object, data: Uint8Array, layout: object, size: object): void };
+  const backend = renderer.backend as unknown as { device: { queue: Queue }; get(t: THREE.Texture): { texture: { mipLevelCount: number } } };
+  const gpuTexture = backend.get(tex).texture;
+  for (let level = 1; level < Math.min(chain.length, gpuTexture.mipLevelCount); level++) {
+    const { data, width } = chain[level]!, bytes = width * width * 4;
+    for (let l = 0; l < layers; l++) {
+      backend.device.queue.writeTexture({ texture: gpuTexture, mipLevel: level, origin: { x: 0, y: 0, z: l } }, data.subarray(l * bytes, (l + 1) * bytes), { offset: 0, bytesPerRow: width * 4, rowsPerImage: width }, { width, height: width, depthOrArrayLayers: 1 });
+    }
+  }
+}
+
+/** The baked weights (two RGBA8 layers, one after the other) as two textures over the patch. */
+export function weightTextures(p: PatchFile, bytes: Uint8Array): [THREE.DataTexture, THREE.DataTexture] {
+  const n = p.weights.n, layer = n * n * 4;
+  return [0, 1].map(k => {
+    const t = new THREE.DataTexture(bytes.slice(k * layer, (k + 1) * layer), n, n, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }) as [THREE.DataTexture, THREE.DataTexture];
+}
+
+/** The ground's material: the eight materials blended by the weights (the module comment). */
+export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }): THREE.MeshStandardNodeMaterial {
+  // The area's frame from three's world position: x east, y north (three's −z).
+  const east = positionWorld.x, north = positionWorld.z.negate();
+  const wuv = vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size));
+  // Bicubic between the weights' 2 m cells, so a footprint's or a road's edge is a curve, not a stair.
+  const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
+  const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
+  const at = vec2(east, north);
+  // The second sample: a quarter scale and turned by about 37°, so two grids never line up.
+  const turned = vec2(at.x.mul(0.8).sub(at.y.mul(0.6)), at.x.mul(0.6).add(at.y.mul(0.8))).mul(0.27);
+  const layers = [0, 1, 2, 3, 4, 5, 6, 7], uvA = (m: number) => at.div(TILE_M[m]!), uvB = (m: number) => turned.div(TILE_M[m]!);
+  // Three samples of each material: its own scale, a quarter scale turned (so two grids never line up), and a
+  // sixteenth, whose structure still shows at a few hundred metres where the finer two have averaged to one colour.
+  const uvC = (m: number) => at.div(TILE_M[m]! * 16);
+  const sample = (m: number) => texture(arrays.color, uvA(m)).depth(int(m)).rgb.mul(0.5)
+    .add(texture(arrays.color, uvB(m)).depth(int(m)).rgb.mul(0.25)).add(texture(arrays.color, uvC(m)).depth(int(m)).rgb.mul(0.25));
+  const color = layers.map(m => sample(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
+  const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));
+  const rough = layers.map(m => texture(arrays.roughness, uvA(m)).depth(int(m)).r.mul(weight[m]!)).reduce((a, b) => a.add(b));
+  // The ground's life between the textures and the map: brightness wandering over about 30 m and 140 m, and a slow
+  // drift towards dry, yellower ground over about 70 m, so no meadow or field is one even colour.
+  const near = mx_noise_float(vec3(east.div(30), north.div(30), 1)), far = mx_noise_float(vec3(east.div(140), north.div(140), 2));
+  const dry = mx_noise_float(vec3(east.div(70), north.div(70), 3)).mul(0.5).add(0.5).clamp(0, 1);
+  const shade = near.mul(0.22).add(far.mul(0.28)).add(1);
+  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  mat.colorNode = mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(shade);
+  mat.roughnessNode = rough.clamp(0.35, 1);
+  // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
+  const tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
+  mat.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(tilt)));
+  return mat;
+}
