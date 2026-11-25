@@ -25,6 +25,7 @@
  */
 
 import { dormer, hippedRoof, roofWindow } from './roofForms';
+import { type DormerPlan, ridgeTurns, roofPlan, sidesOf } from './roofRules';
 
 /** A strip of the trim sheet (trim.json `strips`). */
 export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
@@ -44,7 +45,7 @@ export interface Footprint { ring: ArrayLike<number>; base: number; top: number;
 /** What a building came out as, for the rules' test: its look, storeys, the roof's lowest edge over the highest ground
  * under it, m, and the roof's height over the walls' (both the worst of its wings). */
 export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean;
-  /** Its roofs' forms (hip, half-hip, wall, roof, cross, windows), and its dormers' highest ridge over the main ridge, m. */
+  /** The roof rules that gave its roofs (roofRules.ts), and its dormers' highest ridge over the main ridge, m. */
   forms: string[]; dormerOverRidge: number }
 
 /** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
@@ -164,7 +165,7 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 
 /** The shapes of every footprint in `list` (the module comment). */
 export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Shapes {
-  const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [];
+  const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [], inside = othersIndex(list);
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
   list.forEach((given, n) => {
@@ -190,8 +191,9 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
     const parts = rect ? [box] : wings(f.ring, box);
+    ctx.parts = parts?.length ?? 0;
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
@@ -213,6 +215,9 @@ interface Ctx {
    * (the street side, for dormers and cross gables). */
   groundAt?: (x: number, y: number) => number;
   roadAt?: (x: number, y: number) => number;
+  /** Whether a point is inside another building; how many boxes the outline came out as. */
+  others?: (x: number, y: number) => boolean;
+  parts?: number;
 }
 
 /** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
@@ -259,7 +264,15 @@ function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: numb
 
 /** A building on its oriented box: four walls, the roof across the short side (gable, pent or flat), overhangs, the
  * ridge cap, the fascias, the chimneys. */
-function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: number[]): void {
+function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: number[]): void {
+  // The roof's rules (roofRules.ts) read the box's surroundings; an old-town street front may turn the ridge across it.
+  const who = (b: { length: number; width: number }) => ({ look: c.look.name, storeys: c.storeys, oldTown: !!c.f.oldTown, parts: c.parts ?? 1, L: b.length, W: b.width });
+  let box = given, sides = sidesOf(box, c);
+  if (c.look.form === 'gable' && ridgeTurns(who(box), sides)) {
+    box = { ...box, ux: -box.uy, uy: box.ux, length: box.width, width: box.length };
+    sides = sidesOf(box, c);
+    c.worst.forms.push('ridge turned: eaves to the street');
+  }
   const { cx, cy, ux, uy } = box, L = box.length, W = box.width, vx = -uy, vy = ux;
   // Each building its own pitch (±6°) and eaves (±0.4 m), so a row of alike buildings is no row of one roof (the lead on
   // step 6).
@@ -285,19 +298,18 @@ function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: numb
   const corners = [G(-L / 2, -W / 2), G(L / 2, -W / 2), G(L / 2, W / 2), G(-L / 2, W / 2)];
   // Long walls (t = ∓W/2) and gable walls; the corners run anticlockwise, so each wall's outside is to its right.
   const doorWall = Math.floor(c.rnd() * 2) * 2;
-  const forms = c.look.form === 'gable' ? roofFormsOf(c, L, W) : { half: -1, dormers: 'none' as const };
+  const forms = c.look.form === 'gable' ? roofPlan(who(box), sides, rise, c.rnd) : { half: -1, dormers: [], rules: [] };
+  c.worst.forms.push(...forms.rules);
   for (let k = 0; k < 4; k++) {
     const a = corners[k]!, b = corners[(k + 1) % 4]!, isLong = k % 2 === 0, t = k === 0 ? -W / 2 : W / 2;
     if (isLong) wallFace(c, a, b, at(t), at(t), true, k === doorWall && c.look.name !== 'barn');
     else gableWall(c, a, b, k === 1 ? L / 2 : -L / 2, W, at, k === 1 ? 1 : -1, G, forms.half);
   }
-  if (forms.half >= 0) c.worst.forms.push(forms.half === 0 ? 'hip' : 'half-hip');
-  if (forms.dormers !== 'none') c.worst.forms.push(forms.dormers);
   if (forms.half >= 0) {
     const [r0, r1] = hippedRoof(c.B, c.roof, G, L, W, eaves, rise, EAVES_OUT, forms.half);
     ridgeCap(c, G, r0, r1, eaves + rise);
   } else roofOf(c, G, L, W, at, eaves);
-  if (forms.dormers !== 'none') addDormers(c, G, L, W, eaves, rise, pitch, forms.dormers, corners);
+  for (const d of forms.dormers) addDormers(c, G, L, W, eaves, rise, pitch, d);
   if (c.flues && c.look.form === 'gable') {
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
@@ -307,30 +319,14 @@ function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: numb
   }
 }
 
-/** The roof's forms for one building by its quarter (the old town, a farm's barn, the newer streets) and seed: its ends
- * (-1 a gable, 0 a hip, else a half-hip keeping that share of the rise), and its dormers (none, wall dormers, roof
- * dormers, a cross gable, roof windows). The shares from the owner's pictures of Geisa: the market square's wall dormers,
- * the newer streets' cross gables and hips. */
-function roofFormsOf(c: Ctx, L: number, W: number): { half: number; dormers: 'none' | 'wall' | 'roof' | 'cross' | 'windows' } {
-  const r = c.rnd(), long = L >= W * 1.15;
-  const quarter = c.look.name === 'barn' ? 'farm' : c.f.oldTown ? 'old' : 'new';
-  const ends = { old: [0.04, 0.14], new: [0.16, 0.12], farm: [0.1, 0.3] }[quarter];
-  const half = !long ? -1 : r < ends[0]! ? 0 : r < ends[0]! + ends[1]! ? 0.62 : -1;
-  if (c.look.name !== 'house' || L < 7) return { half, dormers: 'none' };
-  const q = c.rnd();
-  if (quarter === 'old') return { half, dormers: q < 0.45 ? 'wall' : q < 0.6 ? 'roof' : q < 0.7 ? 'windows' : 'none' };
-  return { half, dormers: q < 0.35 ? 'cross' : q < 0.5 ? 'roof' : q < 0.75 ? 'windows' : 'none' };
-}
-
-/** The dormers of `kind` on the box's street side (the long side nearer a road; else by seed), on its window axes. */
-function addDormers(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, eaves: number, rise: number, pitch: number, kind: 'wall' | 'roof' | 'cross' | 'windows', corners: number[][]): void {
-  const mid = (a: number[], b: number[]) => [(a[0]! + b[0]!) / 2, (a[1]! + b[1]!) / 2];
-  const m0 = mid(corners[0]!, corners[1]!), m1 = mid(corners[2]!, corners[3]!);
-  const street = c.roadAt ? (c.roadAt(m0[0]!, m0[1]!) <= c.roadAt(m1[0]!, m1[1]!) ? -1 : 1) : c.rnd() < 0.5 ? -1 : 1;
-  const side = kind === 'cross' && c.rnd() < 0.4 ? -street : street, tanP = rise / (W / 2), top = eaves + rise;
-  const win = c.opening('window_small'), axes = Math.max(1, Math.floor((L - 1.2) / 3.6));
+/** A dormer group of the plan (roofRules.ts) on its long side: wall dormers and roof dormers on the walls' window axes,
+ * a cross gable, or roof windows. */
+function addDormers(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, eaves: number, rise: number, pitch: number, d: DormerPlan): void {
+  const { kind, side, n } = d, tanP = rise / (W / 2), top = eaves + rise, win = c.opening('window_small');
+  // The walls' window axes (wallOpenings: windows about 1.2 m wide, 1.6 m apart), and n of them spread from the middle.
+  const m = Math.max(1, Math.floor((L - 1.2) / 2.8)), axis = (j: number) => ((Math.min(m - 1, Math.round(((j + 0.5) * m) / n - 0.5)) + 0.5) * L) / m - L / 2;
   if (kind === 'windows') {
-    for (let k = 0, n = 1 + Math.floor(c.rnd() * 2); k < n; k++) roofWindow(c.B, win, G, { s: ((k + 0.5) / n - 0.5) * L * 0.7, side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.rnd()), w: 0.78, l: 1.1, eaves, tanP });
+    for (let k = 0; k < n; k++) roofWindow(c.B, win, G, { s: axis(k), side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.rnd()), w: 0.78, l: 1.1, eaves, tanP });
     return;
   }
   if (kind === 'cross') {
@@ -339,20 +335,43 @@ function addDormers(c: Ctx, G: (s: number, t: number, z?: number) => number[], L
     if (width > 3) over(c, top, dormer(c.B, c.wall, c.roof, G, { s: (c.rnd() - 0.5) * (L - width) * 0.6, side, W, width, t0: 0, wallUp: 0, pitch, eaves, tanP, base: c.high + PLINTH, win: c.opening('window_shutters') }));
     return;
   }
-  // Wall dormers on the eaves line, roof dormers set back: one to three, on alternate window axes from the middle.
-  const n = Math.min(3, Math.max(1, Math.round(axes / 2.2))), width = kind === 'wall' ? 2.6 + c.rnd() * 0.5 : 1.9 + c.rnd() * 0.3;
+  // Wall dormers on the eaves line, roof dormers set back up the slope.
+  const width = kind === 'wall' ? 2.6 + c.rnd() * 0.5 : 1.9 + c.rnd() * 0.3;
   const wallUp = kind === 'wall' ? 1.5 + c.rnd() * 0.3 : 1.05, t0 = kind === 'wall' ? 0 : 1.3 + c.rnd() * 0.4;
   for (let k = 0; k < n; k++) {
-    const s = ((k + 0.5) / n - 0.5) * L * (n === 1 ? 0 : 0.62);
-    const ridge = eaves + t0 * tanP + wallUp + (width / 2) * Math.tan((45 * Math.PI) / 180);
+    const ridge = eaves + t0 * tanP + wallUp + width / 2;
     if (ridge > top - 0.35) continue;
-    over(c, top, dormer(c.B, c.wall, c.roof, G, { s, side, W, width, t0, wallUp, pitch: 45, eaves, tanP, base: c.high + PLINTH, win }));
+    over(c, top, dormer(c.B, c.wall, c.roof, G, { s: axis(k), side, W, width, t0, wallUp, pitch: 45, eaves, tanP, base: c.high + PLINTH, win }));
   }
 }
 
 /** Notes a dormer's ridge over the main ridge `top` (for the rules' test). */
 function over(c: Ctx, top: number, ridge: number): void {
   c.worst.dormerOverRidge = Math.max(c.worst.dormerOverRidge, ridge - top);
+}
+
+/** Whether a point is inside one of the buildings but `self` (a grid of 16 m cells over their outlines' bounds). */
+function othersIndex(list: readonly Footprint[]): (x: number, y: number, self: number) => boolean {
+  const cells = new Map<number, number[]>(), key = (i: number, j: number) => (i + 50000) * 100000 + j + 50000, SIZE = 16;
+  list.forEach((f, n) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < f.ring.length; k += 2) { x0 = Math.min(x0, f.ring[k]!); x1 = Math.max(x1, f.ring[k]!); y0 = Math.min(y0, f.ring[k + 1]!); y1 = Math.max(y1, f.ring[k + 1]!); }
+    for (let i = Math.floor(x0 / SIZE); i <= Math.floor(x1 / SIZE); i++) for (let j = Math.floor(y0 / SIZE); j <= Math.floor(y1 / SIZE); j++) {
+      const c = cells.get(key(i, j));
+      if (c) c.push(n); else cells.set(key(i, j), [n]);
+    }
+  });
+  return (x, y, self) => (cells.get(key(Math.floor(x / SIZE), Math.floor(y / SIZE))) ?? []).some(n => n !== self && inRing(list[n]!.ring, x, y));
+}
+
+/** Whether (x, y) is inside the ring (x, y pairs). */
+function inRing(r: ArrayLike<number>, x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length / 2 - 1; i < r.length / 2; j = i++) {
+    const xi = r[2 * i]!, yi = r[2 * i + 1]!, xj = r[2 * j]!, yj = r[2 * j + 1]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 /** The cell of the wings' cover, m; the least a wing covers, m²; how much of the outline the wings must cover. */

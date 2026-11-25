@@ -33,15 +33,22 @@ test('every house and barn of the patch: its eaves a full storey over the highes
   expect(old.filter(b => b.storeys >= 2).length / old.length).toBeGreaterThan(0.8);
 });
 
-test(`the roofs' forms (the owner: "many buildings in Geisa have non-trivial roofs"): dormers in the old town, cross gables and hips in the newer streets, half-hipped barns; every dormer's ridge under the main one`, () => {
+// The road's edge (edges.bin R − G, tenths of a metre), as the look page reads it, for the streets' sides.
+const pw = JSON.parse(readFileSync(A + 'patch-geisa/patch.json', 'utf8')).weights as { n: number; step: number };
+const eb = readFileSync(A + 'patch-geisa/edges.bin');
+const road = (x: number, y: number) => {
+  const i = Math.min(pw.n - 1, Math.max(0, Math.round((x - p.box.x0) / pw.step))), j = Math.min(pw.n - 1, Math.max(0, Math.round((y - p.box.y0) / pw.step))), k = 4 * (j * pw.n + i);
+  return (eb[k]! - eb[k + 1]!) / 10;
+};
+
+test(`the roofs by rule (the owner: "a rule should be defined based on the buildings shape, size, surroundings"): each rule's count printed; every rule gives some houses; every dormer's ridge under the main one`, () => {
   const fp = footprintsIn(buffer('buildings.bin'), JSON.parse(readFileSync(A + 'buildings.json', 'utf8')), p.box, ground);
-  const built = houseShapes(fp, TRIM).built;
-  const share = (list: typeof built, form: string) => list.filter(b => b.forms.includes(form)).length / list.length;
-  const old = built.filter(b => b.oldTown && b.look === 'house'), newer = built.filter(b => !b.oldTown && b.look === 'house'), barns = built.filter(b => b.look === 'barn');
-  expect(share(old, 'wall')).toBeGreaterThan(0.25);
-  expect(share(newer, 'cross')).toBeGreaterThan(0.15);
-  expect(share(newer, 'hip') + share(newer, 'half-hip')).toBeGreaterThan(0.1);
-  expect(share(barns, 'half-hip')).toBeGreaterThan(0.1);
+  const built = houseShapes(fp, TRIM, 1985, ground, road).built, counts: Record<string, number> = {};
+  for (const b of built) for (const r of new Set(b.forms)) counts[r] = (counts[r] ?? 0) + 1;
+  console.log(`roof rules over ${built.length} buildings (${built.filter(b => b.look === 'house').length} houses, ${built.filter(b => b.look === 'barn').length} barns):`);
+  for (const [rule, n] of Object.entries(counts).sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)}  ${rule}`);
+  for (const rule of ['wall dormers: two storeys, eaves to the street', 'cross gable: detached, set back, 9-14 m', 'gable: barn or hall']) expect(counts[rule] ?? 0).toBeGreaterThan(0);
   expect(Math.max(...built.map(b => b.dormerOverRidge))).toBeLessThan(-0.3);
-  console.log({ old: old.length, wall: share(old, 'wall').toFixed(2), roof: share(old, 'roof').toFixed(2), newer: newer.length, cross: share(newer, 'cross').toFixed(2), hip: share(newer, 'hip').toFixed(2), halfHip: share(newer, 'half-hip').toFixed(2), windows: share(newer, 'windows').toFixed(2), barns: barns.length, barnHalf: share(barns, 'half-hip').toFixed(2) });
+  // The rules of the first test hold with the new parts.
+  expect(built.filter(b => (b.look === 'house' || b.look === 'barn') && (b.edge < 2.6 || b.roofOverWall > 1.5 + 1e-6)).length).toBe(0);
 });
