@@ -21,13 +21,18 @@ type V = THREE.Node<'vec3'>;
 
 /** How far round the patch's middle the far ground reaches, m; how deep into the patch it overlaps and dissolves, m;
  * over how far outside the patch its heights ease onto the grid's, m. */
-const REACH = 6500, BLEND = 260, EASE = 90;
+export const REACH = 6500;
+const BLEND = 260, EASE = 90;
 /** The land classes (src/area/area.ts LAND) as the far ground's six weights: meadow, farmland, forest floor, rock,
  * built-up (meadow and gravel), water. */
 const WEIGHTS: Record<number, readonly number[]> = {
-  0: [1, 0, 0, 0, 0, 0], 1: [0, 1, 0, 0, 0, 0], 2: [0, 0, 1, 0, 0, 0], 3: [0, 0, 0, 1, 0, 0], 5: [0, 0, 0, 0, 0, 1], 6: [0, 0, 0, 0, 0, 1],
-  7: [0.4, 0, 0, 0, 0.6, 0], 9: [0, 0, 0, 1, 0, 0], 10: [0.6, 0, 0.4, 0, 0, 0], 11: [0, 0.6, 0, 0.4, 0, 0], 12: [0.85, 0, 0.15, 0, 0, 0],
-  13: [0.7, 0, 0.3, 0, 0, 0], 15: [0.6, 0, 0.4, 0, 0, 0], 16: [0, 0, 0, 0, 0, 1],
+  // (Forest: rough grass with a share of forest floor. Under the trees the crowns hide it; where the grid says wood but
+  // no trees stand (the cleared border strip), a dark floor read as long dark strips.)
+  0: [1, 0, 0, 0, 0, 0], 1: [0, 1, 0, 0, 0, 0], 2: [0.6, 0, 0.4, 0, 0, 0], 3: [0, 0, 0, 1, 0, 0], 5: [0, 0, 0, 0, 0, 1], 6: [0, 0, 0, 0, 0, 1],
+  // (Cleared ground, bare ground and moss read as rough meadow: with the forest floor's dark share and no trees on them
+  // the cut corridors through the woods showed as dark strips, "like shadows of nothing".)
+  7: [0.4, 0, 0, 0, 0.6, 0], 9: [0, 0, 0, 1, 0, 0], 10: [0.75, 0, 0.25, 0, 0, 0], 11: [0.7, 0.3, 0, 0, 0, 0], 12: [0.85, 0, 0.15, 0, 0, 0],
+  13: [0.9, 0, 0.1, 0, 0, 0], 15: [0.92, 0, 0.08, 0, 0, 0], 16: [0, 0, 0, 0, 0, 1],
 };
 /** The fields: a strip's length and width, m; the blocks within which strips share a direction, m; how far their edges
  * wander, m; the grass strip between fields, m. */
