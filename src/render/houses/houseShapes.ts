@@ -308,8 +308,15 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
   if (forms.half >= 0) {
     const [r0, r1] = hippedRoof(c.B, c.roof, G, L, W, eaves, rise, EAVES_OUT, forms.half);
     ridgeCap(c, G, r0, r1, eaves + rise);
-  } else roofOf(c, G, L, W, at, eaves);
-  for (const d of forms.dormers) addDormers(c, G, L, W, eaves, rise, pitch, d);
+  }
+  // The dormers laid out first: the wall dormers cut the main roof from its eaves up to where their own eaves meet it.
+  const placed = forms.dormers.flatMap(d => layDormers(c, L, W, eaves, rise, pitch, d));
+  const cuts = placed.flatMap(q => (q.kind === 'dormer' && q.o.t0 === 0 && q.o.wallUp > 0 ? [{ side: q.o.side, s0: q.o.s - q.o.width / 2, s1: q.o.s + q.o.width / 2, u: q.o.wallUp / q.o.tanP }] : []));
+  if (forms.half < 0) roofOf(c, G, L, W, at, eaves, cuts);
+  for (const q of placed) {
+    if (q.kind === 'window') roofWindow(c.B, q.picture, G, q.o);
+    else over(c, eaves + rise, dormer(c.B, c.wall, c.roof, G, q.o));
+  }
   if (c.flues && c.look.form === 'gable') {
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
@@ -319,30 +326,36 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
   }
 }
 
-/** A dormer group of the plan (roofRules.ts) on its long side: wall dormers and roof dormers on the walls' window axes,
- * a cross gable, or roof windows. */
-function addDormers(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, eaves: number, rise: number, pitch: number, d: DormerPlan): void {
-  const { kind, side, n } = d, tanP = rise / (W / 2), top = eaves + rise, win = c.opening('window_small');
+/** A dormer or a roof window laid out (its drawing's options). */
+type Placed = { kind: 'dormer'; o: Parameters<typeof dormer>[4] } | { kind: 'window'; picture: Opening; o: Parameters<typeof roofWindow>[3] };
+
+/** A roof dormer's front, in from the wall, m: one tile course above the wall line. */
+const ROOF_DORMER_IN = 0.4;
+
+/** A dormer group of the plan (roofRules.ts) laid out on its long side: wall dormers rising from the wall through the
+ * eaves, roof dormers low on the slope (a tile course above the wall line, a window filling the front), both on the
+ * walls' window axes; a cross gable; or roof windows. */
+function layDormers(c: Ctx, L: number, W: number, eaves: number, rise: number, pitch: number, d: DormerPlan): Placed[] {
+  const { kind, side, n } = d, tanP = rise / (W / 2), top = eaves + rise, win = c.opening('window_small'), out: Placed[] = [];
   // The walls' window axes (wallOpenings: windows about 1.2 m wide, 1.6 m apart), and n of them spread from the middle.
   const m = Math.max(1, Math.floor((L - 1.2) / 2.8)), axis = (j: number) => ((Math.min(m - 1, Math.round(((j + 0.5) * m) / n - 0.5)) + 0.5) * L) / m - L / 2;
   if (kind === 'windows') {
-    for (let k = 0; k < n; k++) roofWindow(c.B, win, G, { s: axis(k), side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.rnd()), w: 0.78, l: 1.1, eaves, tanP });
-    return;
+    for (let k = 0; k < n; k++) out.push({ kind: 'window', picture: win, o: { s: axis(k), side, W, u: Math.min(W / 2 - 1.5, 1.6 + c.rnd()), w: 0.78, l: 1.1, eaves, tanP } });
+    return out;
   }
   if (kind === 'cross') {
     // A cross gable: a third to a half of the length, its ridge at least 0.6 m under the main one.
     const width = Math.min(L * (0.36 + c.rnd() * 0.14), W * 0.85, (2 * (rise - 0.6)) / tanP);
-    if (width > 3) over(c, top, dormer(c.B, c.wall, c.roof, G, { s: (c.rnd() - 0.5) * (L - width) * 0.6, side, W, width, t0: 0, wallUp: 0, pitch, eaves, tanP, base: c.high + PLINTH, win: c.opening('window_shutters') }));
-    return;
+    if (width > 3) out.push({ kind: 'dormer', o: { s: (c.rnd() - 0.5) * (L - width) * 0.6, side, W, width, t0: 0, wallUp: 0, pitch, eaves, tanP, base: c.high + PLINTH, win: c.opening('window_shutters') } });
+    return out;
   }
-  // Wall dormers on the eaves line, roof dormers set back up the slope.
-  const width = kind === 'wall' ? 2.6 + c.rnd() * 0.5 : 1.9 + c.rnd() * 0.3;
-  const wallUp = kind === 'wall' ? 1.5 + c.rnd() * 0.3 : 1.05, t0 = kind === 'wall' ? 0 : 1.3 + c.rnd() * 0.4;
+  const wall = kind === 'wall', width = wall ? 2.6 + c.rnd() * 0.5 : 1.7 + c.rnd() * 0.3;
+  const wallUp = wall ? 1.5 + c.rnd() * 0.3 : 1.25, t0 = wall ? 0 : ROOF_DORMER_IN;
   for (let k = 0; k < n; k++) {
-    const ridge = eaves + t0 * tanP + wallUp + width / 2;
-    if (ridge > top - 0.35) continue;
-    over(c, top, dormer(c.B, c.wall, c.roof, G, { s: axis(k), side, W, width, t0, wallUp, pitch: 45, eaves, tanP, base: c.high + PLINTH, win }));
+    if (eaves + t0 * tanP + wallUp + width / 2 > top - 0.35) continue;
+    out.push({ kind: 'dormer', o: { s: axis(k), side, W, width, t0, wallUp, pitch: 45, eaves, tanP, base: c.high + PLINTH, win: wall ? c.opening('window_shutters') : win, fill: !wall } });
   }
+  return out;
 }
 
 /** Notes a dormer's ridge over the main ridge `top` (for the rules' test). */
@@ -456,7 +469,11 @@ function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (
 
 /** The roof over the box: each slope of the profile as a plane overhanging at the eaves and gables, the ridge cap, the
  * fascia under each eave. */
-function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, at: (t: number) => number, eaves: number): void {
+/** A cut in a slope (a wall dormer's opening): on the long side `side`, from s0 to s1 along, from the eaves up to u m in
+ * from the wall. */
+interface Cut { side: number; s0: number; s1: number; u: number }
+
+function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, at: (t: number) => number, eaves: number, cuts: readonly Cut[] = []): void {
   const s0 = -L / 2 - GABLE_OUT, s1 = L / 2 + GABLE_OUT;
   const slopes = c.look.form === 'gable' ? [[-W / 2, 0], [W / 2, 0]] : [[-W / 2, W / 2]];
   for (const [tA, tB] of slopes) {
@@ -469,14 +486,44 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
     if (n[2]! < 0) n = n.map(v => -v);
     const nl = Math.hypot(...n), len = Math.hypot(...upS), flip = cross(upS, u)[2]! > 0;
     // The quad's winding must face its normal.
-    const quad = flip ? [p[1]!, p[0]!, p[3]!, p[2]!] : p, sh = flip ? [[s1 - s0, 0], [0, 0], [0, len], [s1 - s0, len]] : [[0, 0], [s1 - s0, 0], [s1 - s0, len], [0, len]];
-    c.B.poly(quad, n.map(v => v / nl), u, c.roof, sh, true);
+    // The slope in pieces round its wall dormers' cuts: above the highest cut whole, below it between the cuts (and over
+    // each cut from its own top). Each piece: s from a to b, from tLo (towards the eaves) to tHi, its place in tiles from
+    // the slope's outer eave.
+    const piece = (a: number, b: number, tLo: number, tHi: number) => {
+      const q = [G(a, tLo, at(tLo)), G(b, tLo, at(tLo)), G(b, tHi, at(tHi)), G(a, tHi, at(tHi))];
+      const vLo = (Math.abs(tE - tLo) / run) * slopeLen, vHi = (Math.abs(tE - tHi) / run) * slopeLen;
+      const h = [[a - s0, vLo], [b - s0, vLo], [b - s0, vHi], [a - s0, vHi]];
+      c.B.poly(flip ? [q[1]!, q[0]!, q[3]!, q[2]!] : q, n.map(v => v / nl), u, c.roof, flip ? [h[1]!, h[0]!, h[3]!, h[2]!] : h, true);
+    };
+    const mine = cuts.filter(k => c.look.form === 'gable' && Math.sign(k.side) === Math.sign(tA!)).sort((x, y) => x.s0 - y.s0);
+    const tAt = (uIn: number) => tA! - Math.sign(tA!) * uIn;
+    const uMax = mine.length ? Math.max(...mine.map(k => k.u)) : 0;
+    if (!mine.length) piece(s0, s1, tE, tB!);
+    else {
+      piece(s0, s1, tAt(uMax), tB!);
+      let from = s0;
+      for (const k of mine) {
+        if (k.s0 > from) piece(from, k.s0, tE, tAt(uMax));
+        if (k.u < uMax) piece(k.s0, k.s1, tAt(k.u), tAt(uMax));
+        from = Math.max(from, k.s1);
+      }
+      if (from < s1) piece(from, s1, tE, tAt(uMax));
+    }
+    void len;
     // The fascia under the eave: a vertical band 0.25 m.
     if (c.look.form !== 'flat') {
       const outv = [-(p[3]![0]! - p[0]![0]!), -(p[3]![1]! - p[0]![1]!), 0], ol = Math.hypot(outv[0]!, outv[1]!) || 1, o = outv.map(v => v / ol);
-      const fq = [[p[0]![0]!, p[0]![1]!, zE - 0.25], [p[1]![0]!, p[1]![1]!, zE - 0.25], [p[1]![0]!, p[1]![1]!, zE], [p[0]![0]!, p[0]![1]!, zE]];
+      // Between the wall dormers' cuts only.
+      const spans: number[][] = [];
+      let from = s0;
+      for (const k of mine) { if (k.s0 > from) spans.push([from, k.s0]); from = Math.max(from, k.s1); }
+      if (from < s1) spans.push([from, s1]);
       const fl = cross(u, [0, 0, 1])[0]! * o[0]! + cross(u, [0, 0, 1])[1]! * o[1]! > 0;
-      c.B.poly(fl ? fq : [fq[1]!, fq[0]!, fq[3]!, fq[2]!], o, u, c.strip('eaves'), fl ? [[0, 0], [s1 - s0, 0], [s1 - s0, 0.25], [0, 0.25]] : [[s1 - s0, 0], [0, 0], [0, 0.25], [s1 - s0, 0.25]], false);
+      for (const [a, b] of spans) {
+        const A = G(a!, tE, zE), Bp = G(b!, tE, zE), l = b! - a!;
+        const fq = [[A[0]!, A[1]!, zE - 0.25], [Bp[0]!, Bp[1]!, zE - 0.25], [Bp[0]!, Bp[1]!, zE], [A[0]!, A[1]!, zE]];
+        c.B.poly(fl ? fq : [fq[1]!, fq[0]!, fq[3]!, fq[2]!], o, u, c.strip('eaves'), fl ? [[0, 0], [l, 0], [l, 0.25], [0, 0.25]] : [[l, 0], [0, 0], [0, 0.25], [l, 0.25]], false);
+      }
     }
   }
   if (c.look.form === 'gable') ridgeCap(c, G, s0, s1, at(0));

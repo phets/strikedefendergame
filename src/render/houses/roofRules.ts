@@ -90,14 +90,16 @@ export function roofPlan(b: Building, sides: readonly Side[], rise: number, rnd:
   if (cross) {
     dormers.push({ kind: 'cross', side: towardRoad(sides), n: 1 });
     rules.push('cross gable: detached, set back, 9-14 m');
-  } else if (!row && free && b.L * b.W >= LARGE) {
-    half = rnd() < 0.5 ? 0 : HALF_HIP;
-    rules.push(half === 0 ? 'hip: large free-standing' : 'half-hip: large free-standing');
   }
   if (!cross && b.storeys >= 2 && b.L >= 8) for (const k of [0, 2] as const) {
     if (sides[k]!.road >= STREET || sides[k]!.gap < DORMER_GAP) continue;
     dormers.push({ kind: 'wall', side: k === 0 ? -1 : 1, n: Math.min(3, Math.floor(b.L / DORMER_EVERY)) });
     rules.push('wall dormers: two storeys, eaves to the street');
+  }
+  // A hip only where no wall dormer breaks the eaves (they keep a gable roof).
+  if (!cross && !dormers.length && !row && free && b.L * b.W >= LARGE) {
+    half = rnd() < 0.5 ? 0 : HALF_HIP;
+    rules.push(half === 0 ? 'hip: large free-standing' : 'half-hip: large free-standing');
   }
   const streets = dormers.filter(d => d.kind === 'wall').map(d => d.side);
   if (!cross && b.parts === 1 && b.storeys >= 2 && rise >= ATTIC && streets.length < 2) {

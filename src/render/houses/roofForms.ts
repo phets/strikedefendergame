@@ -76,9 +76,10 @@ export function hippedRoof(d: Drawer, roof: Strip, G: Frame, L: number, W: numbe
 /** A dormer at `s` along a box's long side `side` (−1 or 1: t = side × W/2), `width` wide: its front wall `t0` m in from
  * the wall (0: a wall dormer, on the eaves line), standing `wallUp` m over the main roof there, its own gable roof at
  * `pitch`° whose ridge and eaves run back into the main roof (rising `tanP` a metre inwards from `eaves` at the wall).
- * A cross gable is a wide one with no wall over the eaves. A window in its front (`win`, when given). Returns its
+ * A cross gable is a wide one with no wall over the eaves. A window in its front (`win`, when given; `fill`: the
+ * window fills the front). The main roof is cut where a wall dormer stands (houseShapes.ts roofOf). Returns its
  * ridge's height. */
-export function dormer(d: Drawer, wall: Strip, roof: Strip, G: Frame, o: { s: number; side: number; W: number; width: number; t0: number; wallUp: number; pitch: number; eaves: number; tanP: number; base: number; win?: Opening }): number {
+export function dormer(d: Drawer, wall: Strip, roof: Strip, G: Frame, o: { s: number; side: number; W: number; width: number; t0: number; wallUp: number; pitch: number; eaves: number; tanP: number; base: number; win?: Opening; fill?: boolean }): number {
   const { s, side, W, width, t0, wallUp, eaves, tanP } = o, h = width / 2, tDir = -side;
   // Main roof height at distance u in from the wall (u ≥ 0).
   const mainAt = (u: number) => eaves + u * tanP;
@@ -103,10 +104,13 @@ export function dormer(d: Drawer, wall: Strip, roof: Strip, G: Frame, o: { s: nu
   }
   // Its window, centred in the front's wall part (or low in a cross gable's), 3 cm proud.
   if (o.win) {
-    const w = Math.min(o.win.widthMetres, width - 0.6), sill = wallUp > 0 ? zFoot + Math.max(0.2, (wallUp - o.win.heightMetres) / 2) : zFoot + 0.5;
-    if (w > 0.4 && sill + o.win.heightMetres < zRidge - 0.4) {
+    // A roof dormer's window fills its front (the lead: "a window that fills the front"); a wall dormer's and a cross
+    // gable's is the opening's own size.
+    const w = o.fill ? width - 0.3 : Math.min(o.win.widthMetres, width - 0.6), hw = o.fill ? wallUp - 0.2 : o.win.heightMetres;
+    const sill = o.fill ? zFoot + 0.1 : wallUp > 0 ? zFoot + Math.max(0.2, (wallUp - hw) / 2) : zFoot + 0.5;
+    if (w > 0.4 && sill + hw < zRidge - 0.15) {
       const n = unit(outward), c = G(s, tWall, sill).map((v, k) => v + n[k]! * 0.03);
-      pane(d, o.win, c, n, w, o.win.heightMetres);
+      pane(d, o.win, c, n, w, hw);
     }
   }
   return zRidge;
