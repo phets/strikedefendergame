@@ -22,7 +22,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import type { Line } from './roadGraph.ts';
-import { CROPS, splitFields } from './fields.ts';
+import { CROPS, seeded, splitFields } from './fields.ts';
+import { footprintDistance, lineDistance, type EdgeLine } from './edges.ts';
 
 /** The patch: 2 km square round Geisa's middle, in the area's frame (the grid's centre: ground.json frame). */
 export const PATCH = { x0: -100, y0: -5376, size: 2000 } as const;
@@ -83,9 +84,8 @@ export function smoothHeight(g: Grid, h: Float32Array, x: number, y: number): nu
 }
 
 /** How far a house's yard reaches round its walls, m. */
-const YARD = 1;
-
-/** The material ids every WSTEP m over the patch: the land cover's triangles, then water lines, roads and yards. */
+/** The material ids every WSTEP m over the patch: the land cover's triangles (the natural cover; roads, water and houses
+ * are drawn by their distance fields). */
 function materialIds(raw: Raw): Uint8Array {
   const n = PATCH.size / WSTEP + 1, ids = new Uint8Array(n * n).fill(M.meadow);
   const cell = (x: number, y: number) => [(x - PATCH.x0) / WSTEP, (y - PATCH.y0) / WSTEP] as const;
@@ -96,22 +96,107 @@ function materialIds(raw: Raw): Uint8Array {
       fillTriangle(ids, n, [cell(v[3 * a]!, v[3 * a + 1]!), cell(v[3 * b]!, v[3 * b + 1]!), cell(v[3 * c]!, v[3 * c + 1]!)], id);
     }
   }
-  for (const t of raw.tiles) for (const b of t.buildings) {
-    const ring: (readonly [number, number])[] = [];
-    for (let k = 0; k < b.ring.length; k += 2) ring.push(cell(b.ring[k]!, b.ring[k + 1]!));
-    // A building's footprint and a yard YARD m round it (a village's built land is mostly gardens: meadow); the house
-    // itself is drawn in step 6.
-    for (let k = 1; k + 1 < ring.length; k++) fillTriangle(ids, n, [ring[0]!, ring[k]!, ring[k + 1]!], M.yard);
-    const edge: number[] = [];
-    for (let k = 0; k < b.ring.length; k += 2) edge.push(b.ring[k]!, b.ring[k + 1]!, 0);
-    edge.push(b.ring[0]!, b.ring[1]!, 0);
-    paintLine(ids, n, { kind: 'yard', cls: '', width: 2 * YARD, bridge: false, pts: edge }, 2 * YARD, M.yard);
-  }
+  return ids;
+}
+
+/** The land cover with what cuts farmland into blocks painted over it (roads, tracks, water): for the field splitter
+ * only, since the ground's own weights keep the natural cover and the hard features are drawn by their distance
+ * fields (edges.ts). */
+function blocked(raw: Raw, natural: Uint8Array): Uint8Array {
+  const n = PATCH.size / WSTEP + 1, ids = natural.slice();
   for (const t of raw.tiles) for (const l of t.lines) {
-    if (l.kind === 'river' || l.kind === 'stream') paintLine(ids, n, l, Math.max(1.5, l.width), M.water);
-    else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) paintLine(ids, n, l, l.width, PAVED.has(l.cls) && l.surface !== 'unpaved' ? M.asphalt : M.gravel);
+    if (l.kind === 'river' || l.kind === 'stream') paintLine(ids, n, l, Math.max(1.5, waterWidth(l)), M.water);
+    else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) paintLine(ids, n, l, l.width, M.gravel);
   }
   return ids;
+}
+
+/** A water line's width, m: its own, except an untagged river's 20 m (the map's default for the class, which made the
+ * Ulster at Geisa, about 10 m, a 20 m river): 10 m. */
+function waterWidth(l: Line): number {
+  return l.kind === 'river' && l.width === 20 ? 10 : l.width;
+}
+
+/** Each cell's signed distance to the mapped water areas' edge (m, negative in the water, ±12.7), from the land cover's
+ * water cells: a chamfer each way, then smoothed twice so the edge runs straight between the 2 m cells. */
+function waterAreaDistance(ids: Uint8Array, n: number): Float32Array {
+  const isWater = (c: number) => ids[c] === M.water, out = new Float32Array(n * n);
+  const chamfer = (seed: (c: number) => boolean) => {
+    const d = new Float32Array(n * n);
+    for (let c = 0; c < n * n; c++) d[c] = seed(c) ? 0 : 1e9;
+    const pass = (y0: number, y1: number, dy: number, x0: number, x1: number, dx: number) => {
+      for (let y = y0; y !== y1; y += dy) for (let x = x0; x !== x1; x += dx) {
+        const c = y * n + x;
+        if (x - dx >= 0 && x - dx < n) d[c] = Math.min(d[c]!, d[c - dx]! + 1);
+        if (y - dy >= 0 && y - dy < n) d[c] = Math.min(d[c]!, d[c - dy * n]! + 1);
+      }
+    };
+    pass(0, n, 1, 0, n, 1); pass(n - 1, -1, -1, n - 1, -1, -1);
+    return d;
+  };
+  const toWater = chamfer(isWater), toLand = chamfer(c => !isWater(c));
+  for (let c = 0; c < n * n; c++) out[c] = Math.max(-12.7, Math.min(12.7, (isWater(c) ? 0.5 - toLand[c]! : toWater[c]! - 0.5) * WSTEP));
+  for (let k = 0; k < 2; k++) {
+    const src = out.slice();
+    for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += src[(y + dy) * n + x + dx]!;
+      out[y * n + x] = sum / 9;
+    }
+  }
+  return out;
+}
+
+/** The road kinds the shader draws (edges.bin B): asphalt, an unpaved road, a farm track (ruts and a grass middle), a
+ * concrete track. */
+const ROAD_KIND = { asphalt: 1, unpaved: 2, track: 3, concrete: 4 } as const;
+/** How far the distance fields reach, m (a byte of tenths). */
+const REACH = 25;
+
+/** The patch's distance fields (edges.ts): roads (edges.bin R, G, B: distance to the centre and half-width in tenths of
+ * a metre, kind), houses (A: signed distance in tenths, offset 12.8 m), water (edges2.bin R, G). */
+function edgeFields(raw: Raw, n: number): { roads: ReturnType<typeof lineDistance>; houses: Float32Array; water: ReturnType<typeof lineDistance> } {
+  const g = { n, step: WSTEP, x0: PATCH.x0, y0: PATCH.y0 }, roadLines: EdgeLine[] = [], waterLines: EdgeLine[] = [], rings: number[][] = [];
+  for (const t of raw.tiles) {
+    for (const l of t.lines) {
+      if (l.kind === 'river' || l.kind === 'stream') waterLines.push({ pts: l.pts, width: Math.max(1.5, waterWidth(l)), kind: 1 });
+      else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) roadLines.push({ pts: l.pts, width: l.width, kind: roadKind(l) });
+    }
+    for (const b of t.buildings) rings.push(b.ring);
+  }
+  return { roads: lineDistance(roadLines, g, REACH), houses: footprintDistance(rings, g, 12.7), water: lineDistance(waterLines, g, REACH) };
+}
+
+/** A road's kind for the shader. */
+function roadKind(l: Line): number {
+  if (l.cls === 'track') return l.surface === 'paved' ? ROAD_KIND.concrete : ROAD_KIND.track;
+  return PAVED.has(l.cls) && l.surface !== 'unpaved' ? ROAD_KIND.asphalt : ROAD_KIND.unpaved;
+}
+
+/** The gateways' bare soil (edges2.bin B, 0–255): where a field's edge comes within 4 m of a road, up to two gates a
+ * field (seeded, at least 60 m apart), each a trampled patch fading out over GATE m inside the field. */
+const GATE = 9;
+function gateways(fieldOf: Uint16Array, roads: ReturnType<typeof lineDistance>, n: number): Uint8Array {
+  const out = new Uint8Array(n * n), candidates = new Map<number, number[]>(), rnd = seeded(85);
+  for (let c = 0; c < n * n; c++) {
+    const f = fieldOf[c]!;
+    if (f && roads.dist[c]! - roads.half[c]! < 4) (candidates.get(f) ?? candidates.set(f, []).get(f)!).push(c);
+  }
+  const r = Math.ceil(GATE / WSTEP);
+  for (const [f, cells] of candidates) {
+    const gates: number[] = [];
+    for (let tries = 0; tries < 8 && gates.length < 2; tries++) {
+      const c = cells[Math.floor(rnd() * cells.length)]!, x = c % n, y = (c - x) / n;
+      if (gates.some(o => Math.hypot((o % n) - x, Math.floor(o / n) - y) * WSTEP < 60)) continue;
+      gates.push(c);
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const xx = x + dx, yy = y + dy, cc = yy * n + xx, d = Math.hypot(dx, dy) * WSTEP;
+        if (xx < 0 || yy < 0 || xx >= n || yy >= n || fieldOf[cc] !== f || d > GATE) continue;
+        out[cc] = Math.max(out[cc]!, Math.round(255 * (1 - d / GATE) ** 1.5));
+      }
+    }
+  }
+  return out;
 }
 
 /** Fills the cells inside triangle `p` (in cell units) with `id`. */
@@ -184,16 +269,27 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);
   for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, PATCH.x0 + i * HSTEP, PATCH.y0 + j * HSTEP);
-  const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw), weights = softWeights(ids, wn);
-  // The fields (fields.ts): Geisa's side of the 1985 line, so the collective farms' fields.
-  const fields = splitFields(ids, wn, WSTEP, M.field), cells = new Uint8Array(wn * wn * 4);
+  const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw);
+  // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
+  // they are meadow, so no blue smears past their banks.
+  const waterArea = waterAreaDistance(ids, wn), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn);
+  // The fields (fields.ts): Geisa's side of the 1985 line, so the collective farms' fields; cut by the roads and water.
+  const fields = splitFields(blocked(raw, ids), wn, WSTEP, M.field), cells = new Uint8Array(wn * wn * 4);
+  const edges = edgeFields(raw, wn), bare = gateways(fields.fieldOf, edges.roads, wn);
+  const e1 = new Uint8Array(wn * wn * 4), e2 = new Uint8Array(wn * wn * 4), tenth = (v: number) => Math.min(255, Math.round(v * 10));
+  for (let c = 0; c < wn * wn; c++) {
+    e1.set([tenth(edges.roads.dist[c]!), tenth(edges.roads.half[c]!), edges.roads.kind[c]!, tenth(edges.houses[c]! + 12.8)], 4 * c);
+    e2.set([tenth(edges.water.dist[c]!), tenth(edges.water.half[c]!), bare[c]!, tenth(waterArea[c]! + 12.8)], 4 * c);
+  }
   const wet = wetness(heights, hn, wn);
   for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
   mkdirSync(outDir, { recursive: true });
   writeFileSync(`${outDir}/heights.bin`, Buffer.from(heights.buffer));
   writeFileSync(`${outDir}/weights.bin`, Buffer.from(weights.buffer));
   writeFileSync(`${outDir}/fields.bin`, Buffer.from(cells.buffer));
-  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-2', box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
+  writeFileSync(`${outDir}/edges.bin`, Buffer.from(e1.buffer));
+  writeFileSync(`${outDir}/edges2.bin`, Buffer.from(e2.buffer));
+  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
     fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }

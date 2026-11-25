@@ -12,6 +12,7 @@
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
+import { hardEdges, type EdgeTextures } from './hardEdges';
 import { float, int, mix, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
 
 /** patch.json as the baker writes it. */
@@ -106,7 +107,7 @@ export function weightTextures(p: PatchFile, bytes: Uint8Array): [THREE.DataText
 }
 
 /** The ground's material: the eight materials blended by the weights (the module comment). */
-export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures): THREE.MeshStandardNodeMaterial {
+export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTexture], arrays: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture; roughness: THREE.DataArrayTexture }, fields?: FieldTextures, edges?: EdgeTextures): THREE.MeshStandardNodeMaterial {
   // The area's frame from three's world position: x east, y north (three's −z).
   const east = positionWorld.x, north = positionWorld.z.negate();
   // The weights' lookup warped by smooth noise (about 1.5 m, wandering over about 12 m), so material borders run
@@ -137,13 +138,17 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const dry = mx_noise_float(vec3(east.div(70), north.div(70), 3)).mul(0.5).add(0.5).clamp(0, 1);
   const shade = near.mul(0.22).add(far.mul(0.28)).add(1);
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
-  mat.colorNode = mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(shade);
+  const natural = mix(color, color.mul(vec3(1.12, 1.04, 0.78)), dry.mul(0.7)).mul(shade);
+  // From step 3: the hard features by their distance fields (water, roads, yards, gateways) over the natural ground.
+  const hard = edges ? hardEdges(edges, p, east, north, natural, weight[1]!, { soil: sample(1), gravel: sample(3), asphalt: sample(4), grass: sample(0), yard: sample(7) }) : null;
+  mat.colorNode = hard ? hard.color : natural;
   mat.roughnessNode = rough.clamp(0.35, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
   let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
   // The fields' relief (rows, tracks, lodging: their slope east and north) tilts the ground against its rise.
   if (farm) tilt = tilt.add(vec3(farm.tilt.x.negate(), float(0), farm.tilt.y).mul(weight[1]!));
+  if (hard) tilt = tilt.add(vec3(hard.tilt.x.negate(), float(0), hard.tilt.y));
   mat.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(tilt)));
   return mat;
 }

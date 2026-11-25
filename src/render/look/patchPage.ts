@@ -14,12 +14,15 @@ import { decodeGrid, type AreaFile } from '../../area/area';
 import { startReport } from './report';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
+import { edgeTextures } from '../ground/hardEdges';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
 import patchHeights from '../../../areas/pointalpha-1985/patch-geisa/heights.bin?url';
 import patchWeights from '../../../areas/pointalpha-1985/patch-geisa/weights.bin?url';
 import patchFields from '../../../areas/pointalpha-1985/patch-geisa/fields.bin?url';
+import patchEdges from '../../../areas/pointalpha-1985/patch-geisa/edges.bin?url';
+import patchEdges2 from '../../../areas/pointalpha-1985/patch-geisa/edges2.bin?url';
 import colorStrip from '../../../assets/ground/ground-color.jpg?url';
 import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
 import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
@@ -41,6 +44,8 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   fields: { dist: 320, el: 32, from: 230, at: { x: 1620, y: -4700 } },
   // From the field proof: standing about 16 m over a field (treetop height over the farmland).
   fieldsLow: { dist: 95, el: 10, from: 230, at: { x: 1600, y: -4660 } },
+  // From step 3: one edge close up, about 35 m over the village's main crossing (roads, verges, yards).
+  edge: { dist: 60, el: 35, from: 200, at: { x: 900, y: -4376 } },
 };
 
 
@@ -115,7 +120,7 @@ function postChain(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: T
 }
 
 /** What a step adds to the patch: from step 2, the fields. */
-export interface PatchStep { fields: boolean; sun?: boolean }
+export interface PatchStep { fields: boolean; sun?: boolean; edges?: boolean }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
 async function start(s: PatchStep): Promise<void> {
@@ -130,8 +135,9 @@ async function start(s: PatchStep): Promise<void> {
   const p = (await (await fetch(patchJson)).json()) as PatchFile, n = p.heights.n;
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
   const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
+  const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
-  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weightTextures(p, await bytesOf(patchWeights)), { color, normal, roughness }, fields));
+  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weightTextures(p, await bytesOf(patchWeights)), { color, normal, roughness }, fields, edges));
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
