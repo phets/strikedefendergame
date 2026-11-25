@@ -8,13 +8,14 @@
  * - **their use:** in the old town (a plot under OLD_TOWN m², or a house within OLD_TOWN_RADIUS of the church) a yard of
  *   paving or packed earth by the house (YARD_DEPTH m), a garden behind; elsewhere the front (the cells nearer the road
  *   than the house is) a lawn; the back an orchard's grass, with a patch of vegetable beds in some gardens;
- * - **hedges** along every boundary between two plots and along the road side (a bush on each boundary edge between two
- *   cells, a little off its middle), **fruit trees** in the backs of the gardens (one to three).
+ * - **hedges** along every boundary between two plots and along the road side: runs along the boundary, straight or
+ *   gently bent, with corners only where the boundary turns (the owner: the cell-edge bushes made "this awful staircase
+ *   effect"); **fruit trees** in the backs of the gardens (one to three).
  *
  * Out: plots.bin, RGBA8 per cell: R the plot's use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), G the
  * plot's hash (its beds' direction, its paving's tone), B the distance to the plot's edge (0.1 m, to 25.5), A the distance
  * to its house (0.1 m);
- * the hedges (x, y, turn per bush) and the fruit trees (x, y per tree). Pure.
+ * the hedges (runs: each its points x, y) and the fruit trees (x, y per tree). Pure.
  *
  * @module
  */
@@ -41,7 +42,7 @@ export interface PlotInputs {
 }
 
 /** The plots (the module comment). */
-export function plots(t: PlotInputs, rnd: () => number): { cells: Uint8Array; hedges: number[]; fruit: number[]; counts: Record<string, number> } {
+export function plots(t: PlotInputs, rnd: () => number): { cells: Uint8Array; hedges: number[][]; fruit: number[]; counts: Record<string, number> } {
   const N = t.n * t.n, owner = new Int32Array(N), dist = new Float32Array(N).fill(Infinity), queue: number[] = [];
   for (let c = 0; c < N; c++) if (t.houseOf[c]) { owner[c] = t.houseOf[c]!; dist[c] = 0; queue.push(c); }
   // Breadth-first growth (in rings of a cell; the distance counted in cells is enough to share the ground fairly).
@@ -118,28 +119,102 @@ function edgeDistance(owner: Int32Array, n: number, step: number): Float32Array 
   return d;
 }
 
-/** A hedge's bushes: one on each edge between a garden cell and a cell of another plot or a road (not the house, not
- * the open field beyond, which a plot meets without a hedge), jittered off the edge's middle; the old town's yards are
- * walled by their houses, so only the gardens get hedges. */
-function hedgesOf(t: PlotInputs, owner: Int32Array, rnd: () => number, plotsOf: Map<number, { old: boolean }>, near: (c: number) => number): number[] {
-  const out: number[] = [];
+/** How far a hedge's run may stray from the plot boundary it follows, m (a staircase of 2 m cells strays 1.4 m); how
+ * close two sharp turns (SHARP° or more) may follow each other along a run, m. */
+export const HEDGE = { stray: 2.2, sharp: 60, apart: 6 } as const;
+
+/** The hedges: the boundary edges between a garden cell and a cell of another plot or a road (not the house, not the
+ * open field beyond, which a plot meets without a hedge; the old town's yards are walled by their houses, so only the
+ * gardens get hedges), chained into lines, each straightened into runs that stray at most HEDGE.stray m from it, and no
+ * two sharp turns within HEDGE.apart m of each other (a step of the grid is not a corner of the plot). */
+function hedgesOf(t: PlotInputs, owner: Int32Array, rnd: () => number, plotsOf: Map<number, { old: boolean }>, near: (c: number) => number): number[][] {
+  // The edges, between the cells' corners (corner (I, J) at x0 + (I − ½) step, y0 + (J − ½) step).
+  const edges: [number, number, number, number][] = [];
   for (let c = 0; c < t.n * t.n; c++) {
     const o = owner[c]!;
-    // The old town's yards are walled by their houses; the gardens behind them are hedged as any.
     if (!o || t.houseOf[c] || (plotsOf.get(o)!.old && near(c) <= YARD_DEPTH + 1)) continue;
     const i = c % t.n, j = (c - i) / t.n;
     for (const [di, dj] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
       const ni = i + di, nj = j + dj;
       if (ni < 0 || nj < 0 || ni >= t.n || nj >= t.n) continue;
       const d = nj * t.n + ni, other = owner[d]!, isRoad = t.roadEdge[d]! < 0.5;
-      // Between two plots: once (from the lower owner); towards a road: always.
       // Between two plots once (from the lower owner), and only where the pair keeps a hedge (two in three: the rest a
       // fence or nothing); towards a road always.
       const pair = other && other !== o && !t.houseOf[d] && o < other && ((o * 7919 + other * 104729) % 3) !== 0;
       if (!(isRoad || pair)) continue;
-      const x = t.x0 + (i + di / 2) * t.step + (rnd() - 0.5) * 0.4, y = t.y0 + (j + dj / 2) * t.step + (rnd() - 0.5) * 0.4;
-      out.push(x, y, di !== 0 ? Math.PI / 2 : 0);
+      // (The seed's draws as the bushes drew them, so the fruit trees after them stay where they were.)
+      rnd();
+      rnd();
+      if (di !== 0) { const I = di > 0 ? i + 1 : i; edges.push([I, j, I, j + 1]); } else { const J = dj > 0 ? j + 1 : j; edges.push([i, J, i + 1, J]); }
     }
+  }
+  return chains(edges, t.n + 1).map(line => straighten(line.map(([I, J]) => [t.x0 + (I - 0.5) * t.step, t.y0 + (J - 0.5) * t.step]))).filter(r => r.length >= 2).map(r => r.flat());
+}
+
+/** The edges chained into lines of corners (a line ends where three or more edges meet, or loops back). */
+function chains(edges: readonly [number, number, number, number][], m: number): [number, number][][] {
+  const at = new Map<number, number[]>(), key = (I: number, J: number) => J * m + I, used = new Uint8Array(edges.length), out: [number, number][][] = [];
+  edges.forEach((e, k) => { for (const c of [key(e[0], e[1]), key(e[2], e[3])]) { const l = at.get(c); if (l) l.push(k); else at.set(c, [k]); } });
+  const walk = (start: number, k0: number) => {
+    const line: [number, number][] = [[start % m, Math.floor(start / m)]];
+    let c = start, k = k0;
+    while (k >= 0 && !used[k]) {
+      used[k] = 1;
+      const e = edges[k]!, next = key(e[0], e[1]) === c ? key(e[2], e[3]) : key(e[0], e[1]);
+      line.push([next % m, Math.floor(next / m)]);
+      const l = at.get(next)!;
+      c = next;
+      k = l.length === 2 ? l.find(x => !used[x]) ?? -1 : -1;
+    }
+    if (line.length >= 2) out.push(line);
+  };
+  // From the lines' ends and junctions first, then what is left (loops).
+  for (const [c, l] of at) if (l.length !== 2) for (const k of l) if (!used[k]) walk(c, k);
+  edges.forEach((e, k) => { if (!used[k]) walk(key(e[0], e[1]), k); });
+  return out;
+}
+
+/** A line straightened: Douglas–Peucker to HEDGE.stray, then any two sharp turns within HEDGE.apart m of each other cut
+ * (the corner between them dropped), until none are left. */
+export function straighten(line: number[][]): number[][] {
+  const keep = new Uint8Array(line.length);
+  keep[0] = keep[line.length - 1] = 1;
+  const dp = (a: number, b: number) => {
+    let worst = -1, at = -1;
+    const [ax, ay] = line[a]!, [bx, by] = line[b]!, len = Math.hypot(bx! - ax!, by! - ay!) || 1;
+    for (let k = a + 1; k < b; k++) {
+      const [x, y] = line[k]!, d = len > 1e-6 ? Math.abs((bx! - ax!) * (ay! - y!) - (ax! - x!) * (by! - ay!)) / len : Math.hypot(x! - ax!, y! - ay!);
+      if (d > worst) { worst = d; at = k; }
+    }
+    if (worst > HEDGE.stray) { keep[at] = 1; dp(a, at); dp(at, b); }
+  };
+  dp(0, line.length - 1);
+  let run = line.filter((_, k) => keep[k]);
+  for (let again = true; again && run.length > 2;) {
+    again = false;
+    const turns = sharpTurns(run);
+    for (let k = 0; k + 1 < turns.length; k++) {
+      if (turns[k + 1]!.along - turns[k]!.along >= HEDGE.apart) continue;
+      // Two sharp turns close together: drop the later corner (the run cuts across the step).
+      run = run.filter((_, n) => n !== turns[k + 1]!.at);
+      again = true;
+      break;
+    }
+  }
+  return run;
+}
+
+/** A run's sharp turns (HEDGE.sharp° or more): their point's index and their distance along the run, m. */
+export function sharpTurns(run: readonly number[][]): { at: number; along: number }[] {
+  const out: { at: number; along: number }[] = [];
+  let along = 0;
+  for (let k = 1; k + 1 < run.length; k++) {
+    const [ax, ay] = run[k - 1]!, [bx, by] = run[k]!, [cx, cy] = run[k + 1]!;
+    along += Math.hypot(bx! - ax!, by! - ay!);
+    const a1 = Math.atan2(by! - ay!, bx! - ax!), a2 = Math.atan2(cy! - by!, cx! - bx!);
+    let turn = Math.abs(a2 - a1);
+    if (turn > Math.PI) turn = 2 * Math.PI - turn;
+    if ((turn * 180) / Math.PI >= HEDGE.sharp) out.push({ at: k, along });
   }
   return out;
 }
