@@ -2,8 +2,9 @@
  * What the game marks on the look (lookView.ts), in the world, never flat on the screen (the owner: the HUD "a
  * placeholder far from AAA"; the lead: overlays sit in the world, on the ground, with depth and soft edges):
  *
- * - **finding rings**: under a vehicle too small on the screen to find, a soft ring on the ground round it, a fixed size
- *   on the screen, its colour its health;
+ * - **finding rings**: round every running vehicle, a soft ring on the ground in the enemy's colour (darker as it is
+ *   hurt), a little wider than the vehicle and never under RING_MIN_PX on the screen, stronger where the vehicle is small
+ *   on the screen (the owner's choice with the 1.5× vehicles);
  * - **scorch marks**: where a hit landed, a crater burnt dark at its middle, the scorch falling off round it, its edge
  *   ragged and soft (no stain over the hit's area);
  * - **bursts**: the flash at the hit's true size, glowing at its middle and soft at its rim, growing then sinking.
@@ -15,13 +16,16 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
+import { attribute, float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 
 /** The most rings, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 /** Under this length on the screen, px, a vehicle gets its finding ring, this radius on the screen, px. */
-const RING_FROM_PX = 14, RING_PX = 9;
+/** The finding ring (the owner's choice with the 1.5× vehicles: a ring on the ground keeps each one findable from play
+ * height): its radius over the vehicle's drawn length, at least RING_MIN_PX on the screen; its strength where the
+ * vehicle is large on the screen and where it is small (RING_SMALL_PX long or less). */
+const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 11, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.32, small: 0.95 } as const;
 /** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
 const MARK_SIZE = 0.3;
 /** How long a burst shows, s. */
@@ -29,7 +33,8 @@ const BURST_S = 1.6;
 /** The vehicle's drawn length per metre of body radius (lookUnits.ts). */
 const LENGTH_PER_BODY = 1.75;
 /** The rings' colours by health (the stand-in's). */
-const UNHURT = new THREE.Color(0xd03a2a), HURT = new THREE.Color(0x4a140c), OUT = new THREE.Color(0x121212);
+/** The enemy's colour (a muted red, not a signal red), darker as it is hurt. */
+const ENEMY = new THREE.Color(0xb4452f), HURT = new THREE.Color(0x5a2418);
 
 /** A flat disc's soft opacity: 1 inside `inner` of its radius, fading to 0 at its rim (uv's centre at 0.5). */
 const radial = () => uv().sub(0.5).length().mul(2);
@@ -38,8 +43,12 @@ const radial = () => uv().sub(0.5).length().mul(2);
 export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number) {
   const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const r = radial();
-  ringMat.opacityNode = smoothstep(0.62, 0.78, r).mul(float(1).sub(smoothstep(0.86, 1, r))).mul(0.9);
-  const rings = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), ringMat, MAX_UNITS);
+  // A soft band (its inner and outer edges feathered), a faint fill inside it, each ring's strength its own.
+  const ringGeo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), ringAlpha = new Float32Array(MAX_UNITS);
+  ringGeo.setAttribute('aRingAlpha', new THREE.InstancedBufferAttribute(ringAlpha, 1));
+  const band = smoothstep(0.58, 0.74, r).mul(float(1).sub(smoothstep(0.86, 1, r))), fill = float(1).sub(smoothstep(0.5, 0.75, r)).mul(0.14);
+  ringMat.opacityNode = band.add(fill).mul(attribute<'float'>('aRingAlpha', 'float'));
+  const rings = new THREE.InstancedMesh(ringGeo, ringMat, MAX_UNITS);
   const markMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   // Burnt dark in the middle, browner out to a ragged rim.
   const rag = mx_noise_float(positionWorld.mul(0.35)).mul(0.18), rm = radial().add(rag);
@@ -87,14 +96,17 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
       let k2 = 0;
       for (let k = 0; k < Math.min(MAX_UNITS, units.length); k++) {
         const u = units[k]!, mpp = perPx(u.x, u.y, u.z);
-        if ((LENGTH_PER_BODY * u.body) / mpp >= RING_FROM_PX) continue;
-        c.copy(u.health <= 0 ? OUT : HURT).lerp(UNHURT, Math.max(0, u.health));
-        if (u.health <= 0) c.copy(OUT);
-        lay(u.x, u.y, RING_PX * mpp);
+        // Every running vehicle; none round a knocked-out one (its wreck tells).
+        if (u.health <= 0) continue;
+        const px = (LENGTH_PER_BODY * u.body) / mpp, small = 1 - Math.min(1, Math.max(0, (px - RING_SMALL_PX) / (RING_SMALL_PX * 3)));
+        c.copy(HURT).lerp(ENEMY, Math.max(0, u.health));
+        lay(u.x, u.y, Math.max(RING_OVER_LENGTH * LENGTH_PER_BODY * u.body, RING_MIN_PX * mpp));
         rings.setMatrixAt(k2, m);
+        ringAlpha[k2] = RING_ALPHA.large + (RING_ALPHA.small - RING_ALPHA.large) * small;
         rings.setColorAt(k2++, c);
       }
       rings.count = k2;
+      (ringGeo.getAttribute('aRingAlpha') as THREE.InstancedBufferAttribute).needsUpdate = true;
       rings.instanceMatrix.needsUpdate = true;
       if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
       let b = 0;
