@@ -4,7 +4,7 @@ import { isLost, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, 
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules, tested on a small made-up road: east to west into the position at the origin.
-const B: Balance = { ...(balance as unknown as Balance), position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
+const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
 const A = B.assets[0]!, W = A.weapons[0]!;
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
 const run = (s: ReturnType<typeof newBattle>, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, B); };

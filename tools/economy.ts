@@ -1,0 +1,42 @@
+// The runaway check (docs/HOUSE-RULES.md 3; the lead's note: "ahead gets further ahead"): seeded runs of the whole
+// battle on Point Alpha's real roads, with the shipped balance, played by the scripted player (src/rules/bot.ts) three
+// ways. Reports, per strategy, the wave reached, the time held and, wave by wave, the money in hand and the fleet's
+// size, so a snowball (money and fleet growing faster than the waves) shows as a curve. Not part of the check (it takes
+// minutes); run it after a balance change: npx vite-node tools/economy.ts [runs]
+import { readFileSync } from 'node:fs';
+import balance from '../src/balance.json';
+import { isLost, newBattle, routesOf, step, type Balance, type Battle } from '../src/rules/battle';
+import { play, type Strategy } from '../src/rules/bot';
+import { roadGraph } from '../src/rules/roadGraph';
+
+const B = balance as unknown as Balance;
+const RUNS = Number(process.argv[2] ?? 20), LIMIT_S = 25 * 60;
+const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8'));
+const routes = routesOf(roadGraph(net.roads), B);
+
+/** One run: stepped to the loss or the time limit, the bot deciding once a second; a row per wave started. */
+function run(how: Strategy, seed: number) {
+  const s: Battle = newBattle(routes, B, seed), rows: { wave: number; t: number; money: number; fleet: number; earned: number }[] = [];
+  let earned = 0, wave = -1;
+  for (let k = 0; k < LIMIT_S * 50 && !isLost(s); k++) {
+    const before = s.earned.length;
+    step(s, B);
+    for (const e of s.earned.slice(before)) earned += e.amount;
+    if (k % 50 === 0) play(s, B, how);
+    if (s.sent - 1 > wave) { wave = s.sent - 1; rows.push({ wave, t: Math.round(s.time), money: Math.round(s.money), fleet: s.fleet.length, earned }); }
+  }
+  return { held: Math.round(s.time), waves: s.sent, beaten: s.beaten.length, lost: s.lost, rows };
+}
+
+for (const how of ['idle', 'careful', 'greedy'] as Strategy[]) {
+  const all = Array.from({ length: RUNS }, (_, k) => run(how, 1000 + k));
+  const mean = (f: (r: ReturnType<typeof run>) => number) => (all.reduce((a, r) => a + f(r), 0) / all.length).toFixed(1);
+  console.log(`\n${how}: held ${mean(r => r.held)} s on average, waves sent ${mean(r => r.waves)}, beaten ${mean(r => r.beaten)}, aircraft lost ${mean(r => r.lost)}; runs to the 25 min limit: ${all.filter(r => r.held >= LIMIT_S).length}/${RUNS}`);
+  // Wave by wave (the mean over the runs that reached it): money in hand, fleet, earned so far.
+  for (let w = 0; w < 20; w++) {
+    const at = all.map(r => r.rows.find(q => q.wave === w)).filter((q): q is NonNullable<typeof q> => !!q);
+    if (!at.length) break;
+    const m = (f: (q: (typeof at)[number]) => number) => Math.round(at.reduce((a, q) => a + f(q), 0) / at.length);
+    console.log(`  wave ${String(w + 1).padStart(2)} (${String(at.length).padStart(2)} runs) t ${String(m(q => q.t)).padStart(5)} s  money ${String(m(q => q.money)).padStart(5)}  fleet ${m(q => q.fleet)}  earned ${m(q => q.earned)}`);
+  }
+}

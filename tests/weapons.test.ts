@@ -5,7 +5,7 @@ import { forecastPass, isReady, newBattle, orderStrike, step, vehiclePlace, type
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules: an aircraft's weapons, rounds and guided missiles.
-const SHIPPED = balance as unknown as Balance;
+const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
 const withColumn = (types: string[], route = routeOf([[300, 0], [0, 0]])) => ({ b: { ...SHIPPED, column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 }, position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 } } as Balance, route });
 const hog = (b: Balance) => b.assets.find(a => a.id === 'hog')!;
 const weapon = (b: Balance, id: string) => hog(b).weapons.find(w => w.id === id)!;

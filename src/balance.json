@@ -19,7 +19,8 @@
   },
   "types": {
     "t72": {
-      "hp": 100
+      "hp": 100,
+      "reward": 50
     },
     "zsu234": {
       "hp": 60,
@@ -28,7 +29,8 @@
         "range": 700,
         "ceiling": 1500,
         "dps": 6
-      }
+      },
+      "reward": 120
     },
     "sa9": {
       "hp": 60,
@@ -38,9 +40,96 @@
         "ceiling": 3500,
         "damage": 30,
         "reload": 8
-      }
+      },
+      "reward": 150
     }
   },
+  "waves": {
+    "first": 3,
+    "every": 75,
+    "mixes": [
+      [
+        "t72",
+        "t72",
+        "t72",
+        "t72"
+      ],
+      [
+        "t72",
+        "t72",
+        "zsu234",
+        "t72",
+        "t72"
+      ],
+      [
+        "t72",
+        "t72",
+        "t72",
+        "zsu234",
+        "t72",
+        "t72",
+        "sa9",
+        "t72"
+      ],
+      [
+        "t72",
+        "t72",
+        "zsu234",
+        "t72",
+        "t72",
+        "sa9",
+        "t72",
+        "t72",
+        "zsu234",
+        "t72"
+      ]
+    ],
+    "growth": [
+      "t72",
+      "t72",
+      "zsu234"
+    ],
+    "bonus": 150,
+    "bonusGrowth": 50
+  },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "guns"
+    ]
+  },
+  "shop": [
+    {
+      "id": "buy-hog",
+      "asset": "hog",
+      "price": 600,
+      "delay": 30
+    },
+    {
+      "id": "buy-buff",
+      "asset": "buff",
+      "price": 900,
+      "delay": 45
+    },
+    {
+      "id": "buy-guns",
+      "asset": "guns",
+      "price": 500,
+      "delay": 20
+    },
+    {
+      "id": "agm-reload",
+      "upgrade": {
+        "weapon": "agm65",
+        "rounds": 1
+      },
+      "price": 400,
+      "delay": 0
+    }
+  ],
   "position": {
     "x": -780,
     "y": -3930,

@@ -6,7 +6,7 @@ import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules: aircraft on a pass over parked anti-aircraft vehicles at the origin (a short road ending there).
-const SHIPPED = balance as unknown as Balance;
+const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
 const withColumn = (types: string[]): Balance => ({ ...SHIPPED, column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 }, position: { x: 5000, y: 5000, radius: 10, hold: 1e9, drain: 0 } });
 const route = routeOf([[300, 0], [0, 0]]);
 const asset = (b: Balance, id: string) => b.assets.find(a => a.id === id)!;
