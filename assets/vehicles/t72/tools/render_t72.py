@@ -33,10 +33,19 @@ cam = bpy.data.cameras.new("cam"); cam.clip_end = 5000; cam.clip_start = 0.05
 co = bpy.data.objects.new("cam", cam); col.objects.link(co); sc.camera = co
 
 
+LEVEL = {}                                                             # each level's meshes, by their root
+for o in bpy.context.scene.objects:
+    p = o
+    while p.parent and p.parent.name not in ("near", "middle", "far"):
+        p = p.parent
+    if o.type == "MESH" and p.parent:
+        LEVEL.setdefault(p.parent.name, []).append(o)
+
+
 def show(level):
-    for lvl in ("near", "middle"):
-        for k in ("_hull", "_turret", "_gun"):
-            O[lvl + k].hide_render = lvl != level
+    for lvl, objs in LEVEL.items():
+        for o in objs:
+            o.hide_render = lvl != level
 
 
 def shot(name, pos, look, lens=35, res=(1600, 1000)):
@@ -57,3 +66,7 @@ shot("above_300m", (8.0, 2.0, 300.0), (8.0, 2.0, 0), 50)
 show("middle")
 shot("middle_treetop", (-22.0, 34.0, 25.0), (0, 0.8, 1.0), 50)
 shot("middle_300m", (8.0, 2.0, 300.0), (8.0, 2.0, 0), 50)
+shot("middle_side", (-16.0, 1.0, 1.4), (0, 1.0, 1.0), 40)
+show("far")
+shot("far_treetop", (-22.0, 34.0, 25.0), (0, 0.8, 1.0), 50)
+shot("far_300m", (8.0, 2.0, 300.0), (8.0, 2.0, 0), 50)
