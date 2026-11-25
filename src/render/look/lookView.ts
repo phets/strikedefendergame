@@ -21,6 +21,7 @@ import { ktx2Loader } from './ktx2';
 import { lookScene } from './lookScene';
 import { lookUnits } from '../units/lookUnits';
 import { groundMarks } from '../units/groundMarks';
+import balance from '../../balance.json';
 
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
@@ -47,8 +48,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
-  const units = await lookUnits(scene, new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, heightAt);
-  const marks = groundMarks(scene, heightAt);
+  // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
+  const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
+  const isAntiAir = (type: string) => antiAir.has(type);
+  const units = await lookUnits(scene, new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, heightAt, isAntiAir);
+  const marks = groundMarks(scene, heightAt, isAntiAir);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
   let inFlight = false, lastGpu: number | null = null;
@@ -83,7 +87,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     backend: 'webgpu',
     draw(s: Snapshot) {
       place(s.camera);
-      units.update(s.units);
+      units.update(s.units, perPx);
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       if (inFlight) return;

@@ -193,29 +193,79 @@ boards = load("Planks012_1K-JPG"); boards["c"] = tint(boards["c"], (104, 86, 66)
 s, tw = strip(boards, 1.5, 3.0, turn=True)
 put("wall_barn_boards", s, tw, 3.0, 1.5, False, "weathered barn boards, upright")
 
-# --- the roofs (3 m of slope; v runs up the slope, the eaves at the strip's bottom)
-clay = {"c": tint(Image.open(find("PH_roof_tiles", "diff")).convert("RGB"), (132, 70, 50)),
-        "n": Image.open(find("PH_roof_tiles", "nor_gl")).convert("RGB"), "r": Image.open(find("PH_roof_tiles", "rough")).convert("L"),
-        "a": Image.open(find("PH_roof_tiles", "_ao_")).convert("L")}
-s, tw = strip(clay, 3.0, 3.0)                        # 12 rows a tile: a row 25 cm
-put("roof_clay", s, tw, 3.0, 3.0, True, "red-brown clay tiles, weathered; tint it per house (trim.json's tints)")
-
-slate = load("RoofingTiles001_1K-JPG")
-# its contrast lowered a third toward its mean, as the church's (assets/landmarks/geisa-church): roofs of slate read
-# evener than the source from above
-slate["c"] = tint(Image.blend(slate["c"], Image.new("RGB", slate["c"].size, tuple(int(v) for v in np.asarray(slate["c"]).reshape(-1, 3).mean(axis=0))), 0.35), (78, 82, 88))
-s, tw = strip(slate, 3.0, 3.0)                       # 16 rows a tile: a row 19 cm
-put("roof_slate", s, tw, 3.0, 3.0, True, "slate; tint it per house (trim.json's tints)")
+# --- the roofs, drawn course by course (roofs.py: the owner's verdict was that the first sheet's roofs looked
+# computer-made). Each strip is unique over its 31.5 m and about 6 m up the slope, so a house's roof (about 6 m of
+# slope) shows no repeat, and neighbours take different windows of it: the `variants` in trim.json name three.
+# v runs up the slope, the eaves at the strip's bottom.
+import roofs
+for name, fn, seed, note in (("roof_clay", roofs.clay, 1951, "interlocking clay tiles laid one by one: each its own red, "
+                              "a few burnt or replaced, moss in the pans toward the eaves; tint it per house"),
+                             ("roof_slate", roofs.slate, 1961, "slates laid one by one, 20 cm a course, each its own size "
+                              "and tone, a few replaced or slipped, lichen and moss low down, streaks from the ridge; "
+                              "tint it per house")):
+    r_ = fn(CW, round(6.0 * PX), PX, seed)
+    h_m = r_["c"].size[1] / PX
+    put(name, {k: r_[k] for k in ("c", "n", "r", "a")}, CW / PX, round(h_m, 4), round(h_m, 4), True, note)
+    spec["strips"][-1]["variants"] = [{"name": "a", "uOffsetMetres": 0.0}, {"name": "b", "uOffsetMetres": 10.5},
+                                      {"name": "c", "uOffsetMetres": 21.0}]
+r_ = roofs.verge(CW, 20, PX, 1971)
+put("roof_verge", r_, CW / PX, 20 / PX, 20 / PX, False,
+    "the gable's verge: a row of narrow verge slates over a mortar fillet, 0.31 m across; lay it along each verge, "
+    "its top edge outward")
 
 sheet = load("CorrugatedSteel005_1K-JPG"); sheet["c"] = tint(Image.fromarray(np.uint8(np.asarray(sheet["c"].convert("L"))[..., None].repeat(3, 2))), (150, 150, 144))
 sheet["r"] = sheet["r"].point(lambda v: max(v, 200))
 s, tw = strip(sheet, 8.0, 2.0, period_up=2.0)          # 51 corrugations a tile: one every 16 cm
 put("roof_corrugated", s, tw, 2.0, 2.0, False, "corrugated fibre-cement for sheds, grey")
 
-# --- the plinth and the eaves
+# --- the plinths (the owner: the walls met the ground too sharply): three base courses, 0.8 m from the ground up,
+# each with damp rising from its foot (a ragged tide line 0.25 to 0.55 m up) and the rain's splash dirt in the lowest
+# 0.3 m; Rendering's generator stands the band 3 to 4 cm proud with a bevelled drip edge. Their strip's bottom row is
+# the ground; below the ground the generator repeats the bottom row.
+DAMP = {}
+
+
+def wrapped_noise(h, w, cells, seed):
+    g = np.random.default_rng(seed).random((max(2, h // cells), max(2, w // cells))).astype(np.float32)
+    g = np.concatenate([g, g[:, :3]], axis=1)
+    im = Image.fromarray(np.uint8(g * 255)).resize((int(w * (g.shape[1]) / (g.shape[1] - 3)), h), Image.BICUBIC)
+    return np.asarray(im).astype(np.float32)[:, :w] / 255
+
+
+def plinth(name, layers, tile_w, seed, note):
+    layers = {k: (v.resize((CW, v.size[1]), Image.LANCZOS) if v.size[0] != CW else v) for k, v in layers.items()}
+    c = np.asarray(layers["c"]).astype(np.float32); h, w = c.shape[:2]
+    z = ((np.arange(h)[::-1] + 0.5) / PX)[:, None]                     # metres above the ground, per row
+    tide = 0.25 + 0.22 * wrapped_noise(4, w, 40, seed)[0][None, :] + 0.06 * wrapped_noise(4, w, 6, seed + 9)[0][None, :]   # the damp's ragged top
+    damp = np.clip((tide - z) / 0.08 + 0.5, 0, 1) * (0.7 + 0.3 * wrapped_noise(h, w, 6, seed + 1))
+    splash = np.clip(1 - z / 0.3, 0, 1) * smooth_(wrapped_noise(h, w, 2, seed + 2), 0.45, 0.75)
+    c = c * (1 - 0.32 * damp[..., None])
+    c = c * (1 - 0.55 * splash[..., None]) + np.array([96, 84, 66], np.float32) * 0.55 * splash[..., None]
+    layers = dict(layers); layers["c"] = Image.fromarray(np.uint8(np.clip(c, 0, 255)))
+    layers["r"] = Image.fromarray(np.uint8(np.clip(np.asarray(layers["r"]).astype(np.float32) - 30 * damp, 0, 255)))
+    DAMP[name] = np.clip(0.8 * damp + 0.6 * splash, 0, 1)
+    put(name, layers, tile_w, 0.8, 0.8, False, note)
+
+
+def smooth_(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 stone = load("Bricks066_1K-JPG"); stone["c"] = tint(stone["c"], (118, 114, 106))
-s, tw = strip(stone, 1.0, 1.0)
-put("plinth", s, tw, 1.0, 1.0, False, "the socle: dressed stone blocks")
+s, tw_ = strip(stone, 1.0, 0.8, period_up=0.8)
+plinth("plinth_stone", s, tw_, 101, "the socle of dressed stone blocks, damp rising and splash dirt at its foot")
+rend = dict(grey); rend["c"] = tint(grey["c"], (124, 122, 116))
+s, twr = strip(rend, 1.5, 0.8)
+s = {k: (v.resize((CW, s["c"].size[1]), Image.LANCZOS) if v.size[0] != CW else v) for k, v in s.items()}
+plinth("plinth_render", s, twr, 102, "a darker grey render base course, damp rising and splash dirt at its foot")
+tar = dict(s); flake = wrapped_noise(s["c"].size[1], CW, 3, 103)
+tc = np.asarray(s["c"]).astype(np.float32)
+tarc = np.array([38, 36, 34], np.float32) * (0.9 + 0.2 * wrapped_noise(s["c"].size[1], CW, 8, 104))[..., None]
+gone = smooth_(flake, 0.86, 0.9)[..., None] * 0.7                     # the tar flaked off here and there, the render beneath
+tar["c"] = Image.fromarray(np.uint8(np.clip(tarc * (1 - gone) + tc * 0.7 * gone, 0, 255)))
+tar["r"] = Image.fromarray(np.uint8(np.clip(120 + 100 * gone[..., 0], 0, 255)))                  # tar has a dull sheen
+plinth("plinth_tar", tar, twr, 105, "a black tar band over the render (the villages' damp-proofing), flaking here and there")
 
 # the eaves: a zinc half-round gutter (top 0.15 m) over a painted fascia board
 h = 32
@@ -277,15 +327,28 @@ put("roof_felt", s, tw, 2.0, 2.0, False, "bitumen roofing felt in rolls: the fla
 oy = y
 ox = G
 row_h = 0
+SHELVES = []                   # [top, height, next x]: each opening goes on the first shelf it fits
+
+
+JOBS = []
 
 
 def opening(name, w_m, h_m, draw, note):
+    """Records an opening; they are laid out together, tallest first, so the shelves pack (place_opening)."""
+    JOBS.append((name, w_m, h_m, draw, note))
+
+
+def place_opening(name, w_m, h_m, draw, note):
     """Paints an opening (draw(colour, height, roughness) paints on the three images it is given) inside its gutter,
     and records it."""
     global ox, oy, row_h
     w, h = round(w_m * OPX), round(h_m * OPX)
-    if ox + w > W - G:                                                # a new row of openings
-        ox, oy, row_h = G, oy + row_h + 2 * G, 0
+    for sh in SHELVES:                                                 # the first shelf with room
+        if sh[2] + w <= W - G and h <= sh[1]:
+            ox, oy = sh[2], sh[0]; sh[2] += w + 2 * G; break
+    else:                                                              # a new shelf, as tall as this opening
+        top = (SHELVES[-1][0] + SHELVES[-1][1] + 2 * G) if SHELVES else y
+        SHELVES.append([top, h, G + w + 2 * G]); ox, oy = G, top
     c = Image.new("RGB", (w, h)); hh = Image.new("L", (w, h), 128); r = Image.new("L", (w, h), 200)
     draw(c, hh, r)
     a = Image.fromarray(np.uint8(140 + np.asarray(hh.filter(ImageFilter.GaussianBlur(4))).astype(np.float32) * 115 / 255))
@@ -296,8 +359,8 @@ def opening(name, w_m, h_m, draw, note):
     spec["openings"].append({"name": name, "rect": [ox, oy, w, h], "u0": ox / W, "v0": oy / HS, "u1": (ox + w) / W,
                              "v1": (oy + h) / HS, "widthMetres": w_m, "heightMetres": h_m, "note": note})
     regions.append({"kind": "opening", "name": name, "rect": (ox, oy, w, h), "rep": h, "tile": w_m})
-    ox += w + 2 * G; row_h = max(row_h, h)
-    assert oy + h + G <= HS, "the openings overflow the sheet"
+    row_h = max(row_h, h)
+    assert oy + h + G <= HS, ("the openings overflow the sheet", name, oy, h)
 
 
 FRAME, GLASS, SHUTTER = (226, 224, 214), (46, 56, 64), (58, 84, 58)
@@ -431,6 +494,9 @@ def vent(c, hh, r):
 opening("vent_barn", 0.6, 0.9, vent, "a louvred board vent: barns and haylofts")
 
 
+for job in sorted(JOBS, key=lambda j: -round(j[2] * OPX)):
+    place_opening(*job)
+
 # --- the weathering: trim_weather.png, the same layout, four masks the generator dials per house (trim.json's
 # `weathering`). Each strip's masks repeat across exactly as its pattern (periodic noise the sheet's width wide) and
 # upward every repeatMetres, so they tile with it.
@@ -457,8 +523,8 @@ def smooth(x, a, b):
 # channel A: the tone of each tile, brick, block or sheet (a cell grid that tiles with its strip: cell width and
 # height in metres, every other row offset by half a cell); elsewhere a fine mottle. Large soft patches (fade,
 # sun-bleach, retiled areas) are the shader's, in world space, since a strip repeats every few metres.
-CELLS = {"roof_clay": (0.21, 0.25, True), "roof_slate": (0.25, 3.0 / 16, True), "wall_brick": (0.25, 1 / 14, True),
-         "plinth": (0.5, 0.25, True), "wall_concrete_block": (0.5, 0.25, True), "roof_ridge": (0.4, None, False),
+CELLS = {"wall_brick": (0.25, 1 / 14, True),
+         "plinth_stone": (0.5, 0.25, True), "wall_concrete_block": (0.5, 0.25, True), "roof_ridge": (0.4, None, False),
          "roof_corrugated": (1.0, None, False), "wall_corrugated": (1.0, None, False), "roof_felt": (None, 1.0, False),
          "wall_planks_rough": (None, 0.2, False), "wall_barn_boards": (0.2, None, False)}
 
@@ -481,7 +547,7 @@ for reg in regions:
     streaks = periodic_noise(rep, w, 0.15, 1.6)                       # grime: upright streaks and blotches
     blots = periodic_noise(rep, w, 0.6, 0.6)
     grime = np.clip(0.65 * smooth(streaks, 0.55, 0.85) + 0.5 * smooth(blots, 0.6, 0.9), 0, 1)
-    patches = smooth(periodic_noise(rep, w, 0.9, 0.7), 0.62, 0.7)      # patched and flaking plaster: hard-edged blobs
+    patches = smooth(periodic_noise(rep, w, 0.5, 0.4), 0.7, 0.82)     # patched and flaking plaster: small, soft-edged
     moss = smooth(periodic_noise(rep, w, 0.25, 0.25), 0.5, 0.8)        # moss and lichen: small clumps
     if reg["kind"] == "opening":
         var = np.full((rep, w), 0.5)
@@ -490,6 +556,8 @@ for reg in regions:
     else:                                                              # plaster and render: a fine mottle
         m = periodic_noise(rep, w, 0.06, 0.06)
         var = smooth(m, np.quantile(m, 0.03), np.quantile(m, 0.97))
+    if name in DAMP:                                                  # the plinths: their damp and splash as grime
+        grime = np.maximum(grime[:DAMP[name].shape[0]], DAMP[name][:rep]); moss = moss * 0.6
     tile = np.stack([grime, patches, moss, var], axis=-1)
     full = np.tile(tile, (math.ceil(h / rep), 1, 1))[:h]
     weather[y0 - G:y0 + h + G, x0 - G:x0 + w + G] = np.pad(full, ((G, G), (G, G), (0, 0)), mode="edge")
@@ -508,7 +576,7 @@ spec["weathering"] = {
               "underEavesMetres": 1.2, "atFootMetres": 0.8, "gradientStrength": 0.6,
               "formula": "albedo = mix(albedo, colour, clamp(wear * (strength * r + gradientStrength * max(eaves, foot)), 0, 1)), "
                          "eaves = 1 - clamp((wallTop - z) / underEavesMetres), foot = 1 - clamp(z / atFootMetres)"},
-    "patches": {"channel": "g", "lighter": [214, 208, 194], "darker": [150, 146, 138], "strength": 0.6,
+    "patches": {"channel": "g", "lighter": [214, 208, 194], "darker": [150, 146, 138], "strength": 0.3,
                 "appliesTo": "the tintable walls (albedo alpha 1): plaster and the half-timbering's infill",
                 "formula": "albedo = mix(albedo, hash(house) < 0.5 ? lighter : darker, wear * strength * g * alpha)"},
     "moss": {"channel": "b", "colour": [70, 82, 46], "strength": 0.7,
@@ -545,15 +613,15 @@ spec["looks"] = {
              "generator still uses it, clamped.",
     "house": {"tags": ["house", "detached", "semidetached_house", "terrace", "residential", "farm"], "untaggedArea": [60, 400],
               "areaM2": [50, 400],
-              "walls": ["wall_plaster", "wall_halftimber"], "roof": ["roof_clay", "roof_slate"], "plinth": "plinth",
+              "walls": ["wall_plaster", "wall_halftimber"], "roof": ["roof_clay", "roof_slate"], "plinth": ["plinth_stone", "plinth_render", "plinth_tar"],
               "openings": ["window_shutters", "window_wide", "window_small", "door_front"], "chimneys": [1, 2]},
     "house_gdr": {"tags": ["apartments"], "untaggedArea": None, "areaM2": [80, 600], "side": "east of the border only",
-                  "walls": ["wall_roughcast_grey", "wall_plaster"], "roof": ["roof_clay"], "plinth": "plinth",
+                  "walls": ["wall_roughcast_grey", "wall_plaster"], "roof": ["roof_clay"], "plinth": ["plinth_stone", "plinth_render", "plinth_tar"],
                   "openings": ["window_wide", "window_small", "door_front"], "chimneys": [1, 1]},
     "barn": {"tags": ["barn", "farm_auxiliary", "cowshed", "stable", "agricultural"], "untaggedArea": [400, 5000],
              "areaM2": [60, 1500],
              "walls": ["wall_barn_boards"], "lower": "wall_plaster or wall_concrete_block to 1 m", "roof": ["roof_clay", "roof_corrugated"],
-             "plinth": "plinth", "openings": ["door_barn", "vent_barn", "window_stable"], "chimneys": [0, 0]},
+             "plinth": ["plinth_stone", "plinth_render", "plinth_tar"], "openings": ["door_barn", "vent_barn", "window_stable"], "chimneys": [0, 0]},
     "shed": {"tags": ["shed", "hut", "roof", "carport"], "untaggedArea": [0, 25], "areaM2": [4, 40],
              "walls": ["wall_planks_rough", "wall_corrugated"], "roof": ["roof_corrugated", "roof_felt"], "roofForm": "pent",
              "openings": ["door_shed", "window_stable"], "chimneys": [0, 0]},

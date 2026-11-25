@@ -35,7 +35,7 @@ async function start(): Promise<void> {
   // The trial's bomber rearms quickly, so the pictures have hits to show.
   balance.assets[0]!.rearm = 20;
   // The owner's size for the patch: about 1.5 × life (a T-72 some 10.4 m long; the Architect's patch balance sets it).
-  balance.column.body = 6;
+  balance.column.body = 5.7;
   balance.column.gap = 45;
   const area = await loadArea(), battle = newBattle(routesOf(roadGraph(area.roads), balance), balance, 1985);
   const canvas = document.body.appendChild(document.createElement('canvas'));
@@ -75,6 +75,8 @@ async function start(): Promise<void> {
   const views: Record<string, () => void> = {
     square: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
+    // The old town's street on the western route, by the bridge, from the play camera's 300 m (the owner's highlight).
+    street300: () => Object.assign(camera, { at: { x: 690, y: -4300 }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
     column300: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }); },
     column1500: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 2121 }); },
     // The worst case for the edge: the game's lowest tilt (0.2 rad) at its farthest (2 km), looking out over the west edge

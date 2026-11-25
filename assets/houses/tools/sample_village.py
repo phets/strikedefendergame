@@ -143,15 +143,16 @@ class Part:
         for l, uv in zip(f.loops, uvs):
             l[self.uv].uv = (uv[0], 1 - uv[1])
 
-    def wall(self, origin, along, up, poly, strip, base):
+    def wall(self, origin, along, up, poly, strip, base, u_off=0.0):
+        """`u_off` metres into the strip across: a roof's variant (trim.json's `variants`), so neighbours differ."""
         st = S[strip]; H = st["heightMetres"]; R = st["repeatMetres"]
         lo, hi = min(p[1] for p in poly), max(p[1] for p in poly)
         k = base + math.floor((lo - base) / R + 1e-9) * R
         while k < hi - 1e-9:
             part = clip(clip(poly, k, True), k + R, False)
             if len(part) >= 3:
-                for piece, U in tiles(part, st):
-                    self.face([tuple(origin[i] + along[i] * s + up[i] * t for i in range(3)) for s, t in piece],
+                for piece, U in tiles([(s_ + u_off, t_) for s_, t_ in part], st):
+                    self.face([tuple(origin[i] + along[i] * (s - u_off) + up[i] * t for i in range(3)) for s, t in piece],
                               [(U(s), st["v1"] - ((t - k) / H) * (st["v1"] - st["v0"])) for s, t in piece])
             k += R
 
@@ -181,7 +182,7 @@ def chimney(kind, loc, roof_mat_wall):
 
 
 def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, wear, chimneys=0, roof_form="gable",
-             openings=None, plinth=True, darker=False):
+             openings=None, plinth=True, darker=False, roof_u=0.0, plinth_kind="plinth_stone"):
     """A building as the generator would make it: a plinth, walls in one or two strips, a roof (gable, pent or flat)
     with its ridge cap and eaves, openings, chimneys; tinted and weathered per its numbers."""
     hx, hy = L / 2, D / 2
@@ -191,7 +192,9 @@ def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, we
     ridge = eave + (hy * math.tan(pitch) if roof_form == "gable" else (D * math.tan(pitch) if roof_form == "pent" else 0.3))
     for o, al, ln, nm in ring:
         if plinth:
-            walls.wall(o, al, UP, [(0, -0.4), (ln, -0.4), (ln, 0.6), (0, 0.6)], "plinth", -0.4)
+            out = (al[1], -al[0], 0)                                # the wall's outward normal: the plinth 3.5 cm proud
+            op = tuple(o[i] + out[i] * 0.035 - al[i] * 0.035 for i in range(3))
+            walls.wall(op, al, UP, [(0, -0.4), (ln + 0.07, -0.4), (ln + 0.07, 0.6), (0, 0.6)], plinth_kind, 0.0)
         z0 = 0.6 if plinth else -0.4
         mid = min(3.0, eave) if upper else eave
         walls.wall(o, al, UP, [(0, z0), (ln, z0), (ln, mid), (0, mid)], lower, 0.0)
@@ -213,7 +216,16 @@ def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, we
             along = (1, 0, 0) if side < 0 else (-1, 0, 0)
             upv = (0, -side * math.cos(pitch), math.sin(pitch))
             origin = (-(hx + 0.3), -(hy + ov), eave - drop) if side < 0 else ((hx + 0.3), (hy + ov), eave - drop)
-            roofp.wall(origin, along, upv, [(0, 0), (L + 0.6, 0), (L + 0.6, slope), (0, slope)], roof, 0.0)
+            roofp.wall(origin, along, upv, [(0, 0), (L + 0.6, 0), (L + 0.6, slope), (0, slope)], roof, 0.0, roof_u + (0 if side < 0 else 7.3))
+            # the verges: a strip 0.31 m wide along each gable edge, on roof_verge, 2 cm proud of the roof
+            sv = S["roof_verge"]; nrm = (0, -side * math.sin(pitch) * -1 * 0 + side * -math.sin(pitch) * -1, 0)
+            for end in (0, 1):
+                x0 = (L + 0.6) if end else 0.0; x1 = x0 - 0.31 if end else 0.31
+                P = lambda s_, t_: tuple(origin[i] + along[i] * s_ + upv[i] * t_ + (0, 0, 0.02)[i] for i in range(3))
+                uu = lambda t_: sv["u0"] + (t_ / sv["tileWidthMetres"]) * (sv["u1"] - sv["u0"])
+                pts = [P(x0, 0), P(x0, slope), P(x1, slope), P(x1, 0)]
+                uvs = [(uu(0), sv["v0"]), (uu(slope), sv["v0"]), (uu(slope), sv["v1"]), (uu(0), sv["v1"])]
+                roofp.face(pts if end == 0 else pts[::-1], uvs if end == 0 else uvs[::-1])
             walls.wall((origin[0], origin[1], origin[2] - 0.5), along, UP, [(0, 0), (L + 0.6, 0), (L + 0.6, 0.5), (0, 0.5)], "eaves", 0.0)
         # the ridge cap: two narrow planes over the ridge, on roof_ridge
         st = S["roof_ridge"]
@@ -242,7 +254,7 @@ def building(name, loc, L, D, eave, lower, upper, roof, wall_tint, roof_tint, we
 
 
 def scene_setup():
-    bpy.ops.mesh.primitive_plane_add(size=600); g = bpy.context.object; mg = bpy.data.materials.new("ground"); mg.use_nodes = True
+    bpy.ops.mesh.primitive_plane_add(size=1400); g = bpy.context.object; mg = bpy.data.materials.new("ground"); mg.use_nodes = True
     mg.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.16, 0.2, 0.09, 1); g.data.materials.append(mg)
     sun = bpy.data.lights.new("s", "SUN"); sun.energy = 4; so = bpy.data.objects.new("s", sun); col.objects.link(so)
     so.rotation_euler = (math.radians(48), 0, math.radians(-40))
@@ -297,3 +309,18 @@ building("garage", (14, 7, 0), 3.2, 6, 2.5, "wall_concrete_block", None, "roof_f
          openings=[("door_garage_metal", 0, None, 0.4, -0.4)])
 shot(sc, cam, co, "village_outbuildings", (-6, -32, 9), (2, 3, 2.5), 26)
 shot(sc, cam, co, "village_outbuildings_above", (0, 3, 80), (0, 3.01, 0), 32)
+
+
+# ---- the roofs' test (the owner's verdict): a street of 12 x 8 m houses, clay and slate in their three variants and
+# their tints, from treetop height and from 300 m; if a repeat can be seen, the roofs are not done
+CL, SL = TINTS["roof_clay"]["palette"], TINTS["roof_slate"]["palette"]
+street = [("roof_clay", CL[0], 0.0), ("roof_slate", SL[0], 0.0), ("roof_clay", CL[2], 10.5), ("roof_clay", CL[1], 21.0),
+          ("roof_slate", SL[1], 10.5), ("roof_clay", CL[3], 5.0), ("roof_slate", SL[2], 21.0), ("roof_clay", CL[4], 15.0)]
+for i, (rf, rt, ru) in enumerate(street):
+    row, col_ = divmod(i, 4)
+    building("t%d" % i, (300 + col_ * 16, row * 20, 0), 12, 8, 5.8, "wall_plaster", None, rf, P[i % len(P)], rt, 0.6,
+             1 + i % 2, roof_u=ru, plinth_kind=("plinth_stone", "plinth_render", "plinth_tar")[i % 3])
+shot(sc, cam, co, "roofs_treetop", (300 - 14, -26, 24), (318, 10, 4), 32)
+shot(sc, cam, co, "roofs_close", (300 + 2, -12, 14), (306, 4, 7), 28)
+shot(sc, cam, co, "roofs_300m", (324, -290, 300), (324, 10, 0), 50)
+shot(sc, cam, co, "plinths_eye", (306, -9, 1.6), (318, 0, 0.6), 28)

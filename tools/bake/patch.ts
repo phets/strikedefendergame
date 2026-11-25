@@ -402,8 +402,13 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   const fruit = [];
   for (let k = 0; k < gardens.fruit.length; k += 2) fruit.push({ x: gardens.fruit[k]!, y: gardens.fruit[k + 1]! });
   const trees = patchTrees(raw, natural, edges, waterArea, heightOf, fruit);
-  const hedges = new Float32Array(gardens.hedges.length / 3 * 4);
-  for (let k = 0; k < gardens.hedges.length / 3; k++) hedges.set([gardens.hedges[3 * k]!, gardens.hedges[3 * k + 1]!, heightOf(gardens.hedges[3 * k]!, gardens.hedges[3 * k + 1]!), gardens.hedges[3 * k + 2]!], 4 * k);
+  // The hedges' runs: per run its point count, then x, y, z per point.
+  const hedges = new Float32Array(gardens.hedges.reduce((n, r) => n + 1 + (r.length / 2) * 3, 0));
+  let hk = 0;
+  for (const r of gardens.hedges) {
+    hedges[hk++] = r.length / 2;
+    for (let k = 0; k < r.length; k += 2) { hedges.set([r[k]!, r[k + 1]!, heightOf(r[k]!, r[k + 1]!)], hk); hk += 3; }
+  }
   mkdirSync(outDir, { recursive: true });
   writeFileSync(`${outDir}/trees.bin`, Buffer.from(trees.buffer));
   writeFileSync(`${outDir}/plots.bin`, Buffer.from(gardens.cells.buffer));
@@ -415,11 +420,11 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   writeFileSync(`${outDir}/edges2.bin`, Buffer.from(e2.buffer));
   writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
     trees: { file: 'trees.bin Float32: x, y, z, scale, turn, variant per tree', variants: VARIANTS },
-    plots: { file: 'plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare', uses: USE, hedges: 'hedges.bin Float32: x, y, z, turn per bush' },
+    plots: { file: 'plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare', uses: USE, hedges: 'hedges.bin Float32: runs, each its point count then x, y, z per point' },
     fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
   let lo = Infinity, hi = -Infinity;
   for (const v of heights) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length, trees: trees.length / 6, hedges: hedges.length / 4, ...gardens.counts };
+  return { heightsN: hn, weightsN: wn, low: Math.round(lo), high: Math.round(hi), fields: fields.fields.length, trees: trees.length / 6, hedges: gardens.hedges.length, ...gardens.counts };
 }
 
 if (import.meta.main) {

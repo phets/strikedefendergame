@@ -18,6 +18,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
+import { HIGHLIGHT } from './lookUnits';
 
 /** The most rings, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
@@ -34,13 +35,13 @@ const BURST_S = 1.6;
 const LENGTH_PER_BODY = 1.75;
 /** The rings' colours by health (the stand-in's). */
 /** The enemy's colour (a muted red, not a signal red), darker as it is hurt. */
-const ENEMY = new THREE.Color(0xb4452f), HURT = new THREE.Color(0x5a2418);
+const HURT = new THREE.Color(0x5a2418);
 
 /** A flat disc's soft opacity: 1 inside `inner` of its radius, fading to 0 at its rim (uv's centre at 0.5). */
 const radial = () => uv().sub(0.5).length().mul(2);
 
 /** The overlays' layer: added to `scene`, updated each frame. */
-export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number) {
+export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false) {
   const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const r = radial();
   // A soft band (its inner and outer edges feathered), a faint fill inside it, each ring's strength its own.
@@ -99,7 +100,7 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
         // Every running vehicle; none round a knocked-out one (its wreck tells).
         if (u.health <= 0) continue;
         const px = (LENGTH_PER_BODY * u.body) / mpp, small = 1 - Math.min(1, Math.max(0, (px - RING_SMALL_PX) / (RING_SMALL_PX * 3)));
-        c.copy(HURT).lerp(ENEMY, Math.max(0, u.health));
+        c.copy(HURT).lerp(isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, Math.max(0, u.health));
         lay(u.x, u.y, Math.max(RING_OVER_LENGTH * LENGTH_PER_BODY * u.body, RING_MIN_PX * mpp));
         rings.setMatrixAt(k2, m);
         ringAlpha[k2] = RING_ALPHA.large + (RING_ALPHA.small - RING_ALPHA.large) * small;

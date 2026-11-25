@@ -75,7 +75,7 @@
    "beds": 3,
    "orchard": 4
   },
-  "hedges": "hedges.bin Float32: x, y, z, turn per bush"
+  "hedges": "hedges.bin Float32: runs, each its point count then x, y, z per point"
  },
  "fields": {
   "step": 2,
