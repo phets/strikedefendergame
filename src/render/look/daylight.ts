@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, velocity } from 'three/tsl';
+import { exponentialHeightFogFactor, float, fog, mrt, mx_noise_float, normalView, output, pass, positionWorld, rangeFogFactor, saturation, smoothstep, vec3, velocity } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -82,6 +82,27 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   renderer.toneMappingExposure = 1.15;
   void VALLEY;
 }
+
+/** The game's look view (lookView.ts): the day's haze thickened outside the dressed patch `box` (the area's frame), so
+ * the patch fades into it within some hundreds of metres of its edge and the edge never reads against the plain
+ * backdrop (the lead and the Architect on the first look build: at a shallow angle the edge showed). It starts a little
+ * inside the box, so no line marks where the patch ends. */
+export function islandHaze(scene: THREE.Scene, box: { x0: number; y0: number; size: number }): void {
+  type F = THREE.Node<'float'>;
+  const far = rangeFogFactor(float(3000), float(16000)) as unknown as F, low = exponentialHeightFogFactor(float(0.000006), float(FOG_TOP)) as unknown as F;
+  // How far outside the box a point is, m, negative inside it (the area's frame: x east, y north = −z).
+  const north = positionWorld.z.negate();
+  const dx = float(box.x0).sub(positionWorld.x).max(positionWorld.x.sub(box.x0 + box.size));
+  const dy = float(box.y0).sub(north).max(north.sub(box.y0 + box.size));
+  // Its start wanders (some ISLAND.wander m either way over a few hundred metres), so no straight line marks it.
+  const wander = mx_noise_float(vec3(positionWorld.x.div(320), north.div(320), 5)).mul(ISLAND.wander);
+  const outside = smoothstep(float(-ISLAND.inside), float(ISLAND.gone), dx.max(dy).add(wander)).mul(ISLAND.most);
+  scene.fogNode = fog(vec3(HAZE.r, HAZE.g, HAZE.b), far.max(low.mul(0.35)).max(outside));
+}
+
+/** The island haze: it begins this far inside the patch's edge, m, is full this far outside it, its most, and how far
+ * its start wanders. */
+const ISLAND = { inside: 220, gone: 330, most: 0.94, wander: 110 } as const;
 
 /** The sun's shadows in cascades (from step 5, for the trees): four, split between near and far, out to 4 km, so a
  * tree's shadow is sharp at treetop and the patch's still fall from 1,500 m. And more of the sky's fill in `scene`: the
