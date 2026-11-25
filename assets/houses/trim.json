@@ -15,17 +15,17 @@
    "tileWidthMetres": 31.5,
    "repeatMetres": 1.5,
    "tintable": true,
-   "note": "light lime plaster; tint it per house for village variety"
+   "note": "light lime plaster; tint it per house for village variety (Geisa's photos: off-white, pale pink, ochre, pale yellow, pale grey)"
   },
   {
    "name": "wall_halftimber",
    "v0": 0.09375,
    "v1": 0.1875,
    "heightMetres": 3.0,
-   "tileWidthMetres": 31.5,
+   "tileWidthMetres": 32.4,
    "repeatMetres": 3.0,
    "tintable": true,
-   "note": "one storey of half-timbering: oak posts every 1.5 m, a breast rail at 0.9 m, braces in each 4.5 m bay's outer panels; sill and plate beams at foot and top; the infill tintable"
+   "note": "one storey of half-timbering: oak posts every 1.2 m, rails at 0.9 m (sills) and 2.1 m (lintels), braces in each 3.6 m bay's outer panels; sill and plate beams at foot and top; the infill tintable"
   },
   {
    "name": "wall_brick",

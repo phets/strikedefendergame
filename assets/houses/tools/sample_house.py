@@ -104,7 +104,7 @@ fo, fa = walls[0][0], walls[0][1]
 opening("door_front", fo, fa, UP, 4.5, PLINTH)
 for s in (0.8, 6.6):
     opening("window_shutters", fo, fa, UP, s, 1.5)
-for s in (0.8, 4.0, 7.2):
+for s in (0.8, 4.4, 6.8):                       # each window centred in a 1.2 m panel between posts
     opening("window_shutters", fo, fa, UP, s, 3.9)
 eo, ea = walls[1][0], walls[1][1]
 opening("door_barn", eo, ea, UP, 2.6, 0.0)

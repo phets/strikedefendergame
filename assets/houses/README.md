@@ -21,8 +21,8 @@ Each strip spans the sheet's full width, at 64 texels a metre.
 
 | Strip | Height | Tile width | Repeats up | Notes |
 |---|---|---|---|---|
-| `wall_plaster` | 3 m | 31.5 m | 1.5 m | light lime plaster, tintable |
-| `wall_halftimber` | 3 m | 31.5 m | 3 m | one storey: oak posts every 1.5 m, a breast rail at 0.9 m, braces in each 4.5 m bay's outer panels, sill and plate beams; the infill tintable |
+| `wall_plaster` | 3 m | 31.5 m | 1.5 m | light lime plaster, tintable: Geisa's photos show off-white, pale pink, ochre, pale yellow and pale grey |
+| `wall_halftimber` | 3 m | 32.4 m | 3 m | one storey: oak posts every 1.2 m, rails at 0.9 m (sills) and 2.1 m (lintels), braces in each 3.6 m bay's outer panels, sill and plate beams; the infill tintable |
 | `wall_brick` | 3 m | 32 m | 1 m | red brick, a course 7 cm |
 | `wall_roughcast_grey` | 3 m | 31.5 m | 1.5 m | grey rough-cast, the GDR side |
 | `wall_barn_boards` | 3 m | 31.5 m | 1.5 m | weathered boards, upright |
@@ -37,6 +37,19 @@ Each strip spans the sheet's full width, at 64 texels a metre.
 - **Up:** v is taken by metres within the strip: `heightMetres` from its bottom edge, `v1`, to its top, `v0`.
 - **Taller walls:** a wall taller than a strip starts a new strip at a multiple of `repeatMetres`, so storeys and
   roof bands stack without a seam.
+
+## What the villages look like
+
+Checked against photos of Geisa (Wikimedia Commons: Thomagraphy's aerial view of the old town, Trabert's market square,
+Metilsteiner's streets) and a half-timbered house in Hilders on the Hessian side of the Rhön (Bybbisch94). The photos
+were looked at for reference only and are not shipped.
+
+- **Plastered houses are the rule**, often over a timber frame, in the pale colours above. Exposed half-timbering is a
+  minority, more common in the smaller villages and on outbuildings.
+- **Red clay roofs** are almost everywhere: from above, the villages are red.
+- **Windows** are mostly white-framed; shutters appear on the older houses.
+- **Placing windows:** on a half-timbered storey, put the windows on the posts' 1.2 m rhythm, with their sills on the
+  breast rail at 0.9 m.
 
 ## The openings
 

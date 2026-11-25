@@ -118,19 +118,22 @@ def put(name, layers, tile_w, height_m, repeat_m, tintable, note):
 # --- the walls (3 m: one storey)
 plaster = load("Plaster003_1K-JPG"); plaster["c"] = tint(plaster["c"], (226, 220, 206))
 s, tw = strip(plaster, 1.5, 3.0)
-put("wall_plaster", s, tw, 3.0, 1.5, True, "light lime plaster; tint it per house for village variety")
+put("wall_plaster", s, tw, 3.0, 1.5, True, "light lime plaster; tint it per house for village variety (Geisa's "
+    "photos: off-white, pale pink, ochre, pale yellow, pale grey)")
 
-# half-timbering, as the Rhön's 18th- and 19th-century houses have it: posts every 1.5 m, a breast rail at 0.9 m (the
-# windows' sill), a sill beam 0.25 m at the foot and a plate 0.2 m at the top; in each 4.5 m bay a brace in its first
-# and last panel, rising toward the bay's middle (a "half man"); oak beams 0.2 m, the infill the plaster (tintable)
+# half-timbering, as the Rhön's 18th- and 19th-century houses have it (checked against Bybbisch94's Hilders house,
+# CC BY-SA 4.0, and Geisa's old town on Wikimedia Commons): posts every 1.2 m; a breast rail at 0.9 m (the windows'
+# sill) and a lintel rail at 2.1 m (their heads); a sill beam 0.25 m at the foot and a plate 0.2 m at the top; in each
+# 3.6 m bay a brace in its first and last panel between sill and breast rail, and above the lintel rail, rising toward
+# the bay's middle; oak beams 0.18 m, the infill the plaster (tintable)
 oak = load("Wood051_1K-JPG"); oak["c"] = tint(oak["c"], (62, 46, 34))
 fw, _ = strip(plaster, 1.5, 3.0)
 beam, _ = strip(oak, 1.0, 3.0)
-bay = 4.5; nb = round(W / (bay * PX)); bw = W / nb                    # bays across the sheet, each bw texels
+bay = 3.6; nb = round(W / (bay * PX)); bw = W / nb                    # bays across the sheet, each bw texels
 H3 = 192
 mask = Image.new("L", (W, H3), 255); md = ImageDraw.Draw(mask)
 hmap = Image.new("L", (W, H3), 110); hd = ImageDraw.Draw(hmap)
-B = 0.2 * PX
+B = 0.18 * PX
 
 
 def beam_at(shape, line=False):
@@ -140,15 +143,16 @@ def beam_at(shape, line=False):
         md.rectangle(shape, fill=0); hd.rectangle(shape, fill=200)
 
 
-sill, plate, rail = H3 - 0.25 * PX, 0.2 * PX, H3 - 0.9 * PX
+sill, plate, rail, lintel = H3 - 0.25 * PX, 0.2 * PX, H3 - 0.9 * PX, H3 - 2.1 * PX
 for i in range(nb):
     x0 = i * bw
-    for k in range(3):                                                 # posts every 1.5 m (a third of the bay)
+    for k in range(3):                                                 # posts every 1.2 m (a third of the bay)
         x = x0 + k * bw / 3
         beam_at((x - B / 2, 0, x + B / 2, H3))
-    beam_at((x0, rail - B / 2, x0 + bw, rail + B / 2))
-    beam_at([(x0 + B / 2, sill), (x0 + bw / 3 - B / 2, plate + 0.3 * PX)], line=True)        # braces toward the middle
-    beam_at([(x0 + bw - B / 2, sill), (x0 + 2 * bw / 3 + B / 2, plate + 0.3 * PX)], line=True)
+    beam_at((x0, rail - B / 2, x0 + bw, rail + B / 2)); beam_at((x0, lintel - B / 2, x0 + bw, lintel + B / 2))
+    for (ya, yb) in ((sill, rail), (lintel, plate)):                   # braces in the outer panels, toward the middle
+        beam_at([(x0 + B / 2, ya), (x0 + bw / 3 - B / 2, yb)], line=True)
+        beam_at([(x0 + bw - B / 2, ya), (x0 + 2 * bw / 3 + B / 2, yb)], line=True)
 beam_at((0, sill, W, H3)); beam_at((0, 0, W, plate))
 hmap = hmap.filter(ImageFilter.GaussianBlur(1.2))
 m3 = mask.point(lambda v: 255 if v > 128 else 0)
@@ -159,8 +163,8 @@ edge = m3.filter(ImageFilter.MinFilter(5))                              # the in
 fwa = Image.composite(fw["a"], beam["a"], m3)
 fwa = Image.fromarray(np.uint8(np.asarray(fwa) * (0.75 + 0.25 * np.asarray(edge) / 255)))
 put("wall_halftimber", {"c": fwc, "n": fwn, "r": fwr, "a": fwa, "mask": m3}, nb * bay, 3.0, 3.0, True,
-    "one storey of half-timbering: oak posts every 1.5 m, a breast rail at 0.9 m, braces in each 4.5 m bay's outer "
-    "panels; sill and plate beams at foot and top; the infill tintable")
+    "one storey of half-timbering: oak posts every 1.2 m, rails at 0.9 m (sills) and 2.1 m (lintels), braces in each "
+    "3.6 m bay's outer panels; sill and plate beams at foot and top; the infill tintable")
 
 brick = load("Bricks085_1K-JPG")
 s, tw = strip(brick, 1.0, 3.0)                       # 14 courses a tile: a course 7 cm
