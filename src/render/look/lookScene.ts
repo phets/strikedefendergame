@@ -220,7 +220,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const net = (await (await fetch(networkJson)).json()) as { roads: { id: string; pts: [number, number][] }[] };
     const road = net.roads.find(r => r.id === 'r5316')!, line = [...road.pts].reverse();
     const size = new URLSearchParams(location.search).get('tanks') === 'real' ? 'real' : 'drawn';
-    const c = await column(new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, line.slice(1), { count: balance.column.vehicles, gap: balance.column.gap, body: balance.column.body, size }, groundAt);
+    const c = await column(new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, line.slice(1), { count: balance.column.types.length, gap: balance.column.gap, body: balance.column.body, size }, groundAt);
     scene.add(c.group);
     Object.assign(info, { tanks: { size, scale: c.scale, at: c.at.length } });
   }
