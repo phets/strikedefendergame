@@ -58,6 +58,7 @@ export function splitFields(ids: Uint8Array, n: number, step: number, farm: numb
     if (block.length * step * step < MIN_BLOCK) { fields.push(newField(rnd, 0)); for (const c of block) fieldOf[c] = fields.length; continue; }
     cutBlock(block, n, step, farming, rnd, fieldOf, fields);
   }
+  byPlace(fieldOf, n, step, fields, seed);
   return { fieldOf, edge: edgeDistance(fieldOf, n, step), fields };
 }
 
@@ -107,6 +108,19 @@ function cutBlock(block: readonly number[], n: number, step: number, farming: Fa
     if (!id.has(key)) { fields.push(newField(rnd, angle)); id.set(key, fields.length); }
     fieldOf[c] = id.get(key)!;
   }
+}
+
+/** Each field's crop, tint and stage drawn again from where it lies (its middle, to 50 m), not from its order: a change
+ * elsewhere in the bake (a road cutting a block, a river's width) reorders the fields, and crops drawn in order then
+ * moved from field to field between steps (the proof's potato ridges became clover). */
+function byPlace(fieldOf: Uint16Array, n: number, step: number, fields: Field[], seed: number): void {
+  const sx = new Float64Array(fields.length + 1), sy = new Float64Array(fields.length + 1), k = new Uint32Array(fields.length + 1);
+  for (let c = 0; c < n * n; c++) { const f = fieldOf[c]!; if (f) { sx[f] = sx[f]! + (c % n); sy[f] = sy[f]! + Math.floor(c / n); k[f] = k[f]! + 1; } }
+  fields.forEach((f, i) => {
+    const id = i + 1, x = Math.round(((sx[id]! / Math.max(1, k[id]!)) * step) / 50), y = Math.round(((sy[id]! / Math.max(1, k[id]!)) * step) / 50);
+    const again = newField(seeded((seed * 73856093) ^ (x * 19349663) ^ (y * 83492791)), f.angle);
+    f.crop = again.crop; f.tint = again.tint; f.stage = again.stage;
+  });
 }
 
 /** A new field worked along `angle`: its crop drawn from CROPS by their shares, its tint and stage. */

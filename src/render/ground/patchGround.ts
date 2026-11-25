@@ -27,7 +27,7 @@ export interface PatchFile {
  * rock, water, yard). */
 const TILE_M = [3, 3, 4, 2, 3, 5, 12, 2];
 /** How far the ground's normals tilt by the textures' (0: flat as the mesh). */
-const NORMAL_STRENGTH = 0.6;
+const NORMAL_STRENGTH = 1.0;
 
 /** The patch's heights as a mesh, three's axes. */
 export function patchMesh(p: PatchFile, heights: Float32Array): THREE.BufferGeometry {

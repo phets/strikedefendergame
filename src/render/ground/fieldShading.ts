@@ -34,17 +34,18 @@ const HEADLAND = 12;
 const TRAM = 24, TRACK = 1.8;
 
 /** Each crop (patch.json fields.crops order: wheat, barley, rye, maize, potato, clover, stubble, ploughed): its colour
- * green and ripe (linear), its rows' spacing and relief (m), whether tramlines show, whether it is grain (streaks,
- * lodging) and how much soil shows between its rows. */
+ * green and ripe (linear), the width of the machine's pass (m: a drill's, a planter's, a mower's, a combine's; a
+ * plough's land), its rows' spacing and relief (m), whether tramlines show, whether it is grain (streaks, lodging) and
+ * how much soil shows between its rows. */
 const LOOK = [
-  { green: [0.1, 0.17, 0.03], ripe: [0.42, 0.29, 0.07], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
-  { green: [0.13, 0.19, 0.04], ripe: [0.5, 0.37, 0.12], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
-  { green: [0.11, 0.16, 0.05], ripe: [0.34, 0.28, 0.13], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
-  { green: [0.03, 0.09, 0.015], ripe: [0.04, 0.1, 0.02], rows: 0.75, relief: 0.35, tram: 0, grain: 0, soil: 0.25 },
-  { green: [0.04, 0.08, 0.02], ripe: [0.05, 0.09, 0.025], rows: 0.75, relief: 0.25, tram: 1, grain: 0, soil: 0.45 },
-  { green: [0.07, 0.13, 0.03], ripe: [0.16, 0.18, 0.06], rows: 5, relief: 0, tram: 0, grain: 0, soil: 0 },
-  { green: [0.36, 0.28, 0.12], ripe: [0.42, 0.33, 0.15], rows: 6, relief: 0, tram: 0, grain: 0, soil: 0 },
-  { green: [0.1, 0.07, 0.04], ripe: [0.1, 0.07, 0.04], rows: 0.35, relief: 0.12, tram: 0, grain: 0, soil: 1 },
+  { pass: 3, green: [0.1, 0.17, 0.03], ripe: [0.42, 0.29, 0.07], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
+  { pass: 3, green: [0.13, 0.19, 0.04], ripe: [0.5, 0.37, 0.12], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
+  { pass: 3, green: [0.11, 0.16, 0.05], ripe: [0.34, 0.28, 0.13], rows: 0.15, relief: 0.03, tram: 1, grain: 1, soil: 0 },
+  { pass: 4.5, green: [0.03, 0.09, 0.015], ripe: [0.04, 0.1, 0.02], rows: 0.75, relief: 0.35, tram: 0, grain: 0, soil: 0.25 },
+  { pass: 3, green: [0.04, 0.08, 0.02], ripe: [0.05, 0.09, 0.025], rows: 0.75, relief: 0.25, tram: 1, grain: 0, soil: 0.45 },
+  { pass: 3, green: [0.07, 0.13, 0.03], ripe: [0.16, 0.18, 0.06], rows: 5, relief: 0, tram: 0, grain: 0, soil: 0 },
+  { pass: 6, green: [0.36, 0.28, 0.12], ripe: [0.42, 0.33, 0.15], rows: 6, relief: 0, tram: 0, grain: 0, soil: 0 },
+  { pass: 15, green: [0.1, 0.07, 0.04], ripe: [0.1, 0.07, 0.04], rows: 0.35, relief: 0.12, tram: 0, grain: 0, soil: 1 },
 ] as const;
 
 /** The field textures: the cells (field id), the edge distance and wetness (smooth), and the table (crop, angle,
@@ -106,14 +107,32 @@ export function fieldLook(f: FieldTextures, p: PatchFile, east: F, north: F, soi
   const streak = mx_noise_float(vec3(along.div(1.8), coord.div(0.09), 9)).mul(seen).mul(0.22).mul(isGrain);
   const lodged = smoothstep(float(0.25), float(0.75), mx_noise_float(vec3(east.div(14), north.div(14), 33))).mul(isGrain).mul(ripe).mul(0.6);
   crown = crown.mul(streak.add(1)).mul(lodged.mul(0.22).add(1));
+  // The machine's passes: bands a pass wide, lighter and darker by turns as the crop or the soil was laid one way, then
+  // the other. What a field shows from a few hundred metres, where its rows (a few pixels apart) are averaged away by
+  // the temporal antialiasing; they stay at every height. Softer in the headland, worked round the edge.
+  const passW = perCrop(crop, LOOK.map(l => l.pass));
+  const lane = fract(coord.div(passW.mul(2))), laneSign = smoothstep(float(0.46), float(0.54), lane).sub(smoothstep(float(0.96), float(1), lane)).mul(2).sub(1);
+  // The bands' strength wanders along them (the crop leaning more or less, the light catching it unevenly), so no band
+  // is a ruler line.
+  const laneVary = mx_noise_float(vec3(along.div(40), coord.div(25), 47)).mul(0.5).add(0.6).clamp(0.15, 1);
+  crown = crown.mul(laneSign.mul(0.07).mul(laneVary).mul(isHead.mul(-0.5).add(1)).add(1));
   // Soil between the rows (maize, potatoes, stubble, plough), shaded in its furrows.
   const soilShare = perCrop(crop, LOOK.map(l => l.soil)).mul(ridge.oneMinus().mul(seen).add(float(1).sub(seen).mul(0.5)));
   let color: V = mix(crown, soil.mul(mix(float(0.7), float(1), ridge)), soilShare.clamp(0, 1));
+  color = color.mul(select(crop.equal(int(7)), laneSign.mul(0.045).mul(laneVary).add(1), float(1)));
   // Stubble's straw swaths lie lighter than the stubble; clover's mown swaths likewise.
   // Hay and straw lie in narrow windrows (about a metre wide, 6 m apart), not broad waves: a smooth 5 m relief read as
   // smeared streaks at treetop height.
-  const swath = select(crop.equal(int(6)).or(crop.equal(int(5))), band(coord, 6, float(0.55)), float(0));
+  const isSwathed = select(crop.equal(int(6)).or(crop.equal(int(5))), float(1), float(0));
+  const swath = band(coord, 6, float(0.55)).mul(isSwathed);
   color = mix(color, color.mul(1.35), swath.mul(0.65));
+  // A windrow stands proud: its profile's slope (a finite difference across it) tilts the ground, lit on one side.
+  const swathSlope = band(coord.add(0.15), 6, float(0.55)).sub(band(coord.sub(0.15), 6, float(0.55))).div(0.3).mul(0.35).mul(isSwathed);
+  // Gritty detail under the crop: uneven density (darker thin patches over a few metres), soil specks and stones.
+  const thin = mx_noise_float(vec3(east.div(3.5), north.div(3.5), 41)).mul(0.5).add(0.5);
+  const specks = smoothstep(float(0.55), float(0.75), mx_noise_float(vec3(east.div(0.45), north.div(0.45), 43))).mul(seen.max(0.3));
+  color = color.mul(thin.mul(0.22).add(0.86));
+  color = mix(color, soil.mul(1.1), specks.mul(0.35).mul(isGrain.add(isSwathed).min(1)));
   // Tramlines: two wheel tracks of wavering width, broken here and there, and one round the headland.
   const wobble = mx_noise_float(vec3(along.div(7), coord.div(30), 13)).mul(0.12).add(0.3);
   const broken = smoothstep(float(-0.55), float(-0.35), mx_noise_float(vec3(along.div(45), coord.div(45), 17)));
@@ -126,6 +145,6 @@ export function fieldLook(f: FieldTextures, p: PatchFile, east: F, north: F, soi
   const inside = smoothstep(float(2.5), float(3.5), edge);
   color = mix(grass.mul(0.72), color, inside);
   // The relief's tilt: the rows' slope across them, the tracks sunk a little, lodging laid over.
-  const tilt = coordDir.mul(slope.add(tracks.mul(0.15))).add(vec2(lodged.mul(0.25), lodged.mul(0.1)));
+  const tilt = coordDir.mul(slope.add(swathSlope).add(tracks.mul(0.15))).add(vec2(lodged.mul(0.25), lodged.mul(0.1)));
   return { color: vec3(color), tilt: tilt.mul(inside) };
 }

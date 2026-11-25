@@ -28,9 +28,15 @@ const HAZE = new THREE.Color(0xc9d8e6);
 /** The valley floor round Geisa (m above sea level) and how far above it the height fog reaches. */
 const VALLEY = 285, FOG_TOP = 330;
 
+/** A setting from the page's URL for the look pages' tests (?sunEl=30&fill=0.7...), else `fallback`. */
+function tuned(name: string, fallback: number): number {
+  const v = Number(new URLSearchParams(globalThis.location?.search ?? '').get(name));
+  return Number.isFinite(v) && v !== 0 ? v : fallback;
+}
+
 /** The sun's direction (towards it) in three's axes. */
 export function sunDirection(): THREE.Vector3 {
-  const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;
+  const el = (tuned('sunEl', SUN.el) * Math.PI) / 180, az = (tuned('sunAz', SUN.az) * Math.PI) / 180;
   // Bearing from north clockwise: east is +x, north is −z in three.
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
@@ -49,7 +55,7 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   scene.add(sky);
   scene.background = null;
   sun.color.set(0xfff0dc);
-  sun.intensity = 5.2;
+  sun.intensity = tuned('sun', 5.2);
   sun.position.copy(focus).addScaledVector(dir, 6000);
   sun.target.position.copy(focus);
   scene.add(sun.target);
@@ -61,7 +67,7 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   renderer.shadowMap.enabled = true;
   for (const o of scene.children) {
     const h = o as THREE.HemisphereLight;
-    if (h.isHemisphereLight) { h.color.set(0x9ec4f0); h.groundColor.set(0x6b5a3e); h.intensity = 1.25; }
+    if (h.isHemisphereLight) { h.color.set(0x9ec4f0); h.groundColor.set(0x6b5a3e); h.intensity = tuned('fill', 0.85); }
   }
   // Distance haze from 3 km, and the valley's thin height fog.
   type F = THREE.Node<'float'>;
@@ -82,8 +88,9 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const occlusion = ao(depth, scenePass.getTextureNode('normal'), camera).getTextureNode().r;
   const lit = color.rgb.mul(occlusion.mul(0.85).add(0.15));
   // The grade: richer colour, and contrast round mid-grey (0.18 linear).
-  const graded = saturation(lit, float(1.28)).sub(0.18).mul(1.12).add(0.18).max(0);
+  const graded = saturation(lit, float(1.25)).sub(0.18).mul(1.22).add(0.18).max(0);
   const pipeline = new THREE.RenderPipeline(renderer);
-  pipeline.outputNode = traa(graded, depth, scenePass.getTextureNode('velocity'), camera);
+  // ?notraa: the chain without TRAA (a test switch for the look pages).
+  pipeline.outputNode = tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa') ? graded : traa(graded, depth, scenePass.getTextureNode('velocity'), camera);
   return { render: async () => pipeline.render() };
 }
