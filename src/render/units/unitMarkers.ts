@@ -70,14 +70,14 @@ export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number)
   glyphGeo.setAttribute('aGlyph', new THREE.InstancedBufferAttribute(glyphIdx, 1));
   glyphGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
   const cell = vec2(uv().x.add(attribute<'float'>('aGlyph', 'float')).div(GLYPHS.length), uv().y), px = texture(tex, cell);
-  const glyphMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const glyphMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   glyphMat.colorNode = px.rgb;
   glyphMat.opacityNode = px.a.mul(attribute<'float'>('aFade', 'float'));
   const glyphs = new THREE.InstancedMesh(glyphGeo, glyphMat, MAX);
   // The pin: a thin quad standing from the vehicle to the glyph, turned about the vertical to the camera.
   const pinGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   pinGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
-  const pinMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const pinMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   pinMat.opacityNode = attribute<'float'>('aFade', 'float').mul(0.9);
   const pins = new THREE.InstancedMesh(pinGeo, pinMat, MAX);
   for (const o of [glyphs, pins]) {

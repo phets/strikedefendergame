@@ -22,6 +22,7 @@ import { lookScene } from './lookScene';
 import { lookUnits } from '../units/lookUnits';
 import { groundMarks } from '../units/groundMarks';
 import { unitMarkers } from '../units/unitMarkers';
+import { smoke } from '../units/smoke';
 import balance from '../../balance.json';
 
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
@@ -53,7 +54,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
   const units = await lookUnits(scene, new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, heightAt, isAntiAir);
-  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir);
+  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
   let inFlight = false, lastGpu: number | null = null;
@@ -90,6 +91,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       place(s.camera);
       units.update(s.units, perPx);
       markers.update(s.units, cam, perPx);
+      smokes.update(s.marks, s.clock.time, cam);
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       if (inFlight) return;
@@ -117,6 +119,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       units.dispose();
       marks.dispose();
       markers.dispose();
+      smokes.dispose();
       renderer.dispose();
     },
   };
