@@ -258,6 +258,6 @@
   "about": "wheels_L and wheels_R (near): the two wheels a side in one mesh; the node's origin on the axles' line. Each vertex's _WHEEL is its wheel's centre (y, z in the node's frame) and radius: spin about the node's X through that centre by metres driven / radius. Middle and far: the wheels are in the hull and do not turn."
  },
  "launcher": {
-  "about": "launcher turns about its +Y; rack elevates about its +X between rackElevation's limits (degrees, on the root); box_1..4 left to right (box_1 the outer left), each about its middle, launch_1..4 empties at each box's front end. Hide a box once it is fired."
+  "about": "turret (the launcher's turning base) turns about its +Y; launcher (the arm) elevates about its +X between launcherElevation's limits (degrees, on the root); box_1..4 left to right (box_1 the outer left), each about its middle, box_N_mouth empties at each box's front end. Hide a box once it is fired."
  }
 }

@@ -10,18 +10,20 @@ axes, texture layout and shared strip.
 
 | Level | Triangles | Nodes |
 |---|---|---|
-| `near` | 1,312 | `hull` › `launcher` › `rack` › `box_1`…`box_4` › `launch_1`…`launch_4`; `hull` › `wheels_L`, `wheels_R` |
+| `near` | 1,312 | `hull` › `turret` › `launcher` › `box_1`…`box_4` › `box_1_mouth`…`box_4_mouth`; `hull` › `wheels_L`, `wheels_R` |
 | `middle` | 562 | the same, the wheels in `hull` |
 | `far` | 148 | the same, the wheels in `hull` |
 
 - **Axes:** glTF +Y up, forward −Z, +X the vehicle's right. The origin is on the ground under the hull's middle.
 - **Pivots:**
-  - `launcher`: the ring on the roof, 0.35 m behind the hull's middle. It turns about its own +Y.
-  - `rack`: the arm's trunnions, 0.95 m above the roof. It elevates about its own +X, between −5° and +80°
-    (`rackElevation` on the root). At 0° the boxes lie level, pointing forward.
+  - `turret`: the launcher's turning base, its ring on the roof 0.35 m behind the hull's middle. It turns about its
+    own +Y.
+  - `launcher`: the arm, from its trunnions 0.95 m above the roof. It elevates about its own +X, between −5° and +80°
+    (`launcherElevation` on the root). At 0° the boxes lie level, pointing forward.
   - `box_1`…`box_4`: each launch box about its own middle, numbered left to right with `box_1` the outer left. Hide
     one once it is fired.
-  - `launch_1`…`launch_4`: empties at each box's front end, where a missile leaves.
+  - `box_1_mouth`…`box_4_mouth`: empties at each box's front end, where a missile leaves (the game cycles box_1 to
+    box_4).
 - **Extras on `sa9`:** `size` gives the real vehicle in metres: length 5.75, width 2.35, `heightRoof` 1.99, and height
   3.30 to the boxes' tops at 0°.
 - **Wheels:** `wheels_L` and `wheels_R` (near) carry `_WHEEL`, as the tank's do: each vertex's wheel centre and radius,

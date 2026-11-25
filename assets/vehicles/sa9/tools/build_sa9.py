@@ -729,10 +729,10 @@ for o in ALL:
 SIZE_M = {"length": round(HULL_L, 3), "width": round(2 * SIDE_X, 3), "heightRoof": ROOF,
           "height": round(ROOF + PIVOT_Z + BOX_Z + BOX[2] / 2, 3)}
 root["size"] = SIZE_M
-root["rackElevation"] = list(ELEVATION)
+root["launcherElevation"] = list(ELEVATION)
 root["about"] = ("SA-9 (1985), a video game asset. Levels near, middle and far under the root, the same pivots in each: "
-                 "hull > launcher (the ring on the roof; turns about +Y) > rack (the arm's trunnions; elevates about +X) > "
-                 "box_1..4 (each launch box about its middle; hide one once fired); near also wheels_L/R (middle and far: "
+                 "hull > turret (the launcher's ring on the roof; turns about +Y) > launcher (the arm's trunnions; elevates "
+                 "about +X) > box_1..4 (each launch box about its middle; hide one once fired) > box_N_mouth; near also wheels_L/R (middle and far: "
                  "the wheels in the hull). size: the real vehicle in metres. Texture layout: sa9.json.")
 GLB = os.path.join(OUT, NAME + ".glb")
 bpy.ops.object.select_all(action="SELECT")
@@ -760,8 +760,10 @@ def finish(path):
         for lvl in ("near_", "middle_", "far_"):
             if nd_.get("name", "").startswith(lvl):
                 nd_["name"] = nd_["name"][len(lvl):]
+        # the game's names (Rendering, the Architect): the turning base is the turret, the elevating arm the launcher
+        nd_["name"] = {"launcher": "turret", "rack": "launcher"}.get(nd_.get("name"), nd_.get("name"))
         if nd_.get("name", "").startswith("box_"):
-            g["nodes"].append({"name": "launch_" + nd_["name"][4:], "translation": [0.0, 0.0, -round(BOX[1] / 2, 3)]})
+            g["nodes"].append({"name": nd_["name"] + "_mouth", "translation": [0.0, 0.0, -round(BOX[1] / 2, 3)]})
             nd_.setdefault("children", []).append(len(g["nodes"]) - 1)
     js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
     out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack("<II", len(js), 0x4E4F534A) + js
@@ -787,9 +789,10 @@ layout = {
                         "line. Each vertex's _WHEEL is its wheel's centre (y, z in the node's frame) and radius: spin "
                         "about the node's X through that centre by metres driven / radius. Middle and far: the wheels "
                         "are in the hull and do not turn."},
-    "launcher": {"about": "launcher turns about its +Y; rack elevates about its +X between rackElevation's limits "
-                          "(degrees, on the root); box_1..4 left to right (box_1 the outer left), each about its middle, "
-                          "launch_1..4 empties at each box's front end. Hide a box once it is fired."},
+    "launcher": {"about": "turret (the launcher's turning base) turns about its +Y; launcher (the arm) elevates about its "
+                          "+X between launcherElevation's limits (degrees, on the root); box_1..4 left to right (box_1 "
+                          "the outer left), each about its middle, box_N_mouth empties at each box's front end. Hide a "
+                          "box once it is fired."},
 }
 with open(os.path.join(OUT, NAME + ".json"), "w", encoding="utf-8", newline="\n") as f:
     json.dump(layout, f, indent=1); f.write("\n")
