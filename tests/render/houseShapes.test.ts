@@ -1,0 +1,58 @@
+// The houses' shapes (src/render/houses/houseShapes.ts).
+import { expect, test } from 'vitest';
+
+import { houseShapes, orientedBox, ringArea, type Trim } from '../../src/render/houses/houseShapes';
+
+const strip = (name: string, tintable = false) => ({ name, u0: 0, u1: 1, v0: 0, v1: 0.1, heightMetres: 3, tileWidthMetres: 30, tintable });
+const TRIM: Trim = {
+  strips: ['wall_plaster', 'wall_halftimber', 'wall_roughcast_grey', 'roof_clay', 'roof_slate', 'plinth', 'eaves', 'roof_ridge', 'roof_felt', 'wall_barn_boards', 'wall_concrete_block', 'roof_corrugated', 'wall_planks_rough', 'wall_corrugated'].map(n => strip(n)),
+  openings: ['window_shutters', 'window_wide', 'window_small', 'door_front', 'door_barn', 'door_shed', 'door_garage_metal', 'window_stable', 'vent_barn'].map(name => ({ name, u0: 0, u1: 0.1, v0: 0.5, v1: 0.6, widthMetres: 1.2, heightMetres: 1.3 })),
+  tints: { wall_plaster: { baseMean: [226, 220, 206], palette: [[228, 186, 172]], weights: [1] } },
+};
+
+/** A w × d rectangle turned by `turn` round (x, y). */
+const rect = (x: number, y: number, w: number, d: number, turn: number) => {
+  const c = Math.cos(turn), s = Math.sin(turn);
+  return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].flatMap(([a, b]) => [x + a! * c - b! * s, y + a! * s + b! * c]);
+};
+
+test("an outline's oriented box: its long side, its size, how much it fills", () => {
+  const b = orientedBox(rect(100, 50, 14, 9, 0.6));
+  expect(b.length).toBeCloseTo(14, 6);
+  expect(b.width).toBeCloseTo(9, 6);
+  expect(Math.abs(b.ux * Math.cos(0.6) + b.uy * Math.sin(0.6))).toBeCloseTo(1, 6);
+  expect(b.cx).toBeCloseTo(100, 6);
+  expect(b.fill).toBeCloseTo(1, 6);
+  expect(ringArea(rect(0, 0, 14, 9, 0.6)).area).toBeCloseTo(126, 6);
+});
+
+test('a house of 14 × 9 m: walls facing out, a gable roof facing up, its ridge 4.5 m over its eaves, a chimney', () => {
+  const s = houseShapes([{ ring: rect(0, 0, 14, 9, 0.3), base: 300, top: 309 }], TRIM);
+  expect(s.counts).toEqual({ house: 1 });
+  expect(s.index.length % 3).toBe(0);
+  let top = -Infinity;
+  for (let k = 0; k < s.position.length / 3; k++) {
+    const x = s.position[3 * k]!, y = s.position[3 * k + 1]!, z = -s.position[3 * k + 2]!, nx = s.normal[3 * k]!, ny = s.normal[3 * k + 1]!, nz = -s.normal[3 * k + 2]!;
+    top = Math.max(top, y);
+    if (s.info[4 * k + 1] === 1) expect(ny).toBeGreaterThan(0.1);
+    // A wall's normal points away from the house's middle.
+    else if (Math.abs(ny) < 1e-6) expect(nx * x + nz * z).toBeGreaterThan(0);
+  }
+  // Ridge at the map's top (eaves 309 − 4.5), its cap 8 cm over it.
+  expect(top).toBeCloseTo(309.08, 2);
+  expect(s.chimneys.length).toBeGreaterThanOrEqual(4);
+});
+
+test('a building by its area: a shed, a garage, a barn; an L-shaped outline built as two wings', () => {
+  const L = [0, 0, 20, 0, 20, 8, 8, 8, 8, 20, 0, 20];
+  const s = houseShapes([
+    { ring: rect(0, 0, 4, 3, 0), base: 0, top: 3 },
+    { ring: rect(50, 0, 7, 5, 0), base: 0, top: 3 },
+    { ring: rect(100, 0, 40, 15, 0), base: 0, top: 12 },
+    { ring: L, base: 0, top: 6 },
+  ], TRIM);
+  expect(s.counts).toEqual({ shed: 1, garage: 1, barn: 1, house_wings: 1 });
+  // A star-shaped outline no few rectangles cover keeps its outline under a flat roof.
+  const star = [...Array(10).keys()].flatMap(k => { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 6 : 15; return [r * Math.cos(a), r * Math.sin(a)]; });
+  expect(houseShapes([{ ring: star, base: 0, top: 6 }], TRIM).counts).toEqual({ house_outline: 1 });
+});

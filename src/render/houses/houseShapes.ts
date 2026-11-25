@@ -1,0 +1,407 @@
+/**
+ * The houses' shapes (the look trial's step 6): every building of the map drawn from its real outline with the 3D
+ * MODELS expert's trim sheet (assets/houses/trim.json, version 2). Pure: footprints in, one merged set of vertices out
+ * (houseMaterial.ts draws them).
+ *
+ * The map gives an outline, the ground's height under it and a height to its top; no use or roof. So:
+ *
+ * - **What it is**, by its area, as trim.json's `looks` say for an untagged building: a shed (under 25 m²), a garage
+ *   (to 60 m²), a house (to 400 m²), a barn (larger).
+ * - **Its body:** an outline nearly a rectangle (FILL of its oriented box) is built on that box, so its roof is a true
+ *   gable; another keeps its own outline, walls straight up, under a flat felt roof (the first form: an L-shaped farm
+ *   house deserves its own roofs, a later round).
+ * - **Its roof**, across the box's short side: a gable at the house's pitch (45°, barns 35°) with the ridge along the
+ *   long side, a pent for a shed, flat for a garage; eaves and gables overhang; a ridge cap; a fascia under each eave.
+ * - **Its walls:** a stone plinth to PLINTH m (and a skirt below the ground on a slope), then the look's wall strip
+ *   storey by storey (STOREY m), windows on every storey of every wall long enough, the door on the longest wall.
+ * - **Its paint:** each house's own wall and roof strip from the look, its tint from trim.json's palettes by their
+ *   weights (in linear light, albedo × tint / baseMean), its wear (how weathered, 0.4 to 0.8 for most).
+ *
+ * Every vertex carries what the shader needs to tile its strip inside the sheet's rectangle (houseMaterial.ts): the
+ * rectangle, its place in tiles across and up, the house's tint, wear and seed, whether it is roof, its height over the
+ * ground and its wall's top.
+ *
+ * @module
+ */
+
+/** A strip of the trim sheet (trim.json `strips`). */
+export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
+/** An opening of the trim sheet (trim.json `openings`). */
+export interface Opening { name: string; u0: number; u1: number; v0: number; v1: number; widthMetres: number; heightMetres: number }
+/** A strip's tints (trim.json `tints`). */
+export interface Tints { baseMean: number[]; palette: number[][] | string; weights?: number[] }
+/** What the shapes read of trim.json. */
+export interface Trim { strips: Strip[]; openings: Opening[]; tints: Record<string, Tints | string> }
+
+/** A building of the map: its outline (x, y pairs, the area's frame), the ground's height under it and its top. */
+export interface Footprint { ring: ArrayLike<number>; base: number; top: number }
+
+/** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
+ * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio), and info (wear, isRoof, height over the
+ * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn). */
+export interface Shapes {
+  position: Float32Array; normal: Float32Array; tangent: Float32Array; rect: Float32Array; tile: Float32Array;
+  tint: Float32Array; info: Float32Array; index: Uint32Array; chimneys: number[]; counts: Record<string, number>;
+}
+
+/** How nearly rectangular an outline must be (its area over its oriented box's) to be built on that box. */
+const FILL = 0.82;
+/** The plinth's height, a storey's, the skirt below the ground, m. */
+const PLINTH = 0.6, STOREY = 3, SKIRT = 0.8;
+/** The overhangs: at the eaves and the gables, m. */
+const EAVES_OUT = 0.5, GABLE_OUT = 0.3;
+/** A building of a garage's area taller than this, m, is a small house. */
+const SMALL_HOUSE = 4.5;
+/** How high a shed's or garage's walls stand, m (the map's top for them is often a house's guess). */
+const LOW_WALLS = { shed: 2.4, garage: 2.7 } as const;
+/** How far an opening stands off its wall, m. */
+const OFF_WALL = 0.03;
+
+/** A look: its wall and roof strips, its roof's form and pitch, its openings, whether it has a plinth and chimneys. */
+interface Look { name: string; walls: string[]; roofs: string[]; form: 'gable' | 'pent' | 'flat'; pitch: number; windows: string[]; door: string; plinth: boolean; chimneys: number }
+
+/** The looks by area (trim.json `looks`, for untagged buildings), with the walls of Geisa's side (plaster, half-timber
+ * and the GDR's grey render). */
+const LOOKS: { below: number; look: Look }[] = [
+  { below: 25, look: { name: 'shed', walls: ['wall_planks_rough', 'wall_corrugated'], roofs: ['roof_corrugated', 'roof_felt'], form: 'pent', pitch: 10, windows: ['window_stable'], door: 'door_shed', plinth: false, chimneys: 0 } },
+  { below: 60, look: { name: 'garage', walls: ['wall_concrete_block', 'wall_roughcast_grey'], roofs: ['roof_felt'], form: 'pent', pitch: 5, windows: [], door: 'door_garage_metal', plinth: false, chimneys: 0 } },
+  { below: 400, look: { name: 'house', walls: ['wall_plaster', 'wall_plaster', 'wall_halftimber', 'wall_roughcast_grey'], roofs: ['roof_clay', 'roof_clay', 'roof_slate'], form: 'gable', pitch: 45, windows: ['window_shutters', 'window_wide', 'window_shutters'], door: 'door_front', plinth: true, chimneys: 2 } },
+  { below: Infinity, look: { name: 'barn', walls: ['wall_barn_boards', 'wall_concrete_block'], roofs: ['roof_clay', 'roof_corrugated'], form: 'gable', pitch: 35, windows: ['vent_barn', 'window_stable'], door: 'door_barn', plinth: true, chimneys: 0 } },
+];
+
+/** A seeded generator (mulberry32). */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** An outline's area (positive) and whether it runs anticlockwise. */
+export function ringArea(r: ArrayLike<number>): { area: number; ccw: boolean } {
+  let a = 0;
+  for (let k = 0, m = r.length / 2, p = m - 1; k < m; p = k++) a += r[2 * p]! * r[2 * k + 1]! - r[2 * k]! * r[2 * p + 1]!;
+  return { area: Math.abs(a / 2), ccw: a > 0 };
+}
+
+/** An outline's oriented box (the least area over its edges' directions): its middle, long axis, length and width,
+ * and how much of it the outline fills. */
+export function orientedBox(r: ArrayLike<number>): { cx: number; cy: number; ux: number; uy: number; length: number; width: number; fill: number } {
+  const m = r.length / 2;
+  let best = { area: Infinity, cx: 0, cy: 0, ux: 1, uy: 0, length: 0, width: 0 };
+  for (let k = 0; k < m; k++) {
+    const dx = r[2 * ((k + 1) % m)]! - r[2 * k]!, dy = r[2 * ((k + 1) % m) + 1]! - r[2 * k + 1]!, d = Math.hypot(dx, dy);
+    if (d < 1e-6) continue;
+    const ux = dx / d, uy = dy / d;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (let j = 0; j < m; j++) { const a = r[2 * j]! * ux + r[2 * j + 1]! * uy, b = -r[2 * j]! * uy + r[2 * j + 1]! * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+    const area = (a1 - a0) * (b1 - b0);
+    if (area < best.area) {
+      const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, long = a1 - a0 >= b1 - b0;
+      best = { area, cx: ca * ux - cb * uy, cy: ca * uy + cb * ux, ux: long ? ux : -uy, uy: long ? uy : ux, length: Math.max(a1 - a0, b1 - b0), width: Math.min(a1 - a0, b1 - b0) };
+    }
+  }
+  return { cx: best.cx, cy: best.cy, ux: best.ux, uy: best.uy, length: best.length, width: best.width, fill: ringArea(r).area / Math.max(best.area, 1e-6) };
+}
+
+/** sRGB (0–255) to linear light. */
+const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+
+/** The growing vertex lists. */
+class Builder {
+  pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; idx: number[] = [];
+  /** The house being built: its tint for the strip, wear, the ground under it and its walls' top. */
+  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>() };
+  /** A planar polygon (convex, a fan from its first point) of points (x, y, z: the area's frame, z up), with its
+   * outward normal and the direction along its strip, mapped on `strip` (`s` and `h`: each point's metres along and
+   * up the strip, offset by the strip's start). */
+  poly(points: number[][], normal: number[], along: number[], strip: Strip | Opening, sh: number[][], isRoof: boolean, isOpening = false): void {
+    const base = this.pos.length / 3, tint = this.house.tints.get(strip.name) ?? [1, 1, 1];
+    const tw = 'tileWidthMetres' in strip ? strip.tileWidthMetres : strip.widthMetres, hm = strip.heightMetres;
+    points.forEach((p, k) => {
+      this.pos.push(p[0]!, p[2]!, -p[1]!);
+      this.nrm.push(normal[0]!, normal[2]!, -normal[1]!);
+      this.tan.push(along[0]!, along[2]!, -along[1]!);
+      this.rect.push(strip.u0, strip.u1, strip.v0, strip.v1);
+      // An opening's picture fills its quad once (just inside 0..1, so the shader's wrap never folds its edge back).
+      this.tile.push(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : sh[k]![0]! / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
+      this.tint.push(tint[0]!, tint[1]!, tint[2]!);
+      this.info.push(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
+    });
+    for (let k = 1; k < points.length - 1; k++) this.idx.push(base, base + k, base + k + 1);
+  }
+}
+
+/** Picks one of `list` with `rnd`. */
+const pick = <T>(list: readonly T[], rnd: () => number): T => list[Math.floor(rnd() * list.length)]!;
+
+/** A strip's tint for one house: its palette's colour by weight, as a linear ratio to its base (1 where untintable). */
+function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
+  const t = trim.tints[name];
+  if (!t || typeof t === 'string' || typeof t.palette === 'string') return [1, 1, 1];
+  const w = t.weights ?? t.palette.map(() => 1), sum = w.reduce((a, b) => a + b, 0);
+  let r = rnd() * sum, i = 0;
+  while (i < w.length - 1 && r >= w[i]!) { r -= w[i]!; i++; }
+  const c = t.palette[i]!;
+  return [0, 1, 2].map(k => linear(c[k]!) / linear(t.baseMean[k]!));
+}
+
+/** The shapes of every footprint in `list` (the module comment). */
+export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985): Shapes {
+  const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {};
+  const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
+  const opening = (name: string) => trim.openings.find(o => o.name === name)!;
+  list.forEach((f, n) => {
+    const rnd = seeded(seed * 7919 + n), { area } = ringArea(f.ring);
+    if (area < 4) return;
+    // By area, as trim.json's looks say; but a building of a garage's area as tall as a house is a small house (the
+    // first pictures had such cottages as tall grey boxes).
+    const byArea = LOOKS.find(l => area < l.below)!.look, box = orientedBox(f.ring);
+    const look = byArea.name === 'garage' && f.top - f.base > SMALL_HOUSE ? LOOKS[2]!.look : byArea;
+    const wall = pick(look.walls, rnd), roof = pick(look.roofs, rnd);
+    B.house.wear = 0.35 + rnd() * 0.5;
+    B.house.base = f.base;
+    B.house.tints = new Map([[wall, tintOf(trim, wall, rnd)], [roof, tintOf(trim, roof, rnd)]]);
+    B.house.tints.set('roof_ridge', B.house.tints.get(roof)!);
+    const rect = box.fill >= FILL;
+    const kind = look.name + (rect ? '' : wings(f.ring, box) ? '_wings' : '_outline');
+    counts[kind] = (counts[kind] ?? 0) + 1;
+    const ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip('plinth'), opening, rnd, f, strip };
+    const parts = rect ? [box] : wings(f.ring, box);
+    if (parts) for (const part of parts) boxBuilding(ctx, part, chimneys);
+    else outlineBuilding(ctx);
+  });
+  return {
+    position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
+    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), index: new Uint32Array(B.idx), chimneys, counts,
+  };
+}
+
+/** What a building's parts share. */
+interface Ctx { B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip }
+
+/** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
+ * metres along, linear between its ends), with its plinth and its openings. */
+function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, openings: boolean, door: boolean): void {
+  const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, len = Math.hypot(dx, dy);
+  if (len < 0.05) return;
+  const along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0], z0 = c.f.base - SKIRT, zp = c.f.base + (c.look.plinth ? PLINTH : 0);
+  const P = (s: number, z: number) => [a[0]! + along[0]! * s, a[1]! + along[1]! * s, z];
+  if (c.look.plinth) c.B.poly([P(0, z0), P(len, z0), P(len, zp), P(0, zp)], out, along, c.plinth, [[0, z0 - zp + 1], [len, z0 - zp + 1], [len, 1], [0, 1]].map(([s, h]) => [s!, h! - 0.0001]), false);
+  else c.B.poly([P(0, z0), P(len, z0), P(len, zp), P(0, zp)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, 0], [0, 0]], false);
+  c.B.poly([P(0, zp), P(len, zp), P(len, topB), P(0, topA)], out, along, c.wall, [[0, 0], [len, 0], [len, topB - zp], [0, topA - zp]], false);
+  if (openings) wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door);
+}
+
+/** The openings of one wall: on every storey, windows spaced along it; on the ground storey, the door at its middle
+ * when `door`. */
+function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: number[], out: number[], len: number, zp: number, top: number, door: boolean): void {
+  const storeys = Math.max(1, Math.floor((top - zp + 0.4) / STOREY));
+  const put = (o: Opening, s: number, z: number) => {
+    const w = o.widthMetres / 2, h = o.heightMetres, off = out.map(v => v * OFF_WALL);
+    const Q = (ds: number, dz: number) => P(s + ds, z + dz).map((v, k) => v + off[k]!);
+    c.B.poly([Q(-w, 0), Q(w, 0), Q(w, h), Q(-w, h)], out, along, o, [[0, 0], [1, 0], [1, 1], [0, 1]], false, true);
+  };
+  const win = c.look.windows.length ? c.opening(pick(c.look.windows, c.rnd)) : null;
+  for (let st = 0; st < storeys; st++) {
+    const sill = zp + st * STOREY + (c.look.name === 'barn' ? 1.6 : 0.9);
+    if (!win || sill + win.heightMetres > top - 0.2) break;
+    const n = Math.floor((len - 1.2) / (win.widthMetres + 1.6));
+    for (let k = 0; k < n; k++) {
+      const s = ((k + 0.5) * len) / n;
+      if (st === 0 && door && Math.abs(s - len / 2) < 1.6) continue;
+      put(win, s, sill);
+    }
+  }
+  if (door) { const d = c.opening(c.look.door); if (d.widthMetres < len - 0.6 && zp + d.heightMetres < top) put(d, len / 2, c.look.plinth ? zp - 0.4 : zp); }
+}
+
+/** A building on its oriented box: four walls, the roof across the short side (gable, pent or flat), overhangs, the
+ * ridge cap, the fascias, the chimneys. */
+function boxBuilding(c: Ctx, box: ReturnType<typeof orientedBox>, chimneys: number[]): void {
+  const { cx, cy, ux, uy } = box, L = box.length, W = box.width, vx = -uy, vy = ux;
+  const pitch = c.look.form === 'gable' ? c.look.pitch : c.look.form === 'pent' ? c.look.pitch : 0;
+  const rise = c.look.form === 'gable' ? (W / 2) * Math.tan((pitch * Math.PI) / 180) : W * Math.tan((pitch * Math.PI) / 180);
+  // The eaves from the map's top less the roof's rise, at least a storey over the plinth.
+  const low = LOW_WALLS[c.look.name as keyof typeof LOW_WALLS];
+  const eaves = low ? c.f.base + low : Math.max(c.f.base + PLINTH + 2.6, c.f.top - (c.look.form === 'gable' ? rise : 0));
+  c.B.house.wallTop = eaves - c.f.base;
+  // Roof height at t across the box (−W/2 … W/2).
+  const at = (t: number) => (c.look.form === 'gable' ? eaves + rise * (1 - Math.abs(t) / (W / 2)) : c.look.form === 'pent' ? eaves + rise * (0.5 - t / W) : eaves);
+  const G = (s: number, t: number, z = c.f.base) => [cx + ux * s + vx * t, cy + uy * s + vy * t, z];
+  const corners = [G(-L / 2, -W / 2), G(L / 2, -W / 2), G(L / 2, W / 2), G(-L / 2, W / 2)];
+  // Long walls (t = ∓W/2) and gable walls; the corners run anticlockwise, so each wall's outside is to its right.
+  const doorWall = Math.floor(c.rnd() * 2) * 2;
+  for (let k = 0; k < 4; k++) {
+    const a = corners[k]!, b = corners[(k + 1) % 4]!, isLong = k % 2 === 0, t = k === 0 ? -W / 2 : W / 2;
+    if (isLong) wallFace(c, a, b, at(t), at(t), true, k === doorWall && c.look.name !== 'barn');
+    else gableWall(c, a, b, k === 1 ? L / 2 : -L / 2, W, at, k === 1 ? 1 : -1, G);
+  }
+  roofOf(c, G, L, W, at, eaves);
+  if (c.look.chimneys && c.look.form === 'gable') {
+    const n = 1 + Math.floor(c.rnd() * c.look.chimneys);
+    for (let k = 0; k < n; k++) { const s = (c.rnd() - 0.5) * L * 0.6, p = G(s, (c.rnd() - 0.5) * 0.8, at(0) - 0.3); chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux)); }
+  }
+}
+
+/** The cell of the wings' cover, m; the least a wing covers, m²; how much of the outline the wings must cover. */
+const CELL = 0.5, WING_MIN = 12, WING_COVER = 0.88;
+
+/** An outline that is not one rectangle (an L, a T, a farm's U) as up to four rectangles, each built as its own wing
+ * with its own roof (their roofs meet as real wings' do): the outline rasterised in its oriented box's frame, the
+ * largest rectangle of inside cells taken, then the next, while they add WING_MIN m²; null if they cover less than
+ * WING_COVER of it (then it keeps its outline under a flat roof). */
+export function wings(r: ArrayLike<number>, box: ReturnType<typeof orientedBox>): ReturnType<typeof orientedBox>[] | null {
+  const { cx, cy, ux, uy } = box, nx = Math.max(1, Math.round(box.length / CELL)), ny = Math.max(1, Math.round(box.width / CELL));
+  if (nx * ny > 40000) return null;
+  const sx = box.length / nx, sy = box.width / ny, m = r.length / 2, inside = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = -box.length / 2 + (i + 0.5) * sx, b = -box.width / 2 + (j + 0.5) * sy, x = cx + ux * a - uy * b, y = cy + uy * a + ux * b;
+    let ins = false;
+    for (let k = 0, p = m - 1; k < m; p = k++) {
+      const ax = r[2 * p]!, ay = r[2 * p + 1]!, bx = r[2 * k]!, by = r[2 * k + 1]!;
+      if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) ins = !ins;
+    }
+    inside[j * nx + i] = ins ? 1 : 0;
+  }
+  const total = inside.reduce((t, v) => t + v, 0), out: ReturnType<typeof orientedBox>[] = [];
+  let covered = 0;
+  while (out.length < 4) {
+    const best = largestRect(inside, nx, ny);
+    if (best.area * sx * sy < WING_MIN) break;
+    for (let j = best.j0; j <= best.j1; j++) for (let i = best.i0; i <= best.i1; i++) inside[j * nx + i] = 2;
+    covered += best.area;
+    const a = -box.length / 2 + ((best.i0 + best.i1 + 1) / 2) * sx, b = -box.width / 2 + ((best.j0 + best.j1 + 1) / 2) * sy;
+    const L = (best.i1 - best.i0 + 1) * sx, Wd = (best.j1 - best.j0 + 1) * sy, long = L >= Wd;
+    out.push({ cx: cx + ux * a - uy * b, cy: cy + uy * a + ux * b, ux: long ? ux : -uy, uy: long ? uy : ux, length: Math.max(L, Wd), width: Math.min(L, Wd), fill: 1 });
+  }
+  return covered >= WING_COVER * total && out.length ? out : null;
+}
+
+/** The largest rectangle of cells equal to 1 in a grid (the histogram method). */
+function largestRect(g: Uint8Array, nx: number, ny: number): { area: number; i0: number; i1: number; j0: number; j1: number } {
+  const h = new Int32Array(nx);
+  let best = { area: 0, i0: 0, i1: -1, j0: 0, j1: -1 };
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) h[i] = g[j * nx + i] === 1 ? h[i]! + 1 : 0;
+    const stack: number[] = [];
+    for (let i = 0; i <= nx; i++) {
+      const hi = i < nx ? h[i]! : 0;
+      while (stack.length && h[stack.at(-1)!]! >= hi) {
+        const top = stack.pop()!, height = h[top]!, left = stack.length ? stack.at(-1)! + 1 : 0, area = height * (i - left);
+        if (area > best.area) best = { area, i0: left, i1: i - 1, j0: j - height + 1, j1: j };
+      }
+      stack.push(i);
+    }
+  }
+  return best;
+}
+
+/** A gable wall at s across the box's width: its plinth and wall to the roof's profile (a pentagon for a gable), its
+ * windows (and a barn's door). */
+function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (t: number) => number, side: number, G: (s: number, t: number, z?: number) => number[]): void {
+  // a → b runs across the width; t at a and b.
+  const ta = side > 0 ? -W / 2 : W / 2, tb = -ta;
+  wallFace(c, a, b, at(ta), at(tb), true, c.look.name === 'barn');
+  if (c.look.form !== 'gable') return;
+  // The triangle over the eaves to the ridge.
+  const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, len = Math.hypot(dx, dy), along = [dx / len, dy / len, 0], out = [dy / len, -dx / len, 0];
+  const zp = c.f.base + (c.look.plinth ? PLINTH : 0), e = at(ta);
+  const ridge = G(s, 0, at(0));
+  c.B.poly([[a[0]!, a[1]!, e], [b[0]!, b[1]!, e], ridge], out, along, c.wall, [[0, e - zp], [len, e - zp], [len / 2, at(0) - zp]], false);
+}
+
+/** The roof over the box: each slope of the profile as a plane overhanging at the eaves and gables, the ridge cap, the
+ * fascia under each eave. */
+function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: number, W: number, at: (t: number) => number, eaves: number): void {
+  const s0 = -L / 2 - GABLE_OUT, s1 = L / 2 + GABLE_OUT;
+  const slopes = c.look.form === 'gable' ? [[-W / 2, 0], [W / 2, 0]] : [[-W / 2, W / 2]];
+  for (const [tA, tB] of slopes) {
+    // Out past the eaves along the slope.
+    const dir = Math.sign(tA! - tB!) || 1, run = Math.abs(tB! - tA!), drop = at(tA!) - at(tB!), slopeLen = Math.hypot(run, drop);
+    const k = EAVES_OUT / Math.max(slopeLen, 1e-6), tE = tA! + dir * run * k, zE = at(tA!) + drop * k;
+    const p = [G(s0, tE, zE), G(s1, tE, zE), G(s1, tB!, at(tB!)), G(s0, tB!, at(tB!))];
+    const u = [p[1]![0]! - p[0]![0]!, p[1]![1]! - p[0]![1]!, 0].map(v => v / (s1 - s0)), upS = [p[3]![0]! - p[0]![0]!, p[3]![1]! - p[0]![1]!, p[3]![2]! - p[0]![2]!];
+    let n = cross(u, upS);
+    if (n[2]! < 0) n = n.map(v => -v);
+    const nl = Math.hypot(...n), len = Math.hypot(...upS), flip = cross(upS, u)[2]! > 0;
+    // The quad's winding must face its normal.
+    const quad = flip ? [p[1]!, p[0]!, p[3]!, p[2]!] : p, sh = flip ? [[s1 - s0, 0], [0, 0], [0, len], [s1 - s0, len]] : [[0, 0], [s1 - s0, 0], [s1 - s0, len], [0, len]];
+    c.B.poly(quad, n.map(v => v / nl), u, c.roof, sh, true);
+    // The fascia under the eave: a vertical band 0.25 m.
+    if (c.look.form !== 'flat') {
+      const outv = [-(p[3]![0]! - p[0]![0]!), -(p[3]![1]! - p[0]![1]!), 0], ol = Math.hypot(outv[0]!, outv[1]!) || 1, o = outv.map(v => v / ol);
+      const fq = [[p[0]![0]!, p[0]![1]!, zE - 0.25], [p[1]![0]!, p[1]![1]!, zE - 0.25], [p[1]![0]!, p[1]![1]!, zE], [p[0]![0]!, p[0]![1]!, zE]];
+      const fl = cross(u, [0, 0, 1])[0]! * o[0]! + cross(u, [0, 0, 1])[1]! * o[1]! > 0;
+      c.B.poly(fl ? fq : [fq[1]!, fq[0]!, fq[3]!, fq[2]!], o, u, c.strip('eaves'), fl ? [[0, 0], [s1 - s0, 0], [s1 - s0, 0.25], [0, 0.25]] : [[s1 - s0, 0], [0, 0], [0, 0.25], [s1 - s0, 0.25]], false);
+    }
+  }
+  if (c.look.form === 'gable') ridgeCap(c, G, s0, s1, at(0));
+  void eaves;
+}
+
+/** The ridge cap: two narrow strips leaning off the ridge, 0.13 m each side, 0.08 m proud. */
+function ridgeCap(c: Ctx, G: (s: number, t: number, z?: number) => number[], s0: number, s1: number, z: number): void {
+  const ridge = c.strip('roof_ridge');
+  for (const side of [-1, 1]) {
+    const a = G(s0, 0, z + 0.08), b = G(s1, 0, z + 0.08), a2 = G(s0, side * 0.13, z), b2 = G(s1, side * 0.13, z);
+    const u = [b[0]! - a[0]!, b[1]! - a[1]!, 0].map(v => v / (s1 - s0)), d = [a2[0]! - a[0]!, a2[1]! - a[1]!, a2[2]! - a[2]!];
+    let n = cross(u, d);
+    if (n[2]! < 0) n = n.map(v => -v);
+    const nl = Math.hypot(...n), flip = cross(d, u)[2]! > 0;
+    c.B.poly(flip ? [b, a, a2, b2] : [a, b, b2, a2], n.map(v => v / nl), u, ridge, flip ? [[s1 - s0, 0.5], [0, 0.5], [0, 0.25], [s1 - s0, 0.25]] : [[0, 0.5], [s1 - s0, 0.5], [s1 - s0, 0.25], [0, 0.25]], true);
+  }
+}
+
+/** A building that keeps its own outline: walls round it to its top (no taller than two storeys over the plinth when
+ * the map's top is a guess), a flat felt roof triangulated over it (by ears: the outline is simple). */
+function outlineBuilding(c: Ctx): void {
+  const r = c.f.ring, m = r.length / 2, { ccw } = ringArea(r);
+  const top = Math.max(c.f.base + PLINTH + 2.6, c.f.top);
+  c.B.house.wallTop = top - c.f.base;
+  const pt = (k: number) => [r[2 * k]!, r[2 * k + 1]!];
+  for (let k = 0; k < m; k++) {
+    const a = pt(k), b = pt((k + 1) % m);
+    // An anticlockwise outline has its outside to the right of a → b.
+    if (ccw) wallFace(c, a, b, top, top, true, false);
+    else wallFace(c, b, a, top, top, true, false);
+  }
+  const felt = c.strip('roof_felt'), tri = earcut(r);
+  for (let k = 0; k < tri.length; k += 3) {
+    const p = [tri[k]!, tri[k + 1]!, tri[k + 2]!].map(i => [r[2 * i]!, r[2 * i + 1]!, top + 0.1]);
+    const area2 = (p[1]![0]! - p[0]![0]!) * (p[2]![1]! - p[0]![1]!) - (p[2]![0]! - p[0]![0]!) * (p[1]![1]! - p[0]![1]!);
+    const q = area2 > 0 ? p : [p[0]!, p[2]!, p[1]!];
+    c.B.poly(q, [0, 0, 1], [1, 0, 0], felt, q.map(v => [v[0]!, v[1]!]), true);
+  }
+}
+
+/** a × b. */
+function cross(a: number[], b: number[]): number[] {
+  return [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+}
+
+/** A simple polygon's triangles by ear clipping (indices into its points). */
+function earcut(r: ArrayLike<number>): number[] {
+  const m = r.length / 2, { ccw } = ringArea(r), idx = [...Array(m).keys()];
+  if (!ccw) idx.reverse();
+  const out: number[] = [], X = (i: number) => r[2 * i]!, Y = (i: number) => r[2 * i + 1]!;
+  const convex = (a: number, b: number, c: number) => (X(b) - X(a)) * (Y(c) - Y(a)) - (X(c) - X(a)) * (Y(b) - Y(a)) > 1e-9;
+  const inside = (p: number, a: number, b: number, c: number) => {
+    const d = (x1: number, y1: number, x2: number, y2: number, x3: number, y3: number) => (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3);
+    const d1 = d(X(p), Y(p), X(a), Y(a), X(b), Y(b)), d2 = d(X(p), Y(p), X(b), Y(b), X(c), Y(c)), d3 = d(X(p), Y(p), X(c), Y(c), X(a), Y(a));
+    return d1 >= 0 && d2 >= 0 && d3 >= 0;
+  };
+  let guard = 0;
+  while (idx.length > 3 && guard++ < m * m) {
+    let cut = false;
+    for (let k = 0; k < idx.length; k++) {
+      const a = idx[(k + idx.length - 1) % idx.length]!, b = idx[k]!, c = idx[(k + 1) % idx.length]!;
+      if (!convex(a, b, c) || idx.some(p => p !== a && p !== b && p !== c && inside(p, a, b, c))) continue;
+      out.push(a, b, c);
+      idx.splice(k, 1);
+      cut = true;
+      break;
+    }
+    if (!cut) break;
+  }
+  if (idx.length === 3) out.push(idx[0]!, idx[1]!, idx[2]!);
+  return out;
+}

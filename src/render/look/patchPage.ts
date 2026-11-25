@@ -21,6 +21,9 @@ import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTrees, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
+import { footprintsIn, village } from '../houses/village';
+import buildingsBin from '../../../areas/pointalpha-1985/buildings.bin?url';
+import buildingsJson from '../../../areas/pointalpha-1985/buildings.json?url';
 import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
 import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
 import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
@@ -57,6 +60,8 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
   wood: { dist: 380, el: 9, from: 200, at: { x: 600, y: -4800 } },
   // From step 4b: standing at a field's edge, about 3 m up (the near ground's grass and stalks).
   ground: { dist: 25, el: 7, from: 230, at: { x: 1600, y: -4660 } },
+  // From step 6: Geisa's church and the old town round it, from about 40 m up.
+  church: { dist: 150, el: 16, from: 150, at: { x: 705, y: -4459 } },
 };
 
 /** The play area for the full-area measure: 16 × 12 km round Geisa (the area's frame, m). */
@@ -169,6 +174,8 @@ export interface PatchStep {
   fields: boolean; sun?: boolean; edges?: boolean; day?: boolean; trees?: boolean; near?: boolean;
   /** The full-area measure: the whole play area's trees (areaForest.ts, forest.ts) and the canopy hull. */
   area?: boolean;
+  /** From step 6: the houses, their chimneys and the church (src/render/houses). */
+  houses?: boolean;
 }
 
 /** The page: the ground made, lit and drawn with what step `s` has, its views and numbers handed to the report. */
@@ -227,6 +234,12 @@ async function start(s: PatchStep): Promise<void> {
     return heights[j * n + i]!;
   };
   const views = s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
+  if (s.houses) {
+    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box);
+    const v = await village(fp, { houses: new URL('../../../assets/houses', import.meta.url).href, church: new URL('../../../assets/landmarks/geisa-church', import.meta.url).href });
+    scene.add(v.group);
+    Object.assign(window.__look, { houses: v.counts, houseTriangles: v.triangles });
+  }
   let near: NearGround | undefined;
   if (s.near && fields && edges) {
     near = nearGround({ p, heights, weights, colors: color, fields, edges });
