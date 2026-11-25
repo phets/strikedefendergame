@@ -55,6 +55,22 @@ describe('weapons per aircraft', () => {
       expect(s.vehicles[0]!.hp, `${types[0]} knocked out by one missile`).toBe(0);
     }
   });
+  it('gun by missile from the side away from the SA-9 costs nothing; from the SA-9’s side it costs', () => {
+    // The gun parked at the origin, the SA-9 about 750 m east of it on the same road, tanks between.
+    const { b } = withColumn(['zsu234', ...Array(20).fill('t72'), 'sa9'], routeOf([[4000, 0], [0, 0]]));
+    const cost = (approach: { x: number; y: number }) => {
+      const s = newBattle([routeOf([[4000, 0], [0, 0]])], b, 1);
+      steps(s, b, 400);
+      const gun = s.vehicles[0]!, at = vehiclePlace(s, gun), before = s.airHp.hog!;
+      expect(orderStrike(s, hog(b), weapon(b, 'agm65'), at, { x: at.x + approach.x, y: at.y + approach.y })).toBe(true);
+      steps(s, b, 20);
+      expect(gun.hp).toBe(0);
+      return before - Math.max(0, s.airHp.hog!);
+    };
+    // The drag sets the approach: from the west (flying east) it launches 1,200 m west of the gun, far from the SA-9.
+    expect(cost({ x: 100, y: 0 })).toBe(0);
+    expect(cost({ x: -100, y: 0 })).toBeGreaterThan(0);
+  });
   it('the warning is what happens for a missile pass too', () => {
     const { b, route } = withColumn(['sa9', 'zsu234']), s = newBattle([route], b, 1);
     steps(s, b, 60);

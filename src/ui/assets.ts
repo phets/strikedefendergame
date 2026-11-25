@@ -18,22 +18,23 @@ export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | 
 /** An aircraft's hit points for its card: left and in all (none for an asset that flies no aircraft). */
 export type AssetHp = { now: number; max: number; after?: number } | null;
 
-/** An asset's weapons for its card: which is picked, and each one's rounds left. */
-export interface AssetLoad { picked: number; rounds: number[] }
+/** An asset's weapons for its card: which is picked, each one's rounds left, and the one a pass being drawn would
+ * spend a round of (its count shown going down: spending the last is a seen choice). */
+export interface AssetLoad { picked: number; rounds: number[]; spending?: number }
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** A tiny drawing of a weapon's pattern (24 × 14 px): a stick's dots in a row, a cluster's ellipse, a salvo's circle, a
  * strafe's dashes, a guided missile's crosshair. */
-function glyph(w: WeaponSpec): string {
+export function glyph(w: WeaponSpec): string {
   const s = w.pattern.shape;
   const body = s === 'stick' ? [2, 6, 10, 14, 18, 22].map(x => `<circle cx="${x}" cy="7" r="1.6"/>`).join('')
     : s === 'cluster' ? '<ellipse cx="12" cy="7" rx="10" ry="4.5" fill="none" stroke="currentColor"/>' + [5, 9, 13, 17, 8, 15].map((x, k) => `<circle cx="${x}" cy="${k < 4 ? 6 : 9}" r="1"/>`).join('')
       : s === 'salvo' ? '<circle cx="12" cy="7" r="6" fill="none" stroke="currentColor"/>' + [[9, 5], [14, 6], [11, 9], [15, 9]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1"/>`).join('')
         : s === 'strafe' ? '<line x1="1" y1="7" x2="23" y2="7" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/>'
           : '<circle cx="12" cy="7" r="5" fill="none" stroke="currentColor"/><path d="M12 0V4M12 10V14M5 7H9M15 7H19" stroke="currentColor"/>';
-  return `<svg width="24" height="14" viewBox="0 0 24 14" fill="currentColor">${body}</svg>`;
+  return `<svg width="30" height="18" viewBox="0 0 24 14" fill="currentColor">${body}</svg>`;
 }
 
 /** The list in `host`: `pick(k)` is called with the asset's index when its key or card is pressed, `pickWeapon(k, j)`
@@ -61,7 +62,9 @@ export function assetList(host: HTMLElement, assets: readonly AssetSpec[], pick:
         c.querySelectorAll<HTMLElement>('.w').forEach((w, j) => {
           w.classList.toggle('on', j === load.picked);
           w.classList.toggle('empty', (load.rounds[j] ?? 0) <= 0);
-          w.querySelector('em')!.textContent = `${load.rounds[j] ?? 0}`;
+          const n = load.rounds[j] ?? 0, isSpending = load.spending === j;
+          w.classList.toggle('spending', isSpending);
+          w.querySelector('em')!.textContent = isSpending ? `${n}→${n - 1}` : `${n}`;
         });
         const hp = hps[k];
         if (hp) {

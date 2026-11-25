@@ -106,6 +106,7 @@ async function start(): Promise<void> {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
     readiness: () => readinessOf(asset()),
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
+    rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); afterOrder(); },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
@@ -115,7 +116,7 @@ async function start(): Promise<void> {
       const key = `${asset().id} ${weapon().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
       if (forecastCache.key !== key) {
         const f = forecastPass(battle, BALANCE, asset(), weapon(), a, z);
-        forecastCache = { key, value: f ? { from: f.flight.from, to: flightEnd(f.flight), heading: f.flight.heading, hot: f.hot, loss: f.loss, isDown: f.isDown, impactIn: f.impactAt - battle.time } : null };
+        forecastCache = { key, value: f ? { from: f.flight.from, to: flightEnd(f.flight), heading: f.flight.heading, hot: f.hot, loss: f.loss, isDown: f.isDown, impactIn: f.impactAt - battle.time, ...(weapon().guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) } : null };
       }
       return forecastCache.value;
     },
@@ -153,6 +154,22 @@ async function start(): Promise<void> {
     return isReady(battle, a) ? { kind: 'ready' } : { kind: 'rearming', inS: (battle.readyAt[a.id] ?? 0) - battle.time, done: readinessOf(a) };
   };
 
+  /** Each missile's track as it flew (for its lingering smoke), and when it hit (for its flash), by its id. */
+  const trails = new Map<string, { pts: { x: number; y: number; z: number; t: number }[]; ended: number | null }>();
+  /** The missiles' tracks kept up: a point a frame while it flies, its end marked when it hits, gone 3 s after. */
+  const keepTrails = () => {
+    for (const m of battle.missiles) {
+      if (!m.at) continue;
+      let t = trails.get(m.id);
+      if (!t) trails.set(m.id, t = { pts: [], ended: null });
+      t.pts.push({ x: m.at.x, y: m.at.y, z: area.heightAt(m.at.x, m.at.y) + m.at.z, t: battle.time });
+    }
+    for (const [id, t] of trails) {
+      if (t.ended === null && !battle.missiles.some(m => m.id === id)) t.ended = battle.time;
+      t.pts = t.pts.filter(p => battle.time - p.t < TRAIL_S + 1);
+      if (t.ended !== null && battle.time - t.ended > TRAIL_S) trails.delete(id);
+    }
+  };
   /** An aircraft asset's hit points for its card. */
   const hpOf = (a: AssetSpec): AssetHp => {
     if (!a.pass) return null;
@@ -173,7 +190,7 @@ async function start(): Promise<void> {
       time: battle.time,
       planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height }; }),
       view: { w: innerWidth, h: innerHeight },
-      outgoing: battle.missiles.filter(m => m.at).map(m => { const v = battle.vehicles.find(q => q.id === m.target); const t = v ? vehiclePlace(battle, v) : null; return { at: { x: m.at!.x, y: m.at!.y, z: area.heightAt(m.at!.x, m.at!.y) + m.at!.z }, target: t ? { x: t.x, y: t.y, z: area.heightAt(t.x, t.y) + 4 } : null }; }),
+      outgoing: [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
     };
   };
 
@@ -240,7 +257,8 @@ async function start(): Promise<void> {
     const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (BALANCE.assets.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${orders.draw()}</svg>`;
-    list.update(picked, BALANCE.assets.map(stateOf), BALANCE.assets.map(hpOf), BALANCE.assets.map(a => ({ picked: weaponPick[a.id] ?? 0, rounds: a.weapons.map(w => battle.rounds[a.id]?.[w.id] ?? 0) })));
+    list.update(picked, BALANCE.assets.map(stateOf), BALANCE.assets.map(hpOf), BALANCE.assets.map(a => ({ picked: weaponPick[a.id] ?? 0, rounds: a.weapons.map(w => battle.rounds[a.id]?.[w.id] ?? 0), ...(orders.isDrawing() && a === asset() ? { spending: weaponPick[a.id] ?? 0 } : {}) })));
+    keepTrails();
     hud.textContent = `${mmss(battle.time)}${isLost(battle) ? ' · LOST' : clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills}`;
     frames++;
     requestAnimationFrame(frame);
