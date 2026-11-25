@@ -9,7 +9,7 @@ python tex_conifer.py <leafset dir> <leafset id> <bark dir> <bark id> <out dir> 
 """
 import json, os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ldir, lid, bdir, bid, out, prefix = sys.argv[1:7]
 STEM = sys.argv[7] if len(sys.argv) > 7 else "bottom"     # which side of the source image the stems are on
@@ -92,7 +92,9 @@ for i, (c, o, nn, r) in enumerate(pieces):
     orm.paste(Image.merge("RGB", (Image.new("L", (W, H), 255), rr, Image.new("L", (W, H), 0))),
               (x0, y0), mask)
     slots.append({"u0": x0 / S, "u1": (x0 + W) / S, "v0": 1 - (y0 + H) / S, "v1": 1 - y0 / S, "aspect": W / H})
-# bleed the colour into the transparent texels so mipmaps do not darken the edges
+# the alpha softened to a 2-3 texel falloff (Rendering cuts at 0.5 and lifts the alpha with each mip), then the colour
+# bled into the transparent texels so mipmaps do not darken the edges
+albedo.putalpha(albedo.getchannel("A").filter(ImageFilter.GaussianBlur(1.2)))
 a = np.asarray(albedo).astype(np.float32)
 rgb, al = a[..., :3], a[..., 3:] / 255
 blur = np.asarray(Image.fromarray(np.uint8(rgb * al)).resize((64, 64), Image.BOX).resize((S, S), Image.BILINEAR)).astype(np.float32)

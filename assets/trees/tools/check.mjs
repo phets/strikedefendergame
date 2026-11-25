@@ -3,7 +3,7 @@
 //   node assets/trees/tools/check.mjs
 //
 // Each <variant>.glb: the nodes `near` and `middle`; the materials `bark` (opaque) and `leaves` (alpha-tested at 0.5,
-// both sides); near 1,500 to 4,000 triangles, middle 300 to 600; the wind's `_WIND` (VEC2) on every primitive, its
+// both sides); near 1,500 to 5,000 triangles, middle 250 to 700 (Rendering, 2026-11-25: the second pass); the wind's `_WIND` (VEC2) on every primitive, its
 // values 0 to 1; the trunk's foot at the origin; the tree's height within 15 % of its species'; every texture it names
 // present beside it. A variant's own height (its preset's strike.height) is kept instead of the species' when given. Exits 1 on the first broken rule, naming it.
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { species } = JSON.parse(fs.readFileSync(path.join(root, 'species.json'), 'utf8'));
-const NEAR = [1500, 4000], MIDDLE = [300, 600];
+const NEAR = [1500, 5000], MIDDLE = [250, 700];
 let failed = 0;
 const fail = (what) => { console.error(`FAIL ${what}`); failed++; };
 

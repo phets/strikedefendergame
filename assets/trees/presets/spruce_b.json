@@ -112,7 +112,7 @@
   "tipTaper": 0.3,
   "leader": 2.6,
   "height": 20,
-  "midEvery": 8,
-  "midScale": 2.2
+  "midEvery": 6,
+  "midScale": 2.0
  }
 }

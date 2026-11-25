@@ -85,7 +85,7 @@
   "angle": 30,
   "count": 14,
   "start": 0.15,
-  "size": 2.6,
+  "size": 2.2,
   "sizeVariance": 0.3,
   "tint": 16777215,
   "alphaTest": 0.5
@@ -99,9 +99,9 @@
   "flare": 1.25,
   "midMode": "subset",
   "midEvery": 7,
-  "midScale": 1.9,
+  "midScale": 2.2,
   "nearBarkLevels": 2,
-  "shellKeep": 0.56,
+  "shellKeep": 0.75,
   "topWeight": 0.35
  }
 }

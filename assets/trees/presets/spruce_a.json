@@ -111,7 +111,7 @@
   "midNormalBend": 0.5,
   "tipTaper": 0.28,
   "leader": 3.0,
-  "midEvery": 8,
-  "midScale": 2.2
+  "midEvery": 6,
+  "midScale": 2.0
  }
 }

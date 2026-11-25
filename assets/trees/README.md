@@ -1,13 +1,23 @@
 # The strike game's trees
 
 For a video game: a 1985 tower defence round Geisa and Point Alpha, seen from a free camera above farmland. These are
-the three species of the Rhön, each in two shapes, made for Rendering's brief of 2026-11-25:
+the three species of the Rhön, each in two shapes, and a garden apple tree. They were made for Rendering's brief of
+2026-11-25 and its second pass, which allows near up to 5,000 triangles and middle up to 700:
 
 | File | Species | Near (triangles) | Middle (triangles) | Height |
 |---|---|---|---|---|
-| `spruce_a.glb`, `spruce_b.glb` | Norway spruce | 3,992 / 3,832 | 540 / 518 | 27.2 / 27.5 m |
-| `beech_a.glb`, `beech_b.glb` | European beech | 3,968 / 3,552 | 534 / 478 | 26.8 / 26.7 m |
-| `oak_a.glb`, `oak_b.glb` | English oak, the lone field and road tree | 3,654 / 3,164 | 502 / 434 | 22.5 / 19.7 m |
+| `spruce_a.glb`, `spruce_b.glb` | Norway spruce | 3,998 / 3,646 | 548 / 492 | 26.8 / 20.7 m |
+| `beech_a.glb`, `beech_b.glb` | European beech | 4,904 / 4,720 | 556 / 546 | 26.8 / 27.4 m |
+| `oak_a.glb`, `oak_b.glb` | English oak, the lone field and road tree | 4,762 / 4,596 | 556 / 550 | 22.7 / 20.4 m |
+| `apple_a.glb` | Apple, the garden and orchard tree | 2,328 | 294 | 6.0 m |
+
+- **The second pass:** for the step 5 notes, the confetti crowns from 60 m.
+  - Broadleaf cards are 2.2–2.3 m, down from 2.9 m. There are more of them, kept to the crown's shell.
+  - Their twig clusters are denser and rounder.
+  - Every leaf atlas's alpha is softened to a 2–3 texel falloff, and its colour is bled into the clear texels.
+  - The spruce's middle level keeps its pointed top: the enlarged cards shrink toward the tip, and the leader's cards
+    are kept.
+- **The apple:** it uses the beech's leaf set, recoloured, and the oak's bark, greyed. No new source was needed.
 
 ## What a tree file holds
 

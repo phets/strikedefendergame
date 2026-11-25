@@ -24,6 +24,14 @@
       "leaves": { "id": "LeafSet016", "res": "2K-PNG", "perTwig": 64, "leafSize": 0.09, "colour": [54, 76, 30], "tip": [98, 124, 46] },
       "bark": { "id": "Bark001", "res": "1K-PNG", "colour": [98, 92, 84] },
       "variants": ["oak_a", "oak_b"]
+    },
+    "apple": {
+      "name": "Apple (Malus domestica), the garden and orchard tree, about 5.5 m",
+      "height": 5.5,
+      "textures": "broadleaf",
+      "leaves": { "id": "LeafSet024", "res": "2K-PNG", "perTwig": 60, "leafSize": 0.09, "colour": [70, 98, 42], "tip": [124, 150, 64] },
+      "bark": { "id": "Bark001", "res": "1K-PNG", "colour": [106, 98, 88] },
+      "variants": ["apple_a"]
     }
   },
   "sources": [
@@ -33,6 +41,8 @@
     { "what": "Beech bark", "name": "Bark 005", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark005" },
     { "what": "Oak leaves (composed into twig clusters)", "name": "Leaf Set 016", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=LeafSet016" },
     { "what": "Oak bark", "name": "Bark 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark001" },
+    { "what": "Apple leaves (the beech's leaf set, its oval leaves recoloured to an apple's green)", "name": "Leaf Set 024", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=LeafSet024" },
+    { "what": "Apple bark (the oak's bark, greyed)", "name": "Bark 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark001" },
     { "what": "The trees' skeletons", "name": "ez-tree 1.1.0 (@dgreenheck/ez-tree)", "author": "Daniel Greenheck", "licence": "MIT", "url": "https://github.com/dgreenheck/ez-tree", "note": "A build-time tool only; none of its bundled textures are used (its birch and pine barks come from texturecan.com, outside the owner's approval; its leaves name no source)." }
   ]
 }

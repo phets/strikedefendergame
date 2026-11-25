@@ -239,9 +239,12 @@ if (midMode === 'subset') {
     const v = nl.idx[6 * c];                              // the card's four corners are v..v+3 (written in order)
     const P = [0, 1, 2, 3].map((i) => [nl.pos[3 * (v + i)], nl.pos[3 * (v + i) + 1], nl.pos[3 * (v + i) + 2]]);
     const outer = mul(add(P[2], P[3]), 0.5);              // the card's tip edge: kept in place
+    // a conifer's top: the enlarged cards shrink toward the tip, so the middle level keeps the pointed top that
+    // reads as forest from above
+    const kk = tune.tipTaper ? 1 + (k - 1) * Math.min(1, Math.max(0, (H - outer[1]) / (H * tune.tipTaper * 1.6))) : k;
     const base = midLeaves.pos.length / 3;
     for (let i = 0; i < 4; i++) {
-      const p = add(outer, mul(sub(P[i], outer), k));
+      const p = add(outer, mul(sub(P[i], outer), kk));
       midLeaves.pos.push(...p);
       midLeaves.nrm.push(nl.nrm[3 * (v + i)], nl.nrm[3 * (v + i) + 1], nl.nrm[3 * (v + i) + 2]);
       midLeaves.uv.push(nl.uv[2 * (v + i)], nl.uv[2 * (v + i) + 1]);
@@ -249,6 +252,19 @@ if (midMode === 'subset') {
       midLeaves.crown.push(0, CROWN_MID, 0, depthOf(p));
     }
     midLeaves.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  if (tune.leader) {                                      // the leader's cards, as they are: the top's last point
+    for (let c = cards - 3; c < cards; c++) {
+      const v = nl.idx[6 * c], base = midLeaves.pos.length / 3;
+      for (let i = 0; i < 4; i++) {
+        midLeaves.pos.push(nl.pos[3 * (v + i)], nl.pos[3 * (v + i) + 1], nl.pos[3 * (v + i) + 2]);
+        midLeaves.nrm.push(nl.nrm[3 * (v + i)], nl.nrm[3 * (v + i) + 1], nl.nrm[3 * (v + i) + 2]);
+        midLeaves.uv.push(nl.uv[2 * (v + i)], nl.uv[2 * (v + i) + 1]);
+        midLeaves.col.push(nl.col[2 * (v + i)], nl.col[2 * (v + i) + 1]);
+        midLeaves.crown.push(...nl.crown.slice(4 * (v + i), 4 * (v + i) + 4));
+      }
+      midLeaves.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
 }
 // the near crown's profile: its radius at each height (the 85th percentile of the near cards' corners in each band)
