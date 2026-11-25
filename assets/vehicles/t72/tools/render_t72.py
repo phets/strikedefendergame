@@ -70,3 +70,45 @@ shot("middle_side", (-16.0, 1.0, 1.4), (0, 1.0, 1.0), 40)
 show("far")
 shot("far_treetop", (-22.0, 34.0, 25.0), (0, 0.8, 1.0), 50)
 shot("far_300m", (8.0, 2.0, 300.0), (8.0, 2.0, 0), 50)
+
+# ---- the game's view: 800 m up, tilted 45 degrees, the tank at its drawn size (the Architect: a body radius of 14 m,
+# its box 1.75 x that long, so 24.5 m: 3.53 x life), one on the meadow and one on a road; the middle level, as the
+# engine draws it at that range
+GAME = 1.75 * 14.0 / 6.95
+for o in house:
+    o.hide_render = True
+road = bpy.data.objects.new("road", bpy.data.meshes.new("road")); col.objects.link(road)
+rm = road.data; rm.from_pydata([(30 - 3.5, -300, 0.25), (30 + 3.5, -300, 0.25), (30 + 3.5, 300, 0.25), (30 - 3.5, 300, 0.25)], [], [(0, 1, 2, 3)])
+mr = bpy.data.materials.new("asphalt"); mr.use_nodes = True
+mr.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.06, 0.06, 0.06, 1)
+mr.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+rm.materials.append(mr); rm.update()
+root = O["t72"]
+root.rotation_mode = "XYZ"; root.scale = (GAME, GAME, GAME); root.location = (-30, 0, 0); root.rotation_euler = (0, 0, math.radians(20))
+bpy.context.view_layer.update()
+bpy.ops.object.select_all(action="DESELECT")
+
+
+def select_tree(o):
+    o.select_set(True)
+    for c in o.children:
+        select_tree(c)
+
+
+select_tree(root)
+bpy.context.view_layer.objects.active = root
+bpy.ops.object.duplicate(linked=True)
+copy = bpy.context.view_layer.objects.active
+copy.rotation_mode = "XYZ"; copy.location = (30, 0, 0.25); copy.rotation_euler = (0, 0, 0); root.rotation_euler = (0, 0, math.radians(35))
+bpy.context.view_layer.update()
+LEVEL.clear()
+for o in bpy.context.scene.objects:
+    p = o
+    while p.parent and p.parent.name.split(".")[0] not in ("near", "middle", "far"):
+        p = p.parent
+    if o.type == "MESH" and p.parent:
+        LEVEL.setdefault(p.parent.name.split(".")[0], []).append(o)
+show("middle")
+d = 800.0
+cam.clip_start = 2.0
+shot("game_800m", (0.0, -d, d), (0.0, 0.0, 0.0), 35)

@@ -9,8 +9,8 @@ patch. The old game's downloaded T-72 is not used or restyled.
 
 | Level | Triangles | Nodes |
 |---|---|---|
-| `near` | 4,304 | `hull` › `turret` › `gun` › `muzzle`; `hull` › `wheels_L`, `wheels_R`, `tracks_L`, `tracks_R` |
-| `middle` | 1,026 | `hull` (the wheels in it) › `turret` › `gun` › `muzzle`; `hull` › `tracks_L`, `tracks_R` |
+| `near` | 4,404 | `hull` › `turret` › `gun` › `muzzle`; `hull` › `wheels_L`, `wheels_R`, `tracks_L`, `tracks_R` |
+| `middle` | 1,038 | `hull` (the wheels in it) › `turret` › `gun` › `muzzle`; `hull` › `tracks_L`, `tracks_R` |
 | `far` | 154 | `hull` (the tracks as blocks) › `turret` › `gun` › `muzzle` |
 
 - **Detail:** near holds the glacis and its splash board, the skirts, fender boxes and tanks, the rear drums and log, and
@@ -42,12 +42,18 @@ patch. The old game's downloaded T-72 is not used or restyled.
 
 ## The look
 
-Worn field paint of 1985:
-- the period's protective green, from a CC0 painted-metal grain;
-- edges chipped through to steel and some rust;
-- streaks down the sides;
-- a little dust on what faces up;
-- mud caked low on the hull, the track and the wheels' lower halves.
+Worn field paint of 1985, tuned to read from the game's camera:
+- **Colour:** the period's protective green, darker and cooler than the meadow, from a CC0 painted-metal grain.
+- **Wear:** edges chipped through to steel, with some rust.
+- **Shading:**
+  - recesses darkened by their own occlusion;
+  - sides a shade darker than the tops;
+  - lighter dust on the top panels;
+  - a dark engine grille and darker rear drums.
+
+  These keep the turret, gun and drums separate shapes from 300 m and more.
+- **Mud:** low on the hull and the wheels. The track is dark steel with its links in relief, and only light mud, since
+  one tile serves the whole belt.
 
 The wheels' faces, the sprocket, the idler and the track links carry painted detail maps, baked into the normal and
 colour.

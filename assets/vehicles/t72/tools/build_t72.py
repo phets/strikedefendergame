@@ -26,7 +26,7 @@ HULL_X = TRACK_X - TRACK_W / 2 - 0.015      # the lower hull's sides between the
 SKIRT_X = 3.59 / 2 - 0.015                 # the side skirts: 3.59 m over them, the published width
 BELLY = 0.47                    # ground clearance
 FENDER = 0.97                   # the sponsons' floor over the tracks
-DECK = 1.40                     # the hull roof
+DECK = 1.36                     # the hull roof: 0.2 of its length, as the photos' side views
 NOSE_Z = 0.92                   # where the upper and lower glacis meet
 GLACIS = math.radians(68)       # the upper glacis from the vertical
 DECK_FRONT = YF - (DECK - NOSE_Z) * math.tan(GLACIS)
@@ -41,7 +41,7 @@ SPROCKET = (-3.17, 0.60, 0.33)  # rear drive sprocket
 RETURN = [(1.3, 0.84, 0.11), (0.0, 0.85, 0.11), (-1.3, 0.84, 0.11)]
 LINK = HULL_L * 1.0 / 50.7      # track pitch, about 0.137 m: 97 links a side
 TURRET_Y = 0.55                 # the turret ring's centre behind the hull's middle (forward +)
-TURRET_TOP = 0.79               # the turret roof above the deck: 2.19 m from the ground, the published height
+TURRET_TOP = 0.83               # the turret roof above the deck: 2.19 m from the ground, the published height
 GUN_Y, GUN_Z = 1.0, 0.42        # the trunnions in the turret's frame
 MUZZLE_Y = YF + 2.58            # 9.53 m with the gun forward
 UP = Vector((0, 0, 1))
@@ -259,11 +259,21 @@ def hull(detail):
     upper = [(YR, FENDER), (gl_y(FENDER), FENDER), (DECK_FRONT, DECK), (YR + 0.06, DECK), (YR, DECK - 0.08)]
     b.prism(upper, -(W_TRACKS / 2), W_TRACKS / 2, "paint")
     b.box((0, -2.35, DECK + 0.012), (2.1, 1.7, 0.024), "grille", faces=("top", "front", "back", "left", "right"))
+    # the side skirts: five panels with their joints, from the track's top run up to the fender's ledge (the wheels'
+    # upper third and the track's run show below them, as in the photos), the front one cut up toward the idler
+    SK0, SK1 = 0.92, 1.25
+    joints = [YR + 0.35, -1.75, -0.35, 1.05, 2.40, 3.0] if detail else [YR + 0.35, 3.0]
     for s in (-1, 1):
         x = s * SKIRT_X
-        prof = [(YR + 0.35, 0.80), (2.55, 0.80), (3.05, 1.15), (3.05, DECK - 0.04), (YR + 0.35, DECK - 0.04)]
-        b.prism(prof, x - 0.015, x + 0.015, "paint", caps=True)
-        b.box((s * (SKIRT_X - 0.07), 0.0, DECK - 0.03), (0.16, 6.3, 0.06), "paint", faces=("top", "left", "right"))
+        for k in range(len(joints) - 1):
+            y0, y1 = joints[k] + (0.015 if detail else 0), joints[k + 1] - (0.015 if detail else 0)
+            if k == len(joints) - 2:
+                prof = [(y0, SK0), (y1 - 0.28, SK0), (y1, SK0 + 0.18), (y1, SK1), (y0, SK1)]
+            else:
+                prof = [(y0, SK0), (y1, SK0), (y1, SK1), (y0, SK1)]
+            b.prism(prof, x - 0.012, x + 0.012, "paint")
+        # the fender's ledge along the skirts' top, standing out of the hull's side
+        b.box((s * (SKIRT_X - 0.03), (joints[0] + 3.0) / 2, SK1 + 0.025), (0.14, 3.0 - joints[0], 0.05), "paint")
     if detail:
         for s in (-1, 1):
             for y0, y1, h in ((-2.9, -1.95, 0.30), (-1.85, -0.9, 0.32), (1.55, 2.0, 0.26)):
@@ -273,19 +283,24 @@ def hull(detail):
         for s in (-1, 1):
             b.box((s * 1.48, -1.85, DECK + 0.15), (0.42, 2.1, 0.30), "paint")
     for s in (-1, 1):
-        b.cyl((s * 0.08, YR - 0.32, 1.22), (s, 0, 0), 0.29, 0.9, 16 if detail else 8, "paint", cap0=True)
+        b.cyl((s * 0.08, YR - 0.32, 1.22), (s, 0, 0), 0.29, 0.9, 16 if detail else 8, "steel", cap0=True)
     b.cyl((-1.65, YR + 0.05, DECK + 0.14), (1, 0, 0), 0.13, 3.3, 10 if detail else 6, "wood", cap0=True)
     if detail:
         b.cyl((0.0, DECK_FRONT - 0.32, DECK), (0, 0, 1), 0.3, 0.05, 14, "paint", cap0=None, cap1=True)
         b.box((0.0, DECK_FRONT - 0.02, DECK + 0.06), (0.22, 0.08, 0.09), "glass", faces=("top", "front", "left", "right"))
         for s in (-1, 1):
-            b.cyl((s * 1.25, gl_y(1.35) + 0.08, 1.35), (0, 1, 0), 0.075, 0.12, 8, "paint", cap0=None, cap1=True, cap_kind="glass")
-            z0, z1 = 1.05, 1.29
-            pa = (s * 0.02, gl_y(z1) + 0.01, z1 + 0.12); pb = (s * 1.15, gl_y(z0) + 0.01, z0 + 0.12)
-            pc = (s * 1.15, gl_y(z0) - 0.02, z0); pd = (s * 0.02, gl_y(z1) - 0.02, z1)
-            b.poly([pa, pb, pc, pd], "paint", away=(s * 0.6, 0.0, 0.6))
-        b.box((0, YF + 0.12, 0.62), (3.0, 0.05, 0.34), "paint", rx=math.radians(-25))
-        b.box((0, YF + 0.02, 0.83), (3.1, 0.18, 0.05), "paint")
+            b.cyl((s * 1.30, gl_y(1.22) + 0.04, 1.22), (0, 1, 0), 0.075, 0.10, 8, "paint", cap0=None, cap1=True, cap_kind="glass")
+            # the splash board: an inverted V standing 11 cm off the glacis, its apex high in the middle; one closed
+            # slab a side, 25 mm thick
+            up_ = Vector((0, -math.sin(GLACIS), math.cos(GLACIS))); out_ = Vector((0, math.cos(GLACIS), math.sin(GLACIS)))
+            on = lambda x, z: Vector((x, gl_y(z), z))
+            A0, A1 = on(s * 0.04, 1.24), on(s * 1.20, 1.02)
+            B0, B1 = A0 + out_ * 0.11, A1 + out_ * 0.11
+            t = up_ * 0.025
+            c = tuple((A0 + A1 + B0 + B1) / 4 + t / 2)
+            for q in ((A0, A1, B1, B0), (A0 + t, A1 + t, B1 + t, B0 + t), (B0, B1, B1 + t, B0 + t),
+                      (A0, B0, B0 + t, A0 + t), (A1, B1, B1 + t, A1 + t)):
+                b.poly([tuple(v) for v in q], "paint", away=c)
         b.box((-1.55, -1.40, DECK - 0.02), (0.36, 0.7, 0.05), "black", faces=("top",))
     else:
         for s in (-1, 1):                                              # middle: the wheels in the hull
@@ -311,7 +326,7 @@ def plan_r(t):
     return 1.18 + (0.30 * c ** 1.2 if c > 0 else -0.06 * (-c))
 
 
-RINGS = [(0.0, 1.0), (0.18, 1.0), (0.38, 0.95), (0.58, 0.83), (0.72, 0.68), (TURRET_TOP, 0.55)]
+RINGS = [(0.0, 1.0), (0.19, 1.0), (0.40, 0.95), (0.61, 0.83), (0.76, 0.68), (TURRET_TOP, 0.55)]
 
 
 def turret_at(t, z, out=0.0):
@@ -525,11 +540,11 @@ def lin(c):
     return tuple(f(x / 255) for x in c) + (1.0,)
 
 
-GREEN = (72, 82, 52)            # the Soviet protective green of the period, faded a little
+GREEN = (58, 68, 50)            # the Soviet protective green of the period: darker and cooler than the meadow, to read
 STEEL = (70, 68, 64)
 RUST = (96, 58, 36)
 MUD = (86, 72, 54)
-DUST = (138, 126, 102)
+DUST = (142, 136, 118)
 RUBBER = (34, 34, 33)
 DETAIL = {k: bpy.data.images.load(os.path.join(DET, k + ".png")) for k in ("wheel", "idler", "sprocket", "link")}
 for im in DETAIL.values():
@@ -627,21 +642,22 @@ def material(kind):
     nmap = nd("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 0.6; L(pm_n.outputs["Color"], nmap.inputs["Color"])
     nrm = nmap.outputs[0]
     if height is not None:
-        bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.8; bump.inputs["Distance"].default_value = 0.02
+        bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = 1.0 if kind == "track" else 0.8
+        bump.inputs["Distance"].default_value = 0.035 if kind == "track" else 0.02
         L(height, bump.inputs["Height"]); L(nrm, bump.inputs["Normal"]); nrm = bump.outputs[0]
     if kind == "grille":                                                # the engine deck's slotted grilles
         wv = nd("ShaderNodeTexWave", wave_type="BANDS", bands_direction="Y"); wv.inputs["Scale"].default_value = 1.0
         mp = nd("ShaderNodeMapping"); L(geo.outputs["Position"], mp.inputs[0]); mp.inputs["Scale"].default_value = (0.0, 2.2, 0.0)
         L(mp.outputs[0], wv.inputs["Vector"])
         slot = ramp(wv.outputs["Fac"], 0.55, 0.7)
-        col_ = mix(col_, (0.02, 0.02, 0.02, 1), mth("MULTIPLY", slot, 0.85))
+        col_ = mix(mix(col_, (0.0, 0.0, 0.0, 1), 0.45), (0.01, 0.01, 0.01, 1), mth("MULTIPLY", slot, 0.9))
         bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.7; L(mth("SUBTRACT", 1.0, slot), bump.inputs["Height"])
         L(nrm, bump.inputs["Normal"]); nrm = bump.outputs[0]
     # the edges: worn through to the steel where a bevel turns the normal, broken by noise
-    bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.02; L(nrm, bev.inputs["Normal"])
+    bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.028; L(nrm, bev.inputs["Normal"])
     dot = nd("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["Normal"], dot.inputs[1])
-    edge = ramp(mth("SUBTRACT", 1.0, dot.outputs["Value"]), 0.004, 0.04)
-    chips = mth("MULTIPLY", edge, ramp(noise(14.0, detail_=8.0), 0.42, 0.6))
+    edge = ramp(mth("SUBTRACT", 1.0, dot.outputs["Value"]), 0.003, 0.03)
+    chips = mth("MULTIPLY", edge, ramp(noise(14.0, detail_=8.0), 0.34, 0.52))
     if steel_mask is not None:
         chips = mth("MAXIMUM", chips, steel_mask)
     steel = mix(lin(STEEL), lin(RUST), ramp(noise(40.0), 0.5, 0.75))
@@ -652,11 +668,14 @@ def material(kind):
         f = 1.0 if kind == "rubber" else (rub_mask if rub_mask is not None else 0.0)
         if kind == "track":
             # the track: dark forged steel, rusty in its recesses, bright where it bears on the ground
-            tcol = mix(lin((52, 49, 46)), lin(RUST), mth("MULTIPLY", ramp(height, 0.55, 0.2), ramp(noise(30.0), 0.3, 0.7)))
-            col_ = mix(tcol, lin((150, 146, 140)), mth("MULTIPLY", steel_mask, 0.7))
-            rough = mix(0.75, 0.35, steel_mask); metal = mix(0.55, 0.95, steel_mask)
+            # the track: dark forged steel, a little rust in its recesses, dull bright only where it bears
+            tcol = mix(lin((36, 34, 32)), lin((70, 48, 34)), mth("MULTIPLY", ramp(height, 0.5, 0.2), mth("MULTIPLY", ramp(noise(30.0), 0.3, 0.7), 0.5)))
+            col_ = mix(tcol, lin((96, 94, 90)), mth("MULTIPLY", steel_mask, 0.45))
+            rough = mix(0.8, 0.45, steel_mask); metal = mix(0.6, 0.9, steel_mask)
         else:
             col_ = mix(col_, rcol, f); rough = mix(rough, 0.9, f); metal = mix(metal, 0.0, f)
+    if kind == "steel":                                                # the rear drums, darker than the hull
+        col_ = mix(col_, lin((24, 26, 24)), 0.35)
     if kind == "glass":
         col_, rough, metal = lin((18, 24, 28)), 0.12, 0.0
     if kind == "black":
@@ -668,12 +687,21 @@ def material(kind):
     if kind not in ("glass",):
         streak = mth("MULTIPLY", ramp(noise(3.0, (8, 8, 0.6)), 0.5, 0.8), 0.35)
         col_ = mix(col_, lin((44, 42, 36)), streak)
-        dust = mth("MULTIPLY", ramp(nz, 0.6, 0.95), ramp(noise(2.5, detail_=6.0), 0.5, 0.8))
-        col_ = mix(col_, lin(DUST), mth("MULTIPLY", dust, 0.3)); rough = mix(rough, 0.92, dust)
+        # the sides a shade darker than the tops, the tops dusty: the outline keeps its structure from above
+        side = ramp(nz, 0.25, 0.75)
+        sh = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(col_, sh.inputs[6]); sh.inputs[7].default_value = (0.8, 0.8, 0.82, 1)
+        L(mth("SUBTRACT", 1.0, side), sh.inputs[0]); col_ = sh.outputs[2]
+        dust = mth("MULTIPLY", ramp(nz, 0.6, 0.95), ramp(noise(2.5, detail_=6.0), 0.5, 0.85))
+        col_ = mix(col_, lin(DUST), mth("MULTIPLY", dust, 0.35)); rough = mix(rough, 0.92, dust)
+        # recesses darker: the local occlusion
+        aon = nd("ShaderNodeAmbientOcclusion", samples=16); aon.inputs["Distance"].default_value = 0.25
+        ao_ = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(col_, ao_.inputs[6])
+        L(mth("SUBTRACT", 1.0, aon.outputs["AO"]), ao_.inputs[0]); ao_.inputs[7].default_value = (0.45, 0.45, 0.45, 1)
+        col_ = ao_.outputs[2]
         low = ramp(z, 1.15, 0.25)
         mud = mth("MINIMUM", mth("MULTIPLY", low, mth("ADD", 0.35, ramp(noise(4.0, detail_=6.0), 0.35, 0.7))), 1.0)
-        if kind == "track":
-            mud = mth("MINIMUM", mth("MULTIPLY", mud, 1.3), 1.0)
+        if kind == "track":                                            # one tile serves the whole belt, so the mud
+            mud = mth("MULTIPLY", mud, 0.35)                           # is light: low mud is the terrain's to add
         elif kind in ("wheel", "idler", "sprocket", "rubber"):
             mud = mth("MULTIPLY", mud, mth("MULTIPLY", ramp(z, 0.55, 0.0), 0.9))      # caked low on the wheels only
         col_ = mix(col_, lin(MUD), mth("MULTIPLY", mud, 0.85)); rough = mix(rough, 0.95, mud)
@@ -703,7 +731,7 @@ for o in ALL:
 # the track's tiles are baked from three flat links laid apart (low, so the mud reaches them as it does the belt's
 # ground face), not from the belts, whose every face shares the same tile
 helpers = []
-for rect, z, dv in (("track_outer", 0.03, (0, 1)), ("track_inner", 0.9, (0, 1)), ("track_edge", 0.5, (0.95, 1))):
+for rect, z, dv in (("track_outer", 0.45, (0, 1)), ("track_inner", 0.9, (0, 1)), ("track_edge", 0.6, (0.95, 1))):
     b = Part()
     w_ = TRACK_W if rect != "track_edge" else TRACK_T
     pts = [(-40 - w_ / 2, 0, z), (-40 + w_ / 2, 0, z), (-40 + w_ / 2, LINK, z), (-40 - w_ / 2, LINK, z)]
