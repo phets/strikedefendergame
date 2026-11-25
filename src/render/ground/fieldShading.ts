@@ -20,8 +20,13 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { abs, clamp, cos, float, fract, fwidth, int, ivec2, mix, mx_noise_float, select, sin, smoothstep, texture, textureLoad, uniformArray, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, clamp, cos, float, fract, fwidth, int, ivec2, mix, mx_noise_float, select, sin, smoothstep, texture, textureLoad, uniformArray, vec2, vec3 } from 'three/tsl';
 import type { PatchFile } from './patchGround';
+
+/** Where the near ground's blades stand (nearGround.ts: about 54 m round the camera), the rows' drawn pattern gives
+ * way to plain crop: from UNDER_BLADES.full m in it is gone, from UNDER_BLADES.from it fades (the lead on step 4b: the
+ * flat rows showed through the stalks as a printing screen). */
+export const UNDER_BLADES = { full: 36, from: 52 } as const;
 
 /** TSL values: a number, a pair, a colour. */
 type F = THREE.Node<'float'>;
@@ -109,7 +114,8 @@ export function fieldLook(f: FieldTextures, p: PatchFile, east: F, north: F, soi
   const coord = mix(across, edge, isHead), coordDir = mix(acrossDir, gEdge.div(gEdge.length().max(1e-3)), isHead);
   // The rows: a cosine profile across them, its slope for the normal; faded as they shrink below about a pixel.
   const spacing = perCrop(crop, LOOK.map(l => l.rows)), reliefH = perCrop(crop, LOOK.map(l => l.relief));
-  const seen = smoothstep(spacing.mul(0.5), spacing.mul(0.2), fwidth(coord));
+  const underBlades = smoothstep(float(UNDER_BLADES.full), float(UNDER_BLADES.from), vec2(east, north.negate()).sub(cameraPosition.xz).length());
+  const seen = smoothstep(spacing.mul(0.5), spacing.mul(0.2), fwidth(coord)).mul(underBlades);
   const phase = coord.div(spacing).mul(Math.PI * 2), ridge = cos(phase).mul(0.5).add(0.5);
   const slope = sin(phase).negate().mul(reliefH.mul(Math.PI).div(spacing)).mul(seen);
   // The crop's colour: its stage spread by patchy growth at two scales, its tint, greener and darker where wet.

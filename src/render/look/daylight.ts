@@ -22,6 +22,9 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 
+/** The grade's saturation (1.25 in step 4; the lead on step 6: "rich but natural", not acid meadows and orange
+ * roofs). */
+const SATURATION = 1.08;
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
 export const SUN = { el: 38, az: 200 } as const;
 /** The haze's colour near the horizon (the sky's own there, a little greyed). */
@@ -111,7 +114,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // The grade: richer colour, and contrast round mid-grey (0.18 linear).
   // The contrast is a power round mid-grey, so it steepens the middle without crushing the shade to black (a straight
   // line round 0.18 took 0.05 to 0.02: step 5's black shade under the woods).
-  const graded = saturation(lit, float(1.25)).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
+  const graded = saturation(lit, float(tuned('sat', SATURATION))).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
   const pipeline = new THREE.RenderPipeline(renderer);
   // ?notraa: the chain without TRAA (a test switch for the look pages).
   pipeline.outputNode = tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa') ? graded : traa(graded, depth, scenePass.getTextureNode('velocity'), camera);

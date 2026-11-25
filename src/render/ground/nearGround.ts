@@ -109,7 +109,9 @@ export function nearGround(t: NearInputs): NearGround {
     .mul(smoothstep(float(0.2), float(0.8), wt.r.sub(wt.g).mul(25.5).min(wt.a.mul(25.5).sub(12.8))));
   // Fade towards the grid's edge.
   const reach = (SIDE / 2) * CELL, d = vec2(east, north).sub(eye).length();
-  const size = height.mul(clear).mul(smoothstep(float(reach), float(reach * 0.75), d));
+  // Over the last third of its reach the stand thins (fewer tufts) and shortens, so it has no front.
+  const fade = smoothstep(float(reach), float(reach * 0.66), d);
+  const size = height.mul(clear).mul(fade).mul(select(h2.lessThan(fade.mul(1.2)), float(1), float(0)));
   // The ground under it: bilinear between the heights' cells, sunk 6 cm.
   const gx = clamp(east.sub(p.box.x0).div(hs), 0, hn - 1.001), gy = clamp(north.sub(p.box.y0).div(hs), 0, hn - 1.001);
   const ix = int(gx.floor()), iy = int(gy.floor()), fx = fract(gx), fy = fract(gy);
@@ -120,18 +122,24 @@ export function nearGround(t: NearInputs): NearGround {
   // How wide a tuft stands, m per unit: grass spreads (a tuft covers its cell, so a meadow is a sward, not dots);
   // a crop's stalks stand up, close (its density is the grid's).
   const spread = select(inCrop, float(1.2), float(1.6)), grows = smoothstep(float(0), float(0.08), size);
-  const lx = lp.x.mul(c).sub(lp.z.mul(s)).mul(spread), lz = lp.x.mul(s).add(lp.z.mul(c)).mul(spread);
+  // Grain (wheat, barley, rye) carries its ear: the blade's top fifth thicker, and nodding.
+  const isGrain = inCrop.and(f.crop.lessThan(int(3))), ear = select(isGrain, smoothstep(float(0.72), float(0.92), uv().y), float(0));
+  const lx = lp.x.mul(c).sub(lp.z.mul(s)).mul(spread).mul(ear.mul(0.6).add(1)), lz = lp.x.mul(s).add(lp.z.mul(c)).mul(spread).mul(ear.mul(0.6).add(1));
   const sway = sin(time.mul(1.9).add(east.mul(0.31)).add(north.mul(0.17))).mul(0.06).mul(uv().y.mul(uv().y)).mul(size);
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
-  mat.positionNode = vec3(east.add(lx.mul(grows)).add(sway), ground.add(lp.y.mul(size)), north.add(lz.mul(grows)).negate());
+  mat.positionNode = vec3(east.add(lx.mul(grows)).add(sway), ground.add(lp.y.mul(size)).sub(ear.mul(0.04).mul(size)), north.add(lz.mul(grows)).negate());
   // The colour: the ground's own for grass (a touch lighter, as standing blades catch more light), the crop's for
   // stalks; darker at the foot, lighter at the tip.
   const grass: V = groundLife(groundSample(t.colors, 0, east, north, 2), east, north).mul(1.15);
   // (The crop's table colour is the field's crown seen from above, with its soil and shade between; a stalk standing
   // in the sun is lighter.)
-  const color: V = mix(grass, stand.color.mul(1.35), select(inCrop, float(1), float(0)));
+  // A standing stalk in the sun is lighter than its field's crown seen from above (shaded, with soil between); grain
+  // the more so, its ears and straw catching the light. The field's own ripeness sets the hue, so the stalks and the
+  // field beyond them agree.
+  const stalk: V = stand.color.mul(select(isGrain, float(1.6), float(1.35)));
+  const color: V = mix(grass, stalk, select(inCrop, float(1), float(0)));
   const foot = varying(color.mul(h1.mul(0.25).add(0.88)), 'vNearColor');
-  mat.colorNode = foot.mul(mix(float(0.55), float(1.12), uv().y));
+  mat.colorNode = foot.mul(mix(float(0.55), float(1.12), uv().y)).mul(ear.mul(0.25).add(1));
   // Lit as the ground: straight up (the blades' own normals would show dark backs from a few metres).
   mat.normalNode = transformNormalToView(vec3(0, 1, 0));
   const mesh = new THREE.InstancedMesh(tuftGeometry(), mat, SIDE * SIDE);
