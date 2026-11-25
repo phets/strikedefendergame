@@ -77,6 +77,8 @@ async function start(): Promise<void> {
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
     // The old town's street on the western route, by the bridge, from the play camera's 300 m (the owner's highlight).
     street300: () => Object.assign(camera, { at: { x: 690, y: -4300 }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    // Like the owner's screenshot (owner-hedges-units.webp): close and steep over a newer street, on the western column.
+    ownerStreet: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (30 * Math.PI) / 180, el: 1.0, dist: 230 }); },
     column300: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }); },
     column1500: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 1); const p = lead ? vehiclePlace(battle, lead) : { x: 300, y: -3900 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 2121 }); },
     // The worst case for the edge: the game's lowest tilt (0.2 rad) at its farthest (2 km), looking out over the west edge
