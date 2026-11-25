@@ -135,12 +135,16 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   const farm = fields(east, north, soil, meadow);
   const color: V = meadow.mul(A.x).add(farm.mul(A.y)).add(groundSample(colors, 2, east, north).mul(A.z)).add(groundSample(colors, 5, east, north).mul(A.w))
     .add(mix(meadow, groundSample(colors, 3, east, north), 0.6).mul(B.x)).add(vec3(0.05, 0.075, 0.085).mul(B.y));
-  mat.colorNode = color.div(A.x.add(A.y).add(A.z).add(A.w).add(B.x).add(B.y).max(0.001));
+  const total = A.x.add(A.y).add(A.z).add(A.w).add(B.x).add(B.y).max(0.001);
+  mat.colorNode = color.div(total);
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
   const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
   // (Wholly opaque outside the patch: nothing lies under it there.)
   const out = dx.max(dy);
-  mat.opacityNode = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60))).max(step(float(0), out));
+  // Its made-up fields stay out of the band (the lead: pale blotches where they lay over the patch's own fields): where
+  // its land is farmland, it lets the patch's ground show until close to the patch's edge.
+  const farmShare = A.y.div(total), inside = float(1).sub(smoothstep(float(-BLEND * 0.3), float(0), out));
+  mat.opacityNode = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60))).mul(float(1).sub(farmShare.mul(inside))).max(step(float(0), out));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
