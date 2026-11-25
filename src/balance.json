@@ -1,6 +1,7 @@
 {
   "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code (or press F2 in the game). Places are metres east and north of the area's centre. Sizes are faked for play: a vehicle's body is 14 m, about 3.5 times life, and the column's spacing, the position and the weapons' reach are scaled with it, so what is drawn and what is hit stay true to each other.",
   "column": {
+    "type": "t72",
     "vehicles": 8,
     "gap": 70,
     "speed": 12,

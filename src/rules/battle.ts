@@ -21,7 +21,7 @@ export interface AssetSpec { id: string; name: string; weapon: string; pattern: 
 export interface Balance {
   /** The columns: vehicles each, the gap between them, m, speed, m/s, hit points, the radius of a vehicle's body, m
    * (a hit's area touching it hurts it), and when they come, s. */
-  column: { vehicles: number; gap: number; speed: number; hp: number; body: number; every: number; firstAt: number };
+  column: { type: string; vehicles: number; gap: number; speed: number; hp: number; body: number; every: number; firstAt: number };
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
    * inside it takes from the hold each second. */
   position: { x: number; y: number; radius: number; hold: number; drain: number };
@@ -108,6 +108,12 @@ function nearestVehicle(s: Battle, at: XY): Vehicle | null {
   }
   return best;
 }
+
+/** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && v.along >= 0 && v.along < s.routes[v.route]!.length - v.slot * b.column.gap * 0.5 ? b.column.speed : 0);
+
+/** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
+export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
 
 /** Where a vehicle is (m, the area's frame) and its heading. */
 export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.routes[v.route]!, v.along);

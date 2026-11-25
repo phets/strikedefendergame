@@ -11,9 +11,22 @@
  */
 import * as THREE from 'three/webgpu';
 
-/** A vehicle as the picture is handed it: its hit points left as a share (1 unhurt, 0 knocked out), and the radius of
- * its body in the rules, m (its box is drawn to it). */
-export interface UnitPose { id: string; x: number; y: number; z: number; heading: number; health: number; body: number }
+/** A vehicle as the picture is handed it (the snapshot agreed with the engine track); `health`: its hit points left as
+ * a share (1 unhurt, 0 knocked out); `body`: the radius of its body in the rules, m (it is drawn to it). */
+export interface UnitPose {
+  id: string;
+  /** Its model (src/balance.json column.type; 3D MODELS' assets/vehicles/<type>/). */
+  type: string;
+  /** Where (m, the area's frame, z its ground), its heading (rad, clockwise from north). */
+  x: number; y: number; z: number; heading: number;
+  /** Its turret's turn from the hull's heading and its gun's elevation, rad: 0 while no mechanic aims them. */
+  turret: number; gun: number;
+  /** Its ground speed, m/s (the tracks' scroll). */
+  speed: number;
+  /** Its tactical number, painted on it: its column's digit then its place in the column (e.g. 315). */
+  number: number;
+  health: number; body: number;
+}
 /** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */
 export interface BurstPose { x: number; y: number; z: number; t: number; radius: number }
 

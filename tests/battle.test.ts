@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { isLost, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules, tested on a small made-up road: east to west into the position at the origin.
@@ -61,6 +61,14 @@ describe('the battle', () => {
         if (isTouched) expect(v.hp, `${a.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(B.column.hp);
       }
     }
+  });
+  it('gives each vehicle its speed and its tactical number for the picture', () => {
+    const s = newBattle([route], B, 1);
+    run(s, B.column.firstAt + 5);
+    expect(speedOf(s, B, s.vehicles[0]!)).toBe(B.column.speed);
+    expect(s.vehicles.map(numberOf).slice(0, 3)).toEqual([101, 102, 103]);
+    run(s, route.length / B.column.speed + 30);
+    expect(speedOf(s, B, s.vehicles[0]!)).toBe(0);
   });
   it('plays the same battle for the same seed', () => {
     const play = (seed: number) => {
