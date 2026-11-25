@@ -19,9 +19,10 @@ describe('step A\'s battle', () => {
     run(s, B.column.firstAt + 20);
     const lead = s.vehicles[0]!, ahead = lead.along + B.column.speed * B.asset.toImpact - 3 * B.column.gap;
     const s2 = { ...s, vehicles: s.vehicles.map(v => ({ ...v })) };
-    const at = vehiclePlace(s2, { ...lead, along: ahead });
-    expect(orderStrike(s2, B, at, at.heading)).toBe(true);
-    expect(orderStrike(s2, B, at, at.heading)).toBe(false);
+    // Drawn along the road ahead of the column, about 300 m.
+    const a = vehiclePlace(s2, { ...lead, along: ahead - 150 }), z = vehiclePlace(s2, { ...lead, along: ahead + 150 });
+    expect(orderStrike(s2, B, a, z)).toBe(true);
+    expect(orderStrike(s2, B, a, z)).toBe(false);
     run(s2, B.asset.toImpact + 1);
     expect(s2.kills).toBeGreaterThan(2);
   });
@@ -29,7 +30,7 @@ describe('step A\'s battle', () => {
     const play = (seed: number) => {
       const s = newBattle(route, B, seed);
       run(s, 30);
-      orderStrike(s, B, { x: 0, y: 300 }, 0);
+      orderStrike(s, B, { x: 0, y: 300 }, { x: 0, y: 600 });
       run(s, 30);
       return JSON.stringify({ k: s.kills, v: s.vehicles, b: s.bursts });
     };

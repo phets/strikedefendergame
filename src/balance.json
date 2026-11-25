@@ -14,13 +14,15 @@
     "pattern": {
       "shape": "stick",
       "count": 12,
-      "spacing": 40
+      "minSpacing": 10,
+      "maxSpacing": 60
     },
     "toImpact": 20,
     "scatter": 12,
     "radius": 40,
     "damage": 140,
-    "rearm": 60
+    "rearm": 60,
+    "approach": 270
   },
-  "shapes": "A pattern's shape: stick {count, spacing} | cluster {count, length, width} | point {} | salvo {count, radius} | strafe {count, length, width} (src/rules/pattern.ts)."
+  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north."
 }

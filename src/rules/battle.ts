@@ -10,18 +10,18 @@
 import { createRng, type Rng } from './rng';
 import { placeAlong, type Route } from './road';
 import { STEP } from './clock';
-import { aimsOf, type Pattern } from './pattern';
+import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 
 /** The balance table's numbers the battle reads (src/balance.json). */
 export interface Balance {
   column: { vehicles: number; gap: number; speed: number; hp: number; every: number; firstAt: number };
-  asset: { name: string; weapon: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rearm: number };
+  asset: { name: string; weapon: string; pattern: Pattern; approach: number; toImpact: number; scatter: number; radius: number; damage: number; rearm: number };
 }
 
 /** A vehicle: its id, how far along the road it is, m, its hit points; out of action at 0. */
 export interface Vehicle { id: string; along: number; hp: number }
-/** A strike on its way: where each bomb will land and when (game time, s). */
-export interface Strike { impacts: { x: number; y: number }[]; at: number }
+/** A strike on its way: the pattern as laid, where each hit was aimed and where it will land, and when (game time, s). */
+export interface Strike { laid: Laid; aims: XY[]; impacts: XY[]; at: number }
 /** A burst: where and when (game time, s). */
 export interface Burst { x: number; y: number; t: number }
 
@@ -52,18 +52,22 @@ export function newBattle(route: Route, b: Balance, seed: number): Battle {
 /** Whether the asset can be ordered now. */
 export const isReady = (s: Battle): boolean => s.time >= s.readyAt;
 
-/** Orders the asset on the line through `at` along `heading`: its bombs land after the time to impact, each scattered.
- * False (and nothing done) while it is not ready. */
-export function orderStrike(s: Battle, b: Balance, at: { x: number; y: number }, heading: number): boolean {
+/** The asset's approach for a click, rad (src/balance.json `approach`, degrees clockwise from north). */
+export const approachOf = (b: Balance): number => (b.asset.approach * Math.PI) / 180;
+
+/** Orders the asset on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits land after
+ * the time to impact, each scattered. False (and nothing done) while it is not ready. */
+export function orderStrike(s: Battle, b: Balance, start: XY, end: XY): boolean {
   if (!isReady(s)) return false;
-  // A point weapon takes the vehicle on the road nearest the point (the owner's "one chosen vehicle").
-  const target = b.asset.pattern.shape === 'point' ? nearestVehicle(s, at) : null;
-  const aims = target ? [vehiclePlace(s, target)] : aimsOf(b.asset.pattern, at, heading, s.rng);
+  const laid = layPattern(b.asset.pattern, start, end, approachOf(b));
+  // A point weapon takes the vehicle on the road nearest the press (the owner's "one chosen vehicle").
+  const target = b.asset.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
+  const aims = target ? [vehiclePlace(s, target)] : aimsOf(b.asset.pattern, laid, s.rng);
   const impacts = aims.map(p => {
     const r = b.asset.scatter * Math.sqrt(s.rng.next()), a = s.rng.next() * 2 * Math.PI;
     return { x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r };
   });
-  s.strikes.push({ impacts, at: s.time + b.asset.toImpact });
+  s.strikes.push({ laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: s.time + b.asset.toImpact });
   s.readyAt = s.time + b.asset.toImpact + b.asset.rearm;
   return true;
 }

@@ -7,9 +7,8 @@
  */
 import balanceTable from './balance.json';
 import { frameSteps, newClock, nextSpeed } from './rules/clock';
-import { isReady, newBattle, orderStrike, step, vehiclePlace, type Balance } from './rules/battle';
+import { approachOf, isReady, newBattle, orderStrike, step, vehiclePlace, type Balance } from './rules/battle';
 import { routeOf } from './rules/road';
-import { reachOf } from './rules/pattern';
 import { loadArea } from './game/loadArea';
 import { createView, type CameraState } from './render/view';
 import { listenCamera } from './ui/camera';
@@ -23,8 +22,8 @@ declare global {
   interface Window {
     __strike?: {
       time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean;
-      /** The screen points of a drag laid ahead of the first column's lead: its press (the pattern's start) and a point
-       * further along the road (for the smoke's drag). */
+      /** The screen points of a drawing over the first column's lead where it will be in `seconds`: its press and its
+       * release (for the smoke's drag). */
       aheadOfLead(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
     };
   }
@@ -60,8 +59,10 @@ async function start(): Promise<void> {
   const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
   const hud = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
   const orders = listenOrders(canvas, {
-    groundAt: (x, y) => view.groundAt(x, y), project: p => view.project(p), heightAt: (x, y) => area.heightAt(x, y),
-    isReady: () => isReady(battle), order: (at, heading) => orderStrike(battle, BALANCE, at, heading),
+    groundAt: (x, y) => view.groundAt(x, y), project: p => view.project(p), metresPerPx: p => view.metresPerPx(p), heightAt: (x, y) => area.heightAt(x, y),
+    readiness: () => (isReady(battle) ? 1 : battle.strikes.length ? 0 : 1 - (battle.readyAt - battle.time) / BALANCE.asset.rearm),
+    approach: () => approachOf(BALANCE), order: (a, z) => orderStrike(battle, BALANCE, a, z),
+    pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
   }, BALANCE);
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyP') clock.isPaused = !clock.isPaused;
@@ -70,12 +71,13 @@ async function start(): Promise<void> {
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
-  /** The asset's state in one line. */
+  /** The asset's state in one line: its name and weapon, then READY, its strike's countdown, or REARMING (no
+   * instruction text: the ring under the cursor says what a press does, src/ui/order.ts). */
   const assetLine = () => {
-    const a = BALANCE.asset, landing = battle.strikes[0];
-    if (landing) return `${a.name}: BOMBS LAND IN ${mmss(landing.at - battle.time)}`;
-    if (!isReady(battle)) return `${a.name}: REARMING ${mmss(battle.readyAt - battle.time)}`;
-    return `${a.name} (${a.weapon}): READY · press where the bombs should start, drag the direction, release`;
+    const a = BALANCE.asset, landing = battle.strikes[0], name = `${a.name} · ${a.weapon}`;
+    if (landing) return `${name} · ${mmss(landing.at - battle.time)}`;
+    if (!isReady(battle)) return `${name} · REARMING ${mmss(battle.readyAt - battle.time)}`;
+    return `${name} · READY`;
   };
 
   /** Every hit landed, with its ground height (kept, not made again each frame). */
@@ -86,9 +88,9 @@ async function start(): Promise<void> {
     aheadOfLead(seconds) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (!lead) return null;
-      // The pattern starts half its length before where the lead will be, and runs on along the road.
-      const d = lead.along + BALANCE.column.speed * seconds - 3 * BALANCE.column.gap - reachOf(BALANCE.asset.pattern) / 2;
-      const p = vehiclePlace(battle, { ...lead, along: d }), q = vehiclePlace(battle, { ...lead, along: d + 60 });
+      // Drawn along the road over the column's place at the impact: 150 m either side of it.
+      const d = lead.along + BALANCE.column.speed * seconds - 3 * BALANCE.column.gap;
+      const p = vehiclePlace(battle, { ...lead, along: d - 150 }), q = vehiclePlace(battle, { ...lead, along: d + 150 });
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
   };
@@ -103,7 +105,7 @@ async function start(): Promise<void> {
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks });
     overlay.innerHTML = `<svg>${orders.draw()}</svg>`;
-    hud.textContent = `${assetLine()}\n${mmss(battle.time)}${clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills} · got through ${battle.through}   (P pause · [ ] speed · wheel zoom · right-drag turn · WASD pan)`;
+    hud.textContent = `${assetLine()}\n${mmss(battle.time)}${clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills} · got through ${battle.through}`;
     frames++;
     requestAnimationFrame(frame);
   };

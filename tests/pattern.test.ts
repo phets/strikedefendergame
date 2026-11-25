@@ -1,39 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { aimsOf, isDirected, type Pattern } from '../src/rules/pattern';
+import { aimsOf, densityOf, layPattern, limitsOf, type Pattern } from '../src/rules/pattern';
 import { createRng } from '../src/rules/rng';
 
 const at = { x: 100, y: 200 }, east = Math.PI / 2;
-const spread = (pts: { x: number; y: number }[]) => ({
-  dx: Math.max(...pts.map(p => p.x)) - Math.min(...pts.map(p => p.x)),
-  dy: Math.max(...pts.map(p => p.y)) - Math.min(...pts.map(p => p.y)),
-});
+const stick: Pattern = { shape: 'stick', count: 5, minSpacing: 10, maxSpacing: 50 };
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-describe('weapon patterns', () => {
-  it('lays a stick from the press along the drag, spaced (the press is its first bomb)', () => {
-    const pts = aimsOf({ shape: 'stick', count: 5, spacing: 40 }, at, east, createRng(1));
-    expect(pts).toHaveLength(5);
-    expect(pts[0]!.x).toBeCloseTo(at.x, 6);
-    expect(pts[4]!.x).toBeCloseTo(at.x + 160, 6);
-    expect(spread(pts).dx).toBeCloseTo(160, 6);
-    expect(spread(pts).dy).toBeCloseTo(0, 6);
+describe('the pattern is what the player draws', () => {
+  it('lays a stick evenly from the press to the release', () => {
+    const l = layPattern(stick, at, { x: 220, y: 200 }, 0);
+    const pts = aimsOf(stick, l, createRng(1));
+    expect(pts[0]!.x).toBeCloseTo(100, 6);
+    expect(pts[4]!.x).toBeCloseTo(220, 6);
+    expect(pts[1]!.x - pts[0]!.x).toBeCloseTo(30, 6);
+    expect(l.isAtMax).toBe(false);
   });
-  it('spreads a cluster over an ellipse longer along the drag than across', () => {
-    const pts = aimsOf({ shape: 'cluster', count: 400, length: 300, width: 100 }, at, east, createRng(2));
-    const s = spread(pts);
-    expect(Math.min(...pts.map(p => p.x))).toBeGreaterThanOrEqual(at.x - 1e-6);
-    expect(s.dx).toBeLessThanOrEqual(300);
-    expect(s.dy).toBeLessThanOrEqual(100);
-    expect(s.dx).toBeGreaterThan(2 * s.dy);
+  it('holds a drawing longer than the greatest length at it, and says so', () => {
+    const l = layPattern(stick, at, { x: 1000, y: 200 }, 0);
+    expect(l.length).toBe(limitsOf(stick).max);
+    expect(l.isAtMax).toBe(true);
   });
-  it('scatters a salvo in a circle, whatever the drag', () => {
-    const p: Pattern = { shape: 'salvo', count: 300, radius: 80 };
-    expect(isDirected(p)).toBe(false);
-    for (const q of aimsOf(p, at, east, createRng(3))) expect(Math.hypot(q.x - at.x, q.y - at.y)).toBeLessThanOrEqual(80);
+  it('makes a click the tightest pattern at the press, along the approach', () => {
+    const l = layPattern(stick, at, at, east);
+    expect(l.length).toBe(limitsOf(stick).min);
+    expect(l.heading).toBe(east);
+    expect(densityOf(stick, l)).toBe(1);
+    const pts = aimsOf(stick, l, createRng(1));
+    expect(dist(pts[0]!, at)).toBeCloseTo(0, 6);
+    expect(pts[4]!.x).toBeCloseTo(140, 6);
   });
-  it('aims a point weapon at the point, and a strafe along a narrow line', () => {
-    expect(aimsOf({ shape: 'point' }, at, east, createRng(4))).toEqual([at]);
-    const s = spread(aimsOf({ shape: 'strafe', count: 30, length: 400, width: 10 }, at, east, createRng(5)));
-    expect(s.dx).toBeCloseTo(400, 6);
-    expect(s.dy).toBeLessThanOrEqual(10);
+  it('lays a cluster as an ellipse along the segment, narrower as it is shorter', () => {
+    const c: Pattern = { shape: 'cluster', count: 400, minLength: 100, maxLength: 400, widthRatio: 0.3 };
+    const pts = aimsOf(c, layPattern(c, at, { x: 400, y: 200 }, 0), createRng(2));
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(100 - 1e-6);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(400 + 1e-6);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(90 + 1e-6);
+  });
+  it('centres a salvo on the press with the drag as its radius, clamped', () => {
+    const p: Pattern = { shape: 'salvo', count: 300, minRadius: 20, maxRadius: 120 };
+    const l = layPattern(p, at, { x: 160, y: 200 }, 0);
+    expect(l.length).toBe(60);
+    for (const q of aimsOf(p, l, createRng(3))) expect(dist(q, at)).toBeLessThanOrEqual(60 + 1e-6);
+    expect(layPattern(p, at, { x: 900, y: 200 }, 0).length).toBe(120);
+  });
+  it('aims a point weapon at the press', () => {
+    expect(aimsOf({ shape: 'point' }, layPattern({ shape: 'point' }, at, { x: 150, y: 250 }, 0), createRng(4))).toEqual([at]);
   });
 });

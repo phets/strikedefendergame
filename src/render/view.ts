@@ -42,6 +42,8 @@ export interface View {
   groundAt(px: number, py: number): { x: number; y: number; z: number } | null;
   /** A point of the rules' frame on the screen (CSS px), and whether it is in front of the camera. */
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  /** The metres one screen pixel covers at a point of the rules' frame (marks drawn on the ground keep a screen size). */
+  metresPerPx(p: { x: number; y: number; z: number }): number;
   dispose(): void;
 }
 
@@ -102,6 +104,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
       v.set(p.x, p.z, -p.y).project(cam);
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
+    metresPerPx: p => perPx(p.x, p.y, p.z),
     dispose() {
       units.dispose();
       ground.geometry.dispose();
