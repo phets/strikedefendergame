@@ -30,7 +30,7 @@
         "ceiling": 1500,
         "dps": 6
       },
-      "reward": 120
+      "reward": 250
     },
     "sa9": {
       "hp": 60,
@@ -41,7 +41,7 @@
         "damage": 30,
         "reload": 8
       },
-      "reward": 150
+      "reward": 300
     }
   },
   "waves": {

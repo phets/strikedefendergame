@@ -61,6 +61,18 @@ describe('waves, money and the shop', () => {
     steps(s, B, 31);
     expect(s.fleet.some(a => a.template === 'hog' && (s.airHp[a.id] ?? 0) > 0)).toBe(true);
   });
+  it('prioritising pays: anti-aircraft first, then bomb at once, clearly outlasts greedy, and loses fewer aircraft', () => {
+    const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
+    const play20 = (how: 'greedy' | 'aaFirst', seed: number) => {
+      const s = newBattle(routes, B, seed);
+      for (let k = 0; k < 20 * 60 * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) play(s, B, how); }
+      return { held: s.time, lost: s.lost };
+    };
+    const seeds = [21, 22, 23], greedy = seeds.map(n => play20('greedy', n)), first = seeds.map(n => play20('aaFirst', n));
+    const mean = (r: { held: number }[]) => r.reduce((a, q) => a + q.held, 0) / r.length;
+    expect(mean(first)).toBeGreaterThan(1.1 * mean(greedy));
+    expect(first.reduce((a, q) => a + q.lost, 0)).toBeLessThan(greedy.reduce((a, q) => a + q.lost, 0));
+  }, 120000);
   it('no runaway: a greedy player on the real roads does not snowball (money in hand and fleet stay bounded)', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
     for (const seed of [11, 12]) {

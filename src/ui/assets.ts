@@ -12,16 +12,7 @@
  */
 import type { AssetSpec, WeaponSpec } from '../rules/battle';
 
-/** An asset's state for its card: ready, its strike on the way (seconds to impact), or rearming (seconds left, share
- * done). */
-export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number } | { kind: 'idle' } | { kind: 'down' } | { kind: 'arriving'; inS: number; done: number };
-
-/** An aircraft's hit points for its card: left and in all (none for an asset that flies no aircraft). */
-export type AssetHp = { now: number; max: number; after?: number } | null;
-
-/** An asset's weapons for its card: which is picked, each one's rounds left, and the one a pass being drawn would
- * spend a round of (its count shown going down: spending the last is a seen choice). */
-export interface AssetLoad { picked: number; rounds: number[]; spending?: number }
+import type { AssetView } from '../game/hudModel';
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -62,30 +53,33 @@ export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: 
   rebuild(first);
   return {
     rebuild,
-    /** Each card's look for this frame: which is picked, each asset's state, hit points and weapons. */
-    update(picked: number, states: readonly AssetState[], hps: readonly AssetHp[], loads: readonly AssetLoad[]) {
+    /** Each card's look for this frame, from the panels' model (src/game/hudModel.ts): no words, a ready card lit with
+     * its bar full. */
+    update(views: readonly AssetView[]) {
       cards.forEach((c, k) => {
-        const st = states[k]!, load = loads[k]!;
-        c.classList.toggle('picked', k === picked);
+        const v = views[k];
+        if (!v) return;
+        const st = v.state;
+        c.classList.toggle('picked', v.isPicked);
         c.classList.toggle('ready', st.kind === 'ready');
         c.classList.toggle('down', st.kind === 'down');
         c.classList.toggle('arriving', st.kind === 'arriving');
         c.querySelectorAll<HTMLElement>('.w').forEach((w, j) => {
-          w.classList.toggle('on', j === load.picked);
-          w.classList.toggle('empty', (load.rounds[j] ?? 0) <= 0);
-          const n = load.rounds[j] ?? 0, isSpending = load.spending === j;
-          w.classList.toggle('spending', isSpending);
-          w.querySelector('em')!.textContent = isSpending ? `${n}→${n - 1}` : `${n}`;
+          const wv = v.weapons[j];
+          if (!wv) return;
+          w.classList.toggle('on', wv.isPicked);
+          w.classList.toggle('empty', wv.rounds <= 0);
+          w.classList.toggle('spending', wv.isSpending);
+          w.querySelector('em')!.textContent = wv.isSpending ? `${wv.rounds}→${wv.rounds - 1}` : `${wv.rounds}`;
         });
-        const hp = hps[k];
-        if (hp) {
+        if (v.hp) {
           // While a pass is drawn, the bar keeps what it would leave and shows the rest it would lose, red.
-          const keep = hp.after ?? Math.max(0, hp.now), lose = Math.max(0, hp.now) - keep;
+          const hp = v.hp, keep = hp.after ?? Math.max(0, hp.now), lose = Math.max(0, hp.now) - keep;
           c.querySelector<HTMLElement>('.hp b i')!.style.width = `${(100 * keep) / hp.max}%`;
           c.querySelector<HTMLElement>('.hp b s')!.style.width = `${(100 * lose) / hp.max}%`;
           c.querySelector<HTMLElement>('.hp span')!.textContent = hp.after === undefined ? `${Math.max(0, Math.ceil(hp.now))}` : `${Math.ceil(hp.now)}→${Math.ceil(hp.after)}`;
         }
-        c.querySelector<HTMLElement>('.state')!.textContent = st.kind === 'ready' ? 'READY' : st.kind === 'inbound' ? `▼ ${mmss(st.inS)}` : st.kind === 'rearming' ? mmss(st.inS) : st.kind === 'down' ? '✕' : st.kind === 'arriving' ? `▲ ${mmss(st.inS)}` : '—';
+        c.querySelector<HTMLElement>('.state')!.textContent = st.kind === 'inbound' ? `▼ ${mmss(st.inS)}` : st.kind === 'rearming' ? mmss(st.inS) : st.kind === 'down' ? '✕' : st.kind === 'arriving' ? `▲ ${mmss(st.inS)}` : '';
         c.querySelector<HTMLElement>('.bar i')!.style.width = `${Math.round(100 * (st.kind === 'ready' ? 1 : st.kind === 'rearming' || st.kind === 'arriving' ? st.done : 0))}%`;
       });
     },

@@ -13,6 +13,7 @@
  * @module
  */
 import type { ShopItem } from '../rules/battle';
+import type { HudModel } from '../game/hudModel';
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -49,11 +50,11 @@ export function economyPanel(host: HTMLElement, items: readonly ShopItem[], name
   host.addEventListener('pointerdown', e => { const it = (e.target as HTMLElement).closest<HTMLElement>('.item'); if (it) { e.stopPropagation(); buyItem(it.dataset.id!); } });
   const cash = host.querySelector<HTMLElement>('.cash')!, wave = host.querySelector<HTMLElement>('.wave')!, cards = [...host.querySelectorAll<HTMLElement>('.item')];
   return {
-    /** The money and the wave's number now; each shop card lit or dim by what the money covers. */
-    update(money: number, waveNumber: number) {
-      cash.textContent = `${Math.floor(money)}`;
-      wave.textContent = waveNumber > 0 ? `▼${waveNumber}` : '';
-      cards.forEach((c, k) => c.classList.toggle('dim', money < items[k]!.price));
+    /** The money and the wave's number now; each shop card lit or dim by what the money covers (the panels' model). */
+    update(m: Pick<HudModel, 'money' | 'wave' | 'shop'>) {
+      cash.textContent = `${Math.floor(m.money)}`;
+      wave.textContent = m.wave > 0 ? `▼${m.wave}` : '';
+      cards.forEach((c, k) => c.classList.toggle('dim', !m.shop[k]?.isAffordable));
     },
   };
 }
