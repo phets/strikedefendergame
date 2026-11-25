@@ -142,5 +142,29 @@
    "heightMetres": 4.5,
    "note": "the octagonal clock storey's face, a small window"
   }
- ]
+ ],
+ "weathering": {
+  "texture": "church_weather.png",
+  "about": "As the house trim sheet's weathering (assets/houses/trim.json), its masks made per strip so one formula serves the whole church: no roof-or-wall flag is needed. Dial it by wear like a house; the church of 1985 about 0.6.",
+  "wear": {
+   "new": 0.0,
+   "church1985": 0.6
+  },
+  "formula": [
+   "albedo = mix(albedo, grime, clamp(wear * (0.55 * r + 0.6 * foot), 0, 1)), foot = 1 - clamp(z / 0.8)",
+   "albedo = mix(albedo, albedo * 0.7, wear * 0.8 * g)",
+   "albedo = mix(albedo, moss, wear * 0.7 * b)",
+   "albedo *= 0.8 + 0.4 * a"
+  ],
+  "grime": [
+   58,
+   52,
+   44
+  ],
+  "moss": [
+   70,
+   82,
+   46
+  ]
+ }
 }

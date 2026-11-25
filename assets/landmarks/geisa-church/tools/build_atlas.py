@@ -74,6 +74,7 @@ spec = {"about": "Geisa's parish church's atlas (a video game: 1985). u and v ar
                  "repeat upward every repeatMetres; openings are single rectangles, their sizes in metres.",
         "size": [W, W], "pxPerMetre": PX, "openingPxPerMetre": OPX, "strips": [], "openings": []}
 y = 0
+regions = []                   # each strip's and opening's rectangle and repeat, for the weathering masks
 
 
 def put(name, s, tw, h_m, rep_m, note):
@@ -83,6 +84,7 @@ def put(name, s, tw, h_m, rep_m, note):
     orm.paste(Image.merge("RGB", (s["a"], s["r"], Image.new("L", (W, h), 0))), (0, y))
     spec["strips"].append({"name": name, "v0": y / W, "v1": (y + h) / W, "heightMetres": h_m, "tileWidthMetres": round(tw, 4),
                            "repeatMetres": rep_m, "note": note})
+    regions.append(("strip", name, 0, y, W, h, round(rep_m * PX)))
     y += h
 
 
@@ -141,6 +143,7 @@ def opening(name, w_m, h_m, paint, note):
     orm.paste(Image.merge("RGB", (Image.new("L", (w, h), 235), r, Image.new("L", (w, h), 0))), (ox, oy))
     spec["openings"].append({"name": name, "u0": ox / W, "v0": oy / W, "u1": (ox + w) / W, "v1": (oy + h) / W,
                              "widthMetres": w_m, "heightMetres": h_m, "note": note})
+    regions.append(("opening", name, ox, oy, w, h, h))
     ox += w + 10; row_h = max(row_h, h)
 
 
@@ -256,6 +259,65 @@ def lantern(c, hh, r, clock):
 
 opening("lantern_clock", 2.4, 4.5, lambda c, hh, r: lantern(c, hh, r, True), "the octagonal clock storey's face with its clock")
 opening("lantern_plain", 2.4, 4.5, lambda c, hh, r: lantern(c, hh, r, False), "the octagonal clock storey's face, a small window")
+
+# ---- the weathering: church_weather.png, the atlas's layout, four masks as the house trim sheet's (assets/houses),
+# made per strip so one formula serves the whole church (a single material cannot tell its roof from its walls):
+# the stone's strips grime, stone-tone patches and moss on the plinth; the slate's moss and tile tone; the openings
+# a little grime. Periodic across the sheet and upward every repeatMetres, so they tile with their strips.
+rng = np.random.default_rng(1985)
+
+
+def periodic_noise(h, w, across_m, up_m):
+    ky = np.fft.fftfreq(h)[:, None] * PX * up_m
+    kx = np.fft.rfftfreq(w)[None, :] * PX * across_m
+    amp = np.exp(-(kx * kx + ky * ky) * 4)
+    n = np.fft.irfft2(amp * np.exp(2j * np.pi * rng.random(amp.shape)), s=(h, w))
+    return (n - n.min()) / (n.max() - n.min() + 1e-9)
+
+
+def smooth(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def cover(n, frac, soft=0.08):
+    """A mask over about `frac` of the tile: the noise's own quantile as the edge, so every strip gets its share."""
+    t = np.quantile(n, 1 - frac)
+    return smooth(n, t - soft, t + soft)
+
+
+weather = np.zeros((W, W, 4), np.float32)
+for kind, name, x0, y0, w, h, rep in regions:
+    rep = max(8, min(rep, h))
+    roof = name.startswith("slate")
+    streaks = cover(periodic_noise(rep, w, 0.12, 1.8), 0.35, 0.12)          # rain's long streaks down the stone
+    blotch = cover(periodic_noise(rep, w, 0.8, 0.8), 0.3, 0.15)
+    grime = np.clip(0.7 * streaks + 0.6 * blotch, 0, 1)
+    patches = cover(periodic_noise(rep, w, 0.45, 0.35), 0.28, 0.05)          # stones of another tone, here and there
+    moss = cover(periodic_noise(rep, w, 0.3, 0.3), 0.4 if name == "plinth" else 0.18, 0.12)
+    var = periodic_noise(rep, w, 1.2 if roof else 2.5, 1.0 if roof else 2.0)  # the slate's tone in patches of a metre
+    var = smooth(var, np.quantile(var, 0.05), np.quantile(var, 0.95))
+    if kind == "opening":
+        grime, patches, moss, var = grime * 0.4, patches * 0, moss * 0, var * 0 + 0.5
+    elif roof:
+        grime, patches = grime * 0.6, patches * 0
+    elif name != "plinth":
+        moss = moss * 0
+    tile = np.stack([grime, patches, moss, var], axis=-1)
+    weather[y0:y0 + h, x0:x0 + w] = np.tile(tile, (math.ceil(h / rep), 1, 1))[:h]
+Image.fromarray(np.uint8(np.clip(weather * 255, 0, 255)), "RGBA").save(os.path.join(OUT, "church_weather.png"))
+spec["weathering"] = {
+    "texture": "church_weather.png",
+    "about": "As the house trim sheet's weathering (assets/houses/trim.json), its masks made per strip so one formula "
+             "serves the whole church: no roof-or-wall flag is needed. Dial it by wear like a house; the church of 1985 "
+             "about 0.6.",
+    "wear": {"new": 0.0, "church1985": 0.6},
+    "formula": ["albedo = mix(albedo, grime, clamp(wear * (0.55 * r + 0.6 * foot), 0, 1)), foot = 1 - clamp(z / 0.8)",
+                "albedo = mix(albedo, albedo * 0.7, wear * 0.8 * g)",
+                "albedo = mix(albedo, moss, wear * 0.7 * b)",
+                "albedo *= 0.8 + 0.4 * a"],
+    "grime": [58, 52, 44], "moss": [70, 82, 46],
+}
 
 albedo.save(os.path.join(OUT, "church_albedo.png")); normal.save(os.path.join(OUT, "church_normal.png")); orm.save(os.path.join(OUT, "church_orm.png"))
 with open(os.path.join(OUT, "church_atlas.json"), "w", encoding="utf-8", newline="\n") as f:
