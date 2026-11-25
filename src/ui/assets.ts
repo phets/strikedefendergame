@@ -2,7 +2,8 @@
  * The asset list (step C): one card per asset, picked by its number key or a click, with no instruction text
  * (docs/HOUSE-RULES.md 0b). Each card shows its key, name and weapon, a small drawing of its pattern's shape, and its
  * state as the world would show it: lit when ready; a countdown while its strike is on the way; a bar filling, with
- * its seconds, while it rearms. The card picked glows; the cursor ring is that asset's.
+ * its seconds, while it rearms. An aircraft's card also shows its hit points as a bar and a number; shot down, its card
+ * goes dark and cannot be picked. The card picked glows; the cursor ring is that asset's.
  *
  * @module
  */
@@ -10,7 +11,10 @@ import type { AssetSpec } from '../rules/battle';
 
 /** An asset's state for its card: ready, its strike on the way (seconds to impact), or rearming (seconds left, share
  * done). */
-export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number } | { kind: 'idle' };
+export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number } | { kind: 'idle' } | { kind: 'down' };
+
+/** An aircraft's hit points for its card: left and in all (none for an asset that flies no aircraft). */
+export type AssetHp = { now: number; max: number } | null;
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -28,18 +32,21 @@ function glyph(a: AssetSpec): string {
 /** The list in `host`: `pick(k)` is called with the asset's index when its key or card is pressed. */
 export function assetList(host: HTMLElement, assets: readonly AssetSpec[], pick: (k: number) => void) {
   host.className = 'assets';
-  host.innerHTML = assets.map((a, k) => `<div class="card" data-k="${k}"><div class="top"><span class="key">${k + 1}</span>${glyph(a)}<span class="name">${a.name}</span></div><div class="weapon">${a.weapon}</div><div class="state"></div><div class="bar"><i></i></div></div>`).join('');
+  host.innerHTML = assets.map((a, k) => `<div class="card" data-k="${k}"><div class="top"><span class="key">${k + 1}</span>${glyph(a)}<span class="name">${a.name}</span></div><div class="weapon">${a.weapon}</div><div class="state"></div><div class="bar"><i></i></div>${a.pass ? '<div class="hp"><b><i></i></b><span></span></div>' : ''}</div>`).join('');
   const cards = [...host.querySelectorAll<HTMLElement>('.card')];
   cards.forEach((c, k) => c.addEventListener('pointerdown', e => { e.stopPropagation(); pick(k); }));
   window.addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < assets.length) pick(k); });
   return {
     /** Each card's look for this frame: which is picked, and each asset's state. */
-    update(picked: number, states: readonly AssetState[]) {
+    update(picked: number, states: readonly AssetState[], hps: readonly AssetHp[]) {
       cards.forEach((c, k) => {
         const st = states[k]!;
         c.classList.toggle('picked', k === picked);
         c.classList.toggle('ready', st.kind === 'ready');
-        c.querySelector<HTMLElement>('.state')!.textContent = st.kind === 'ready' ? 'READY' : st.kind === 'inbound' ? `▼ ${mmss(st.inS)}` : st.kind === 'rearming' ? mmss(st.inS) : '—';
+        c.classList.toggle('down', st.kind === 'down');
+        const hp = hps[k];
+        if (hp) { c.querySelector<HTMLElement>('.hp b i')!.style.width = `${Math.round(100 * Math.max(0, hp.now) / hp.max)}%`; c.querySelector<HTMLElement>('.hp span')!.textContent = `${Math.max(0, Math.ceil(hp.now))}`; }
+        c.querySelector<HTMLElement>('.state')!.textContent = st.kind === 'ready' ? 'READY' : st.kind === 'inbound' ? `▼ ${mmss(st.inS)}` : st.kind === 'rearming' ? mmss(st.inS) : st.kind === 'down' ? '✕' : '—';
         c.querySelector<HTMLElement>('.bar i')!.style.width = `${Math.round(100 * (st.kind === 'ready' ? 1 : st.kind === 'rearming' ? st.done : 0))}%`;
       });
     },

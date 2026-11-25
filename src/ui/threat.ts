@@ -1,0 +1,67 @@
+/**
+ * The threat to the player's aircraft, shown in the world with no words (docs/HOUSE-RULES.md 0b): each anti-aircraft
+ * vehicle marked where it stands and its reach as a faint ring on the ground (amber a gun, violet a missile), dimmed while the player draws a pass
+ * for an aircraft flying above its ceiling; tracer from a gun to the aircraft it is firing at; a missile's trail from
+ * its launcher to its aircraft, fading; and smoke trailing an aircraft below half its hit points. All drawn from the
+ * rules' own state (src/rules/battle.ts gunsOn and shots), so what is seen is what is happening.
+ *
+ * @module
+ */
+import type { AaSpec } from '../rules/air';
+import type { XY } from '../rules/pattern';
+
+/** What drawing the threat needs of the page. */
+export interface ThreatContext {
+  project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  heightAt(x: number, y: number): number;
+}
+
+/** The threat for one frame: each anti-aircraft vehicle (where, its weapon), each gun's line of fire and each missile
+ * in flight (from, to, with heights), each aircraft's recent track if it is smoking, and the height of the aircraft
+ * the player is drawing a pass for (null when none). */
+export interface ThreatState {
+  aa: { at: XY; aa: AaSpec }[];
+  tracers: { from: XY; to: XY; toZ: number }[];
+  missiles: { from: XY; to: XY; toZ: number; age: number }[];
+  smoke: { track: { x: number; y: number; z: number }[] }[];
+  drawingHeight: number | null;
+  time: number;
+}
+
+/** How long a missile's trail shows after its hit, s. */
+export const TRAIL_S = 2.5;
+
+/** The threat as SVG for this frame. */
+export function threatSvg(c: ThreatContext, s: ThreatState): string {
+  const on = (p: XY, z?: number) => c.project({ x: p.x, y: p.y, z: z ?? c.heightAt(p.x, p.y) + 4 });
+  const path = (pts: { x: number; y: number }[]) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}`;
+  let svg = '';
+  for (const { at, aa } of s.aa) {
+    const ring = Array.from({ length: 49 }, (_, k) => { const a = (k / 48) * 2 * Math.PI, x = at.x + Math.sin(a) * aa.range, y = at.y + Math.cos(a) * aa.range; return on({ x, y }, c.heightAt(x, y)); });
+    if (!ring.some(p => p.isVisible)) continue;
+    const isOut = s.drawingHeight !== null && s.drawingHeight > aa.ceiling, colour = aa.kind === 'gun' ? '255,170,40' : '190,110,255';
+    svg += `<path d="${path(ring)}Z" fill="rgba(${colour},${isOut ? 0.02 : 0.08})" stroke="rgba(${colour},${isOut ? 0.2 : 0.85})" stroke-width="2.5" stroke-dasharray="${aa.kind === 'gun' ? '2 5' : '10 5'}"/>`;
+  }
+  // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
+  // ring is bigger than the view.
+  for (const { at, aa } of s.aa) {
+    const q = on(at, c.heightAt(at.x, at.y) + 30);
+    if (!q.isVisible) continue;
+    const colour = aa.kind === 'gun' ? '#ffaa28' : '#be6eff';
+    svg += `<path d="M${q.x},${q.y - 9}L${q.x + 7},${q.y}L${q.x},${q.y + 9}L${q.x - 7},${q.y}Z" fill="${colour}" stroke="#000" stroke-width="1.5"/>`;
+  }
+  // Tracer: a dashed bright line that crawls toward the aircraft with the game time.
+  for (const t of s.tracers) {
+    const a = on(t.from), b = on(t.to, t.toZ);
+    if (a.isVisible || b.isVisible) svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="rgba(255,220,90,0.9)" stroke-width="2" stroke-dasharray="3 9" stroke-dashoffset="${(-s.time * 120).toFixed(0)}"/>`;
+  }
+  for (const m of s.missiles) {
+    const a = on(m.from), b = on(m.to, m.toZ), fade = Math.max(0, 1 - m.age / TRAIL_S);
+    if (a.isVisible || b.isVisible) svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="rgba(240,240,240,${(0.85 * fade).toFixed(2)})" stroke-width="${(1 + 2 * fade).toFixed(1)}"/>`;
+  }
+  for (const sm of s.smoke) {
+    const pts = sm.track.map(p => c.project(p)).filter(p => p.isVisible);
+    if (pts.length > 1) svg += `<path d="${path(pts)}" fill="none" stroke="rgba(60,60,60,0.55)" stroke-width="5" stroke-linecap="round"/>`;
+  }
+  return svg;
+}

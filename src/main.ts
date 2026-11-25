@@ -9,8 +9,10 @@
  */
 import balanceTable from './balance.json';
 import { frameSteps, newClock, nextSpeed } from './rules/clock';
-import { approachOf, isLost, isReady, newBattle, orderStrike, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance } from './rules/battle';
-import { assetList, type AssetState } from './ui/assets';
+import { approachOf, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance } from './rules/battle';
+import { assetList, type AssetHp, type AssetState } from './ui/assets';
+import { threatSvg, TRAIL_S } from './ui/threat';
+import { flightAt, flightEnd } from './rules/air';
 import { balancePanel, loadKept } from './ui/balancePanel';
 import { roadGraph } from './rules/roadGraph';
 import { positionSvg } from './ui/position';
@@ -29,6 +31,9 @@ declare global {
   interface Window {
     __strike?: {
       pick(k: number): void;
+      /** The hit points the pass drawn now would cost (the number shown), and an aircraft asset's hit points left. */
+      forecastLoss(): number | null;
+      airHp(id: string): number;
       time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
@@ -79,10 +84,21 @@ async function start(): Promise<void> {
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
     approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), a, z); },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
+    forecast: (a, z) => {
+      // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
+      // whether a bomb silences a gun, so nothing is rounded. Worked out again only when either changes.
+      const key = `${asset().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
+      if (forecastCache.key !== key) {
+        const f = forecastPass(battle, BALANCE, asset(), a, z);
+        forecastCache = { key, value: f ? { from: f.flight.from, to: flightEnd(f.flight), heading: f.flight.heading, hot: f.hot, loss: f.loss, isDown: f.isDown } : null };
+      }
+      return forecastCache.value;
+    },
     pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
   }, asset);
   balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
-  const list = assetList(document.body.appendChild(document.createElement('div')), BALANCE.assets, k => { picked = k; });
+  let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
+  const list = assetList(document.body.appendChild(document.createElement('div')), BALANCE.assets, k => { if (!isDown(battle, BALANCE.assets[k]!)) picked = k; });
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyP') clock.isPaused = !clock.isPaused;
     if (e.code === 'BracketRight') clock.speed = nextSpeed(clock.speed, 1);
@@ -94,10 +110,27 @@ async function start(): Promise<void> {
   const readinessOf = (a: AssetSpec) => (isReady(battle, a) ? 1 : battle.strikes.some(k => k.asset === a.id) ? 0 : Math.max(0, 1 - ((battle.readyAt[a.id] ?? 0) - battle.time) / a.rearm));
   /** An asset's state for its card. */
   const stateOf = (a: AssetSpec): AssetState => {
+    if (isDown(battle, a)) return { kind: 'down' };
     if (isLost(battle)) return { kind: 'idle' };
     const landing = battle.strikes.find(k => k.asset === a.id);
     if (landing) return { kind: 'inbound', inS: landing.at - battle.time };
     return isReady(battle, a) ? { kind: 'ready' } : { kind: 'rearming', inS: (battle.readyAt[a.id] ?? 0) - battle.time, done: readinessOf(a) };
+  };
+
+  /** An aircraft asset's hit points for its card. */
+  const hpOf = (a: AssetSpec): AssetHp => (a.pass ? { now: battle.airHp[a.id] ?? 0, max: a.pass.hp } : null);
+  /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
+  const threatOf = () => {
+    const flightOf = (id: string) => battle.flights.find(f => f.id === id);
+    const placed = (id: string) => { const f = flightOf(id); if (!f) return null; const p = flightAt(f, battle.time); return { to: p, toZ: area.heightAt(p.x, p.y) + f.height }; };
+    return {
+      aa: battle.vehicles.flatMap(v => { const aa = typeOf(BALANCE, v).aa; if (!aa || v.hp <= 0 || v.along < 0) return []; const p = vehiclePlace(battle, v); return [{ at: { x: p.x, y: p.y }, aa }]; }),
+      tracers: Object.entries(battle.gunsOn).flatMap(([vid, fid]) => { const v = battle.vehicles.find(w => w.id === vid), t = placed(fid); if (!v || !t) return []; const p = vehiclePlace(battle, v); return [{ from: { x: p.x, y: p.y }, ...t }]; }),
+      missiles: battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + f.height, age: battle.time - m.t }] : []; }),
+      smoke: battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (BALANCE.assets.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height - 5 }; }) })),
+      drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
+      time: battle.time,
+    };
   };
 
   /** Every hit landed, with its ground height (kept, not made again each frame). */
@@ -106,6 +139,8 @@ async function start(): Promise<void> {
   window.__strike = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset()),
     pick: (k: number) => { picked = k; },
+    forecastLoss: () => forecastCache.value?.loss ?? null,
+    airHp: id => battle.airHp[id] ?? 0,
     hold: () => battle.hold, inside: () => battle.inside,
     aheadOfLead(seconds) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
@@ -132,9 +167,10 @@ async function start(): Promise<void> {
     const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks });
-    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${orders.draw()}</svg>`;
-    list.update(picked, BALANCE.assets.map(stateOf));
+    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (BALANCE.assets.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
+    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${orders.draw()}</svg>`;
+    list.update(picked, BALANCE.assets.map(stateOf), BALANCE.assets.map(hpOf));
     hud.textContent = `${mmss(battle.time)}${isLost(battle) ? ' · LOST' : clock.isPaused ? ' · PAUSED' : ''} · ×${clock.speed} · knocked out ${battle.kills}`;
     frames++;
     requestAnimationFrame(frame);
