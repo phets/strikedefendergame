@@ -8,13 +8,14 @@
  *   instance lists are rebuilt only when the camera has moved a few metres.
  * - Wind: each vertex sways by its `_wind` attribute (x: how far out on the tree, squared; y: its branch's phase), a
  *   slow lean and a quicker flutter, each tree in its own phase.
- * - Shadows: every tree casts and receives (the sun's cascades, daylight.ts).
+ * - Shadows: every tree casts and receives (the sun's cascades, daylight.ts); a leaf passes some light on (THROUGH),
+ *   so a crown's shade side is dark green, not black.
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, hash, instanceIndex, positionLocal, sin, time, vec3 } from 'three/tsl';
+import { attribute, float, hash, instanceIndex, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** The chunk's side, m, and the distance inside which a chunk draws its trees at the near level, m. */
@@ -23,6 +24,9 @@ const CHUNK = 100, NEAR = 140;
 const RECHOOSE = 4;
 /** The sway at a tree's top, m: the slow lean and the flutter. */
 const LEAN = 0.18, FLUTTER = 0.05;
+/** The light a leaf passes on (the sky's and the sun's through and around the crown), as a share of its own colour:
+ * without it a crown's shade side was black (the lead's finding on step 5); a wood in shade is dark green. */
+const THROUGH = vec3(0.3, 0.34, 0.27);
 
 /** One level of one tree: its meshes (bark, leaves), each with its geometry and material. */
 type Level = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
@@ -37,6 +41,8 @@ function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial 
     roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap, alphaTest: m.alphaTest, side: m.side, transparent: false,
   });
   out.name = m.name;
+  // Leaves (alpha-tested cards): the light through them, unshadowed and soft.
+  if (m.alphaTest > 0 && m.map) out.emissiveNode = texture(m.map, uv()).rgb.mul(THROUGH);
   const wind = attribute<'vec2'>('_wind', 'vec2'), phase = wind.y.mul(6.283).add(hash(instanceIndex).mul(40));
   const lean = sin(time.mul(0.7).add(phase.mul(0.3))).mul(LEAN), flutter = sin(time.mul(3.1).add(phase)).mul(FLUTTER);
   out.positionNode = positionLocal.add(vec3(lean.add(flutter), float(0), lean.mul(0.6).sub(flutter)).mul(wind.x));

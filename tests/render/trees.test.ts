@@ -29,15 +29,16 @@ test('a wood is filled about 6 m apart, inside its cover only, on the ground', (
   }
 });
 
-test("a wood's edge is lower and broadleaved", () => {
+test("a wood's edge is lower and mostly broadleaved", () => {
   const trees = placeTrees(base), edge = trees.filter(t => t.x > 92), inner = trees.filter(t => t.x > 20 && t.x < 80 && t.y > 20 && t.y < 180);
   expect(edge.length).toBeGreaterThan(0);
-  for (const t of edge) { expect(t.scale).toBeLessThan(0.9); expect(t.variant).toBeGreaterThanOrEqual(2); }
+  for (const t of edge) expect(t.scale).toBeLessThan(0.9);
+  expect(edge.filter(t => t.variant >= 2).length).toBeGreaterThan(edge.length / 2);
   expect(inner.reduce((s, t) => s + t.scale, 0) / inner.length).toBeGreaterThan(0.9);
 });
 
 test('no tree where the ground is not clear, and the same trees every bake', () => {
-  const clear = { ...base, isClear: (x: number) => x < 50 };
+  const clear = { ...base, isClear: (x: number, _y: number, fromHouses: number) => x < 50 && fromHouses > 0 };
   expect(placeTrees(clear).every(t => t.x < 50)).toBe(true);
   expect(placeTrees(base)).toEqual(placeTrees(base));
 });

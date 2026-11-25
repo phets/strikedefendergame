@@ -294,9 +294,9 @@ function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFiel
     const i = Math.round((x - PATCH.x0) / WSTEP), j = Math.round((y - PATCH.y0) / WSTEP);
     return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i;
   };
-  const isClear = (x: number, y: number) => {
+  const isClear = (x: number, y: number, fromHouses: number) => {
     const c = cellOf(x, y);
-    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > 2.5 && e.houses[c]! > 4 && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5;
+    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > 2.5 && e.houses[c]! > fromHouses && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5;
   };
   const lines: TreeInputs['lines'] = [];
   for (const t of raw.tiles) for (const l of t.lines) {

@@ -3,12 +3,12 @@
  * trees kept. The old game's tiles carry only the map's single trees; its woods were filled as it drew them. So:
  *
  * - woods: every land-cover forest cell filled on a jittered grid about SPACING m apart; whole stands of a few hundred
- *   metres are spruce plantations or beech woods (the Rhön's), and a wood's edge (within EDGE m of open ground) is
- *   lower, broadleaved, ragged;
+ *   metres are spruce plantations or beech woods (the Rhön's, SPRUCE_SHARE spruce), and a wood's edge (within EDGE m
+ *   of open ground) is lower, ragged, mostly broadleaved;
  * - tree lines: oaks and beeches along a share of the tracks and minor roads (a stretch planted or not, by place),
  *   every 9 to 14 m a few metres off the way; along the streams' banks, closer; along a share of the fields' edges;
  * - the map's single trees where they stand;
- * - never on a road, a house or in water (the patch's distance fields, edges.ts).
+ * - never on a road or in water, nor in a house's yard (FROM_HOUSES; the patch's distance fields, edges.ts).
  *
  * Each tree: its place and ground height, its scale, its turn and its variant (VARIANTS). Drawn from the caller's
  * seeded `rnd` (fields.ts `seeded`): the same trees every bake. Pure.
@@ -20,6 +20,12 @@
 export const VARIANTS = ['spruce_a', 'spruce_b', 'beech_a', 'beech_b', 'oak_a', 'oak_b'] as const;
 /** The woods' spacing and how deep their edge is, m. */
 const SPACING = 6, EDGE = 9;
+/** How far a tree stands from a house's walls, m: a wood's (its crown clear of the yard: the lead's finding on step 5,
+ * woods standing in yards where the land cover calls a built place wood), and a lone or lined tree's. */
+const FROM_HOUSES = { wood: 11, single: 6 } as const;
+/** The share of a wood's inside that stands in spruce plantations (the Rhön's hill woods are largely spruce and beech
+ * in blocks; the land cover gives no forest type, so the stands are drawn by place). */
+const SPRUCE_SHARE = 0.6;
 
 /** A tree: x, y (the area's frame), z (the ground), scale, turn (radians) and variant. */
 export interface Tree { x: number; y: number; z: number; scale: number; turn: number; variant: number }
@@ -29,8 +35,8 @@ export interface TreeInputs {
   n: number; step: number; x0: number; y0: number;
   isForest: (c: number) => boolean;
   heightAt: (x: number, y: number) => number;
-  /** Whether a tree may stand at (x, y): off the roads, houses and water. */
-  isClear: (x: number, y: number) => boolean;
+  /** Whether a tree may stand at (x, y): off the roads and water, and at least `fromHouses` m from a house's walls. */
+  isClear: (x: number, y: number, fromHouses: number) => boolean;
   /** Lines to plant along: points (x, y, z triples), how far off them, how far apart, the share planted. */
   lines: { pts: readonly number[]; offset: number; every: [number, number]; share: number; broadleaf: boolean }[];
   /** The map's own single trees: x, y, conifer or not. */
@@ -48,10 +54,11 @@ function patchNoise(x: number, y: number, cell: number, salt: number): number {
 /** The patch's trees (the module comment). */
 export function placeTrees(t: TreeInputs, rnd: () => number): Tree[] {
   const out: Tree[] = [];
-  const add = (x: number, y: number, variant: number, scale: number) => {
-    if (t.isClear(x, y)) out.push({ x, y, z: t.heightAt(x, y), scale, turn: rnd() * Math.PI * 2, variant });
+  const adder = (fromHouses: number) => (x: number, y: number, variant: number, scale: number) => {
+    if (t.isClear(x, y, fromHouses)) out.push({ x, y, z: t.heightAt(x, y), scale, turn: rnd() * Math.PI * 2, variant });
   };
-  fillWoods(t, rnd, add);
+  fillWoods(t, rnd, adder(FROM_HOUSES.wood));
+  const add = adder(FROM_HOUSES.single);
   for (const l of t.lines) lineTrees(l, rnd, add);
   for (const s of t.single) add(s.x, s.y, s.conifer ? (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1), 0.8 + rnd() * 0.35);
   return out;
@@ -69,7 +76,7 @@ function fillWoods(t: TreeInputs, rnd: () => number, add: (x: number, y: number,
     if (!forestAt(px, py)) continue;
     let isEdge = false;
     for (let k = 0; k < 8 && !isEdge; k++) { const a = (k / 8) * Math.PI * 2; isEdge = !forestAt(px + Math.cos(a) * edgeCells * t.step, py + Math.sin(a) * edgeCells * t.step); }
-    const isSpruce = !isEdge && patchNoise(px, py, 260, 1) < 0.45;
+    const isSpruce = patchNoise(px, py, 260, 1) < SPRUCE_SHARE && (!isEdge || rnd() < 0.35);
     if (isEdge && rnd() < 0.3) continue;
     const variant = isSpruce ? (rnd() < 0.5 ? 0 : 1) : rnd() < 0.75 ? 2 + (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1);
     add(px, py, variant, isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3);

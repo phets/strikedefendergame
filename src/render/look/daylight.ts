@@ -109,7 +109,9 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // its shadow). ?noao: the chain without GTAO (a test switch for the look pages).
   const lit = tuned('noao', 0) ? color.rgb : color.rgb.mul(occlusion.mul(0.6).add(0.4));
   // The grade: richer colour, and contrast round mid-grey (0.18 linear).
-  const graded = saturation(lit, float(1.25)).sub(0.18).mul(1.22).add(0.18).max(0);
+  // The contrast is a power round mid-grey, so it steepens the middle without crushing the shade to black (a straight
+  // line round 0.18 took 0.05 to 0.02: step 5's black shade under the woods).
+  const graded = saturation(lit, float(1.25)).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
   const pipeline = new THREE.RenderPipeline(renderer);
   // ?notraa: the chain without TRAA (a test switch for the look pages).
   pipeline.outputNode = tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa') ? graded : traa(graded, depth, scenePass.getTextureNode('velocity'), camera);
