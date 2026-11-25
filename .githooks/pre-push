@@ -1,0 +1,4 @@
+#!/bin/sh
+# The check before every push (docs/HOUSE-RULES.md): lint, types and build, the rules' tests, the headless smoke.
+# Installed by `npm run hooks`. Never skipped.
+npm run check || { echo "pre-push: npm run check failed; nothing pushed." >&2; exit 1; }

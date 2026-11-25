@@ -1,0 +1,114 @@
+/**
+ * Ordering the asset, with no instruction text: the ground and the cursor say it (the owner's rule of 2026-11-25,
+ * "think AAA, diegetic, spatial"). Everything here is drawn ON the ground (its points follow the terrain, projected):
+ *
+ * - The cursor carries a ring on the ground: solid when the asset is ready ("you can strike here"); hollow and dim
+ *   with a thin arc that fills as it rearms when it is not.
+ * - On the press the ring locks as the pattern's start and the tightest pattern shows at once (a click's meaning is
+ *   seen before the release). Dragging spreads the impact marks from the press to the cursor (src/rules/pattern.ts);
+ *   the denser the pattern, the brighter its marks. Past the weapon's greatest length the pattern's end stops and a
+ *   faint tether runs on to the cursor.
+ * - The time to impact is a small number at the pattern. Once ordered, the pattern stays on the ground, dimmer, its
+ *   number counting down, until the impacts.
+ * - A right-click or Escape during the drag cancels it.
+ *
+ * Drawing and input only: the rules take the order (src/rules/battle.ts orderStrike).
+ *
+ * @module
+ */
+import type { Balance } from '../rules/battle';
+import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
+import { createRng } from '../rules/rng';
+
+/** What ordering needs of the page. */
+export interface OrderContext {
+  /** The ground under a screen point (CSS px), or null. */
+  groundAt(px: number, py: number): { x: number; y: number; z: number } | null;
+  /** A point of the area on the screen (CSS px). */
+  project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  /** The metres a screen pixel covers at a point. */
+  metresPerPx(p: { x: number; y: number; z: number }): number;
+  /** The ground's height at a point. */
+  heightAt(x: number, y: number): number;
+  /** How ready the asset is, 0 (just ordered) to 1 (ready). */
+  readiness(): number;
+  /** The asset's approach for a click, rad. */
+  approach(): number;
+  /** Orders the strike drawn from `start` to `end`. */
+  order(start: XY, end: XY): void;
+  /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
+  pending(): { laid: Laid; aims: XY[]; inS: number }[];
+}
+
+/** The cursor ring's radius on screen, px. */
+const RING_PX = 13;
+/** The colours: ready, the pattern being drawn, an ordered pattern waiting, the not-ready ring. */
+const GOLD = '255,210,74', DIM = '200,200,200';
+
+/** Seconds as m:ss. */
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+
+/** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame. */
+export function listenOrders(el: HTMLElement, c: OrderContext, b: Balance): { draw(): string } {
+  let cursor: XY | null = null, start: XY | null = null;
+  const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
+  const cancel = () => { start = null; };
+  el.addEventListener('pointermove', e => { cursor = toGround(e) ?? cursor; });
+  el.addEventListener('pointerleave', () => { if (!start) cursor = null; });
+  // Taken before the camera's own (capture): a right press during the drag cancels it and turns nothing.
+  el.addEventListener('pointerdown', e => {
+    if (e.button === 2 && start) { cancel(); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (e.button !== 0 || c.readiness() < 1) return;
+    start = toGround(e);
+    if (start) { cursor = start; el.setPointerCapture(e.pointerId); }
+  }, { capture: true });
+  el.addEventListener('pointerup', e => {
+    if (e.button !== 0 || !start) return;
+    c.order(start, toGround(e) ?? cursor ?? start);
+    start = null;
+  });
+  window.addEventListener('keydown', e => { if (e.code === 'Escape') cancel(); });
+
+  const at = (p: XY) => ({ ...p, z: c.heightAt(p.x, p.y) });
+  const on = (p: XY) => c.project(at(p));
+  /** A ring of `rPx` screen pixels on the ground round `p`, as screen points (following the terrain). */
+  const ring = (p: XY, rPx: number, from = 0, to = 1) => {
+    const r = rPx * c.metresPerPx(at(p)), n = 32;
+    return Array.from({ length: Math.round(n * (to - from)) + 1 }, (_, k) => { const a = 2 * Math.PI * (from + k / n); return on({ x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r }); });
+  };
+  const path = (pts: { x: number; y: number }[], close: boolean) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
+  const small = (p: { x: number; y: number }, text: string, alpha: number) => `<text x="${p.x + 12}" y="${p.y - 10}" fill="rgba(${GOLD},${alpha})" stroke="rgba(0,0,0,${alpha})" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${text}</text>`;
+
+  /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
+  const pattern = (laid: Laid, aims: XY[], alpha: number, label: string) => {
+    const p = b.asset.pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
+    let svg = '';
+    if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
+    else if (laid.length > 0) svg += `<path d="${path([on(laid.start), on(offset(laid.start, laid.heading, laid.length, 0))], false)}" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
+    // Closer marks brighter: the density at a glance.
+    const markAlpha = alpha * (0.35 + 0.65 * dense);
+    for (const q of aims) { const s = on(q); if (s.isVisible) svg += `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${3 + 2 * dense}" fill="rgba(${GOLD},${markAlpha})" stroke="rgba(0,0,0,${alpha * 0.8})"/>`; }
+    return svg + small(on(laid.start), label, alpha);
+  };
+
+  return {
+    draw() {
+      let svg = '';
+      for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
+      if (start) {
+        const end = cursor ?? start, laid = layPattern(b.asset.pattern, start, end, c.approach());
+        // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
+        svg += pattern(laid, aimsOf(b.asset.pattern, laid, createRng(7)), 1, mmss(b.asset.toImpact));
+        if (laid.isAtMax) svg += `<path d="${path([on(offset(laid.start, laid.heading, laid.length, 0)), on(end)], false)}" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
+        svg += `<path d="${path(ring(start, RING_PX), true)}" fill="none" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+        return svg;
+      }
+      if (!cursor) return svg;
+      const ready = c.readiness();
+      if (ready >= 1) return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="rgba(${GOLD},0.15)" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+      // Not ready: hollow and dim, a thin arc filling as it rearms.
+      return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="none" stroke="rgba(${DIM},0.4)" stroke-width="1.5"/>`
+        + `<path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}" fill="none" stroke="rgba(${DIM},0.85)" stroke-width="2"/>`;
+    },
+  };
+}

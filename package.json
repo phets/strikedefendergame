@@ -1,0 +1,30 @@
+{
+  "name": "strikedefendergame",
+  "private": true,
+  "version": "0.0.1",
+  "description": "A tower defence where the player calls strikes (1985, Point Alpha): a browser game, WebGPU required.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node tools/inline.mjs",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "smoke": "node tools/smoke.mjs",
+    "check": "npm run lint && npm run build && npm run test && npm run smoke",
+    "preview": "node tools/preview.mjs",
+    "hooks": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/three": "0.186.0",
+    "eslint": "^10.14.0",
+    "playwright": "^1.49.1",
+    "typescript": "5.6.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "5.4.11",
+    "vitest": "2.1.8"
+  },
+  "dependencies": {
+    "three": "0.186.1"
+  }
+}

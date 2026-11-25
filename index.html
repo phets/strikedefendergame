@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Strike Defender (a video game)</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      .nogpu { color: #e8e8e8; font: 16px sans-serif; max-width: 560px; margin: 20vh auto; }
+      .overlay, .overlay svg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .hud { white-space: pre; position: fixed; left: 12px; bottom: 12px; font: 13px monospace; color: #e8e8e8; background: rgba(0, 0, 0, 0.6); padding: 8px; border-radius: 4px; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code.",
+  "column": {
+    "vehicles": 8,
+    "gap": 45,
+    "speed": 9,
+    "hp": 100,
+    "every": 75,
+    "firstAt": 3
+  },
+  "asset": {
+    "name": "BUFF 31",
+    "weapon": "Mk 82 stick",
+    "pattern": {
+      "shape": "stick",
+      "count": 12,
+      "minSpacing": 10,
+      "maxSpacing": 60
+    },
+    "toImpact": 20,
+    "scatter": 12,
+    "radius": 40,
+    "damage": 140,
+    "rearm": 60,
+    "approach": 270
+  },
+  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north."
+}
