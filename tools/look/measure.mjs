@@ -1,0 +1,38 @@
+// The look trial's pictures and frame times (the engine track's scope): a look page served by Vite, opened in the
+// installed Chrome headless on the GPU (as tools/smoke.mjs), its report read (`window.__look`), its frames timed and a
+// screenshot taken. Run under the old repository's heavy queue (a browser on the GPU):
+//   node tools/look/measure.mjs <page, e.g. look/step0.html> <out.png> [width height]
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { chromium } from 'playwright';
+
+// The arguments after the script (run as `node measure.mjs ...`, or imported by `node -e`, where they start one sooner).
+const args = process.argv.slice(process.argv[1]?.endsWith('measure.mjs') ? 2 : 1);
+const [page = 'look/step0.html', out = 'look.png', w = '2560', h = '1440'] = args;
+// Vite serves the repository this script lives in, wherever it is run from.
+process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
+const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
+const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
+await server.listen();
+const url = `${server.resolvedUrls.local[0]}${page}`;
+const browser = await chromium.launch({
+  headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
+  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling', '--enable-unsafe-webgpu-timestamp-queries'],
+});
+const errors = [];
+try {
+  const tab = await browser.newPage({ viewport: { width: Number(w), height: Number(h) } });
+  tab.on('pageerror', e => errors.push(String(e)));
+  tab.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await tab.goto(url, { waitUntil: 'load', timeout: 120000 });
+  await tab.waitForFunction(() => window.__look?.ready, null, { timeout: 300000 });
+  const report = await tab.evaluate(() => ({ adapter: window.__look.adapter, shortfall: window.__look.shortfall, trees: window.__look.trees }));
+  const warm = report.shortfall?.some(s => s.startsWith('failed')) ? null : await tab.evaluate(() => window.__look.frames(60));
+  const timed = warm ? await tab.evaluate(() => window.__look.frames(240)) : null;
+  await tab.screenshot({ path: out });
+  console.log(JSON.stringify({ page, size: `${w}x${h}`, ...report, warm, timed, errors: errors.slice(0, 5) }));
+} finally {
+  await browser.close();
+  await server.close();
+}
