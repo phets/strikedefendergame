@@ -16,7 +16,11 @@ describe('portraits', () => {
     expect(portraitOf('hog-2')).toBe(PORTRAITS.a10);
     expect(portraitOf('heavy')).toBe(PORTRAITS.m110);
   });
+  it('draws every enemy vehicle type, for the next wave\'s silhouettes', () => {
+    for (const t of Object.keys(balance.types)) expect(portraitOf(t), t).toBeTruthy();
+    expect(portraitOf('zsu234')).toBe(PORTRAITS.zsu23_4);
+  });
   it('says none for what is not drawn', () => {
-    expect(portraitOf('t72')).toBeUndefined();
+    expect(portraitOf('bmp2')).toBeUndefined();
   });
 });

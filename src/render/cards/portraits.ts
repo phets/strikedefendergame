@@ -28,10 +28,12 @@ export const portraitsReady: Promise<void> = Promise.all(Object.entries(FILES).m
   try { PORTRAITS[id] = URL.createObjectURL(new Blob([await (await fetch(url)).arrayBuffer()], { type: 'image/webp' })); } catch { /* its file's URL kept */ }
 })).then(() => undefined);
 
-/** The piece each artillery asset fires (src/balance.json's assets: the M102 105 mm, the M110 203 mm). */
-const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
+/** The piece each artillery asset fires (src/balance.json's assets: the M102 105 mm, the M110 203 mm); the enemy's
+ * vehicle types' models whose id differs from the type's (src/render/units/lookUnits.ts MODELS). */
+const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110', zsu234: 'zsu23_4' };
 
-/** The portrait's URL for `id` (an asset's, a vehicle type's or a model's), or undefined if none is drawn. */
+/** The portrait's URL for `id` (an asset's, a vehicle type's or a model's), or undefined if none is drawn. The enemy's
+ * vehicles (t72, zsu234, sa9) are drawn from the side, for their silhouettes. */
 export function portraitOf(id: string): string | undefined {
   const type = id.replace(/-\d+$/, '');
   return PORTRAITS[MODEL_OF[type] ?? PIECE_OF[type] ?? type];
