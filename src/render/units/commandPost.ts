@@ -19,7 +19,8 @@
  *
  * Real sizes are a few pixels from the play camera (about 1.4 m a pixel at 424 m, 5 at 1,500 m), so, as the units' pins
  * (unitMarkers.ts), the flag and its mast, and each pennant and its pole, keep a least size on the screen (FLAG_PX,
- * PENNANT_PX): grown from their foot when the camera is far; and the smoke grows with the distance too (SMOKE_M_PX).
+ * PENNANT_PX): grown from their foot when the camera is far; and the smoke grows with the distance too (SMOKE_M_PX). The
+ * growing stops at about 1,600 m (FAR_M_PX): farther they shrink with the village.
  *
  * The mast, the pennants and the blue smoke are the held position's own kit (prepared spots for our units, later, have
  * none of them). Which roadblock falls is the picture's choice; the rules decide only the hold (src/rules/battle.ts).
@@ -52,6 +53,12 @@ const PENNANT = { pole: 14, size: 0.42 } as const;
 const NET_SCALE = 2;
 /** The least width on the screen, px, of the flag and of a pennant; the metres a pixel beyond which the smoke grows. */
 const FLAG_PX = 90, PENNANT_PX = 44, SMOKE_M_PX = 1.2;
+/** The metres a pixel covers beyond which nothing grows more (about 1,600 m from the play camera): the least sizes
+ * help the near and 1,500 m views, and farther the kit shrinks with the distance like the village under it (the lead:
+ * from 3 km the pennants and flags stacked into a blue wall). */
+const FAR_M_PX = 0.95;
+/** The metres a pixel covers at a point, as the least sizes count it (no more than FAR_M_PX). */
+const capped = (m: number) => Math.min(m, FAR_M_PX);
 /** Road crossings closer than this, m, make one roadblock. */
 const MERGE_M = 25;
 /** The most sandbags. */
@@ -313,11 +320,11 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
       const isLost = pos.hold <= 0;
       if (isLost && lostAt === null) lostAt = t;
       // The flag's height on the mast is the hold left; once lost it comes down and is gone. Both keep their least size.
-      const down = lostAt === null ? 0 : Math.min(1, (t - lostAt) / LOWER_S), g = surfaceAt(pos.x, pos.y), atPost = perPx(pos.x, pos.y, g);
+      const down = lostAt === null ? 0 : Math.min(1, (t - lostAt) / LOWER_S), g = surfaceAt(pos.x, pos.y), atPost = capped(perPx(pos.x, pos.y, g));
       pole.scale.setScalar(Math.max(1, (FLAG_PX * atPost) / FLAG.w));
       flag.position.set(0, flagHeight(pos.hold) * (1 - down) + (FLAG.h / 2) * down, 0);
       flag.visible = down < 1;
-      for (const b of blocks) layPennant(b, Math.max(1, (PENNANT_PX * perPx(b.nest.x, b.nest.y, g)) / (FLAG.w * PENNANT.size)));
+      for (const b of blocks) layPennant(b, Math.max(1, (PENNANT_PX * capped(perPx(b.nest.x, b.nest.y, g))) / (FLAG.w * PENNANT.size)));
       staffs.instanceMatrix.needsUpdate = true;
       // The smoke's colour the hold left: blue, grey, black (a column like the roadblocks' once lost); larger from afar.
       smokeColour(pos.hold, smokeNow);
@@ -325,7 +332,7 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
       post.density = isLost ? COLUMN.density : 1;
       post.isBurning = isLost;
       post.size = (isLost ? COLUMN.size : 1) * Math.max(1, atPost / SMOKE_M_PX);
-      for (let k = 1; k < signals.length; k++) signals[k]!.size = COLUMN.size * Math.max(1, perPx(signals[k]!.x, signals[k]!.y, g) / SMOKE_M_PX);
+      for (let k = 1; k < signals.length; k++) signals[k]!.size = COLUMN.size * Math.max(1, capped(perPx(signals[k]!.x, signals[k]!.y, g)) / SMOKE_M_PX);
     },
     dispose() {
       scene.remove(group);
