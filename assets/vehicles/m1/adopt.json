@@ -84,5 +84,20 @@
  "kinds": {
   "material_4": "glass"
  },
- "kindsNote": "the tracks share the paint's material (material_0): the track subtree is dark steel, its road wheels painted; material_4 is the sights' glass"
+ "kindsNote": "the tracks share the paint's material (material_0): the track subtree is dark steel, its road wheels painted; material_4 is the sights' glass",
+ "rootExtras": {
+  "recognitionPanel": {
+   "node": "turret",
+   "centre": [
+    0.0,
+    1.99,
+    1.75
+   ],
+   "size": [
+    2.0,
+    0.6
+   ],
+   "about": "the flat place for the game's recognition cloth, in the turret's roof, glTF frame (+Y up, forward -Z); the cloth's long side across (x)"
+  }
+ }
 }

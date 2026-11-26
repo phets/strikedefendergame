@@ -579,6 +579,8 @@ for o in ALL:
 root["size"] = CFG["size"]
 root["credit"] = CFG["credit"]
 root["about"] = CFG["about"]
+for k_, v_ in CFG.get("rootExtras", {}).items():                      # e.g. where the game lays its recognition cloth
+    root[k_] = v_
 GLB = os.path.join(OUT, NAME + ".glb")
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", use_selection=True, export_extras=True, export_yup=True,
