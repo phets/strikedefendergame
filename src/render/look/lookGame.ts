@@ -89,12 +89,29 @@ async function start(): Promise<void> {
     requestAnimationFrame(frame);
   };
   // The measure's views: over the square from the play camera's 300 m; over the southern column as it comes in.
+  /** The camera over the first running vehicle of `type` (the battle run on till they are in), tilted `el`, from `dist`. */
+  const aaView = (type: string, el: number, dist: number) => {
+    while (battle.time < 200 && !battle.vehicles.some(w => w.hp > 0 && w.along > 0 && w.type === type)) tick(0.25);
+    const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type === type), p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 };
+    Object.assign(camera, { at: { x: p.x, y: p.y }, az: (40 * Math.PI) / 180, el, dist });
+  };
   const views: Record<string, () => void> = {
     square: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
     // A roadblock from close by (the south-east one, where the road crosses the position's edge).
     block: () => Object.assign(camera, { at: { x: 776, y: -4591 }, az: (200 * Math.PI) / 180, el: 0.5, dist: 120 }),
     // The position from steeply above (the play camera tilted down).
     postDown: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 1.25, dist: 600 }),
+    // The anti-aircraft's reach shown by its fire (aaReach.ts): the first gun from the play camera's distance, wider, and
+    // from steeply above; the first launcher wide.
+    gunPlay: () => aaView('zsu234', Math.PI / 4, 424),
+    // The play camera looking at a gun's reach's edge (where a pass is drawn), 700 m north-east of it.
+    gunEdge: () => { aaView('zsu234', Math.PI / 4, 424); camera.at = { x: camera.at.x + 495, y: camera.at.y + 495 }; },
+    gunRing: () => aaView('zsu234', 1.3, 2600),
+    gunReach: () => aaView('zsu234', 0.5, 1100),
+    gunWide: () => aaView('zsu234', 0.45, 2200),
+    gunDown: () => aaView('zsu234', 1.3, 1800),
+    launchReach: () => aaView('sa9', 0.4, 3000),
+    gunFar: () => aaView('zsu234', 0.9, 3200),
     // The position from 3 km (the least sizes stop growing: no blue wall).
     post3000: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.45, dist: 3000 }),
     // The position from 1,500 m (the post must read there: commandPost.ts).

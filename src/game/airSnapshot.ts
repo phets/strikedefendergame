@@ -1,8 +1,8 @@
 /**
  * The snapshot's air fields from the rules' state (src/render/view.ts Snapshot `missiles`, `aaGuns`, `aaMissiles`;
- * agreed with the Architect, 2026-11-26): the player's guided missiles in the air with their heading and climb from
+ * `aa`; agreed with the Architect, 2026-11-26): the player's guided missiles in the air with their heading and climb from
  * their motion between frames, each anti-aircraft gun firing this frame, and each anti-aircraft missile fired within
- * TRAIL_S s. The rules are only read.
+ * TRAIL_S s; and every anti-aircraft vehicle running with its reach. The rules are only read.
  *
  * @module
  */
@@ -10,7 +10,7 @@
 import { flightAt, flightHeight } from '../rules/air';
 import { vehiclePlace, type Battle } from '../rules/battle';
 import { TRAIL_S } from '../ui/threat';
-import type { MissilePose, Snapshot, Xyz } from '../render/view';
+import type { AaPose, MissilePose, Snapshot, Xyz } from '../render/view';
 
 /** How high over the ground an anti-aircraft vehicle's fire starts, m (its gun or rail over the hull). */
 const MUZZLE = 3;
@@ -34,7 +34,7 @@ export function airSnapshot(heightAt: (x: number, y: number) => number) {
   };
   return {
     /** The air fields for battle `s` now. */
-    of(s: Battle): Pick<Snapshot, 'missiles' | 'aaGuns' | 'aaMissiles'> {
+    of(s: Battle): Pick<Snapshot, 'missiles' | 'aaGuns' | 'aaMissiles' | 'aa'> {
       const missiles: MissilePose[] = [];
       for (const m of s.missiles) {
         if (!m.at) continue;
@@ -54,7 +54,14 @@ export function airSnapshot(heightAt: (x: number, y: number) => number) {
         return from && to ? [{ from, to }] : [];
       });
       const aaMissiles = s.shots.filter(m => s.time - m.t < TRAIL_S).map(m => ({ from: { x: m.from.x, y: m.from.y, z: heightAt(m.from.x, m.from.y) + MUZZLE }, flight: m.flight, t: m.t }));
-      return { missiles, aaGuns, aaMissiles };
+      // Every anti-aircraft vehicle running, with its reach (the look shows it by its fire).
+      const aa: AaPose[] = s.vehicles.flatMap(v => {
+        const spec = s.cfg?.types[v.type]?.aa;
+        if (!spec || v.hp <= 0 || v.along < 0) return [];
+        const p = vehiclePlace(s, v), firingAt = s.gunsOn[v.id];
+        return [{ id: v.id, x: p.x, y: p.y, z: heightAt(p.x, p.y), kind: spec.kind, reach: spec.range, ceiling: spec.ceiling, ...(firingAt ? { firingAt } : {}) }];
+      });
+      return { missiles, aaGuns, aaMissiles, aa };
     },
   };
 }
