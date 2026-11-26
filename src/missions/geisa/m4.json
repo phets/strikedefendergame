@@ -39,8 +39,8 @@
     ]
   },
   "waves": {
-    "first": 20,
-    "every": 70,
+    "first": 40,
+    "every": 85,
     "list": [
       {
         "entry": "south",
