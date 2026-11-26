@@ -91,7 +91,7 @@ export function beginPlay(table: Balance): Play | undefined {
   const store = storeOf(), g = loadProgress(store, CHAPTERS[0]?.start ?? []);
   const m = id ? MISSIONS[id] : undefined, c = id ? chapterOf(id) : undefined;
   if (!m || !c) { showChapter(store, g); return undefined; }
-  Object.assign(table, missionBalance(table, m, g.unlocked));
+  Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
   showScreen({ is: 'mission', id: m.id });
   return { seed: m.seed, watch: s => watchMission(store, g, c, m, s) };
 }

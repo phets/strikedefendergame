@@ -17,8 +17,9 @@ import type { Tally } from '../rules/tally';
  * pips (the win first), and whether it is the next one to play. */
 export interface MissionTile { id: string; n: number; isOpen: boolean; stars: boolean[]; isNext: boolean }
 
-/** An offer on the chapter screen: its id, kind and price, whether it is had and whether it can be bought now. */
-export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean }
+/** An offer on the chapter screen: its id, kind and price, whether it is had and whether it can be bought now, and
+ * for an upgrade the asset it changes. */
+export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean; asset?: string }
 
 /** The chapter screen. */
 export interface ChapterModel {
@@ -33,8 +34,7 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   const tiles = c.missions.map((id, j) => ({ id, n: j + 1, isOpen: isMissionOpen(g, r, c, j), stars: pips(id), isNext: false }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
-  // An upgrade is not sold until its rule exists (what it changes comes with OL3): never a purchase that does nothing.
-  const offers = c.offers.filter(o => o.kind !== 'upgrade').map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
+  const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}) }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
   return { id: c.id, currency: g.currency, missions: tiles, offers, next: after };
 }

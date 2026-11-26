@@ -32,14 +32,32 @@
       "price": 350
     },
     {
+      "id": "weasel",
+      "kind": "aircraft",
+      "price": 500
+    },
+    {
+      "id": "buff",
+      "kind": "aircraft",
+      "price": 700
+    },
+    {
       "id": "hog-rounds",
       "kind": "upgrade",
-      "price": 400
+      "price": 400,
+      "asset": "hog",
+      "set": {
+        "weapon.rounds": 3
+      }
     },
     {
       "id": "light-shells",
       "kind": "upgrade",
-      "price": 450
+      "price": 450,
+      "asset": "light",
+      "set": {
+        "weapon.radius": 40
+      }
     }
   ],
   "pay": {

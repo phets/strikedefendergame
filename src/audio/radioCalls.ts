@@ -3,18 +3,19 @@
  * found by comparing the HUD model (src/game/hudModel.ts) with the last frame's. A pilot checks in when his strike is
  * ordered, calls off target when it has landed, calls taking fire when his hit points drop, and the controller calls
  * him lost when he is shot down; a battery calls "shot" when it fires and "splash" a few seconds before its rounds
- * land; the controller acknowledges a check-in and warns of each wave. Short phrases, babbled (never words the player
+ * land; the controller acknowledges a check-in, comes on the air as the mission opens, and warns of each wave before it comes. Short phrases, babbled (never words the player
  * must understand, never instructions). Pure.
  *
  * @module
  */
 import type { HudModel } from '../game/hudModel';
+import { WAVE_WARN_S } from './cues';
 
 /** Who speaks: an aircraft's pilot (by its model, for his voice), a battery, or the forward controller. */
 export type Speaker = { kind: 'pilot'; model: string; asset: string } | { kind: 'battery'; asset: string } | { kind: 'fac' };
 
 /** What is said: the call, by whom (the call names the phrase's shape, its syllables). */
-export type CallKind = 'checkIn' | 'ack' | 'offTarget' | 'takingFire' | 'lost' | 'shot' | 'splash' | 'wave';
+export type CallKind = 'onStation' | 'checkIn' | 'ack' | 'offTarget' | 'takingFire' | 'lost' | 'shot' | 'splash' | 'wave';
 
 /** A call: what, by whom, and how urgent (an urgent call is never dropped, and pushes in first). */
 export interface RadioCall { kind: CallKind; speaker: Speaker; isUrgent: boolean }
@@ -32,6 +33,7 @@ interface Was { state: string; inS: number; hp: number }
 export class RadioCalls {
   private was = new Map<string, Was>();
   private wave = -1;
+  private nextIn = Infinity;
 
   /** The calls of frame `hud` (none on the first). */
   next(hud: HudModel | undefined): RadioCall[] {
@@ -54,8 +56,11 @@ export class RadioCalls {
       if (isAir && a.state.kind !== 'down' && hp < w.hp) out.push({ kind: 'takingFire', speaker: me, isUrgent: true });
       if (a.state.kind === 'down' && w.state !== 'down') out.push({ kind: 'lost', speaker: FAC, isUrgent: true });
     }
-    if (!first && hud.wave > this.wave) out.push({ kind: 'wave', speaker: FAC, isUrgent: false });
-    this.was = now; this.wave = hud.wave;
+    // The controller on the air as the mission opens, and again WAVE_WARN_S before each wave comes.
+    const nextIn = hud.next?.inS ?? Infinity;
+    if (first) out.push({ kind: 'onStation', speaker: FAC, isUrgent: false });
+    else if (nextIn <= WAVE_WARN_S && this.nextIn > WAVE_WARN_S) out.push({ kind: 'wave', speaker: FAC, isUrgent: false });
+    this.was = now; this.wave = hud.wave; this.nextIn = nextIn;
     return out;
   }
 }
