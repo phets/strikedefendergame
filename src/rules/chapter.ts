@@ -41,11 +41,12 @@ export interface OuterRules {
  * `assets`), or an upgrade between missions (its id; what it changes comes with its rule), and its price. */
 export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number }
 
-/** A chapter's file: its area and patch, its missions in order (by id), its offers, and its pay: for a first win, for
+/** A chapter's file: its area and patch, the types a new game starts with (`start`, the first chapter's), its
+ * missions in order (by id), its offers, and its pay: for a first win, for
  * each first star (or every run's, `everyRun`, unless the mission sets its own), the share of the kills above a
  * mission's best (`AB`), the share of the kill money unspent (`C`). */
 export interface Chapter {
-  id: string; area: string; patch: string; missions: string[]; offers: Offer[];
+  id: string; area: string; patch: string; start?: string[]; missions: string[]; offers: Offer[];
   pay: { win: number; star: number; killShare: number; unspentShare: number };
 }
 

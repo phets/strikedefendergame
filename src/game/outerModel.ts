@@ -1,0 +1,59 @@
+/**
+ * What the outer loop's screens show (a video game; OL7's data model, as src/game/hudModel.ts is the HUD's): the
+ * chapter (its missions in order, each open or dark with its three star pips; the stars toward the next chapter; the
+ * currency; the offers with their prices) and a mission's result (the win, each condition's figure against its
+ * target, the stars earned, the pay). Pure: the screens only draw it (src/ui/outer/outerScreens.ts, dressed later by
+ * the UI). No words: ids, glyph keys and numbers.
+ *
+ * @module
+ */
+import { starsEarned, type Chapter, type OuterRules } from '../rules/chapter';
+import type { Mission } from '../rules/mission';
+import { chapterStars, isChapterOpen, isMissionOpen, payOf, type Played, type Progress } from '../rules/progress';
+import { figureOf, isMet, targetOf, type Condition } from '../rules/stars';
+import type { Tally } from '../rules/tally';
+
+/** A mission's tile on the chapter screen: its number in the chapter (from 1), whether it can be played, its star
+ * pips (the win first), and whether it is the next one to play. */
+export interface MissionTile { id: string; n: number; isOpen: boolean; stars: boolean[]; isNext: boolean }
+
+/** An offer on the chapter screen: its id, kind and price, whether it is had and whether it can be bought now. */
+export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean }
+
+/** The chapter screen. */
+export interface ChapterModel {
+  id: string; currency: number; missions: MissionTile[]; offers: OfferTile[];
+  /** The stars got in this chapter, those the next one needs, and whether it is open (none: no next chapter). */
+  next: { stars: number; need: number; isOpen: boolean } | null;
+}
+
+/** The chapter screen of chapter `k`. */
+export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission>, k: number): ChapterModel {
+  const c = chapters[k]!, pips = (id: string) => g.missions[id]?.stars ?? (missions[id] ? [false, ...missions[id].stars.map(() => false)] : []);
+  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, isOpen: isMissionOpen(g, r, c, j), stars: pips(id), isNext: false }));
+  const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
+  if (next) next.isNext = true;
+  // An upgrade is not sold until its rule exists (what it changes comes with OL3): never a purchase that does nothing.
+  const offers = c.offers.filter(o => o.kind !== 'upgrade').map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
+  const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
+  return { id: c.id, currency: g.currency, missions: tiles, offers, next: after };
+}
+
+/** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and
+ * whether it earned its star (met on a win; src/rules/chapter.ts `starsEarned`). */
+export interface ConditionLine { is: Condition['is']; figure: number; target: number; isMet: boolean; isStar: boolean }
+
+/** The result screen: won or lost, each condition, the stars earned this run (the win first), the pay, the
+ * currency after it, and the next mission's id when there is one open. */
+export interface ResultModel { won: boolean; conditions: ConditionLine[]; stars: boolean[]; pay: number; currency: number; next: string | null }
+
+/** The result of mission `m` (of chapter `c`) as played: `t` its tally at the end, `p` the play, `before` the
+ * progress before it was recorded and `after` the progress after. */
+export function resultModel(r: OuterRules, c: Chapter, m: Mission, t: Tally, p: Played, before: Progress, after: Progress): ResultModel {
+  const lines = m.stars.map(q => ({ is: q.is, figure: Math.round(figureOf(t, q)), target: targetOf(q), isMet: isMet(t, q) }));
+  const stars = starsEarned(r, p.won, lines.map(q => q.isMet)), skip = stars.length - lines.length;
+  const conditions = lines.map((q, j) => ({ ...q, isStar: !!stars[skip + j] }));
+  const k = c.missions.indexOf(m.id), next = c.missions[k + 1];
+  return { won: p.won, conditions, stars, pay: payOf(r, c, before.missions[m.id], p, m.pay),
+    currency: after.currency, next: next && isMissionOpen(after, r, c, k + 1) ? next : null };
+}

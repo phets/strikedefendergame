@@ -1,0 +1,47 @@
+/**
+ * The outer loop's screens' data (a video game; OL7): the chapter's tiles and the result's lines.
+ *
+ * @module
+ */
+import { describe, expect, it } from 'vitest';
+import { chapterModel, resultModel } from '../src/game/outerModel';
+import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+import { buyOffer, newProgress, recordPlay } from '../src/rules/progress';
+import type { Tally } from '../src/rules/tally';
+
+const c = CHAPTERS[0]!, m1 = MISSIONS[c.missions[0]!]!;
+
+describe('the chapter screen', () => {
+  it('opens the first mission only, its pips hollow, the offers out of reach', () => {
+    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    expect(v.missions.map(t => t.isOpen)).toEqual(c.missions.map((_, k) => k === 0));
+    expect(v.missions[0]).toMatchObject({ isNext: true, stars: [false, false, false] });
+    expect(v.offers.every(o => !o.canBuy && o.kind !== 'upgrade')).toBe(true);
+  });
+
+  it('after a win: its stars kept, the next open, an offer bought with the pay', () => {
+    let g = recordPlay(newProgress(c.start ?? []), OUTER, c, m1.id, { won: true, stars: [true, true, false], kills: 0, unspent: 0 }, m1.pay);
+    g = { ...g, currency: g.currency + 1000 };
+    const v = chapterModel(g, OUTER, CHAPTERS, MISSIONS, 0);
+    expect(v.missions[0]!.stars).toEqual([true, true, false]);
+    expect(v.missions[1]).toMatchObject({ isOpen: true, isNext: true });
+    const offer = v.offers.find(o => o.canBuy)!;
+    expect(chapterModel(buyOffer(g, c, offer.id), OUTER, CHAPTERS, MISSIONS, 0).offers.find(o => o.id === offer.id)!.isHad).toBe(true);
+  });
+});
+
+describe('the result screen', () => {
+  it('shows each condition against its target, the win as the first star, the pay and the next mission', () => {
+    const t = { hold: 100, entered: 0, downed: 1, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;
+    const before = newProgress([]), p = { won: true, stars: [true, false, true], kills: 0, unspent: 0 };
+    const after = recordPlay(before, OUTER, c, m1.id, p, m1.pay), r = resultModel(OUTER, c, m1, t, p, before, after);
+    expect(r.conditions.map(q => [q.is, q.figure, q.isMet, q.isStar])).toEqual([['noLoss', 1, false, false], ['tempo', 5, true, true]]);
+    // Lost: a condition met earns nothing.
+    const lost = resultModel(OUTER, c, m1, t, { ...p, won: false }, before, before);
+    expect(lost.conditions.map(q => q.isStar)).toEqual([false, false]);
+    expect(lost.pay).toBe(0);
+    expect(r.stars).toEqual([true, false, true]);
+    expect(r.pay).toBe(m1.pay!.win + 2 * m1.pay!.star);
+    expect(r.next).toBe(c.missions[1]);
+  });
+});
