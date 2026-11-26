@@ -17,7 +17,7 @@ import type { Spot } from './ground';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import type { Offer } from './chapter';
-import { withUpgrades } from './upgrade';
+import { startAdds, withUpgrades } from './upgrade';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -81,7 +81,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (k < 0) throw new Error(`mission ${m.id}: no position ${w.to}`);
     return k + 1;
   });
-  const fleet = { ...b.fleet, ...m.fleet, start: m.fleet?.start ?? b.fleet?.start ?? [], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
+  const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
   return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [...(b.spots ?? []), ...(m.spots ?? [])] };
 }
 

@@ -17,32 +17,32 @@
     {
       "id": "viper",
       "kind": "aircraft",
-      "price": 300
+      "price": 200
     },
     {
       "id": "heavy",
       "kind": "battery",
-      "price": 250
+      "price": 150
     },
     {
       "id": "pig",
       "kind": "aircraft",
-      "price": 450
+      "price": 400
     },
     {
       "id": "cobra",
       "kind": "aircraft",
-      "price": 350
+      "price": 300
     },
     {
       "id": "weasel",
       "kind": "aircraft",
-      "price": 500
+      "price": 250
     },
     {
       "id": "buff",
       "kind": "aircraft",
-      "price": 700
+      "price": 500
     },
     {
       "id": "hog-rounds",
@@ -55,34 +55,11 @@
       "picto": "ammo"
     },
     {
-      "id": "light-shells",
+      "id": "second-hog",
       "kind": "upgrade",
-      "price": 450,
-      "asset": "light",
-      "set": {
-        "weapon.radius": 40
-      },
-      "picto": "blast"
-    },
-    {
-      "id": "heavy-shells",
-      "kind": "upgrade",
-      "price": 550,
-      "asset": "heavy",
-      "set": {
-        "weapon.radius": 80
-      },
-      "picto": "blast"
-    },
-    {
-      "id": "light-rate",
-      "kind": "upgrade",
-      "price": 600,
-      "asset": "light",
-      "set": {
-        "rearm": 10
-      },
-      "picto": "clock"
+      "price": 500,
+      "adds": "hog",
+      "picto": "aircraft"
     }
   ],
   "pay": {

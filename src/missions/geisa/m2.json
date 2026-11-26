@@ -22,8 +22,8 @@
     ]
   },
   "waves": {
-    "first": 20,
-    "every": 75,
+    "first": 40,
+    "every": 90,
     "list": [
       {
         "entry": "south",
@@ -38,7 +38,6 @@
           "t72",
           "t72",
           "zsu234",
-          "t72",
           "t72"
         ]
       },
@@ -48,11 +47,9 @@
           "t72",
           "sa9",
           "t72",
-          "zsu234",
-          "t72",
-          "t72",
           "t72"
-        ]
+        ],
+        "before": 110
       },
       {
         "entry": "northWest",
@@ -61,22 +58,12 @@
           "sa9",
           "t72",
           "zsu234",
-          "t72",
-          "t72",
-          "sa9",
-          "t72",
-          "zsu234",
           "t72"
         ]
       },
       {
         "entry": "south",
         "mix": [
-          "t72",
-          "sa9",
-          "t72",
-          "zsu234",
-          "t72",
           "t72",
           "sa9",
           "t72",
@@ -95,11 +82,7 @@
           "t72",
           "t72",
           "sa9",
-          "t72",
-          "zsu234",
-          "t72",
-          "t72",
-          "sa9"
+          "t72"
         ]
       }
     ]
@@ -114,22 +97,21 @@
     ]
   },
   "expects": [
-    "viper",
     "heavy"
   ],
   "stars": [
     {
       "is": "thrift",
-      "x": 5000
+      "x": 3500
     },
     {
-      "is": "hold",
-      "x": 95
+      "is": "aaQuick",
+      "t": 45
     }
   ],
   "pay": {
     "win": 100,
     "star": 40
   },
-  "thirdStarNeeds": "light-shells"
+  "thirdStarNeeds": "second-hog"
 }
