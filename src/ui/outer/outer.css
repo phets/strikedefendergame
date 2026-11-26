@@ -2,33 +2,33 @@
    outfit writes (the map, the mission tags, the tally, the result sheet, the upgrade cards); metal is what the player
    operates (the controls, the counters, the aircraft cards). Every length is in em of the kit's root (src/ui/kit.css:
    1em is a hundredth of the screen's height), so 1280 x 720 and 1920 x 1080 are the same picture. An element that sets
-   its own font-size holds text only. The plates are variables set by src/ui/outer/outerScreens.ts. */
-.loop.kit { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #17120d; color: var(--kit-ink); text-transform: uppercase; }
+   its own font-size holds text only. The plates are variables set by src/ui/outer/outerScreens.ts; the paints, poses
+   and timings are the style's tokens (--loop-… and --kit-…, src/ui/styles/<name>.css). */
+.loop.kit { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: var(--loop-ground); color: var(--kit-ink); text-transform: uppercase; }
 .loop button { all: unset; box-sizing: border-box; cursor: pointer; }
 .loop button:disabled { cursor: default; }
 .loop svg { display: block; }
 .loop .scene { position: absolute; left: 50%; top: 50%; width: 177.78em; height: 100em; margin: -50em 0 0 -88.89em;
-  transform: perspective(300em) rotateX(5deg) scale(1.035); transform-origin: 50% 70%; animation: loop-in .25s ease-out; }
+  transform: var(--loop-pose); transform-origin: 50% 70%; animation: loop-in var(--kit-t-flare) ease-out; }
 @keyframes loop-in { from { opacity: 0; } }
-.loop .wood { position: absolute; inset: -30em -40em; background: #3a2a1c var(--loop-table) 0 0 / 95em 95em; }
+.loop .wood { position: absolute; inset: -30em -40em; background: var(--loop-wood); }
 .loop .lamp { position: absolute; inset: -30em -40em; pointer-events: none;
-  background: radial-gradient(ellipse 85em 62em at 44% 45%, rgba(255, 214, 150, .30), rgba(255, 200, 130, .08) 55%, rgba(0, 0, 0, 0) 75%),
-              radial-gradient(ellipse 150em 95em at 46% 46%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .62) 100%); }
+  background: var(--loop-lamp); }
 .loop .abs, .loop .abs.frame { position: absolute; }
 .loop .defs { position: absolute; width: 0; height: 0; }
 
 /* Paper. */
-.loop .paper { background: #d9d0b4 var(--loop-paper) 0 0 / 22em 22em; box-shadow: .25em .35em .9em rgba(0, 0, 0, .55), inset 0 0 2.5em rgba(120, 90, 40, .22); border-radius: .3em; }
+.loop .paper { background: var(--loop-paper-bg); box-shadow: var(--loop-paper-edge); border-radius: var(--kit-radius-s); }
 .loop .map { left: 4.5em; top: 6em; width: 106em; height: 66.25em; transform: rotate(-1.1deg);
-  background: var(--loop-map) 0 0 / 100% 100%; filter: drop-shadow(.5em .8em 1em rgba(0, 0, 0, .6)); }
+  background: var(--loop-map-bg); filter: drop-shadow(.5em .8em 1em rgba(var(--kit-shadow-rgb), .6)); }
 .loop .route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
 /* A mission: a pin through the corner of a paper tag, at its place on the map. */
-.loop .mission { position: absolute; width: 19.5em; height: 9.6em; transform: rotate(var(--tilt, 2deg)); transform-origin: 1.6em 1.6em; transition: transform .16s cubic-bezier(.2, .9, .3, 1.3); animation: loop-drop .22s ease-out backwards; }
+.loop .mission { position: absolute; width: 19.5em; height: 9.6em; transform: rotate(var(--tilt, 2deg)); transform-origin: 1.6em 1.6em; transition: transform .16s var(--kit-ease-hard); animation: loop-drop var(--kit-t-in) ease-out backwards; }
 .loop .mission.flip { margin-left: -19.5em; transform-origin: 17.9em 1.6em; }
 .loop .mission:not(:disabled):hover, .loop .mission:focus-visible { transform: rotate(var(--tilt, 2deg)) translateY(-.4em); }
 @keyframes loop-drop { from { opacity: 0; transform: rotate(var(--tilt, 2deg)) translateY(-3em) scale(1.12); } }
-.loop .mission .slip { position: absolute; inset: 0; display: grid; grid-template-columns: 6.6em 1fr; align-items: center; padding: .4em .8em .4em .2em; transition: filter .2s; }
+.loop .mission .slip { position: absolute; inset: 0; display: grid; grid-template-columns: 6.6em 1fr; align-items: center; padding: .4em .8em .4em .2em; transition: filter var(--kit-t); }
 .loop .mission .no { font: var(--kit-num-weight) 8.4em/1 var(--kit-num); text-align: center; }
 .loop .stars { display: flex; gap: .2em; }
 .loop .stars i { width: 4em; height: 4em; background: var(--loop-star-empty) center / contain no-repeat; }
@@ -47,14 +47,14 @@
 .loop .lockmark { position: absolute; left: 10.2em; top: 2.5em; width: 4.6em; height: 4.6em; color: var(--kit-ink); opacity: .7; }
 
 /* Metal: 9-slice plates with a visible edge. */
-.loop .plate { border: 1.8em solid transparent; border-image: var(--kit-plate-solid) 48 fill / 1.8em stretch;
-  filter: drop-shadow(.12em .22em 0 #23261a) drop-shadow(.2em .4em 0 #1a1c13) drop-shadow(.5em .9em .9em rgba(0, 0, 0, .6)); }
-.loop .frame { position: relative; border: 1.9em solid var(--kit-drab); border-image: var(--kit-plate-frame) 48 fill / 1.9em stretch;
-  filter: drop-shadow(.12em .22em 0 #23261a) drop-shadow(.2em .4em 0 #1a1c13) drop-shadow(.5em .9em .9em rgba(0, 0, 0, .6)); }
+.loop .plate { border: 1.8em solid transparent; border-image: var(--loop-plate-image);
+  filter: var(--loop-metal-drop); }
+.loop .frame { position: relative; border: 1.9em solid var(--kit-drab); border-image: var(--loop-frame-image);
+  filter: var(--loop-metal-drop); }
 /* (The glass is a layer of its own, by its opacity: drawn as plain content of a turned, filtered frame, Chrome lays its
    picture over the numerals.) */
 .loop .frame > .glass { position: absolute; inset: -.5em; opacity: .999; }
-.loop .light { color: #ebe6d0; text-shadow: 0 .06em 0 rgba(0, 0, 0, .65); }
+.loop .light { color: var(--loop-light); text-shadow: 0 .06em 0 rgba(var(--kit-shadow-rgb), .65); }
 .loop .title { left: 2.2em; top: 2.2em; z-index: 3; transform: rotate(-2.2deg); padding: .1em 1.4em; display: flex; align-items: baseline; gap: 1.2em; }
 .loop .title b { font: var(--kit-name-weight) 5.4em/1 var(--kit-name); letter-spacing: .06em; }
 .loop .title span { font: var(--kit-num-weight) 3.6em/1 var(--kit-num); letter-spacing: .08em; opacity: .85; }
@@ -62,8 +62,8 @@
 /* The currency: green phosphor on display glass. */
 .loop .funds { right: 4.5em; top: 4em; width: 34em; height: 11em; transform: rotate(1.2deg); }
 .loop .phos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 1.6em; color: var(--kit-cash); }
-.loop .phos svg { width: 5em; height: 5em; filter: drop-shadow(0 0 .5em rgba(125, 255, 122, .8)); }
-.loop .phos span { font: var(--kit-num-weight) 7em/1 var(--kit-num); letter-spacing: .04em; text-shadow: 0 0 .07em rgba(125, 255, 122, .9), 0 0 .23em rgba(125, 255, 122, .45); }
+.loop .phos svg { width: 5em; height: 5em; filter: drop-shadow(0 0 .5em rgba(var(--kit-cash-rgb), .8)); }
+.loop .phos span { font: var(--kit-num-weight) 7em/1 var(--kit-num); letter-spacing: .04em; text-shadow: 0 0 .07em rgba(var(--kit-cash-rgb), .9), 0 0 .23em rgba(var(--kit-cash-rgb), .45); }
 
 /* The tally of the chapter's stars, clipped to the table. */
 .loop .tally { right: 5.5em; top: 18.5em; width: 57em; height: 23em; transform: rotate(-1.4deg); padding: 1.6em 2em; }
@@ -74,17 +74,17 @@
 .loop .tally .row { display: flex; margin-top: 2.4em; }
 .loop .tally .row i { flex: none; width: 4.4em; height: 4.4em; background: var(--loop-star-empty) center / contain no-repeat; }
 .loop .tally .row i.on { background-image: var(--loop-star); }
-.loop .tally .row i.fresh { animation: loop-stamp .2s cubic-bezier(.2, .9, .3, 1.4) backwards; }
+.loop .tally .row i.fresh { animation: loop-stamp var(--kit-t) var(--kit-ease-snap) backwards; }
 .loop .tally .gate { position: relative; flex: none; width: 1.6em; height: 4.4em; color: var(--kit-red); }
 .loop .tally .gate .bar { position: absolute; left: .2em; top: -1.4em; width: 1.2em; height: 7.4em; overflow: visible; }
 .loop .tally .gate .lock { position: absolute; left: -1.2em; top: -5.6em; width: 4em; height: 4em; }
 .loop .clip { position: absolute; left: 50%; top: -2.2em; width: 11em; height: 4.4em; margin-left: -5.5em; border-radius: .6em .6em .3em .3em;
-  background: linear-gradient(180deg, #c9ced0, #8d9496 45%, #6f7678 55%, #a9b0b2); box-shadow: .2em .3em .5em rgba(0, 0, 0, .6), inset 0 .15em 0 rgba(255, 255, 255, .6); }
+  background: var(--loop-clip-bg); box-shadow: .2em .3em .5em rgba(var(--kit-shadow-rgb), .6), inset 0 .15em 0 rgba(var(--kit-white-rgb), .6); }
 
 /* The next place: a folded map, tied, with what opens it. */
 .loop .next { right: 39em; top: 47em; width: 22em; height: 15em; transform: rotate(4deg); }
-.loop .next .fold { position: absolute; inset: 0; background: var(--loop-map) 70% 30% / 330% auto; filter: saturate(.35) brightness(.72) drop-shadow(.4em .6em .7em rgba(0, 0, 0, .6)); border-radius: .3em; }
-.loop .next .fold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .25), rgba(255, 255, 255, .08) 4%, rgba(0, 0, 0, 0) 12%), linear-gradient(180deg, rgba(0, 0, 0, 0) 46%, rgba(0, 0, 0, .3) 49%, rgba(255, 255, 255, .12) 51%, rgba(0, 0, 0, 0) 54%); }
+.loop .next .fold { position: absolute; inset: 0; background: var(--loop-map) 70% 30% / 330% auto; filter: saturate(.35) brightness(.72) drop-shadow(.4em .6em .7em rgba(var(--kit-shadow-rgb), .6)); border-radius: var(--kit-radius-s); }
+.loop .next .fold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(var(--kit-shadow-rgb), .25), rgba(var(--kit-white-rgb), .08) 4%, rgba(var(--kit-shadow-rgb), 0) 12%), linear-gradient(180deg, rgba(var(--kit-shadow-rgb), 0) 46%, rgba(var(--kit-shadow-rgb), .3) 49%, rgba(var(--kit-white-rgb), .12) 51%, rgba(var(--kit-shadow-rgb), 0) 54%); }
 .loop .next .band { position: absolute; left: -1em; right: -1em; top: 5.4em; height: 4.2em; display: flex; align-items: center; justify-content: center; gap: 1em; }
 .loop .next .band svg { width: 3.4em; height: 3.4em; }
 .loop .next .band i { width: 3.2em; height: 3.2em; background: var(--loop-star) center / contain no-repeat; }
@@ -94,71 +94,70 @@
 .loop .console { right: 5em; top: 46em; height: 17.5em; transform: rotate(-.8deg); display: flex; align-items: center; justify-content: space-around; gap: 2em; padding: 0 1.2em; }
 /* With no next place beside it (the last chapter), the plate sits under the middle of the tally. */
 .loop.last .console { right: 24.6em; }
-.loop .cap { position: relative; flex: none; width: 11.5em; height: 11.5em; background: var(--kit-plate-key-up) center / contain no-repeat; display: flex; align-items: center; justify-content: center; color: #f3efe0; transition: filter .12s; }
+.loop .cap { position: relative; flex: none; width: 11.5em; height: 11.5em; background: var(--loop-cap-bg); display: flex; align-items: center; justify-content: center; color: var(--loop-cap-ink); transition: filter var(--kit-t-snap); }
 .loop .cap:not(:disabled):hover, .loop .cap:focus-visible { filter: brightness(1.14); }
 .loop .cap:not(:disabled):active { background-image: var(--kit-plate-key-down); }
-.loop .cap svg { width: 5.2em; height: 5.2em; opacity: .92; filter: drop-shadow(0 .1em 0 rgba(0, 0, 0, .7)); transition: transform .12s; }
+.loop .cap svg { width: 5.2em; height: 5.2em; opacity: .92; filter: drop-shadow(0 .1em 0 rgba(var(--kit-shadow-rgb), .7)); transition: transform var(--kit-t-snap); }
 .loop .cap:not(:disabled):active svg { transform: translateY(.25em) scale(.96); }
 .loop .cap:disabled svg { opacity: .3; }
-.loop .keytag { position: absolute; right: -.4em; top: -.9em; background: #ded7bd; color: var(--kit-ink); padding: .25em .7em; border-radius: .3em; box-shadow: .1em .15em .3em rgba(0, 0, 0, .6); }
+.loop .keytag { position: absolute; right: -.4em; top: -.9em; background: var(--loop-keytag); color: var(--kit-ink); padding: .25em .7em; border-radius: var(--kit-radius-s); box-shadow: .1em .15em .3em rgba(var(--kit-shadow-rgb), .6); }
 .loop .keytag b { display: block; font: var(--kit-num-weight) 2.3em/1 var(--kit-num); }
 
 /* The offers along the table's near edge: an aircraft or a battery is a metal card with its picture on glass, an
    upgrade a paper card; each with its price on a hanging tag. */
 .loop .offers { left: 4em; right: 4em; top: 74.5em; height: 22em; display: flex; gap: 2.08em; align-items: flex-start; }
-.loop .offer { position: relative; flex: none; width: 19.4em; height: 17em; transform: rotate(var(--tilt, 0deg)); transition: transform .2s cubic-bezier(.2, .9, .3, 1.3); animation: loop-rise .22s ease-out backwards; }
+.loop .offer { position: relative; flex: none; width: 19.4em; height: 17em; transform: rotate(var(--tilt, 0deg)); transition: transform var(--kit-t) var(--kit-ease-hard); animation: loop-rise var(--kit-t-in) ease-out backwards; }
 @keyframes loop-rise { from { opacity: 0; transform: rotate(var(--tilt, 0deg)) translateY(4em); } }
 .loop .offer:not(:disabled):hover, .loop .offer:focus-visible { transform: rotate(var(--tilt, 0deg)) translateY(-.8em); }
 .loop .offer:not(:disabled):active { transform: rotate(var(--tilt, 0deg)) translateY(.2em); }
 .loop .offer.own { transform: rotate(var(--tilt, 0deg)) translateY(-1.2em); }
-.loop .offer .body { position: absolute; inset: 0; transition: filter .2s; }
+.loop .offer .body { position: absolute; inset: 0; transition: filter var(--kit-t); }
 .loop .offer .name { position: absolute; left: .3em; right: .3em; top: .25em; z-index: 2; text-align: center; font: var(--kit-name-weight) 2.3em/1 var(--kit-name); letter-spacing: .05em; }
 .loop .offer.unit { height: 15.4em; }
 .loop .offer.unit .frame { position: absolute; inset: 0; border-width: 2.6em 1.5em 1.5em; border-image-width: 2.6em 1.5em 1.5em; }
-.loop .offer.unit img { position: absolute; left: 50%; top: 50%; max-width: 104%; max-height: 108%; transform: translate(-50%, -50%); filter: drop-shadow(0 .3em .4em rgba(0, 0, 0, .7)) brightness(1.3); }
+.loop .offer.unit img { position: absolute; left: 50%; top: 50%; max-width: 104%; max-height: 108%; transform: translate(-50%, -50%); filter: drop-shadow(0 .3em .4em rgba(var(--kit-shadow-rgb), .7)) brightness(1.3); }
 .loop .offer.unit .frame svg { position: absolute; inset: 16% 22%; width: 56%; height: 68%; color: #a9c2c9; }
 .loop .offer.card .paper { position: absolute; inset: 0 .6em 1.6em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; }
 .loop .offer.card .name { position: static; font-size: 2.35em; }
 .loop .offer.card svg { width: 8em; height: 8em; color: var(--kit-ink); }
 .loop .tag { position: absolute; left: 50%; bottom: -5.2em; width: 11.2em; height: 6.72em; margin-left: -5.6em; z-index: 4; transform: rotate(var(--tt, -4deg)); transform-origin: 1.4em -2em;
-  background: var(--kit-plate-tag) center / 100% 100%; display: flex; align-items: center; justify-content: center; padding: 0 0 .3em 1.8em; transition: transform .22s ease-in, opacity .22s ease-in, color .2s; }
+  background: var(--loop-tag-bg); display: flex; align-items: center; justify-content: center; padding: 0 0 .3em 1.8em; transition: transform var(--kit-t-in) ease-in, opacity var(--kit-t-in) ease-in, color var(--kit-t); }
 .loop .tag b { font: var(--kit-num-weight) 3.7em/1 var(--kit-num); }
-.loop .tag::before { content: ""; position: absolute; left: 1.35em; top: -2.6em; width: .22em; height: 3.6em; background: #b9a57c; transform: rotate(14deg); transform-origin: 50% 100%; box-shadow: .1em .1em .2em rgba(0, 0, 0, .5); }
+.loop .tag::before { content: ""; position: absolute; left: 1.35em; top: -2.6em; width: .22em; height: 3.6em; background: var(--loop-string); transform: rotate(14deg); transform-origin: 50% 100%; box-shadow: .1em .1em .2em rgba(var(--kit-shadow-rgb), .5); }
 .loop .offer.dear .tag { color: var(--kit-red); }
 .loop .offer.dear .body { filter: brightness(.74) saturate(.7); }
 .loop .offer.own .tag { opacity: 0; transform: rotate(38deg) translateY(5em); }
-.loop .stamp { position: absolute; right: -1.2em; bottom: -3.2em; width: 9em; height: 9em; z-index: 5; overflow: visible; pointer-events: none; opacity: 0; transform: rotate(-12deg) scale(1.9); transition: transform .18s cubic-bezier(.3, 0, .2, 1) .08s, opacity .12s linear .08s; }
+.loop .stamp { position: absolute; right: -1.2em; bottom: -3.2em; width: 9em; height: 9em; z-index: 5; overflow: visible; pointer-events: none; opacity: 0; transform: rotate(-12deg) scale(1.9); transition: transform .18s cubic-bezier(.3, 0, .2, 1) .08s, opacity var(--kit-t-snap) linear .08s; }
 .loop .offer.own .stamp { opacity: 1; transform: rotate(-12deg); }
 @keyframes loop-stamp { from { opacity: 0; transform: scale(1.8); } }
 
 /* The result: a clipboard sheet over the table, the map pushed aside. */
-.loop.result .lamp { background: radial-gradient(ellipse 70em 60em at 50% 46%, rgba(255, 214, 150, .26), rgba(255, 200, 130, .06) 55%, rgba(0, 0, 0, 0) 75%),
-              radial-gradient(ellipse 120em 85em at 50% 46%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, .78) 100%); }
-.loop.result .map { left: -52em; top: 10em; transform: rotate(-6deg); filter: blur(.35em) brightness(.6) drop-shadow(.5em .8em 1em rgba(0, 0, 0, .6)); }
-.loop .board { left: 50%; top: 5em; width: 78em; height: 90em; margin-left: -39em; transform: rotate(-1.2deg); background: linear-gradient(135deg, #6a5338, #4a3824); border-radius: 1.2em;
-  box-shadow: .3em .5em 0 #2a1f13, .8em 1.2em 2em rgba(0, 0, 0, .7), inset 0 0 0 .25em rgba(255, 255, 255, .06); animation: loop-board .25s cubic-bezier(.2, .9, .3, 1.1) backwards; }
+.loop.result .lamp { background: var(--loop-lamp-result); }
+.loop.result .map { left: -52em; top: 10em; transform: rotate(-6deg); filter: blur(.35em) brightness(.6) drop-shadow(.5em .8em 1em rgba(var(--kit-shadow-rgb), .6)); }
+.loop .board { left: 50%; top: 5em; width: 78em; height: 90em; margin-left: -39em; transform: rotate(-1.2deg); background: var(--loop-board-bg); border-radius: 1.2em;
+  box-shadow: var(--loop-board-edge); animation: loop-board var(--kit-t-flare) cubic-bezier(.2, .9, .3, 1.1) backwards; }
 @keyframes loop-board { from { opacity: 0; transform: rotate(-4deg) translateY(8em); } }
 .loop .sheet { position: absolute; left: 3em; right: 3em; top: 4.4em; bottom: 3em; padding: 5.4em 3em 2em; }
-.loop .sheet .head { display: flex; align-items: center; gap: 1.4em; border-bottom: .3em solid rgba(35, 32, 26, .7); padding-bottom: .8em; }
+.loop .sheet .head { display: flex; align-items: center; gap: 1.4em; border-bottom: .3em solid var(--loop-rule); padding-bottom: .8em; }
 .loop .sheet .head span { font: var(--kit-name-weight) 3.2em/1 var(--kit-name); letter-spacing: .08em; }
 .loop .sheet .head b { font: var(--kit-num-weight) 5.6em/1 var(--kit-num); }
-.loop .verdict { position: absolute; left: 50%; top: 13.6em; width: 54em; height: 15em; margin-left: -27em; transform: rotate(-5deg); overflow: visible; animation: loop-slam .2s cubic-bezier(.3, 0, .2, 1) .2s backwards; }
+.loop .verdict { position: absolute; left: 50%; top: 13.6em; width: 54em; height: 15em; margin-left: -27em; transform: rotate(-5deg); overflow: visible; animation: loop-slam var(--kit-t) cubic-bezier(.3, 0, .2, 1) var(--kit-t) backwards; }
 @keyframes loop-slam { from { opacity: 0; transform: rotate(-5deg) scale(1.7); } }
 .loop .verdict text { font-family: var(--kit-name); font-weight: var(--kit-name-weight); font-size: 98px; letter-spacing: 12px; }
 .loop .trio { position: absolute; left: 3em; right: 3em; top: 29em; display: flex; justify-content: space-around; }
 .loop .trio .slot { width: 20em; display: flex; flex-direction: column; align-items: center; gap: .4em; }
 .loop .trio .slot > i { width: 17em; height: 17em; background: var(--loop-star-empty) center / contain no-repeat; }
-.loop .trio .slot.on > i { background-image: var(--loop-star); animation: loop-stamp .22s cubic-bezier(.3, 0, .2, 1) backwards; animation-delay: calc(.45s + var(--k) * .22s); }
+.loop .trio .slot.on > i { background-image: var(--loop-star); animation: loop-stamp var(--kit-t-in) cubic-bezier(.3, 0, .2, 1) backwards; animation-delay: calc(.45s + var(--k) * .22s); }
 .loop .trio .slot:nth-child(2) > i { margin-top: -2.4em; }
-.loop .cond { position: relative; width: 9.5em; height: 9.5em; display: flex; align-items: center; justify-content: center; border: .3em solid rgba(35, 32, 26, .75); border-radius: 50%; }
+.loop .cond { position: relative; width: 9.5em; height: 9.5em; display: flex; align-items: center; justify-content: center; border: .3em solid var(--loop-rule-ring); border-radius: 50%; }
 .loop .cond .pic { width: 6em; height: 6em; color: var(--kit-ink); }
-.loop .cond .mark { position: absolute; right: -4em; bottom: -.6em; width: 6.4em; height: 6.4em; overflow: visible; animation: loop-stamp .2s ease-out backwards; animation-delay: calc(.55s + var(--k) * .22s); }
+.loop .cond .mark { position: absolute; right: -4em; bottom: -.6em; width: 6.4em; height: 6.4em; overflow: visible; animation: loop-stamp var(--kit-t) ease-out backwards; animation-delay: calc(.55s + var(--k) * .22s); }
 .loop .cond .mark.yes { color: var(--kit-green); }
 .loop .cond .mark.no { color: var(--kit-red); }
 .loop.lost .trio .cond { opacity: .42; }
-.loop .pay { left: 50%; bottom: 18.6em; width: 44em; height: 12.5em; margin-left: -22em; transform: rotate(.8deg); animation: loop-rise .22s ease-out .1s backwards; }
+.loop .pay { left: 50%; bottom: 18.6em; width: 44em; height: 12.5em; margin-left: -22em; transform: rotate(.8deg); animation: loop-rise var(--kit-t-in) ease-out .1s backwards; }
 .loop .pay .phos span { font-size: 8em; }
-.loop .pay .bar { position: absolute; left: 1.6em; right: 1.6em; bottom: .5em; height: .5em; background: rgba(125, 255, 122, .18); }
-.loop .pay .bar b { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--done, 0)); background: var(--kit-cash); box-shadow: 0 0 .6em rgba(125, 255, 122, .8); }
-.loop .ctl { left: 50%; bottom: 2.6em; height: 16em; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 4.2em; padding: 0 2.8em; animation: loop-ctl .22s ease-out .15s backwards; }
+.loop .pay .bar { position: absolute; left: 1.6em; right: 1.6em; bottom: .5em; height: .5em; background: rgba(var(--kit-cash-rgb), .18); }
+.loop .pay .bar b { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--done, 0)); background: var(--kit-cash); box-shadow: 0 0 .6em rgba(var(--kit-cash-rgb), .8); }
+.loop .ctl { left: 50%; bottom: 2.6em; height: 16em; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 4.2em; padding: 0 2.8em; animation: loop-ctl var(--kit-t-in) ease-out .15s backwards; }
 @keyframes loop-ctl { from { opacity: 0; transform: translateX(-50%) rotate(-.6deg) translateY(4em); } }
