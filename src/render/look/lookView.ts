@@ -63,7 +63,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // (Each file named whole, so the build finds and bundles it.)
   const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f]!, heightAt, isAntiAir);
-  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt);
+  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, false), fx = flightFx(scene, heightAt, 1);
@@ -134,7 +134,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       place(s.camera);
       units.update(s.units, perPx, s.clock.time);
       markers.update(s.units, cam, perPx);
-      smokes.update(s.marks, s.clock.time, cam);
+      smokes.update(s.marks, s.clock.time, cam, s.units);
       planes.update(s.aircraft, perPx, heightAt);
       aircraft3d.update(s, perPx);
       fx.update(s, cam, perPx);
