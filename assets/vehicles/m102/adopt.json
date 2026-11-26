@@ -1,0 +1,22 @@
+{
+ "id": "m102",
+ "source": "source/m102_shape.glb",
+ "length": 5.892,
+ "nose": "-z",
+ "centre": [0.0, 0.0],
+ "size": {"lengthInBattery": 5.89, "width": 1.96, "height": 2.0, "tube": 3.37},
+ "nodes": {
+  "turret": {"source": "carriage", "pivot": "carriage"},
+  "gun": {"source": "gun", "pivot": "gun", "parent": "turret"}
+ },
+ "empties": {"muzzle": {"node": "gun", "at": [0.0, 2.806, 1.93]}},
+ "levels": {"near": 4000, "middle": 1000, "far": 200},
+ "minPart": {"near": 0.0, "middle": 0.15, "far": 0.5},
+ "kinds": {"paint": "paint", "steel": "steel", "track": "track", "black": "black"},
+ "camo": {"scale": 0.22, "bands": true, "colours": [[56, 66, 46], [84, 94, 62], [74, 68, 50], [26, 26, 24]]},
+ "mud": [0.45, 0.05],
+ "mudNote": "the gun stands low, so its mud stays on the wheels' rims, the base and the roller",
+ "camoNote": "MERDC four-colour verdant, as on the M1 and the Bradley, its patches a little smaller for the small gun",
+ "credit": "the strike game's own build (no downloaded model): simple parts at the M102's published dimensions, painted like the M1",
+ "about": "M102 (1985), a video game asset: the light battery's 105 mm towed howitzer, in firing position (on its firing base, the wheels just off the ground, the gun raised 20 degrees). Built by tools/gen_m102.py, packed in the T-72's format: levels near, middle and far, hull (the firing base) > turret (the carriage and trail; traverses about +Y on the base) > gun (elevates about +X) > muzzle. The period's MERDC four-colour paint. size: the real gun in metres."
+}
