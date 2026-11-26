@@ -111,6 +111,15 @@ export function aaMissile(ctx: BaseAudioContext, out: AudioNode, t = ctx.current
   burstOf(ctx, out, { t, buf: white, chain: [bp], peak: 0.45, attackS: 0.06, decayS: 2.6 });
 }
 
+/** An aircraft hit and going down: a hard crack and its engine's falling, failing whine. */
+export function shotDown(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  impact(ctx, out, 12, t);
+  tone(ctx, out, { t: t + 0.1, type: 'sawtooth', hz0: 1400, hz1: 180, peak: 0.12, attackS: 0.05, decayS: 3.6 });
+  const { white } = noiseOf(ctx), bp = filter(ctx, 'bandpass', 2000, 1.5);
+  bp.frequency.setValueAtTime(2400, t); bp.frequency.exponentialRampToValueAtTime(400, t + 3.8);
+  burstOf(ctx, out, { t: t + 0.1, buf: white, chain: [bp], peak: 0.3, attackS: 0.2, decayS: 3.5 });
+}
+
 /** A vehicle knocked out: its ammunition going, a heavy blast with crackling after. */
 export function knockedOut(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
   impact(ctx, out, 20, t);

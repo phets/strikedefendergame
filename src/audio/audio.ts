@@ -155,6 +155,9 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'aaMissile': sfx.aaMissile(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'knockedOut': sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
+    case 'shotDown': sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)); break;
+    case 'crash': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); break;
+    case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
     case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
     case 'earned': sfx.earned(ctx, b.panel, c.amount); break;
     case 'bought': sfx.bought(ctx, b.panel); break;
