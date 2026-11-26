@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { isFallen, slotsOf, starsEarned, type Chapter, type OuterRules } from '../src/rules/chapter';
-import { buyOffer, chapterStars, isChapterOpen, isMissionOpen, newProgress, parseProgress, payOf, recordPlay } from '../src/rules/progress';
+import { buyOffer, chapterAt, chapterStars, isChapterOpen, isMissionOpen, newProgress, parseProgress, payOf, recordPlay } from '../src/rules/progress';
 import { BAD_KEY, loadProgress, SAVE_KEY, saveProgress } from '../src/game/save';
 import { OUTER } from '../src/missions';
 
@@ -91,5 +91,16 @@ describe('the progress', () => {
     expect(loadProgress(store, ['hog'])).toEqual(newProgress(['hog']));
     expect(map.get(BAD_KEY)).toBe('{"version":2}');
     expect(parseProgress('not json')).toBeUndefined();
+  });
+});
+
+describe('the chapter the player is at', () => {
+  it('is the newest open one', () => {
+    const c2: Chapter = { ...C, id: 'c2', missions: ['n1', 'n2', 'n3', 'n4'] };
+    let g = newProgress([]);
+    expect(chapterAt(g, R, [C, c2])).toBe(0);
+    for (const id of ['m1', 'm2', 'm3']) g = recordPlay(g, R, C, id, { won: true, stars: [true, true, true], kills: 0, unspent: 0 });
+    expect(chapterAt(g, R, [C, c2])).toBe(1);
+    expect(chapterAt(g, R, [C])).toBe(0);
   });
 });
