@@ -1,0 +1,162 @@
+/**
+ * The game's audio (a video game): one Web Audio context, started on the player's first press or key (browsers allow
+ * sound only then), with its buses: the world's effects, the music, the radio voices and the panels' sounds, mixed into
+ * the master and through a limiter. Each frame it is handed the snapshot the picture draws (src/render/view.ts) and
+ * hears it from the camera (src/audio/hearing.ts): the aircraft's engines, the columns, the guns, and the one-shots of
+ * what began this frame (src/audio/cues.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
+ * speed never pitches a voice. M mutes; - and = set the volume; both are kept in this browser. It decides nothing.
+ *
+ * @module
+ */
+import type { Snapshot } from '../render/view';
+import { Cues, type Cue } from './cues';
+import { EngineVoice, ENGINE_SOUNDS } from './engines';
+import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
+import * as sfx from './sfx';
+
+/** Where the player's volume and mute are kept. */
+const KEPT = 'strike.audio';
+
+/** The buses a sound plays into. */
+export interface Buses { world: GainNode; music: GainNode; voice: GainNode; panel: GainNode }
+
+/** The audio, once made: hear each frame, and set the volume. */
+export interface GameAudio {
+  /** Hears frame `s` (nothing before the first press). */
+  hear(s: Snapshot): void;
+  /** The context and buses once started, else null (for the music and the voices). */
+  readonly started: { ctx: AudioContext; buses: Buses } | null;
+  /** Plays the cannot-afford buzz (the panels call it). */
+  denied(): void;
+}
+
+/** The volume and mute kept in this browser. */
+function loadKept(): { volume: number; isMuted: boolean } {
+  try { const k = JSON.parse(localStorage.getItem(KEPT) ?? '{}'); return { volume: typeof k.volume === 'number' ? k.volume : 0.8, isMuted: !!k.isMuted }; } catch { return { volume: 0.8, isMuted: false }; }
+}
+
+/** The mixing desk: the buses into the master, the master through the pause's dulling and a limiter. */
+function desk(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } {
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6; limiter.knee.value = 3; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.2;
+  const master = ctx.createGain(), duck = ctx.createGain(), dull = sfx.filter(ctx, 'lowpass', 20000);
+  master.connect(limiter).connect(ctx.destination);
+  duck.connect(dull).connect(master);
+  const bus = (to: AudioNode, level: number) => { const g = ctx.createGain(); g.gain.value = level; g.connect(to); return g; };
+  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.5), voice: bus(duck, 0.8), panel: bus(master, 0.7) }, master, duck, dull };
+}
+
+/** The game's audio; `heightAt` the ground's height (to place the camera's eye). */
+export function createAudio(heightAt: (x: number, y: number) => number): GameAudio {
+  const kept = loadKept();
+  let started: { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } | null = null;
+  const setMaster = () => { if (started) started.master.gain.setTargetAtTime(kept.isMuted ? 0 : kept.volume, started.ctx.currentTime, 0.05); };
+  const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* not kept in this browser */ } };
+  const start = () => {
+    if (!started) { const ctx = new AudioContext({ latencyHint: 'interactive' }); started = { ctx, ...desk(ctx) }; setMaster(); }
+    if (started.ctx.state === 'suspended') void started.ctx.resume();
+  };
+  window.addEventListener('pointerdown', start, { capture: true });
+  window.addEventListener('keydown', e => {
+    start();
+    if (e.code === 'KeyM') kept.isMuted = !kept.isMuted;
+    else if (e.code === 'Minus') kept.volume = Math.max(0, Math.round((kept.volume - 0.1) * 10) / 10);
+    else if (e.code === 'Equal') kept.volume = Math.min(1, Math.round((kept.volume + 0.1) * 10) / 10);
+    else return;
+    setMaster(); keep();
+  }, { capture: true });
+
+  const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
+  let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
+  return {
+    get started() { return started; },
+    denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
+    hear(s) {
+      const found = cues.next(s);
+      if (!started || started.ctx.state !== 'running') return;
+      const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
+      lastT = s.clock.time;
+      if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
+      for (const c of found) play(ctx, buses, ear, c);
+      hearPlanes(ctx, buses.world, ear, s, planes, dt);
+      column ??= new EngineVoice(ctx, ENGINE_SOUNDS.column!, buses.world);
+      guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
+      hearColumns(ear, s, column);
+      hearGuns(ear, s, guns);
+    },
+  };
+}
+
+/** A pause ducks and dulls the world, the music and the voices (the panels' sounds stay clear). */
+function pauseMix(d: { ctx: AudioContext; duck: GainNode; dull: BiquadFilterNode }, isPaused: boolean): void {
+  const t = d.ctx.currentTime;
+  d.duck.gain.setTargetAtTime(isPaused ? 0.35 : 1, t, 0.12);
+  d.dull.frequency.setTargetAtTime(isPaused ? 700 : 20000, t, 0.12);
+}
+
+/** A chain for a one-shot heard at `p`: its level, the air's dulling and its pan, into `out`. */
+function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: number; z: number }, refM: number): AudioNode {
+  const h = heardAt(ear, p, refM), g = ctx.createGain(), pan = ctx.createStereoPanner(), air = sfx.filter(ctx, 'lowpass', h.lowHz);
+  g.gain.value = h.gain; pan.pan.value = h.pan;
+  air.connect(pan).connect(g).connect(out);
+  // Freed once its sound has ended (the longest one-shot is under 8 s).
+  setTimeout(() => g.disconnect(), 8000);
+  return air;
+}
+
+/** Plays cue `c`. */
+function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue): void {
+  // A sound far off arrives late (its distance over the speed of sound): the flash, then the boom.
+  const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
+  switch (c.kind) {
+    case 'impact': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); break;
+    case 'aaMissile': sfx.aaMissile(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
+    case 'knockedOut': sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
+    case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
+    case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
+    case 'earned': sfx.earned(ctx, b.panel, c.amount); break;
+    case 'bought': sfx.bought(ctx, b.panel); break;
+    case 'ready': sfx.ready(ctx, b.panel); break;
+    case 'positionHit': sfx.alarm(ctx, b.panel, c.share); break;
+    case 'pause': sfx.pause(ctx, b.panel, c.isPaused); break;
+    case 'wave': sfx.wave(ctx, b.panel); break;
+    case 'lost': sfx.lost(ctx, b.panel); break;
+  }
+}
+
+/** Each aircraft in the air heard by its engines: voices made as they come, set, and freed as they go. */
+function hearPlanes(ctx: AudioContext, out: AudioNode, ear: Ear, s: Snapshot, planes: Map<string, { voice: EngineVoice; dist: number }>, dt: number): void {
+  const seen = new Set<string>();
+  for (const a of s.aircraft) {
+    const sound = ENGINE_SOUNDS[a.model ?? ''] ?? ENGINE_SOUNDS.f16!;
+    if (a.health <= 0) continue;
+    seen.add(a.id);
+    const h = heardAt(ear, a, sound.refM);
+    let p = planes.get(a.id);
+    if (!p) planes.set(a.id, p = { voice: new EngineVoice(ctx, sound, out), dist: h.distM });
+    // The game's own seconds: its speed never pitches an engine.
+    const pitch = s.clock.isPaused ? 1 : dopplerOf(p.dist, h.distM, dt);
+    p.dist = h.distM;
+    p.voice.set(h.gain, h.pan, h.lowHz, pitch);
+  }
+  for (const [id, p] of planes) if (!seen.has(id)) { p.voice.stop(); planes.delete(id); }
+}
+
+/** The enemy columns as one bed: every running vehicle's level summed (by power), panned to where most of it is. */
+function hearColumns(ear: Ear, s: Snapshot, voice: EngineVoice): void {
+  let power = 0, pan = 0, low = 0;
+  for (const u of s.units) {
+    if (u.side === 'ours' || u.health <= 0 || u.speed <= 0) continue;
+    const h = heardAt(ear, u, ENGINE_SOUNDS.column!.refM), e = h.gain * h.gain;
+    power += e; pan += h.pan * e; low += h.lowHz * e;
+  }
+  voice.set(Math.min(0.8, Math.sqrt(power)), power > 0 ? pan / power : 0, power > 0 ? low / power : 2000, 1, 0.3);
+}
+
+/** The anti-aircraft guns firing, heard from the nearest of them. */
+function hearGuns(ear: Ear, s: Snapshot, voice: EngineVoice): void {
+  let best = null as ReturnType<typeof heardAt> | null;
+  for (const g of s.aaGuns) { const h = heardAt(ear, g.from, ENGINE_SOUNDS.aaGun!.refM); if (!best || h.gain > best.gain) best = h; }
+  if (best && !s.clock.isPaused) voice.set(best.gain, best.pan, best.lowHz, 1, 0.02);
+  else voice.set(0, 0, 2000, 1, 0.05);
+}
