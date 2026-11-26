@@ -247,7 +247,13 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'shotDown': sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)); break;
     case 'crash': blast(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); cookOff(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); hitHard(b, late(c.at)); break;
     case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
-    case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
+    case 'battery': {
+      // The guns beyond the map: their recorded report, dulled by the distance, over the synthesised thud.
+      sfx.battery(ctx, b.world, c.heavy);
+      const far = sfx.filter(ctx, 'lowpass', c.heavy ? 700 : 1000); far.connect(b.world); setTimeout(() => far.disconnect(), 6000);
+      playClip(ctx, far, 'fire-arty-', { rate: c.heavy ? 0.8 : 1, gain: c.heavy ? 0.55 : 0.45 });
+      break;
+    }
     // The HUD's moments (the UI expert's table, pause-README.md 2): each its one sound, timed to its motion.
     case 'earned': earn(ctx, b.panel, c.amount); break;
     case 'bought': sfx.purchase(ctx, b.panel); break;

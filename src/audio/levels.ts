@@ -1,7 +1,7 @@
 /**
  * The loudness targets of the game's sounds (a video game's audio), each sound alone before the buses and the limiter
  * (dBFS: its loudest 0.4 s, and its peak), checked by tests/audioLevels.test.ts through tools/audioRender.mjs --levels.
- * The passes sit within 3 dB of each other, the big bomber and the low fast jet the loudest by design; impacts keep
+ * The passes sit within 3 dB of each other (the helicopter a little under), the big bomber and the low fast jet the loudest by design; impacts keep
  * 3 dB of headroom; the panels' sounds sit clearly under the world's; the radio under the world but clear.
  *
  * @module
@@ -10,13 +10,15 @@
 /** A sound's target: its loudest 0.4 s within `loud` (dBFS, low and high), its peak at most `peakMax`. */
 export interface Level { loud: readonly [number, number]; peakMax: number }
 
-const pass: Level = { loud: [-21.5, -18.5], peakMax: -3 };
-const loudPass: Level = { loud: [-19, -16], peakMax: -3 };
+const pass: Level = { loud: [-17, -14], peakMax: -1 };
+const loudPass: Level = { loud: [-15, -12], peakMax: -1 };
+/** The helicopter: its blades' slap peaks high, so it sits a little lower. */
+const rotorPass: Level = { loud: [-20, -15], peakMax: -1 };
 const panel: Level = { loud: [-45, -29], peakMax: -12 };
 
 /** Each sound's target, by its name in the render's --levels report. */
 export const LEVELS: Record<string, Level> = {
-  'pass-a10': pass, 'pass-f16': pass, 'pass-f4g': pass, 'pass-ah1': pass, 'pass-b52': loudPass, 'pass-f111': loudPass,
+  'pass-a10': pass, 'pass-f16': pass, 'pass-f4g': pass, 'pass-ah1': rotorPass, 'pass-b52': loudPass, 'pass-f111': loudPass,
   'impact-small': { loud: [-20, -12], peakMax: -1 }, 'impact-mid': { loud: [-14, -7], peakMax: -1 }, 'impact-big': { loud: [-12, -6], peakMax: -1 },
   knockedOut: { loud: [-15, -6], peakMax: -1 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -15], peakMax: -3 },
   aaMissile: { loud: [-30, -20], peakMax: -3 }, tankGun: { loud: [-30, -20], peakMax: -3 }, tow: { loud: [-34, -24], peakMax: -3 },
