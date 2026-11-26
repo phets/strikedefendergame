@@ -1,15 +1,17 @@
 /* The style "console" (a video game's battle HUD): a 1985 command post. Period electronics: every picture on phosphor
-   CRT glass, every number in an LED window, set in dark moulded consoles of brushed metal that tilt toward the player.
-   Green phosphor is ours and ready, amber is attention (picked, waiting, the wave), red is theirs, lost and too dear.
+   CRT glass, every number in an LED window, set in dark moulded consoles of brushed metal that are objects: a sloped
+   desk seen from the player's seat, three units hung from the top edge. Green phosphor is ours and ready, amber is
+   attention (picked, waiting, the wave), red is theirs, lost and too dear.
    This sheet is the battle HUD (flights, stores, funds, wave, clock, pause panel); the screens between missions are
    src/ui/styles/console.outer.css. It sets the tokens it changes (src/ui/styles/kit.css has them all) and its own
    shapes. Cheap on purpose: no backdrop-filter, no filter at all; a glow is one text-shadow; the housings, screens,
-   windows and keys are baked 9-slice pictures and the portraits baked phosphor pictures (tools/consoleBake.mjs, set
-   as --console-plate-… and --art-console-… by src/ui/kit.ts); the scanlines are one small tile a screen. */
+   windows and keys are baked 9-slice pictures (a lit screen's glow and reflection are in its picture) and the portraits
+   baked phosphor pictures with their own halo (tools/consoleBake.mjs, set as --console-plate-… and --art-console-… by
+   src/ui/kit.ts); the scanlines are one small tile a screen. */
 :root[data-style="console"] .kit {
-  --con-g: #35f58a; --con-g-core: #c4ffdc; --con-a: #ffab2e; --con-a-core: #ffe6b8; --con-r: #ff4433; --con-r-core: #ffc9c0; --con-silk: #a4aaa4;
+  --con-g: #35f58a; --con-g-core: #d6ffe6; --con-g-dim: #1f9c5a; --con-a: #ffab2e; --con-a-core: #ffe6b8; --con-r: #ff4433; --con-r-core: #ffc9c0; --con-silk: #b4bab4;
   --con-seg: "Kit Segments", "Kit Mono", "Consolas", monospace;
-  --con-housing: var(--console-plate-housing) 40 fill / 1.5em stretch; --con-screen: var(--console-plate-screen) 40 fill / 1.5em stretch; --con-window: var(--console-plate-window) 28 fill / 1em stretch;
+  --con-housing: var(--console-plate-housing) 40 fill / 1.5em stretch; --con-screen: var(--console-plate-screen) 44 fill / 1.9em stretch; --con-screen-off: var(--console-plate-screen-off) 44 fill / 1.9em stretch; --con-window: var(--console-plate-window) 28 fill / 1em stretch;
   --kit-face: "Kit Mono", "Consolas", "Lucida Console", monospace; --kit-weight: 400; --kit-stretch: 100%;
   --kit-pencil: var(--con-silk); --kit-chalk: var(--con-g-core); --kit-chalk-rgb: 53, 245, 138; --kit-soft: var(--con-g-core); --kit-soft-rgb: 53, 245, 138; --kit-cap-ink: var(--con-a-core);
   --kit-cerise: var(--con-a); --kit-cerise-rgb: 255, 171, 46; --kit-cash: var(--con-g-core); --kit-cash-rgb: 53, 245, 138; --kit-ours: var(--con-g); --kit-ours-rgb: 53, 245, 138; --kit-theirs: var(--con-r);
@@ -19,139 +21,166 @@
   --kit-plate-cap-up: var(--console-plate-key-up); --kit-plate-key-up: var(--console-plate-key-up); --kit-plate-cap-down: var(--console-plate-key-lit); --kit-plate-key-down: var(--console-plate-key-lit);
   --kit-cap-up-bg: var(--console-plate-key-up) center / 100% 100% no-repeat; --kit-key-up-bg: var(--console-plate-key-up) center / 100% 100% no-repeat; --kit-lever-bg: var(--console-plate-key-up) center / 100% 100% no-repeat; --kit-slot-bg: #050606;
   --kit-frame-border: 0 solid transparent; --kit-frame-image: none; --kit-solid-bg: none; --kit-solid-image: var(--con-housing); --kit-glass-bg: none;
-  /* The poses: the rack is one console tilted back; a module only lifts. The stores stand up behind it. The three
-     consoles hang from the top edge, their feet toward the player. */
-  --kit-pose-slab: none; --kit-pose-slab-in: none; --kit-pose-slab-lost: none; --kit-pose-slab-picked: translateY(-1.3em);
-  --kit-pose-tray: perspective(120em) rotateX(5deg); --kit-pose-tray-shut: perspective(120em) rotateX(48deg) translateY(5em);
-  --kit-pose-money: perspective(46em) rotateX(-17deg); --kit-pose-clock: perspective(46em) rotateX(-17deg); --kit-pose-strip: perspective(46em) rotateX(-17deg);
-  --kit-pose-panel: perspective(120em) rotateX(7deg); --kit-pose-panel-shut: perspective(120em) rotateX(34deg) translateY(8em);
-  --kit-thickness-slab: none; --kit-thickness-card: none; --kit-thickness-money: none; --kit-thickness-clock: none; --kit-thickness-panel: 0 3em 4em rgba(0, 0, 0, .6);
+  /* The poses. The rack is one desk sloped back, seen from above (its place sets the eye: .assets); a module only
+     rises. The stores stand up behind it. The three units hang from the top edge, their feet toward the player, seen
+     from below (their places set the eye). */
+  --con-slope: 26deg; --con-hang: -22deg;
+  --kit-pose-slab: none; --kit-pose-slab-in: none; --kit-pose-slab-lost: none; --kit-pose-slab-picked: translateY(-1.4em) translateZ(1.2em);
+  --kit-pose-tray: perspective(120em) rotateX(4deg); --kit-pose-tray-shut: perspective(120em) rotateX(48deg) translateY(5em);
+  --kit-pose-money: rotateX(var(--con-hang)); --kit-pose-clock: rotateX(var(--con-hang)); --kit-pose-strip: rotateX(var(--con-hang));
+  --kit-pose-panel: perspective(110em) rotateX(12deg); --kit-pose-panel-shut: perspective(110em) rotateX(40deg) translateY(8em);
+  --kit-thickness-slab: none; --kit-thickness-card: none; --kit-thickness-money: none; --kit-thickness-clock: none; --kit-thickness-panel: 0 3em 4em rgba(0, 0, 0, .65);
   --kit-rail-edge: none; --kit-lip-edge: none; --kit-clip-edge: none;
   --kit-port-bg: none; --kit-port-bg-card: none; --kit-port-veil: none; --kit-port-veil-card: none; --kit-port-light: none; --kit-port-light-card: none; --kit-port-grey: none;
-  --kit-falloff: linear-gradient(to top, rgba(0, 0, 0, .55) 0%, transparent 100%); --kit-dim: rgba(2, 5, 3, .5);
+  --kit-falloff: linear-gradient(to top, rgba(0, 0, 0, .6) 0%, transparent 100%); --kit-dim: rgba(2, 5, 3, .5);
   --kit-clip-bg: none; --kit-deck-bg: none; --kit-chip-bg: none; --kit-sweep: none; --kit-struck-bg: none;
   --kit-strip-bg: none; --kit-strip-image: var(--con-housing); --kit-red-ink: var(--con-r-core); --kit-price-ink: var(--con-g-core); --kit-lack: var(--con-r); --kit-string: transparent; --kit-tag-bg: none;
 }
-/* A housing: the baked plate (brushed dark metal, its lower edge its thickness). A silk-screened label on it. */
+/* A housing: the baked plate (brushed dark metal). A silk-screened label on it. */
 :root[data-style="console"] :is(.assets .rack, .tray .shelf, .economy .counter, .hud .clock, .wave-strip .acetate) { border: 0 solid transparent; border-image: var(--con-housing); background: none; box-shadow: none; border-radius: 0; }
-:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate)::before, :root[data-style="console"] .request::after { position: absolute; left: 1.2em; top: .55em; font: 400 1.55em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); }
-/* A screen: CRT glass in its bezel (the baked plate), the phosphor picture on it, the scanlines over it. */
-:root[data-style="console"] :is(.assets, .tray) .port { height: 7.4em; margin: 0; overflow: visible; border: 0 solid transparent; border-image: var(--con-screen); border-radius: 0; background: none; }
+:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate)::before, :root[data-style="console"] .request::after { position: absolute; left: 1.3em; top: .7em; font: 400 1.7em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); }
+/* A screen: CRT glass in its bezel (the baked plate: dark, or lit with its glow and reflection), the phosphor picture
+   filling it, the scanlines over it. */
+:root[data-style="console"] :is(.assets, .tray) .port { height: 9.8em; margin: 0; overflow: visible; border: 0 solid transparent; border-image: var(--con-screen-off); border-radius: 0; background: none; }
 :root[data-style="console"] :is(.assets, .tray) .port img { display: none; }
-:root[data-style="console"] :is(.assets, .tray) .port::before { content: ""; position: absolute; inset: .7em .8em; background: var(--art-console-g) center / contain no-repeat; opacity: .32; transition: opacity var(--kit-t); }
-:root[data-style="console"] :is(.assets, .tray) .port::after { inset: .5em; border-radius: .5em; background: var(--console-plate-scan) 0 0 / .42em .42em; }
+:root[data-style="console"] :is(.assets, .tray) .port::before { content: ""; position: absolute; inset: .5em .6em; background: var(--art-console-g) center / contain no-repeat; opacity: .26; transition: opacity var(--kit-t); }
+:root[data-style="console"] :is(.assets, .tray) .port::after { inset: .6em; border-radius: .7em; background: var(--console-plate-scan) 0 0 / .42em .42em; }
+:root[data-style="console"] :is(.assets .slab.ready, .tray .item:not(.short, .full)) .port { border-image: var(--con-screen); }
 :root[data-style="console"] :is(.assets .slab.ready, .tray .item:not(.short, .full)) .port::before { opacity: 1; }
-/* The name: a label on the bezel under the screen. */
-:root[data-style="console"] :is(.assets, .tray) .name { left: 0; right: 0; bottom: auto; top: calc(100% + .6em); text-align: center; font-size: 1.7em; letter-spacing: .04em; color: var(--con-g-core); text-shadow: 0 0 .35em var(--con-g); transition: color var(--kit-t-quick), background-color var(--kit-t-quick); }
-:root[data-style="console"] :is(.assets .slab:not(.ready), .tray .item:is(.short, .full)) .name { color: #c9cec9; text-shadow: none; }
+/* The name: a label on the bezel under the screen: bright when ready, dim green while not. */
+:root[data-style="console"] :is(.assets, .tray) .name { left: 0; right: 0; bottom: auto; top: calc(100% + .7em); text-align: center; font-size: 1.85em; letter-spacing: .03em; color: var(--con-g-core); text-shadow: 0 0 .4em var(--con-g); transition: color var(--kit-t-quick), background-color var(--kit-t-quick); }
+:root[data-style="console"] :is(.assets .slab:not(.ready), .tray .item:is(.short, .full)) .name { color: var(--con-g-dim); text-shadow: none; }
 
-/* ---- The flights: one console, one tier, as long as its screens. ---- */
-:root[data-style="console"] .assets { left: 9.4em; bottom: .9em; }
-:root[data-style="console"] .assets .rack { padding: .9em .9em .5em; transform-origin: 50% 100%; transform: perspective(90em) rotateX(13deg); }
-:root[data-style="console"] .assets .slabs { height: auto; gap: .5em; padding: 0; }
-:root[data-style="console"] .assets .slab { width: 10.6em; height: 12.9em; animation: console-on .15s linear; }
+/* ---- The flights: one sloped desk, one tier, as long as its screens. Its place sets the eye above it. ---- */
+:root[data-style="console"] .assets { left: 9.4em; bottom: 3.6em; perspective: 90em; perspective-origin: 50% -120%; }
+/* (Its place holds what is fixed in it, so the falloff at the screen's foot is laid out from it.) */
+:root[data-style="console"] .assets::before { position: absolute; left: -12em; right: -200em; bottom: -3.6em; }
+:root[data-style="console"] .assets::after { content: ""; position: absolute; left: -3%; right: -3%; bottom: -3.9em; height: 4.4em; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(0, 0, 0, .85), transparent); }
+:root[data-style="console"] .assets .rack { padding: 1em .9em .9em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: rotateX(var(--con-slope)); }
+/* Its top, behind the screens. */
+:root[data-style="console"] .assets .rack::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - .15em); height: 3.4em; border-radius: .6em .6em 0 0; transform-origin: 50% 100%; transform: rotateX(48deg); background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .5) 0 .2em, transparent .2em 1.1em) 50% 45% / 46% 34% no-repeat, linear-gradient(180deg, #0f1012 0%, #33363d 100%); box-shadow: inset 0 -.16em 0 rgba(255, 255, 255, .22); }
+:root[data-style="console"] .assets .slabs { height: auto; gap: .5em; padding: 0; transform-style: preserve-3d; }
+:root[data-style="console"] .assets .slab { width: 15.6em; height: 15.6em; animation: console-on .15s linear; }
+:root[data-style="console"] .assets .slabs:has(.slab:nth-child(8)) .slab { width: 13.55em; }
 @keyframes console-on { 0% { opacity: 0; } 30% { opacity: .7; } 55% { opacity: .15; } 100% { opacity: 1; } }
-:root[data-style="console"] .assets .face { border-radius: 0; filter: none; }
+:root[data-style="console"] .assets .face { border-radius: 0; filter: none; transition: box-shadow var(--kit-t); }
 :root[data-style="console"] .assets :is(.cast, .clip, .deck, .lamp) { display: none; }
 /* Hit points: a thin LED bar under the screen. Uses: a row of lamps under the name. */
-:root[data-style="console"] .assets .hp { order: 1; height: .6em; margin: .35em .7em 0; border-radius: 0; box-shadow: none; }
-:root[data-style="console"] .assets .hp :is(i, s) { -webkit-mask: none; mask: none; background: repeating-linear-gradient(90deg, var(--con-g) 0 .5em, transparent .5em .72em); }
-:root[data-style="console"] .assets .hp s { background: repeating-linear-gradient(90deg, var(--con-r) 0 .5em, transparent .5em .72em); }
-:root[data-style="console"] .assets .pips { order: 2; flex: none; justify-content: center; gap: .5em; height: 1.3em; padding: 0; margin-top: 2.6em; }
-:root[data-style="console"] .assets .pips i { width: 1.15em; height: 1.15em; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-g-core) 24%, var(--con-g) 62%, #0d6a3a 100%); box-shadow: 0 0 .5em var(--con-g); }
-:root[data-style="console"] .assets .pips i.off { background: #171a18; box-shadow: inset 0 0 0 .1em #050606; }
-:root[data-style="console"] .assets .pips i.spend { background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-a-core) 24%, var(--con-a) 62%); box-shadow: 0 0 .5em var(--con-a); }
+:root[data-style="console"] .assets .hp { order: 1; height: .7em; margin: .35em .9em 0; border-radius: 0; box-shadow: none; }
+:root[data-style="console"] .assets .hp :is(i, s) { -webkit-mask: none; mask: none; background: repeating-linear-gradient(90deg, var(--con-g) 0 .62em, transparent .62em .86em); }
+:root[data-style="console"] .assets .hp s { background: repeating-linear-gradient(90deg, var(--con-r) 0 .62em, transparent .62em .86em); }
+:root[data-style="console"] .assets .pips { order: 2; flex: none; justify-content: center; gap: .55em; height: 1.5em; padding: 0; margin-top: 2.75em; }
+:root[data-style="console"] .assets .pips i { width: 1.3em; height: 1.3em; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-g-core) 24%, var(--con-g) 62%, #0d6a3a 100%); box-shadow: 0 0 .6em var(--con-g); }
+:root[data-style="console"] .assets .pips i.off { background: #171a18; box-shadow: inset 0 0 0 .12em #050606; }
+:root[data-style="console"] .assets .pips i.spend { background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-a-core) 24%, var(--con-a) 62%); box-shadow: 0 0 .6em var(--con-a); }
 /* Waiting: big amber seconds over the dim picture, a bar filling under them. A strike on its way: its seconds, green,
    with the falling mark. */
-:root[data-style="console"] .assets .chip { inset: 0; height: auto; padding: 0 0 .5em; justify-content: center; gap: .2em; border-radius: 0; box-shadow: none; color: var(--con-a-core); text-shadow: 0 0 .3em var(--con-a); }
-:root[data-style="console"] .assets .chip b { font: 400 4.8em/1 var(--con-seg); }
+:root[data-style="console"] .assets .chip { inset: 0; height: auto; padding: 0 0 .6em; justify-content: center; gap: .1em; border-radius: 0; box-shadow: none; color: var(--con-a-core); text-shadow: 0 0 .22em var(--con-a); }
+:root[data-style="console"] .assets .chip b { font: 400 8em/1 var(--con-seg); }
+:root[data-style="console"] .assets .chip b[data-n="3"] { font-size: 6.6em; }
+:root[data-style="console"] .assets .chip b[data-n="4"] { font-size: 5.4em; }
 :root[data-style="console"] .assets .chip .g-wait { display: none !important; }
-:root[data-style="console"] .assets .slab.in .chip { color: var(--con-g-core); text-shadow: 0 0 .3em var(--con-g); box-shadow: none; }
-:root[data-style="console"] .assets .slab.in .chip b { font-size: 4em; }
-:root[data-style="console"] .assets .slab.in .chip .g-in { width: 2.6em; height: 2.6em; }
-:root[data-style="console"] .assets .sweep { inset: auto 1.2em 1em; height: .34em; background: linear-gradient(90deg, var(--con-a) calc(var(--done, 0) * 100%), rgba(255, 171, 46, .22) 0); }
-/* Picked: amber brackets round the module, its screen bright, its name in inverse video, and it lifts. */
-:root[data-style="console"] .assets .face::before { content: ""; position: absolute; inset: -.35em -.3em 2.9em; pointer-events: none; opacity: 0; transition: opacity var(--kit-t-quick); --b: var(--con-a); --l: 1.5em; --w: .22em;
+:root[data-style="console"] .assets .slab.in .chip { color: var(--con-g-core); text-shadow: 0 0 .22em var(--con-g); box-shadow: none; }
+:root[data-style="console"] .assets .slab.in .chip b { font-size: 6.4em; }
+:root[data-style="console"] .assets .slab.in .chip .g-in { width: 3em; height: 3em; }
+:root[data-style="console"] .assets .sweep { inset: auto 1.5em 1.15em; height: .4em; background: linear-gradient(90deg, var(--con-a) calc(var(--done, 0) * 100%), rgba(255, 171, 46, .22) 0); }
+/* Picked: thick amber brackets round the module, its screen lit, its name amber in inverse video; it rises off the
+   desk, its shadow under it. */
+:root[data-style="console"] .assets .face::before { content: ""; position: absolute; inset: -.45em -.35em 3.4em; pointer-events: none; opacity: 0; transition: opacity var(--kit-t-quick); --b: var(--con-a); --l: 2.2em; --w: .36em;
   background: linear-gradient(var(--b), var(--b)) 0 0 / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 0 0 / var(--w) var(--l), linear-gradient(var(--b), var(--b)) 100% 0 / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 100% 0 / var(--w) var(--l),
     linear-gradient(var(--b), var(--b)) 0 100% / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 0 100% / var(--w) var(--l), linear-gradient(var(--b), var(--b)) 100% 100% / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 100% 100% / var(--w) var(--l);
   background-repeat: no-repeat; }
+:root[data-style="console"] .assets .slab.picked { z-index: 2; }
+:root[data-style="console"] .assets .slab.picked .face { box-shadow: 0 2.6em 1.6em -1.2em rgba(0, 0, 0, .85); }
 :root[data-style="console"] .assets .slab.picked .face::before { opacity: 1; }
-:root[data-style="console"] .assets .slab.picked .name { left: .5em; right: .5em; color: #1a1205; background: var(--con-a); text-shadow: none; border-radius: .12em; }
+:root[data-style="console"] .assets .slab.picked .port { border-image: var(--con-screen); }
+:root[data-style="console"] .assets .slab.picked.ready .port::before { opacity: 1; }
+:root[data-style="console"] .assets .slab.picked .name { left: .7em; right: .7em; color: #1a1205; background: var(--con-a); text-shadow: none; border-radius: .12em; }
 :root[data-style="console"] .assets .slab:is(.arriving, .idle) .face { filter: none; }
-/* Lost: a dead screen at its full height, LOST in red on it, crossed. */
+/* Lost: a dead screen at its full height, LOST in red on it, crossed; its name red. */
 :root[data-style="console"] .assets .slab.lost .face { filter: none; }
 :root[data-style="console"] .assets .slab.lost .port::before { opacity: 0; }
-:root[data-style="console"] .assets .slab.lost .name { color: var(--con-r-core); text-shadow: none; }
-:root[data-style="console"] .assets .slab.lost :is(.pips, .hp) { opacity: .35; }
-:root[data-style="console"] .assets .strike { inset: .5em .5em auto; height: 6.4em; border-radius: .5em; transform: none; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(to top right, transparent calc(50% - .1em), rgba(255, 68, 51, .7) calc(50% - .1em) calc(50% + .1em), transparent calc(50% + .1em)), linear-gradient(to bottom right, transparent calc(50% - .1em), rgba(255, 68, 51, .7) calc(50% - .1em) calc(50% + .1em), transparent calc(50% + .1em)), rgba(255, 68, 51, .13); }
-:root[data-style="console"] .assets .strike::after { content: "LOST"; font: 400 1.7em/1 var(--kit-face); letter-spacing: .2em; padding: .2em .25em .2em .45em; color: #1d0503; background: var(--con-r); }
-/* The console's front edge: each slot's key, silk-screened. */
-:root[data-style="console"] .assets .rail { height: 1.9em; margin-top: .25em; padding: 0; gap: .5em; border-image: none; border-radius: 0; }
-:root[data-style="console"] .assets .rail span { width: 6.235em; font-size: 1.7em; color: #c9cec9; text-shadow: none; }
+:root[data-style="console"] .assets .slab.lost .name { color: var(--con-r); text-shadow: none; }
+:root[data-style="console"] .assets .slab.lost :is(.pips, .hp) { opacity: .3; }
+:root[data-style="console"] .assets .strike { inset: .6em .6em auto; height: 8.6em; border-radius: .7em; transform: none; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(to top right, transparent calc(50% - .12em), rgba(255, 68, 51, .75) calc(50% - .12em) calc(50% + .12em), transparent calc(50% + .12em)), linear-gradient(to bottom right, transparent calc(50% - .12em), rgba(255, 68, 51, .75) calc(50% - .12em) calc(50% + .12em), transparent calc(50% + .12em)), rgba(255, 68, 51, .16); }
+:root[data-style="console"] .assets .strike::after { content: "LOST"; font: 400 2.2em/1 var(--kit-face); letter-spacing: .2em; padding: .2em .25em .2em .45em; color: #1d0503; background: var(--con-r); }
+/* The desk's front lip, upright: each slot's key, silk-screened; its top edge lit. */
+:root[data-style="console"] .assets .rail { position: absolute; left: 0; right: 0; top: calc(100% - .55em); height: 2.9em; margin: 0; padding: 0 .9em; gap: .5em; border: 0; border-image: none; border-radius: 0 0 .5em .5em; transform-origin: 50% 0; transform: rotateX(calc(-1 * var(--con-slope))); background: linear-gradient(180deg, #3a3d44 0%, #1d1f23 22%, #0c0d0f 100%); box-shadow: inset 0 .18em 0 rgba(255, 255, 255, .34); }
+:root[data-style="console"] .assets .rail span { flex: 1 1 0; width: auto; font-size: 1.85em; color: #d6dbd6; text-shadow: none; }
 
-/* ---- The STORES key, at the rack's left end: lit while the stores are open. ---- */
-:root[data-style="console"] .request { left: 1.2em; bottom: 1.3em; width: 7.4em; height: 8em; filter: none; background: var(--console-plate-key-up) center / 100% 100% no-repeat; transition: none; }
-:root[data-style="console"] .request::after { content: "STORES"; left: 0; right: 0; top: auto; bottom: 1.1em; text-align: center; font-size: 1.55em; letter-spacing: .06em; color: var(--con-a-core); }
-:root[data-style="console"] .request svg { inset: 1.2em 2.4em auto; width: 2.6em; height: 2.6em; color: var(--con-a-core); }
+/* ---- The STORES key, at the desk's left end: lit while the stores are open. ---- */
+:root[data-style="console"] .request { left: 1.2em; bottom: 1.6em; width: 7.4em; height: 9em; filter: none; background: var(--console-plate-key-up) center / 100% 100% no-repeat; transition: none; }
+:root[data-style="console"] .request::after { content: "STORES"; left: 0; right: 0; top: auto; bottom: 1.3em; text-align: center; font-size: 1.6em; letter-spacing: .04em; color: var(--con-a-core); }
+:root[data-style="console"] .request svg { inset: 1.5em 2.2em auto; width: 3em; height: 3em; color: var(--con-a-core); }
 :root[data-style="console"] .request.open { transform: none; filter: none; background-image: var(--console-plate-key-lit); }
-:root[data-style="console"] .request.open :is(svg, .x) { color: #fff; }
-:root[data-style="console"] .request.open::after { color: #fff; }
+:root[data-style="console"] .request.open svg, :root[data-style="console"] .request.open::after { color: #fff; }
 
-/* ---- The stores: the rack's back tier, standing up behind it: a screen, a name and a price window each. ---- */
-:root[data-style="console"] .tray .shelf { left: 9.4em; bottom: 18.2em; gap: 1.5em; padding: .9em .9em 1.3em; transform-origin: 50% 100%; transform: var(--kit-pose-tray-shut); }
+/* ---- The stores: the desk's back tier, standing up behind it: a screen, a name and a price window each. ---- */
+:root[data-style="console"] .tray .shelf { left: 9.4em; bottom: 22.6em; gap: 1.5em; padding: 1em .9em 1.4em; transform-origin: 50% 100%; transform: var(--kit-pose-tray-shut); }
 :root[data-style="console"] .tray.open .shelf { transform: var(--kit-pose-tray); }
 :root[data-style="console"] .tray .group { gap: .5em; padding: 0; }
 :root[data-style="console"] .tray :is(.lip, .string, .row) { display: none; }
-:root[data-style="console"] .tray .item { width: 10.6em; height: 13.7em; }
+:root[data-style="console"] .tray .item { width: 13.4em; height: 16.6em; }
+:root[data-style="console"] .tray .port { height: 9em; }
 :root[data-style="console"] .tray .item:hover { transform: translateY(-.5em); }
 :root[data-style="console"] .tray .face { border-radius: 0; }
-:root[data-style="console"] .tray .tag { left: .4em; right: .4em; bottom: 0; width: auto; height: 3.1em; margin: 0; padding: 0; transform: none; border: 0 solid transparent; border-image: var(--con-window); }
-:root[data-style="console"] .tray .tag b { font: 400 2.5em/1 var(--con-seg); color: var(--con-g-core); text-shadow: 0 0 .3em var(--con-g); }
+:root[data-style="console"] .tray .tag { left: .5em; right: .5em; bottom: 0; width: auto; height: 3.9em; margin: 0; padding: 0; transform: none; border: 0 solid transparent; border-image: var(--con-window); }
+:root[data-style="console"] .tray .tag b { font: 400 3.2em/1 var(--con-seg); color: var(--con-g-core); text-shadow: 0 0 .25em var(--con-g); }
 /* Too dear: the picture and the price in red, a red lock on the screen. No room for it: dark. */
-:root[data-style="console"] .tray .item.short .port::before { background-image: var(--art-console-r); opacity: .5; }
-:root[data-style="console"] .tray .item.short .tag b { color: var(--con-r-core); text-shadow: 0 0 .3em var(--con-r); }
-:root[data-style="console"] .tray .lack { left: 50%; bottom: auto; top: 1.9em; width: 3.4em; height: 3.4em; margin-left: -1.7em; font-size: 1em; color: transparent; text-shadow: none; transform: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc9c0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='1.6' fill='%23ff4433' fill-opacity='.35'/%3E%3Cpath d='M8 10.5V7.6a4 4 0 0 1 8 0v2.9'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-style="console"] .tray .item:is(.short, .full) .port { filter: none; }
+:root[data-style="console"] .tray .item.short .port::before { background-image: var(--art-console-r); opacity: .55; }
+:root[data-style="console"] .tray .item.short .name { color: var(--con-r); }
+:root[data-style="console"] .tray .item.short .tag b { color: var(--con-r-core); text-shadow: 0 0 .25em var(--con-r); }
+:root[data-style="console"] .tray .lack { left: 50%; bottom: auto; top: 2.4em; width: 4.4em; height: 4.4em; margin-left: -2.2em; font-size: 1em; color: transparent; text-shadow: none; transform: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc9c0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='1.6' fill='%23ff4433' fill-opacity='.4'/%3E%3Cpath d='M8 10.5V7.6a4 4 0 0 1 8 0v2.9'/%3E%3C/svg%3E") center / contain no-repeat; }
 :root[data-style="console"] .tray .item.refused .tag { animation: console-no .22s linear; }
 @keyframes console-no { 0%, 60% { opacity: .2; } 30%, 100% { opacity: 1; } }
 
-/* ---- Funds, wave, clock: three consoles hanging from the top edge, their feet toward the player. ---- */
-:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate) { height: 8.6em; padding: 2.5em 1.3em 1.5em; gap: .8em; align-items: center; transform-origin: 50% 0; color: var(--con-silk); }
+/* ---- Funds, wave, clock: three units hanging from the top edge, their feet toward the player, seen from below:
+   each one's underside shows its depth. ---- */
+:root[data-style="console"] :is(.economy, .hud, .wave-strip) { perspective: 70em; perspective-origin: 50% 46em; }
+:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate) { height: 11.4em; padding: 3em 1.5em 1.7em; gap: .9em; align-items: center; transform-style: preserve-3d; transform-origin: 50% 0; color: var(--con-silk); }
+:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate)::after { content: ""; position: absolute; left: .25em; right: .25em; top: calc(100% - .2em); height: 3.2em; border-radius: 0 0 .6em .6em; transform-origin: 50% 0; transform: rotateX(-64deg); background: linear-gradient(180deg, #24262b 0%, #0a0b0d 60%, #050506 100%); box-shadow: inset 0 .16em 0 rgba(255, 255, 255, .16); }
 /* An LED window: the baked dark glass, seven-segment figures lit in it. */
-:root[data-style="console"] :is(.economy .digits, .economy .sum, .hud .glass, .wave-strip b i, .wave-strip .to) { display: flex; align-items: center; justify-content: flex-end; height: 4.4em; padding: 0 .7em; border: 0 solid transparent; border-image: var(--con-window); border-radius: 0; box-shadow: none; background: none; font: 400 3.5em/1 var(--con-seg); letter-spacing: .02em; }
-:root[data-style="console"] :is(.economy .digits, .economy .sum, .wave-strip b i, .wave-strip .to) { height: 1.26em; padding: 0 .2em; border-image-width: .29em; }
-:root[data-style="console"] .economy { right: 47.5em; top: 0; }
+:root[data-style="console"] :is(.economy .digits, .hud .time, .wave-strip b i, .wave-strip .to) { display: flex; align-items: center; justify-content: flex-end; height: 1.26em; padding: 0 .22em; border: 0 solid transparent; border-image: var(--console-plate-window) 28 fill / .22em stretch; border-radius: 0; box-shadow: none; background: none; font: 400 5.2em/1 var(--con-seg); letter-spacing: .02em; }
+:root[data-style="console"] .economy { right: 60em; top: 0; }
 :root[data-style="console"] .economy .counter::before { content: "FUNDS"; }
 :root[data-style="console"] .economy .sign { display: none; }
-:root[data-style="console"] .economy .cash { right: .2em; top: .13em; text-shadow: 0 0 .3em var(--con-g); }
+:root[data-style="console"] .economy .cash { right: .22em; top: .13em; text-shadow: 0 0 .28em var(--con-g); }
 :root[data-style="console"] .economy .counter.gain .cash { animation: none; }
-/* Money arriving: the amber IN window lights beside the funds, then goes dark. */
-:root[data-style="console"] .economy .sum { position: absolute; right: calc(100% + .23em); top: .71em; color: var(--con-a-core); text-shadow: 0 0 .3em var(--con-a); animation: console-in var(--kit-t-rise) linear forwards; }
+/* Money arriving: the amber IN window in the unit's head lights with the sum, then goes dark. (It lies in the
+   unit's own plane: the same box, the same pose.) */
+:root[data-style="console"] .economy .sum { inset: 0; display: flex; justify-content: flex-end; padding: .2em .62em 0 0; transform-origin: 50% 0; transform: var(--kit-pose-money); font: 400 2.5em/1 var(--con-seg); color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); background: linear-gradient(#050606, #0d0f10) right .5em top .1em / 3.7em 1em no-repeat; animation: console-in var(--kit-t-rise) linear forwards; }
 @keyframes console-in { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
 :root[data-style="console"] .wave-strip { left: 1.6em; top: 0; }
 :root[data-style="console"] .wave-strip b { position: relative; display: block; font-size: 1em; text-shadow: none; }
-:root[data-style="console"] .wave-strip b span { position: absolute; left: .1em; top: -1.25em; font: 400 1.55em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); }
-:root[data-style="console"] .wave-strip :is(b i, .to) { min-width: 1.5em; color: var(--con-a-core); text-shadow: 0 0 .3em var(--con-a); }
+:root[data-style="console"] .wave-strip b span { position: absolute; left: .1em; top: -1.32em; font: 400 1.7em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); }
+:root[data-style="console"] .wave-strip :is(b i, .to) { min-width: 1.3em; color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); }
 :root[data-style="console"] .wave-strip .to { position: relative; min-width: 2.5em; }
-:root[data-style="console"] .wave-strip .to::before { content: "NEXT"; position: absolute; left: .05em; top: -.56em; font: 400 .443em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); text-shadow: none; }
-:root[data-style="console"] .wave-strip svg { width: 2.6em; height: 2.6em; color: var(--con-a); }
-:root[data-style="console"] .wave-strip.soon :is(.to, svg) { animation: none; color: var(--con-r-core); text-shadow: 0 0 .3em var(--con-r); }
+:root[data-style="console"] .wave-strip .to::before { content: "NEXT"; position: absolute; left: .05em; top: -.43em; font: 400 .327em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); text-shadow: none; }
+:root[data-style="console"] .wave-strip svg { width: 3.2em; height: 3.2em; color: var(--con-a); }
+:root[data-style="console"] .wave-strip.soon :is(.to, svg) { animation: none; color: var(--con-r-core); text-shadow: 0 0 .28em var(--con-r); }
 :root[data-style="console"] .hud { right: 1.6em; top: 0; bottom: auto; }
 :root[data-style="console"] .hud .clock::before { content: "CLOCK"; }
-:root[data-style="console"] .hud .glass { height: 4.4em; padding: 0 .8em; font-size: 1em; }
-:root[data-style="console"] .hud .time { font: 400 3.5em/1 var(--con-seg); color: var(--con-g-core); text-shadow: 0 0 .3em var(--con-g); }
-:root[data-style="console"] .hud.paused .time { color: var(--con-a-core); text-shadow: 0 0 .3em var(--con-a); }
+:root[data-style="console"] .hud .glass { height: auto; padding: 0; border: 0; border-image: none; background: none; box-shadow: none; }
+:root[data-style="console"] .hud .time { color: var(--con-g-core); text-shadow: 0 0 .28em var(--con-g); }
+:root[data-style="console"] .hud.paused .time { color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); }
 /* The keys: backlit caps; held down (the pause), the lamp behind is on. */
 :root[data-style="console"] :is(.hud button, .pause .cap) { filter: none; color: var(--con-a-core); }
-:root[data-style="console"] .hud button { width: 5.4em; height: 5.6em; padding-bottom: .5em; }
+:root[data-style="console"] .hud button { width: 6.4em; height: 6.7em; padding-bottom: .6em; }
 :root[data-style="console"] :is(.hud button:active, .hud.paused .play, .pause .cap:is(.on, :active, .holding)) { transform: none; filter: none; color: #fff; }
 :root[data-style="console"] .pause .cap.mute.on { color: #fff; }
-/* The pause panel: one more housing; its lever a moulded knob in a dark slot. */
-:root[data-style="console"] .pause .panel { border-image-width: 2em; border-radius: 0; }
-:root[data-style="console"] .pause .sign { color: var(--con-silk); }
-:root[data-style="console"] .pause .ticks { background: repeating-linear-gradient(90deg, var(--con-silk) 0 .26em, transparent .26em 3.2em); }
-:root[data-style="console"] .pause .slot { box-shadow: inset 0 .3em .4em #000; }
+
+/* ---- The pause panel: a console of its own: the same housing, backlit keys, its lever a moulded knob in a dark slot
+   under a row of LED ticks lit up to the volume, each control group in its sunk well. ---- */
+:root[data-style="console"] .pause .panel { border-image-width: 2em; border-radius: 0; padding: 1.4em 1.6em 2em; gap: 1.1em; }
+:root[data-style="console"] .pause .line { padding: 0 2.6em; border: 0 solid transparent; border-image: var(--console-plate-window) 28 fill / 1.4em stretch; box-shadow: none; }
+:root[data-style="console"] .pause .line + .line { box-shadow: none; }
+:root[data-style="console"] .pause .sign { color: var(--con-g-core); }
+:root[data-style="console"] .pause .ticks { top: .2em; height: 1.1em; background: radial-gradient(circle, var(--con-g-core) 0 28%, var(--con-g) 30% 48%, transparent 52%) 0 0 / 3.2em 100% repeat-x; left: -.55em; right: -2.65em; }
+:root[data-style="console"] .pause .ticks::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; left: calc(var(--volume, 0) * (100% - 3.2em) + 1.2em); background: rgba(5, 6, 6, .82); }
+:root[data-style="console"] .pause .slot { box-shadow: inset 0 .3em .4em #000, 0 .12em 0 rgba(255, 255, 255, .12); }
 :root[data-style="console"] .pause .knob { filter: none; }
-:root[data-style="console"] .pause .line + .line { box-shadow: inset 0 .16em 0 rgba(0, 0, 0, .6), inset 0 .32em 0 rgba(255, 255, 255, .07); }
 :root[data-style="console"] .pause .level.on i { background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-g-core) 24%, var(--con-g) 62%); box-shadow: 0 0 .9em var(--con-g); }
+:root[data-style="console"] .pause .level i { background: #171a18; box-shadow: inset 0 0 0 .14em #050606; }
