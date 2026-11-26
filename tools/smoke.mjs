@@ -65,7 +65,7 @@ try {
       .filter(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS').map(p => `${el.className.baseVal ?? el.className} at ${Math.round(p.x)},${Math.round(p.y)}`);
   }));
   await page.evaluate(() => window.__strike.pick(0));
-  const plate = await page.evaluate(() => { const r = document.querySelector('.hud').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const plate = await page.evaluate(() => { const r = document.querySelector('.hud .time').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   const readyBefore = await page.evaluate(() => window.__strike.isReady());
   await page.mouse.click(plate.x, plate.y);
   await page.mouse.click(plate.x, plate.y);
