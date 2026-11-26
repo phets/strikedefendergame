@@ -74,8 +74,17 @@ function tone(ctx: BaseAudioContext, out: AudioNode, o: { t: number; type: Oscil
   osc.onended = () => e.disconnect();
 }
 
+/** A gain of `level` into `out` for one sound, freed once it has surely ended (the trims of src/audio/levels.ts). */
+function trimmed(ctx: BaseAudioContext, out: AudioNode, level: number): GainNode {
+  const g = ctx.createGain();
+  g.gain.value = level; g.connect(out);
+  setTimeout(() => g.disconnect(), 10000);
+  return g;
+}
+
 /** A bomb or shell landing, `radius` its area, m: a crack, a body and a long rolling tail, bigger and lower with size. */
-export function impact(ctx: BaseAudioContext, out: AudioNode, radius: number, t = ctx.currentTime): void {
+export function impact(ctx: BaseAudioContext, to: AudioNode, radius: number, t = ctx.currentTime): void {
+  const out = trimmed(ctx, to, 0.5);
   const { white, brown } = noiseOf(ctx), size = Math.max(0.3, Math.min(3, radius / 30));
   burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'bandpass', 2500 / Math.sqrt(size), 0.6)], peak: 0.5, attackS: 0.003, decayS: 0.12 });
   burstOf(ctx, out, { t, buf: brown, rate: 1 / Math.sqrt(size), chain: [filter(ctx, 'lowpass', 900 / size)], peak: 1.1, attackS: 0.01, decayS: 0.6 * size + 0.4 });
@@ -98,7 +107,7 @@ export function aaMissile(ctx: BaseAudioContext, out: AudioNode, t = ctx.current
   const { white } = noiseOf(ctx), bp = filter(ctx, 'bandpass', 1200, 0.8);
   bp.frequency.setValueAtTime(700, t);
   bp.frequency.exponentialRampToValueAtTime(2600, t + 2.5);
-  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 600)], peak: 0.6, attackS: 0.002, decayS: 0.1 });
+  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 600)], peak: 0.4, attackS: 0.002, decayS: 0.1 });
   burstOf(ctx, out, { t, buf: white, chain: [bp], peak: 0.45, attackS: 0.06, decayS: 2.6 });
 }
 
@@ -106,17 +115,19 @@ export function aaMissile(ctx: BaseAudioContext, out: AudioNode, t = ctx.current
 export function knockedOut(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
   impact(ctx, out, 20, t);
   const { white } = noiseOf(ctx);
-  for (let k = 0; k < 7; k++) burstOf(ctx, out, { t: t + 0.4 + k * 0.17 + 0.1 * Math.sin(k * 7), buf: white, chain: [filter(ctx, 'bandpass', 1500 + 400 * (k % 3), 1.5)], peak: 0.25, attackS: 0.002, decayS: 0.06 });
+  for (let k = 0; k < 7; k++) burstOf(ctx, out, { t: t + 0.4 + k * 0.17 + 0.1 * Math.sin(k * 7), buf: white, chain: [filter(ctx, 'bandpass', 1500 + 400 * (k % 3), 1.5)], peak: 0.15, attackS: 0.002, decayS: 0.06 });
 }
 
 /** One of ours firing: the tank's gun (a hard, short blast) or the Bradley's TOW (a pop and a hiss going away). */
-export function ourShot(ctx: BaseAudioContext, out: AudioNode, weapon: 'tow' | 'gun', t = ctx.currentTime): void {
+export function ourShot(ctx: BaseAudioContext, to: AudioNode, weapon: 'tow' | 'gun', t = ctx.currentTime): void {
   const { white, brown } = noiseOf(ctx);
   if (weapon === 'gun') {
+    const out = trimmed(ctx, to, 0.6);
     burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'lowpass', 3000)], peak: 0.9, attackS: 0.002, decayS: 0.18 });
     burstOf(ctx, out, { t, buf: brown, chain: [filter(ctx, 'lowpass', 400)], peak: 0.9, attackS: 0.005, decayS: 0.7 });
     return;
   }
+  const out = to;
   burstOf(ctx, out, { t, buf: brown, chain: [filter(ctx, 'lowpass', 700)], peak: 0.6, attackS: 0.004, decayS: 0.15 });
   burstOf(ctx, out, { t: t + 0.05, buf: white, chain: [filter(ctx, 'bandpass', 3000, 1)], peak: 0.3, attackS: 0.05, decayS: 1.4 });
 }
@@ -152,13 +163,15 @@ export function pause(ctx: BaseAudioContext, out: AudioNode, isPaused: boolean, 
 }
 
 /** A wave coming: a distant air-raid-like siren swell, low. */
-export function wave(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+export function wave(ctx: BaseAudioContext, to: AudioNode, t = ctx.currentTime): void {
+  const out = trimmed(ctx, to, 0.5);
   tone(ctx, out, { t, type: 'triangle', hz0: 220, hz1: 440, peak: 0.12, attackS: 1.2, decayS: 1.6 });
   tone(ctx, out, { t, type: 'triangle', hz0: 222, hz1: 445, peak: 0.08, attackS: 1.2, decayS: 1.6 });
 }
 
 /** The position hit: a klaxon that is felt (two hard low pulses), more urgent as its hold runs out. */
-export function alarm(ctx: BaseAudioContext, out: AudioNode, share: number, t = ctx.currentTime): void {
+export function alarm(ctx: BaseAudioContext, to: AudioNode, share: number, t = ctx.currentTime): void {
+  const out = trimmed(ctx, to, 0.7);
   const n = share < 0.35 ? 3 : 2;
   for (let k = 0; k < n; k++) {
     tone(ctx, out, { t: t + k * 0.32, type: 'square', hz0: 330, hz1: 330, peak: 0.1, attackS: 0.01, decayS: 0.22 });

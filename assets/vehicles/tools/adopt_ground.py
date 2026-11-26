@@ -460,7 +460,7 @@ def material(src):
         ao_ = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(col_, ao_.inputs[6])
         L(mth("SUBTRACT", 1.0, aon.outputs["AO"]), ao_.inputs[0]); ao_.inputs[7].default_value = (0.45, 0.45, 0.45, 1)
         col_ = ao_.outputs[2]
-        low = ramp(z, 1.15, 0.25)
+        low = ramp(z, *CFG.get("mud", (1.15, 0.25)))                 # where the mud starts and where it is full, m
         mud = mth("MINIMUM", mth("MULTIPLY", low, mth("ADD", 0.35, ramp(noise(4.0, detail_=6.0), 0.35, 0.7))), 1.0)
         col_ = mix(col_, lin(MUD), mth("MULTIPLY", mud, 0.85)); rough = mix(rough, 0.95, mud)
         if not isinstance(metal, float):
