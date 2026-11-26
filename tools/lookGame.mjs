@@ -33,21 +33,32 @@ add('houses/trim.json', 'assets/houses/trim.json');
 
 // The fetch answered from the page: a URL whose path ends with a file's key gets that file.
 const TYPES = { json: 'application/json', wasm: 'application/wasm', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png' };
+// (Each file in a script block of its own that is never run, `text/plain`, after the loading screen: the browser only
+// reads the text, and a file is decoded when the page fetches it. One big object literal in a script, as before, had
+// to be parsed as code before anything was painted: the owner waited over 30 s at a blank page on his laptop.)
 const shim = `<script>(() => {
-  const FILES = ${JSON.stringify(files)}, ALIAS = ${JSON.stringify(alias)}, TYPES = ${JSON.stringify(TYPES)}, keys = [...Object.keys(FILES), ...Object.keys(ALIAS)], cache = new Map(), real = window.fetch.bind(window);
-  const bytes = key => { const k = ALIAS[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(new Blob([Uint8Array.from(atob(FILES[k]), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
+  const ALIAS = ${JSON.stringify(alias)}, TYPES = ${JSON.stringify(TYPES)}, cache = new Map(), real = window.fetch.bind(window);
+  let keys = null;
+  const blocks = () => keys ??= new Map([...document.querySelectorAll('script[data-k]')].map(e => [e.dataset.k, e]));
+  const bytes = key => { const k = ALIAS[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(new Blob([Uint8Array.from(atob(blocks().get(k).textContent), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input.url;
     if (url.startsWith('data:') || url.startsWith('blob:')) return real(input, init);
-    const path = decodeURI(new URL(url, location.href).pathname), k = keys.find(k => path.endsWith('/' + k));
+    const path = decodeURI(new URL(url, location.href).pathname), k = [...blocks().keys(), ...Object.keys(ALIAS)].find(k => path.endsWith('/' + k));
     if (!k) return real(input, init);
     return new Response(await bytes(k), { headers: { 'Content-Type': TYPES[k.split('.').pop()] ?? 'application/octet-stream' } });
   };
 })();</script>`;
+const payload = Object.entries(files).map(([k, v]) => `<script type="text/plain" data-k="${k}">${v}</script>`).join('\n');
 
 let html = readFileSync(join(OUT, 'look/game.html'), 'utf8');
-html = html.replace(/<script type="module" crossorigin src="(\.\.\/)?(assets\/[^"]+\.js)"><\/script>/g, (_, _up, file) => `${shim}<script type="module">${readFileSync(join(OUT, file), 'utf8').replace(/<\/script/g, '<\\/script')}</script>`);
+// The game's script moved to the body's end (it runs after the page is read either way: a module), the shim to the
+// head, the payload after the loading screen.
+let game = '';
+html = html.replace(/<script type="module" crossorigin src="(\.\.\/)?(assets\/[^"]+\.js)"><\/script>/g, (_, _up, file) => { game += `<script type="module">${readFileSync(join(OUT, file), 'utf8').replace(/<\/script/g, '<\\/script')}</script>`; return shim; });
 if (/src="[^"]*assets\//.test(html)) throw new Error('look game: a script was left outside the page');
+// (A function, not a string: in a replacement string `$&` and `$'` would be read as patterns, and the game's code has them.)
+html = html.replace('</body>', () => `${payload}\n${game}\n</body>`);
 writeFileSync('dist/strikedefendergame-look.html', html);
 console.log(`look game: dist/strikedefendergame-look.html, ${(html.length / 1e6).toFixed(1)} MB, ${Object.keys(files).length} files inside, ${Object.keys(alias).length} named twice`);
 

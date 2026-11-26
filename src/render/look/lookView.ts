@@ -62,15 +62,20 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // made); the stages' times kept for the measure (tools/look/firstFrame.mjs).
   const t0 = performance.now(), report = ((window as unknown as { __look?: Record<string, unknown> }).__look ??= {}), stages: Record<string, number> = {};
   report.stages = stages;
+  /** The loading screen's bar (look/game.html window.__progress), if the page has one: each stage's share of the wait. */
+  const progress = (share: number, stage?: string) => (window as unknown as { __progress?: (s: number, st?: string) => void }).__progress?.(share, stage);
+  const SHARE: Record<string, number> = { ground: 0.2, trees: 0.45, far: 0.5, houses: 0.65, view: 0.75, firstDraw: 0.8 };
+  progress(0.08);
   const stage = async (name: string, _built: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>) => {
     stages[name] = Math.round(performance.now() - t0);
+    progress(SHARE[name] ?? 0.5);
     camera.aspect = (canvas.clientWidth || innerWidth) / Math.max(1, canvas.clientHeight || innerHeight);
     camera.updateProjectionMatrix();
     camera.position.set(LOADING.x - Math.sin(LOADING.az) * LOADING.dist * Math.cos(LOADING.el), LOADING.z + Math.sin(LOADING.el) * LOADING.dist, -(LOADING.y - Math.cos(LOADING.az) * LOADING.dist * Math.cos(LOADING.el)));
     camera.lookAt(LOADING.x, LOADING.z, -LOADING.y);
     camera.updateMatrixWorld();
     await draw();
-    report.firstPicture ??= Math.round(performance.now() - t0);
+    if (report.firstPicture === undefined) { report.firstPicture = Math.round(performance.now() - t0); progress(SHARE[name] ?? 0.5, 'picture'); }
   };
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage });
   stages.scene = Math.round(performance.now() - t0);
@@ -167,13 +172,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
+  progress(SHARE.view!);
   const view: View & { inset: Inset; gpuMs(): number | null } = {
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     listen(on) { picks = on; },
     draw(s: Snapshot) {
-      stages.firstDraw ??= Math.round(performance.now() - t0);
+      if (stages.firstDraw === undefined) { stages.firstDraw = Math.round(performance.now() - t0); progress(SHARE.firstDraw!); }
       const now = performance.now();
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
@@ -201,7 +207,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { if (stages.firstFrame === undefined) { stages.firstFrame = Math.round(performance.now() - t0); progress(1, 'playing'); } }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);
