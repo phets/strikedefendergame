@@ -34,7 +34,12 @@ const DUST = { s: 6, puffs: 7, rise: 4, decay: 0.5, from: 0.15, to: 0.5, density
  * point lights' count, colour, strength and reach (m). */
 /** A smoke pot's stream: puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its
  * density. */
-const SIGNAL = { puffs: 30, life: 18, rise: 4.5, from: 5, to: 30, density: 1.1 } as const;
+const SIGNAL = { puffs: 40, life: 18, rise: 4.5, from: 2.5, to: 32, density: 1.1 } as const;
+/** A column's own look, from a hash of where it stands, so no two are alike: its lean (a share of the wind's drift),
+ * its height (a share of SIGNAL.life), its turn off the wind (rad); its billows' reach sideways (a share of a puff's
+ * size); and a burning column's foot, glowing (linear, the puffs in its lowest share HOT_FOOT). */
+const COLUMN_LOOK = { lean: [0.55, 1.45], tall: [0.8, 1.25], turn: 0.5, billow: 0.55 } as const;
+const HOT_FOOT = 0.1, EMBER = [0.42, 0.16, 0.05] as const;
 const FIRE = { s: 50, fade: 40, puffs: 18, life: 10, rise: 7, from: 2, to: 15, density: 0.9, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
 
 /** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
@@ -58,8 +63,9 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   // Lit on the sun's side, shaded on the other; a little lighter on top (the sky's light).
   const lit = d.dot(vec2(sunScreen.x, sunScreen.y)).mul(0.45).add(1).mul(d.y.mul(0.15).add(1));
   mat.colorNode = vec3(tn.x, tn.y, tn.z).mul(lit).mul(t.mul(0.5).add(0.8));
-  // Thick while fresh, thinning to nothing; soft and ragged at its edge.
-  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w);
+  // Thick while fresh, thinning to nothing; soft and ragged at its edge (never over 1: a denser puff blended with more
+  // than full opacity turns what is behind it to its negative, blue blobs at the black columns' feet).
+  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1);
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
   // Their shadows: the same puffs laid flat on the ground, soft and faint, cast away from the sun.
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade = new Float32Array(MAX);
@@ -125,12 +131,22 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         }
       }
       // Each smoke pot's stream, leaning far downwind.
+      // (A narrow foot widening with height; billows breaking its edge; each column its own lean, height and turn; thinning
+      // into the haze at its top rather than ending in a cap.)
       for (const sg of signals) {
-        const ground = heightAt(sg.x, sg.y), key = sg.x * 0.37 + sg.y * 0.71;
+        const ground = heightAt(sg.x, sg.y), key = sg.x * 0.37 + sg.y * 0.71, big = sg.size ?? 1;
+        const lean = COLUMN_LOOK.lean[0] + (COLUMN_LOOK.lean[1] - COLUMN_LOOK.lean[0]) * hash(key, 91);
+        const tall = COLUMN_LOOK.tall[0] + (COLUMN_LOOK.tall[1] - COLUMN_LOOK.tall[0]) * hash(key, 92), life = SIGNAL.life * tall;
+        const turn = (hash(key, 93) - 0.5) * 2 * COLUMN_LOOK.turn, c = Math.cos(turn), sn = Math.sin(turn);
+        const wx = WIND[0] * c - WIND[1] * sn, wy = WIND[0] * sn + WIND[1] * c, wl = Math.hypot(wx, wy), side = [-wy / wl, wx / wl] as const;
         for (let k = 0; k < SIGNAL.puffs; k++) {
-          const phase = (time / SIGNAL.life + k / SIGNAL.puffs + hash(key, k) * 0.05) % 1, a = phase * SIGNAL.life;
-          const big = sg.size ?? 1, size = (SIGNAL.from + (SIGNAL.to - SIGNAL.from) * Math.sqrt(phase)) * big, rise = SIGNAL.rise * big * a * (1 - phase * 0.3);
-          puff(sg.x + WIND[0] * a * 1.6, sg.y + WIND[1] * a * 1.6, ground + 1 + rise, size, phase, sg.colour, SIGNAL.density * (sg.density ?? 1), hash(key, k + 50), camera, ground);
+          const phase = (time / life + k / SIGNAL.puffs + hash(key, k) * 0.05) % 1, a = phase * life;
+          const size = (SIGNAL.from + (SIGNAL.to - SIGNAL.from) * phase ** 0.7) * big * (0.7 + 0.6 * hash(key, k + 60));
+          const rise = SIGNAL.rise * big * tall * a * (1 - phase * 0.35), drift = lean * a * 1.6;
+          // Billows: each puff off the column's line sideways, the more the higher, slowly rolling.
+          const off = size * COLUMN_LOOK.billow * Math.sin(hash(key, k + 70) * 6.283 + phase * 3);
+          const isHot = sg.isBurning && phase < HOT_FOOT, colour = isHot ? EMBER : sg.colour;
+          puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), hash(key, k + 50), camera, ground);
         }
       }
       // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
