@@ -30,6 +30,8 @@ import { flightFx } from '../units/flightFx';
 import { qualityLadder } from './quality';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
+import { blobShadows } from '../units/blobShadows';
+import { staticSun } from './staticSun';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -94,6 +96,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // camera draws its own).
   const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1, look.sun);
   stages.aircraft = Math.round(performance.now() - t0);
+  // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
+  const still = staticSun(scene, look.sun, patch.box, heightAt), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
   cam.layers.enable(1);
   // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
   const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
@@ -166,6 +170,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
     if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
     look.sun.castShadow = r.shadows;
+    // (What moves out of the map drawn once, before it is drawn.)
+    units.setCastShadow(!r.staticShadows);
+    aircraft3d.setCastShadow(!r.staticShadows);
+    blobs.setOn(r.staticShadows);
+    still.setOn(r.staticShadows);
     if (look.near) look.near.mesh.visible = r.grass;
     look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
@@ -195,6 +204,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
       units.update(s.units, perPx, s.clock.time);
+      blobs.update(s.units);
       markers.update(s.units, cam, perPx);
       smokes.update(s.marks, s.clock.time, cam, s.units);
       planes.update(s.aircraft, perPx, heightAt);
@@ -245,6 +255,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       smokes.dispose();
       planes.dispose();
       aircraft3d.dispose();
+      blobs.dispose();
       win?.dispose();
       hit?.remove();
       fx.dispose();
