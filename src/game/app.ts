@@ -142,7 +142,10 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   }, weapon);
   balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
   let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
-  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset, (k, j) => { const a = battle.fleet[k]; if (!a) return; pickAsset(k); weaponPick[a.id] = j; picked = k; });
+  const pickWeaponOf = (k: number, j: number) => { const a = battle.fleet[k]; if (!a) return; pickAsset(k); weaponPick[a.id] = j; picked = k; };
+  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset, pickWeaponOf);
+  // The picture's own controls (the look view's aircraft window) pick as the cards do.
+  view.listen?.({ pickAsset, pickWeapon: pickWeaponOf });
   /** The fleet's ids as the cards were last made: made again when it changes. */
   let cardsKey = '';
   const names = Object.fromEntries([...BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]), ...BALANCE.assets.flatMap(a => a.weapons.map(w => [w.id, w.name]))]);
@@ -251,11 +254,11 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
     const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
       const age = battle.time - f.t, d = f.speed * 0.6 * age, x = f.x + Math.sin(f.heading) * d, y = f.y + Math.cos(f.heading) * d, g = area.heightAt(x, y);
-      return { id: `fall${k}`, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
+      return { id: `fall${k}`, asset: f.asset, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
-    const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle) });
+    const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }

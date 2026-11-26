@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, velocity } from 'three/tsl';
+import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, vec4, velocity } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -118,8 +118,9 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
 }
 
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
- * TRAA; AgX by the renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): { render(): Promise<void> } {
+ * TRAA; then `overlay` (the panes standing over the world, src/render/cards) laid over it by its alpha, untouched by
+ * the haze, the occlusion and TRAA; AgX by the renderer at the end. */
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void> } {
   const scenePass = pass(scene, camera);
   scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
@@ -137,6 +138,9 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const graded = saturation(lit, float(tuned('sat', SATURATION))).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
   const pipeline = new THREE.RenderPipeline(renderer);
   // ?notraa: the chain without TRAA (a test switch for the look pages).
-  pipeline.outputNode = tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa') ? graded : traa(graded, depth, scenePass.getTextureNode('velocity'), camera);
+  const world = tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa') ? graded : traa(graded, depth, scenePass.getTextureNode('velocity'), camera);
+  // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
+  const ui = overlay ? pass(overlay.scene, overlay.camera).getTextureNode('output') : null;
+  pipeline.outputNode = ui ? vec4(world.rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world;
   return { render: async () => pipeline.render() };
 }

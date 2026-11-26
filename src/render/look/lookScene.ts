@@ -161,6 +161,9 @@ export interface LookScene {
   info: Record<string, unknown>;
   /** Draws the scene from `camera` into `target`, with no post chain: a small extra view (a picture-in-picture). */
   inset(camera: THREE.Camera, target: THREE.RenderTarget): Promise<void>;
+  /** What stands over the finished frame (the day's post chain lays it on: src/render/cards), and the camera it is seen
+   * with (its own, wider than the world's, so a slanted pane shows its perspective; at the origin, looking down −Z). */
+  overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
 }
 
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
@@ -259,7 +262,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     near = nearGround({ p, heights, weights, colors: color, fields, edges, plots });
     scene.add(near.mesh);
   }
-  const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
+  const drawn = s.day ? dayPost(renderer, scene, camera, overlay) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   const draw = { render: async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } near?.update(camera); await drawn.render(); } };
   const inset = async (from: THREE.Camera, target: THREE.RenderTarget) => {
     // No shadow pass of its own (the cascades follow the main camera; a second set doubled the frame): the subject is
@@ -271,5 +275,5 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     renderer.setRenderTarget(was);
     renderer.shadowMap.enabled = shadows;
   };
-  return { scene, camera, sun, ground, patch: p, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset };
+  return { scene, camera, sun, ground, patch: p, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay };
 }
