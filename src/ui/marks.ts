@@ -26,7 +26,7 @@ export interface MarkStyle {
   casing: number; casingAlpha: number;
   /** The shared glow's blur (0: none), and how long a mark takes to appear or change, ms (0: at once). */
   glow: number; appearMs: number;
-  /** The labels: face, weight, the ends of every stroke ('' the browser's), the dark plate behind a number. */
+  /** The labels: face (the console's is the kit's bundled mono, src/ui/kit.ts), weight, the ends of every stroke ('' the browser's), the dark plate behind a number. */
   face: string; weight: string; cap: '' | 'round'; plate: string;
   /** The position held: a disc with its hold as an arc, or a reticle (ring, ticks, cross-hair, a flag tag on a drop
    * line), drawn `overWorld` even where the picture draws the position itself. */
@@ -76,7 +76,7 @@ const GREEN = '109,255,166', GREEN_CORE = '217,255,231', AMBER = '255,181,60', A
 /** A 1985 command post's targeting overlay. */
 const CONSOLE: MarkStyle = {
   casing: 1.5, casingAlpha: 0.6, glow: 2.6, appearMs: 180,
-  face: 'Share Tech Mono, Consolas, Lucida Console, ui-monospace, monospace', weight: 'bold', cap: 'round', plate: '4,14,8',
+  face: 'Kit Mono, Share Tech Mono, Consolas, Lucida Console, ui-monospace, monospace', weight: 'bold', cap: 'round', plate: '4,14,8',
   position: { shape: 'reticle', overWorld: true, calm: GREEN, pressed: AMBER, lost: RED, rim: GREEN, arc: GREEN_CORE, post: GREEN, flag: GREEN, rimWidth: 2.2, arcWidth: 3, ticks: 36 },
   spot: { shape: 'diamond', empty: GREEN, coming: GREEN, good: GREEN, low: AMBER, bad: RED, edge: 1.9, dash: '3 6', fill: 0.14, fillPicked: 0.4 },
   call: { shape: 'lane', rgb: GREEN, core: GREEN_CORE, idle: '120,170,140', chipIdle: '120,170,140', wait: AMBER, aim: 1.8, aimDense: 1.2, edge: 2.4, line: 3, ring: 2.2, fill: 0.5, fillDense: 0.3, hatch: 6, ticks: 50, pending: 0.6, tether: '3 7', launch: GREEN_CORE },
