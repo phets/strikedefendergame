@@ -101,16 +101,16 @@
   "stars": [
     {
       "is": "thrift",
-      "x": 5000
+      "x": 3500
     },
     {
-      "is": "hold",
-      "x": 95
+      "is": "aaQuick",
+      "t": 45
     }
   ],
   "pay": {
     "win": 100,
     "star": 40
   },
-  "thirdStarNeeds": "light-shells"
+  "thirdStarNeeds": "second-hog"
 }

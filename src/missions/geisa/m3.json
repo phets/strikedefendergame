@@ -134,20 +134,19 @@
   ],
   "stars": [
     {
-      "is": "hold",
-      "x": 95
+      "is": "thrift",
+      "x": 4100
     },
     {
-      "is": "multiKill",
-      "n": 5,
-      "k": 3
+      "is": "hold",
+      "x": 95
     }
   ],
   "pay": {
     "win": 140,
     "star": 50
   },
-  "thirdStarNeeds": "heavy-shells",
+  "thirdStarNeeds": "second-hog",
   "spots": [
     {
       "id": "e1",

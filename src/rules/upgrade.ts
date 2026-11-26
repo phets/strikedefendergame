@@ -2,7 +2,8 @@
  * The upgrades bought between missions (a video game's rules; OL3): an upgrade offer (src/missions/<chapter>/
  * chapter.json, kind `upgrade`) names an asset row and the figures it sets on it, by their path in the row
  * (`weapon.rounds`, `weapon.radius`, `rearm`...). Every upgrade the player has is laid over the table for a mission,
- * on a copy: the table itself is never edited. Pure.
+ * on a copy: the table itself is never edited. An upgrade may instead put another of an asset on the flight line from
+ * every mission's start (`adds`). Pure.
  *
  * @module
  */
@@ -26,3 +27,8 @@ export function withUpgrades(b: Balance, offers: readonly Offer[], had: readonly
   const assets = b.assets.map(a => ups.filter(o => o.asset === a.id).reduce((row, o) => Object.entries(o.set!).reduce((r, [p, v]) => setIn(r, p, v), row), a));
   return { ...b, assets };
 }
+
+/** The assets the upgrades the player has (`had`) put on the flight line at every mission's start, beyond the
+ * mission's own (an upgrade's `adds`: another A-10, another battery). */
+export const startAdds = (offers: readonly Offer[], had: readonly string[]): string[] =>
+  offers.flatMap(o => (o.kind === 'upgrade' && o.adds && had.includes(o.id) ? [o.adds] : []));

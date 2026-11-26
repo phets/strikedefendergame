@@ -55,34 +55,11 @@
       "picto": "ammo"
     },
     {
-      "id": "light-shells",
+      "id": "second-hog",
       "kind": "upgrade",
-      "price": 450,
-      "asset": "light",
-      "set": {
-        "weapon.radius": 40
-      },
-      "picto": "blast"
-    },
-    {
-      "id": "heavy-shells",
-      "kind": "upgrade",
-      "price": 550,
-      "asset": "heavy",
-      "set": {
-        "weapon.radius": 80
-      },
-      "picto": "blast"
-    },
-    {
-      "id": "light-rate",
-      "kind": "upgrade",
-      "price": 600,
-      "asset": "light",
-      "set": {
-        "rearm": 10
-      },
-      "picto": "clock"
+      "price": 500,
+      "adds": "hog",
+      "picto": "aircraft"
     }
   ],
   "pay": {
