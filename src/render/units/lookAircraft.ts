@@ -24,6 +24,9 @@ import type { AircraftPose, Snapshot } from '../view';
 const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60, SHOWN_OFF_PX = 90;
 /** The pale blue rim: its falloff from the silhouette (the facing's power) and strength. */
 const RIM = { power: 5, strength: 1.2 } as const;
+/** The low flyers (the Cobra: dark olive a few tens of metres over the meadow, only its rotor disc showed): a wider,
+ * stronger rim and a larger least size on the screen, px. */
+const LOW = { ids: ['ah1'], power: 2.2, strength: 1.6, leastPx: 58 } as const;
 /** The sun's glint on the skin: its sharpness (the half-vector's power) and strength. */
 const GLINT = { power: 220, strength: 5 } as const;
 /** The length on the screen from which the near level is drawn, and under which the far one, px. */
@@ -45,7 +48,7 @@ export function modelOf(a: AircraftPose): string | undefined {
 }
 
 /** One model's aircraft: its source prepared once (its materials rimmed), its real length, its pool of clones. */
-interface Kind { real: number; pool: { root: THREE.Object3D; levels: THREE.Object3D[]; stores: { node: THREE.Object3D; weapon: string; round: number }[]; spins: THREE.Object3D[]; heading: number }[] }
+interface Kind { real: number; leastPx: number; pool: { root: THREE.Object3D; levels: THREE.Object3D[]; stores: { node: THREE.Object3D; weapon: string; round: number }[]; spins: THREE.Object3D[]; heading: number }[] }
 
 /** The aircraft layer: each model in `urls` (by id) loaded, added to `scene` on camera layer `layer`, updated each
  * frame; `sun` the light whose glint they catch when shown off. A model that fails to load is left out (its type's
@@ -57,13 +60,15 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
   const glint = vec3(1, 0.93, 0.8).mul(max(normalWorld.dot(half), 0).pow(GLINT.power).mul(GLINT.strength).mul(glintOn));
   // (The rim on the silhouette only, RIM.power: at the least size a wide rim covered every surface and washed each
   // type's paint to the same chalk white; the lead wants the F-111's tan and green and the A-10's grey kept.)
-  const rim = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(RIM.power).mul(RIM.strength)).add(glint);
+  const rimOf = (power: number, strength: number) => vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(power).mul(strength)).add(glint);
+  const rim = rimOf(RIM.power, RIM.strength), lowRim = rimOf(LOW.power, LOW.strength);
   const isFlash = (m: THREE.Material) => m.name.endsWith('muzzle_flash');
   /** A rotor disc's material (the Cobra's): blended, kept as it is, unrimmed. */
   const isDisc = (m: THREE.Material) => m.name.endsWith('_disc');
 
-  /** `source` made ready and cloned PER_TYPE times. */
-  const kindOf = (source: THREE.Object3D): Kind => {
+  /** `source` (model `id`) made ready and cloned PER_TYPE times. */
+  const kindOf = (id: string, source: THREE.Object3D): Kind => {
+    const isLow = (LOW.ids as readonly string[]).includes(id);
     // Its materials with a pale blue rim (the aircraft's own colour, the overlay's edge chip's): dark camouflage over
     // dark woods was hard to find from the play view.
     const rimmed = new Map<THREE.Material, THREE.Material>();
@@ -72,7 +77,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       if (!m.isMesh || isFlash(src) || isDisc(src)) return;
       if (!rimmed.has(src)) {
         const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
-        mat.emissiveNode = rim;
+        mat.emissiveNode = isLow ? lowRim : rim;
         rimmed.set(src, mat);
       }
       m.material = rimmed.get(src)!;
@@ -107,19 +112,19 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       scene.add(root);
       return { root, levels, stores, spins, heading: NaN };
     });
-    return { real, pool };
+    return { real, pool, leastPx: isLow ? LOW.leastPx : LEAST_PX };
   };
   const loaded = await Promise.all(Object.entries(urls).map(async ([id, url]) => {
-    try { return [id, kindOf((await gltfLoader().loadAsync(url)).scene)] as const; } catch (e) { console.warn(`the ${id} model did not load: ${String(e)}`); return null; }
+    try { return [id, kindOf(id, (await gltfLoader().loadAsync(url)).scene)] as const; } catch (e) { console.warn(`the ${id} model did not load: ${String(e)}`); return null; }
   }));
   const kinds = new Map(loaded.filter((k): k is readonly [string, Kind] => !!k));
   const e = new THREE.Euler(0, 0, 0, 'YXZ'), used = new Map<string, number>();
   let mostPx: number = MOST_PX;
 
-  /** Draws pose `a` with clone `one` of a model `real` m long. */
-  const place = (one: Kind['pool'][number], real: number, a: AircraftPose, s: Snapshot, perPx: (x: number, y: number, z: number) => number) => {
+  /** Draws pose `a` with clone `one` of a model `real` m long, never under `leastPx` on the screen. */
+  const place = (one: Kind['pool'][number], real: number, leastPx: number, a: AircraftPose, s: Snapshot, perPx: (x: number, y: number, z: number) => number) => {
     const mpp = perPx(a.x, a.y, a.z);
-    const size = THREE.MathUtils.clamp(real * SCALE, LEAST_PX * mpp, (a.health > 0 ? mostPx : MOST_PX) * mpp), shown = size / mpp;
+    const size = THREE.MathUtils.clamp(real * SCALE, leastPx * mpp, Math.max(leastPx, a.health > 0 ? mostPx : MOST_PX) * mpp), shown = size / mpp;
     one.levels.forEach((l, j) => { l.visible = j === (shown >= LEVEL_PX.near ? 0 : shown < LEVEL_PX.far ? 2 : 1); });
     // Banking into its turn (from its heading's change), nose down falling.
     const turn = Number.isNaN(one.heading) ? 0 : Math.atan2(Math.sin(a.heading - one.heading), Math.cos(a.heading - one.heading));
@@ -152,7 +157,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
         const k = used.get(id) ?? 0;
         if (k >= PER_TYPE) continue;
         used.set(id, k + 1);
-        place(kind.pool[k]!, kind.real, a, s, perPx);
+        place(kind.pool[k]!, kind.real, kind.leastPx, a, s, perPx);
       }
       // The clones not used this frame hidden (their bank forgotten).
       for (const [id, kind] of kinds) kind.pool.forEach((one, k) => { if (k >= (used.get(id) ?? 0)) { one.root.visible = false; one.heading = NaN; } });

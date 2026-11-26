@@ -6,7 +6,8 @@
  *   launch to hit, and a flash where it ends;
  * - **each aircraft**: a thin contrail behind it (dark smoke once it is hurt or falling), and its pass marked on the
  *   ground under it, a dark track that fades;
- * - **the anti-aircraft guns' fire**: tracer, short bright streaks running from the gun to the aircraft;
+ * - **the anti-aircraft guns' fire**: tracer, short hot streaks (a dull red tail, a white-hot head) running from the gun
+ *   to the aircraft;
  * - **the anti-aircraft missiles**: a pale trail from the launcher to the aircraft, fading over the overlay's TRAIL_S
  *   (src/ui/threat.ts), with a flash at the aircraft (the rules' hit is at once).
  *
@@ -17,7 +18,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, smoothstep, uv, vec3 } from 'three/tsl';
+import { attribute, float, mix, smoothstep, uv, vec3 } from 'three/tsl';
 import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
 import { uploadUsed } from '../uploadUsed';
@@ -55,8 +56,17 @@ function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) 
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
   // Soft across a streak; soft round a glow.
   const soft = streak ? float(1).sub(smoothstep(0.3, 1, d.x.abs())) : float(1).sub(smoothstep(0, 1, d.length())).pow(1.5);
-  mat.colorNode = vec3(t.x, t.y, t.z);
-  mat.opacityNode = soft.mul(t.w);
+  if (streak && glow) {
+    // A hot streak (a tracer, a round: an even bright stick read as a white stick): dark and dull red at its tail
+    // (uv's v 0, the streak's start), its own colour along it, white-hot in a thin core toward its head (v 1).
+    const along = uv().y, core = float(1).sub(smoothstep(0, 0.45, d.x.abs()));
+    const hot = mix(vec3(0.55, 0.06, 0.01), vec3(t.x, t.y, t.z), smoothstep(0, 0.55, along));
+    mat.colorNode = mix(hot, vec3(1, 0.96, 0.85), core.mul(smoothstep(0.55, 1, along)));
+    mat.opacityNode = soft.mul(t.w).mul(along.pow(1.6));
+  } else {
+    mat.colorNode = vec3(t.x, t.y, t.z);
+    mat.opacityNode = soft.mul(t.w);
+  }
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = false;
