@@ -145,6 +145,8 @@ export function pausePanel(actions: PauseActions) {
       if (key === shown) return;
       shown = key;
       knob.style.left = `${(100 * step) / VOLUME_STEPS}%`;
+      // (The volume as a share, for a style whose ticks light up to it.)
+      lever.style.setProperty('--volume', `${step / VOLUME_STEPS}`);
       mute.classList.toggle('on', actions.isMuted());
       levels.forEach((l, k) => { l.classList.toggle('on', actions.level() === k); l.querySelector('.cap')!.classList.toggle('on', actions.level() === k); });
       controls.forEach((c, k) => c.classList.toggle('focus', k === focus));
