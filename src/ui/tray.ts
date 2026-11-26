@@ -36,7 +36,7 @@ const TILTS = [-3, 2, -1, 3, -2];
 /** A card for item `i`, the `k`-th on the tray. */
 function card(i: TrayItem, k: number): string {
   const a = i.asset, pips = '<i></i>'.repeat(a.weapon.rounds);
-  return `<div class="item" data-id="${i.id}"><div class="face kit-frame kit-glass"><div class="port">${portrait(a)}<div class="name">${a.name.split(' ')[0]}</div></div>`
+  return `<div class="item" data-id="${i.id}" data-sound="buy"><div class="face kit-frame kit-glass"><div class="port">${portrait(a)}<div class="name">${a.name.split(' ')[0]}</div></div>`
     + `<div class="row">${glyph(a.weapon)}<div class="pips">${pips}</div></div></div><i class="string"></i><div class="tag" style="--tilt:${TILTS[k % TILTS.length]}deg"><b>$${i.price}</b></div><div class="lack"></div></div>`;
 }
 
@@ -47,6 +47,7 @@ export function requestTray(items: readonly TrayItem[], buy: (id: string) => voi
   const cap = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'request' }));
   useKit(tray, own);
   useKit(cap, own);
+  cap.dataset.sound = 'tile';
   cap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M12 3V21M3 12H21"/></svg>';
   const group = (isAir: boolean) => `<div class="group"><i class="lip kit-solid"></i>${items.map((i, k) => (!!i.asset.pass === isAir ? card(i, k) : '')).join('')}</div>`;
   tray.innerHTML = `<div class="dim"></div><div class="shelf">${[true, false].filter(isAir => items.some(i => !!i.asset.pass === isAir)).map(group).join('')}</div>`;
@@ -84,6 +85,8 @@ export function requestTray(items: readonly TrayItem[], buy: (id: string) => voi
         shown[k] = key;
         cards[k]!.classList.toggle('short', look.state === 'short');
         cards[k]!.classList.toggle('full', look.state === 'full');
+        // (What the sound hears a press on it: a purchase, or a refusal.)
+        cards[k]!.dataset.sound = look.state === 'open' ? 'buy' : 'refused';
         if (look.lack) lacks[k]!.textContent = look.lack;
       });
     },

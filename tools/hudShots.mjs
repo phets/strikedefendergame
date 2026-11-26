@@ -36,6 +36,15 @@ try {
     await page.waitForTimeout(300);
     await page.locator(`.tray [data-id="buy-${id}"]`).click();
   };
+  // First the start: two flights only.
+  await page.waitForTimeout(600);
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${prefix}-two-${w}.png` });
+    console.log(`hudShots: ${prefix}-two-${w}.png`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   // First the tray's worst case: money for some items only (the rest struck, their shortfall shown).
   await page.evaluate(() => window.__strike.setMoney(900));
   await page.locator('.request').click();
