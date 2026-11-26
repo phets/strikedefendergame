@@ -1,0 +1,69 @@
+/**
+ * Renders the game's sounds to WAV files without playing them aloud (a video game's audio): the audio's modules
+ * bundled with esbuild, run in headless Chromium in an OfflineAudioContext, each sound written to `<out>/audio-*.wav`.
+ * An aircraft's pass is flown past a listener on the ground (its level, pan and Doppler set as it goes).
+ * Usage: node tools/audioRender.mjs <out folder>
+ *
+ * @module
+ */
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const out = process.argv[2] ?? 'release/audio';
+mkdirSync(out, { recursive: true });
+
+const entry = `
+import * as sfx from '../src/audio/sfx';
+import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
+import { dopplerOf, heardAt } from '../src/audio/hearing';
+const RATE = 44100;
+function wav(buf) {
+  const n = buf.length, ch = buf.numberOfChannels, data = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) data.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); data.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVEfmt '); data.setUint32(16, 16, true);
+  data.setUint16(20, 1, true); data.setUint16(22, ch, true); data.setUint32(24, RATE, true); data.setUint32(28, RATE * ch * 2, true);
+  data.setUint16(32, ch * 2, true); data.setUint16(34, 16, true); w(36, 'data'); data.setUint32(40, n * ch * 2, true);
+  const chans = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) data.setInt16(44 + (i * ch + c) * 2, Math.max(-1, Math.min(1, chans[c][i])) * 32767, true);
+  let s = ''; const b = new Uint8Array(data.buffer); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function mixer(ctx) { const g = ctx.createGain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 20; g.connect(lim).connect(ctx.destination); return g; }
+async function oneShots(lenS, play) { const ctx = new OfflineAudioContext(2, RATE * lenS, RATE); play(ctx, mixer(ctx)); return wav(await ctx.startRendering()); }
+async function pass(model, height, speed, lenS) {
+  const ctx = new OfflineAudioContext(2, RATE * lenS, RATE), out = mixer(ctx), sound = ENGINE_SOUNDS[model];
+  const ear = { eye: { x: 0, y: 0, z: 2 }, right: { x: 1, y: 0 }, at: { x: 0, y: 300, z: 0 } };
+  const voice = new EngineVoice(ctx, sound, out);
+  let last = null;
+  for (let t = 0; t < lenS; t += 0.05) {
+    ctx.suspend(t).then(() => {
+      // Flown west to east 300 m ahead of the listener, overhead at the middle of the clip.
+      const p = { x: speed * (t - lenS / 2), y: 300, z: height }, h = heardAt(ear, p, sound.refM);
+      const pitch = last === null ? 1 : dopplerOf(last, h.distM, 0.05); last = h.distM;
+      voice.set(h.gain, h.pan, h.lowHz, pitch, 0.03); ctx.resume();
+    });
+  }
+  return wav(await ctx.startRendering());
+}
+window.renderAll = async () => ({
+  'impacts': await oneShots(9, (c, o) => { sfx.impact(c, o, 10, 0.2); sfx.impact(c, o, 30, 1.6); sfx.impact(c, o, 80, 3.6); sfx.knockedOut(c, o, 6.5); }),
+  'battery-and-guns': await oneShots(9, (c, o) => { sfx.battery(c, o, false, 0.2); sfx.battery(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),
+  'panels': await oneShots(12, (c, o) => { sfx.earned(c, o, 50, 0.2); sfx.earned(c, o, 600, 0.8); sfx.bought(c, o, 1.6); sfx.ready(c, o, 2.4); sfx.denied(c, o, 3.2); sfx.pause(c, o, true, 4); sfx.pause(c, o, false, 4.8); sfx.wave(c, o, 5.6); sfx.alarm(c, o, 0.2, 8.6); sfx.lost(c, o, 9.6); }),
+  'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
+  'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
+});
+`;
+const bundle = await build({ stdin: { contents: entry, resolveDir: join(process.cwd(), 'tools'), loader: 'ts' }, bundle: true, write: false, format: 'iife' });
+// The installed Chrome in headless mode, muted (as tools/smoke.mjs): nothing is played aloud.
+const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
+const browser = await chromium.launch({ headless: true, args: ['--mute-audio'], ...(CHROME ? { executablePath: CHROME } : {}) });
+try {
+  const page = await browser.newPage();
+  await page.setContent('<html><body></body></html>');
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const files = await page.evaluate(() => window.renderAll());
+  for (const [name, b64] of Object.entries(files)) writeFileSync(join(out, `audio-${name}.wav`), Buffer.from(b64, 'base64'));
+  console.log(`wrote ${Object.keys(files).length} files to ${out}`);
+} finally { await browser.close(); }
