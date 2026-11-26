@@ -1,0 +1,18 @@
+# Notices
+
+For a video game: the strike game (a 1985 tower defence at Point Alpha and Geisa). The third-party software it is
+built with, beyond its runtime dependencies in package.json, and their licences.
+
+## Build tools (dev only, never shipped)
+
+- **KTX-Software** (toktx 4.4.2), The Khronos Group, Apache License 2.0, https://github.com/KhronosGroup/KTX-Software.
+  Packs the textures as KTX2 / Basis Universal (`npm run pack:assets`, tools/bake/pack.ts). Installed from Khronos's
+  official release; the owner's approval of 2026-11-25.
+- **glTF Transform** (@gltf-transform/cli 4.5.1), Don McCurdy, MIT, https://gltf-transform.dev. Merges, deduplicates and
+  compresses the models for the same packing (it calls toktx). From npm; the owner's approval of 2026-11-25.
+- **ez-tree** (@dgreenheck/ez-tree 1.1.0), Daniel Greenheck, MIT. Builds the trees' skeletons (assets/trees).
+
+## In the game
+
+- **Basis Universal transcoder**, shipped inside three.js (three/examples/jsm/libs/basis), Apache License 2.0. Reads
+  the packed textures in the browser.
