@@ -69,8 +69,8 @@ describe('the roster', () => {
     expect(cobraLoss(['t72', ...Array(20).fill('t72'), 'zsu234'], 200, 'west')).toBe(0);
     expect(cobraLoss(['t72', 'sa9'], 45, 'west')).toBe(0);
   });
-  it('fills only its flight slots with aircraft (artillery takes none), and sells only the unlocked types', () => {
-    const b: Balance = { ...SHIPPED, fleet: { start: [], slots: 2, unlocked: ['hog', 'light'] } };
+  it('fills only its flight slots with aircraft, its batteries with artillery, and sells only the unlocked types', () => {
+    const b: Balance = { ...SHIPPED, fleet: { start: [], slots: 2, batteries: 1, unlocked: ['hog', 'light'] } };
     const s = newBattle([route], b, 1);
     s.money = 1e6;
     expect(shopOf(b).map(i => i.asset)).toEqual(['hog', 'light']);
@@ -78,6 +78,7 @@ describe('the roster', () => {
     expect(buy(s, 'buy-hog')).toBe(true);
     expect(buy(s, 'buy-hog')).toBe(false);
     expect(buy(s, 'buy-light')).toBe(true);
+    expect(buy(s, 'buy-light')).toBe(false);
     expect(buy(s, 'buy-viper')).toBe(false);
     // A slot freed by an aircraft lost can be filled again.
     for (let k = 0; k < 40 * 50; k++) step(s, b);

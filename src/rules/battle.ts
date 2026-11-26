@@ -51,13 +51,14 @@ export interface ShopItem { id: string; asset: string; price: number; delay: num
  * id. */
 export const shopOf = (b: Balance): ShopItem[] => b.assets.flatMap(a => (a.price === undefined || (b.fleet?.unlocked && !b.fleet.unlocked.includes(a.id)) ? [] : [{ id: `buy-${a.id}`, asset: a.id, price: a.price, delay: a.delay ?? 0 }]));
 
-/** The flight slots taken: the aircraft in the fleet and on their way (artillery takes none). */
-export const slotsTaken = (s: Battle): number => s.fleet.filter(a => a.pass).length + s.arriving.filter(r => r.asset.pass).length;
+/** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
+export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
 
-/** Whether shop item `i` can be bought now: the money is there and, for an aircraft, a flight slot is free. */
+/** Whether shop item `i` can be bought now: the money is there and a place is free, a flight slot for an aircraft, a
+ * battery's for artillery. */
 export const canBuy = (s: Battle, i: ShopItem): boolean => {
-  const t = s.cfg.assets.find(a => a.id === i.asset), slots = s.cfg.fleet?.slots;
-  return !isLost(s) && s.money >= i.price && !!t && (!t.pass || slots === undefined || slotsTaken(s) < slots);
+  const t = s.cfg.assets.find(a => a.id === i.asset), most = t?.pass ? s.cfg.fleet?.slots : s.cfg.fleet?.batteries;
+  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most);
 };
 
 /** The balance table's numbers the battle reads (src/balance.json). */
@@ -77,10 +78,11 @@ export interface Balance {
   /** Waves of columns in place of the fixed column (absent: one column of `column.types` every `column.every` s). */
   waves?: WavesSpec;
   /** The money at the start; the fleet at the start (template ids), its flight slots (the most aircraft at once, those
-   * on their way counted; none: no limit) and the types the shop sells (all when absent); the shop is the assets'
+   * on their way counted; none: no limit), its artillery batteries (the most at once, apart from the slots) and the
+   * types the shop sells (all when absent); the shop is the assets'
    * prices (shopOf). */
   economy?: { start: number };
-  fleet?: { start: string[]; slots?: number; unlocked?: string[] };
+  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[] };
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -195,7 +197,8 @@ function join(s: Battle, t: AssetSpec): AssetSpec {
 }
 
 /** Buys shop item `id` (shopOf) if it can be bought (canBuy): an asset on its way, arriving after the item's delay.
- * False (and nothing done) when it cannot be afforded, an aircraft finds no free flight slot, or the battle is lost. */
+ * False (and nothing done) when it cannot be afforded, no place is free (a flight slot, a battery's), or the battle
+ * is lost. */
 export function buy(s: Battle, id: string): boolean {
   const item = shopOf(s.cfg).find(q => q.id === id), t = item && s.cfg.assets.find(a => a.id === item.asset);
   if (!item || !t || !canBuy(s, item)) return false;

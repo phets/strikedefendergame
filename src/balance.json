@@ -103,6 +103,7 @@
       "light"
     ],
     "slots": 6,
+    "batteries": 2,
     "unlocked": [
       "hog",
       "viper",
@@ -143,7 +144,7 @@
       "pass": {
         "height": 150,
         "speed": 160,
-        "fall": 5,
+        "fall": 2,
         "runOut": 1000,
         "hp": 100
       },
@@ -157,7 +158,7 @@
           "maxLength": 500,
           "width": 12
         },
-        "toImpact": 7,
+        "toImpact": 5,
         "scatter": 4,
         "radius": 12,
         "damage": 30,
@@ -185,13 +186,13 @@
         "pattern": {
           "shape": "point"
         },
-        "toImpact": 9,
+        "toImpact": 8,
         "scatter": 0,
         "radius": 12,
         "damage": 220,
         "rounds": 2,
         "guided": {
-          "lead": 5,
+          "lead": 4,
           "standOff": 1200,
           "speed": 300
         }
@@ -222,7 +223,7 @@
           "minSpacing": 15,
           "maxSpacing": 45
         },
-        "toImpact": 8,
+        "toImpact": 13,
         "scatter": 6,
         "radius": 30,
         "damage": 110,
@@ -282,7 +283,7 @@
         "pattern": {
           "shape": "point"
         },
-        "toImpact": 8,
+        "toImpact": 9,
         "scatter": 0,
         "radius": 12,
         "damage": 200,
@@ -290,7 +291,7 @@
         "guided": {
           "lead": 5,
           "standOff": 1600,
-          "speed": 600,
+          "speed": 400,
           "only": "aa"
         }
       }
@@ -317,15 +318,15 @@
         "pattern": {
           "shape": "point"
         },
-        "toImpact": 5,
+        "toImpact": 3,
         "scatter": 0,
         "radius": 8,
         "damage": 150,
         "rounds": 4,
         "guided": {
-          "lead": 2,
+          "lead": 1,
           "standOff": 600,
-          "speed": 200
+          "speed": 300
         }
       }
     },
@@ -385,5 +386,5 @@
       "body": 5.7
     }
   },
-  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once (artillery not counted); fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play."
+  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play."
 }
