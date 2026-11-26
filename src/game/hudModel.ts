@@ -43,6 +43,11 @@ export interface HudModel {
   /** The shop's items: each one's price, whether it can be bought now, and the money missing for it (0 when the money
    * covers it: then what stops it, if anything, is that no slot is free). */
   shop: { id: string; price: number; isAffordable: boolean; short: number }[];
+  /** The main position's hold left, as a share (1 whole, 0 lost); the waves beaten so far; whether the battle is over
+   * (lost, or the mission ended): the feedback's cues read these (src/game/cues.ts). */
+  hold: number;
+  beaten: number;
+  isOver: boolean;
   time: number;
   speed: number;
   isPaused: boolean;
@@ -52,6 +57,8 @@ export interface HudModel {
 /** The player's picks the model reads: the asset picked (an index into the fleet), whether a pass is being drawn, and
  * the hit points it would cost (the rules' forecast), if known. */
 export interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null;
+  /** Whether the mission has ended (the outer loop's, src/game/outerLoop.ts): the battle is then over though not lost. */
+  isEnded?: boolean;
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any: the shop's units fill it. */
   spot?: string | null }
 
@@ -118,6 +125,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     inPlay,
     next: b.waves && !isLost(s) && first ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
     shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i), short: Math.max(0, i.price - s.money) })), ...unitItems(s, b, p.spot ?? null)],
+    hold: Math.max(0, s.hold / Math.max(1e-9, b.position.hold)), beaten: s.beaten.length, isOver: isLost(s) || !!p.isEnded,
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
   };
 }
