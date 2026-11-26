@@ -24,6 +24,22 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error(`hudShots: page error: ${e}`));
+  // HUD_MISSION: a real mission played live for a while (its own stars in the objectives), pictured at 1280 x 720.
+  if (process.env.HUD_MISSION) {
+    await page.goto(`${file}?mission=${process.env.HUD_MISSION}${style}`, { waitUntil: 'load', timeout: 180000 });
+    await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
+    await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
+    await page.keyboard.press('BracketRight');
+    await page.keyboard.press('BracketRight');
+    await page.waitForFunction(s => window.__strike.time() > s, Number(process.env.HUD_MISSION_S ?? 40), { timeout: 180000 });
+    await page.keyboard.press('BracketLeft');
+    await page.keyboard.press('BracketLeft');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${prefix}-1280.png` });
+    console.log(`hudShots: ${prefix}-1280.png`);
+    await browser.close();
+    process.exit(0);
+  }
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // The picture's own debug readout (top left) is not the HUD's: out of the pictures.

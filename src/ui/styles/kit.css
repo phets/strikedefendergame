@@ -34,7 +34,7 @@
   /* The feedback's motions (src/ui/feedback.css): a hop, a first light, the stores' slow lamp, a cut price falling, a
      jolt, a countdown's pulse, a chit's flight, a beaten wave's slip (in, stamped, held, out), the HUD leaving after a
      wait. */
-  --kit-t-hop: .18s; --kit-t-fresh: .45s; --kit-t-lamp: 1.6s; --kit-t-snip: .35s; --kit-t-jolt: .2s; --kit-t-tick: .12s; --kit-t-chit: .4s; --kit-t-slip: 1.6s; --kit-t-leave: .3s; --kit-t-leave-wait: .6s;
+  --kit-t-hop: .18s; --kit-t-fresh: .45s; --kit-t-lamp: 1.6s; --kit-t-snip: .35s; --kit-t-jolt: .2s; --kit-t-tick: .12s; --kit-t-chit: .4s; --kit-t-slip: 1.6s; --kit-t-leave: .3s; --kit-t-leave-wait: .6s; --kit-t-tag: 1.2s;
   --kit-ease-pop: cubic-bezier(.2, .9, .3, 1.25); --kit-ease-soft: cubic-bezier(.2, .9, .3, 1.15); --kit-ease-hard: cubic-bezier(.2, .9, .3, 1.3); --kit-ease-snap: cubic-bezier(.2, .9, .3, 1.4);
   /* The materials: the frame's border and its plate, the solid plate's paint and plate, the display glass. */
   --kit-frame-border: 1.5em solid var(--kit-drab); --kit-frame-image: var(--kit-plate-frame) 48 fill / 1.5em stretch;

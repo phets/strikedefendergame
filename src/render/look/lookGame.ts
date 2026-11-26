@@ -190,6 +190,25 @@ async function start(): Promise<void> {
       const b = k?.impacts?.[0] ?? battle.bursts.at(-1) ?? { x: 603, y: -5100 };
       Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.55, dist: 360 });
     },
+    // An explosion for the pictures (`?boom=<asset id>`, booms.ts): that asset's strike on the lead, the battle run to
+    // half a second before it lands, the camera over its hits; the time it lands kept (window.__look.boomAt) and the
+    // clock slowed by window.__look.speed(v), so a script catches the flash.
+    boom: () => {
+      const id = new URLSearchParams(location.search).get('boom') ?? 'hog', asset = balance.assets.find(a => a.id === id) ?? striker();
+      // (Run until a vehicle is on the map to aim at.)
+      for (let t = 0; t < 400 && !battle.vehicles.some(v => v.hp > 0 && v.along > 60); t++) tick(0.25);
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60);
+      battle.readyAt[asset.id] = 0;
+      battle.rounds[asset.id] = { [asset.weapon.id]: 99 };
+      // (Its hit points: an asset not in the trial's fleet counts as shot down without them.)
+      battle.airHp[asset.id] = asset.pass?.hp ?? 100;
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 }); orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      const k = battle.strikes.at(-1);
+      if (k) for (let t = 0; t < 200 && battle.time < k.at - 0.5; t += 0.25) tick(0.25);
+      const hits = k?.impacts ?? [], mid = hits.length ? { x: hits.reduce((a, h) => a + h.x, 0) / hits.length, y: hits.reduce((a, h) => a + h.y, 0) / hits.length } : { x: 603, y: -5100 };
+      Object.assign(camera, { at: mid, az: (10 * Math.PI) / 180, el: 0.6, dist: id === 'buff' ? 900 : 520 });
+      Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; } });
+    },
     // A pass in flight: a strike ordered on the lead, the camera on the aircraft early in its pass.
     pass: () => {
       const asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);

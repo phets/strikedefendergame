@@ -14,7 +14,7 @@ const withStars = (...stars: StarView[]) => ({ ...base, stars });
 
 describe('the objectives', () => {
   it('has no stars where the model carries none (the endless battle shows no unit)', () => {
-    expect(starsOf({ ...base, stars: undefined } as never)).toEqual([]);
+    expect(starsOf(base)).toEqual([]);
     expect(starsOf(null)).toEqual([]);
   });
   it('says once that a star was met, or lost, when it leaves the open state', () => {
@@ -25,7 +25,7 @@ describe('the objectives', () => {
     expect(cuesOf(base, withStars(star('aa', 'met')), met)).toEqual([]);
   });
   it('sets a figure in the seven-segment face only where it is a plain number', () => {
-    expect(['32', '1:05', '100', '-3'].every(isPlain)).toBe(true);
+    expect(['32', '1:05', '100', '-3', '2/5'].every(isPlain)).toBe(true);
     expect(['100 %', '$300', '32 s', 'TO END', ''].some(isPlain)).toBe(false);
   });
   it('shrinks only while the pointer is near it', () => {
