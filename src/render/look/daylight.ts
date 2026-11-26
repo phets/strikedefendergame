@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, vec4, velocity } from 'three/tsl';
+import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -120,7 +120,7 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; then `overlay` (the panes standing over the world, src/render/cards) laid over it by its alpha, untouched by
  * the haze, the occlusion and TRAA; AgX by the renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean }): void } {
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean }): void } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
   const ui = overlay ? pass(overlay.scene, overlay.camera).getTextureNode('output') : null;
@@ -143,8 +143,12 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // written, no occlusion, no TRAA.
   const plain = pass(scene, camera).getTextureNode('output');
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
-  const configure = (o: { ao: boolean; traa: boolean }) => {
-    const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(plain.rgb);
+  // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
+  // picture less a quarter of its four neighbours, each a pixel away.
+  const texel = vec2(1, 1).div(screenSize), at = (dx: number, dy: number) => plain.sample(screenUV.add(texel.mul(vec2(dx, dy)))).rgb;
+  const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
+  const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean }) => {
+    const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
     pipeline.outputNode = over(o.traa ? traa(graded, depth, scenePass.getTextureNode('velocity'), camera) : graded) as THREE.Node;
     pipeline.needsUpdate = true;
   };

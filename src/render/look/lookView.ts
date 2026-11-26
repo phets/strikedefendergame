@@ -48,9 +48,10 @@ export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promis
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** The look's view of the game over `area`, drawing into `canvas`. */
-export async function createLookView(area: Area, canvas: HTMLCanvasElement): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: true });
+  // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
   renderer.toneMapping = THREE.AgXToneMapping;
@@ -62,20 +63,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // made); the stages' times kept for the measure (tools/look/firstFrame.mjs).
   const t0 = performance.now(), report = ((window as unknown as { __look?: Record<string, unknown> }).__look ??= {}), stages: Record<string, number> = {};
   report.stages = stages;
-  /** The loading screen's bar (look/game.html window.__progress), if the page has one: each stage's share of the wait. */
-  const progress = (share: number, stage?: string) => (window as unknown as { __progress?: (s: number, st?: string) => void }).__progress?.(share, stage);
-  const SHARE: Record<string, number> = { ground: 0.2, trees: 0.45, far: 0.5, houses: 0.65, view: 0.75, firstDraw: 0.8 };
-  progress(0.08);
   const stage = async (name: string, _built: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>) => {
     stages[name] = Math.round(performance.now() - t0);
-    progress(SHARE[name] ?? 0.5);
     camera.aspect = (canvas.clientWidth || innerWidth) / Math.max(1, canvas.clientHeight || innerHeight);
     camera.updateProjectionMatrix();
     camera.position.set(LOADING.x - Math.sin(LOADING.az) * LOADING.dist * Math.cos(LOADING.el), LOADING.z + Math.sin(LOADING.el) * LOADING.dist, -(LOADING.y - Math.cos(LOADING.az) * LOADING.dist * Math.cos(LOADING.el)));
     camera.lookAt(LOADING.x, LOADING.z, -LOADING.y);
     camera.updateMatrixWorld();
     await draw();
-    if (report.firstPicture === undefined) { report.firstPicture = Math.round(performance.now() - t0); progress(SHARE[name] ?? 0.5, 'picture'); }
+    report.firstPicture ??= Math.round(performance.now() - t0);
   };
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage });
   stages.scene = Math.round(performance.now() - t0);
@@ -157,33 +153,38 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     return { x: p.x, y: p.y, z: heightAt(p.x, p.y) };
   };
 
+  // The adapter: an integrated chip (Intel's) or the browser's fallback starts low on the ladder, rather than spend its
+  // first seconds at the full look; the automatic choice moves on from there.
+  const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
+  report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
+  const startRung = info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
   const ladder = qualityLadder((r, scale) => {
-    renderer.setPixelRatio(window.devicePixelRatio * scale);
+    renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
     renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
-    const config = `${r.ao} ${r.traa}`;
-    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa }); }
+    const config = `${r.ao} ${r.traa} ${r.sharpen}`;
+    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen }); }
     look.sun.castShadow = r.shadows;
     if (look.near) look.near.mesh.visible = r.grass;
-    look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows });
+    look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
+    for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
     smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
     ROOMS_ON.value = r.rooms ? 1 : 0;
     look.setGroundLite(r.liteGround);
     report.rung = RUNGS.indexOf(r);
-  }, Number(new URLSearchParams(location.search).get('rung') ?? 0) || 0, !new URLSearchParams(location.search).has('rung'));
+  }, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'));
   let lastFrameAt = 0;
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
-  progress(SHARE.view!);
   const view: View & { inset: Inset; gpuMs(): number | null } = {
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     listen(on) { picks = on; },
     draw(s: Snapshot) {
-      if (stages.firstDraw === undefined) { stages.firstDraw = Math.round(performance.now() - t0); progress(SHARE.firstDraw!); }
+      stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
       // owner at 3 fps: "the symbology lags the 3d view").
@@ -215,7 +216,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { if (stages.firstFrame === undefined) { stages.firstFrame = Math.round(performance.now() - t0); progress(1, 'playing'); } }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);

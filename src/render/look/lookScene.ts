@@ -176,7 +176,7 @@ export interface LookScene {
   parts: Record<string, THREE.Object3D[]>;
   /** The ground and the houses drawn plain, or in full (the quality ladder's low rungs). */
   setGroundLite(on: boolean): void;
-  post?: { configure(o: { ao: boolean; traa: boolean }): void };
+  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean }): void };
 }
 
 /** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
@@ -287,6 +287,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const hg = hedges(new Float32Array((await bytesOf(patchHedges)).buffer));
     scene.add(v.group, hg);
     parts.houses = [v.group];
+    // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
+    parts.wallfoot = v.group.children.filter(o => o.name === 'wallfoot' || o.name === 'chimneys');
     // Each house mesh's material and its plain twin (houseMaterial.ts), for the quality ladder.
     v.group.traverse(o => { const m = o as THREE.Mesh, mt = m.material as THREE.Material | undefined; if (m.isMesh && mt?.userData.plain) houseMats.push({ mesh: m, full: mt, plain: mt.userData.plain as THREE.Material }); });
     parts.hedges = [hg];
@@ -334,7 +336,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     (ground as THREE.Mesh).material = on ? lite! : full;
     for (const h of houseMats) h.mesh.material = on ? h.plain : h.full;
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'configure' in drawn ? (drawn as { configure(o: { ao: boolean; traa: boolean }): void }) : undefined };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'configure' in drawn ? (drawn as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean }): void }) : undefined };
 }
 
 /** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit

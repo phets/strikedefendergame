@@ -14,17 +14,22 @@
  * @module
  */
 
-/** A rung: the resolution scale; shadows; ambient occlusion; TRAA (else no antialiasing); the near grass; the share of the
+/** A rung: the resolution scale (of the device's pixels if `hiDpi`, else of the page's: a laptop's display scaling of
+ * 125 % drew 1.56 times the pixels); a sharpening of the upscaled picture; the small pieces (wall-foot kit, chimneys,
+ * hedges); the trees as stand-ins only (with the canopy hull); shadows; ambient occlusion; TRAA (else no antialiasing); the near grass; the share of the
  * trees' band budgets drawn as trees; the stand-ins' shadows; the fires' lights and the smoke's shadows; the window rooms; the ground drawn plain (baked from above). */
-export interface Rung { scale: number; liteGround: boolean; shadows: boolean; ao: boolean; traa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean }
+export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean; shadows: boolean; ao: boolean; traa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean }
 
 /** The ladder, best first. */
 export const RUNGS: readonly Rung[] = [
-  { scale: 1, liteGround: false, shadows: true, ao: true, traa: true, grass: true, trees: 1, standInShadows: true, fireLights: 4, smokeShadows: true, rooms: true },
-  { scale: 0.85, liteGround: false, shadows: true, ao: true, traa: true, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true },
-  { scale: 0.75, liteGround: false, shadows: true, ao: false, traa: true, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true },
-  { scale: 0.62, liteGround: true, shadows: false, ao: false, traa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false },
-  { scale: 0.5, liteGround: true, shadows: false, ao: false, traa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false },
+  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, shadows: true, ao: true, traa: true, grass: true, trees: 1, standInShadows: true, fireLights: 4, smokeShadows: true, rooms: true },
+  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, shadows: true, ao: true, traa: true, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true },
+  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, shadows: true, ao: false, traa: true, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true },
+  { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, shadows: false, ao: false, traa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false },
+  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, shadows: false, ao: false, traa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false },
+  // The lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
+  // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
+  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, shadows: false, ao: false, traa: false, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false },
 ];
 
 /** The frame times, ms: slower than `slow` steps down, faster than `fast` (for `upAfter` s) steps up; the dynamic

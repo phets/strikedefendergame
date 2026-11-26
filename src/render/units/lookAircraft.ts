@@ -71,7 +71,8 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
         // Banking into its turn (from its heading's change), nose down falling.
         const turn = Number.isNaN(one.heading) ? 0 : Math.atan2(Math.sin(a.heading - one.heading), Math.cos(a.heading - one.heading));
         one.heading = a.heading;
-        const bank = a.health <= 0 ? 0.9 : THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : 0;
+        // (The rules' bank when the pose gives it: the break after the release.)
+        const given = (a as AircraftPose & { bank?: number }).bank, bank = a.health <= 0 ? 0.9 : given ?? THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : 0;
         one.root.position.set(a.x, a.z, -a.y);
         one.root.quaternion.setFromEuler(e.set(pitch, -a.heading, -bank, 'YXZ'));
         one.root.scale.setScalar(size / real);
