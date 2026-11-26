@@ -9,13 +9,18 @@
  */
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'release/audio';
 if (!process.argv.includes('--levels')) mkdirSync(out, { recursive: true });
 
+// The recorded clips as data URLs, decoded into each render's context (src/audio/clips.ts).
+const CLIP_DIR = join('src', 'audio', 'clips');
+const clipUrls = Object.fromEntries(readdirSync(CLIP_DIR).filter(f => f.endsWith('.ogg')).map(f => [f.slice(0, -4), `data:audio/ogg;base64,${readFileSync(join(CLIP_DIR, f)).toString('base64')}`]));
 const entry = `
+import { loadClips, playClip } from '../src/audio/clips';
+const CLIPS = ${JSON.stringify(clipUrls)};
 import * as sfx from '../src/audio/sfx';
 import { blast, cookOff } from '../src/audio/blast';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
@@ -49,7 +54,7 @@ let RAW = false;
 function mixer(ctx) {
   if (RAW) { const g = ctx.createGain(); g.connect(ctx.destination); return g; } const g = ctx.createGain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 20; g.connect(lim).connect(ctx.destination); return g; }
 const done = buf => (RAW ? levelsOf(buf) : wav(buf));
-async function oneShots(lenS, play) { const ctx = new OfflineAudioContext(2, RATE * lenS, RATE); play(ctx, mixer(ctx)); return done(await ctx.startRendering()); }
+async function oneShots(lenS, play) { const ctx = new OfflineAudioContext(2, RATE * lenS, RATE); await loadClips(ctx, CLIPS); play(ctx, mixer(ctx)); return done(await ctx.startRendering()); }
 async function pass(model, height, speed, lenS) {
   const ctx = new OfflineAudioContext(2, RATE * lenS, RATE), out = mixer(ctx), sound = ENGINE_SOUNDS[model];
   const ear = { eye: { x: 0, y: 0, z: 2 }, right: { x: 1, y: 0 }, at: { x: 0, y: 300, z: 0 } };
@@ -91,6 +96,7 @@ window.measureAll = async () => {
   'stamp': await oneShots(1, (c, o) => sfx.stamp(c, o, 0.1)), 'waveBeaten': await oneShots(1.5, (c, o) => sfx.waveBeaten(c, o, 0.1)),
   'clockTick': await oneShots(1, (c, o) => sfx.clockTick(c, o, true, 0.1)), 'starPing': await oneShots(1.5, (c, o) => sfx.starPing(c, o, 2, 0.1)),
   'latch': await oneShots(1, (c, o) => latch(c, o, false, 0.1)),
+  'gun-a10': await oneShots(4, (c, o) => playClip(c, o, 'gun-a10-', { t: 0.1, take: 0, gain: 0.9 })),
   'radio': await oneShots(3, (c, o) => speak(c, o, { kind: 'checkIn', speaker: { kind: 'fac' }, isUrgent: false }, 0.1)),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
@@ -104,6 +110,7 @@ window.renderAll = async () => ({
   'music-menu': await score(24, (t, m) => { m.menu(true); return 0; }),
   'music-stingers': await score(12, (t, m) => { if (Math.abs(t - 1) < 0.05) m.sting(true); if (Math.abs(t - 6.5) < 0.05) m.sting(false); return 0.5; }),
   'radio': await oneShots(22, (c, o) => { let t = 0.2; for (const [kind, speaker] of CALLS) t += speak(c, o, { kind, speaker, isUrgent: false }, t) + 0.5; }),
+  'gun-a10': await oneShots(9, (c, o) => { playClip(c, o, 'gun-a10-', { t: 0.2, take: 0, gain: 0.9 }); playClip(c, o, 'gun-a10-', { t: 4.4, take: 1, gain: 0.9 }); playClip(c, o, 'gun-a10-', { t: 6.8, take: 2, gain: 0.9 }); }),
   'epic-explosions': await oneShots(26, (c, o) => { [0.2, 0.45, 0.6, 0.9].forEach(t => blast(c, o, 8, t)); blast(c, o, 30, 2.2); blast(c, o, 80, 6); for (let k = 0; k < 8; k++) blast(c, o, 60, 11 + k * 0.32 + (k % 3) * 0.05); cookOff(c, o, 19); }),
   'battery-and-guns': await oneShots(9, (c, o) => { sfx.battery(c, o, false, 0.2); sfx.battery(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),
   'panels': await oneShots(12, (c, o) => { sfx.earned(c, o, 50, 0.2); sfx.earned(c, o, 600, 0.8); sfx.bought(c, o, 1.6); sfx.ready(c, o, 2.4); sfx.denied(c, o, 3.2); sfx.pause(c, o, true, 4); sfx.pause(c, o, false, 4.8); sfx.wave(c, o, 5.6); sfx.alarm(c, o, 0.2, 8.6); sfx.lost(c, o, 9.6); }),
