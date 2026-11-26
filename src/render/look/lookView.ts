@@ -28,6 +28,7 @@ import { smoke } from '../units/smoke';
 import { commandPost } from '../units/commandPost';
 import { aaReach } from '../units/aaReach';
 import { recognitionPanels } from '../units/recognitionPanels';
+import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
@@ -96,7 +97,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
   // (Each file named whole, so the build finds and bundles it.)
-  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href };
+  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f]!, heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
@@ -106,6 +107,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const reach = aaReach(heightAt);
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
+  // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
+  const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
   const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
   for (const p of options.positions ?? []) postOf(p.id);
@@ -242,9 +245,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       place(s.camera);
       drawnAt = s.clock.time;
       units.update(s.units, perPx, s.clock.time);
-      panels.update(s.prepared ?? [], s.units, perPx);
+      panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
+      spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
-      markers.update(s.units, cam, perPx);
+      // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
+      const theirs = s.units.some(u => u.side === 'ours') ? s.units.filter(u => u.side !== 'ours') : s.units;
+      markers.update(theirs, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, reach.puffs);
@@ -260,7 +266,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         const b = win.box(), r = canvas.getBoundingClientRect();
         if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
       }
-      marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
+      marks.update(theirs, s.bursts, s.marks, s.clock.time, perPx);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);
