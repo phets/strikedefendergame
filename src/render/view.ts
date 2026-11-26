@@ -42,6 +42,11 @@ export interface AaPose { id: string; x: number; y: number; z: number; kind: 'gu
  * it is empty (an empty one is marked by a recognition panel across its entrance: src/render/units/recognitionPanels.ts). */
 export interface PreparedPose { id: string; x: number; y: number; heading: number; isEmpty: boolean }
 
+/** A shot of one of our ground units (src/rules/ground.ts): the unit (its UnitPose id), its weapon ('tow' the Bradley's
+ * missile, 'gun' the tank's), from where and at what (z their ground's height), and when (game time, s). The picture
+ * draws its flight and trail for a few seconds after (src/render/units/unitFire.ts). */
+export interface UnitShot { unit: string; weapon: 'tow' | 'gun'; from: Xyz; to: Xyz; t: number }
+
 /** What the game hands the picture each frame. Positions carry their height (z, m): the rules place them. */
 export interface Snapshot {
   /** The game time, s, and the speed (for effects drawn by time). */
@@ -64,6 +69,8 @@ export interface Snapshot {
   aaMissiles: readonly { from: Xyz; flight: string; t: number }[];
   /** The anti-aircraft vehicles running (the look shows their reach by their fire: src/render/units/aaReach.ts). */
   aa?: readonly AaPose[];
+  /** Our ground units' shots of the last few seconds. */
+  unitShots?: readonly UnitShot[];
   /** The prepared positions, empty or filled. */
   prepared?: readonly PreparedPose[];
   /** The positions the player holds (a mission may have several; the look draws each in the world:
