@@ -4,10 +4,10 @@
  * does. Three ways to play:
  *
  * - `idle`: never strikes, never buys (how long the position holds on its own);
- * - `careful`: anti-aircraft first (GUNS on them, missiles on them), then bombs on the column's lead where it will be;
- *   buys a GUNS battery, then a HOG, keeping a reserve;
+ * - `careful`: anti-aircraft first (artillery on them, missiles on them), then bombs on the column's lead where it will be;
+ *   buys an artillery battery, then a HOG, keeping a reserve;
  * - `greedy`: bombs the column's lead whatever covers it, and buys the dearest thing it can whenever it can;
- * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (GUNS, a missile),
+ * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
  *   missile, one of eight directions; for bombs, along the road either way or across it. Buys as `careful` does.
@@ -57,7 +57,7 @@ export function play(s: Battle, b: Balance, how: Strategy): void {
     if (!isReady(s, a)) continue;
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
     if ((how === 'careful' || how === 'aaFirst') && aa.length) {
-      // The anti-aircraft first: GUNS (nothing can shoot it) or a missile (from stand-off).
+      // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
       const w = a.weapons.find(q => has(q) && (q.guided || q.pattern.shape === 'salvo'));
       if (w && (how === 'aaFirst' ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
       // Careful: an aircraft with no answer to them waits rather than flies into them; aaFirst flies at once.
@@ -72,8 +72,8 @@ export function play(s: Battle, b: Balance, how: Strategy): void {
     const dear = [...shop].sort((p, q) => q.price - p.price).find(i => i.price <= s.money);
     if (dear) buy(s, dear.id);
   } else {
-    // A GUNS battery first, then aircraft, keeping a reserve to buy back a lost one.
-    const want = s.fleet.filter(a => a.template === 'guns').length < 2 ? 'buy-guns' : 'buy-hog';
+    // An artillery battery first, then aircraft, keeping a reserve to buy back a lost one.
+    const want = s.fleet.filter(a => a.template === 'arty').length < 2 ? 'buy-arty' : 'buy-hog';
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
   }

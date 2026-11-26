@@ -99,7 +99,7 @@
   "fleet": {
     "start": [
       "hog",
-      "guns"
+      "arty"
     ]
   },
   "shop": [
@@ -116,8 +116,8 @@
       "delay": 45
     },
     {
-      "id": "buy-guns",
-      "asset": "guns",
+      "id": "buy-arty",
+      "asset": "arty",
       "price": 500,
       "delay": 20
     },
@@ -207,7 +207,7 @@
           "rounds": 2,
           "guided": {
             "lead": 5,
-            "standOff": 1200,
+            "standOff": 950,
             "speed": 300
           }
         },
@@ -246,8 +246,8 @@
       ]
     },
     {
-      "id": "guns",
-      "name": "GUNS",
+      "id": "arty",
+      "name": "ARTILLERY",
       "approach": 0,
       "turn": 0,
       "rearm": 30,
@@ -261,10 +261,10 @@
             "minRadius": 45,
             "maxRadius": 240
           },
-          "toImpact": 25,
-          "scatter": 22,
-          "radius": 48,
-          "damage": 70,
+          "toImpact": 12,
+          "scatter": 14,
+          "radius": 55,
+          "damage": 120,
           "rounds": 1
         }
       ]

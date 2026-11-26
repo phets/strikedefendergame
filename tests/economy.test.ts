@@ -12,7 +12,7 @@ const route = routeOf([[3000, 0], [0, 0]]);
 const steps = (s: ReturnType<typeof newBattle>, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 
 describe('waves, money and the shop', () => {
-  it('starts with one flight and the guns, and the start money', () => {
+  it('starts with one flight and the artillery, and the start money', () => {
     const s = newBattle([route], B, 1);
     expect(s.fleet.map(a => a.id)).toEqual(B.fleet!.start);
     expect(s.money).toBe(B.economy!.start);
@@ -24,13 +24,13 @@ describe('waves, money and the shop', () => {
   });
   it('pays each kill by its type, and the wave’s bonus once all of it is knocked out', () => {
     const one: Balance = { ...B, waves: { ...B.waves!, mixes: [['t72']], growth: [], every: 1e9 } };
-    const s = newBattle([route], one, 1), guns = s.fleet.find(a => a.id === 'guns')!;
+    const s = newBattle([route], one, 1), arty = s.fleet.find(a => a.id === 'arty')!;
     steps(s, one, 30);
     // Where it will be when the salvo lands, at its wave's pace (the rules' own prediction).
-    const v = s.vehicles[0]!, p = placeIn(s, one, v, guns.weapons[0]!.toImpact);
+    const v = s.vehicles[0]!, p = placeIn(s, one, v, arty.weapons[0]!.toImpact);
     const before = s.money;
-    orderStrike(s, guns, guns.weapons[0]!, p, { x: p.x + 1, y: p.y });
-    steps(s, one, guns.weapons[0]!.toImpact + 1);
+    orderStrike(s, arty, arty.weapons[0]!, p, { x: p.x + 1, y: p.y });
+    steps(s, one, arty.weapons[0]!.toImpact + 1);
     expect(v.hp).toBe(0);
     expect(s.money - before).toBe(one.types.t72!.reward! + one.waves!.bonus);
     expect(s.earned.map(e => e.amount)).toEqual([one.types.t72!.reward, one.waves!.bonus]);

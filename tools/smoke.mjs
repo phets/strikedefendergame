@@ -88,7 +88,7 @@ try {
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
   await page.waitForFunction(() => window.__strike.time() > 25, null, { timeout: 60000 });
-  // GUNS (the fleet's second asset) clicked on the column, ahead of its lead: paused to aim, as a player would.
+  // The artillery (the fleet's second asset) clicked on the column, ahead of its lead: paused to aim, as a player would.
   await page.keyboard.press('KeyP');
   await page.evaluate(() => window.__strike.pick(1));
   const line = await page.evaluate(() => window.__strike.aheadOfLead(25));

@@ -13,7 +13,7 @@ describe('the panels’ model', () => {
   it('lists the fleet with its weapons and rounds, the picked one, and the shop by what the money covers', () => {
     const s = newBattle([route], B, 1);
     const m = hudModel(s, B, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
-    expect(m.assets.map(a => a.spec.id)).toEqual(['hog', 'guns']);
+    expect(m.assets.map(a => a.spec.id)).toEqual(['hog', 'arty']);
     expect(m.assets[0]!.isPicked).toBe(true);
     expect(m.assets[0]!.state.kind).toBe('ready');
     expect(m.assets[0]!.weapons.map(w => w.rounds)).toEqual(B.assets.find(a => a.id === 'hog')!.weapons.map(w => w.rounds));
@@ -29,7 +29,7 @@ describe('the panels’ model', () => {
   it('shows a bought asset arriving, then in the fleet', () => {
     const s = newBattle([route], B, 1);
     s.money = 5000;
-    buy(s, 'buy-guns');
+    buy(s, 'buy-arty');
     const before = hudModel(s, B, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
     expect(before.assets[2]!.state.kind).toBe('arriving');
     for (let k = 0; k < 25 * 50; k++) step(s, B);
