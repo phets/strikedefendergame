@@ -34,3 +34,7 @@ The MERDC four-colour verdant pattern, as on the M1, with its patches a little s
 blender -b --factory-startup -P assets/vehicles/m102/tools/gen_m102.py -- assets/vehicles/m102/source/m102_shape.glb
 blender -b --factory-startup -P assets/vehicles/tools/adopt_ground.py -- assets/vehicles/m102/adopt.json <CC0 folder> <absolute path to assets/vehicles/m102>
 ```
+
+The ground adoption tool gains `mud`: the heights in metres where the mud starts and where it is full. The default,
+[1.15, 0.25], keeps every earlier vehicle unchanged. The M102 stands low, so it uses [0.45, 0.05]; otherwise the mud
+would cover it all.
