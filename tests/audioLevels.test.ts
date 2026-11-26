@@ -16,6 +16,7 @@ describe('audio: every sound on its loudness target', () => {
       const bad = g.loudDb < want.loud[0] || g.loudDb > want.loud[1] || g.peakDb > want.peakMax;
       return bad ? [`${name}: loud ${g.loudDb.toFixed(1)} (want ${want.loud.join('..')}), peak ${g.peakDb.toFixed(1)} (max ${want.peakMax})`] : [];
     });
-    expect(off).toEqual([]);
+    // Each sound off its row by name, its level and its row.
+    expect(off.join('; ')).toBe('');
   }, 150000);
 });
