@@ -1,0 +1,109 @@
+"""The ZSU-23-4's detail maps (a video game: the strike game's 1985 Soviet anti-aircraft gun), painted by script for the
+bake: the road wheel's face, the idler's, the drive sprocket's and one track link (the T-72's tools, its road wheel
+redrawn). Each is RGB: R the height (for the bump), G where
+it is rubber, B where it is bare steel; the rest is painted. They are bake inputs, not shipped.
+
+    python assets/vehicles/zsu23_4/tools/detail_maps.py <out dir>
+
+Shapes from the Commons photos in sources.json: the road wheel's pressed disc with twelve radial ribs from the bolted hub
+to the rim, its thin rubber tyre; the idler's eight round holes; the sprocket's twelve teeth; the link's
+two pinned shoes, the grouser across them and the guide horn between.
+"""
+import math, os, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+OUT = sys.argv[1]
+os.makedirs(OUT, exist_ok=True)
+N = 512
+
+
+def layers():
+    return [Image.new("L", (N, N), v) for v in (128, 0, 0)]
+
+
+def save(name, h, rub, steel, blur=1.5):
+    h = h.filter(ImageFilter.GaussianBlur(blur))
+    Image.merge("RGB", (h, rub, steel)).save(os.path.join(OUT, name + ".png"))
+
+
+def ring(d, r0, r1, fill):
+    c = N / 2
+    d.ellipse((c - r1, c - r1, c + r1, c + r1), fill=fill)
+    if r0 > 0:
+        d.ellipse((c - r0, c - r0, c + r0, c + r0), fill=None)
+
+
+def road_wheel():
+    """The face: a thin tyre, the rim's lip, a pressed disc with twelve raised radial ribs, the bolt circle, the hub."""
+    h, rub, st = layers(); dh, dr = ImageDraw.Draw(h), ImageDraw.Draw(rub)
+    c, R = N / 2, N / 2 - 2
+    dh.ellipse((c - R, c - R, c + R, c + R), fill=150); dr.ellipse((c - R, c - R, c + R, c + R), fill=255)
+    rt = R * 0.92                                                       # the rubber tyre's inner edge
+    dr.ellipse((c - rt, c - rt, c + rt, c + rt), fill=0)
+    dh.ellipse((c - rt, c - rt, c + rt, c + rt), fill=180)               # the rim's lip
+    rd = R * 0.86
+    dh.ellipse((c - rd, c - rd, c + rd, c + rd), fill=110)               # the disc, pressed in
+    for k in range(12):                                                 # the ribs, widening toward the rim
+        a0 = k * math.pi / 6
+        w0, w1 = 0.05, 0.11
+        pts = [(c + r * math.cos(a0 + sgn * w), c + r * math.sin(a0 + sgn * w)) for r, w, sgn in
+               [(R * 0.30, w0, -1), (R * 0.84, w1 * 0.55, -1), (R * 0.84, w1 * 0.55, 1), (R * 0.30, w0, 1)]]
+        dh.polygon(pts, fill=165)
+    for k in range(8):                                                  # the bolt circle
+        a = k * 2 * math.pi / 8; x, y = c + R * 0.24 * math.cos(a), c + R * 0.24 * math.sin(a)
+        dh.ellipse((x - 8, y - 8, x + 8, y + 8), fill=220)
+    rh = R * 0.17
+    dh.ellipse((c - rh, c - rh, c + rh, c + rh), fill=205)               # the hub cap
+    dh.ellipse((c - rh * 0.55, c - rh * 0.55, c + rh * 0.55, c + rh * 0.55), fill=230)
+    save("wheel", h, rub, st)
+
+
+def idler():
+    """The front idler: a dished steel wheel with eight round holes, no tyre."""
+    h, rub, st = layers(); dh = ImageDraw.Draw(h)
+    c, R = N / 2, N / 2 - 2
+    dh.ellipse((c - R, c - R, c + R, c + R), fill=170)
+    dh.ellipse((c - R * 0.86, c - R * 0.86, c + R * 0.86, c + R * 0.86), fill=140)
+    for k in range(8):
+        a = k * math.pi / 4; x, y = c + R * 0.56 * math.cos(a), c + R * 0.56 * math.sin(a); r = R * 0.15
+        dh.ellipse((x - r, y - r, x + r, y + r), fill=25)
+    dh.ellipse((c - R * 0.22, c - R * 0.22, c + R * 0.22, c + R * 0.22), fill=210)
+    save("idler", h, rub, st)
+
+
+def sprocket():
+    """The rear drive sprocket: twelve teeth (bare steel, worn bright), a dished disc with six holes."""
+    h, rub, st = layers(); dh, ds = ImageDraw.Draw(h), ImageDraw.Draw(st)
+    c, R = N / 2, N / 2 - 2
+    pts = []
+    for k in range(48):                                                 # twelve teeth round the rim
+        a = k * 2 * math.pi / 48
+        r = R if k % 4 in (1, 2) else R * 0.86
+        pts.append((c + r * math.cos(a), c + r * math.sin(a)))
+    dh.polygon(pts, fill=175); ds.polygon(pts, fill=255)
+    rr = R * 0.8
+    dh.ellipse((c - rr, c - rr, c + rr, c + rr), fill=145); ds.ellipse((c - rr, c - rr, c + rr, c + rr), fill=0)
+    for k in range(6):
+        a = k * math.pi / 3; x, y = c + R * 0.5 * math.cos(a), c + R * 0.5 * math.sin(a); r = R * 0.13
+        dh.ellipse((x - r, y - r, x + r, y + r), fill=30)
+    dh.ellipse((c - R * 0.2, c - R * 0.2, c + R * 0.2, c + R * 0.2), fill=210)
+    save("sprocket", h, rub, st)
+
+
+def link():
+    """One link, u along the track (its pitch), v across its width (0 the inner edge, 1 the outer): two shoes with
+    the pins' ends, the grouser across, the guide horn in the middle (on the inner face it rises, here a raised block)."""
+    h, rub, st = layers(); dh, ds = ImageDraw.Draw(h), ImageDraw.Draw(st)
+    dh.rectangle((0, 0, N, N), fill=40)                                 # the gap between links
+    dh.rectangle((N * 0.06, 0, N * 0.94, N), fill=140)                  # the shoe
+    dh.rectangle((N * 0.30, 0, N * 0.70, N), fill=180)                  # the grouser bar across
+    ds.rectangle((N * 0.30, 0, N * 0.70, N), fill=200)                  # worn bright where it meets the ground
+    for y0 in (0.0, 0.92):                                              # the pins' ends at both edges
+        dh.rectangle((0, N * y0, N, N * (y0 + 0.08)), fill=110)
+    dh.rectangle((N * 0.12, N * 0.42, N * 0.88, N * 0.58), fill=210)    # the guide horn's base
+    save("link", h, rub, st, blur=2)
+
+
+road_wheel(); idler(); sprocket(); link()
+print("detail maps in", OUT)
