@@ -57,7 +57,8 @@ describe('a mission laid over the table', () => {
 
 describe('a wave’s own time', () => {
   it('comes after the wave before by its own before, else every', () => {
-    const m = MISSIONS['geisa-1']!, { balance: b, battle: s } = startMission(graph(), B, m), at: number[] = [];
+    // A position that never falls, so every wave comes.
+    const m = { ...MISSIONS['geisa-1']!, position: { hold: 1e9 } }, { balance: b, battle: s } = startMission(graph(), B, m), at: number[] = [];
     for (let k = 0; k < 10 * 60 * 50 && at.length < m.waves.list.length; k++) { step(s, b); if (s.sent > at.length) at.push(s.time); }
     let due = m.waves.first;
     m.waves.list.forEach((w, n) => {
