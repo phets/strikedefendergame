@@ -24,6 +24,9 @@ export type Cue =
   | { kind: 'wave'; wave: number }
   | { kind: 'lost' };
 
+/** The alarm's least interval, s of game time. */
+export const ALARM_S = 3;
+
 /** What the cues remember of the last frame. */
 interface Memory {
   bursts: number; missiles: number; shots: number; money: number; wave: number; hold: number;
@@ -33,6 +36,8 @@ interface Memory {
 /** The cue finder: hand it each frame's snapshot, it gives what started this frame. The first frame gives nothing. */
 export class Cues {
   private m: Memory | null = null;
+  /** When the alarm last sounded (game time): at most once every ALARM_S while the hold drains. */
+  private alarmAt = -Infinity;
 
   /** The cues of frame `s`. */
   next(s: Snapshot): Cue[] {
@@ -62,7 +67,7 @@ export class Cues {
       });
       for (const id of now.artyInbound) if (!was.artyInbound.has(id)) out.push({ kind: 'battery', heavy: id.includes('heavy') });
     }
-    if (now.hold < was.hold - 1e-6) out.push({ kind: 'positionHit', share: now.hold });
+    if (now.hold < was.hold - 1e-6 && (s.clock.time - this.alarmAt >= ALARM_S || now.hold <= 0)) { this.alarmAt = s.clock.time; out.push({ kind: 'positionHit', share: now.hold }); }
     if (s.clock.isPaused !== was.isPaused && !now.isLost) out.push({ kind: 'pause', isPaused: s.clock.isPaused });
   }
 }
