@@ -27,7 +27,7 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
-import { qualityLadder } from './quality';
+import { likelyRungs, qualityLadder, RUNGS, type Rung } from './quality';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
@@ -167,7 +167,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const startRung = info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
-  const ladder = qualityLadder((r, scale, index) => {
+  const applyRung = (r: Rung, scale: number, index: number) => {
     renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
     renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
     const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
@@ -186,7 +186,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     aircraft3d.setShowOff(r.showOff);
     look.setGroundLite(r.liteGround, r.liteHouses);
     report.rung = index;
-  }, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
+  };
+  const ladder = qualityLadder(applyRung, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
   let lastFrameAt = 0, drawnAt = 0;
   // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW ms,
   // with the battle's time it was drawn at; the look smoke fails on any over its limit.
@@ -273,7 +274,17 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   };
   view.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
   // Every shader built behind the loading screen, not at the first burst (warmUp.ts).
-  await warmUp(scene, () => look.render());
+  // ... for each rung this machine is likely to use (a rung's lights, shadows, ground, houses and post chain are its own
+  // shaders: the automatic choice moves rungs in the first seconds on a laptop), then its rung put back.
+  // (three releases a pipeline, and its shaders, as soon as no object uses it: a rung put back after its warm-up
+  // dropped all it built, and the next change to it built them again. Kept: a few hundred small GPU objects.)
+  const pipelines = (renderer as unknown as { _pipelines: { _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void } })._pipelines;
+  pipelines._releasePipeline = () => {};
+  pipelines._releaseProgram = () => {};
+  // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
+  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
+  for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
+  ladder.reapply();
   stages.warm = Math.round(performance.now() - t0);
   return view;
 }
