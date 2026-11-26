@@ -1,0 +1,78 @@
+/**
+ * The missions (a video game's rules; the outer loop's OL1, docs in the shared notes' outer-loop-scope.md): a mission
+ * file (src/missions/<chapter>/m<n>.json) laid over the balance table, which it never edits. It names its entries,
+ * lists its waves (each one's entry and vehicles, in order), may move the position, and sets the money, fleet, spots
+ * and its three star conditions (src/rules/stars.ts). A mission is won when its last wave is beaten with the position
+ * still held. Pure.
+ *
+ * The battle (src/rules/battle.ts) takes its entries in turn, wave n on route n modulo their count; the mission's
+ * balance therefore lists one entry a wave, wave n's own, so every wave comes in where its file says without the
+ * battle knowing about missions. Past the last wave the battle would go on sending the last mix: the caller stops at
+ * `outcomeOf`.
+ *
+ * @module
+ */
+import { isLost, newBattle, routesOf, type Balance, type Battle, type WavesSpec } from './battle';
+import type { Spot } from './ground';
+import type { RoadGraph } from './roadGraph';
+import type { Condition } from './stars';
+
+/** One wave of a mission: the entry it comes in at (one of the mission's `entries`) and its vehicles in order. */
+export interface MissionWave { entry: string; mix: string[] }
+
+/** A mission's file. */
+export interface Mission {
+  id: string;
+  /** The battle's seed: a mission is the same mission every time it is played the same way. */
+  seed: number;
+  /** The hour and the weather: the picture only, no rule reads them. */
+  look?: { hour?: number; weather?: string };
+  /** The position's figures it changes (the table's otherwise). */
+  position?: Partial<Balance['position']>;
+  /** Its entries by name (m, the area's frame). */
+  entries: Record<string, [number, number]>;
+  /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs. */
+  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number };
+  economy?: { start: number };
+  /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
+  fleet?: { start?: string[]; slots?: number; batteries?: number };
+  /** The prepared spots for our ground units (the table's when absent). */
+  spots?: Spot[];
+  /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts). */
+  stars: Condition[];
+}
+
+/** The waves as the battle reads them: the mission's mixes, nothing growing past the last. */
+function wavesOf(b: Balance, m: Mission): WavesSpec {
+  const w = m.waves;
+  return { first: w.first, every: w.every, mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+}
+
+/** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
+ * fleet and spots; `unlocked`, the types the player has, is what the shop sells (all the table's when absent). */
+export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[]): Balance {
+  const entries = m.waves.list.map(w => {
+    const at = m.entries[w.entry];
+    if (!at) throw new Error(`mission ${m.id}: no entry ${w.entry}`);
+    return at;
+  });
+  const fleet = { ...b.fleet, ...m.fleet, start: m.fleet?.start ?? b.fleet?.start ?? [], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
+  return { ...b, position: { ...b.position, ...m.position }, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots };
+}
+
+/** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
+ * the position by road (a route lost would shift the waves onto the wrong roads). */
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[]): { balance: Balance; battle: Battle } {
+  const balance = missionBalance(b, m, unlocked), routes = routesOf(g, balance);
+  if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
+  return { balance, battle: newBattle(routes, balance, m.seed) };
+}
+
+/** How mission `m` stands: `won` once every one of its waves is beaten with the position held, `lost` once the
+ * position falls, undefined while it goes on. */
+export function outcomeOf(s: Battle, m: Mission): 'won' | 'lost' | undefined {
+  if (isLost(s)) return 'lost';
+  for (let n = 0; n < m.waves.list.length; n++) if (!s.beaten.includes(n)) return undefined;
+  return 'won';
+}
