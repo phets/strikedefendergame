@@ -92,7 +92,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const planes = aircraftLayer(scene, 1, false), fx = flightFx(scene, heightAt, 1);
   // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
   // camera draws its own).
-  const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1);
+  const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1, look.sun);
   stages.aircraft = Math.round(performance.now() - t0);
   cam.layers.enable(1);
   // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
@@ -171,6 +171,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
     smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
     ROOMS_ON.value = r.rooms ? 1 : 0;
+    aircraft3d.setShowOff(r.showOff);
     look.setGroundLite(r.liteGround);
     report.rung = RUNGS.indexOf(r);
   }, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'));
