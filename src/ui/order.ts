@@ -27,6 +27,7 @@ import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import { glyph } from './assets';
+import { arcPath, area, hatchDefs, INK, pencil, scaleOf, slip, ticks, warning } from './pencil';
 import { screenLine } from './screenLine';
 
 /** What ordering needs of the page. */
@@ -77,10 +78,6 @@ export interface PassView { from: XY; to: XY; heading: number;
 
 /** The spacing of a pass's path points, m. */
 export const PATH_STEP = 20;
-/** The cursor ring's radius on screen, px. */
-const RING_PX = 13;
-/** The colours: ready, the pattern being drawn, an ordered pattern waiting, the not-ready ring. */
-const GOLD = '255,210,74', DIM = '200,200,200';
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -111,108 +108,120 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   const on = (p: XY) => c.project(at(p));
   /** An open line on the ground through `pts`, as path data: only what is in front of the camera, cut to the screen. */
   const line = (pts: XY[]) => screenLine(pts.map(at), q => c.project(q), c.view());
-  /** A ring of `rPx` screen pixels on the ground round `p`, as screen points (following the terrain). */
-  const ring = (p: XY, rPx: number, from = 0, to = 1) => {
-    const r = rPx * c.metresPerPx(at(p)), n = 32;
-    return Array.from({ length: Math.round(n * (to - from)) + 1 }, (_, k) => { const a = 2 * Math.PI * (from + k / n); return on({ x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r }); });
-  };
   const path = (pts: { x: number; y: number }[], close: boolean) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
-  const small = (p: { x: number; y: number }, text: string, alpha: number) => `<text x="${p.x + 12}" y="${p.y - 10}" fill="rgba(${GOLD},${alpha})" stroke="rgba(0,0,0,${alpha})" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${text}</text>`;
+  /** The marks' scale this frame (1 at 720 px high: src/ui/pencil.ts). */
+  let s = 1;
+  /** A screen point as SVG path data's start. */
+  const xy = (q: { x: number; y: number }) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
 
-  /** A guided weapon's target: a ring round the vehicle with four ticks, and its number (the time to impact). */
-  const targetRing = (p: XY, alpha: number, label: string) => {
-    const q = on(p), r = 16;
-    return `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}" fill="none" stroke="rgba(${GOLD},${alpha})" stroke-width="2.5"/>`
-      + [0, 1, 2, 3].map(k => { const a = (k * Math.PI) / 2; return `<line x1="${(q.x + Math.cos(a) * (r - 6)).toFixed(1)}" y1="${(q.y + Math.sin(a) * (r - 6)).toFixed(1)}" x2="${(q.x + Math.cos(a) * (r + 6)).toFixed(1)}" y2="${(q.y + Math.sin(a) * (r + 6)).toFixed(1)}" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`; }).join('')
-      + (label ? small(q, label, alpha) : '');
+  /** The countdown at a point: a chalk arc round it that shortens clockwise from 12 o'clock (its share of the time
+   * left, `share`), and the seconds on a paper slip. */
+  const countdown = (q: { x: number; y: number }, label: string, share: number, alpha: number) => {
+    const r = 15 * s;
+    return pencil(arcPath(q.x, q.y, r, share), INK.chalk, 4.5, s, alpha) + slip(q.x + r + 6 * s, q.y - r, label, s);
   };
 
-  /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
-  const pattern = (laid: Laid, aims: XY[], alpha: number, label: string) => {
+  /** A guided weapon's target: a cerise ring round the vehicle with four ticks, and its countdown. */
+  const targetRing = (p: XY, alpha: number, label: string, share: number) => {
+    const q = on(p), r = 16 * s;
+    const ring4 = `M${(q.x - r).toFixed(1)},${q.y.toFixed(1)}a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)},0a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)},0`;
+    const tick = [0, 1, 2, 3].map(k => { const a = (k * Math.PI) / 2; return `M${(q.x + Math.cos(a) * (r - 6 * s)).toFixed(1)},${(q.y + Math.sin(a) * (r - 6 * s)).toFixed(1)}L${(q.x + Math.cos(a) * (r + 6 * s)).toFixed(1)},${(q.y + Math.sin(a) * (r + 6 * s)).toFixed(1)}`; }).join('');
+    return pencil(ring4 + tick, INK.cerise, 4, s, alpha) + (label ? countdown({ x: q.x + r + 24 * s, y: q.y - r }, label, share, alpha) : '');
+  };
+
+  /** A laid pattern on the ground: its area hatched (a yellow and black edge when it would hit our own) or its call
+   * line with a start ring and an open arrowhead, its impact marks, its countdown. */
+  const pattern = (laid: Laid, aims: XY[], alpha: number, label: string, share: number, isHazard = false) => {
     const p = weapon().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
     let svg = '';
-    if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
-    else if (laid.length > 0) svg += `<path d="${line([laid.start, offset(laid.start, laid.heading, laid.length, 0)])}" fill="none" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
-    // Closer marks brighter: the density at a glance.
-    const markAlpha = alpha * (0.35 + 0.65 * dense);
-    for (const q of aims) { const s = on(q); if (s.isVisible) svg += `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${3 + 2 * dense}" fill="rgba(${GOLD},${markAlpha})" stroke="rgba(0,0,0,${alpha * 0.8})"/>`; }
-    return svg + small(on(laid.start), label, alpha);
+    if (outline) svg += area(path(outline.map(on), true), 'pencil-hatch', s, alpha, isHazard);
+    else if (laid.length > 0) {
+      const end = offset(laid.start, laid.heading, laid.length, 0), a = on(laid.start), b = on(end), back = on(offset(laid.start, laid.heading, Math.max(0, laid.length - 1), 0));
+      const ang = Math.atan2(b.y - back.y, b.x - back.x), barb = 15 * s;
+      const head = `M${(b.x - Math.cos(ang - 0.5) * barb).toFixed(1)},${(b.y - Math.sin(ang - 0.5) * barb).toFixed(1)}L${xy(b)}L${(b.x - Math.cos(ang + 0.5) * barb).toFixed(1)},${(b.y - Math.sin(ang + 0.5) * barb).toFixed(1)}`;
+      svg += pencil(line([laid.start, end]) + head, isHazard ? INK.hazard : INK.cerise, 5, s, alpha);
+      if (a.isVisible) svg += pencil(`M${(a.x - 5 * s).toFixed(1)},${a.y.toFixed(1)}a${(5 * s).toFixed(1)},${(5 * s).toFixed(1)} 0 1 0 ${(10 * s).toFixed(1)},0a${(5 * s).toFixed(1)},${(5 * s).toFixed(1)} 0 1 0 ${(-10 * s).toFixed(1)},0`, INK.cerise, 3, s, alpha);
+    }
+    // The impacts: small chalk dots, the closer the brighter (the density at a glance).
+    const markAlpha = alpha * (0.45 + 0.55 * dense);
+    for (const q of aims) { const m = on(q); if (m.isVisible) svg += `<circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="${((2.5 + 1.5 * dense) * s).toFixed(1)}" fill="${INK.chalk}" fill-opacity="${markAlpha.toFixed(2)}" stroke="${INK.casing}" stroke-opacity="${(0.8 * alpha).toFixed(2)}" stroke-width="${(1.4 * s).toFixed(1)}"/>`; }
+    const at0 = on(laid.start);
+    return svg + (at0.isVisible ? countdown(at0, label, share, alpha) : '');
   };
 
-  /** A pass on the ground: thin and cool where safe, thick and red under fire, a line from each vehicle that reaches it
-   * to its stretch, and the hit points it would lose on a dark plate by its first red stretch (a cross: shot down). */
+  /** A pass on the ground: a thin dashed chalk line where safe, a thick red stroke under fire, a faint line from each
+   * vehicle that reaches it to its stretch, and what it would lose on a slip by its first red stretch (a cross: shot
+   * down). */
   const passSvg = (pass: PassView) => {
     let svg = '';
     // A point d m along the pass (its path, every PATH_STEP m), and the points between two distances.
     const along = (d: number) => pass.path[Math.max(0, Math.min(pass.path.length - 1, Math.round(d / PATH_STEP)))]!;
     const span = (a: number, b: number) => pass.path.slice(Math.max(0, Math.round(a / PATH_STEP)), Math.min(pass.path.length, Math.round(b / PATH_STEP) + 1));
-    svg += `<path d="${line(pass.path)}" fill="none" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
+    svg += pencil(line(pass.path), INK.chalk, 2, s, 0.7, 10);
     for (const h of pass.hot) {
       const mid = on(along((h.from + h.to) / 2));
-      for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
-      svg += `<path d="${line(span(h.from, Math.max(h.to, h.from + 20)))}" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      for (const v of h.by) { const q = on(v.at); svg += `<path d="M${xy(q)}L${xy(mid)}" stroke="${INK.red}" stroke-opacity="0.55" stroke-width="${(1.2 * s).toFixed(1)}" stroke-dasharray="3 3"/>`; }
+      svg += pencil(line(span(h.from, Math.max(h.to, h.from + 20))), INK.red, 6, s);
     }
     const h = pass.hot[0];
-    if (h && pass.loss > 0) {
-      const q = on(along((h.from + h.to) / 2)), text = `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, w = 10 + 9.5 * text.length;
-      svg += `<rect x="${(q.x + 14).toFixed(1)}" y="${(q.y + 8).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 19).toFixed(1)}" y="${(q.y + 24).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
-    }
+    if (h && pass.loss > 0) { const q = on(along((h.from + h.to) / 2)); svg += slip(q.x + 14 * s, q.y + 16 * s, `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, s, '#a01a10'); }
     return svg;
   };
 
   return {
     isDrawing: () => !!start,
     draw() {
-      let svg = '';
+      s = scaleOf(c.view().h);
+      let svg = `<defs>${hatchDefs('pencil-hatch', INK.cerise, s)}</defs>`;
       for (const q of c.inFlight()) svg += passSvg(q);
-      for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
+      for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.7, mmss(q.inS), q.inS / Math.max(1, weapon().toImpact));
       if (start) {
+        // Where each enemy vehicle will be when the hits land: a small red diamond, a faint line back to it now.
         for (const v of c.vehiclesIn(weapon().toImpact)) {
           const a = on(v.now), z = on(v.then);
           if (!z.isVisible) continue;
-          svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${z.x.toFixed(1)}" y2="${z.y.toFixed(1)}" stroke="rgba(240,80,60,0.25)" stroke-width="1"/>`
-            + `<circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="6" fill="none" stroke="rgba(245,85,60,0.95)" stroke-width="2"/>`;
+          const r = 7 * s;
+          svg += `<path d="M${xy(a)}L${xy(z)}" stroke="${INK.red}" stroke-opacity="0.3" stroke-width="${(1.2 * s).toFixed(1)}"/>`
+            + pencil(`M${z.x.toFixed(1)},${(z.y - r).toFixed(1)}L${(z.x + r).toFixed(1)},${z.y.toFixed(1)}L${z.x.toFixed(1)},${(z.y + r).toFixed(1)}L${(z.x - r).toFixed(1)},${z.y.toFixed(1)}Z`, INK.red, 3, s);
         }
         const end = cursor ?? start, laid = layPattern(weapon().pattern, start, end, c.approach());
-        const pass = c.forecast(start, end);
-        // Our own units under it: a red ring round each, and what it would lose on a plate (a cross: destroyed).
-        for (const f of c.friendly(start, end)) {
-          const q = on(f.at), text = `${f.isDown ? '✕ ' : ''}−${Math.round(f.loss)}`, w = 10 + 9.5 * text.length;
-          svg += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="16" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="3"/>`
-            + `<rect x="${(q.x + 18).toFixed(1)}" y="${(q.y - 11).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 23).toFixed(1)}" y="${(q.y + 5).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
+        const pass = c.forecast(start, end), hurt = c.friendly(start, end);
+        // Our own units under it: a blue ring round each, a warning sign over it, what it would lose on a slip in red
+        // ink (a cross: destroyed); the call's edge turns to the hazard's yellow and black.
+        for (const f of hurt) {
+          const q = on(f.at), r = 16 * s;
+          svg += pencil(`M${(q.x - r).toFixed(1)},${q.y.toFixed(1)}a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)},0a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)},0`, INK.blue, 4, s)
+            + warning(q.x, q.y - r - 4 * s, Math.max(22, 26 * s)) + slip(q.x + r + 6 * s, q.y, `${f.isDown ? '✕ ' : ''}−${Math.round(f.loss)}`, s, '#a01a10');
         }
         if (pass) svg += passSvg(pass);
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         const taken = weapon().guided ? c.target(start) : null;
-        // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
-        // is its pass's own path).
+        // A guided weapon's launch: a chalk diamond where it is let go, a dashed line from there to its target (the
+        // aircraft's break away is its pass's own path).
         if (taken && pass?.launch) {
-          const l = on(pass.launch), t = on(taken);
-          svg += `<line x1="${l.x.toFixed(1)}" y1="${l.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="rgba(${GOLD},0.85)" stroke-width="1.5" stroke-dasharray="6 4"/>`
-            + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="#fffbe0" stroke="#000"/>`;
+          const l = on(pass.launch), t = on(taken), r = 6 * s;
+          svg += pencil(`M${xy(l)}L${xy(t)}`, INK.cerise, 2, s, 0.85, 6)
+            + pencil(`M${l.x.toFixed(1)},${(l.y - r).toFixed(1)}L${(l.x + r).toFixed(1)},${l.y.toFixed(1)}L${l.x.toFixed(1)},${(l.y + r).toFixed(1)}L${(l.x - r).toFixed(1)},${l.y.toFixed(1)}Z`, INK.chalk, 3, s);
         }
-        if (taken) svg += targetRing(taken, 1, mmss(pass?.impactIn ?? weapon().toImpact));
-        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, mmss(pass?.impactIn ?? weapon().toImpact));
-        if (laid.isAtMax) svg += `<path d="${line([offset(laid.start, laid.heading, laid.length, 0), end])}" fill="none" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
-        svg += `<path d="${path(ring(start, RING_PX), true)}" fill="none" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+        const label = mmss(pass?.impactIn ?? weapon().toImpact);
+        if (taken) svg += targetRing(taken, 1, label, 1);
+        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, label, 1, hurt.length > 0);
+        if (laid.isAtMax) svg += pencil(line([offset(laid.start, laid.heading, laid.length, 0), end]), INK.chalk, 1.5, s, 0.5, 4);
         return svg;
       }
       if (!cursor) return svg;
-      const ready = c.readiness();
+      const ready = c.readiness(), mid = on(cursor);
       // The cursor carries the picked weapon and its rounds: what a click will spend, without looking at the card.
-      { const q = on(cursor); svg += `<g transform="translate(${(q.x + 18).toFixed(1)},${(q.y + 10).toFixed(1)})" style="color:${ready >= 1 ? '#ffd24a' : '#bbbbbb'}"><rect x="-3" y="-2" width="56" height="22" rx="3" fill="rgba(10,12,16,0.7)"/>${glyph(weapon())}<text x="34" y="14" fill="currentColor" style="font:bold 13px monospace">${c.rounds()}</text></g>`; }
+      svg += `<g transform="translate(${(mid.x + 22 * s).toFixed(1)},${(mid.y + 12 * s).toFixed(1)})" style="color:${ready >= 1 ? INK.chalk : '#9a968a'}"><rect x="-3" y="-2" width="56" height="22" rx="3" fill="${INK.casing}" fill-opacity="0.7"/>${glyph(weapon())}<text x="34" y="14" fill="currentColor" style="font:bold 13px Kit, monospace">${c.rounds()}</text></g>`;
       if (ready >= 1) {
-        // A guided weapon's cursor snaps to the vehicle a press would take: rung, with a thin line from the pointer.
+        // A guided weapon's cursor snaps to the vehicle a press would take: ringed, with a thin line from the pointer.
         const taken = weapon().guided ? c.target(cursor) : null;
-        if (taken) { const a = on(cursor), b = on(taken); svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="rgba(${GOLD},0.6)" stroke-width="1" stroke-dasharray="3 3"/>` + targetRing(taken, 0.85, ''); }
-        return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="rgba(${GOLD},0.15)" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+        if (taken) svg += `<path d="M${xy(mid)}L${xy(on(taken))}" stroke="${INK.chalk}" stroke-opacity="0.6" stroke-width="${(1.2 * s).toFixed(1)}" stroke-dasharray="3 3"/>` + targetRing(taken, 0.85, '', 1);
+        return svg + ticks(mid.x, mid.y, s);
       }
-      // Not ready: hollow and dim, a thin arc filling as it rearms.
-      // The seconds left, small, by the ring: the asset's state where the eye is (a number, never a sentence).
-      const mid = on(cursor);
-      return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="none" stroke="rgba(${DIM},0.4)" stroke-width="1.5"/>`
-        + `<path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}" fill="none" stroke="rgba(${DIM},0.85)" stroke-width="2"/>`
-        + `<text x="${mid.x + 20}" y="${mid.y + 5}" fill="rgba(${DIM},0.85)" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${mmss(c.readyIn())}</text>`;
+      // Not ready: dim ticks, a chalk arc filling as it rearms, the seconds left on a slip (a number, never a sentence).
+      return svg + ticks(mid.x, mid.y, s, 0.45) + pencil(arcPath(mid.x, mid.y, 17 * s, ready), INK.chalk, 3, s, 0.85)
+        + slip(mid.x + 22 * s, mid.y - 18 * s, mmss(c.readyIn()), s);
     },
   };
 }
