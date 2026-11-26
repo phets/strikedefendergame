@@ -10,7 +10,9 @@ import * as THREE from 'three/webgpu';
 
 /** An aircraft as the picture is handed it: where (m; z its true height above sea level), its heading (rad, clockwise
  * from north), the ground under it (m), its hit points left as a share. */
-export interface AircraftPose { id: string; x: number; y: number; z: number; ground: number; heading: number; health: number }
+export interface AircraftPose { id: string; x: number; y: number; z: number; ground: number; heading: number; health: number;
+  /** The asset it is (Flight.asset), when known: the aircraft's window finds its own by it. */
+  asset?: string }
 
 /** The most aircraft drawn at once. */
 const MAX = 16;
@@ -23,8 +25,8 @@ const LEAST_PX = 30;
  * target). */
 const MOST_PX = 60;
 
-/** The aircraft layer: added to a scene, updated each frame. */
-export function aircraftLayer(scene: THREE.Scene) {
+/** The aircraft layer: added to a scene (on camera layer `layer`), updated each frame. */
+export function aircraftLayer(scene: THREE.Scene, layer = 0) {
   // An arrowhead pointing to −z (north at heading 0), flat in the horizontal plane, both faces drawn.
   const shape = new THREE.Shape([new THREE.Vector2(0, -LENGTH / 2), new THREE.Vector2(SPAN / 2, LENGTH / 2), new THREE.Vector2(0, LENGTH / 4), new THREE.Vector2(-SPAN / 2, LENGTH / 2)]);
   const geo = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
@@ -35,6 +37,7 @@ export function aircraftLayer(scene: THREE.Scene) {
   // Its shadow: the same arrowhead flat on the ground under it, dark.
   const shadows = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
   planes.frustumCulled = false; drops.frustumCulled = false; shadows.frustumCulled = false;
+  for (const o of [planes, drops, shadows]) o.layers.set(layer);
   scene.add(planes, drops, shadows);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const unhurt = new THREE.Color(0xc9d6e6), hurt = new THREE.Color(0x3a3a40), c = new THREE.Color();

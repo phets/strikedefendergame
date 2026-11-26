@@ -23,6 +23,7 @@ import type { CameraState } from '../view';
 import { startReport } from './report';
 import { createLookView } from './lookView';
 import { airSnapshot } from '../../game/airSnapshot';
+import { hudModel } from '../../game/hudModel';
 
 /** The joint scope's position and entries (the area's frame, m). */
 const POSITION = { x: 705, y: -4459 }, ENTRIES: [number, number][] = [[603, -5218], [86, -3747]];
@@ -46,6 +47,8 @@ async function start(): Promise<void> {
   const air = airSnapshot(area.heightAt);
   /** A view's camera that moves with something each frame (the `pass` view's aircraft), or none. */
   let follow: (() => void) | null = null;
+  /** The asset picked (none: the aircraft's window stands slanted; the `facing` view picks it). */
+  let pickedK = -1;
   const camera: CameraState = { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 };
   const input = listenCamera(canvas, camera), clock = newClock();
   addEventListener('resize', () => view.resize(innerWidth, innerHeight));
@@ -68,8 +71,8 @@ async function start(): Promise<void> {
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     // The aircraft on their passes (as the game hands them, src/game/app.ts).
-    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle) });
+    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -136,6 +139,10 @@ async function start(): Promise<void> {
     // The far ground's blend band: across the patch's west edge from 1,500 m (the patch's own ground on the right, the
     // far ground's on the left).
     band: () => Object.assign(camera, { at: { x: -100, y: -4400 }, az: 0, el: 0.55, dist: 1500 }),
+    // The aircraft's window with the pointer over it (the chase camera under the aircraft, a store lit): the pointer
+    // held on the pane's middle each frame.
+    facing: () => { views.square!(); pickedK = 0; },
+    hover: () => { views.square!(); follow = () => dispatchEvent(new PointerEvent('pointermove', { clientX: innerWidth * 0.76, clientY: innerHeight * 0.82 })); },
     // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
@@ -148,7 +155,7 @@ async function start(): Promise<void> {
   Object.assign(report, {
     // (`?only=a,b` pictures only those views.)
     views: Object.keys(views).filter(v => !new URLSearchParams(location.search).get('only') || new URLSearchParams(location.search).get('only')!.split(',').includes(v)),
-    setView: (v: string) => { follow = null; views[v]!(); },
+    setView: (v: string) => { follow = null; pickedK = -1; views[v]!(); },
     frames: async (count: number) => {
       const t0 = performance.now(), gpu: number[] = [];
       for (let k = 0; k < count; k++) { tick(1 / 60); await new Promise(r => requestAnimationFrame(r)); const g = view.gpuMs(); if (g !== null) gpu.push(g); }

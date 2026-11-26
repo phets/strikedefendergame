@@ -53,9 +53,12 @@ function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) 
   return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute };
 }
 
-/** The flight effects layer: added to `scene`, updated each frame with the snapshot. */
-export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) => number) {
+/** The flight effects layer: added to `scene` (its smoke on camera layer `smokeLayer`), updated each frame with the
+ * snapshot. */
+export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) => number, smokeLayer = 0) {
   const smoke = quads(scene, MAX, true, false), bright = quads(scene, MAX, true, true), glows = quads(scene, MAX_GLOWS, false, true);
+  // (The smoke on its own layer: from the aircraft's window's chase camera its own contrail stood up like a post.)
+  smoke.mesh.layers.set(smokeLayer);
   const missiles = new Map<string, { pts: Pt[]; ended: number | null }>(), planes = new Map<string, { pts: Pt[]; hurt: boolean; seen: number }>();
   /** Each anti-aircraft missile's aim, fixed when first seen (its aircraft may be gone the next frame). */
   const aims = new Map<string, Xyz>();

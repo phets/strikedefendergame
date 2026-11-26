@@ -18,7 +18,7 @@
 
 import * as THREE from 'three/webgpu';
 import type { Area } from '../../area/area';
-import type { CameraState, Snapshot, View } from '../view';
+import type { CameraState, PickHandlers, Snapshot, View } from '../view';
 import { ktx2Loader } from './ktx2';
 import { lookScene } from './lookScene';
 import { lookUnits } from '../units/lookUnits';
@@ -27,6 +27,8 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
+import { aircraftWindow } from '../cards/aircraftWindow';
+import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
 
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
@@ -59,8 +61,31 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const isAntiAir = (type: string) => antiAir.has(type);
   const units = await lookUnits(scene, new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, heightAt, isAntiAir);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt);
-  // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10.
-  const planes = aircraftLayer(scene), fx = flightFx(scene, heightAt);
+  // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
+  // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
+  const planes = aircraftLayer(scene, 1), fx = flightFx(scene, heightAt, 1);
+  cam.layers.enable(1);
+  // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
+  const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
+  // (Found at build time: where the model is not packed, a trial build from main, there is no window and no request.)
+  const a10 = import.meta.glob<string>(['../../../packed/aircraft/a10.glb', '../../../packed/aircraft/a10_damage.ktx2'], { query: '?url', import: 'default', eager: true });
+  const model = Object.entries(a10).find(([k]) => k.endsWith('.glb'))?.[1], damage = Object.entries(a10).find(([k]) => k.endsWith('.ktx2'))?.[1];
+  const win = model && damage ? await aircraftWindow(renderer, scene, look.overlay, cam, look.inset, centre, heightAt, { model, damage }).catch(() => null) : null;
+  let picks: PickHandlers | null = null, winAsset = -1;
+  const toNdc = (ev: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: ((ev.clientX - r.left) / r.width) * 2 - 1, y: -((ev.clientY - r.top) / r.height) * 2 + 1 }; };
+  const onMove = (ev: PointerEvent) => win?.point(toNdc(ev));
+  // A press on the pane is the window's: kept from the map's orders (taken first, in the capture phase).
+  const onDown = (ev: PointerEvent) => {
+    if (!win?.isOver()) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    const what = win.clickTarget(), hud = lastHud;
+    if (!what || !hud || winAsset < 0 || !picks) return;
+    if ('weapon' in what) { const j = hud.assets[winAsset]!.spec.weapons.findIndex(w => w.id === what.weapon); if (j >= 0) picks.pickWeapon(winAsset, j); }
+    else picks.pickAsset(winAsset);
+  };
+  if (win) { addEventListener('pointermove', onMove); addEventListener('pointerdown', onDown, true); addEventListener('click', e => { if (win.isOver()) e.stopPropagation(); }, true); }
+  let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
   let inFlight = false, lastGpu: number | null = null;
@@ -93,6 +118,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
+    listen(on) { picks = on; },
     draw(s: Snapshot) {
       place(s.camera);
       units.update(s.units, perPx);
@@ -100,16 +126,24 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       smokes.update(s.marks, s.clock.time, cam);
       planes.update(s.aircraft, perPx, heightAt);
       fx.update(s, cam, perPx);
+      if (win) {
+        // The attack aircraft: the fleet's asset with a guided weapon (the trial's one window).
+        lastHud = s.hud;
+        winAsset = s.hud?.assets.findIndex(a => a.spec.weapons.some(w => w.guided)) ?? -1;
+        if (winAsset >= 0) win.update(s, winAsset, cam.aspect);
+      }
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       if (inFlight) return;
       inFlight = true;
-      void look.render().then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);
       cam.aspect = width / Math.max(1, height);
       cam.updateProjectionMatrix();
+      look.overlay.camera.aspect = cam.aspect;
+      look.overlay.camera.updateProjectionMatrix();
     },
     groundAt: pick,
     project(p) {
@@ -129,6 +163,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       markers.dispose();
       smokes.dispose();
       planes.dispose();
+      win?.dispose();
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerdown', onDown, true);
       fx.dispose();
       renderer.dispose();
     },
