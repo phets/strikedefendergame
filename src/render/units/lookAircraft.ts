@@ -1,6 +1,7 @@
 /**
  * The aircraft in the world on the look (the lead: "the real aircraft model in place of the arrowhead in the main
- * view too ... so the window and the world show the same aircraft"): 3D MODELS' A-10 (packed/aircraft/a10.glb) at each
+ * view too ... so the window and the world show the same aircraft"): 3D MODELS' A-10 (packed/aircraft/a10.glb), with a
+ * pale blue rim, at each
  * AircraftPose, its level by its size on the screen, drawn at the houses' and vehicles' 1.5 and never smaller than
  * LEAST_PX nor larger than MOST_PX on the screen (so it is found from the play view and never hides the target);
  * banking into its turns, nose down when it falls; its spent stores hidden (the hud's rounds). The drop line and the
@@ -10,11 +11,12 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { float, normalView, positionViewDirection, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 
 /** The drawn size over the real aircraft's; the least and most length on the screen, px. */
-const SCALE = 1.5, LEAST_PX = 30, MOST_PX = 60;
+const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60;
 /** The length on the screen from which the near level is drawn, and under which the far one, px. */
 const LEVEL_PX = { near: 140, far: 40 } as const;
 /** The most aircraft drawn at once. */
@@ -22,7 +24,21 @@ const MAX = 8;
 
 /** The aircraft layer: added to `scene` on camera layer `layer`, updated each frame. */
 export async function lookAircraft(scene: THREE.Scene, url: string, layer: number) {
-  const gltf = await gltfLoader().loadAsync(url), source = gltf.scene, real = ((source.children[0]?.userData as { size?: { length: number } }).size?.length) ?? 16.26;
+  const gltf = await gltfLoader().loadAsync(url), source = gltf.scene;
+  // Its materials with a pale blue rim (the aircraft's own colour, the overlay's edge chip's): dark camouflage over dark
+  // woods was hard to find from the play view.
+  const rimmed = new Map<THREE.Material, THREE.Material>();
+  source.traverse(o => {
+    const m = o as THREE.Mesh, src = m.material as THREE.MeshStandardMaterial;
+    if (!m.isMesh || src.name === 'a10_muzzle_flash') return;
+    if (!rimmed.has(src)) {
+      const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
+      mat.emissiveNode = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2).mul(1.4));
+      rimmed.set(src, mat);
+    }
+    m.material = rimmed.get(src)!;
+  });
+  const real = ((source.children[0]?.userData as { size?: { length: number } }).size?.length) ?? 16.26;
   /** One aircraft's model: its levels, its stores (by weapon and round), its last heading (for its bank). */
   const make = () => {
     const root = source.clone(true);
