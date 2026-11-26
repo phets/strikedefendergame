@@ -1,0 +1,94 @@
+/**
+ * The houses' material (the look trial's step 6): the 3D MODELS expert's trim sheet (assets/houses, version 2) laid on
+ * the shapes of houseShapes.ts, as trim.json says:
+ *
+ * - each face tiles its strip inside the strip's rectangle (fract of its place in tiles, sampled with the gradients of
+ *   the unwrapped place, so the mip level does not jump at the wrap; the sheet's 16-texel gutters keep the mips from
+ *   bleeding);
+ * - the tint where the albedo's alpha allows it (plaster, the half-timbering's infill, clay and slate), in linear light;
+ * - the weathering masks dialled by the house's wear: grime (and its two gradients under the eaves and at the foot),
+ *   patches on the plaster, moss on the roofs and the walls' feet, each tile's or brick's tone; large, slow fades in the
+ *   world (trim.json leaves those to the shader);
+ * - the sheet's normals (OpenGL's convention) in a frame built from the screen's derivatives of the place and the
+ *   unwrapped uv, so walls and both slopes of a roof get theirs the right way round; the ORM's occlusion and roughness.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { ktx2Loader } from '../look/ktx2';
+import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
+
+/** TSL values: a number, a colour. */
+type F = THREE.Node<'float'>;
+type V = THREE.Node<'vec3'>;
+
+/** The sheet's textures. */
+export interface TrimTextures { albedo: THREE.Texture; normal: THREE.Texture; orm: THREE.Texture; weather: THREE.Texture }
+
+/** The trim sheet's textures, packed (tools/bake/pack.ts: KTX2, its rows from the top as trim.json's v), from `dir`. */
+export async function trimTextures(renderer: THREE.WebGPURenderer, dir: string): Promise<TrimTextures> {
+  const loader = ktx2Loader(renderer), load = async (name: string) => {
+    const t = await loader.loadAsync(`${dir}/trim_${name}.ktx2`);
+    t.anisotropy = 8;
+    return t;
+  };
+  const [albedo, normal, orm, weather] = await Promise.all(['albedo', 'normal', 'orm', 'weather'].map(load));
+  return { albedo: albedo!, normal: normal!, orm: orm!, weather: weather! };
+}
+
+/** sRGB (0–255) as a linear colour node. */
+const lin = (c: readonly number[]) => { const k = new THREE.Color().setRGB(c[0]! / 255, c[1]! / 255, c[2]! / 255, THREE.SRGBColorSpace); return vec3(k.r, k.g, k.b); };
+
+/** The weathering's numbers (trim.json `weathering`). */
+const W = {
+  grime: { colour: [58, 52, 44], strength: 0.55, underEaves: 1.2, atFoot: 0.8, gradient: 0.6 },
+  patches: { lighter: [214, 208, 194], darker: [150, 146, 138], strength: 0.3 },
+  moss: { colour: [70, 82, 46], strength: 0.7 },
+  toneStrength: 0.12,
+} as const;
+
+/** The houses' material (the module comment). */
+export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
+  const rect = attribute<'vec4'>('aRect', 'vec4'), tile = attribute<'vec2'>('aTile', 'vec2'), tint = attribute<'vec3'>('aTint', 'vec3'), info = attribute<'vec4'>('aInfo', 'vec4');
+  // v1 (rect.w) is the strip's bottom, v0 (rect.z) its top.
+  const place = (a: F, b: F) => vec2(rect.x.add(a.mul(rect.y.sub(rect.x))), rect.w.sub(b.mul(rect.w.sub(rect.z))));
+  const uv = place(fract(tile.x), fract(tile.y)), uvFlat = place(tile.x, tile.y), gx = dFdx(uvFlat), gy = dFdy(uvFlat);
+  const sample = (tex: THREE.Texture) => texture(tex, uv).grad(gx, gy);
+  const px = sample(t.albedo), weather = sample(t.weather), orm = sample(t.orm);
+  const wear = info.x, isRoof = info.y, up = info.z, wallTop = info.w;
+  // The tint, where the sheet allows it.
+  let color: V = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
+  // Grime: its mask, and the gradients under the eaves and at the foot (walls only).
+  const eaves = float(1).sub(clamp(wallTop.sub(up).div(W.grime.underEaves), 0, 1)), foot = float(1).sub(clamp(up.div(W.grime.atFoot), 0, 1));
+  const wallOnly = float(1).sub(isRoof);
+  color = mix(color, lin(W.grime.colour), clamp(wear.mul(weather.r.mul(W.grime.strength).add(max(eaves, foot).mul(W.grime.gradient).mul(wallOnly))), 0, 1));
+  // Patches on the tintable walls: lighter or darker by place (a house's walls patched alike over a few metres).
+  const side = mx_noise_float(vec3(positionWorld.x.div(9), positionWorld.z.div(9), 3)).greaterThan(0);
+  color = mix(color, side.select(lin(W.patches.lighter), lin(W.patches.darker)), wear.mul(W.patches.strength).mul(weather.g).mul(px.a).mul(wallOnly));
+  // Moss: on roofs, and the walls' feet.
+  color = mix(color, lin(W.moss.colour), wear.mul(W.moss.strength).mul(weather.b).mul(mix(foot, float(1), isRoof)));
+  // Each brick's or board's tone (the walls only: trim sheet v3 lays the roofs tile by tile, each its own); and the large,
+  // slow fades in the world (sun-bleach, replaced tiles).
+  color = color.mul(weather.a.sub(0.5).mul(2 * W.toneStrength).mul(wallOnly).add(1));
+  color = color.mul(mx_noise_float(vec3(positionWorld.x.div(14), positionWorld.y.div(14), positionWorld.z.div(14))).mul(0.1).add(1));
+  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
+  mat.colorNode = color;
+  mat.roughnessNode = orm.g.clamp(0.3, 1);
+  mat.aoNode = orm.r;
+  mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
+  return mat;
+}
+
+/** The sheet's normal (tangent space, OpenGL: +y towards the image's top, which is v0, the strip's top) in the world,
+ * in a frame from the screen's derivatives of the place and of `uvFlat` (a cotangent frame). */
+function sheetNormal(rgb: V, uvFlat: THREE.Node<'vec2'>): V {
+  const n = normalize(attribute<'vec3'>('normal', 'vec3')), p = positionWorld;
+  const dp1 = dFdx(p), dp2 = dFdy(p), duv1 = dFdx(uvFlat), duv2 = dFdy(uvFlat);
+  const dp2perp = cross(dp2, n), dp1perp = cross(n, dp1);
+  const T = dp2perp.mul(duv1.x).add(dp1perp.mul(duv2.x)), B = dp2perp.mul(duv1.y).add(dp1perp.mul(duv2.y));
+  const s = inverseSqrt(max(dot(T, T), dot(B, B)).max(1e-12));
+  const ts = rgb.mul(2).sub(1);
+  // v grows down the image, so the map's +y (up the image) is −B.
+  return normalize(T.mul(s).mul(ts.x).sub(B.mul(s).mul(ts.y)).add(n.mul(ts.z)));
+}
