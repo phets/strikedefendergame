@@ -1,0 +1,87 @@
+{
+ "about": "What the strike game's SA-9 (a video game asset) was measured and textured from. The photos were looked at, not shipped; the textures are CC0 sources baked into sa9_*.png.",
+ "measures": [
+  {
+   "what": "hull length 5.75 m; width 2.35 m; height about 2.3 m (the scout car's roof 1.99 m); wheelbase 3.10 m; track 1.84 m; ground clearance 0.43 m; tyres 13.00-18",
+   "from": "published BRDM-2 and 9P31 figures (Wikipedia's BRDM-2 and 9K31 Strela-1 articles, man.fas.org)"
+  },
+  {
+   "what": "the hull's profile: the waist 1.52 m, the nose's wedge, the arches, the upper sides leaning in; the launcher's ring 0.35 m behind the middle, its trunnions 0.95 m above the roof; four boxes 2.2 x 0.3 x 0.3 m, two a side of the arm",
+   "from": "the photos below, scaled by the published length and height, the hull's side outline laid over the side photo; not a drawing"
+  }
+ ],
+ "photos": [
+  {
+   "title": "BRDM-2 - ETIF-2010 (3).jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BRDM-2_-_ETIF-2010_(3).jpg",
+   "use": "the scout car's side view the hull's profile was measured from and checked against"
+  },
+  {
+   "title": "9K31 Strela-1 01.jpg",
+   "author": "Cooper6",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:9K31_Strela-1_01.jpg",
+   "use": "three-quarter front: the launcher, the box pack raised"
+  },
+  {
+   "title": "9K31 Strela-1 02.JPG",
+   "author": "Cooper6",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:9K31_Strela-1_02.JPG",
+   "use": "the front: the box pack's width, two boxes a side"
+  },
+  {
+   "title": "9K31 Strela-1 pic1.JPG",
+   "author": "Alf van Beem",
+   "licence": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/File:9K31_Strela-1_pic1.JPG",
+   "use": "the launcher's base and arm from the rear"
+  },
+  {
+   "title": "9P31 TEL 9K31 Strela-1 system Rear View 2017-12-24.jpg",
+   "author": "Mike1979 Russia",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:9P31_TEL_9K31_Strela-1_system_Rear_View_2017-12-24.jpg",
+   "use": "the rear: the four box ends in a row"
+  },
+  {
+   "title": "9K31 Strela-1 pic2.JPG",
+   "author": "Alf van Beem",
+   "licence": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/File:9K31_Strela-1_pic2.JPG",
+   "use": "three-quarter front, the boxes folded"
+  },
+  {
+   "title": "SA-9 Gaskin, Strieła-1.JPG",
+   "author": "7TP (Krzysztof Bartosik)",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:SA-9_Gaskin,_Strie%C5%82a-1.JPG",
+   "use": "the launcher's frame from the side"
+  }
+ ],
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, moved to the period's green"
+  },
+  {
+   "name": "Rubber004",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Rubber004",
+   "use": "the tyres"
+  },
+  {
+   "name": "Wood051",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Wood051",
+   "use": "in the shared bake materials; no wooden part on this vehicle"
+  }
+ ]
+}
