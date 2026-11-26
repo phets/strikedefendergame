@@ -91,7 +91,7 @@ try {
   // The artillery (the fleet's second asset) clicked on the column, ahead of its lead: paused to aim, as a player would.
   await page.keyboard.press('KeyP');
   await page.evaluate(() => window.__strike.pick(1));
-  const line = await page.evaluate(() => window.__strike.aheadOfLead(25));
+  const line = await page.evaluate(() => window.__strike.aheadOfLead());
   if (line && !(await page.evaluate(clearOfPanes, line))) console.log('smoke: the click on the column is under a pane');
   if (line) {
     // A click: the tightest salvo, on the middle of the drawing (where the lead will be).

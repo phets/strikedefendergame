@@ -55,9 +55,9 @@ declare global {
       lookAtPosition(dist: number): void;
       /** Puts the camera over the aircraft in the air, or the last one shot down; false when there is none. */
       lookAtPlane(dist: number): boolean;
-      /** The screen points of a drawing over the first column's lead where it will be in `seconds`: its press and its
-       * release (for the smoke's drag). */
-      aheadOfLead(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+      /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
+       * when the picked weapon would land): its press and its release (for the smoke's drag). */
+      aheadOfLead(seconds?: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
     };
   }
 }
@@ -210,7 +210,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     forecastLoss: () => forecastCache.value?.loss ?? null,
     airHp: id => battle.airHp[id] ?? 0,
     hold: () => battle.hold, inside: () => battle.inside,
-    aheadOfLead(seconds) {
+    aheadOfLead(seconds = weapon().toImpact) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (!lead) return null;
       // Drawn along the road over the column's place at the impact: 150 m either side of it.
