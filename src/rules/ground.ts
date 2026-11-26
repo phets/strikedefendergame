@@ -65,11 +65,18 @@ function nearest<T>(among: readonly T[], placeOf: (t: T) => XY, at: XY, reach: n
   return best;
 }
 
-/** Whether vehicle `v` (running, on the map) halts to fight: its type fires on the ground and one of our units in
- * place stands within its reach. */
+/** How far onto the map, m along its road, a vehicle must be before it fights our units or they fire at it (the
+ * map's edge: nothing fights where the column only appears; src/balance.json column.edge, this when absent). */
+export const EDGE_M = 150;
+
+/** Whether vehicle `v` is far enough onto the map to fight or be fought (EDGE_M, or the table's column.edge). */
+export const isInPlay = (b: Balance, v: Vehicle): boolean => v.hp > 0 && v.along >= (b.column.edge ?? EDGE_M);
+
+/** Whether vehicle `v` (running, in play) halts to fight: its type fires on the ground and one of our units in place
+ * stands within its reach. */
 export function isFighting(s: Battle, b: Balance, v: Vehicle, at: XY): boolean {
   const g = b.types[v.type]?.ground;
-  return !!g && v.hp > 0 && v.along >= 0 && s.units.some(u => isActive(s, u) && Math.hypot(unitPlace(b, u).x - at.x, unitPlace(b, u).y - at.y) <= g.range);
+  return !!g && isInPlay(b, v) && s.units.some(u => isActive(s, u) && Math.hypot(unitPlace(b, u).x - at.x, unitPlace(b, u).y - at.y) <= g.range);
 }
 
 /** The fire between our units and the enemy's vehicles this step: each unit in place at the nearest running vehicle in
@@ -78,7 +85,8 @@ export function isFighting(s: Battle, b: Balance, v: Vehicle, at: XY): boolean {
 export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, knockOut: (v: Vehicle, by: string) => void): void {
   if (!s.units.length) return;
   s.unitShots = s.unitShots.filter(q => s.time - q.t < SHOT_S);
-  const running = s.vehicles.filter(v => v.hp > 0 && v.along >= 0);
+  // (Only vehicles in play, past the map's edge, are fired at or fire.)
+  const running = s.vehicles.filter(v => isInPlay(b, v));
   for (const u of s.units) {
     if (!isActive(s, u) || s.time < u.reloadAt) continue;
     const r = rowOf(b, u), v = nearest(running, place, unitPlace(b, u), r.reach);

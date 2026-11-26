@@ -72,7 +72,10 @@ export interface Balance {
   /** The columns: their vehicles' types in order (src/balance.json `types`), the gap between them, m, their speed, m/s,
    * the radius of a vehicle's body, m (a hit's area touching it hurts it; one size for every type), and when they
    * come, s. */
-  column: { types: string[]; gap: number; speed: number; body: number; every: number; firstAt: number };
+  column: { types: string[]; gap: number; speed: number; body: number; every: number; firstAt: number;
+    /** How far onto the map, m along its road, a vehicle is before it fights our ground units or they fire at it
+     * (src/rules/ground.ts EDGE_M when absent). */
+    edge?: number };
   types: Record<string, VehicleType>;
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
    * inside it takes from the hold each second. */

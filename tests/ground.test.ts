@@ -54,8 +54,8 @@ describe('our ground units', () => {
     const b = table(['t72', 't72', 't72'], { units: [weak] }), s = newBattle([route], b, 1);
     s.money = 5000;
     placeUnit(s, 'weak', 'a');
-    // (The lead reaches 500 m of the spot about 125 s in, and takes about 32 s to destroy the unit.)
-    run(s, b, 140);
+    // (The lead reaches its 280 m reach of the spot about 144 s in, and takes about 20 s to destroy the unit.)
+    run(s, b, 150);
     const [lead, second, third] = s.vehicles, reach = b.types.t72!.ground!.range;
     const at = vehiclePlace(s, lead!);
     expect(lead!.isHalted).toBe(true);
@@ -72,6 +72,24 @@ describe('our ground units', () => {
     const before = lead!.along;
     run(s, b, 5);
     expect(lead!.along).toBeGreaterThan(before + 30);
+  });
+  it('fight nothing at the map’s edge: a vehicle is fired at, and halts, only once it is the edge’s margin onto the map', () => {
+    // A spot by the road's very start: the column comes onto the map right beside it.
+    const nearEntry = { id: 'e', x: 2950, y: 70, heading: Math.PI, kind: 'field' as const };
+    const b = table(['t72', 't72'], { spots: [nearEntry] }), s = newBattle([route], b, 1), edge = b.column.edge!;
+    s.money = 5000;
+    placeUnit(s, 'tank', 'e');
+    let first = null as { along: number } | null;
+    for (let k = 0; k < 60 * 50 && !first; k++) {
+      step(s, b);
+      const q = s.unitShots[0];
+      if (q) first = { along: s.vehicles.find(v => v.id === q.target)!.along };
+      // (The lead halts to fight only past the edge; those queued behind it may wait nearer the edge.)
+      const lead = s.vehicles[0];
+      if (lead?.isHalted && lead.along < edge) expect.fail(`the lead halted at ${lead.along} m, inside the edge`);
+    }
+    expect(first).not.toBeNull();
+    expect(first!.along).toBeGreaterThanOrEqual(edge);
   });
   it('are hurt by our own strikes landing on them, as the warning before the order said', () => {
     const b = table([]), s = newBattle([route], b, 1);
