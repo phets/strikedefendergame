@@ -18,6 +18,7 @@ const entry = `
 import * as sfx from '../src/audio/sfx';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
 import { dopplerOf, heardAt } from '../src/audio/hearing';
+import { speak } from '../src/audio/radio';
 const RATE = 44100;
 function wav(buf) {
   const n = buf.length, ch = buf.numberOfChannels, data = new DataView(new ArrayBuffer(44 + n * ch * 2));
@@ -47,7 +48,11 @@ async function pass(model, height, speed, lenS) {
   }
   return wav(await ctx.startRendering());
 }
+const CALLS = [['checkIn', { kind: 'pilot', model: 'a10', asset: 'hog' }], ['ack', { kind: 'fac' }], ['offTarget', { kind: 'pilot', model: 'a10', asset: 'hog' }],
+  ['checkIn', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['takingFire', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['lost', { kind: 'fac' }],
+  ['shot', { kind: 'battery', asset: 'heavy' }], ['splash', { kind: 'battery', asset: 'heavy' }], ['wave', { kind: 'fac' }]];
 window.renderAll = async () => ({
+  'radio': await oneShots(22, (c, o) => { let t = 0.2; for (const [kind, speaker] of CALLS) t += speak(c, o, { kind, speaker, isUrgent: false }, t) + 0.5; }),
   'impacts': await oneShots(9, (c, o) => { sfx.impact(c, o, 10, 0.2); sfx.impact(c, o, 30, 1.6); sfx.impact(c, o, 80, 3.6); sfx.knockedOut(c, o, 6.5); }),
   'battery-and-guns': await oneShots(9, (c, o) => { sfx.battery(c, o, false, 0.2); sfx.battery(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),
   'panels': await oneShots(12, (c, o) => { sfx.earned(c, o, 50, 0.2); sfx.earned(c, o, 600, 0.8); sfx.bought(c, o, 1.6); sfx.ready(c, o, 2.4); sfx.denied(c, o, 3.2); sfx.pause(c, o, true, 4); sfx.pause(c, o, false, 4.8); sfx.wave(c, o, 5.6); sfx.alarm(c, o, 0.2, 8.6); sfx.lost(c, o, 9.6); }),
