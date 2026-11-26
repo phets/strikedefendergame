@@ -1,22 +1,34 @@
 /**
- * The panels' clicks (a video game's audio): a press on an aircraft's card (or its number key) latches it, a press on
- * the shop's item buys it or, dimmed, buzzes that the money is not there, and a press on an outer screen's tile clicks
- * it (or buzzes, disabled). Read from the panels' own marks (their classes), in the capture phase, so the panels' code
- * is untouched; what the press does is still theirs alone.
+ * The panels' clicks (a video game's audio): a press on an aircraft's card (or its number key) latches it, the request
+ * tray's cap (or R) opens and closes with a latch, a tray item that can be had latches as it is bought and one that
+ * cannot (short of money, or the fleet full) buzzes, and an outer screen's tile clicks (or buzzes, disabled). Read in
+ * the capture phase, so the panels' code is untouched; what the press does is still theirs alone.
+ *
+ * An element may say its sound itself with `data-sound` ("card", "buy", "refused", "tile"), the sturdy way; without it
+ * the panels' classes are read (src/ui/assets.ts, src/ui/tray.ts, src/ui/outer).
  *
  * @module
  */
 
-/** What a press on `el` sounds like: a card picked, a purchase pressed, refused, an outer tile, or nothing. */
+/** What a press sounds like: a card picked, a purchase pressed, refused, a tile or cap, or nothing. */
 export type Click = 'card' | 'buy' | 'refused' | 'tile' | null;
 
-/** The click of a press on element `el` (the panels' classes: src/ui/assets.ts, src/ui/economy.ts, src/ui/outer). */
+const SOUNDS: readonly string[] = ['card', 'buy', 'refused', 'tile'];
+
+/** The click of a press on element `el`. */
 export function clickOf(el: Element | null): Click {
   if (!el) return null;
+  const said = el.closest<HTMLElement>('[data-sound]');
+  if (said) {
+    const s = said.dataset.sound ?? '';
+    if ((said as HTMLButtonElement).disabled) return 'refused';
+    return SOUNDS.includes(s) ? (s as Click) : null;
+  }
   if (el.closest('.assets .slab')) return 'card';
-  const item = el.closest('.economy .item');
-  if (item) return item.classList.contains('dim') ? 'refused' : 'buy';
-  const tile = el.closest<HTMLButtonElement>('.outer .tile');
+  if (el.closest('.request')) return 'tile';
+  const item = el.closest('.tray .item, .economy .item');
+  if (item) return ['dim', 'short', 'full'].some(c => item.classList.contains(c)) ? 'refused' : 'buy';
+  const tile = el.closest<HTMLButtonElement>('.outer .tile, .outer button');
   if (tile) return tile.disabled ? 'refused' : 'tile';
   return null;
 }
