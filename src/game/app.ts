@@ -18,6 +18,8 @@ import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { waveStrip } from '../ui/waveStrip';
+import { pausePanel } from '../ui/pausePanel';
+import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel, loadKept } from '../ui/balancePanel';
@@ -48,6 +50,10 @@ declare global {
       pick(k: number): void;
       /** Sets the money (for the screenshots' runs) and reads it. */
       setMoney(n: number): void;
+      /** For the HUD's pictures: shoots the fleet's `k`-th asset down (an aircraft), and shows on the picked asset the
+       * loss a pass being drawn would cost (`null` ends it). */
+      shootDown(k: number): void;
+      stageForecast(loss: number | null): void;
       money(): number;
       /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
       pickType(template: string): boolean;
@@ -224,7 +230,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
     pickedAt = performance.now();
   });
-  const plate = clockPlate(status, clock);
+  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
+  const panel = pausePanel(pauseActionsOf(audio, clock));
+  const plate = clockPlate(status, clock, () => panel.toggle());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -282,11 +290,15 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const egress = egressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
+  /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
+  let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
   window.__strike = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
+    shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    stageForecast: loss => { stagedLoss = loss; },
     money: () => battle.money,
     pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) picked = k; return k >= 0; },
     forecastLoss: () => forecastCache.value?.loss ?? null,
@@ -357,7 +369,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
-    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
+    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null }, clock);
     const position = { id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: Math.max(0, battle.hold / pos.hold), inside: battle.inside };
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, unitShots: unitShotsOf(), hud };
     view.draw(snapshot);
@@ -373,6 +385,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     keepTrails();
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));
+    panel.update(clock.isPaused);
     frames++;
     requestAnimationFrame(frame);
   };

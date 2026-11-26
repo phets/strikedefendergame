@@ -1,6 +1,6 @@
 /**
- * The wave's strip (top centre; a video game's HUD, of the field kit, src/ui/kit.ts): a slim strip of acetate tilted
- * back, with the wave's number and the seconds to the next one in red grease pencil (theirs), and nothing else: where
+ * The wave's strip (top left; a video game's HUD, of the field kit, src/ui/kit.ts): a slim strip of acetate turned
+ * toward the centre, with the wave's number and the seconds to the next one in red grease pencil (theirs), and nothing else: where
  * the wave comes in and what it brings are shown in the world (src/ui/economy.ts economySvg). Its last ten seconds
  * blink. No sentence (docs/HOUSE-RULES.md 0b).
  *

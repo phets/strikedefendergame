@@ -17,11 +17,12 @@ import capDown from './plates/hud-plate-button-round-pressed.webp?inline';
 import keyUp from './plates/hud-plate-button-square-up.webp?inline';
 import keyDown from './plates/hud-plate-button-square-pressed.webp?inline';
 import acetate from './plates/hud-plate-acetate.webp?inline';
+import lever from './plates/hud-plate-lever.webp?inline';
 import stencil from './fonts/kit-stencil.ttf?url';
 import digits from './fonts/kit-digits.ttf?url';
 
 /** The material plates (src/ui/plates: generated images), by their variable's name in the sheet. */
-const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, acetate, 'cap-up': capUp, 'cap-down': capDown, 'key-up': keyUp, 'key-down': keyDown };
+const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, acetate, lever, 'cap-up': capUp, 'cap-down': capDown, 'key-up': keyUp, 'key-down': keyDown };
 
 /** The kit's one family, "Kit", of two bundled faces (src/ui/fonts, each a subset under the SIL Open Font License, its
  * text beside it): a stencil for names (capitals, the space, the hyphen) and a display mono for numerals and their
@@ -58,4 +59,10 @@ export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): 
 /** Loads the pictures of `root`'s images named by `data-src` (pictureOf). */
 export function loadPictures(root: HTMLElement): void {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) void pictureOf(img.dataset.src!).then(src => { img.src = src; }, () => { img.remove(); });
+}
+
+/** Sets `plates` on `host` as its own sheet's variables (`--name: url(...)`, each by its variable's whole name), every
+ * plate loaded as the kit's are (pictureOf), so a thing's own backgrounds draw in every build. */
+export function usePlates(host: HTMLElement, plates: Readonly<Record<string, string>>): void {
+  for (const [name, url] of Object.entries(plates)) void pictureOf(url).then(src => host.style.setProperty(name, `url("${src}")`), () => { /* Its painted fallback stays. */ });
 }
