@@ -25,13 +25,22 @@ export function useKit(host: HTMLElement): void {
 /** Each picture's URL as an image can load it, by its URL in the build. */
 const pictures = new Map<string, Promise<string>>();
 
-/** Loads the pictures of `root`'s images named by `data-src`. A picture's URL in the build is a data URL, or a file the
+/** The URL an image or a sheet can load picture `url` by: a picture's URL in the build is a data URL, or a file the
  * page's own fetch answers (the look's one-file build keeps its files inside the page, tools/lookGame.mjs): that one
- * is fetched once and handed to its images as a blob's URL. */
+ * is fetched once and handed on as a blob's URL. */
+export function pictureOf(url: string): Promise<string> {
+  if (!pictures.has(url)) pictures.set(url, url.startsWith('data:') ? Promise.resolve(url) : fetch(url).then(r => r.blob()).then(b => URL.createObjectURL(b)));
+  return pictures.get(url)!;
+}
+
+/** Loads the pictures of `root`'s images named by `data-src` (`pictureOf`); an image whose picture is missing is
+ * taken out. */
 export function loadPictures(root: HTMLElement): void {
-  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
-    const url = img.dataset.src!;
-    if (!pictures.has(url)) pictures.set(url, url.startsWith('data:') ? Promise.resolve(url) : fetch(url).then(r => r.blob()).then(b => URL.createObjectURL(b)));
-    void pictures.get(url)!.then(src => { img.src = src; }, () => { img.remove(); });
-  }
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) void pictureOf(img.dataset.src!).then(src => { img.src = src; }, () => { img.remove(); });
+}
+
+/** Sets `plates` on `host` as its sheet's variables (`--name: url(...)`, each by its variable's name), every plate
+ * loaded as `pictureOf` says, so a sheet's backgrounds draw in every build. */
+export function usePlates(host: HTMLElement, plates: Readonly<Record<string, string>>): void {
+  for (const [name, url] of Object.entries(plates)) void pictureOf(url).then(src => host.style.setProperty(name, `url("${src}")`), () => {});
 }

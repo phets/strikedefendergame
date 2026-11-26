@@ -8,6 +8,10 @@
   --kit-drab: #5d6440; --kit-drab-hi: #7d8459; --kit-drab-lo: #34391f;
   --kit-ours: #6fb6ff; --kit-cerise: #ff3d8b; --kit-theirs: #e2382b; --kit-aa: #ffaa28; --kit-cash: #7dff7a;
   --kit-pencil: #f4efe2;
+  /* Names and numerals (the one face until the bundled faces land: then only these four change), and the inks on
+     paper: writing, not met or too dear, met or bought. */
+  --kit-name: var(--kit-face); --kit-name-weight: 700; --kit-num: var(--kit-face); --kit-num-weight: 600;
+  --kit-ink: #23201a; --kit-red: #c8302a; --kit-green: #2f8a3c;
   /* The material plates (src/ui/plates, set by src/ui/kit.ts as url(...)); `none` keeps the painted fallback. */
   --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none;
   --kit-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");

@@ -1,6 +1,7 @@
 {
   "id": "geisa-1",
   "seed": 11,
+  "pin": [0.13, 0.58],
   "look": { "hour": 10, "weather": "clear" },
   "entries": { "south": [603, -5218] },
   "waves": {
