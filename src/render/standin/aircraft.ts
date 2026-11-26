@@ -12,7 +12,12 @@ import * as THREE from 'three/webgpu';
  * from north), the ground under it (m), its hit points left as a share. */
 export interface AircraftPose { id: string; x: number; y: number; z: number; ground: number; heading: number; health: number;
   /** The asset it is (Flight.asset), when known: the aircraft's window finds its own by it. */
-  asset?: string }
+  asset?: string;
+  /** Its bank, rad (right wing down positive), as the rules fly it (src/rules/air.ts flightPose): the model rolls into
+   * its break. */
+  bank?: number;
+  /** Dispensing flares, for show (no rule effect): near the anti-aircraft's reach on the way in, and through its break. */
+  flares?: boolean }
 
 /** The most aircraft drawn at once. */
 const MAX = 16;

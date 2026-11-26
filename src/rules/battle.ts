@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { flightAt, flightOf, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
+import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 
 /** A guided weapon's flight (src/balance.json `weapons[].guided`): how long before launch the aircraft appears, s, how
  * far short of its target it launches, m, and the missile's speed, m/s. */
@@ -229,6 +229,25 @@ export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180
 /** A vehicle's type. */
 export const typeOf = (b: Balance, v: Vehicle): VehicleType => b.types[v.type] ?? { hp: 100 };
 
+/** The side an aircraft breaks to after its release: away from the nearest running anti-aircraft vehicle within half
+ * again its reach of the release point (the threat it turns its back on); with none, to the right for the first of its
+ * kind and alternating (an even asset number left), so a combined strike's aircraft fan out. */
+function breakSide(s: Battle, f: Flight): 1 | -1 {
+  const at = flightAt(f, f.releaseAt);
+  let best = Infinity, side: 1 | -1 = (Number(f.asset.split('-')[1] ?? 1) % 2 === 0 ? -1 : 1);
+  for (const v of s.vehicles) {
+    const aa = typeOf(s.cfg, v).aa;
+    if (!aa || v.hp <= 0 || v.along < 0) continue;
+    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    if (d > 1.5 * aa.range || d >= best) continue;
+    best = d;
+    // The vehicle to the right of the heading (its cross product negative here): break left, and the other way.
+    const cross = Math.sin(f.heading) * (p.y - at.y) - Math.cos(f.heading) * (p.x - at.x);
+    side = cross < 0 ? -1 : 1;
+  }
+  return side;
+}
+
 /** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
  * land after its time to impact, each scattered; an aircraft asset flies the pass that carries them. A guided weapon
  * takes the vehicle nearest the press; its aircraft launches it short of that vehicle (the drag, if any, sets the
@@ -244,6 +263,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
     const g = w.guided, launchAt = s.time + g.lead, then = placeIn(s, s.cfg, target, g.lead);
     const at = { x: then.x - Math.sin(laid.heading) * g.standOff, y: then.y - Math.cos(laid.heading) * g.standOff };
     const flight = flightTo(`f${s.flown++}`, a.id, a.pass, at, laid.heading, s.time, launchAt, 200);
+    flight.side = breakSide(s, flight);
     s.flights.push(flight);
     s.missiles.push({ id: `m${s.flown}`, asset: a.id, weapon: w.id, target: target.id, flight: flight.id, launchAt });
     impactAt = launchAt + g.standOff / g.speed;
@@ -256,7 +276,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
       return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
     });
     const flight = a.pass ? flightOf(`f${s.flown++}`, a.id, a.pass, laid, s.time, impactAt) : null;
-    if (flight) s.flights.push(flight);
+    if (flight) { flight.side = breakSide(s, flight); s.flights.push(flight); }
     s.strikes.push({ asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}) });
   }
   const left = s.rounds[a.id]!;
@@ -328,7 +348,7 @@ export function step(s: Battle, b: Balance): void {
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
   s.lost += downed.size;
-  for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightAt(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: f.heading, height: f.height, speed: f.speed, t: s.time, asset: f.asset }); }
+  for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightPose(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: p.heading, height: p.height, speed: f.speed, t: s.time, asset: f.asset }); }
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   // An aircraft shot down leaves the fleet (it can be bought again).
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
@@ -367,7 +387,7 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
       const f = s.flights.find(q => q.id === m.flight);
       if (!f || downed.has(f.id)) { done.add(m.id); continue; }
       const p = flightAt(f, m.launchAt);
-      m.at = { x: p.x, y: p.y, z: f.height };
+      m.at = { x: p.x, y: p.y, z: flightHeight(f, m.launchAt) };
     }
     const w = weaponById(s, m.asset, m.weapon), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
@@ -390,7 +410,7 @@ function fireAa(s: Battle, b: Balance): void {
     for (const f of s.flights) {
       if ((s.airHp[f.asset] ?? 0) <= 0) continue;
       const p = flightAt(f, s.time), d = Math.hypot(p.x - at.x, p.y - at.y);
-      if (reaches(aa, at, p, f.height) && d < best) { target = f; best = d; }
+      if (reaches(aa, at, p, flightHeight(f, s.time)) && d < best) { target = f; best = d; }
     }
     if (!target) continue;
     if (aa.kind === 'gun') {
@@ -479,7 +499,7 @@ export function forecastPlan(s: Battle, b: Balance, orders: readonly PlannedOrde
         const aa = typeOf(b, v).aa;
         if (!aa || v.hp <= 0 || v.along < 0) continue;
         const where = vehiclePlace(c, v);
-        if (reaches(aa, where, at, f.height)) by.set(v.id, { x: where.x, y: where.y });
+        if (reaches(aa, where, at, flightHeight(f, c.time))) by.set(v.id, { x: where.x, y: where.y });
       }
       if (by.size) {
         p.open ??= { from: d, to: d, by: new Map() };

@@ -27,7 +27,7 @@ describe('air snapshot', () => {
     const s = battle({
       time: 10, gunsOn: { v1: 'f1' }, routes: [route] as never,
       vehicles: [{ id: 'v1', route: 0, along: 50 }] as never,
-      flights: [{ id: 'f1', asset: 'a', from: { x: 0, y: 1000 }, heading: 0, speed: 100, height: 150, t0: 10, releaseAt: 20, endAt: 30 }],
+      flights: [{ id: 'f1', asset: 'a', from: { x: 0, y: 1000 }, heading: 0, speed: 100, height: 150, t0: 10, releaseAt: 20, endAt: 30, side: 1 }],
       shots: [{ from: { x: 5, y: 5 }, flight: 'f1', t: 9.5 }, { from: { x: 5, y: 5 }, flight: 'f1', t: 1 }],
     });
     const out = air.of(s);

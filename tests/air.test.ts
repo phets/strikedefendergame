@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { flightAt } from '../src/rules/air';
+import { BREAK, flightAt, flightPose } from '../src/rules/air';
 import { forecastPass, forecastPlan, isReady, newBattle, orderStrike, step, type AssetSpec, type Balance } from '../src/rules/battle';
 import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
@@ -111,5 +111,27 @@ describe('aircraft on a pass', () => {
     const plan = forecastPlan(s, b, [{ a, w: bomb(a), start: { x: 100, y: 0 }, end: { x: 190, y: 0 } }, { a, w: bomb(a), start: { x: 100, y: 60 }, end: { x: 190, y: 60 } }]);
     expect(plan[0]).not.toBeNull();
     expect(plan[1]).toBeNull();
+  });
+  it('breaks after the release: a banked turn away from the nearest anti-aircraft, climbing, along one path', () => {
+    for (const [gunAt, away] of [[{ x: 400, y: 900 }, -1], [{ x: -400, y: 900 }, 1]] as const) {
+      // A gun parked east (then west) of a northbound pass's release point: the break turns from it.
+      const b = withColumn(['zsu234']), s = newBattle([routeOf([[gunAt.x + 300, gunAt.y], [gunAt.x, gunAt.y]])], b, 1), a = asset(b, 'hog');
+      for (let k = 0; k < 60 * 50; k++) step(s, b);
+      orderStrike(s, a, bomb(a), { x: 0, y: 900 }, { x: 0, y: 990 });
+      const f = s.flights[0]!, tb = f.releaseAt + BREAK.delay;
+      expect(f.side).toBe(away);
+      const at = flightPose(f, tb), late = flightPose(f, tb + BREAK.turn / BREAK.rate + 2), mid = flightPose(f, tb + 1.5);
+      // Straight until the break; then off to its side, turned a quarter, banked into the turn, and higher.
+      expect(at.x).toBeCloseTo(0, 6);
+      expect(Math.sign(late.x)).toBe(away);
+      expect(late.heading - f.heading).toBeCloseTo(away * BREAK.turn, 6);
+      expect(Math.sign(mid.bank)).toBe(away);
+      expect(late.height).toBeGreaterThan(f.height + 100);
+      // One path: a small step in time is a small step in place, through the break.
+      for (let t = f.releaseAt; t < f.endAt; t += 0.1) {
+        const p = flightAt(f, t), q = flightAt(f, t + 0.02);
+        expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeCloseTo(f.speed * 0.02, 3);
+      }
+    }
   });
 });

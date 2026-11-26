@@ -69,8 +69,12 @@ export interface OrderContext {
 /** A pass as the order draws it: where it comes in and leaves, its heading, the stretches under fire (m along it from
  * where it comes in) with the vehicles that reach them, the hit points it would lose, whether it would be shot down,
  * the seconds to impact, and a guided weapon's launch point. */
-export interface PassView { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY }
+export interface PassView { from: XY; to: XY; heading: number;
+  /** Its path, a point every PATH_STEP m from where it comes in (straight, then its break's turn). */
+  path: XY[]; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY }
 
+/** The spacing of a pass's path points, m. */
+export const PATH_STEP = 20;
 /** The cursor ring's radius on screen, px. */
 const RING_PX = 13;
 /** The colours: ready, the pattern being drawn, an ordered pattern waiting, the not-ready ring. */
@@ -149,13 +153,14 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
    * to its stretch, and the hit points it would lose on a dark plate by its first red stretch (a cross: shot down). */
   const passSvg = (pass: PassView) => {
     let svg = '';
-    const along = (d: number) => ({ x: pass.from.x + Math.sin(pass.heading) * d, y: pass.from.y + Math.cos(pass.heading) * d });
-    const total = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
-    svg += `<path d="${path([on(along(0)), on(along(total))], false)}" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
+    // A point d m along the pass (its path, every PATH_STEP m), and the points between two distances.
+    const along = (d: number) => pass.path[Math.max(0, Math.min(pass.path.length - 1, Math.round(d / PATH_STEP)))]!;
+    const span = (a: number, b: number) => pass.path.slice(Math.max(0, Math.round(a / PATH_STEP)), Math.min(pass.path.length, Math.round(b / PATH_STEP) + 1));
+    svg += `<path d="${path(pass.path.map(on), false)}" fill="none" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
     for (const h of pass.hot) {
       const mid = on(along((h.from + h.to) / 2));
       for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
-      svg += `<path d="${path([on(along(h.from)), on(along(Math.max(h.to, h.from + 20)))], false)}" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round"/>`;
+      svg += `<path d="${path(span(h.from, Math.max(h.to, h.from + 20)).map(on), false)}" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     const h = pass.hot[0];
     if (h && pass.loss > 0) {
@@ -188,12 +193,11 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
         if (pass) svg += passSvg(pass);
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         const taken = weapon().guided ? c.target(start) : null;
-        // A guided weapon's launch: a mark where it is let go and the aircraft turns away, a line from there to its target.
+        // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
+        // is its pass's own path).
         if (taken && pass?.launch) {
-          const l = on(pass.launch), t = on(taken), back = pass.heading + Math.PI;
-          const turn = on({ x: pass.launch.x + Math.sin(back + 0.9) * 180, y: pass.launch.y + Math.cos(back + 0.9) * 180 });
+          const l = on(pass.launch), t = on(taken);
           svg += `<line x1="${l.x.toFixed(1)}" y1="${l.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="rgba(${GOLD},0.85)" stroke-width="1.5" stroke-dasharray="6 4"/>`
-            + `<path d="M${l.x.toFixed(1)},${l.y.toFixed(1)}Q${((l.x + turn.x) / 2 + 10).toFixed(1)},${((l.y + turn.y) / 2 - 10).toFixed(1)} ${turn.x.toFixed(1)},${turn.y.toFixed(1)}" fill="none" stroke="rgba(150,205,255,0.9)" stroke-width="2"/>`
             + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="#fffbe0" stroke="#000"/>`;
         }
         if (taken) svg += targetRing(taken, 1, mmss(pass?.impactIn ?? weapon().toImpact));
