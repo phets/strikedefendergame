@@ -1,0 +1,40 @@
+/* The kit's gauges (a video game's HUD): the money counter (src/ui/economy.ts), the wave's strip (src/ui/waveStrip.ts)
+   and the clock (src/ui/clockPlate.ts). Lengths in em, a hundredth of the screen's height (src/ui/kit.css). */
+
+/* ---- The money: one counter, top right, turned toward the screen's centre: glass in a metal frame, its right and
+   lower edges showing its thickness, green phosphor numerals that count up. ---- */
+.economy { position: fixed; top: 2.2em; right: 3em; z-index: 1; }
+.economy .counter { position: relative; display: flex; align-items: center; gap: .8em; height: 8.4em; padding: 0 1.2em 0 .8em; border-radius: .5em; background-clip: padding-box; transform-origin: 100% 0; transform: perspective(60em) rotateY(-17deg) rotateX(-6deg); box-shadow: .5em .5em 0 #1d2114, .7em .7em 0 #0b0d08, -1em 2.2em 2em rgba(0, 0, 0, .6); color: var(--kit-cash); }
+.economy .sign { flex: none; width: 3.6em; height: 3.6em; opacity: .85; filter: drop-shadow(0 0 .5em rgba(125, 255, 122, .7)); }
+.economy .sign svg { display: block; width: 100%; height: 100%; }
+.economy .digits { position: relative; font-size: 5.2em; line-height: 1; letter-spacing: .04em; }
+.economy .ghost { color: rgba(125, 255, 122, .08); }
+.economy .cash { position: absolute; right: 0; top: 0; text-shadow: 0 0 .12em rgba(125, 255, 122, .95), 0 0 .4em rgba(125, 255, 122, .55); }
+/* Money arriving: the numerals flare, and the sum rises from the counter and fades. */
+.economy .counter.gain .cash { animation: gauge-flare .25s ease-out; }
+@keyframes gauge-flare { 0% { color: #f2fff0; text-shadow: 0 0 .2em #fff, 0 0 .7em rgba(125, 255, 122, 1); transform: scale(1.12); } 100% { transform: none; } }
+.economy .sum { position: absolute; right: 1.6em; top: 8.6em; font-size: 3em; line-height: 1; color: var(--kit-cash); text-shadow: 0 0 .3em rgba(125, 255, 122, .8), 0 .06em .1em #000; pointer-events: none; animation: gauge-rise .9s ease-out forwards; }
+@keyframes gauge-rise { 0% { opacity: 0; transform: translateY(1.2em); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1em); } }
+
+/* ---- The wave: a slim strip of acetate, top centre, tilted back, its number and the seconds to the next in red
+   grease pencil (theirs). ---- */
+.wave-strip { position: fixed; left: 50%; top: 1.6em; z-index: 1; transform: translateX(-50%); }
+.wave-strip .acetate { display: flex; align-items: center; gap: 1.4em; height: 5.2em; padding: 0 2.6em; border: 0 solid transparent; border-image: var(--kit-plate-acetate) 40 fill / 1.6em stretch; background: linear-gradient(180deg, rgba(250, 244, 222, .86), rgba(232, 223, 194, .74)); border-radius: .3em; transform-origin: 50% 0; transform: perspective(40em) rotateX(-24deg); box-shadow: 0 1em 1.4em rgba(0, 0, 0, .4); color: #c21a0e; transition: opacity .2s; }
+.wave-strip b { font-size: 3em; line-height: 1; letter-spacing: .06em; font-weight: 400; text-shadow: .03em .03em 0 rgba(120, 14, 8, .6); }
+.wave-strip svg { flex: none; width: 3em; height: 3em; }
+.wave-strip .to { font-size: 3em; line-height: 1; min-width: 2.2em; text-shadow: .03em .03em 0 rgba(120, 14, 8, .6); }
+.wave-strip.soon .to, .wave-strip.soon svg { animation: kit-blink .5s ease-in-out infinite alternate; }
+.wave-strip.none .acetate { opacity: 0; }
+
+/* ---- The clock: bottom right, turned toward the centre: the time and speed on glass, three square rubber caps
+   (slower, pause, faster). Paused, the pause cap stays pressed and the glass is lit. ---- */
+.hud { position: fixed; right: 3em; bottom: 2.4em; z-index: 2; }
+.hud .clock { display: flex; align-items: center; gap: 1em; transform-origin: 100% 100%; transform: perspective(60em) rotateY(-15deg) rotateX(7deg); }
+.hud .glass { display: flex; align-items: center; height: 7.6em; padding: 0 1em; border-radius: .5em; background-clip: padding-box; box-shadow: .5em .5em 0 #1d2114, .7em .7em 0 #0b0d08, -.8em 1.6em 1.6em rgba(0, 0, 0, .6); }
+.hud .time { font-size: 4.2em; line-height: 1; letter-spacing: .04em; white-space: pre; color: #f1ead0; text-shadow: 0 0 .15em rgba(241, 234, 208, .8), 0 0 .5em rgba(241, 234, 208, .4); transition: color .2s, text-shadow .2s; }
+.hud button { flex: none; width: 6.4em; height: 6.4em; padding: 0; border: 0; font: inherit; cursor: pointer; color: #e9e4cf; background: var(--kit-plate-key-up) center / 100% 100% no-repeat; filter: drop-shadow(0 .5em .4em rgba(0, 0, 0, .65)); transition: transform .12s, filter .12s, color .15s; }
+.hud button svg { display: block; width: 46%; height: 46%; margin: auto; pointer-events: none; }
+.hud button.slower svg { transform: scaleX(-1); }
+.hud button:active, .hud.paused .play { background-image: var(--kit-plate-key-down); transform: translateY(.25em) scale(.97); filter: drop-shadow(0 .15em .2em rgba(0, 0, 0, .8)); }
+.hud.paused .play { color: var(--kit-cerise); }
+.hud.paused .time { color: #fff8dc; text-shadow: 0 0 .2em #fff, 0 0 .7em rgba(255, 244, 200, .9); animation: kit-blink 1s ease-in-out infinite alternate; }

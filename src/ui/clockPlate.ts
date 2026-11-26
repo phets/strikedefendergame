@@ -1,19 +1,27 @@
 /**
- * The clock's plate (bottom left): the game time and speed, and three controls in symbols only (docs/HOUSE-RULES.md
- * 0b): pause or play, slower, faster. The keys do the same: P or Space, [ and ]. A placeholder like the rest of the
- * HUD, plain.
+ * The clock (bottom right; a video game's HUD, of the field kit, src/ui/kit.ts): the game time and speed on glass in
+ * a metal frame, turned toward the screen's centre, and three square rubber caps in symbols only (docs/HOUSE-RULES.md
+ * 0b): slower, pause, faster. The keys do the same: P or Space, [ and ]. Paused, the pause cap stays pressed, lit
+ * cerise, and the glass is lit: the kit's own sign of the pause (the world's dimming is the picture's).
  *
  * @module
  */
 import { nextSpeed, type Clock } from '../rules/clock';
+import sheet from './gauges.css?inline';
+import nextGlyph from './glyphs/next.svg?raw';
+import pauseGlyph from './glyphs/pause.svg?raw';
+import { useKit } from './kit';
 
 /** The game time as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
-/** Makes the plate in `host` acting on `clock`, and listens for its keys; returns its update for each frame. */
+/** Makes the clock in `host` acting on `clock`, and listens for its keys; returns its update for each frame. */
 export function clockPlate(host: HTMLElement, clock: Clock): { update(time: number, isLost: boolean): void } {
-  host.innerHTML = '<span class="time"></span><button class="play" tabindex="-1"></button><button class="slower" tabindex="-1">«</button><button class="faster" tabindex="-1">»</button>';
-  const time = host.querySelector<HTMLElement>('.time')!, play = host.querySelector<HTMLElement>('.play')!;
+  host.className = 'hud';
+  useKit(host, { id: 'kit-gauges-sheet', sheet });
+  host.innerHTML = '<div class="clock"><div class="glass kit-frame kit-glass"><span class="time"></span></div>'
+    + `<button class="slower" tabindex="-1">${nextGlyph}</button><button class="play" tabindex="-1">${pauseGlyph}</button><button class="faster" tabindex="-1">${nextGlyph}</button></div>`;
+  const time = host.querySelector<HTMLElement>('.time')!;
   const act = (what: string) => {
     if (what === 'play') clock.isPaused = !clock.isPaused;
     if (what === 'slower') clock.speed = nextSpeed(clock.speed, -1);
@@ -22,6 +30,7 @@ export function clockPlate(host: HTMLElement, clock: Clock): { update(time: numb
   // A press, not a click: at once, and never taking the keyboard's focus (Space stays the pause, not the button's).
   host.addEventListener('pointerdown', e => {
     e.preventDefault();
+    e.stopPropagation();
     const b = (e.target as HTMLElement).closest('button');
     if (b) act(b.className);
   });
@@ -30,12 +39,13 @@ export function clockPlate(host: HTMLElement, clock: Clock): { update(time: numb
     if (e.code === 'BracketLeft') act('slower');
     if (e.code === 'BracketRight') act('faster');
   });
+  let isShownPaused: boolean | null = null;
   return {
     update(t, isLost) {
       // Written only when it changes (a second, a speed, a pause): no style or layout work on the other frames.
-      const shown = `${mmss(t)}  ×${clock.speed}`, symbol = clock.isPaused && !isLost ? '▶' : '❚❚';
+      const shown = `${mmss(t)} ×${clock.speed}`, isPaused = clock.isPaused && !isLost;
       if (time.textContent !== shown) time.textContent = shown;
-      if (play.textContent !== symbol) play.textContent = symbol;
+      if (isPaused !== isShownPaused) { isShownPaused = isPaused; host.classList.toggle('paused', isPaused); }
     },
   };
 }

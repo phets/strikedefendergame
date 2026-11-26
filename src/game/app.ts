@@ -17,6 +17,7 @@ import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
+import { waveStrip } from '../ui/waveStrip';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel, loadKept } from '../ui/balancePanel';
@@ -203,6 +204,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   const shop = economyPanel(document.body.appendChild(document.createElement('div')));
+  const strip = waveStrip(document.body.appendChild(document.createElement('div')));
   // The request tray: an item bought is on its way (the rules take the purchase).
   const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id));
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
@@ -364,6 +366,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     list.update(hud.assets);
     shop.update(hud);
     tray.update(hud.shop);
+    strip.update(hud);
     keepTrails();
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));
