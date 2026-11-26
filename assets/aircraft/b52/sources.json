@@ -1,0 +1,20 @@
+{
+ "about": "What the strike game's B-52H (a video game asset) is made from.",
+ "model": {
+  "title": "lowpoly_b52_stratofortress.glb",
+  "by": "\"Lowpoly B52 Stratofortress\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/lowpoly-b52-stratofortress-b1236b165402436b92afae6a65fe3e27",
+  "file": "source/lowpoly_b52_stratofortress.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/aircraft/b52h/)",
+  "changes": "the packed copy is posed by the file's own gear clip at its end, leaves out the cruise missiles, their pylons, the rotary launcher and the display missile, merges its parts into the game's nodes, adds the build's own beams and M117 bombs, makes three levels and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {"what": "length 48.5 m, the model scaled evenly to it; span 56.4 m; height 12.4 m", "from": "the B-52H's published figures"},
+  {"what": "the M117 2.16 m by 0.408 m", "from": "the bomb's published figures"}
+ ],
+ "scheme": {"what": "the strategic camouflage of the period: tan, dark green and dark grey over dark grey", "from": "the period's published B-52 paint scheme"},
+ "textures": [
+  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
+ ]
+}

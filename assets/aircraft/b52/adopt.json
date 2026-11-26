@@ -1,0 +1,746 @@
+{
+ "id": "b52",
+ "source": "source/lowpoly_b52_stratofortress.glb",
+ "length": 48.5,
+ "nose": "-z",
+ "axis": 0.33,
+ "frame": 48,
+ "hide": [
+  "bone5_51",
+  "bone12_142",
+  "bone31_276",
+  "bone27_301"
+ ],
+ "nodes": {
+  "stabilizer": {
+   "source": "bone3_79",
+   "pivot": [
+    0,
+    -17.0,
+    1.28
+   ],
+   "extras": {
+    "hingeLimits": [
+     -5,
+     5
+    ]
+   }
+  },
+  "rudder": {
+   "source": "bone105_85",
+   "pivot": [
+    0,
+    -20.03,
+    1.69
+   ],
+   "xAxis": [
+    0,
+    0.18,
+    -0.984
+   ],
+   "extras": {
+    "hingeLimits": [
+     -10,
+     10
+    ]
+   }
+  }
+ },
+ "levels": {
+  "near": 12000,
+  "middle": 2500,
+  "far": 400
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.5,
+  "far": 1.5
+ },
+ "size": {
+  "length": 48.5,
+  "span": 56.4,
+  "height": 12.4
+ },
+ "scheme": {
+  "camo": [
+   [
+    118,
+    104,
+    80
+   ],
+   [
+    52,
+    62,
+    46
+   ],
+   [
+    58,
+    60,
+    62
+   ]
+  ],
+  "camoScale": 0.06,
+  "under": [
+   58,
+   60,
+   62
+  ]
+ },
+ "credit": "\"Lowpoly B52 Stratofortress\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/lowpoly-b52-stratofortress-b1236b165402436b92afae6a65fe3e27; gear up by its own clip, its missiles and their pylons left out, conventional bombs of the build's own, repainted",
+ "about": "B-52H (1985), a video game asset: SIpriv's B-52 adopted untouched (source/), posed by its own gear clip at its end (gear up, flaps in), its cruise missiles, their pylons and its rotary launcher left out, packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. Stores: two heavy stores adapter beams under the inner wings, each with twelve M117 (extras.weapon m117, extras.round 1: the stick goes together). One paint set in the period's strategic camouflage; the A-10's damage mask. size: the real aircraft in metres.",
+ "stores": [
+  {
+   "name": "hsab_R",
+   "kind": "hsab",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "station": "R"
+  },
+  {
+   "name": "m117_R1",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    -2.2,
+    -0.46
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R2",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    -2.2,
+    -0.88
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R3",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    -2.2,
+    -0.46
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R4",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    -2.2,
+    -0.88
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R5",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    0.0,
+    -0.46
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R6",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    0.0,
+    -0.88
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R7",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    0.0,
+    -0.46
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R8",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    0.0,
+    -0.88
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R9",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    2.2,
+    -0.46
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R10",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    2.2,
+    -0.88
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R11",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    2.2,
+    -0.46
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_R12",
+   "kind": "m117",
+   "atSource": "bone5_51",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    2.2,
+    -0.88
+   ],
+   "parent": "hsab_R",
+   "station": "R",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "hsab_L",
+   "kind": "hsab",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "station": "L"
+  },
+  {
+   "name": "m117_L1",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    -2.2,
+    -0.46
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L2",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    -2.2,
+    -0.88
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L3",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    -2.2,
+    -0.46
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L4",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    -2.2,
+    -0.88
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L5",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    0.0,
+    -0.46
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L6",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    0.0,
+    -0.88
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L7",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    0.0,
+    -0.46
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L8",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    0.0,
+    -0.88
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L9",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    2.2,
+    -0.46
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L10",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    -0.23,
+    2.2,
+    -0.88
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L11",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    2.2,
+    -0.46
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  },
+  {
+   "name": "m117_L12",
+   "kind": "m117",
+   "atSource": "bone12_142",
+   "dz": 0.55,
+   "offset": [
+    0.23,
+    2.2,
+    -0.88
+   ],
+   "parent": "hsab_L",
+   "station": "L",
+   "weapon": "m117",
+   "round": 1
+  }
+ ],
+ "levelsOf": {
+  "hsab_R": [
+   "near",
+   "middle"
+  ],
+  "m117_R1": [
+   "near",
+   "middle"
+  ],
+  "m117_R2": [
+   "near",
+   "middle"
+  ],
+  "m117_R3": [
+   "near",
+   "middle"
+  ],
+  "m117_R4": [
+   "near",
+   "middle"
+  ],
+  "m117_R5": [
+   "near",
+   "middle"
+  ],
+  "m117_R6": [
+   "near",
+   "middle"
+  ],
+  "m117_R7": [
+   "near",
+   "middle"
+  ],
+  "m117_R8": [
+   "near",
+   "middle"
+  ],
+  "m117_R9": [
+   "near",
+   "middle"
+  ],
+  "m117_R10": [
+   "near",
+   "middle"
+  ],
+  "m117_R11": [
+   "near",
+   "middle"
+  ],
+  "m117_R12": [
+   "near",
+   "middle"
+  ],
+  "hsab_L": [
+   "near",
+   "middle"
+  ],
+  "m117_L1": [
+   "near",
+   "middle"
+  ],
+  "m117_L2": [
+   "near",
+   "middle"
+  ],
+  "m117_L3": [
+   "near",
+   "middle"
+  ],
+  "m117_L4": [
+   "near",
+   "middle"
+  ],
+  "m117_L5": [
+   "near",
+   "middle"
+  ],
+  "m117_L6": [
+   "near",
+   "middle"
+  ],
+  "m117_L7": [
+   "near",
+   "middle"
+  ],
+  "m117_L8": [
+   "near",
+   "middle"
+  ],
+  "m117_L9": [
+   "near",
+   "middle"
+  ],
+  "m117_L10": [
+   "near",
+   "middle"
+  ],
+  "m117_L11": [
+   "near",
+   "middle"
+  ],
+  "m117_L12": [
+   "near",
+   "middle"
+  ]
+ },
+ "grain": 0.1,
+ "chips": 0.1,
+ "grime": 0.0,
+ "detail": [
+  1.0,
+  1.0
+ ],
+ "normalStrength": 0.1,
+ "finish": {
+  "panelShade": 0.74,
+  "panels": [
+   {
+    "axis": "y",
+    "every": 1.5,
+    "from": 0.5,
+    "where": {
+     "ax": [
+      0,
+      2.0
+     ],
+     "y": [
+      -22.0,
+      22.0
+     ]
+    }
+   },
+   {
+    "axis": "x",
+    "every": 1.4,
+    "from": 2.2,
+    "where": {
+     "ax": [
+      2.2,
+      27.5
+     ],
+     "z": [
+      -3.6,
+      1.0
+     ],
+     "nz": [
+      0.5,
+      1
+     ]
+    }
+   }
+  ],
+  "streaks": [
+   {
+    "from": 10.0,
+    "to": -22.0,
+    "strength": 0.3,
+    "where": {
+     "nz": [
+      -1,
+      -0.3
+     ],
+     "y": [
+      -22.5,
+      10.0
+     ],
+     "ax": [
+      0,
+      2.2
+     ]
+    }
+   }
+  ],
+  "markColour": [
+   34,
+   34,
+   32
+  ],
+  "markings": [
+   {
+    "kind": "star",
+    "face": "top",
+    "at": [
+     -14.5,
+     -0.5
+    ],
+    "r": 0.9,
+    "where": {
+     "ax": [
+      12.5,
+      16.5
+     ],
+     "z": [
+      -3.6,
+      0.4
+     ]
+    },
+    "stroke": 0.12
+   },
+   {
+    "kind": "star",
+    "face": "bottom",
+    "at": [
+     -14.5,
+     -0.5
+    ],
+    "r": 0.9,
+    "where": {
+     "ax": [
+      12.5,
+      16.5
+     ],
+     "z": [
+      -3.6,
+      0.4
+     ]
+    },
+    "stroke": 0.12
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "052",
+    "at": [
+     -19.2,
+     4.7
+    ],
+    "height": 0.9,
+    "stroke": 0.22,
+    "where": {
+     "ax": [
+      0,
+      0.4
+     ],
+     "z": [
+      4.3,
+      7.0
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "052",
+    "at": [
+     17.7,
+     4.7
+    ],
+    "height": 0.9,
+    "stroke": 0.22,
+    "where": {
+     "ax": [
+      0,
+      0.4
+     ],
+     "z": [
+      4.3,
+      7.0
+     ]
+    }
+   }
+  ]
+ },
+ "nodesAbout": {
+  "fuselage": "everything fixed: the fuselage, wings, the eight engines, the fin ahead of the rudder, the closed gear doors",
+  "stabilizer": "the trimming horizontal tail, both halves",
+  "rudder": "positive: trailing edge left",
+  "hsab_L/R": "the heavy stores adapter beams (not weapons)",
+  "m117_R1..12, m117_L1..12": "M117 750 lb bombs, extras.round 1"
+ },
+ "kinds": {
+  "material_0": "paint",
+  "material_3": "paint",
+  "material_4": "paint",
+  "material_6": "paint",
+  "material_8": "paint",
+  "material_10": "paint"
+ },
+ "kindsNote": "the source's greys read as glass by their colour: the airframe's materials are paint; the windows are small and painted with it"
+}
