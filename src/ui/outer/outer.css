@@ -92,6 +92,8 @@
 
 /* The controls: rubber caps in a metal plate. */
 .loop .console { right: 5em; top: 46em; height: 17.5em; transform: rotate(-.8deg); display: flex; align-items: center; justify-content: space-around; gap: 2em; padding: 0 1.2em; }
+/* With no next place beside it (the last chapter), the plate sits under the middle of the tally. */
+.loop.last .console { right: 24.6em; }
 .loop .cap { position: relative; flex: none; width: 11.5em; height: 11.5em; background: var(--loop-cap-bg); display: flex; align-items: center; justify-content: center; color: var(--loop-cap-ink); transition: filter var(--kit-t-snap); }
 .loop .cap:not(:disabled):hover, .loop .cap:focus-visible { filter: brightness(1.14); }
 .loop .cap:not(:disabled):active { background-image: var(--kit-plate-key-down); }
@@ -152,9 +154,7 @@
 .loop .cond .mark { position: absolute; right: -4em; bottom: -.6em; width: 6.4em; height: 6.4em; overflow: visible; animation: loop-stamp var(--kit-t) ease-out backwards; animation-delay: calc(.55s + var(--k) * .22s); }
 .loop .cond .mark.yes { color: var(--kit-green); }
 .loop .cond .mark.no { color: var(--kit-red); }
-.loop .trio .fig { height: 2.8em; opacity: .7; }
-.loop .trio .fig b { font: var(--kit-num-weight) 2.6em/1 var(--kit-num); letter-spacing: .04em; }
-.loop.lost .trio .cond, .loop.lost .trio .fig { opacity: .42; }
+.loop.lost .trio .cond { opacity: .42; }
 .loop .pay { left: 50%; bottom: 18.6em; width: 44em; height: 12.5em; margin-left: -22em; transform: rotate(.8deg); animation: loop-rise var(--kit-t-in) ease-out .1s backwards; }
 .loop .pay .phos span { font-size: 8em; }
 .loop .pay .bar { position: absolute; left: 1.6em; right: 1.6em; bottom: .5em; height: .5em; background: rgba(var(--kit-cash-rgb), .18); }
