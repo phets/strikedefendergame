@@ -20,6 +20,7 @@ import * as sfx from '../src/audio/sfx';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
 import { dopplerOf, heardAt } from '../src/audio/hearing';
 import { speak } from '../src/audio/radio';
+import { Music } from '../src/audio/music';
 const RATE = 44100;
 function wav(buf) {
   const n = buf.length, ch = buf.numberOfChannels, data = new DataView(new ArrayBuffer(44 + n * ch * 2));
@@ -65,6 +66,11 @@ async function pass(model, height, speed, lenS) {
 const CALLS = [['checkIn', { kind: 'pilot', model: 'a10', asset: 'hog' }], ['ack', { kind: 'fac' }], ['offTarget', { kind: 'pilot', model: 'a10', asset: 'hog' }],
   ['checkIn', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['takingFire', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['lost', { kind: 'fac' }],
   ['shot', { kind: 'battery', asset: 'heavy' }], ['splash', { kind: 'battery', asset: 'heavy' }], ['wave', { kind: 'fac' }]];
+async function score(lenS, mood) {
+  const ctx = new OfflineAudioContext(2, RATE * lenS, RATE), m = new Music(ctx, mixer(ctx));
+  for (let t = 0; t < lenS; t += 0.1) ctx.suspend(t).then(() => { const d = mood(t, m); if (d !== null) for (let k = 0; k < 5; k++) m.setMood({ danger: d }); m.tick(); ctx.resume(); });
+  return done(await ctx.startRendering());
+}
 // Each sound alone, unlimited, for its level (tests/audioLevels.test.ts checks them against src/audio/levels.ts).
 window.measureAll = async () => { RAW = true; const r = {
   'impact-small': await oneShots(4, (c, o) => sfx.impact(c, o, 10, 0.1)), 'impact-big': await oneShots(6, (c, o) => sfx.impact(c, o, 80, 0.1)),
@@ -78,8 +84,13 @@ window.measureAll = async () => { RAW = true; const r = {
   'radio': await oneShots(3, (c, o) => speak(c, o, { kind: 'checkIn', speaker: { kind: 'fac' }, isUrgent: false }, 0.1)),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
+  'music-top': await score(20, () => 1),
 }; RAW = false; return r; };
 window.renderAll = async () => ({
+  'music-build': await score(60, t => t / 50),
+  'music-calm': await score(24, () => 0),
+  'music-menu': await score(24, (t, m) => { m.menu(true); return 0; }),
+  'music-stingers': await score(12, (t, m) => { if (Math.abs(t - 1) < 0.05) m.sting(true); if (Math.abs(t - 6.5) < 0.05) m.sting(false); return 0.5; }),
   'radio': await oneShots(22, (c, o) => { let t = 0.2; for (const [kind, speaker] of CALLS) t += speak(c, o, { kind, speaker, isUrgent: false }, t) + 0.5; }),
   'impacts': await oneShots(9, (c, o) => { sfx.impact(c, o, 10, 0.2); sfx.impact(c, o, 30, 1.6); sfx.impact(c, o, 80, 3.6); sfx.knockedOut(c, o, 6.5); }),
   'battery-and-guns': await oneShots(9, (c, o) => { sfx.battery(c, o, false, 0.2); sfx.battery(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),

@@ -15,6 +15,7 @@ import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { RadioCalls, RadioQueue } from './radioCalls';
 import { callLength, speak } from './radio';
+import { dangerOf, Music } from './music';
 
 /** Where the player's volume and mute are kept. */
 const KEPT = 'strike.audio';
@@ -28,6 +29,8 @@ export interface GameAudio {
   hear(s: Snapshot): void;
   /** The context and buses once started, else null (for the music and the voices). */
   readonly started: { ctx: AudioContext; buses: Buses } | null;
+  /** The score, once started (the menu's theme and the stingers: src/audio/music.ts). */
+  readonly music: Music | null;
   /** Plays the cannot-afford buzz (the panels call it). */
   denied(): void;
 }
@@ -70,9 +73,11 @@ export function createAudio(heightAt: (x: number, y: number) => number): GameAud
 
   const calls = new RadioCalls(), radio = new RadioQueue();
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
+  let music: Music | null = null;
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
   return {
     get started() { return started; },
+    get music() { return music; },
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
     hear(s) {
       const found = cues.next(s), said = calls.next(s.hud);
@@ -81,6 +86,10 @@ export function createAudio(heightAt: (x: number, y: number) => number): GameAud
       lastT = s.clock.time;
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
       for (const c of found) play(ctx, buses, ear, c);
+      music ??= new Music(ctx, buses.music);
+      music.setMood({ danger: dangerIn(s) });
+      if (found.some(c => c.kind === 'lost')) music.sting(false);
+      music.tick();
       // The radio: one call on the air at a time, in the voice bus (ducked by the pause like the world).
       radio.add(said, ctx.currentTime);
       const call = radio.take(ctx.currentTime, callLength);
@@ -92,6 +101,18 @@ export function createAudio(heightAt: (x: number, y: number) => number): GameAud
       hearGuns(ear, s, guns);
     },
   };
+}
+
+/** The danger in frame `s` for the music (src/audio/music.ts dangerOf). */
+function dangerIn(s: Snapshot): number {
+  const p = s.positions?.[0];
+  let running = 0, nearestM = Infinity;
+  for (const u of s.units) {
+    if (u.side === 'ours' || u.health <= 0) continue;
+    running++;
+    if (p) nearestM = Math.min(nearestM, Math.hypot(u.x - p.x, u.y - p.y));
+  }
+  return dangerOf({ running, nearestM, hold: p?.hold ?? 1 });
 }
 
 /** A pause ducks and dulls the world, the music and the voices (the panels' sounds stay clear). */
