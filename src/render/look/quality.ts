@@ -49,6 +49,13 @@ export const RUNGS: readonly Rung[] = [
 /** The rungs the automatic choice moves between (0 to AUTO_RUNGS − 1); the rest are G's only. */
 const AUTO_RUNGS = 6;
 
+/** The rungs a machine starting at `start` is likely to use (its shaders built while loading, lookView.ts): an
+ * integrated chip's start (4) and the rungs round it, the laptop's L70 and L100 with them; a fast card's start only (its
+ * frames hold rung 0). */
+export function likelyRungs(start: number): number[] {
+  return start === 0 ? [0] : [...new Set([start, ...[3, 4, 5].filter(k => k < AUTO_RUNGS), ...RUNGS.flatMap((r, k) => (r.name ? [k] : []))])];
+}
+
 /** The features F probes, by their read-out letter: whether a rung has it, and the rung with it turned the other way. */
 const PROBES: readonly { letter: string; has: (r: Rung) => boolean; flip: (r: Rung) => Rung }[] = [
   { letter: 'S', has: r => r.shadows || r.staticShadows, flip: r => (r.staticShadows ? { ...r, staticShadows: false } : { ...r, shadows: !r.shadows }) },
@@ -119,6 +126,8 @@ export function qualityLadder(apply: (rung: Rung, scale: number, index: number) 
       }
       if (Math.abs(scale - lastScale) > 0.04) { lastScale = scale; sinceChange = TARGET.settle - 1; apply(RUNGS[rung]!, scale, rung); }
     },
+    /** The rung now (with its probe, at its scale) put into the picture again (after the loading's warm-up of others). */
+    reapply() { const p = PROBES[probe]; apply(p ? p.flip(RUNGS[rung]!) : RUNGS[rung]!, scale, rung); },
     /** The rung now and its resolution scale. */
     state: () => ({ rung, scale, auto, ms: ema }),
   };
