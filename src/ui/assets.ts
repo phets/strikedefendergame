@@ -13,7 +13,7 @@
  * @module
  */
 import type { AssetSpec, WeaponSpec } from '../rules/battle';
-import { portraitOf } from '../render/cards/portraits';
+import { portraitOf, PORTRAITS } from '../render/cards/portraits';
 
 import type { AssetView } from '../game/hudModel';
 import inboundGlyph from './glyphs/inbound.svg?raw';
@@ -42,7 +42,8 @@ export function glyph(w: WeaponSpec): string {
  * none is baked. The one place a slab's picture comes from (its image loaded by src/ui/kit.ts loadPictures). */
 export function portrait(a: AssetSpec): string {
   const url = portraitOf(a.template ?? a.id);
-  return url ? `<img data-src="${url}" alt="" draggable="false">` : glyph(a.weapon);
+  // (Its model's id rides along, so a style can draw its own treatment of the portrait: src/ui/kit.ts loadPictures.)
+  return url ? `<img data-src="${url}" data-art="${Object.keys(PORTRAITS).find(k => PORTRAITS[k] === url) ?? ''}" alt="" draggable="false">` : glyph(a.weapon);
 }
 
 /** The callsign on a slab: an aircraft's whole name, a battery's first word (the slab is narrow). */
@@ -80,6 +81,8 @@ const CHIP_GLYPHS = waitGlyph.replace('<svg ', '<svg class="g-wait" ') + inbound
 function newSlab(a: AssetSpec): HTMLElement {
   const slab = Object.assign(document.createElement('div'), { className: 'slab' });
   slab.dataset.id = a.id;
+  // (What the sound hears a press on: src/audio reads `data-sound`.)
+  slab.dataset.sound = 'card';
   slab.innerHTML = '<i class="cast"></i>'
     + `<div class="face kit-frame kit-glass"><div class="port">${portrait(a)}<i class="sweep"></i><div class="chip">${CHIP_GLYPHS}<b></b></div><div class="name">${callsign(a)}</div><i class="lamp"></i></div>`
     + `<div class="pips"></div><div class="hp${a.pass ? '' : ' none'}"><i></i><s></s></div></div><i class="strike"></i><i class="clip"></i>`;

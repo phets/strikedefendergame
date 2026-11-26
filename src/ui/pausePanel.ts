@@ -65,7 +65,7 @@ const ARC = '<svg class="arc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="4
 export function pausePanel(actions: PauseActions) {
   const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
   useKit(host, { id: 'kit-pause-sheet', sheet });
-  const cap = (name: string, glyph: string, more = '') => `<button class="cap ${name}" data-do="${name}" tabindex="-1">${glyph}${more}</button>`;
+  const cap = (name: string, glyph: string, more = '') => `<button class="cap ${name}" data-do="${name}" data-sound="tile" tabindex="-1">${glyph}${more}</button>`;
   const level = (k: number, glyph: string) => `<div class="level" data-level="${k}"><i></i>${cap(`level${k}`, glyph, ARC)}</div>`;
   host.innerHTML = '<div class="panel kit-solid">'
     + `<div class="line"><div class="sign">${soundGlyph}</div><div class="lever" data-do="lever"><div class="ticks"></div><div class="slot"></div><div class="knob"></div></div>${cap('mute round', muteGlyph)}</div>`

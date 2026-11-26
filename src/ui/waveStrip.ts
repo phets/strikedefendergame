@@ -41,7 +41,8 @@ export function waveStrip(host: HTMLElement) {
       const look = stripLook(m), key = `${look.wave} ${look.to} ${look.isSoon}`;
       if (key === shown) return;
       shown = key;
-      wave.textContent = look.wave;
+      // (The word and the number apart, so a style can set each its own way.)
+      wave.innerHTML = look.wave.replace(/^(\D+)(\d+)$/, '<span>$1</span><i>$2</i>');
       to.textContent = look.to;
       host.classList.toggle('soon', look.isSoon);
       host.classList.toggle('none', !look.wave && !look.to);
