@@ -79,8 +79,15 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`));
+  // The column's anti-aircraft vehicles (the wave table's zsu234 and sa9), in the tank's format.
+  await model('packed/vehicles/zsu23_4.glb', ['assets/vehicles/zsu23_4/zsu23_4.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/zsu23_4/zsu23_4_${m}.png`));
+  await model('packed/vehicles/sa9.glb', ['assets/vehicles/sa9/sa9.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/sa9/sa9_${m}.png`));
+  // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
+  await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'uastc', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`));
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+  packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
+  rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
   for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
     const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
     packImage(from, out, kind);

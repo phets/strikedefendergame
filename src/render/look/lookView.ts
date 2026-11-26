@@ -27,6 +27,7 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
+import { lookAircraft } from '../units/lookAircraft';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -59,11 +60,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
-  const units = await lookUnits(scene, new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, heightAt, isAntiAir);
+  // (Each file named whole, so the build finds and bundles it.)
+  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href };
+  const units = await lookUnits(scene, f => vehicleUrls[f]!, heightAt, isAntiAir);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt);
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
-  const planes = aircraftLayer(scene, 1), fx = flightFx(scene, heightAt, 1);
+  const planes = aircraftLayer(scene, 1, false), fx = flightFx(scene, heightAt, 1);
+  // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
+  // camera draws its own).
+  const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1);
   cam.layers.enable(1);
   // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
   const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
@@ -132,10 +138,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     },
     draw(s: Snapshot) {
       place(s.camera);
-      units.update(s.units, perPx);
+      units.update(s.units, perPx, s.clock.time);
       markers.update(s.units, cam, perPx);
       smokes.update(s.marks, s.clock.time, cam);
       planes.update(s.aircraft, perPx, heightAt);
+      aircraft3d.update(s, perPx);
       fx.update(s, cam, perPx);
       if (win) {
         // The attack aircraft: the fleet's asset with a guided weapon (the trial's one window).
@@ -176,6 +183,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       markers.dispose();
       smokes.dispose();
       planes.dispose();
+      aircraft3d.dispose();
       win?.dispose();
       hit?.remove();
       fx.dispose();
