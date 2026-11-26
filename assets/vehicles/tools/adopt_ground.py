@@ -83,6 +83,8 @@ def kind_of(mat):
         return KIND_OF[mat.name]
     if mat.name in CFG.get("kinds", {}):
         KIND_OF[mat.name] = CFG["kinds"][mat.name]; return KIND_OF[mat.name]
+    if mat.name.startswith("gen_"):                                   # a part of the build's own: its kind in its name
+        KIND_OF[mat.name] = mat.name[4:]; return KIND_OF[mat.name]
     im = next((x.image for x in mat.node_tree.nodes if x.type == "TEX_IMAGE"), None) if mat.use_nodes else None
     if im:
         px_ = np.zeros(len(im.pixels), np.float32); im.pixels.foreach_get(px_); c = px_.reshape(-1, 4)[:, :3].mean(0)
@@ -199,6 +201,17 @@ root = bpy.data.objects.new(NAME, None); col.objects.link(root)
 BASE = {}
 for nm in ["hull"] + list(NODES):
     BASE[nm] = node_mesh(nm)
+PANEL = bpy.data.materials.new("gen_panel")
+for pn in CFG.get("panels", []):                                      # air-recognition panels: thin boxes on a node's roof
+    me = BASE[pn["node"]]; bm = bmesh.new(); bm.from_mesh(me)
+    c, sz = Vector(pn["at"]), Vector(pn["size"])
+    vs = [bm.verts.new(c + Vector((sx * sz.x / 2, sy * sz.y / 2, sz_ * sz.z / 2))) for sz_ in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
+    if PANEL.name not in [m.name for m in me.materials]:
+        me.materials.append(PANEL)
+    mi = [m.name for m in me.materials].index(PANEL.name)
+    for q in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
+        f = bm.faces.new([vs[i] for i in q]); f.material_index = mi
+    bm.to_mesh(me); bm.free()
 PIV = {"hull": Vector((0, 0, 0))}
 for nm in NODES:
     PIV[nm] = pivot_of(nm)
@@ -429,6 +442,8 @@ def material(src):
         col_, rough, metal = lin((18, 24, 28)), 0.12, 0.0
     elif kind == "black":
         col_, rough, metal = lin((14, 14, 13)), 0.7, 0.0
+    elif kind == "panel":                                             # the fluorescent orange air-recognition panel
+        col_, rough, metal = lin((235, 92, 22)), 0.85, 0.0
     if detail is not None and kind != "glass":
         dm = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); dm.inputs[0].default_value = 1.0
         if isinstance(col_, tuple):

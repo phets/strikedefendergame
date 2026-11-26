@@ -84,5 +84,21 @@
  "kinds": {
   "material_4": "glass"
  },
- "kindsNote": "the tracks share the paint's material (material_0): the track subtree is dark steel, its road wheels painted; material_4 is the sights' glass"
+ "kindsNote": "the tracks share the paint's material (material_0): the track subtree is dark steel, its road wheels painted; material_4 is the sights' glass",
+ "panels": [
+  {
+   "node": "turret",
+   "at": [
+    0.0,
+    -1.75,
+    1.99
+   ],
+   "size": [
+    1.1,
+    0.6,
+    0.03
+   ]
+  }
+ ],
+ "panelsNote": "the fluorescent orange air-recognition panel NATO vehicles carried on exercise: a cue on the model that the vehicle is friendly"
 }

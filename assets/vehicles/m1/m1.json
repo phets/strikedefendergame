@@ -7,8 +7,8 @@
  },
  "triangles": {
   "near": 4997,
-  "middle": 1186,
-  "far": 300
+  "middle": 1188,
+  "far": 312
  },
  "kinds": {
   "material_0__track": "track",
@@ -18,7 +18,8 @@
   "material_5": "paint",
   "material_3": "paint",
   "material_0": "paint",
-  "material_4": "glass"
+  "material_4": "glass",
+  "gen_panel": "panel"
  },
  "regions": {
   "near": {

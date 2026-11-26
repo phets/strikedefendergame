@@ -35,3 +35,7 @@ blender -b --factory-startup -P assets/vehicles/tools/adopt_ground.py -- assets/
 ```
 
 It needs the ground tool's `camo` and `kindsBySource` from the M1's PR; this branch carries the same file.
+
+## The recognition panel
+
+A fluorescent orange air-recognition panel, as NATO vehicles carried on exercise, lies on the rear deck (`panels` in `adopt.json`). It is a cue on the model that the vehicle is friendly; it shows as an orange mark down to about 45 px. Telling sides apart below that is left to the game.

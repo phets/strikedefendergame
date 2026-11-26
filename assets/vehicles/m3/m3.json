@@ -7,7 +7,7 @@
  },
  "triangles": {
   "near": 5997,
-  "middle": 1777,
+  "middle": 1780,
   "far": 300
  },
  "kinds": {
@@ -21,6 +21,7 @@
   "material_12": "paint",
   "material_5": "paint",
   "material_13": "black",
+  "gen_panel": "panel",
   "material_4": "paint",
   "material_6": "paint",
   "material_9": "paint",

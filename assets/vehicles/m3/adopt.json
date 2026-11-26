@@ -120,5 +120,21 @@
   "material_12": "paint"
  },
  "kindsNote": "the source's materials are dark, so the colour test reads them as steel or track: all but the black vision blocks are paint; the tracks are marked by subtree",
- "valueNote": "the source's texture is dark, so its detail factor runs low; the value is raised so from above it sits at the M1's"
+ "valueNote": "the source's texture is dark, so its detail factor runs low; the value is raised so from above it sits at the M1's",
+ "panels": [
+  {
+   "node": "hull",
+   "at": [
+    0.35,
+    -2.85,
+    2.02
+   ],
+   "size": [
+    0.9,
+    0.6,
+    0.03
+   ]
+  }
+ ],
+ "panelsNote": "the fluorescent orange air-recognition panel NATO vehicles carried on exercise: a cue on the model that the vehicle is friendly"
 }

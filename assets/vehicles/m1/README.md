@@ -36,3 +36,7 @@ The ground adoption tool gains:
 - `kindsBySource`: a paint kind for a whole source subtree.
 
 The T-80U and Tunguska configs do not use them and are unchanged.
+
+## The recognition panel
+
+A fluorescent orange air-recognition panel, as NATO vehicles carried on exercise, lies on the turret's rear roof (`panels` in `adopt.json`). It is a cue on the model that the vehicle is friendly; it shows as an orange mark down to about 45 px. Telling sides apart below that is left to the game.
