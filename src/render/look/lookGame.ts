@@ -206,7 +206,8 @@ async function start(): Promise<void> {
       const k = battle.strikes.at(-1);
       if (k) for (let t = 0; t < 200 && battle.time < k.at - 0.5; t += 0.25) tick(0.25);
       const hits = k?.impacts ?? [], mid = hits.length ? { x: hits.reduce((a, h) => a + h.x, 0) / hits.length, y: hits.reduce((a, h) => a + h.y, 0) / hits.length } : { x: 603, y: -5100 };
-      Object.assign(camera, { at: mid, az: (10 * Math.PI) / 180, el: 0.6, dist: id === 'buff' ? 900 : 520 });
+      // (From the owner's play distance, about 1,000 m.)
+      Object.assign(camera, { at: mid, az: (10 * Math.PI) / 180, el: 0.6, dist: 1000 });
       Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; } });
     },
     // A pass in flight: a strike ordered on the lead, the camera on the aircraft early in its pass.
