@@ -20,9 +20,10 @@ import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen } from './outerModel';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
+import { liveStars, type StarView } from './starView';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
-export interface Play { seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean }; camera?: OpeningCamera }
+export interface Play { seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean; stars(): StarView[] }; camera?: OpeningCamera }
 
 /** The browser's storage, or a map for this page only where it is refused. */
 function storeOf(): Store {
@@ -61,11 +62,17 @@ function showChapter(store: Store, g: Progress): void {
 const chapterOf = (id: string): Chapter | undefined => CHAPTERS.find(c => c.missions.includes(id));
 
 /** The watch over mission `m`'s battle: its tally kept each step; at its outcome, the play recorded and saved and
- * the result screen shown, once; true from then on. */
+ * the result screen shown, once; true from then on. Its stars as the HUD shows them, live (`stars`). */
 function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Battle) {
   const t = newTally(s);
   let isOver = false;
+  /** The mission's waves beaten so far. */
+  const beaten = () => s.beaten.filter(n => n < m.waves.list.length).length;
   return {
+    stars(): StarView[] {
+      const o = outcomeOf(s, m);
+      return liveStars(m, t, beaten(), o ?? 'on');
+    },
     afterStep(b: Balance): boolean {
       if (isOver) return true;
       watch(t, s, b);
@@ -73,7 +80,7 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       if (!o) return false;
       isOver = true;
       const won = o === 'won', stars = starsEarned(OUTER, won, m.stars.map(q => isMet(t, q)));
-      const played = { won, stars, kills: s.earned.reduce((a, e) => a + e.amount, 0), unspent: s.money, time: s.time };
+      const played = { won, stars, kills: s.earned.reduce((a, e) => a + e.amount, 0), unspent: s.money, time: s.time, beaten: beaten() };
       const after = recordPlay(g, OUTER, c, m.id, played, m.pay);
       saveProgress(store, after);
       const r = resultModel(OUTER, c, m, t, played, g, after);
