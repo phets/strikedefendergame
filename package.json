@@ -12,9 +12,12 @@
     "smoke": "node tools/smoke.mjs",
     "check": "npm run lint && npm run build && npm run test && npm run smoke",
     "preview": "node tools/preview.mjs",
-    "hooks": "git config core.hooksPath .githooks"
+    "hooks": "git config core.hooksPath .githooks",
+    "pack:assets": "node tools/bake/pack.ts"
   },
   "devDependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
+    "@gltf-transform/cli": "4.5.1",
     "@types/node": "26.6.6",
     "@types/three": "0.186.0",
     "eslint": "^10.14.0",
