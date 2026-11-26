@@ -10,30 +10,30 @@ const route = routeOf([[3000, 0], [0, 0]]);
 const clock = { speed: 1, isPaused: false };
 
 describe('the panels’ model', () => {
-  it('lists the fleet with its weapons and rounds, the picked one, and the shop by what the money covers', () => {
+  it('lists the fleet with its one weapon and its rounds, the picked one, and the shop by what the money covers', () => {
     const s = newBattle([route], B, 1);
-    const m = hudModel(s, B, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
+    const m = hudModel(s, B, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     expect(m.assets.map(a => a.spec.id)).toEqual(['hog', 'arty']);
     expect(m.assets[0]!.isPicked).toBe(true);
     expect(m.assets[0]!.state.kind).toBe('ready');
-    expect(m.assets[0]!.weapons.map(w => w.rounds)).toEqual(B.assets.find(a => a.id === 'hog')!.weapons.map(w => w.rounds));
+    expect(m.assets[0]!.weapon.rounds).toBe(B.assets.find(a => a.id === 'hog')!.weapon.rounds);
     expect(m.shop.every(i => i.isAffordable === s.money >= i.price)).toBe(true);
     expect(m.next?.mix).toEqual(B.waves!.mixes[0]);
   });
   it('shows the round and the hit points a pass being drawn would spend', () => {
     const s = newBattle([route], B, 1);
-    const m = hudModel(s, B, { picked: 0, weapon: { hog: 1 }, isDrawing: true, forecastLoss: 30 }, clock);
-    expect(m.assets[0]!.weapons.map(w => w.isSpending)).toEqual([false, true, false]);
+    const m = hudModel(s, B, { picked: 0, isDrawing: true, forecastLoss: 30 }, clock);
+    expect(m.assets[0]!.weapon.isSpending).toBe(true);
     expect(m.assets[0]!.hp).toEqual({ now: 100, max: 100, after: 70 });
   });
   it('shows a bought asset arriving, then in the fleet', () => {
     const s = newBattle([route], B, 1);
     s.money = 5000;
     buy(s, 'buy-arty');
-    const before = hudModel(s, B, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
+    const before = hudModel(s, B, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     expect(before.assets[2]!.state.kind).toBe('arriving');
     for (let k = 0; k < 25 * 50; k++) step(s, B);
-    const after = hudModel(s, B, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
+    const after = hudModel(s, B, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     expect(after.assets[2]!.state.kind).toBe('ready');
   });
   it('holds a wave in play on its foremost running vehicle until it is beaten, on whichever road it came', () => {
@@ -41,7 +41,7 @@ describe('the panels’ model', () => {
     const west = routeOf([[0, 3000], [0, 0]]);
     const s = newBattle([route, west], two, 1);
     for (let k = 0; k < 8 * 50; k++) step(s, two);
-    const m = hudModel(s, two, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
+    const m = hudModel(s, two, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     // Both waves sent, neither beaten: each has its chip, the second on the west road; the next wave's is the south's.
     expect(m.inPlay.map(p => [p.wave, p.left])).toEqual([[0, 2], [1, 1]]);
     expect(m.inPlay[1]!.at.x).toBeCloseTo(0, 3);
@@ -51,6 +51,6 @@ describe('the panels’ model', () => {
     // The second wave knocked out: beaten, its chip gone.
     for (const v of s.vehicles.filter(v => v.wave === 1)) v.hp = 0;
     step(s, two);
-    expect(hudModel(s, two, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock).inPlay.map(p => p.wave)).toEqual([0]);
+    expect(hudModel(s, two, { picked: 0, isDrawing: false, forecastLoss: null }, clock).inPlay.map(p => p.wave)).toEqual([0]);
   });
 });

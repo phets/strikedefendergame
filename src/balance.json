@@ -39,7 +39,8 @@
         "range": 1500,
         "ceiling": 3500,
         "damage": 30,
-        "reload": 8
+        "reload": 8,
+        "floor": 100
       },
       "reward": 300
     }
@@ -102,35 +103,6 @@
       "arty"
     ]
   },
-  "shop": [
-    {
-      "id": "buy-hog",
-      "asset": "hog",
-      "price": 600,
-      "delay": 30
-    },
-    {
-      "id": "buy-buff",
-      "asset": "buff",
-      "price": 900,
-      "delay": 45
-    },
-    {
-      "id": "buy-arty",
-      "asset": "arty",
-      "price": 500,
-      "delay": 20
-    },
-    {
-      "id": "agm-reload",
-      "upgrade": {
-        "weapon": "agm65",
-        "rounds": 1
-      },
-      "price": 400,
-      "delay": 0
-    }
-  ],
   "position": {
     "x": 705,
     "y": -4459,
@@ -150,39 +122,10 @@
   ],
   "assets": [
     {
-      "id": "buff",
-      "name": "BUFF 31",
-      "approach": 270,
-      "turn": 0,
-      "rearm": 90,
-      "pass": {
-        "height": 3000,
-        "speed": 220,
-        "fall": 16.4,
-        "runOut": 1000,
-        "hp": 150
-      },
-      "weapons": [
-        {
-          "id": "mk82",
-          "name": "Mk 82",
-          "pattern": {
-            "shape": "stick",
-            "count": 12,
-            "minSpacing": 15,
-            "maxSpacing": 90
-          },
-          "toImpact": 20,
-          "scatter": 18,
-          "radius": 70,
-          "damage": 140,
-          "rounds": 1
-        }
-      ]
-    },
-    {
       "id": "hog",
       "name": "HOG 11",
+      "price": 600,
+      "delay": 30,
       "approach": 270,
       "turn": 15,
       "rearm": 60,
@@ -193,81 +136,177 @@
         "runOut": 1000,
         "hp": 100
       },
-      "weapons": [
-        {
-          "id": "agm65",
-          "name": "AGM-65",
-          "pattern": {
-            "shape": "point"
-          },
-          "toImpact": 9,
-          "scatter": 0,
-          "radius": 12,
-          "damage": 220,
-          "rounds": 2,
-          "guided": {
-            "lead": 5,
-            "standOff": 950,
-            "speed": 300
-          }
+      "weapon": {
+        "id": "gau8",
+        "name": "30 mm",
+        "pattern": {
+          "shape": "strafe",
+          "count": 30,
+          "minLength": 150,
+          "maxLength": 500,
+          "width": 12
         },
-        {
-          "id": "mk20",
-          "name": "Mk 20",
-          "pattern": {
-            "shape": "cluster",
-            "count": 40,
-            "minLength": 90,
-            "maxLength": 480,
-            "widthRatio": 0.35
-          },
-          "toImpact": 10,
-          "scatter": 9,
-          "radius": 30,
-          "damage": 55,
-          "rounds": 1
+        "toImpact": 7,
+        "scatter": 4,
+        "radius": 12,
+        "damage": 30,
+        "rounds": 2
+      }
+    },
+    {
+      "id": "viper",
+      "name": "VIPER 21",
+      "price": 800,
+      "delay": 30,
+      "approach": 270,
+      "turn": 10,
+      "rearm": 60,
+      "pass": {
+        "height": 300,
+        "speed": 220,
+        "fall": 5,
+        "runOut": 1000,
+        "hp": 70
+      },
+      "weapon": {
+        "id": "agm65",
+        "name": "AGM-65",
+        "pattern": {
+          "shape": "point"
         },
-        {
-          "id": "gau8",
-          "name": "30 mm",
-          "pattern": {
-            "shape": "strafe",
-            "count": 30,
-            "minLength": 150,
-            "maxLength": 500,
-            "width": 12
-          },
-          "toImpact": 7,
-          "scatter": 4,
-          "radius": 12,
-          "damage": 30,
-          "rounds": 2
+        "toImpact": 9,
+        "scatter": 0,
+        "radius": 12,
+        "damage": 220,
+        "rounds": 2,
+        "guided": {
+          "lead": 5,
+          "standOff": 950,
+          "speed": 300
         }
-      ]
+      }
+    },
+    {
+      "id": "pig",
+      "name": "PIG 41",
+      "price": 1000,
+      "delay": 40,
+      "approach": 270,
+      "turn": 0,
+      "rearm": 75,
+      "pass": {
+        "height": 60,
+        "speed": 250,
+        "fall": 2,
+        "runOut": 1000,
+        "hp": 110,
+        "climb": 0
+      },
+      "weapon": {
+        "id": "mk82se",
+        "name": "Mk 82 SE",
+        "pattern": {
+          "shape": "stick",
+          "count": 10,
+          "minSpacing": 15,
+          "maxSpacing": 45
+        },
+        "toImpact": 8,
+        "scatter": 6,
+        "radius": 30,
+        "damage": 110,
+        "rounds": 1
+      }
+    },
+    {
+      "id": "buff",
+      "name": "BUFF 31",
+      "price": 1600,
+      "delay": 45,
+      "approach": 270,
+      "turn": 0,
+      "rearm": 150,
+      "pass": {
+        "height": 3000,
+        "speed": 220,
+        "fall": 20,
+        "runOut": 1000,
+        "hp": 200
+      },
+      "weapon": {
+        "id": "mk84",
+        "name": "Mk 84",
+        "pattern": {
+          "shape": "cluster",
+          "count": 18,
+          "minLength": 300,
+          "maxLength": 900,
+          "widthRatio": 0.4
+        },
+        "toImpact": 32,
+        "scatter": 25,
+        "radius": 60,
+        "damage": 120,
+        "rounds": 1
+      }
+    },
+    {
+      "id": "weasel",
+      "name": "WEASEL 51",
+      "price": 900,
+      "delay": 35,
+      "approach": 270,
+      "turn": 15,
+      "rearm": 70,
+      "pass": {
+        "height": 1000,
+        "speed": 230,
+        "fall": 5,
+        "runOut": 1000,
+        "hp": 80
+      },
+      "weapon": {
+        "id": "agm88",
+        "name": "AGM-88",
+        "pattern": {
+          "shape": "point"
+        },
+        "toImpact": 9,
+        "scatter": 0,
+        "radius": 12,
+        "damage": 200,
+        "rounds": 2,
+        "guided": {
+          "lead": 5,
+          "standOff": 2400,
+          "speed": 600,
+          "only": "aa"
+        }
+      }
     },
     {
       "id": "arty",
       "name": "ARTILLERY",
+      "price": 1000,
+      "delay": 20,
       "approach": 0,
       "turn": 0,
       "rearm": 30,
-      "weapons": [
-        {
-          "id": "m107",
-          "name": "155 mm × 8",
-          "pattern": {
-            "shape": "salvo",
-            "count": 8,
-            "minRadius": 45,
-            "maxRadius": 240
-          },
-          "toImpact": 12,
-          "scatter": 14,
-          "radius": 55,
-          "damage": 120,
-          "rounds": 1
-        }
-      ]
+      "weapon": {
+        "id": "m107",
+        "name": "155 mm × 8",
+        "pattern": {
+          "shape": "salvo",
+          "count": 8,
+          "minRadius": 45,
+          "maxRadius": 240
+        },
+        "toImpact": 12,
+        "scatter": 14,
+        "radius": 55,
+        "damage": 120,
+        "rounds": 1
+      }
     }
   ],
   "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s.",
@@ -276,5 +315,6 @@
     "column": {
       "body": 5.7
     }
-  }
+  },
+  "about_assets": "The roster (the owner, 2026-11-26): one aircraft, one weapon, one row each, its price and delay in the shop with it. Lag, click to impact: toImpact (a guided one's lead + standOff / speed). Exposure follows from the pass's height against the anti-aircraft's floor and ceiling: guns reach up to 1,500 m, missile launchers from 100 m to 3,500 m, so the PIG (F-111, 60 m, no climb in its break) is never seen by the missiles, the BUFF (B-52, 3,000 m) never by the guns, and the WEASEL (F-4G) launches its AGM-88 from beyond a launcher's reach; only:'aa' takes the nearest anti-aircraft vehicle. pass.climb: the share of the break's climb (1 when absent). Faked figures, for play."
 }

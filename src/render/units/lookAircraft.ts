@@ -14,6 +14,7 @@
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
+import { aircraftType } from '../standin/aircraft';
 import type { AircraftPose, Snapshot } from '../view';
 
 /** The drawn size over the real aircraft's; the least and most length on the screen, px; the most while shown off (the
@@ -25,6 +26,10 @@ const GLINT = { power: 220, strength: 5 } as const;
 const LEVEL_PX = { near: 140, far: 40 } as const;
 /** The most aircraft drawn at once. */
 const MAX = 8;
+
+/** Whether the model draws aircraft `a`: the A-10's is the HOG's; the other types fly as the stand-in's arrowheads
+ * until 3D MODELS delivers theirs (src/render/standin/aircraft.ts). */
+export const hasModel = (a: AircraftPose): boolean => aircraftType(a.asset) === 'hog';
 
 /** The aircraft layer: added to `scene` on camera layer `layer`, updated each frame; `sun` the light whose glint it
  * catches when shown off. */
@@ -69,7 +74,7 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
   return {
     /** Draws the snapshot's aircraft; `perPx(p)` the metres a pixel covers there. */
     update(s: Snapshot, perPx: (x: number, y: number, z: number) => number) {
-      const all = s.aircraft;
+      const all = s.aircraft.filter(hasModel);
       if (sun) toSun.value.subVectors(sun.position, sun.target.position).normalize();
       pool.forEach((one, k) => {
         const a: AircraftPose | undefined = all[k];
@@ -88,7 +93,7 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
         one.root.scale.setScalar(size / real);
         // Its spent stores hidden: a store shows while its weapon has at least its round left.
         const view = s.hud?.assets.find(v => v.spec.id === a.asset);
-        for (const st of one.stores) { const w = view?.weapons.find(q => q.spec.id === st.weapon); st.node.visible = !w || w.rounds >= st.round; }
+        for (const st of one.stores) st.node.visible = !!view && st.weapon === view.weapon.spec.id && view.weapon.rounds >= st.round;
       });
     },
     /** Casting into the sun's shadows or not (not while the shadows are drawn once: staticSun.ts). */

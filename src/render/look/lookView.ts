@@ -29,7 +29,7 @@ import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { likelyRungs, qualityLadder, RUNGS, type Rung } from './quality';
 import { ROOMS_ON } from '../houses/windowRooms';
-import { lookAircraft } from '../units/lookAircraft';
+import { hasModel, lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
 import { warmUp } from './warmUp';
@@ -94,7 +94,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
-  const planes = aircraftLayer(scene, 1, false), fx = flightFx(scene, heightAt, 1);
+  const planes = aircraftLayer(scene, 1, a => !hasModel(a)), fx = flightFx(scene, heightAt, 1);
   // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
   // camera draws its own).
   const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1, look.sun);
@@ -124,8 +124,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     win?.point(toNdc(ev));
     const what = win?.clickTarget(), hud = lastHud;
     if (!what || !hud || winAsset < 0 || !picks) return;
-    if ('weapon' in what) { const j = hud.assets[winAsset]!.spec.weapons.findIndex(w => w.id === what.weapon); if (j >= 0) picks.pickWeapon(winAsset, j); }
-    else picks.pickAsset(winAsset);
+    picks.pickAsset(winAsset);
   });
   let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -220,9 +219,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       aircraft3d.update(s, perPx);
       fx.update(s, cam, perPx);
       if (win) {
-        // The attack aircraft: the fleet's asset with a guided weapon (the trial's one window).
+        // The attack aircraft: the fleet's first HOG, the A-10 the window's model is (the trial's one window).
         lastHud = s.hud;
-        winAsset = s.hud?.assets.findIndex(a => a.spec.weapons.some(w => w.guided)) ?? -1;
+        winAsset = s.hud?.assets.findIndex(a => (a.spec.template ?? a.spec.id) === 'hog' && a.state.kind !== 'down') ?? -1;
         if (winAsset >= 0) win.update(s, winAsset, cam.aspect);
         const b = win.box(), r = canvas.getBoundingClientRect();
         if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });

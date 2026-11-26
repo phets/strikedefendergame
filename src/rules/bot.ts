@@ -5,7 +5,8 @@
  *
  * - `idle`: never strikes, never buys (how long the position holds on its own);
  * - `careful`: anti-aircraft first (artillery on them, missiles on them), then bombs on the column's lead where it will be;
- *   buys an artillery battery, then a HOG, keeping a reserve;
+ *   buys two artillery batteries, a WEASEL once a missile launcher is seen, then the aircraft it has fewest of,
+ *   keeping a reserve;
  * - `greedy`: bombs the column's lead whatever covers it, and buys the dearest thing it can whenever it can;
  * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
@@ -16,7 +17,7 @@
  *
  * @module
  */
-import { buy, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { buy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 
 /** A way to play. */
 export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst';
@@ -58,22 +59,28 @@ export function play(s: Battle, b: Balance, how: Strategy): void {
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
     if ((how === 'careful' || how === 'aaFirst') && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
-      const w = a.weapons.find(q => has(q) && (q.guided || q.pattern.shape === 'salvo'));
+      const w = has(a.weapon) && (a.weapon.guided || a.weapon.pattern.shape === 'salvo') ? a.weapon : null;
       if (w && (how === 'aaFirst' ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
       // Careful: an aircraft with no answer to them waits rather than flies into them; aaFirst flies at once.
       if (how === 'careful' && a.pass) continue;
     }
     if (!lead) continue;
-    const w = a.weapons.find(q => has(q) && !q.guided) ?? a.weapons.find(has);
+    // (A missile that takes only anti-aircraft has nothing to do on the lead.)
+    const w = has(a.weapon) && a.weapon.guided?.only !== 'aa' ? a.weapon : null;
     if (w) { if (how === 'aaFirst') strikeReading(s, b, a, w, lead); else strikeAt(s, b, a, w, lead); }
   }
-  const shop = b.shop ?? [];
+  const shop = shopOf(b);
   if (how === 'greedy') {
     const dear = [...shop].sort((p, q) => q.price - p.price).find(i => i.price <= s.money);
     if (dear) buy(s, dear.id);
   } else {
-    // An artillery battery first, then aircraft, keeping a reserve to buy back a lost one.
-    const want = s.fleet.filter(a => a.template === 'arty').length < 2 ? 'buy-arty' : 'buy-hog';
+    // Two artillery batteries first, a WEASEL once a missile launcher is seen, then the aircraft it has fewest of,
+    // keeping a reserve to buy back a lost one.
+    const count = (id: string) => s.fleet.filter(a => a.template === id).length + s.arriving.filter(r => r.asset.id === id).length;
+    const launcher = enemies.some(v => typeOf(b, v).aa?.kind === 'missile');
+    const aircraft = shop.filter(i => b.assets.find(a => a.id === i.asset)?.pass && i.asset !== 'weasel');
+    const fewest = [...aircraft].sort((p, q) => count(p.asset) - count(q.asset))[0];
+    const want = count('arty') < 2 ? 'buy-arty' : launcher && count('weasel') < 1 ? 'buy-weasel' : fewest?.id ?? 'buy-hog';
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
   }

@@ -194,9 +194,10 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
       dim.value = gone;
       ring.value = view && (view.state.kind === 'rearming' || view.state.kind === 'arriving') ? view.state.done : 0;
       damage.value = view?.hp ? 1 - view.hp.now / Math.max(1, view.hp.max) : 0;
-      // Spent stores hidden: a store shows while its weapon has at least its round left.
-      for (const st of stores) { const w = view?.weapons.find(q => q.spec.id === st.weapon); st.node.visible = st.weapon === 'gau8' || !w || w.rounds >= st.round; }
-      const gun = view?.weapons.find(q => q.spec.id === 'gau8');
+      // Its stores: only its one weapon's, and those while it has at least their round left (the gun always).
+      const w = view && view.weapon.spec.id !== 'gau8' ? view.weapon : null;
+      for (const st of stores) st.node.visible = st.weapon === 'gau8' || (!!w && st.weapon === w.spec.id && w.rounds >= st.round);
+      const gun = view?.weapon.spec.id === 'gau8' ? view.weapon : undefined;
       digit.value = Math.min(9, gun?.rounds ?? 0);
       plate.visible = !!gun;
       root.visible = !gone;
@@ -219,8 +220,8 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
           ray.layers.set(0);
         }
       }
-      // The store under the pointer lit strongly and lifted toward the camera; the picked weapon's stores lit softly.
-      const picked = view?.weapons.find(w => w.isPicked)?.spec.id;
+      // The store under the pointer lit strongly and lifted toward the camera; its weapon's stores lit softly.
+      const picked = view?.weapon.spec.id;
       for (const st of stores) {
         const g = st === over ? 1.6 : st.weapon === picked ? 0.45 : 0;
         for (const mt of st.mats) { const u = lit.get(mt) as unknown as { value: number } | undefined; if (u) u.value = g; }

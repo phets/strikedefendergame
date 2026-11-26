@@ -10,7 +10,7 @@
 import balanceTable from '../balance.json';
 import { frameSteps, newClock } from '../rules/clock';
 import { clockPlate } from '../ui/clockPlate';
-import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, weaponOf, buy, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
@@ -39,8 +39,8 @@ declare global {
       /** Sets the money (for the screenshots' runs) and reads it. */
       setMoney(n: number): void;
       money(): number;
-      /** Picks the picked asset's weapon by its id. */
-      pickWeapon(id: string): void;
+      /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
+      pickType(template: string): boolean;
       /** The hit points the pass drawn now would cost (the number shown), and an aircraft asset's hit points left. */
       forecastLoss(): number | null;
       airHp(id: string): number;
@@ -104,16 +104,12 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   /** The cards: the fleet, then the assets on their way (not to be picked until they arrive). */
   const cardsOf = (): AssetSpec[] => [...battle.fleet, ...battle.arriving.map(r => r.asset)];
   const asset = (): AssetSpec => battle.fleet[picked] ?? battle.fleet[0] ?? BALANCE.assets[0]!;
-  /** Each asset's weapon picked (its icon lit on the card), by asset id: the first at the start. */
-  const weaponPick: Record<string, number> = {};
-  const weapon = () => weaponOf(asset(), weaponPick[asset().id] ?? 0);
-  /** Picks asset `k`; picked again, its next weapon that has rounds left (a cycle, no words). */
+  /** The picked asset's one weapon. */
+  const weapon = () => asset().weapon;
+  /** Picks asset `k` (not one shot down). */
   const pickAsset = (k: number) => {
     const a = battle.fleet[k];
     if (!a || isDown(battle, a)) return;
-    if (k === picked && a.weapons.length > 1) {
-      for (let n = 1; n <= a.weapons.length; n++) { const j = ((weaponPick[a.id] ?? 0) + n) % a.weapons.length; if ((battle.rounds[a.id]?.[a.weapons[j]!.id] ?? 0) > 0) { weaponPick[a.id] = j; break; } }
-    }
     picked = k;
   };
   const canvas = document.body.appendChild(document.createElement('canvas'));
@@ -131,8 +127,8 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     readiness: () => readiness(battle, asset()),
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
-    approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); afterOrder(); },
-    target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
+    approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); },
+    target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     forecast: (a, z) => {
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
@@ -148,16 +144,13 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   }, weapon);
   balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
   let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
-  const pickWeaponOf = (k: number, j: number) => { const a = battle.fleet[k]; if (!a) return; pickAsset(k); weaponPick[a.id] = j; picked = k; };
-  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset, pickWeaponOf);
+  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
-  view.listen?.({ pickAsset, pickWeapon: pickWeaponOf });
+  view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
   let cardsKey = '';
-  const names = Object.fromEntries([...BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]), ...BALANCE.assets.flatMap(a => a.weapons.map(w => [w.id, w.name]))]);
-  const shop = economyPanel(document.body.appendChild(document.createElement('div')), BALANCE.shop ?? [], names, id => buy(battle, id));
-  /** After an order: a weapon now empty gives way to the next that has rounds. */
-  const afterOrder = () => { const a = asset(); if ((battle.rounds[a.id]?.[weapon().id] ?? 0) <= 0) { const j = a.weapons.findIndex(w => (battle.rounds[a.id]?.[w.id] ?? 0) > 0); if (j >= 0) weaponPick[a.id] = j; } };
+  const names = Object.fromEntries(BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]));
+  const shop = economyPanel(document.body.appendChild(document.createElement('div')), shopOf(BALANCE), BALANCE.assets, names, id => buy(battle, id));
   const plate = clockPlate(status, clock);
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
@@ -206,7 +199,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
     money: () => battle.money,
-    pickWeapon: (id: string) => { const j = asset().weapons.findIndex(w => w.id === id); if (j >= 0) weaponPick[asset().id] = j; },
+    pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) picked = k; return k >= 0; },
     forecastLoss: () => forecastCache.value?.loss ?? null,
     airHp: id => battle.airHp[id] ?? 0,
     hold: () => battle.hold, inside: () => battle.inside,
@@ -261,7 +254,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
       return { id: `fall${k}`, asset: f.asset, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
-    const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
+    const hud = hudModel(battle, BALANCE, { picked, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
