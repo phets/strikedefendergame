@@ -107,7 +107,7 @@ export function aaMissile(ctx: BaseAudioContext, out: AudioNode, t = ctx.current
   const { white } = noiseOf(ctx), bp = filter(ctx, 'bandpass', 1200, 0.8);
   bp.frequency.setValueAtTime(700, t);
   bp.frequency.exponentialRampToValueAtTime(2600, t + 2.5);
-  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 600)], peak: 0.6, attackS: 0.002, decayS: 0.1 });
+  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 600)], peak: 0.4, attackS: 0.002, decayS: 0.1 });
   burstOf(ctx, out, { t, buf: white, chain: [bp], peak: 0.45, attackS: 0.06, decayS: 2.6 });
 }
 

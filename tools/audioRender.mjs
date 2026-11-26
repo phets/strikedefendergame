@@ -72,9 +72,12 @@ async function score(lenS, mood) {
   return done(await ctx.startRendering());
 }
 // Each sound alone, unlimited, for its level (tests/audioLevels.test.ts checks them against src/audio/levels.ts).
-window.measureAll = async () => { RAW = true; const r = {
+window.measureAll = async () => {
+  // Seeded, so the noises start at the same offsets every run and the levels are the same each time.
+  let seed = 7; Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  RAW = true; const r = {
   'impact-small': await oneShots(4, (c, o) => sfx.impact(c, o, 10, 0.1)), 'impact-big': await oneShots(6, (c, o) => sfx.impact(c, o, 80, 0.1)),
-  'knockedOut': await oneShots(4, (c, o) => sfx.knockedOut(c, o, 0.1)),
+  'knockedOut': await oneShots(4, (c, o) => sfx.knockedOut(c, o, 0.1)), 'shotDown': await oneShots(5, (c, o) => sfx.shotDown(c, o, 0.1)),
   'battery': await oneShots(4, (c, o) => sfx.battery(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.aaMissile(c, o, 0.1)),
   'tankGun': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'gun', 0.1)), 'tow': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'tow', 0.1)),
   'earned': await oneShots(1, (c, o) => sfx.earned(c, o, 600, 0.1)), 'bought': await oneShots(1, (c, o) => sfx.bought(c, o, 0.1)),
