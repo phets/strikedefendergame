@@ -58,12 +58,15 @@ declare global {
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
       lookAtPosition(dist: number): void;
-      /** Puts the camera over prepared spot `id`; its screen point, or null when off the screen; our units placed. */
-      lookAtSpot(id: string): void;
+      /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
+       * screen; our units placed. */
+      lookAtSpot(id: string, dist?: number): void;
       spotAt(id: string): { x: number; y: number } | null;
       unitsPlaced(): number;
-      /** Our units' shots in the picture's window now. */
+      /** Our units' shots in the picture's window now; the newest one's kind and age, s; the enemy vehicles halted. */
       unitShots(): number;
+      lastShot(): { weapon: string; age: number } | null;
+      halted(): number;
       /** Puts the camera over the aircraft in the air, or the last one shot down; false when there is none. */
       lookAtPlane(dist: number): boolean;
       /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
@@ -296,10 +299,12 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       return true;
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
-    lookAtSpot(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; },
+    lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     spotAt(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     unitsPlaced: () => battle.units.length,
     unitShots: () => battle.unitShots.length,
+    lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(BALANCE, u).shot, age: battle.time - q.t } : null; },
+    halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
