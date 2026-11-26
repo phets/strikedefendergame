@@ -82,10 +82,12 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(
 export function startGame(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
   // The look plays with its own figures laid over the table (src/balance.json look).
   if (mode === 'look') Object.assign(BALANCE.column, BALANCE.look?.column ?? {});
-  start(makeView, limits).catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
+  start(makeView, limits, mode === 'look').catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
 }
 
-async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits): Promise<void> {
+async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, viewDrawsAir: boolean): Promise<void> {
+  // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
+  // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   const area = await loadArea();
@@ -176,14 +178,14 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     const placed = (id: string) => { const f = flightOf(id); if (!f) return null; const p = flightAt(f, battle.time); return { to: p, toZ: area.heightAt(p.x, p.y) + f.height }; };
     return {
       aa: battle.vehicles.flatMap(v => { const aa = typeOf(BALANCE, v).aa; if (!aa || v.hp <= 0 || v.along < 0) return []; const p = vehiclePlace(battle, v); return [{ at: { x: p.x, y: p.y }, aa }]; }),
-      tracers: Object.entries(battle.gunsOn).flatMap(([vid, fid]) => { const v = battle.vehicles.find(w => w.id === vid), t = placed(fid); if (!v || !t) return []; const p = vehiclePlace(battle, v); return [{ from: { x: p.x, y: p.y }, ...t }]; }),
-      missiles: battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + f.height, age: battle.time - m.t }] : []; }),
-      smoke: battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height - 5 }; }) })),
+      tracers: viewDrawsAir ? [] : Object.entries(battle.gunsOn).flatMap(([vid, fid]) => { const v = battle.vehicles.find(w => w.id === vid), t = placed(fid); if (!v || !t) return []; const p = vehiclePlace(battle, v); return [{ from: { x: p.x, y: p.y }, ...t }]; }),
+      missiles: viewDrawsAir ? [] : battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + f.height, age: battle.time - m.t }] : []; }),
+      smoke: viewDrawsAir ? [] : battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height - 5 }; }) })),
       drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
       time: battle.time,
       planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height }; }),
       view: { w: innerWidth, h: innerHeight },
-      outgoing: [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
+      outgoing: viewDrawsAir ? [] : [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
     };
   };
 
