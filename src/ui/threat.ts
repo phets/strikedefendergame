@@ -38,14 +38,63 @@ export interface ThreatState {
 /** How long a missile's trail shows after its hit, s. */
 export const TRAIL_S = 2.5;
 
+/** The points round a reach ring. */
+const RING_STEPS = 48;
+/** How far beyond the screen a ring is still drawn, as a share of the screen's larger side (its cut edge unseen). */
+const RING_MARGIN = 0.25;
+
+/** A screen point and whether it lies in front of the camera. */
+type Projected = { x: number; y: number; isVisible: boolean };
+
+/** The ring `at(angle)` (angle in rad round it) in `steps` points, only where it lies in front of the camera: where it
+ * passes behind, the crossing is found by halving (a point behind the camera projects mirrored, anywhere). */
+export function frontArc(at: (angle: number) => Projected, steps: number): { x: number; y: number }[] {
+  const angle = (k: number) => (k / steps) * 2 * Math.PI, pts = Array.from({ length: steps }, (_, k) => at(angle(k)));
+  const start = pts.findIndex((p, k) => !p.isVisible && pts[(k + 1) % steps]!.isVisible);
+  if (start < 0) return pts.every(p => p.isVisible) ? pts : [];
+  // From the first point in front after one behind, round to it again.
+  const out: { x: number; y: number }[] = [];
+  const crossing = (a: number, b: number) => { let lo = a, hi = b; const isFront = at(hi).isVisible; for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; if (at(mid).isVisible === isFront) hi = mid; else lo = mid; } return at(hi); };
+  for (let j = 0; j < steps; j++) {
+    const k = (start + 1 + j) % steps, prev = (k + steps - 1) % steps, p = pts[k]!, q = pts[prev]!;
+    const a = angle(prev), b = angle(k) + (k === 0 ? 2 * Math.PI : 0);
+    if (p.isVisible && !q.isVisible) out.push(crossing(a, b));
+    if (p.isVisible) out.push(p);
+    else if (q.isVisible) out.push(crossing(b, a));
+  }
+  return out;
+}
+
+/** The screen of `view` (w × h px) widened by RING_MARGIN of its larger side all round. */
+const margined = (view: { w: number; h: number }) => { const m = RING_MARGIN * Math.max(view.w, view.h); return { x0: -m, y0: -m, x1: view.w + m, y1: view.h + m }; };
+
+/** `poly` cut to `box` (Sutherland–Hodgman): seen from close inside a ring its points run to hundreds of thousands of
+ * px beside the screen, and the browser drew a dashed edge that long every frame (the Architect: about 2 s of slow
+ * frames after the camera's jump to the aircraft under fire). */
+export function clipToBox(poly: { x: number; y: number }[], box: { x0: number; y0: number; x1: number; y1: number }): { x: number; y: number }[] {
+  const edges: [(p: { x: number; y: number }) => number][] = [[p => p.x - box.x0], [p => box.x1 - p.x], [p => p.y - box.y0], [p => box.y1 - p.y]];
+  let out = poly;
+  for (const [inside] of edges) {
+    const src = out;
+    out = [];
+    for (let k = 0; k < src.length; k++) {
+      const a = src[k]!, b = src[(k + 1) % src.length]!, da = inside(a), db = inside(b);
+      if (da >= 0) out.push(a);
+      if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); }
+    }
+  }
+  return out;
+}
+
 /** The threat as SVG for this frame. */
 export function threatSvg(c: ThreatContext, s: ThreatState): string {
   const on = (p: XY, z?: number) => c.project({ x: p.x, y: p.y, z: z ?? c.heightAt(p.x, p.y) + 4 });
   const path = (pts: { x: number; y: number }[]) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}`;
   let svg = '';
   for (const { at, aa } of s.aa) {
-    const ring = Array.from({ length: 49 }, (_, k) => { const a = (k / 48) * 2 * Math.PI, x = at.x + Math.sin(a) * aa.range, y = at.y + Math.cos(a) * aa.range; return on({ x, y }, c.heightAt(x, y)); });
-    if (!ring.some(p => p.isVisible)) continue;
+    const ground = (a: number) => { const x = at.x + Math.sin(a) * aa.range, y = at.y + Math.cos(a) * aa.range; return on({ x, y }, c.heightAt(x, y)); };
+    const ring = clipToBox(frontArc(ground, RING_STEPS), margined(s.view));
+    if (ring.length < 3) continue;
     const isOut = s.drawingHeight !== null && s.drawingHeight > aa.ceiling, colour = aa.kind === 'gun' ? '255,170,40' : '190,110,255';
     // While a pass is drawn, every ring that can reach that aircraft is plain: filled, its edge solid.
     const isThreat = s.drawingHeight !== null && !isOut;

@@ -19,6 +19,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
+import { uploadUsed } from '../uploadUsed';
 
 /** The most puffs drawn at once; the wind (east, north), m/s. */
 const MAX = 4000, WIND = [2.2, 1.1] as const;
@@ -142,10 +143,12 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       lights.forEach((l, k) => { const f = k < lightCount ? fires[k] : undefined; l.intensity = f ? FIRE.strength * f.heat : 0; if (f) l.position.set(f.x, f.z, -f.y); });
       mesh.count = shadows.count = n;
       glows.count = g;
-      for (const o of [mesh, shadows, glows]) o.instanceMatrix.needsUpdate = true;
-      for (const name of ['aLife', 'aSeed', 'aTint']) (geo.getAttribute(name) as THREE.InstancedBufferAttribute).needsUpdate = true;
-      (flat.getAttribute('aShade') as THREE.InstancedBufferAttribute).needsUpdate = true;
-      (glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute).needsUpdate = true;
+      // (Only the used puffs sent: uploadUsed.ts.)
+      for (const o of [mesh, shadows]) uploadUsed(o.instanceMatrix, n);
+      uploadUsed(glows.instanceMatrix, g);
+      for (const name of ['aLife', 'aSeed', 'aTint']) uploadUsed(geo.getAttribute(name) as THREE.InstancedBufferAttribute, n);
+      uploadUsed(flat.getAttribute('aShade') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute, g);
     },
     /** The quality ladder's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
      * the puffs cast shadows on the ground. */

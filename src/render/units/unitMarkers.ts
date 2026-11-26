@@ -13,6 +13,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, texture, uv, vec2 } from 'three/tsl';
 import type { UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
+import { uploadUsed } from '../uploadUsed';
 
 /** The most markers drawn at once. */
 const MAX = 400;
@@ -113,12 +114,12 @@ export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number)
       }
       for (const o of [glyphs, pins]) {
         o.count = n;
-        o.instanceMatrix.needsUpdate = true;
-        if (o.instanceColor) o.instanceColor.needsUpdate = true;
+        uploadUsed(o.instanceMatrix, n);
+        uploadUsed(o.instanceColor, n);
       }
-      (glyphGeo.getAttribute('aGlyph') as THREE.InstancedBufferAttribute).needsUpdate = true;
-      (glyphGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute).needsUpdate = true;
-      (pinGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute).needsUpdate = true;
+      uploadUsed(glyphGeo.getAttribute('aGlyph') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(glyphGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
+      uploadUsed(pinGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
     },
     dispose() { for (const o of [glyphs, pins]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } tex.dispose(); },
   };

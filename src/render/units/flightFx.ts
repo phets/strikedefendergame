@@ -20,6 +20,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, smoothstep, uv, vec3 } from 'three/tsl';
 import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
+import { uploadUsed } from '../uploadUsed';
 
 /** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
 const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
@@ -210,8 +211,8 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
       for (const key of aims.keys()) if (!s.aaMissiles.some(sh => `${sh.flight}@${sh.t}` === key)) aims.delete(key);
       for (const [L, count] of [[smoke, ns], [bright, nb], [glows, ng]] as const) {
         L.mesh.count = count;
-        L.mesh.instanceMatrix.needsUpdate = true;
-        L.attr.needsUpdate = true;
+        uploadUsed(L.mesh.instanceMatrix, count);
+        uploadUsed(L.attr, count);
       }
     },
     dispose() { for (const L of [smoke, bright, glows]) { scene.remove(L.mesh); L.mesh.geometry.dispose(); (L.mesh.material as THREE.Material).dispose(); } },
