@@ -64,13 +64,22 @@ describe('music: the danger it builds with', () => {
 
 describe('audio: the panels clicks', () => {
   /** A stand-in element inside the given parents (by selector), dimmed or disabled. */
-  const el = (inside: string, o: { dim?: boolean; disabled?: boolean } = {}) => ({
-    closest: (sel: string) => (sel === inside ? { classList: { contains: (c: string) => c === 'dim' && !!o.dim }, disabled: !!o.disabled } : null),
+  const el = (inside: string, o: { cls?: string; disabled?: boolean; sound?: string } = {}) => ({
+    closest: (sel: string) => {
+      if (sel === '[data-sound]') return o.sound ? { dataset: { sound: o.sound }, disabled: !!o.disabled } : null;
+      return sel.split(',').map(q => q.trim()).includes(inside) ? { classList: { contains: (c: string) => c === o.cls }, disabled: !!o.disabled } : null;
+    },
   }) as unknown as Element;
   it('latches a card, presses a purchase, buzzes one the money does not cover, and clicks a screen tile', () => {
     expect(clickOf(el('.assets .slab'))).toBe('card');
     expect(clickOf(el('.economy .item'))).toBe('buy');
-    expect(clickOf(el('.economy .item', { dim: true }))).toBe('refused');
+    expect(clickOf(el('.economy .item', { cls: 'dim' }))).toBe('refused');
+    expect(clickOf(el('.tray .item'))).toBe('buy');
+    expect(clickOf(el('.tray .item', { cls: 'short' }))).toBe('refused');
+    expect(clickOf(el('.tray .item', { cls: 'full' }))).toBe('refused');
+    expect(clickOf(el('.request'))).toBe('tile');
+    expect(clickOf(el('x', { sound: 'card' }))).toBe('card');
+    expect(clickOf(el('x', { sound: 'buy', disabled: true }))).toBe('refused');
     expect(clickOf(el('.outer .tile'))).toBe('tile');
     expect(clickOf(el('.outer .tile', { disabled: true }))).toBe('refused');
     expect(clickOf(el('canvas'))).toBeNull();

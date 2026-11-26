@@ -31,7 +31,7 @@
 .assets .port::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--kit-port-veil); }
 .assets .port img { position: absolute; left: -9%; top: -4%; width: 118%; height: 92%; object-fit: contain; filter: var(--kit-port-light); transition: filter var(--kit-t); }
 .assets .port > svg { position: absolute; inset: 14% 12% 26%; width: 76%; height: 60%; color: #1c282d; }
-.assets .name { position: absolute; left: .3em; bottom: .2em; z-index: 2; font-size: 1.95em; line-height: 1; white-space: nowrap; color: var(--kit-ink); text-shadow: 0 0 .3em rgba(var(--kit-ink-rgb), .45), 0 .06em 0 var(--kit-black); }
+.assets .name { position: absolute; left: .3em; bottom: .2em; z-index: 2; font-size: 1.95em; line-height: 1; white-space: nowrap; color: var(--kit-chalk); text-shadow: 0 0 .3em rgba(var(--kit-chalk-rgb), .45), 0 .06em 0 var(--kit-black); }
 /* Ready: a lit lamp at the portrait's corner, so the eye finds it without reading. */
 .assets .lamp { position: absolute; right: .6em; top: .6em; z-index: 2; width: 1.7em; height: 1.7em; border-radius: 50%; opacity: 0; transition: opacity var(--kit-t-quick); background: var(--kit-lamp-bg); box-shadow: var(--kit-lamp-glow); }
 .assets .slab.ready .lamp { opacity: 1; }
@@ -52,7 +52,7 @@
 .assets .sweep { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity var(--kit-t-quick); background: var(--kit-sweep); }
 .assets .slab.wait .sweep, .assets .slab.arriving .sweep { opacity: 1; }
 .assets .slab.wait img, .assets .slab.in img, .assets .slab.arriving img, .assets .slab.idle img { filter: var(--kit-port-grey); }
-.assets .chip { position: absolute; right: .4em; top: .4em; z-index: 2; display: flex; align-items: center; gap: .3em; height: 2.9em; padding: 0 .5em 0 .35em; border-radius: .4em; opacity: 0; transition: opacity var(--kit-t-quick); background: var(--kit-chip-bg); box-shadow: inset 0 0 0 .12em rgba(var(--kit-ink-rgb), .25); color: var(--kit-ink); }
+.assets .chip { position: absolute; right: .4em; top: .4em; z-index: 2; display: flex; align-items: center; gap: .3em; height: 2.9em; padding: 0 .5em 0 .35em; border-radius: .4em; opacity: 0; transition: opacity var(--kit-t-quick); background: var(--kit-chip-bg); box-shadow: inset 0 0 0 .12em rgba(var(--kit-chalk-rgb), .25); color: var(--kit-chalk); }
 .assets .chip svg { flex: none; width: 2.1em; height: 2.1em; display: none; }
 .assets .chip b { font-size: 2.3em; line-height: 1; font-weight: 400; }
 .assets .slab.wait .chip, .assets .slab.in .chip, .assets .slab.arriving .chip { opacity: 1; }
@@ -76,4 +76,4 @@
    slot's key stencilled on it, its shadow on the world. */
 .assets .deck { height: 2.2em; margin-top: -1.1em; background: var(--kit-deck-bg); clip-path: polygon(1.4em 0, calc(100% - 1.4em) 0, 100% 100%, 0 100%); }
 .assets .rail { position: relative; height: 2.9em; padding: 0 1.4em; display: flex; align-items: center; gap: .9em; border-image-width: 1em; border-radius: .25em; box-shadow: var(--kit-rail-edge); }
-.assets .rail span { flex: none; width: 7.05em; text-align: center; font-size: 1.9em; line-height: 1; color: var(--kit-ink); text-shadow: 0 .07em 0 rgba(var(--kit-shadow-rgb), .8); }
+.assets .rail span { flex: none; width: 7.05em; text-align: center; font-size: 1.9em; line-height: 1; color: var(--kit-chalk); text-shadow: 0 .07em 0 rgba(var(--kit-shadow-rgb), .8); }

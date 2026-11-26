@@ -16,8 +16,12 @@
   --kit-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --kit-scuff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .22' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .85  0 0 0 1.6 -.95'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   --kit-weight: 700; --kit-stretch: 75%;
-  /* Inks and lights, each also as its red, green, blue (for a share of it). */
-  --kit-ink: #f6f1dc; --kit-ink-rgb: 246, 241, 220; --kit-soft: #f1ead0; --kit-soft-rgb: 241, 234, 208; --kit-cap-ink: #e9e4cf;
+  /* Names and numerals as paper and glass show them (the kit's family at its drawn weight), and the inks on paper:
+     writing, not met or too dear, met or bought (the screens between missions, src/ui/outer). */
+  --kit-name: var(--kit-face); --kit-name-weight: 400; --kit-num: var(--kit-face); --kit-num-weight: 400;
+  --kit-ink: #23201a; --kit-red: #c8302a; --kit-green: #2f8a3c;
+  /* The writing on glass (chalk) and the lights, each also as its red, green, blue (for a share of it). */
+  --kit-chalk: #f6f1dc; --kit-chalk-rgb: 246, 241, 220; --kit-soft: #f1ead0; --kit-soft-rgb: 241, 234, 208; --kit-cap-ink: #e9e4cf;
   --kit-cerise-rgb: 255, 61, 139; --kit-cash-rgb: 125, 255, 122; --kit-ours-rgb: 111, 182, 255;
   --kit-black: #000; --kit-shadow-rgb: 0, 0, 0; --kit-dark-rgb: 4, 7, 6; --kit-veil-rgb: 4, 8, 8; --kit-shade-rgb: 3, 6, 6; --kit-lit-rgb: 255, 255, 225; --kit-white-rgb: 255, 255, 255;
   /* A thing's thickness: its lit edge, its sides and foot; a pit's dark. */
@@ -82,4 +86,30 @@
   --kit-key-up-bg: var(--kit-plate-key-up) center / 100% 100% no-repeat;
   --kit-lever-bg: var(--kit-plate-lever) center / 100% 100% no-repeat;
   --kit-slot-bg: var(--kit-thick-b);
+  /* The screens between missions (src/ui/outer/outer.css): the table's pose, ground, wood and lamp; paper; metal's
+     edge and plates; the inks on metal; the clip, the key's tag, the string; the result's board; a ruled line. */
+  --loop-pose: perspective(300em) rotateX(5deg) scale(1.035);
+  --loop-ground: #17120d;
+  --loop-wood: #3a2a1c var(--loop-table) 0 0 / 95em 95em;
+  --loop-lamp: radial-gradient(ellipse 85em 62em at 44% 45%, rgba(255, 214, 150, .30), rgba(255, 200, 130, .08) 55%, rgba(var(--kit-shadow-rgb), 0) 75%),
+              radial-gradient(ellipse 150em 95em at 46% 46%, rgba(var(--kit-shadow-rgb), 0) 45%, rgba(var(--kit-shadow-rgb), .62) 100%);
+  --loop-lamp-result: radial-gradient(ellipse 70em 60em at 50% 46%, rgba(255, 214, 150, .26), rgba(255, 200, 130, .06) 55%, rgba(var(--kit-shadow-rgb), 0) 75%),
+              radial-gradient(ellipse 120em 85em at 50% 46%, rgba(var(--kit-shadow-rgb), 0) 35%, rgba(var(--kit-shadow-rgb), .78) 100%);
+  --loop-paper-bg: #d9d0b4 var(--loop-paper) 0 0 / 22em 22em;
+  --loop-paper-edge: .25em .35em .9em rgba(var(--kit-shadow-rgb), .55), inset 0 0 2.5em rgba(120, 90, 40, .22);
+  --loop-metal-drop: drop-shadow(.12em .22em 0 #23261a) drop-shadow(.2em .4em 0 #1a1c13) drop-shadow(.5em .9em .9em rgba(var(--kit-shadow-rgb), .6));
+  --loop-plate-image: var(--kit-plate-solid) 48 fill / 1.8em stretch;
+  --loop-frame-image: var(--kit-plate-frame) 48 fill / 1.9em stretch;
+  --loop-light: #ebe6d0;
+  --loop-cap-ink: #f3efe0;
+  --loop-cap-bg: var(--kit-plate-key-up) center / contain no-repeat;
+  --loop-clip-bg: linear-gradient(180deg, #c9ced0, #8d9496 45%, #6f7678 55%, #a9b0b2);
+  --loop-keytag: #ded7bd;
+  --loop-string: #b9a57c;
+  --loop-tag-bg: var(--kit-plate-tag) center / 100% 100%;
+  --loop-board-bg: linear-gradient(135deg, #6a5338, #4a3824);
+  --loop-board-edge: .3em .5em 0 #2a1f13, .8em 1.2em 2em rgba(var(--kit-shadow-rgb), .7), inset 0 0 0 .25em rgba(var(--kit-white-rgb), .06);
+  --loop-rule: rgba(35, 32, 26, .7);
+  --loop-rule-ring: rgba(35, 32, 26, .75);
+  --loop-map-bg: var(--loop-map) 0 0 / 100% 100%;
 }

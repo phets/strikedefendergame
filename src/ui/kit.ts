@@ -63,3 +63,9 @@ export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): 
 export function loadPictures(root: HTMLElement): void {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) void pictureOf(img.dataset.src!).then(src => { img.src = src; }, () => { img.remove(); });
 }
+
+/** Sets `plates` on `host` as its own sheet's variables (`--name: url(...)`, each by its variable's whole name), every
+ * plate loaded as the kit's are (pictureOf), so a thing's own backgrounds draw in every build. */
+export function usePlates(host: HTMLElement, plates: Readonly<Record<string, string>>): void {
+  for (const [name, url] of Object.entries(plates)) void pictureOf(url).then(src => host.style.setProperty(name, `url("${src}")`), () => { /* Its painted fallback stays. */ });
+}
