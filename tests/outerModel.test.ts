@@ -45,10 +45,12 @@ describe('the result screen', () => {
   it('shows each condition against its target, the win as the first star, the pay and the next mission', () => {
     const t = { hold: 100, entered: 0, downed: 1, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;
     const before = newProgress([]), p = { won: true, stars: [true, false, true], kills: 0, unspent: 0 };
-    const after = recordPlay(before, OUTER, c, m1.id, p, m1.pay), r = resultModel(OUTER, c, m1, t, p, before, after);
+    // Mission 1 with two conditions set here, so the test does not follow its tuning.
+    const m = { ...m1, stars: [{ is: 'noLoss' as const, n: 0 }, { is: 'tempo' as const, n: 5 }] };
+    const after = recordPlay(before, OUTER, c, m.id, p, m.pay), r = resultModel(OUTER, c, m, t, p, before, after);
     expect(r.conditions.map(q => [q.is, q.figure, q.isMet, q.isStar])).toEqual([['noLoss', 1, false, false], ['tempo', 5, true, true]]);
     // Lost: a condition met earns nothing.
-    const lost = resultModel(OUTER, c, m1, t, { ...p, won: false }, before, before);
+    const lost = resultModel(OUTER, c, m, t, { ...p, won: false }, before, before);
     expect(lost.conditions.map(q => q.isStar)).toEqual([false, false]);
     expect(lost.pay).toBe(0);
     expect(r.stars).toEqual([true, false, true]);
