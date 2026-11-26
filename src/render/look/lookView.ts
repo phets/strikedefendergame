@@ -27,6 +27,8 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
+import { qualityLadder, RUNGS } from './quality';
+import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
@@ -146,6 +148,24 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     return { x: p.x, y: p.y, z: heightAt(p.x, p.y) };
   };
 
+  // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
+  let lastConfig = '';
+  const ladder = qualityLadder((r, scale) => {
+    renderer.setPixelRatio(window.devicePixelRatio * scale);
+    renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+    const config = `${r.ao} ${r.traa}`;
+    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa }); }
+    look.sun.castShadow = r.shadows;
+    if (look.near) look.near.mesh.visible = r.grass;
+    look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows });
+    smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
+    ROOMS_ON.value = r.rooms ? 1 : 0;
+    look.setGroundLite(r.liteGround);
+    report.rung = RUNGS.indexOf(r);
+  }, Number(new URLSearchParams(location.search).get('rung') ?? 0) || 0, !new URLSearchParams(location.search).has('rung'));
+  let lastFrameAt = 0;
+  // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
+  for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
   const view: View & { inset: Inset; gpuMs(): number | null } = {
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
@@ -154,6 +174,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     listen(on) { picks = on; },
     draw(s: Snapshot) {
       stages.firstDraw ??= Math.round(performance.now() - t0);
+      const now = performance.now();
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
@@ -173,9 +194,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       }
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
+      // (The layers' JavaScript this frame, ms, for the measure.)
+      report.cpuMs = +(performance.now() - now).toFixed(2);
       if (inFlight) return;
       inFlight = true;
-      void look.render().then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      const submit = performance.now();
+      // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
+      // draws' own pace is the screen's, not the picture's.)
+      void look.render().then(() => { const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);

@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, float, fract, min, mix, normalize, positionWorld, select, sin, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, float, fract, min, mix, normalize, positionWorld, select, sin, uniform, vec3 } from 'three/tsl';
 
 type F = THREE.Node<'float'>;
 type V = THREE.Node<'vec3'>;
@@ -22,6 +22,9 @@ type V = THREE.Node<'vec3'>;
  * share of windows with a curtain. */
 // (Dim: a room seen from the sunny street is far darker than the street.)
 const ROOM = { depth: 3.2, back: [0.1, 0.085, 0.065], side: [0.065, 0.055, 0.045], floor: [0.035, 0.026, 0.018], ceiling: [0.13, 0.12, 0.105], curtain: 0.55 } as const;
+
+/** Whether the rooms are drawn (the quality ladder's low rungs leave the pane's own picture: src/render/look/quality.ts). */
+export const ROOMS_ON = uniform(1);
 
 /** The colour seen through a window's glass, as much as `glassy` (0..1, soft at the glass's edge), over `pane` (the
  * picture's own colour). */
@@ -52,5 +55,5 @@ export function windowRoom(pane: V, glassy: F): V {
   // The pane's reflection over the room by the angle (Schlick, glass's 4 % head on).
   const cos = ray.dot(out).negate().clamp(0, 1), fresnel = float(0.04).add(float(0.96).mul(float(1).sub(cos).pow(5)));
   const glass = mix(room, pane, fresnel.mul(0.7).add(0.3));
-  return mix(pane, glass, glassy);
+  return mix(pane, glass, glassy.mul(ROOMS_ON));
 }

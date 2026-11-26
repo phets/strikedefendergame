@@ -88,6 +88,12 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   const contact = float(1).sub(clamp(float(1).sub(up.div(0.7)), 0, 1).mul(0.55)).mul(float(1).sub(clamp(float(1).sub(wallTop.sub(up).div(1.1)), 0, 1).mul(0.5)));
   mat.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
   mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
+  // Its plain twin (the quality ladder's low rungs): the sheet's colour and tint alone, the mesh's own normals.
+  const plain = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: 0.85 });
+  plain.colorNode = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
+  // (The mesh's normals as the full material reads them: double sided, a face seen from behind went black.)
+  plain.normalNode = transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3')));
+  mat.userData.plain = plain;
   return mat;
 }
 

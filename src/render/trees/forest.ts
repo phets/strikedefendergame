@@ -44,7 +44,10 @@ const PICTURE = 256, STAND_IN_LIGHT = band('standInLight', 1), CROWN = 0.045;
 export interface ForestStats { near: number; middle: number; middleFar: number; standIn: number; total: number; chunks: number }
 
 /** The forest: what to add to the scene, `update` (the lists for the camera), and the counts. */
-export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number } }
+export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number };
+  /** The quality ladder's settings (src/render/look/quality.ts): the share of each band's budget drawn as trees (the rest
+   * left to the next band and the hull), and whether the stand-ins cast shadows. */
+  setQuality(q: { budget: number; standInShadows: boolean }): void }
 
 /** A band's meshes for one variant: one instanced mesh per part (bark, leaves), grown as needed. */
 class BandMeshes {
@@ -159,6 +162,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
   // The bands this frame: the measure's, widened with the camera's height over the ground (the play camera, 300 to
   // 1,500 m up, sees trees as large as a low camera does at the same distance: they keep their level and their shadows).
   const b = { near: 0, middle: 0, middleFar: 0, standIn: 0 };
+  let budgetShare = 1;
   const update = (camera: THREE.PerspectiveCamera) => {
     camera.getWorldDirection(dir);
     if (camera.position.distanceTo(last) < RECHOOSE && dir.angleTo(lastDir) < RETURN) return;
@@ -194,7 +198,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     let reached = 0;
     for (const { c, d } of seen) {
       const k0 = start[c]!, k1 = start[c + 1]!, n = k1 - k0;
-      const fits = (name: keyof typeof used, limit: number) => d < limit && used[name] + n <= BUDGET[name];
+      const fits = (name: keyof typeof used, limit: number) => d < limit && used[name] + n <= BUDGET[name] * budgetShare;
       const band = fits('near', b.near) ? 'near' : fits('middle', b.middle) ? 'middle' : fits('middleFar', b.middleFar) ? 'middleFar' : fits('standIn', b.standIn) ? 'standIn' : null;
       if (!band) break;
       used[band] += n;
@@ -233,5 +237,11 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     const sum = (a: Uint32Array) => a.reduce((p, c) => p + c, 0);
     Object.assign(stats, { near: sum(counts.near), middle: sum(counts.middle), middleFar: sum(counts.middleFar), standIn: sum(counts.standIn) });
   };
-  return { group, update, stats, bands: b };
+  const setQuality = (q: { budget: number; standInShadows: boolean }) => {
+    budgetShare = q.budget;
+    for (const st of stand) st.mesh.castShadow = q.standInShadows && SHADOWED_STAND_INS;
+    // (The lists made again at the next update, with the new budgets.)
+    last.set(Infinity, 0, 0);
+  };
+  return { group, update, stats, bands: b, setQuality };
 }

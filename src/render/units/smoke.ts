@@ -67,6 +67,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   glows.renderOrder = 6;
   const lights = Array.from({ length: FIRE.lights }, () => { const l = new THREE.PointLight(FIRE.light, 0, FIRE.reach, 2); l.castShadow = false; return l; });
   scene.add(mesh, shadows, glows, ...lights);
+  let lightCount: number = FIRE.lights;
   /** When each wreck was first seen knocked out (its fire's start), s. */
   const burning = new Map<string, number>();
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -136,7 +137,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         }
       }
       fires.sort((a, b) => a.dist - b.dist);
-      lights.forEach((l, k) => { const f = fires[k]; l.intensity = f ? FIRE.strength * f.heat : 0; if (f) l.position.set(f.x, f.z, -f.y); });
+      lights.forEach((l, k) => { const f = k < lightCount ? fires[k] : undefined; l.intensity = f ? FIRE.strength * f.heat : 0; l.visible = !!f; if (f) l.position.set(f.x, f.z, -f.y); });
       mesh.count = shadows.count = n;
       glows.count = g;
       for (const o of [mesh, shadows, glows]) o.instanceMatrix.needsUpdate = true;
@@ -144,6 +145,9 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       (flat.getAttribute('aShade') as THREE.InstancedBufferAttribute).needsUpdate = true;
       (glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute).needsUpdate = true;
     },
+    /** The quality ladder's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
+     * the puffs cast shadows on the ground. */
+    setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); shadows.visible = q.shadows; },
     dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geo, flat, glowGeo]) o.dispose(); for (const o of [mat, shadowMat, glowMat]) o.dispose(); },
   };
 }
