@@ -7,7 +7,7 @@
  * @module
  */
 
-import { flightAt } from '../rules/air';
+import { flightAt, flightHeight } from '../rules/air';
 import { vehiclePlace, type Battle } from '../rules/battle';
 import { TRAIL_S } from '../ui/threat';
 import type { MissilePose, Snapshot, Xyz } from '../render/view';
@@ -23,7 +23,7 @@ export function airSnapshot(heightAt: (x: number, y: number) => number) {
     const f = s.flights.find(q => q.id === id);
     if (!f) return null;
     const p = flightAt(f, s.time);
-    return { x: p.x, y: p.y, z: heightAt(p.x, p.y) + f.height };
+    return { x: p.x, y: p.y, z: heightAt(p.x, p.y) + flightHeight(f, s.time) };
   };
   /** Where vehicle `id` fires from (z above sea level), or null. */
   const vehicleFire = (s: Battle, id: string): Xyz | null => {

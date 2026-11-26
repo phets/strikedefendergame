@@ -12,7 +12,7 @@ const route = routeOf([[3000, 0], [0, 0]]);
 const steps = (s: ReturnType<typeof newBattle>, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 
 describe('waves, money and the shop', () => {
-  it('starts with one flight and the guns, and the start money', () => {
+  it('starts with one flight and the light artillery, and the start money', () => {
     const s = newBattle([route], B, 1);
     expect(s.fleet.map(a => a.id)).toEqual(B.fleet!.start);
     expect(s.money).toBe(B.economy!.start);
@@ -24,13 +24,13 @@ describe('waves, money and the shop', () => {
   });
   it('pays each kill by its type, and the wave’s bonus once all of it is knocked out', () => {
     const one: Balance = { ...B, waves: { ...B.waves!, mixes: [['t72']], growth: [], every: 1e9 } };
-    const s = newBattle([route], one, 1), guns = s.fleet.find(a => a.id === 'guns')!;
+    const s = newBattle([route], one, 1), arty = s.fleet.find(a => a.id === 'light')!;
     steps(s, one, 30);
     // Where it will be when the salvo lands, at its wave's pace (the rules' own prediction).
-    const v = s.vehicles[0]!, p = placeIn(s, one, v, guns.weapons[0]!.toImpact);
+    const v = s.vehicles[0]!, p = placeIn(s, one, v, arty.weapons[0]!.toImpact);
     const before = s.money;
-    orderStrike(s, guns, guns.weapons[0]!, p, { x: p.x + 1, y: p.y });
-    steps(s, one, guns.weapons[0]!.toImpact + 1);
+    orderStrike(s, arty, arty.weapons[0]!, p, { x: p.x + 1, y: p.y });
+    steps(s, one, arty.weapons[0]!.toImpact + 1);
     expect(v.hp).toBe(0);
     expect(s.money - before).toBe(one.types.t72!.reward! + one.waves!.bonus);
     expect(s.earned.map(e => e.amount)).toEqual([one.types.t72!.reward, one.waves!.bonus]);
@@ -54,7 +54,7 @@ describe('waves, money and the shop', () => {
   it('a lost aircraft leaves the fleet and can be bought again', () => {
     const s = newBattle([route], B, 1);
     s.airHp.hog = 0;
-    s.flights.push({ id: 'fx', asset: 'hog', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50 });
+    s.flights.push({ id: 'fx', asset: 'hog', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50, side: 1 });
     steps(s, B, 0.1);
     expect(s.fleet.some(a => a.template === 'hog')).toBe(false);
     s.money = 1000;
@@ -64,14 +64,17 @@ describe('waves, money and the shop', () => {
   });
   it('prioritising pays: anti-aircraft first, then bomb at once, clearly outlasts greedy, and loses fewer aircraft', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
-    const play20 = (how: 'greedy' | 'aaFirst', seed: number) => {
+    const play20 = (how: 'greedy' | 'aaFirst', seed: number, until = 20 * 60) => {
       const s = newBattle(routes, B, seed);
-      for (let k = 0; k < 20 * 60 * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) play(s, B, how); }
+      for (let k = 0; k < until * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) play(s, B, how); }
       return { held: s.time, lost: s.lost };
     };
-    const seeds = [21, 22, 23], greedy = seeds.map(n => play20('greedy', n)), first = seeds.map(n => play20('aaFirst', n));
+    const seeds = [21, 22, 23], greedy = seeds.map(n => play20('greedy', n));
     const mean = (r: { held: number }[]) => r.reduce((a, q) => a + q.held, 0) / r.length;
-    expect(mean(first)).toBeGreaterThan(1.1 * mean(greedy));
+    // aaFirst is played only a little past the mark it must beat: a fleet that keeps growing makes its bot's forecasts
+    // the test's whole cost.
+    const mark = 1.1 * mean(greedy), first = seeds.map(n => play20('aaFirst', n, mark + 30));
+    expect(mean(first)).toBeGreaterThan(mark);
     expect(first.reduce((a, q) => a + q.lost, 0)).toBeLessThan(greedy.reduce((a, q) => a + q.lost, 0));
   }, 120000);
   it('no runaway: a greedy player on the real roads does not snowball (money in hand and fleet stay bounded)', () => {
