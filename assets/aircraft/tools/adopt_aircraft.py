@@ -811,6 +811,7 @@ GLYPHS = {  # segments on a 4 x 6 grid, (x0, y0, x1, y1), y up: the build's own 
     "6": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (4, 0, 4, 3), (4, 3, 0, 3)], "7": [(0, 6, 4, 6), (4, 6, 1.5, 0)],
     "8": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (0, 3, 4, 3)], "9": [(4, 3, 0, 3), (0, 3, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
     "H": [(0, 0, 0, 6), (4, 0, 4, 6), (0, 3, 4, 3)], "N": [(0, 0, 0, 6), (0, 6, 4, 0), (4, 0, 4, 6)], "O": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
+    "M": [(0, 0, 0, 6), (0, 6, 2, 3), (2, 3, 4, 6), (4, 6, 4, 0)], "Y": [(0, 6, 2, 3), (4, 6, 2, 3), (2, 3, 2, 0)],
     "T": [(0, 6, 4, 6), (2, 6, 2, 0)], "E": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (0, 3, 3, 3)], "P": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3)],
     "C": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0)], "-": [(0.5, 3, 3.5, 3)], " ": []}
 
@@ -873,6 +874,39 @@ save_png(np.stack([ao[..., 0], ro[..., 0], me_[..., 0], np.ones_like(ao[..., 0])
 dm = px(IMGS["damage"]); dm[..., 3] = 1.0
 save_png(dm, NAME + "_damage")
 
+# ---------------------------------------------------------------- rotor discs: translucent, hidden by default, shown spinning
+DISCS = CFG.get("discs", [])
+for lvl in ("near", "middle"):
+    for dsc in DISCS:
+        par = bpy.data.objects.get(f"{lvl}_{dsc['node']}")
+        if par is None:
+            continue
+        r, n = dsc["radius"], 48
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
+        pt = (lambda a_, b_: (a_, b_, 0.0)) if dsc.get("plane", "xy") == "xy" else (lambda a_, b_: (0.0, a_, b_))
+        cen = bm.verts.new(pt(0.0, 0.0))
+        ring = [bm.verts.new(pt(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n))) for k in range(n)]
+        for k in range(n):
+            for f_ in (bm.faces.new([cen, ring[k], ring[(k + 1) % n]]),):
+                for l_ in f_.loops:                                   # one side (the material is double-sided), mapped flat
+                    q = [c_ for c_ in l_.vert.co if True]
+                    a2, b2 = (q[0], q[1]) if dsc.get("plane", "xy") == "xy" else (q[1], q[2])
+                    l_[uvl].uv = (0.5 + a2 / (2 * r), 0.5 + b2 / (2 * r))
+        me = bpy.data.meshes.new(f"{lvl}_{dsc['name']}_disc"); bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new(f"{lvl}_{dsc['name']}", me); col.objects.link(o); o.parent = par
+        o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = Matrix.Translation(dsc.get("offset", (0, 0, 0)))
+        o["hiddenByDefault"] = True
+if DISCS:                                                             # the disc's image: a faint blur, denser toward the tips
+    F_ = 256
+    yy_, xx_ = np.mgrid[0:F_, 0:F_].astype(np.float32) / (F_ - 1)
+    rr = np.sqrt((xx_ - 0.5) ** 2 + (yy_ - 0.5) ** 2) * 2
+    al = np.clip((rr - 0.08) / 0.1, 0, 1) * (0.16 + 0.14 * rr) + 0.22 * np.exp(-((rr - 0.95) / 0.03) ** 2)
+    al = np.where(rr <= 1.0, np.clip(al * (0.85 + 0.15 * np.cos(rr * 40.0)), 0, 1), 0.0)
+    dimg = np.stack([np.full_like(al, 0.06), np.full_like(al, 0.06), np.full_like(al, 0.055), al], -1)
+    im_ = bpy.data.images.new(NAME + "_disc", F_, F_, alpha=True); im_.colorspace_settings.name = "sRGB"
+    im_.pixels.foreach_set(np.ascontiguousarray(dimg, np.float32).ravel())
+    im_.filepath_raw = os.path.join(OUT, NAME + "_disc.png"); im_.file_format = "PNG"; im_.save()
+
 # ---------------------------------------------------------------- export: only the game's nodes, one material
 for o in SRC:
     bpy.data.objects.remove(o, do_unlink=True)
@@ -899,14 +933,17 @@ def finish(path):
     b = open(path, "rb").read()
     jl = struct.unpack_from("<I", b, 12)[0]
     g = json.loads(b[20:20 + jl]); bin_ = b[20 + jl + 8:]
-    g["images"] = [{"uri": NAME + s + ".png"} for s in ("_albedo", "_normal", "_orm", "_damage")]
+    g["images"] = [{"uri": NAME + s + ".png"} for s in ("_albedo", "_normal", "_orm", "_damage") + (("_disc",) if DISCS else ())]
     g["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
-    g["textures"] = [{"source": i, "sampler": 0} for i in range(4)]
+    g["textures"] = [{"source": i, "sampler": 0} for i in range(len(g["images"]))]
     g["materials"] = [{"name": NAME, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 2}},
                        "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}, "extras": {"damage": DAMAGE}}]
+    if DISCS:                                                         # the rotor discs: their own blended material
+        g["materials"].append({"name": NAME + "_disc", "pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0,
+                               "roughnessFactor": 1}, "alphaMode": "BLEND", "doubleSided": True})
     for m in g["meshes"]:
         for p in m["primitives"]:
-            p["material"] = 0
+            p["material"] = 1 if (DISCS and m.get("name", "").endswith("_disc")) else 0
     for nd_ in g["nodes"]:
         for lvl in ("near_", "middle_", "far_"):
             if nd_.get("name", "").startswith(lvl):
