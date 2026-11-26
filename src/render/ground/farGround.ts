@@ -90,7 +90,8 @@ export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchF
   geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
   geo.setIndex(idx);
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true });
+  // (Drawn further toward the eye than the far ground itself, which is offset too.)
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   mat.opacityNode = float(1).sub(smoothstep(0.6, 1, attribute<'float'>('aAcross', 'float').abs()));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -129,10 +130,12 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   // Blended, not alpha-hashed: the hash is fixed per place, so with a still camera its dither showed as speckle.
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true });
+  // (Drawn a little toward the eye: where the patch's own ground stands a few centimetres above it, along the patch's
+  // edge, the patch showed through as a dark line down the edge.)
+  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const east = positionWorld.x, north = positionWorld.z.negate(), A = attribute<'vec4'>('aWa', 'vec4'), B = attribute<'vec2'>('aWb', 'vec2');
   const meadow = groundLife(groundSample(colors, 0, east, north), east, north), soil = groundSample(colors, 1, east, north);
-  const farm = fields(east, north, soil, meadow);
+  const crops = fields(east, north, soil, meadow), farm = crops.color;
   const color: V = meadow.mul(A.x).add(farm.mul(A.y)).add(groundSample(colors, 2, east, north).mul(A.z)).add(groundSample(colors, 5, east, north).mul(A.w))
     // (Built-up: mostly gardens and yards, a little gravel, darker than either (roofs' and walls' shade). Gravel-pale,
     // the haze made the far villages' ground white mist.)
@@ -144,16 +147,22 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   // (Wholly opaque outside the patch: nothing lies under it there.)
   const out = dx.max(dy);
   // Its made-up fields stay out of the band (the lead: pale blotches where they lay over the patch's own fields): where
-  // its land is farmland, it lets the patch's ground show until close to the patch's edge.
-  const farmShare = A.y.div(total), inside = float(1).sub(smoothstep(float(-BLEND * 0.3), float(0), out));
-  mat.opacityNode = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60))).mul(float(1).sub(farmShare.mul(inside))).max(step(float(0), out));
+  // its land is farmland, it lets the patch's ground show, a whole field at a time, by where the field's middle lies
+  // (a field reaching further in than about 60 m, give or take, is the patch's), so the made-up fields and the patch's
+  // own meet along the fields' edges, not along the patch's straight edge.
+  const outOf = (q: THREE.Node<'vec2'>) => float(b.x0).sub(q.x).max(q.x.sub(b.x0 + b.size)).max(float(b.y0).sub(q.y)).max(q.y.sub(b.y0 + b.size));
+  const farmShare = A.y.div(total), inside = step(outOf(crops.middle).add(crops.pick.mul(120)), float(-60)).mul(step(out, float(0)));
+  // (A made-up field is drawn whole or not at all; the other land dissolves into the patch as before.)
+  const dissolve = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60)));
+  mat.opacityNode = mix(dissolve, float(1).sub(inside), farmShare).max(step(float(0), out));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }
 
-/** Farmland by rule: strips turned block by block, each its crop, grass verges between (the module comment). */
-function fields(east: F, north: F, soil: V, grass: V): V {
+/** Farmland by rule: strips turned block by block, each its crop, grass verges between (the module comment); and the
+ * middle of the strip at (`east`, `north`), with a seeded number of its own. */
+function fields(east: F, north: F, soil: V, grass: V): { color: V; middle: THREE.Node<'vec2'>; pick: F } {
   const block = floor(vec2(east, north).div(FIELD.block)), turn = mx_cell_noise_float(vec3(block, 3)).mul(Math.PI);
   const c = cos(turn), s = sin(turn);
   const warp = vec2(mx_noise_float(vec3(east.div(160), north.div(160), 11)), mx_noise_float(vec3(east.div(160), north.div(160), 17))).mul(FIELD.wander);
@@ -168,5 +177,6 @@ function fields(east: F, north: F, soil: V, grass: V): V {
   const field = select(ploughed, mix(soil, vec3(0.2, 0.13, 0.055), 0.72), crop.mul(lum).mul(mx_cell_noise_float(vec3(cell, 5)).mul(0.25).add(0.88)));
   // The grass verge where fields meet.
   const edge = f.min(vec2(1, 1).sub(f)).mul(vec2(FIELD.length, FIELD.width)), toEdge = edge.x.min(edge.y);
-  return mix(grass, field, smoothstep(float(FIELD.verge * 0.5), float(FIELD.verge), toEdge));
+  const middle = cell.add(0.5).mul(vec2(FIELD.length, FIELD.width)).sub(warp), mid = vec2(middle.x.mul(c).sub(middle.y.mul(s)), middle.x.mul(s).add(middle.y.mul(c)));
+  return { color: mix(grass, field, smoothstep(float(FIELD.verge * 0.5), float(FIELD.verge), toEdge)), middle: mid, pick };
 }

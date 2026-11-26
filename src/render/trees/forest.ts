@@ -124,8 +124,7 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
   const px = texture(pic.map, uv());
   mat.colorNode = px.rgb.mul(pic.gain * STAND_IN_LIGHT);
-  // (The mips' alpha thins toward the outline's average; raised, so a far crown keeps its size.)
-  mat.opacityNode = px.a.mul(1.6);
+  mat.opacityNode = px.a;
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
   mesh.count = 0;
