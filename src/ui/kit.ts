@@ -1,8 +1,8 @@
 /**
  * The HUD's kit (a video game): "the forward air controller's field kit, 1985", one family of physical things (worn
  * olive-drab metal, matte display glass) drawn with DOM, CSS and pre-made plate images only, in perspective, every
- * length scaled with the screen's height. Its sheet (src/ui/kit.css) rides inside the script, so both one-file builds carry it with no change
- * to their pages; `useKit` puts it in the page once.
+ * length scaled with the screen's height. Its sheet (src/ui/kit.css) rides inside the script, so both one-file builds
+ * carry it with no change to their pages; `useKit` puts it in the page once.
  *
  * @module
  */
@@ -13,8 +13,8 @@ import glass from './plates/hud-plate-glass.webp?inline';
 import struck from './plates/hud-plate-tag-struck.webp?inline';
 
 /** The material plates (src/ui/plates: generated images, inside the script as data URLs in every build), as the
- * sheet's variables. */
-const PLATES = `.kit { --kit-plate-frame: url("${frame}"); --kit-plate-solid: url("${solid}"); --kit-plate-glass: url("${glass}"); --kit-plate-struck: url("${struck}"); }`;
+ * sheet's variables; with its plate, the solid metal needs no paint under it. */
+const PLATES = `.kit { --kit-plate-frame: url("${frame}"); --kit-plate-solid: url("${solid}"); --kit-plate-glass: url("${glass}"); --kit-plate-struck: url("${struck}"); } .kit .kit-solid { background: none; }`;
 
 /** Puts the kit's sheet in the page (once), and marks `host` as one of the kit's things. */
 export function useKit(host: HTMLElement): void {
