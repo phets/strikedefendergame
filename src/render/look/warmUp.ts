@@ -7,6 +7,10 @@
  * through the real chain twice, then all put back as it was. The lights are left as they are: their set is the play's
  * (smoke.ts keeps it fixed), and a light shown here would build the shaders for a set the play never has.
  *
+ * Each draw waits for the next animation frame: three runs a node's update before drawing (a shadow map's, for one) at
+ * most once a frame (its frame id moves on with requestAnimationFrame), so draws in the same frame skipped the
+ * drawn-once shadow map of the laptop's rungs (staticSun.ts) and the first G into L70 built its shaders, seconds.
+ *
  * @module
  */
 
@@ -23,9 +27,14 @@ export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Pro
     if (inst.isInstancedMesh && inst.count === 0) { inst.count = 1; undo.push(() => { inst.count = 0; }); }
   });
   try {
+    await nextFrame();
     await draw();
+    await nextFrame();
     await draw();
   } finally {
     for (const u of undo.reverse()) u();
   }
 }
+
+/** The next animation frame (or 100 ms, in a hidden tab, where frames stop). */
+const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
