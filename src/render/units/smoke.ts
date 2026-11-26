@@ -8,7 +8,9 @@
  *   downwind (FIRE.s), then thinning (FIRE.fade); a flickering glow at its foot, and, for the wrecks nearest the
  *   camera, a real point light, so the walls and ground near it are lit orange;
  * - each puff lit on the sun's side and shaded on the other (the sun's direction on the screen), lighter on top;
- * - each puff's soft shadow on the ground, cast away from the sun.
+ * - each puff's soft shadow on the ground, cast away from the sun;
+ * - **signal smoke**: a coloured stream from a smoke pot (the player's position, commandPost.ts), rising slowly and
+ *   leaning far downwind, so the place is found from kilometres off.
  *
  * Puffs are quads turned to the camera, a soft round with a ragged edge from noise; placed by a hash of their source so
  * the same smoke is the same every frame.
@@ -21,15 +23,23 @@ import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 }
 import type { BurstPose, UnitPose } from '../view';
 import { uploadUsed } from '../uploadUsed';
 
-/** The most puffs drawn at once; the wind (east, north), m/s. */
-const MAX = 4000, WIND = [2.2, 1.1] as const;
+/** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
+const MAX = 4000;
+export const WIND = [2.2, 1.1] as const;
 /** A hit's dust: how long, its puffs, how fast they rise and how that slows, their size over the hit's radius (birth,
  * end), its density, its colour (linear). */
 const DUST = { s: 6, puffs: 7, rise: 4, decay: 0.5, from: 0.15, to: 0.5, density: 0.55, colour: [0.42, 0.36, 0.28] } as const;
 /** A wreck's fire: how long it burns from when it is first seen knocked out, s, and how long its smoke thins after;
  * puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its density, its colour; the
  * point lights' count, colour, strength and reach (m). */
+/** A smoke pot's stream: puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its
+ * density. */
+const SIGNAL = { puffs: 20, life: 16, rise: 3.6, from: 4, to: 24, density: 0.7 } as const;
 const FIRE = { s: 50, fade: 40, puffs: 18, life: 10, rise: 7, from: 2, to: 15, density: 0.9, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
+
+/** A smoke pot: where (the area's frame, m), its smoke's colour (linear), and its density and size over SIGNAL's (1 when
+ * not given). */
+export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number }
 
 /** A seeded number in 0 … 1 from a source and a puff. */
 const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -91,8 +101,8 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   };
   return {
     /** The dust of every hit in `landed` younger than DUST.s at `time`, and the fire and smoke of every wreck in
-     * `units`, turned to `camera`. */
-    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = []) {
+     * `units`, and each smoke pot's stream in `signals`, turned to `camera`. */
+    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = []) {
       n = 0;
       if (sun) sunDir.subVectors(sun.position, sun.target.position).normalize();
       else sunDir.set(-0.5, 0.75, 0.3).normalize();
@@ -112,6 +122,15 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
           const rise = (DUST.rise / DUST.decay) * (1 - Math.exp(-DUST.decay * a));
           const size = hit.radius * (DUST.from + (DUST.to - DUST.from) * Math.sqrt(f)) * (0.8 + hash(key, k + 40) * 0.4);
           puff(hit.x + ox + WIND[0] * a * 0.5, hit.y + oy + WIND[1] * a * 0.5, ground + size * 0.35 + rise, size, f, DUST.colour, DUST.density, hash(key, k + 50), camera, ground);
+        }
+      }
+      // Each smoke pot's stream, leaning far downwind.
+      for (const sg of signals) {
+        const ground = heightAt(sg.x, sg.y), key = sg.x * 0.37 + sg.y * 0.71;
+        for (let k = 0; k < SIGNAL.puffs; k++) {
+          const phase = (time / SIGNAL.life + k / SIGNAL.puffs + hash(key, k) * 0.05) % 1, a = phase * SIGNAL.life;
+          const big = sg.size ?? 1, size = (SIGNAL.from + (SIGNAL.to - SIGNAL.from) * Math.sqrt(phase)) * big, rise = SIGNAL.rise * big * a * (1 - phase * 0.3);
+          puff(sg.x + WIND[0] * a * 1.6, sg.y + WIND[1] * a * 1.6, ground + 1 + rise, size, phase, sg.colour, SIGNAL.density * (sg.density ?? 1), hash(key, k + 50), camera, ground);
         }
       }
       // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
