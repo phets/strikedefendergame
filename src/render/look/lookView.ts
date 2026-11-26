@@ -285,6 +285,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
   for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
+  // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
+  // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
+  await look.render();
+  await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone();
   stages.warm = Math.round(performance.now() - t0);
   return view;
 }

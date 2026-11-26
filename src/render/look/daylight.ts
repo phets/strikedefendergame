@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { convertToTexture, densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -131,8 +131,29 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const grade = (lit: THREE.Node<'vec3'>) => saturation(lit, float(tuned('sat', SATURATION))).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
   // The full chain: the scene with its normals and motion, GTAO, the grade, TRAA.
   const scenePass = pass(scene, camera);
-  scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
+  // (No velocity written by the scene: with it three keeps every instanced mesh's previous matrices, copying and
+  // sending the whole of each buffer every frame, used or not: about 9 MB a frame and seconds of slow frames when the
+  // woods' lists were made again (the Architect's camera jump to the aircraft). TRAA reprojects by the camera's own
+  // motion instead, from the depth: what moves on its own (the aircraft, the vehicles, the smoke) is held by TRAA's
+  // clamp to its neighbourhood.)
+  scenePass.setMRT(mrt({ output, normal: normalView }));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
+  // The camera's motion at each pixel, as three's velocity (this frame's NDC less the last's, unjittered): the point
+  // under the pixel (from the depth, by this frame's inverse view-projection) seen by the last frame's.
+  const viewProjLast = uniform(new THREE.Matrix4()), viewProjInverse = uniform(new THREE.Matrix4());
+  const ndc = vec2(screenUV.x.mul(2).sub(1), float(1).sub(screenUV.y.mul(2)));
+  const world = viewProjInverse.mul(vec4(ndc, depth.sample(screenUV).x, 1));
+  const last = viewProjLast.mul(vec4(world.xyz.div(world.w), 1));
+  const cameraMotion = convertToTexture(vec4(ndc.sub(last.xy.div(last.w)), 0, 1));
+  const viewProj = new THREE.Matrix4();
+  let hasLast = false;
+  /** This frame's matrices set (before TRAA jitters the projection), the last frame's kept. */
+  const track = () => {
+    camera.updateMatrixWorld();
+    viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (!hasLast) { viewProjLast.value.copy(viewProj); hasLast = true; }
+    viewProjInverse.value.copy(viewProj).invert();
+  };
   // (Reaching 2.5 m, not GTAO's 0.25: from the play view that found nothing; this darkens the gaps between houses and
   // the ground at their walls.)
   const gtao = ao(depth, scenePass.getTextureNode('normal'), camera);
@@ -152,10 +173,10 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
-    pipeline.outputNode = over(o.traa ? traa(graded, depth, scenePass.getTextureNode('velocity'), camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded) as THREE.Node;
+    pipeline.outputNode = over(o.traa ? traa(graded, depth, cameraMotion, camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
-  return { render: async () => pipeline.render(), configure };
+  return { render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure };
 }
