@@ -26,6 +26,7 @@ import { groundMarks } from '../units/groundMarks';
 import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { commandPost } from '../units/commandPost';
+import { aaReach } from '../units/aaReach';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
@@ -98,6 +99,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
+  // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
+  const reach = aaReach();
   const posts = new Map<string, ReturnType<typeof commandPost>>();
   const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
   for (const p of options.positions ?? []) postOf(p.id);
@@ -236,11 +239,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       blobs.update(s.units);
       markers.update(s.units, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
-      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals);
+      reach.update(s.aa ?? [], s.clock.time, perPx);
+      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, reach.puffs);
       planes.update(s.aircraft, perPx, heightAt);
       aircraft3d.update(s, perPx);
-      // (The roadblocks' tracer drawn as the guns' fire.)
-      fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx);
+      // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
+      fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx, reach.extra);
       if (win) {
         // The attack aircraft: the fleet's asset with a guided weapon (the trial's one window).
         lastHud = s.hud;
