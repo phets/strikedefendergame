@@ -18,6 +18,7 @@
  */
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
+import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
 
 /** What drawing the marker needs of the page: the camera's heading (rad, clockwise from north) among it. */
 export interface WaveEntryContext {
@@ -52,7 +53,7 @@ export function waveEntrySvg(c: WaveEntryContext, wave: WaveEntryView | null, no
   const inS = Math.max(0, wave.inS), rate = 0.5 + 3.5 * Math.max(0, 1 - inS / 40), beat = 0.5 + 0.5 * Math.sin(now * rate * 2 * Math.PI);
   const isUrgent = inS < MARK.urgentS;
   const defs = `<defs><filter id="wave-sil"><feFlood flood-color="${DARK}"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="wave-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><filter id="wave-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>`;
-  return defs + (isOn ? chevronsSvg(c, wave, at, now) + boardSvg(c, wave, at, counts, inS, beat, isUrgent) : edgeSvg(c, at, counts, inS, beat));
+  return defs + (isConsole() ? consoleDefs() : '') + (isOn ? chevronsSvg(c, wave, at, now) + boardSvg(c, wave, at, counts, inS, beat, isUrgent) : edgeSvg(c, at, counts, inS, beat));
 }
 
 /** The metres a pixel covers at `p` (projected `q`), across the view. */
@@ -95,6 +96,7 @@ function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: 
 
 /** The plate's drawing, `w` × `h` units, its silhouettes' band `band` high over its countdown strip. */
 function plateSvg(w: number, h: number, band: number, counts: readonly [string, number][], inS: number, beat: number, isUrgent: boolean): string {
+  if (isConsole()) return consolePlateSvg(w, h, band, counts, inS, beat, isUrgent);
   const cell = (w - 32) / Math.max(1, counts.length), rim = isUrgent ? 10 + 6 * beat : 6 + 4 * beat;
   const sil = counts.map(([t, n], k) => {
     const url = portraitOf(t), x = 16 + k * cell, iw = cell * 0.92, ih = Math.min(band - 70, iw * 0.625);
@@ -125,4 +127,20 @@ function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boo
   const tip = r + 14 + 6 * beat, arrow = [[tip, 0], [r - 4, 14], [r - 4, -14]].map(([u, v]) => `${(x + Math.cos(a) * u! - Math.sin(a) * v!).toFixed(1)},${(y + Math.sin(a) * u! + Math.cos(a) * v!).toFixed(1)}`).join(' ');
   return `<g class="pane wave-entry"><polygon points="${arrow}" fill="${RED}"/>`
     + `<g transform="translate(${(x - pw / 2).toFixed(1)},${(y - ph / 2).toFixed(1)}) scale(${scale.toFixed(4)})">${plateSvg(512, 340, 220, counts, inS, beat, inS < MARK.urgentS)}</g></g>`;
+}
+
+/** The plate as a console module (the `console` style, src/ui/consoleBoard.ts): a dark bezel, the wave's vehicles red
+ * phosphor silhouettes with their counts on dark glass, the countdown amber in a seven-segment window, red in its last
+ * seconds, the bezel's rim beating red. */
+function consolePlateSvg(w: number, h: number, band: number, counts: readonly [string, number][], inS: number, beat: number, isUrgent: boolean): string {
+  const inset = 18, cell = (w - 2 * inset) / Math.max(1, counts.length);
+  const sil = counts.map(([t, n], k) => {
+    const url = portraitOf(t), x = inset + k * cell, iw = cell * 0.9, ih = Math.min(band - 80, iw * 0.625);
+    return (url ? `<image href="${url}" x="${(x + (cell - iw) / 2).toFixed(1)}" y="${(inset + 8).toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" filter="url(#con-sil-red)" preserveAspectRatio="xMidYMid meet"/>` : '')
+      + `<text x="${(x + cell / 2).toFixed(1)}" y="${band - 6}" text-anchor="middle" fill="${CONSOLE.red}" style="font:44px Kit, 'Share Tech Mono', monospace">×${n}</text>`;
+  }).join('');
+  const s = Math.ceil(inS), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const rim = `rgba(255,68,51,${(0.35 + 0.65 * beat).toFixed(2)})`;
+  return bezel(w, h, inset, rim) + sil + scanLines(inset, inset, w - 2 * inset, band - inset)
+    + segments(inset + 30, band + 6, w - 2 * inset - 60, h - band - 24, clock, isUrgent ? CONSOLE.red : CONSOLE.amber);
 }

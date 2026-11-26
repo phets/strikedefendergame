@@ -146,7 +146,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (isDropping) mood.droppedAt = now;
     mood.hold = hold;
     mood.inside = inside;
-    look.post?.setMood(mood.paused, mood.hit);
+    look.post?.setMood(mood.paused, mood.hit, document.documentElement.dataset.style === 'console' ? 1 : 0);
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
   report.hit = () => { mood.hit = 1; };
