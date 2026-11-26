@@ -5,16 +5,18 @@
  * - as a disc (the kit): a blue disc over its area, its rim a ring whose lit part is the hold left. As enemy vehicles
  *   get in, the disc pulses toward red and the ring drains; when it falls, the disc turns red and its rim is gone;
  * - as a reticle (the console): a ring with tick marks round it, lit as far as the hold left, a cross-hair at its
- *   centre and a flag tag on a dashed drop line, with no fill; it pulses toward amber under pressure and turns red when
- *   it falls. Seen from near, where the ring would fill the view, only the tag and four corner ticks round the post.
+ *   centre and a flag tag on a dashed drop line, at every distance, over a faint tint; a quarter of the ring dims as
+ *   its share of the hold goes; it pulses toward amber under pressure and turns red when it falls.
  *
  * Every point follows the terrain, projected. When the position is off the screen, a marker at the screen's edge
  * points to it with its rim's state, and becomes the mark again once it is in view (no words).
  *
  * @module
  */
-import { appear, ink, line, marksNow, mix, stroke, type MarkStyle } from './marks';
+import { appear, ink, line, marksNow, mix, stroke, tint, type MarkStyle } from './marks';
 import { catchBox } from './pane';
+import { LINE_MARGIN, screenLine } from './screenLine';
+import { clipToBox, frontArc } from './threat';
 
 /** What drawing the position needs of the page. */
 export interface PositionContext {
@@ -31,6 +33,8 @@ export interface PositionState { x: number; y: number; radius: number; hold: num
 
 /** A screen point. */
 type Px = { x: number; y: number };
+/** The points round a reticle's ring. */
+const RING_STEPS = 64;
 const path = (pts: Px[], close: boolean) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
 
 /** The position as SVG for this frame. */
@@ -47,55 +51,50 @@ export function positionSvg(c: PositionContext, s: PositionState): string {
   if (s.isInWorld && !p.overWorld) return '';
   // Under pressure the mark pulses toward its pressed colour, faster the more are inside.
   const pulse = s.inside > 0 ? 0.5 + 0.5 * Math.sin(s.time * (3 + s.inside)) : 0;
-  if (p.shape === 'reticle') return reticleSvg(m, c, s, centre, ring, on, isLost ? p.lost : mix(p.calm, p.pressed, pulse), h);
-  const fill = isLost ? ink(p.lost, 0.35) : ink(mix(p.calm, p.pressed, pulse), 0.22);
-  let svg = stroke(m, `path d="${path(ring(s.radius, 0, 1), true)}"`, { rgb: p.rim, alpha: 0.35, width: p.rimWidth, fill });
+  if (p.shape === 'reticle') return reticleSvg(m, c, s, centre, isLost ? p.lost : mix(p.calm, p.pressed, pulse));
+  const fill = isLost ? ink(p.lost, 0.35) : ink(mix(p.calm, p.pressed, pulse), p.fill);
+  let svg = stroke(m, `path d="${path(ring(s.radius, 0, 1), true)}"`, { rgb: p.rim, alpha: p.rimAlpha, width: p.rimWidth, fill });
   if (!isLost) svg += stroke(m, `path d="${path(ring(s.radius, 0, s.hold), false)}"`, { rgb: p.arc, alpha: 0.95, width: p.arcWidth, cap: 'round' });
   // A small flag post at the centre: where it is from far off.
   if (centre.isVisible) svg += line(m, centre, { x: centre.x, y: centre.y - 26 }, { rgb: p.post, width: 2 }) + `<path d="M${centre.x},${centre.y - 26}L${centre.x + 14},${centre.y - 21}L${centre.x},${centre.y - 16}Z" fill="${ink(isLost ? p.lost : p.flag)}"/>`;
   return svg;
 }
 
-/** The reticle: the ring (lit as far as the hold left), a dotted ring inside it, tick marks round it, a cross-hair at
- * the centre and a flag tag on a dashed drop line, all in `rgb`, with no fill (the ground under it stays as it is).
- * Seen from near, where the ring would be wider than the style's share of the view's height `viewH`, only the tag and
- * four corner ticks round the post are drawn (lit by quarters of the hold left). */
-function reticleSvg(m: MarkStyle, c: PositionContext, s: PositionState, centre: Px, ring: (r: number, from: number, to: number) => Px[], on: (a: number, r: number) => Px, rgb: string, viewH: number): string {
-  const p = m.position, isLost = s.hold <= 0, hold = Math.max(0, Math.min(1, s.hold));
-  const whole = ring(s.radius, 0, 1), xs = whole.map(q => q.x), ys = whole.map(q => q.y);
-  const isNear = p.maxRing > 0 && Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) > p.maxRing * viewH;
-  // (Appearing, and changing between the ring and the post alone, it eases in.)
-  const shown = appear(m, `position ${s.x} ${s.y}`), a = appear(m, `position ${s.x} ${s.y} ${isNear}`), x = centre.x, y = centre.y, top = y - 58;
-  let svg = '';
-  if (isNear) {
-    // Four corner ticks round the post, each lit while its quarter of the hold is left.
-    const reach = 20 + 10 * (1 - a), arm = 8;
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], k) => {
-      const cx = x + u! * reach, cy = y + v! * reach * 0.6;
-      svg += stroke(m, `path d="M${(cx - u! * arm).toFixed(1)},${cy.toFixed(1)}H${cx.toFixed(1)}V${(cy - v! * arm * 0.6).toFixed(1)}"`, { rgb, alpha: isLost || hold > k / 4 ? 1 : 0.35, width: 2.2 });
-    });
-  } else {
-    // The metres a pixel covers at the centre, across the view (for the ticks' length on the screen).
-    const east = c.project({ x: s.x + 10, y: s.y, z: c.heightAt(s.x, s.y) }), mpp = 10 / Math.max(1, Math.hypot(east.x - centre.x, east.y - centre.y));
-    // It closes in as it appears.
-    const r = s.radius * (1 + 0.25 * (1 - a));
-    svg += stroke(m, `path d="${path(ring(r, 0, 1), true)}"`, { rgb, alpha: isLost ? 0.9 : 0.4, width: p.rimWidth });
-    if (!isLost) svg += stroke(m, `path d="${path(ring(r, 0, hold), false)}"`, { rgb, width: p.rimWidth });
-    svg += stroke(m, `path d="${path(ring(r * 0.75, 0, 1), true)}"`, { rgb, alpha: 0.8, width: 1.4, dash: '2 7' });
-    // The ticks: every ninth long; lit as far round as the hold left.
-    const tick = (k: number) => { const t = (2 * Math.PI * k) / p.ticks, q0 = on(t, r), q1 = on(t, r + (k % 9 === 0 ? 9 : 4) * mpp); return `M${q0.x.toFixed(1)},${q0.y.toFixed(1)}L${q1.x.toFixed(1)},${q1.y.toFixed(1)}`; };
-    const ticks = Array.from({ length: p.ticks }, (_, k) => k), lit = ticks.filter(k => k / p.ticks <= hold && !isLost), dim = ticks.filter(k => !lit.includes(k));
-    if (lit.length) svg += stroke(m, `path d="${lit.map(tick).join('')}"`, { rgb, width: 1.5 });
-    if (dim.length) svg += stroke(m, `path d="${dim.map(tick).join('')}"`, { rgb, alpha: 0.35, width: 1.5 });
+/** The reticle, drawn at every distance: a faint tint over the position's area, its ring in four quarters (each
+ * brighter while its quarter of the hold is left), a dashed ring inside it, tick marks round it (lit with their
+ * quarter), a cross-hair at the centre and a flag tag on a dashed drop line, all in `rgb`. How strong each part is (the
+ * tint, the ring lit and dim, the dashed ring, the dark under-stroke) is the style's (src/ui/marks.ts position). Its
+ * lines are cut to the screen, so seen from close inside it draws nothing far off the screen. */
+function reticleSvg(m: MarkStyle, c: PositionContext, s: PositionState, centre: Px, rgb: string): string {
+  const p = m.position, isLost = s.hold <= 0, hold = Math.max(0, Math.min(1, s.hold)), a = appear(m, `position ${s.x} ${s.y}`), view = c.view();
+  // The metres a pixel covers at the centre, across the view (for the ticks' length on the screen).
+  const east = c.project({ x: s.x + 10, y: s.y, z: c.heightAt(s.x, s.y) }), mpp = 10 / Math.max(1, Math.hypot(east.x - centre.x, east.y - centre.y));
+  // It closes in as it appears.
+  const r = s.radius * (1 + 0.25 * (1 - a));
+  const round = (turn: number, far: number) => { const x = s.x + Math.sin(2 * Math.PI * turn) * far, y = s.y + Math.cos(2 * Math.PI * turn) * far; return { x, y, z: c.heightAt(x, y) }; };
+  const arc = (far: number, from: number, to: number) => screenLine(Array.from({ length: RING_STEPS * (to - from) + 1 }, (_, k) => round(from + k / RING_STEPS, far)), q => c.project(q), view);
+  const edge = Math.max(view.w, view.h) * LINE_MARGIN, area = clipToBox(frontArc(t => c.project(round(t / (2 * Math.PI), r)), RING_STEPS), { x0: -edge, y0: -edge, x1: view.w + edge, y1: view.h + edge });
+  let svg = area.length > 2 && p.fill > 0 ? `<path d="${path(area, true)}" fill="${tint(m, rgb, p.fill)}"/>` : '';
+  // The ring, a quarter at a time: lit while that quarter of the hold is left (all of it, once fallen, in its red).
+  const isLit = (quarter: number) => isLost || hold > quarter / 4, ticks: [string, string] = ['', ''];
+  for (let quarter = 0; quarter < 4; quarter++) { const d = arc(r, quarter / 4, (quarter + 1) / 4); if (d) svg += stroke(m, `path d="${d}"`, { rgb, alpha: isLit(quarter) ? p.rimAlpha : p.rimDim, width: p.rimWidth, under: p.under }); }
+  const inner = arc(r * 0.75, 0, 1);
+  if (inner) svg += stroke(m, `path d="${inner}"`, { rgb, alpha: p.innerAlpha, width: 1.2, dash: '2 7', under: p.under });
+  // The ticks: every ninth long; those on the screen only, lit with their quarter of the ring.
+  for (let k = 0; k < p.ticks; k++) {
+    const q0 = c.project(round(k / p.ticks, r)), q1 = c.project(round(k / p.ticks, r + (k % 9 === 0 ? 9 : 4) * mpp));
+    if (q0.isVisible && q1.isVisible && q0.x > -edge && q0.x < view.w + edge && q0.y > -edge && q0.y < view.h + edge) ticks[isLit(Math.floor((4 * k) / p.ticks)) ? 0 : 1] += `M${q0.x.toFixed(1)},${q0.y.toFixed(1)}L${q1.x.toFixed(1)},${q1.y.toFixed(1)}`;
   }
+  if (ticks[0]) svg += stroke(m, `path d="${ticks[0]}"`, { rgb, alpha: p.rimAlpha, width: 1.3, under: p.under });
+  if (ticks[1]) svg += stroke(m, `path d="${ticks[1]}"`, { rgb, alpha: p.rimDim, width: 1.3, under: p.under });
   // The cross-hair, the drop line and the flag tag over it (a fixed size on the screen), with its corner brackets.
-  svg = `<g opacity="${a.toFixed(2)}">${svg}</g>`;
+  const x = centre.x, y = centre.y, top = y - 58;
   svg += stroke(m, `path d="M${x - 6},${y}h12M${x},${y - 4}v8"`, { rgb, width: 2 })
     + line(m, { x, y: y - 6 }, { x, y: top }, { rgb, width: 1.6, dash: '5 4' })
     + stroke(m, `rect x="${x - 22}" y="${top - 32}" width="44" height="32" rx="3"`, { rgb, width: 2.4, fill: ink('0,26,10', 0.62) })
     + stroke(m, `path d="M${x - 8},${top - 6}v-21l17,5.5l-17,5.5"`, { rgb, width: 2.4, fill: ink(rgb, 0.7), join: true })
     + stroke(m, `path d="M${x - 28},${top - 31}v-6h7M${x + 28},${top - 31}v-6h-7M${x - 28},${top - 1}v6h7M${x + 28},${top - 1}v6h-7"`, { rgb, width: 1.4 });
-  return `<g opacity="${shown.toFixed(2)}">${svg}</g>`;
+  return `<g opacity="${a.toFixed(2)}">${svg}</g>`;
 }
 
 /** The marker at the screen's edge for a position out of view: a chip with its rim's state, pointing to it. */

@@ -13,6 +13,7 @@ import { Cues, type Cue } from './cues';
 import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
+import { blast, cookOff, sizeOf } from './blast';
 import { clickOf, latch } from './clicks';
 import { RadioCalls, RadioQueue, type RadioCall } from './radioCalls';
 import { callLength, speak } from './radio';
@@ -207,18 +208,25 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
   return air;
 }
 
+/** A big blast hits: the music dips for about 400 ms at `t` so the explosion lands clear of it. */
+function hitHard(b: Buses, t: number): void {
+  const g = b.music.gain;
+  g.setTargetAtTime(0.25, t, 0.01);
+  g.setTargetAtTime(0.8, t + 0.4, 0.2);
+}
+
 /** Plays cue `c`. */
 function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null): void {
   note(c.kind);
   // A sound far off arrives late (its distance over the speed of sound): the flash, then the boom.
   const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
   switch (c.kind) {
-    case 'impact': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); break;
+    case 'impact': blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); if (sizeOf(c.radius) !== 'small') hitHard(b, late(c.at)); break;
     case 'aaMissile': sfx.aaMissile(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
-    case 'knockedOut': sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
+    case 'knockedOut': cookOff(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
     case 'shotDown': sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)); break;
-    case 'crash': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); break;
+    case 'crash': blast(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); cookOff(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); hitHard(b, late(c.at)); break;
     case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
     case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
     // The HUD's moments (the UI expert's table, pause-README.md 2): each its one sound, timed to its motion.
