@@ -18,6 +18,8 @@ import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { waveStrip } from '../ui/waveStrip';
+import { pausePanel } from '../ui/pausePanel';
+import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel, loadKept } from '../ui/balancePanel';
@@ -228,7 +230,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
     pickedAt = performance.now();
   });
-  const plate = clockPlate(status, clock);
+  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
+  const panel = pausePanel(pauseActionsOf(audio, clock));
+  const plate = clockPlate(status, clock, () => panel.toggle());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -381,6 +385,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     keepTrails();
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));
+    panel.update(clock.isPaused);
     frames++;
     requestAnimationFrame(frame);
   };

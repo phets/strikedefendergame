@@ -36,6 +36,7 @@
 .hud button { flex: none; width: 6.4em; height: 6.4em; padding: 0; border: 0; font: inherit; cursor: pointer; color: #e9e4cf; background: var(--kit-plate-key-up) center / 100% 100% no-repeat; filter: drop-shadow(0 .5em .4em rgba(0, 0, 0, .65)); transition: transform .12s, filter .12s, color .15s; }
 .hud button svg { display: block; width: 46%; height: 46%; margin: auto; pointer-events: none; }
 .hud button.slower svg { transform: scaleX(-1); }
+.hud button.menu { margin-left: .8em; }
 .hud button:active, .hud.paused .play { background-image: var(--kit-plate-key-down); transform: translateY(.25em) scale(.97); filter: drop-shadow(0 .15em .2em rgba(0, 0, 0, .8)); }
 .hud.paused .play { color: var(--kit-cerise); }
 .hud.paused .time { color: #fff8dc; text-shadow: 0 0 .2em #fff, 0 0 .7em rgba(255, 244, 200, .9); }

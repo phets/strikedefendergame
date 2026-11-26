@@ -76,6 +76,16 @@ try {
     await page.screenshot({ path: `${prefix}-${w}.png` });
     console.log(`hudShots: ${prefix}-${w}.png`);
   }
+  // The pause panel, opened by the clock's menu cap.
+  await page.locator('.hud .menu').click();
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${prefix}-pause-${w}.png` });
+    console.log(`hudShots: ${prefix}-pause-${w}.png`);
+  }
+  await page.locator('.hud .menu').click();
+  await page.keyboard.press('Space');
   // Staged: a flight shot down, and the loss a pass being drawn would cost the picked one.
   await page.evaluate(() => { window.__strike.shootDown(4); window.__strike.pick(2); window.__strike.stageForecast(30); });
   for (const [w, h] of [[1280, 720], [1920, 1080]]) {
