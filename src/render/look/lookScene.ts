@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, mrt, mx_noise_float, normalView, output, pass, positionWorld, texture, uniform, vec2 } from 'three/tsl';
+import { attribute, float, mrt, mx_noise_float, normalView, output, pass, positionWorld, texture, uniform, vec2 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
@@ -361,7 +361,8 @@ function bakedGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, full: T
   renderer.toneMapping = tone;
   void fog;
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
-  // (The render target's rows run from its bottom: north is v = 1.)
-  mat.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), positionWorld.z.negate().sub(y0).div(size))).rgb;
+  // (A WebGPU render target's rows run from its top, the picture's north edge: north is v = 0. Read the other way the
+  // ground came out mirrored north to south, fields and yards where they are not; seen as washed crops, pale blocks.)
+  mat.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), float(1).sub(positionWorld.z.negate().sub(y0).div(size)))).rgb;
   return mat;
 }
