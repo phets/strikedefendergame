@@ -33,7 +33,13 @@ SCHEME = CFG["scheme"]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
 bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(CFG_PATH), CFG["source"]))
-if "frame" in CFG:                                                    # the source's animation at a frame (gear up, wings spread)
+for act_name in CFG.get("actions", []):                               # a clip held in the source's NLA, made active to pose it
+    act = bpy.data.actions[act_name]
+    for o in bpy.context.scene.objects:
+        ad = o.animation_data
+        if ad and any(st.action == act for t in ad.nla_tracks for st in t.strips):
+            ad.action = act
+if "frame" in CFG:                                                    # the source's animation at a frame (gear up, wings swept)
     bpy.context.scene.frame_set(CFG["frame"])
 SRC = list(bpy.context.scene.objects)
 BY_NAME = {o.name: o for o in SRC}
@@ -282,7 +288,15 @@ BM, MATS_OF, FRAME, PARENT, EXTRAS = {}, {}, {}, {}, {}
 for nm in ["fuselage"] + list(NODES):
     BM[nm], MATS_OF[nm] = node_mesh(nm)
     PARENT[nm] = NODES.get(nm, {}).get("parent", "fuselage") if nm != "fuselage" else None
-    FRAME[nm] = frame(NODES[nm].get("at", (0, 0, 0))) if nm in NODES else Matrix.Identity(4)
+    if nm in NODES:                                                   # its pivot: a place in the game's frame, a source node's
+        pv = NODES[nm].get("pivot")                                   # origin, or a place in the source's frame
+        at = (W @ BY_NAME[pv].matrix_world.translation) if isinstance(pv, str) else (W @ Vector(pv)) if pv else Vector(NODES[nm].get("at", (0, 0, 0)))
+        FRAME[nm] = frame(at, NODES[nm].get("xAxis", (1, 0, 0)), NODES[nm].get("fwd", (0, 1, 0)))
+        if "scale" in NODES[nm]:                                      # a part drawn too large (the wings), scaled about its pivot
+            c_ = FRAME[nm].translation
+            bmesh.ops.scale(BM[nm], vec=(NODES[nm]["scale"],) * 3, space=Matrix.Translation(-c_), verts=BM[nm].verts)
+    else:
+        FRAME[nm] = Matrix.Identity(4)
     EXTRAS[nm] = NODES.get(nm, {}).get("extras", {})
 for c in CFG.get("cuts", []):                                         # each surface out of its node, about its hinge
     nm = c["name"]; src = c.get("from", "fuselage")
@@ -296,6 +310,15 @@ for st in CFG.get("stores", []):                                      # the stor
     nm = st["name"]
     BM[nm] = store_mesh(st["kind"], 12)
     MATS_OF[nm] = [GEN[k] for k in STORE_MATS]
+    if "atSource" in st:                                              # where a hidden source store hung: its box's middle
+        ms_ = [o for o in [BY_NAME[st["atSource"]]] + list(BY_NAME[st["atSource"]].children_recursive) if o.type == "MESH"]
+        pp = [W @ o.matrix_world @ Vector(c) for o in ms_ for c in o.bound_box]
+        st["at"] = [(min(q[i] for q in pp) + max(q[i] for q in pp)) / 2 for i in range(3)]
+        st["at"][2] += st.get("dz", 0.0)
+        par_ = st.get("parent")
+        if par_ in NODES and "scale" in NODES[par_]:                  # the store moves with its scaled wing
+            c_ = FRAME[par_].translation
+            st["at"] = list(c_ + (Vector(st["at"]) - c_) * NODES[par_]["scale"])
     FRAME[nm] = Matrix.Translation(st["at"]) @ Matrix.Rotation(math.radians(st.get("roll", 0.0)), 4, "Y")
     BM[nm].transform(FRAME[nm])                                       # held in the game's frame like the others
     PARENT[nm] = st.get("parent", "fuselage")
