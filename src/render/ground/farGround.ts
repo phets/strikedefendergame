@@ -1,0 +1,166 @@
+/**
+ * The ground beyond the patch (the lead on the look view's edge: "no straight boundary anywhere: the detailed ground
+ * must continue past the patch as real terrain with the same materials at lower detail"): the area's 30 m grid out to
+ * REACH m round the patch, drawn with the patch's own ground textures (patchGround.ts groundSample: meadow, field soil,
+ * forest floor, gravel, rock) blended by the grid's land class, and its farmland split into fields by rule (the grid
+ * has no fields of its own): long strips some 230 × 95 m, turned block by block, their edges wandering, each with its
+ * crop from the patch's own crop table (fieldShading.ts: ripe grain, maize, potatoes, clover, stubble, ploughed soil),
+ * grass strips between them.
+ *
+ * It overlaps the patch's outer BLEND m and dissolves into it there (blended over it), on the patch's own surface, so the patch has no outline; just outside the patch its heights ease from the patch's edge onto the grid.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { attribute, cos, float, floor, fract, int, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { groundLife, groundSample, type PatchFile } from './patchGround';
+
+type F = THREE.Node<'float'>;
+type V = THREE.Node<'vec3'>;
+
+/** How far round the patch's middle the far ground reaches, m; how deep into the patch it overlaps and dissolves, m;
+ * over how far outside the patch its heights ease onto the grid's, m. */
+export const REACH = 6500;
+const BLEND = 260, EASE = 90;
+/** The land classes (src/area/area.ts LAND) as the far ground's six weights: meadow, farmland, forest floor, rock,
+ * built-up (meadow and gravel), water. */
+const WEIGHTS: Record<number, readonly number[]> = {
+  // (Forest: rough grass with a share of forest floor. Under the trees the crowns hide it; where the grid says wood but
+  // no trees stand (the cleared border strip), a dark floor read as long dark strips.)
+  0: [1, 0, 0, 0, 0, 0], 1: [0, 1, 0, 0, 0, 0], 2: [0.6, 0, 0.4, 0, 0, 0], 3: [0, 0, 0, 1, 0, 0], 5: [0, 0, 0, 0, 0, 1], 6: [0, 0, 0, 0, 0, 1],
+  // (Cleared ground, bare ground and moss read as rough meadow: with the forest floor's dark share and no trees on them
+  // the cut corridors through the woods showed as dark strips, "like shadows of nothing".)
+  7: [0.4, 0, 0, 0, 0.6, 0], 9: [0, 0, 0, 1, 0, 0], 10: [0.75, 0, 0.25, 0, 0, 0], 11: [0.7, 0.3, 0, 0, 0, 0], 12: [0.85, 0, 0.15, 0, 0, 0],
+  13: [0.9, 0, 0.1, 0, 0, 0], 15: [0.92, 0, 0.08, 0, 0, 0], 16: [0, 0, 0, 0, 0, 1],
+};
+/** The fields: a strip's length and width, m; the blocks within which strips share a direction, m; how far their edges
+ * wander, m; the grass strip between fields, m. */
+const FIELD = { length: 230, width: 95, block: 700, wander: 14, verge: 2.5 } as const;
+/** The crops as seen from above in late summer (fieldShading.ts LOOK, linear; ripe grain, then the rest), and how often
+ * each is sown (out of the table's length). */
+const CROPS: readonly (readonly [number, number, number])[] = [[0.42, 0.29, 0.07], [0.5, 0.37, 0.12], [0.34, 0.28, 0.13], [0.04, 0.1, 0.02], [0.05, 0.09, 0.025], [0.16, 0.18, 0.06], [0.42, 0.33, 0.15], [-1, -1, -1], [0.42, 0.29, 0.07], [-1, -1, -1]];
+
+/** How far outside the patch's box a point is, m (negative inside). */
+const outsideOf = (patch: PatchFile) => { const b = patch.box; return (x: number, y: number) => Math.max(b.x0 - x, x - (b.x0 + b.size), b.y0 - y, y - (b.y0 + b.size)); };
+
+/** The far ground's height (its roads and villages stand on it): the grid's, bilinear; just outside the patch easing
+ * from the patch's edge (`surfaceAt`, clamped to its box) onto it, over EASE m. */
+export function farHeight(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): (x: number, y: number) => number {
+  const outside = outsideOf(patch);
+  const gridAt = (x: number, y: number) => {
+    const gx = Math.min(grid.nx - 1.001, Math.max(0, (x - grid.x0) / grid.step)), gy = Math.min(grid.ny - 1.001, Math.max(0, (y - grid.y0) / grid.step));
+    const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * grid.nx + i, h = grid.heights;
+    return (h[k]! * (1 - u) + h[k + 1]! * u) * (1 - v) + (h[k + grid.nx]! * (1 - u) + h[k + grid.nx + 1]! * u) * v;
+  };
+  return (x, y) => { const d = outside(x, y); return d <= 0 ? surfaceAt(x, y) : THREE.MathUtils.lerp(surfaceAt(x, y), gridAt(x, y), THREE.MathUtils.smoothstep(d, 0, EASE)); };
+}
+
+/** A road of the area's network (network.json). */
+interface NetRoad { kind?: string; cls?: string; surface?: string; width?: number; pts: [number, number][] }
+/** The far roads' colours (linear): asphalt, gravel and earth (an unpaved road or track); their lift over the far ground
+ * (its triangles lie off the bilinear heights by up to some decimetres between its 30 m nodes), m; their sampling, m. */
+const ROAD_COLOR = { asphalt: [0.05, 0.05, 0.052], gravel: [0.2, 0.18, 0.15], earth: [0.16, 0.12, 0.08] } as const, ROAD_LIFT = 0.35, ROAD_EVERY = 10;
+
+/** The network's roads beyond the patch (the patch draws its own; they overlap in its outer BLEND m), as ribbons on the
+ * far ground, their edges soft. */
+export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
+  const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2;
+  const pos: number[] = [], col: number[] = [], across: number[] = [], idx: number[] = [];
+  for (const r of roads) {
+    const paved = r.surface !== 'unpaved' && r.cls !== 'track', c = r.cls === 'track' ? ROAD_COLOR.earth : paved ? ROAD_COLOR.asphalt : ROAD_COLOR.gravel;
+    const half = Math.max(1.5, (r.width ?? 4) / 2);
+    for (let k = 1; k < r.pts.length; k++) {
+      const [ax, ay] = r.pts[k - 1]!, [bx, by] = r.pts[k]!, len = Math.hypot(bx - ax, by - ay);
+      if (len < 0.01 || outside((ax + bx) / 2, (ay + by) / 2) < -BLEND || Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > REACH) continue;
+      const nx = -(by - ay) / len, ny = (bx - ax) / len, n = Math.max(1, Math.ceil(len / ROAD_EVERY)), base = pos.length / 3;
+      for (let j = 0; j <= n; j++) for (const a of [-1, 1]) {
+        const x = ax + ((bx - ax) * j) / n + nx * half * a, y = ay + ((by - ay) * j) / n + ny * half * a;
+        pos.push(x, height(x, y) + ROAD_LIFT, -y);
+        col.push(...c);
+        across.push(a);
+      }
+      for (let j = 0; j < n; j++) { const v = base + 2 * j; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true });
+  mat.opacityNode = float(1).sub(smoothstep(0.6, 1, attribute<'float'>('aAcross', 'float').abs()));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+/** The area's grid as the far ground reads it. */
+export interface FarGrid { x0: number; y0: number; step: number; nx: number; ny: number; heights: Float32Array; classes: Uint8Array }
+
+/** The far ground round `patch`, on the grid, drawn with the ground's colour textures `colors`; `surfaceAt` the patch's
+ * drawn surface (bilinear; clamped to its box outside it). */
+export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture): THREE.Mesh {
+  const b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2, height = farHeight(grid, patch, surfaceAt);
+  const outside = outsideOf(patch);
+  const i0 = Math.max(0, Math.floor((cx - REACH - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + REACH - grid.x0) / grid.step));
+  const j0 = Math.max(0, Math.floor((cy - REACH - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + REACH - grid.y0) / grid.step));
+  const w = i1 - i0 + 1, h = j1 - j0 + 1;
+  const pos = new Float32Array(w * h * 3), wa = new Float32Array(w * h * 4), wb = new Float32Array(w * h * 2), idx: number[] = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = (j0 + j) * grid.nx + i0 + i, v = j * w + i, x = grid.x0 + (i0 + i) * grid.step, y = grid.y0 + (j0 + j) * grid.step, d = outside(x, y);
+    // On the patch: its own surface (a hair over it); beyond: farHeight.
+    const z = d <= 0 ? surfaceAt(x, y) + 0.08 : height(x, y);
+    pos.set([x, z, -y], 3 * v);
+    const cw = WEIGHTS[grid.classes[k]!] ?? WEIGHTS[0]!;
+    wa.set(cw.slice(0, 4), 4 * v);
+    wb.set(cw.slice(4, 6), 2 * v);
+    // Cells wholly deeper in the patch than BLEND are left out.
+    if (i < w - 1 && j < h - 1 && Math.max(d, outside(x + grid.step, y + grid.step), outside(x + grid.step, y), outside(x, y + grid.step)) > -BLEND) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aWa', new THREE.BufferAttribute(wa, 4));
+  geo.setAttribute('aWb', new THREE.BufferAttribute(wb, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  // Blended, not alpha-hashed: the hash is fixed per place, so with a still camera its dither showed as speckle.
+  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true });
+  const east = positionWorld.x, north = positionWorld.z.negate(), A = attribute<'vec4'>('aWa', 'vec4'), B = attribute<'vec2'>('aWb', 'vec2');
+  const meadow = groundLife(groundSample(colors, 0, east, north), east, north), soil = groundSample(colors, 1, east, north);
+  const farm = fields(east, north, soil, meadow);
+  const color: V = meadow.mul(A.x).add(farm.mul(A.y)).add(groundSample(colors, 2, east, north).mul(A.z)).add(groundSample(colors, 5, east, north).mul(A.w))
+    .add(mix(meadow, groundSample(colors, 3, east, north), 0.6).mul(B.x)).add(vec3(0.05, 0.075, 0.085).mul(B.y));
+  mat.colorNode = color.div(A.x.add(A.y).add(A.z).add(A.w).add(B.x).add(B.y).max(0.001));
+  // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
+  const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
+  // (Wholly opaque outside the patch: nothing lies under it there.)
+  const out = dx.max(dy);
+  mat.opacityNode = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60))).max(step(float(0), out));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Farmland by rule: strips turned block by block, each its crop, grass verges between (the module comment). */
+function fields(east: F, north: F, soil: V, grass: V): V {
+  const block = floor(vec2(east, north).div(FIELD.block)), turn = mx_cell_noise_float(vec3(block, 3)).mul(Math.PI);
+  const c = cos(turn), s = sin(turn);
+  const warp = vec2(mx_noise_float(vec3(east.div(160), north.div(160), 11)), mx_noise_float(vec3(east.div(160), north.div(160), 17))).mul(FIELD.wander);
+  const p = vec2(east.mul(c).add(north.mul(s)), north.mul(c).sub(east.mul(s))).add(warp).div(vec2(FIELD.length, FIELD.width));
+  const cell = floor(p), f = fract(p), pick = mx_cell_noise_float(vec3(cell, block.x.add(block.y.mul(7.13))));
+  const k = int(pick.mul(CROPS.length).floor().min(CROPS.length - 1));
+  let crop: V = vec3(...CROPS[0]!);
+  CROPS.forEach((col, n) => { if (n > 0) crop = select(k.equal(int(n)), vec3(...col), crop); });
+  // Ploughed (no crop): the soil itself, a little darker; else the crop, its texture the soil's grain.
+  const ploughed = crop.x.lessThan(0);
+  const lum = soil.dot(vec3(0.33, 0.33, 0.33)).div(0.18).clamp(0.6, 1.4);
+  const field = select(ploughed, mix(soil, vec3(0.2, 0.13, 0.055), 0.72), crop.mul(lum).mul(mx_cell_noise_float(vec3(cell, 5)).mul(0.25).add(0.88)));
+  // The grass verge where fields meet.
+  const edge = f.min(vec2(1, 1).sub(f)).mul(vec2(FIELD.length, FIELD.width)), toEdge = edge.x.min(edge.y);
+  return mix(grass, field, smoothstep(float(FIELD.verge * 0.5), float(FIELD.verge), toEdge));
+}
