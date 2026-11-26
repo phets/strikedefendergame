@@ -41,6 +41,10 @@ const CLEARANCE = 20;
  * draws the scene from `camera` into `target` and returns its GPU time, ms (null where timestamps are missing). */
 export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<number | null>;
 
+/** Where the pictures drawn while the look loads are seen from: over the patch's middle (Geisa), m and rad, near the
+ * game's own opening view. */
+const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
+
 /** The look's view of the game over `area`, drawing into `canvas`. */
 export async function createLookView(area: Area, canvas: HTMLCanvasElement): Promise<View & { inset: Inset; gpuMs(): number | null }> {
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
@@ -52,7 +56,22 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
   ktx2Loader(renderer);
   // The whole play area's trees (the patch's own, and stand-ins beyond it): the woods round the patch hide its edge.
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true });
+  // While it loads, a picture of what is built so far at each stage, from over the patch (the game's camera is not yet
+  // made); the stages' times kept for the measure (tools/look/firstFrame.mjs).
+  const t0 = performance.now(), report = ((window as unknown as { __look?: Record<string, unknown> }).__look ??= {}), stages: Record<string, number> = {};
+  report.stages = stages;
+  const stage = async (name: string, _built: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>) => {
+    stages[name] = Math.round(performance.now() - t0);
+    camera.aspect = (canvas.clientWidth || innerWidth) / Math.max(1, canvas.clientHeight || innerHeight);
+    camera.updateProjectionMatrix();
+    camera.position.set(LOADING.x - Math.sin(LOADING.az) * LOADING.dist * Math.cos(LOADING.el), LOADING.z + Math.sin(LOADING.el) * LOADING.dist, -(LOADING.y - Math.cos(LOADING.az) * LOADING.dist * Math.cos(LOADING.el)));
+    camera.lookAt(LOADING.x, LOADING.z, -LOADING.y);
+    camera.updateMatrixWorld();
+    await draw();
+    report.firstPicture ??= Math.round(performance.now() - t0);
+  };
+  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage });
+  stages.scene = Math.round(performance.now() - t0);
   const { scene, camera: cam, patch } = look;
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
@@ -63,6 +82,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // (Each file named whole, so the build finds and bundles it.)
   const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f]!, heightAt, isAntiAir);
+  stages.units = Math.round(performance.now() - t0);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
@@ -70,6 +90,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
   // camera draws its own).
   const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1);
+  stages.aircraft = Math.round(performance.now() - t0);
   cam.layers.enable(1);
   // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
   const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
@@ -125,12 +146,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     return { x: p.x, y: p.y, z: heightAt(p.x, p.y) };
   };
 
+  stages.view = Math.round(performance.now() - t0);
   const view: View & { inset: Inset; gpuMs(): number | null } = {
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     listen(on) { picks = on; },
     draw(s: Snapshot) {
+      stages.firstDraw ??= Math.round(performance.now() - t0);
       place(s.camera);
       units.update(s.units, perPx, s.clock.time);
       markers.update(s.units, cam, perPx);
@@ -150,7 +173,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       if (inFlight) return;
       inFlight = true;
-      void look.render().then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);
