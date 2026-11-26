@@ -19,7 +19,7 @@ import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, s
 import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
-import type { CameraState } from '../view';
+import type { CameraState, UnitPose, UnitShot } from '../view';
 import { startReport } from './report';
 import { createLookView } from './lookView';
 import { airSnapshot } from '../../game/airSnapshot';
@@ -47,6 +47,24 @@ const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16'
   { id: `meadow-${model}`, model, x: 1150 + k * 70, y: -4669, heading: 1.2, health: 1 },
   { id: `woods-${model}`, model, x: 480 + k * 70, y: -4880, heading: 1.2, health: 1 },
 ]) : [];
+
+/** Test shots of ours (`?prepared=1`, until the rules' shots are in the snapshot): every SHOT_EVERY s each of ours fires
+ * at the nearest enemy within its reach, the M3 a TOW, the M1 its gun; each kept SHOT_KEEP s for the picture. */
+const SHOT_EVERY = 6, SHOT_KEEP = 8, SHOT_REACH = 2000;
+const shotLog: UnitShot[] = [];
+const testShots = (units: readonly UnitPose[], time: number): readonly UnitShot[] => {
+  if (!OURS.length) return [];
+  while (shotLog.length && time - shotLog[0]!.t > SHOT_KEEP) shotLog.shift();
+  for (const u of units) {
+    if (u.side !== 'ours' || u.health <= 0) continue;
+    const last = shotLog.filter(sh => sh.unit === u.id).at(-1);
+    if (last && time - last.t < SHOT_EVERY) continue;
+    const foe = units.filter(v => v.side !== 'ours' && v.health > 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+    if (!foe || Math.hypot(foe.x - u.x, foe.y - u.y) > SHOT_REACH) continue;
+    shotLog.push({ unit: u.id, weapon: u.type === 'm3' ? 'tow' : 'gun', from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time });
+  }
+  return shotLog;
+};
 
 /** A strike on the leading vehicle every this many seconds of game time. */
 const STRIKE_EVERY = 9;
@@ -99,7 +117,7 @@ async function start(): Promise<void> {
     // (`?fleet=1`: one of each packed type parked in the air over meadow and over woods, for the pictures.)
     const aircraft = FLEET.length ? [...flown, ...FLEET.map(f => ({ ...f, z: area.heightAt(f.x, f.y) + 150, ground: area.heightAt(f.x, f.y) }))] : flown;
     const position = { id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: HOLD ?? Math.max(0, battle.hold / balance.position.hold), inside: HOLD === null ? battle.inside : 2 };
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared: PREPARED, hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared: PREPARED, unitShots: testShots(units, battle.time), hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -143,6 +161,9 @@ async function start(): Promise<void> {
     // A filled and an empty spot from the play camera and from 1,500 m (the M3's at pp4, the empty pp1 west of it).
     spots424: () => Object.assign(camera, { at: { x: 270, y: -4350 }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
     spots1500: () => Object.assign(camera, { at: { x: 270, y: -4350 }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
+    // Ours firing (`?prepared=1`): over the M3 and over the M1 from 600 m.
+    m3Fire: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
+    m1Fire: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
     m3Near: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
     // The parked fleet (`?fleet=1`) over meadow and over woods, from where each is at its least size on the screen.
     fleetMeadow: () => Object.assign(camera, { at: { x: 1290, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
