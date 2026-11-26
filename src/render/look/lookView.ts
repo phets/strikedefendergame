@@ -102,7 +102,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
-  const reach = aaReach();
+  const reach = aaReach(heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
   const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
   for (const p of options.positions ?? []) postOf(p.id);

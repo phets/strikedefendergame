@@ -38,12 +38,12 @@ export interface FxExtra {
   rounds: readonly { from: Xyz; to: Xyz; alpha: number }[];
   /** A bright spark at each tracer round's head. */
   sparks: readonly { at: Xyz }[];
-  trails: readonly { from: Xyz; to: Xyz; age: number }[];
-  flashes: readonly { at: Xyz; age: number }[];
+  trails: readonly { from: Xyz; to: Xyz; age: number; px?: number }[];
+  flashes: readonly { at: Xyz; age: number; px?: number }[];
 }
 
 /** The most streaks and glows drawn at once. */
-const MAX = 6000, MAX_GLOWS = 200;
+const MAX = 6000, MAX_GLOWS = 600;
 
 type Pt = Xyz & { t: number };
 
@@ -200,8 +200,8 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
       if (extra) {
         for (const r of extra.rounds) streak('bright', r.from, r.to, PX.tracer, 0.6, 1, 0.62, 0.18, 0.95 * r.alpha, camera, perPx);
         for (const sp of extra.sparks) glow(sp.at, 7, 2.5, 1, 0.75, 0.35, 1, camera, perPx);
-        for (const t of extra.trails) streak('smoke', t.from, t.to, PX.trail + (PX.trailOld - PX.trail) * t.age, 1.5 + 6 * t.age, 0.9, 0.9, 0.88, 0.85 * (1 - t.age) ** 1.3, camera, perPx);
-        for (const f of extra.flashes) glow(f.at, PX.head + PX.flash * 0.5 * f.age, 8 + 25 * f.age, 1, 0.8, 0.5, 1 - f.age, camera, perPx);
+        for (const t of extra.trails) streak('smoke', t.from, t.to, (t.px ?? PX.trail) + (PX.trailOld - PX.trail) * t.age, 1.5 + 6 * t.age, 0.95, 0.95, 0.93, 0.9 * (1 - t.age) ** 1.3, camera, perPx);
+        for (const f of extra.flashes) glow(f.at, f.px ?? PX.head + PX.flash * 0.5 * f.age, f.px ? 3 : 8 + 25 * f.age, 1, 0.8, 0.5, 1 - f.age, camera, perPx);
       }
       // The guns' fire: tracer streaks running from the gun to the aircraft.
       for (const gun of s.aaGuns) {

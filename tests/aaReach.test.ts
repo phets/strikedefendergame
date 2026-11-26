@@ -24,7 +24,7 @@ describe('reachEnd', () => {
 describe('aaReach', () => {
   const gun = { id: 'v1', x: 0, y: 0, z: 0, kind: 'gun' as const, reach: 700, ceiling: 1500 };
   it('keeps every searching burst and flak puff inside the reach', () => {
-    const r = aaReach();
+    const r = aaReach(() => 0);
     for (let t = 0; t < 30; t += 0.7) {
       r.update([gun], t, () => 1);
       for (const l of r.extra.rounds) expect(Math.hypot(l.to.x, l.to.y)).toBeLessThanOrEqual(700 + 1e-6);
@@ -32,12 +32,12 @@ describe('aaReach', () => {
     }
   });
   it('stops searching while the gun fires at an aircraft', () => {
-    const r = aaReach();
+    const r = aaReach(() => 0);
     r.update([{ ...gun, firingAt: 'f1' }], 0.5, () => 1);
     expect(r.extra.rounds).toHaveLength(0);
   });
   it('keeps a launcher\'s reach shown at all times', () => {
-    const r = aaReach();
+    const r = aaReach(() => 0);
     for (let t = 0; t < 60; t += 0.5) {
       r.update([{ ...gun, kind: 'missile', reach: 1250, ceiling: 3500 }], t, () => 1);
       expect(r.puffs.length).toBeGreaterThan(0);

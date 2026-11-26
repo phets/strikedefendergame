@@ -3,10 +3,12 @@
  * could always be firing around and their tracers go out as far as their range. Same with missile launchers"; the
  * proposal in the side notes, strikedefendergame-diegetic-symbols-proposal.md):
  *
- * - **a gun** fires short searching bursts all the time, each at its own bearing and climb: a train of tracer rounds
- *   flies out and every round burns out where the gun's reach ends (its range out, its ceiling up: the rules' reach,
- *   src/rules/air.ts), a small flash and a dark flak puff hanging there a while: the puffs draw the edge of what it can
- *   hit. While it fires at an aircraft (`firingAt`) it searches no more: that fire is the rules' own (flightFx.ts);
+ * - **a gun** sweeps round all the time firing low, a fan of glowing tracer turning like a lighthouse's beam; every
+ *   round comes down where the gun's reach ends on the ground (the rules' range, src/rules/air.ts) and kicks up a spurt
+ *   of dust with a spark: the spurts make a live ring on the ground round it, refreshed as the fan sweeps, the exact
+ *   edge where the passes are drawn and judged, seen from the play camera and from above (the lead: "put the edge on the
+ *   ground"). A few bursts higher up hang dark flak at the heights the passes fly, for its height. While it fires at an
+ *   aircraft (`firingAt`) it stops sweeping: that fire is the rules' own (flightFx.ts);
  * - **a launcher** keeps two or three ranging shots up at different bearings: each climbs from it, its white trail
  *   hanging, and bursts where its reach ends, the burst's dark smoke lingering, so its reach is seen whenever one
  *   looks, not only when a pass is drawn.
@@ -28,12 +30,21 @@ import type { LoosePuff } from './smoke';
  * (a narrow band where the passes fly: so the flak hangs in a necklace of air bursts over the reach's edge, every
  * bearing filled, read as a ring from any angle),
  * and each round's scatter off its burst's line (rad). */
-const BURST = { streams: 24, period: 3.2, rounds: 4, spacing: 0.1, flight: 1.3, streak: 0.07, band: [150, 190], scatter: 0.02 } as const;
+const BURST = { streams: 6, period: 3.2, rounds: 2, spacing: 0.1, flight: 1.3, streak: 0.07, band: [150, 190], scatter: 0.02 } as const;
+/** A gun's sweep: one turn's time, s; the time between its rounds and each round's flight to the ground at the reach, s
+ * (slower than a real shell, to be seen); its arc's top over the straight line, a share of the reach; a round's streak,
+ * a share of its path. */
+const SWEEP = { turn: 6, spacing: 0.04, flight: 1.1, arc: 0.07, streak: 0.06 } as const;
+/** The dust a round kicks up where it lands: its life, s, size (m, birth and end), least size on the screen, px, colour
+ * (linear) and density; how far from the exact edge it lands, m (a ragged ring, not a drawn line). */
+const SPURT = { life: 6.5, from: 4, to: 12, px: 22, colour: [0.62, 0.55, 0.42], density: 1, scatter: 6 } as const;
 /** A flak puff: its life, s, size (m, birth and end), least size on the screen, px, colour (linear) and density. */
 const FLAK = { life: 11, from: 8, to: 22, px: 34, colour: [0.03, 0.03, 0.035], density: 1 } as const;
 /** A launcher's ranging shots: how many and the period between one shot's launches, s; its flight, s; its trail's
  * life, s, and stretches; its climb (rad); its burst's life, s, puffs, size (m) and least size on the screen, px. */
-const RANGING = { shots: 3, period: 15, flight: 3.2, trail: 10, steps: 24, climb: [0.15, 0.5], burst: 10, puffs: 5, from: 6, to: 20, px: 26 } as const;
+const RANGING = { shots: 3, period: 15, flight: 3.2, trail: 10, steps: 24, climb: [0.15, 0.5], burst: 10, puffs: 6, from: 8, to: 24, px: 40 } as const;
+/** A ranging trail's width on the screen, px (thicker than the effects' own trails: it must be seen from far). */
+const TRAIL_PX = 7;
 /** The ranging burst's smoke (linear); a flash's life, s. */
 const BURNT = [0.06, 0.055, 0.05] as const, FLASH_S = 0.35;
 
@@ -55,15 +66,16 @@ export function reachEnd(at: Xyz, az: number, el: number, reach: number, ceiling
 /** The point a share `s` of the way from `a` to `b`, into `out`. */
 const along = (a: Xyz, b: Xyz, s: number, out: Xyz) => { out.x = a.x + (b.x - a.x) * s; out.y = a.y + (b.y - a.y) * s; out.z = a.z + (b.z - a.z) * s; return out; };
 
-/** The reach shown in the world: `update` fills `extra` (for flightFx.ts) and `puffs` (for smoke.ts). */
-export function aaReach() {
+/** The reach shown in the world over the drawn ground (`heightAt`): `update` fills `extra` (for flightFx.ts) and `puffs`
+ * (for smoke.ts). */
+export function aaReach(heightAt: (x: number, y: number) => number) {
   const sparks: FxExtra['sparks'][number][] = [], sparkPool: { at: Xyz }[] = [], rounds: FxExtra['rounds'][number][] = [], trails: FxExtra['trails'][number][] = [], flashes: FxExtra['flashes'][number][] = [], puffs: LoosePuff[] = [];
-  const roundPool: { from: Xyz; to: Xyz; alpha: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number }[] = [], flashPool: { at: Xyz; age: number }[] = [], puffPool: LoosePuff[] = [];
+  const roundPool: { from: Xyz; to: Xyz; alpha: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashPool: { at: Xyz; age: number; px?: number }[] = [], puffPool: LoosePuff[] = [];
   const xyz = (): Xyz => ({ x: 0, y: 0, z: 0 });
   const round = () => { const r = roundPool[rounds.length] ??= { from: xyz(), to: xyz(), alpha: 1 }; rounds.push(r); return r; };
   const trail = () => { const t = trailPool[trails.length] ??= { from: xyz(), to: xyz(), age: 0 }; trails.push(t); return t; };
   const spark = (at: Xyz) => { const p = sparkPool[sparks.length] ??= { at: xyz() }; Object.assign(p.at, at); sparks.push(p); };
-  const flash = (at: Xyz, age: number) => { const f = flashPool[flashes.length] ??= { at: xyz(), age: 0 }; Object.assign(f.at, at); f.age = age; flashes.push(f); };
+  const flash = (at: Xyz, age: number, px?: number) => { const f = flashPool[flashes.length] ??= { at: xyz(), age: 0 }; Object.assign(f.at, at); f.age = age; f.px = px; flashes.push(f); };
   const puff = (at: Xyz, size: number, f: number, colour: readonly number[], density: number, seed: number) => {
     const p = puffPool[puffs.length] ??= { x: 0, y: 0, z: 0, size: 0, f: 0, colour, density: 0, seed: 0 };
     p.x = at.x; p.y = at.y; p.z = at.z; p.size = size; p.f = f; p.colour = colour; p.density = density; p.seed = seed;
@@ -79,9 +91,46 @@ export function aaReach() {
     const el = Math.atan2(height, g.reach) + (hash(g.id, k + 30, n * 7 + r) - 0.5) * 2 * BURST.scatter;
     return Object.assign(out, reachEnd(muzzle, az, el, g.reach, g.ceiling));
   };
-  /** A gun's searching bursts at game time `t`, `perPx` the metres a pixel covers at it. */
+  /** Where a gun's round fired at bearing `az` comes down, its reach out on the drawn ground, into `out`. */
+  const landing = (g: AaPose, az: number, out: Xyz) => {
+    out.x = g.x + Math.sin(az) * g.reach;
+    out.y = g.y + Math.cos(az) * g.reach;
+    out.z = heightAt(out.x, out.y);
+    return out;
+  };
+  /** A gun's sweep at game time `t`: its rounds in flight, and the dust and sparks where they came down. */
+  const sweep = (g: AaPose, t: number, perPx: number) => {
+    if (g.firingAt) return;
+    const turn = hash(g.id, 1, 2) * 2 * Math.PI, sense = hash(g.id, 3, 4) < 0.5 ? -1 : 1;
+    const bearing = (at: number) => turn + (sense * 2 * Math.PI * at) / SWEEP.turn, last = Math.floor(t / SWEEP.spacing);
+    for (let i = 0; ; i++) {
+      const fired = (last - i) * SWEEP.spacing, age = t - fired;
+      if (age > SWEEP.flight + SPURT.life) break;
+      if (fired < 0) break;
+      landing(g, bearing(fired), end);
+      const s = age / SWEEP.flight;
+      if (s < 1) {
+        // In flight: a glowing round on a low arc from the muzzle down to the edge.
+        const rd = round(), s0 = Math.max(0, s - SWEEP.streak), lift = SWEEP.arc * g.reach;
+        along(muzzle, end, s0, rd.from); rd.from.z += 4 * lift * s0 * (1 - s0);
+        along(muzzle, end, s, rd.to); rd.to.z += 4 * lift * s * (1 - s);
+        rd.alpha = 1;
+        spark(rd.to);
+        continue;
+      }
+      // Down: a spurt of dust and a spark, a little off the exact edge.
+      const after = age - SWEEP.flight, k = last - i, off = (hash(g.id, k, 5) - 0.5) * 2 * SPURT.scatter;
+      tmp2.x = end.x + Math.sin(bearing(fired)) * off; tmp2.y = end.y + Math.cos(bearing(fired)) * off;
+      const ground = heightAt(tmp2.x, tmp2.y), f = after / SPURT.life, size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * perPx);
+      tmp2.z = ground + size * 0.35;
+      if (after < FLASH_S) { flash(tmp2, after / FLASH_S, 9); }
+      puff(tmp2, size, f, SPURT.colour, SPURT.density, hash(g.id, k, 6));
+    }
+  };
+  /** A gun's sweep and its searching bursts higher up at game time `t`, `perPx` the metres a pixel covers at it. */
   const gun = (g: AaPose, t: number, perPx: number) => {
     Object.assign(muzzle, { x: g.x, y: g.y, z: g.z + 3 });
+    sweep(g, t, perPx);
     for (let k = 0; k < BURST.streams; k++) {
       const clock = t / BURST.period + k / BURST.streams, now = Math.floor(clock);
       // This burst and the last ones still showing (their rounds in flight, their flak hanging).
@@ -134,7 +183,10 @@ export function aaReach() {
         path(s0, tr.from);
         path(s1, tr.to);
         tr.age = Math.max(0, a) / RANGING.trail;
+        tr.px = TRAIL_PX;
       }
+      // Its head, bright while it flies.
+      if (head < 1) spark(path(head, tmp2));
       // Its burst where its reach ends: a flash, then dark smoke lingering.
       const after = age - RANGING.flight;
       if (after < 0) continue;
