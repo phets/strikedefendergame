@@ -67,6 +67,13 @@ export const canBuy = (s: Battle, i: ShopItem): boolean => {
   return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most);
 };
 
+/** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
+ * enemy vehicle inside it takes from the hold each second. */
+export interface Position { id?: string; x: number; y: number; radius: number; hold: number; drain: number }
+
+/** Every position held: the main one first, then the others. */
+export const positionsOf = (b: Balance): Position[] => (b.positions?.length ? [b.position, ...b.positions] : [b.position]);
+
 /** The balance table's numbers the battle reads (src/balance.json). */
 export interface Balance {
   /** The columns: their vehicles' types in order (src/balance.json `types`), the gap between them, m, their speed, m/s,
@@ -78,8 +85,12 @@ export interface Balance {
     edge?: number };
   types: Record<string, VehicleType>;
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
-   * inside it takes from the hold each second. */
-  position: { x: number; y: number; radius: number; hold: number; drain: number };
+   * inside it takes from the hold each second; the other positions held, when there are several (a mission's,
+   * src/rules/mission.ts); and for each entry the position its columns drive to (its index in positionsOf; the main
+   * one when absent). */
+  position: Position;
+  positions?: Position[];
+  entryTo?: number[];
   /** Where the columns come in (m, the area's frame), taken in turn. */
   entries: [number, number][];
   /** The assets' templates; the player's fleet is made of copies of them (`fleet.start` at the start, bought later). */
@@ -155,8 +166,12 @@ export interface Battle {
   bursts: Burst[];
   /** When each asset is ready again (game time, s), by its id. */
   readyAt: Record<string, number>;
-  /** The position's hold left; the battle is lost at 0. */
+  /** The main position's hold left, and every position's (positionsOf's order); the battle is lost when any reaches 0
+   * (the owner's choice of 2026-11-26). */
   hold: number;
+  holds: number[];
+  /** The enemy vehicles inside each position now (positionsOf's order). */
+  insides: number[];
   /** Columns sent, vehicles knocked out, enemy vehicles in the position now, aircraft lost, flights flown. */
   sent: number;
   kills: number;
@@ -184,17 +199,21 @@ export interface Battle {
   beaten: number[];
 }
 
-/** The routes from each entry to the position along the roads, each entry snapped to the nearest road joined to the
- * position's. */
+/** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
+ * snapped to the nearest road joined to the position's. */
 export function routesOf(g: RoadGraph, b: Balance): Route[] {
-  const to = nearestNode(g, b.position.x, b.position.y), joined = joinedTo(g, to);
-  return b.entries.map(([x, y]) => shortestWay(g, nearestNode(g, x, y, joined), to)).filter((w): w is [number, number][] => !!w && w.length > 1).map(routeOf);
+  const ps = positionsOf(b);
+  return b.entries.flatMap(([x, y], i) => {
+    const k = b.entryTo?.[i] ?? 0, p = ps[k] ?? b.position, to = nearestNode(g, p.x, p.y);
+    const w = shortestWay(g, nearestNode(g, x, y, joinedTo(g, to)), to);
+    return w && w.length > 1 ? [{ ...routeOf(w), ...(k ? { to: k } : {}) }] : [];
+  });
 }
 
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [] };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [] };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -240,8 +259,8 @@ export function cloneBattle(s: Battle): Battle {
   return { ...structuredClone({ ...s, rng: undefined, routes: [], cfg: undefined }), routes: s.routes, rng, cfg: s.cfg };
 }
 
-/** Whether the battle is lost: the position has fallen. */
-export const isLost = (s: Battle): boolean => s.hold <= 0;
+/** Whether the battle is lost: a position has fallen (any of them, the owner's choice). */
+export const isLost = (s: Battle): boolean => s.hold <= 0 || s.holds.some(h => h <= 0);
 
 /** Whether an aircraft asset has been shot down (gone for the mission). */
 export const isDown = (s: Battle, a: AssetSpec): boolean => !!a.pass && (s.airHp[a.id] ?? 0) <= 0;
@@ -367,14 +386,7 @@ export function step(s: Battle, b: Balance): void {
   // our units halts, and the column queues behind it (src/rules/ground.ts).
   for (const v of s.vehicles) v.isHalted = false;
   queueMoves(s, b, v => Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, v.along + driveSpeed(b, v) * STEP), v => vehiclePlace(s, v));
-  let inside = 0;
-  for (const v of s.vehicles) {
-    if (v.hp <= 0) continue;
-    const p = vehiclePlace(s, v);
-    if (v.along >= 0 && Math.hypot(p.x - b.position.x, p.y - b.position.y) <= b.position.radius) inside++;
-  }
-  s.inside = inside;
-  if (!isLost(s)) s.hold = Math.max(0, s.hold - inside * b.position.drain * STEP);
+  wearHolds(s, b);
   fireAa(s, b);
   groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; pay(s, v); });
   // A flight shot down is gone, and so is its load if it had not let go yet; a flight done leaves.
@@ -392,6 +404,28 @@ export function step(s: Battle, b: Balance): void {
   // An asset emptied and past its rearm has all its rounds again.
   for (const a of s.fleet) if (s.time >= (s.readyAt[a.id] ?? 0) && !Object.values(s.rounds[a.id] ?? {}).some(n => n > 0)) s.rounds[a.id] = fullRounds(a);
   payWaves(s, b);
+}
+
+/** The enemy inside the positions: each vehicle counted in the one its road leads to, each position's hold worn down
+ * by those inside it; `inside` the count over all of them, `hold` the main one's. */
+function wearHolds(s: Battle, b: Balance): void {
+  const ps = positionsOf(b);
+  let inside = 0;
+  const lost = isLost(s);
+  for (let k = 0; k < ps.length; k++) {
+    const pos = ps[k]!;
+    let here = 0;
+    for (const v of s.vehicles) {
+      if (v.hp <= 0 || v.along < 0 || (s.routes[v.route]!.to ?? 0) !== k) continue;
+      const p = vehiclePlace(s, v);
+      if (Math.hypot(p.x - pos.x, p.y - pos.y) <= pos.radius) here++;
+    }
+    inside += here;
+    s.insides[k] = here;
+    if (!lost) s.holds[k] = Math.max(0, (s.holds[k] ?? pos.hold) - here * pos.drain * STEP);
+  }
+  s.inside = inside;
+  s.hold = s.holds[0] ?? s.hold;
 }
 
 /** A wave beaten (all of it sent and every vehicle of it knocked out) pays its bonus, once. */

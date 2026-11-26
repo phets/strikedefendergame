@@ -68,3 +68,15 @@ describe('the screen followed (the sound’s hook)', () => {
     expect(seen.map(s => s.is)).toEqual(['chapter', 'result']);
   });
 });
+
+describe('what the dressed screens read', () => {
+  it('a short name per mission, the chapter’s year, a pictogram per upgrade, the run’s time', () => {
+    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    for (const t of v.missions) expect(t.name, t.id).toMatch(/^[A-Z]+$/);
+    expect(v.year).toBe(1985);
+    for (const o of v.offers.filter(q => q.kind === 'upgrade')) expect(o.picto, o.id).toBeTruthy();
+    const t = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;
+    const p = { won: true, stars: [true, true, true], kills: 0, unspent: 0, time: 412.3 }, g = newProgress([]);
+    expect(resultModel(OUTER, c, m1, t, p, g, recordPlay(g, OUTER, c, m1.id, p, m1.pay))).toMatchObject({ name: m1.name, time: 412 });
+  });
+});
