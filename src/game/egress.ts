@@ -8,7 +8,7 @@
  * @module
  */
 import { flightPose, isInBand, type Flight } from '../rules/air';
-import { typeOf, vehiclePlace, type Battle } from '../rules/battle';
+import { modelOf, typeOf, vehiclePlace, type Battle } from '../rules/battle';
 import type { AircraftPose } from '../render/view';
 
 /** How long an aircraft is drawn leaving after its pass ends, s. */
@@ -32,7 +32,7 @@ export function flightPoseOf(s: Battle, f: Flight, heightAt: (x: number, y: numb
     return Math.hypot(at.x - p.x, at.y - p.y) <= FLARE_REACH * aa.range;
   });
   const health = (s.airHp[f.asset] ?? 0) / (s.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1);
-  return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + p.height, ground: g, heading: p.heading, bank: p.bank, health, flares: isBreaking || isThreatened };
+  return { id: f.id, asset: f.asset, model: modelOf(s, f.asset), x: p.x, y: p.y, z: g + p.height, ground: g, heading: p.heading, bank: p.bank, health, flares: isBreaking || isThreatened };
 }
 
 /** The leaving aircraft's poses, frame by frame: keeps each flight last seen, and when one is gone at the end of its
@@ -55,7 +55,7 @@ export function egressTracker(heightAt: (x: number, y: number) => number) {
         if (age > EGRESS_S || age < 0) { leaving.delete(id); continue; }
         // On along the rules' own path past its end: the break's turn, then straight, climbing.
         const p = flightPose(f, s.time), g = heightAt(p.x, p.y);
-        poses.push({ id, asset: f.asset, x: p.x, y: p.y, z: g + p.height, ground: g, heading: p.heading, bank: p.bank, flares: s.time - f.releaseAt < BREAK_FLARES_S, health: Math.max(0.01, (s.airHp[f.asset] ?? 0) / (s.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1)) });
+        poses.push({ id, asset: f.asset, model: modelOf(s, f.asset), x: p.x, y: p.y, z: g + p.height, ground: g, heading: p.heading, bank: p.bank, flares: s.time - f.releaseAt < BREAK_FLARES_S, health: Math.max(0.01, (s.airHp[f.asset] ?? 0) / (s.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1)) });
       }
       return poses;
     },

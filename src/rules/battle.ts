@@ -30,8 +30,9 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
 
 /** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, the
  * time it needs between passes while it has rounds left, s, its rearm once its weapon is empty, s (which refills it),
- * for an aircraft its pass, and its price and delay in the shop (not sold when it has no price). */
-export interface AssetSpec { id: string; name: string; weapon: WeaponSpec; approach: number; turn: number; rearm: number; pass?: PassSpec; template?: string; price?: number; delay?: number }
+ * for an aircraft its pass and its 3D model's id (`model`, for the picture only), and its price and delay in the shop
+ * (not sold when it has no price). */
+export interface AssetSpec { id: string; name: string; model?: string; weapon: WeaponSpec; approach: number; turn: number; rearm: number; pass?: PassSpec; template?: string; price?: number; delay?: number }
 
 /** A vehicle type (src/balance.json `types`): its hit points, the money it pays when knocked out, and its
  * anti-aircraft weapon if it has one. */
@@ -51,6 +52,9 @@ export interface ShopItem { id: string; asset: string; price: number; delay: num
 /** The shop: one item for each unlocked asset type with a price, in the table's order, its id `buy-` and the type's
  * id. */
 export const shopOf = (b: Balance): ShopItem[] => b.assets.flatMap(a => (a.price === undefined || (b.fleet?.unlocked && !b.fleet.unlocked.includes(a.id)) ? [] : [{ id: `buy-${a.id}`, asset: a.id, price: a.price, delay: a.delay ?? 0 }]));
+
+/** The 3D model's id of asset `asset` (one of the fleet, or one gone from it: its template's), for the picture. */
+export const modelOf = (s: Battle, asset: string): string | undefined => (s.fleet.find(a => a.id === asset) ?? s.cfg.assets.find(a => a.id === asset || asset.startsWith(`${a.id}-`)))?.model;
 
 /** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
 export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;

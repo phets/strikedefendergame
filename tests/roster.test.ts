@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
-import { buy, forecastPass, guidedTarget, newBattle, orderStrike, shopOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { buy, forecastPass, guidedTarget, modelOf, newBattle, orderStrike, shopOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules: the roster, one aircraft one weapon (the owner, 2026-11-26), each told apart by what can
@@ -25,6 +25,13 @@ describe('the roster', () => {
       expect(a.price, a.id).toBeGreaterThan(0);
     }
     expect(shopOf(SHIPPED).map(i => i.asset)).toEqual(SHIPPED.assets.map(a => a.id));
+  });
+  it('names each aircraft’s 3D model, kept by its copies and by one shot down', () => {
+    expect(SHIPPED.assets.filter(a => a.pass).map(a => a.model)).toEqual(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1']);
+    const s = newBattle([route], { ...SHIPPED, fleet: { start: ['viper', 'viper'] } }, 1);
+    expect(s.fleet.map(a => modelOf(s, a.id))).toEqual(['f16', 'f16']);
+    s.fleet = [];
+    expect(modelOf(s, 'viper-2')).toBe('f16');
   });
   it('the PIG flies under the missile launchers: the gun hits it, the SA-9 never does', () => {
     expect(lossOver(['zsu234'], 'pig')).toBeGreaterThan(0);

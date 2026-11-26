@@ -15,7 +15,7 @@ import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
-import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { isDown, isReady, modelOf, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
 import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
@@ -74,7 +74,7 @@ async function start(): Promise<void> {
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
     // (the game's come with the rules' pose).
-    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, model: modelOf(battle, f.asset), flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
     const position = { id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: HOLD ?? Math.max(0, battle.hold / balance.position.hold), inside: HOLD === null ? battle.inside : 2 };
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], hud: hudModel(battle, balance, { picked: pickedK, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;

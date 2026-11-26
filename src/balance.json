@@ -136,6 +136,7 @@
     {
       "id": "hog",
       "name": "HOG 11",
+      "model": "a10",
       "price": 600,
       "delay": 30,
       "approach": 270,
@@ -168,6 +169,7 @@
     {
       "id": "viper",
       "name": "VIPER 21",
+      "model": "f16",
       "price": 800,
       "delay": 30,
       "approach": 270,
@@ -201,6 +203,7 @@
     {
       "id": "pig",
       "name": "PIG 41",
+      "model": "f111",
       "price": 1000,
       "delay": 40,
       "approach": 270,
@@ -233,6 +236,7 @@
     {
       "id": "buff",
       "name": "BUFF 31",
+      "model": "b52",
       "price": 1600,
       "delay": 45,
       "approach": 270,
@@ -265,6 +269,7 @@
     {
       "id": "weasel",
       "name": "WEASEL 51",
+      "model": "f4g",
       "price": 900,
       "delay": 35,
       "approach": 270,
@@ -299,6 +304,7 @@
     {
       "id": "cobra",
       "name": "COBRA 61",
+      "model": "ah1",
       "price": 700,
       "delay": 25,
       "approach": 270,
@@ -387,5 +393,5 @@
       "body": 5.7
     }
   },
-  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play."
+  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play. model: the id of the aircraft's 3D model (the picture draws a stand-in while it has none)."
 }
