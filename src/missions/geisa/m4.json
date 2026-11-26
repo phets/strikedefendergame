@@ -151,14 +151,22 @@
       "light"
     ]
   },
+  "expects": [
+    "viper",
+    "heavy",
+    "weasel",
+    "cobra",
+    "pig",
+    "buff"
+  ],
   "stars": [
     {
-      "is": "noLoss",
-      "n": 1
+      "is": "hold",
+      "x": 95
     },
     {
       "is": "multiKill",
-      "n": 3,
+      "n": 7,
       "k": 3
     }
   ],
@@ -166,7 +174,7 @@
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "pig-load",
+  "thirdStarNeeds": "light-rate",
   "spots": [
     {
       "id": "e1",
