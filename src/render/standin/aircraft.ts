@@ -19,6 +19,9 @@ const LENGTH = 140, SPAN = 120;
 /** The least length it is drawn on screen, px: an aircraft is never compared with a hit's area, so a floor on screen
  * is honest here. */
 const LEAST_PX = 30;
+/** The most it is drawn on screen, px (the lead: passing near the camera it filled a quarter of the frame and hid the
+ * target). */
+const MOST_PX = 60;
 
 /** The aircraft layer: added to a scene, updated each frame. */
 export function aircraftLayer(scene: THREE.Scene) {
@@ -43,7 +46,7 @@ export function aircraftLayer(scene: THREE.Scene) {
       for (let k = 0; k < n; k++) {
         const a = aircraft[k]!, ground = groundAt ? groundAt(a.x, a.y) : a.ground;
         q.setFromEuler(e.set(0, -a.heading, 0));
-        const k1 = Math.max(1, (LEAST_PX * perPx(a.x, a.y, a.z)) / LENGTH);
+        const mpp = perPx(a.x, a.y, a.z), k1 = Math.min(Math.max(1, (LEAST_PX * mpp) / LENGTH), (MOST_PX * mpp) / LENGTH);
         m.compose(p.set(a.x, a.z, -a.y), q, sc.set(k1, k1, k1));
         planes.setMatrixAt(k, m);
         m.compose(p.set(a.x, ground + 1.2, -a.y), q, sc.set(k1, 1, k1));
