@@ -9,6 +9,11 @@ import { chromium } from 'playwright';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
+/** Whether a drawing from `a` to `b` (screen px) lies wholly on the picture, clear of every HUD pane (run in the page). */
+const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).every(t => {
+  const el = document.elementFromPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+  return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
+});
 const url = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
@@ -42,6 +47,7 @@ try {
   await page.keyboard.press('KeyP');
   await page.evaluate(() => window.__strike.pick(1));
   const line = await page.evaluate(() => window.__strike.aheadOfLead(25));
+  if (line && !(await page.evaluate(clearOfPanes, line))) console.log('smoke: the click on the column is under a pane');
   if (line) {
     // A click: the tightest salvo, on the middle of the drawing (where the lead will be).
     await page.mouse.move((line.a.x + line.b.x) / 2, (line.a.y + line.b.y) / 2);
@@ -60,9 +66,15 @@ try {
   await page.evaluate(() => { window.__strike.pick(0); window.__strike.pickWeapon('mk20'); });
   // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
   // it first, so the drawing is on screen).
-  await page.evaluate(() => window.__strike.overAa(10));
-  await page.waitForTimeout(300);
-  const low = await page.evaluate(() => window.__strike.overAa(10));
+  // A player draws on the ground, not on a panel: the drawing is moved along the road (a little earlier or later) until
+  // the whole of it is clear of the HUD's panes (the cards, the aircraft window), so a pane never takes the press.
+  let low = null;
+  for (const seconds of [10, 7, 13, 4, 16]) {
+    await page.evaluate(sec => window.__strike.overAa(sec), seconds);
+    await page.waitForTimeout(300);
+    const at = await page.evaluate(sec => window.__strike.overAa(sec), seconds);
+    if (at && await page.evaluate(clearOfPanes, at)) { low = at; break; }
+  }
   let shown = null, flown = null;
   if (low && await page.evaluate(() => window.__strike.isReady())) {
     const hpBefore = await page.evaluate(() => window.__strike.airHp('hog'));
