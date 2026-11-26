@@ -146,6 +146,14 @@
       "light"
     ]
   },
+  "expects": [
+    "viper",
+    "heavy",
+    "weasel",
+    "cobra",
+    "pig",
+    "buff"
+  ],
   "stars": [
     {
       "is": "noLoss",

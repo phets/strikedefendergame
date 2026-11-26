@@ -125,6 +125,12 @@
       "light"
     ]
   },
+  "expects": [
+    "viper",
+    "heavy",
+    "weasel",
+    "cobra"
+  ],
   "stars": [
     {
       "is": "hold",

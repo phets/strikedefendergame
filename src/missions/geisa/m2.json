@@ -1,23 +1,130 @@
 {
   "id": "geisa-2",
   "seed": 21,
-  "look": { "hour": 15, "weather": "clear" },
-  "entries": { "south": [603, -5218], "northWest": [86, -3747] },
+  "look": {
+    "hour": 15,
+    "weather": "clear"
+  },
+  "entries": {
+    "south": [
+      603,
+      -5218
+    ],
+    "northWest": [
+      86,
+      -3747
+    ]
+  },
   "waves": {
     "first": 20,
     "every": 75,
     "list": [
-      { "entry": "south", "mix": ["t72", "t72"] },
-      { "entry": "northWest", "mix": ["t72", "t72", "zsu234", "t72", "t72"] },
-      { "entry": "south", "mix": ["t72", "sa9", "t72", "zsu234", "t72", "t72", "t72"] },
-      { "entry": "northWest", "mix": ["t72", "sa9", "t72", "zsu234", "t72", "t72", "sa9", "t72", "zsu234", "t72"] },
-      { "entry": "south", "mix": ["t72", "sa9", "t72", "zsu234", "t72", "t72", "sa9", "t72", "zsu234", "t72", "t72"] },
-      { "entry": "northWest", "mix": ["t72", "sa9", "t72", "zsu234", "t72", "t72", "sa9", "t72", "zsu234", "t72", "t72", "sa9"] }
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "northWest",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "northWest",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "northWest",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9"
+        ]
+      }
     ]
   },
-  "economy": { "start": 200 },
-  "fleet": { "start": ["hog", "light"] },
-  "stars": [{ "is": "aaQuick", "t": 90 }, { "is": "multiKill", "n": 2, "k": 3 }],
-  "pay": { "win": 100, "star": 40 },
+  "economy": {
+    "start": 200
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "viper",
+    "heavy"
+  ],
+  "stars": [
+    {
+      "is": "aaQuick",
+      "t": 90
+    },
+    {
+      "is": "multiKill",
+      "n": 2,
+      "k": 3
+    }
+  ],
+  "pay": {
+    "win": 100,
+    "star": 40
+  },
   "thirdStarNeeds": "light-shells"
 }
