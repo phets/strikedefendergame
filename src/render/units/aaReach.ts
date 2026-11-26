@@ -25,11 +25,12 @@ import type { LoosePuff } from './smoke';
 /** A gun's searching bursts: how many streams at once (their bearings spread round it) and the period between one
  * stream's bursts, s; rounds a burst, the time between them and each one's flight to the reach's edge, s (slower than a
  * real shell, to be seen); a round's streak, a share of its path; the heights its bursts burn out at, m over the gun
- * (the band the passes fly through: so the flak hangs in a halo over the reach's edge, read as a ring from any angle),
+ * (a narrow band where the passes fly: so the flak hangs in a necklace of air bursts over the reach's edge, every
+ * bearing filled, read as a ring from any angle),
  * and each round's scatter off its burst's line (rad). */
-const BURST = { streams: 12, period: 2.6, rounds: 6, spacing: 0.09, flight: 1.3, streak: 0.07, band: [100, 350], scatter: 0.03 } as const;
+const BURST = { streams: 24, period: 3.2, rounds: 4, spacing: 0.1, flight: 1.3, streak: 0.07, band: [150, 190], scatter: 0.02 } as const;
 /** A flak puff: its life, s, size (m, birth and end), least size on the screen, px, colour (linear) and density. */
-const FLAK = { life: 8, from: 6, to: 18, px: 24, colour: [0.05, 0.05, 0.055], density: 1 } as const;
+const FLAK = { life: 11, from: 8, to: 22, px: 34, colour: [0.03, 0.03, 0.035], density: 1 } as const;
 /** A launcher's ranging shots: how many and the period between one shot's launches, s; its flight, s; its trail's
  * life, s, and stretches; its climb (rad); its burst's life, s, puffs, size (m) and least size on the screen, px. */
 const RANGING = { shots: 3, period: 15, flight: 3.2, trail: 10, steps: 24, climb: [0.15, 0.5], burst: 10, puffs: 5, from: 6, to: 20, px: 26 } as const;
@@ -103,7 +104,8 @@ export function aaReach() {
           if (s < 1) continue;
           const after = age - BURST.flight;
           if (after < FLASH_S) flash(end, after / FLASH_S);
-          if (after < FLAK.life) {
+          // (One puff a burst, at its last round: a necklace of air bursts round the reach, every bearing filled.)
+          if (after < FLAK.life && r === BURST.rounds - 1) {
             const f = after / FLAK.life;
             puff(end, Math.max(FLAK.from + (FLAK.to - FLAK.from) * Math.sqrt(f), FLAK.px * perPx), f, FLAK.colour, FLAK.density, hash(g.id, k * 13 + r, n));
           }

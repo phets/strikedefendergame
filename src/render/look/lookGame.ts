@@ -107,6 +107,7 @@ async function start(): Promise<void> {
     gunWide: () => aaView('zsu234', 0.45, 2200),
     gunDown: () => aaView('zsu234', 1.3, 1800),
     launchReach: () => aaView('sa9', 0.4, 3000),
+    gunFar: () => aaView('zsu234', 0.9, 3200),
     // The position from 1,500 m (the post must read there: commandPost.ts).
     post1500: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
     // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.

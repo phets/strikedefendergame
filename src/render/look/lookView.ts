@@ -46,6 +46,8 @@ const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2,
 const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
 const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
+/** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
+const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
 
@@ -239,7 +241,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       blobs.update(s.units);
       markers.update(s.units, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
-      reach.update(s.aa ?? [], s.clock.time, perPx);
+      reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, reach.puffs);
       planes.update(s.aircraft, perPx, heightAt);
       aircraft3d.update(s, perPx);
