@@ -57,3 +57,25 @@ export function resultModel(r: OuterRules, c: Chapter, m: Mission, t: Tally, p: 
   return { won: p.won, conditions, stars, pay: payOf(r, c, before.missions[m.id], p, m.pay),
     currency: after.currency, next: next && isMissionOpen(after, r, c, k + 1) ? next : null };
 }
+
+/** Which screen the page shows, for whoever follows it (the sound: the menu's theme, the win's and the loss's
+ * moments): the chapter, a mission being played, or a mission's result (won or lost, its stars). */
+export type Screen = { is: 'chapter' } | { is: 'mission'; id: string } | { is: 'result'; id: string; won: boolean; stars: boolean[] };
+
+/** The screen now (none before the outer loop has chosen one) and those who follow it. */
+let screenNow: Screen | null = null;
+const followers: ((s: Screen) => void)[] = [];
+
+/** Follows the screen: `fn` is called at once with the screen now, if there is one, then at each change. Returns
+ * how to stop following. A page loads again between missions, so the follower is set up again with it. */
+export function onScreen(fn: (s: Screen) => void): () => void {
+  followers.push(fn);
+  if (screenNow) fn(screenNow);
+  return () => { const k = followers.indexOf(fn); if (k >= 0) followers.splice(k, 1); };
+}
+
+/** The screen changed to `s` (src/game/outerLoop.ts): every follower told. */
+export function showScreen(s: Screen): void {
+  screenNow = s;
+  for (const fn of [...followers]) fn(s);
+}

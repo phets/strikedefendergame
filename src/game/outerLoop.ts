@@ -3,7 +3,8 @@
  * plays that mission (its file laid over the table, the types the player has unlocked in the shop) and ends it on its
  * outcome with the result screen; `?mission=free` plays today's endless battle (the tests' and the screenshots'); no
  * mission shows the chapter screen. Each screen's control loads the page again with the mission it names, so every
- * mission starts from a fresh page. The progress is saved after every result (src/game/save.ts).
+ * mission starts from a fresh page. The progress is saved after every result (src/game/save.ts). Each screen shown is
+ * told to its followers (src/game/outerModel.ts `onScreen`: the sound's hook).
  *
  * @module
  */
@@ -16,7 +17,7 @@ import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
-import { chapterModel, resultModel } from './outerModel';
+import { chapterModel, resultModel, showScreen } from './outerModel';
 import { loadProgress, saveProgress, type Store } from './save';
 
 /** The page's play: its seed, and for a mission what watches its end. */
@@ -49,6 +50,7 @@ function showChapter(store: Store, g: Progress): void {
     draw(after);
   });
   draw(g);
+  showScreen({ is: 'chapter' });
 }
 
 /** The chapter that holds mission `id`. */
@@ -71,6 +73,7 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       const after = recordPlay(g, OUTER, c, m.id, played, m.pay);
       saveProgress(store, after);
       const r = resultModel(OUTER, c, m, t, played, g, after);
+      showScreen({ is: 'result', id: m.id, won, stars: r.stars });
       resultScreen(host(), r, () => go(m.id), r.next ? () => go(r.next!) : undefined, () => go());
       return true;
     },
@@ -86,5 +89,6 @@ export function beginPlay(table: Balance): Play | undefined {
   const m = id ? MISSIONS[id] : undefined, c = id ? chapterOf(id) : undefined;
   if (!m || !c) { showChapter(store, g); return undefined; }
   Object.assign(table, missionBalance(table, m, g.unlocked));
+  showScreen({ is: 'mission', id: m.id });
   return { seed: m.seed, watch: s => watchMission(store, g, c, m, s) };
 }

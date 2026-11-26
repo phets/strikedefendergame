@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { chapterModel, resultModel } from '../src/game/outerModel';
+import { chapterModel, onScreen, resultModel, showScreen, type Screen } from '../src/game/outerModel';
 import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
 import { buyOffer, newProgress, recordPlay } from '../src/rules/progress';
 import type { Tally } from '../src/rules/tally';
@@ -43,5 +43,16 @@ describe('the result screen', () => {
     expect(r.stars).toEqual([true, false, true]);
     expect(r.pay).toBe(m1.pay!.win + 2 * m1.pay!.star);
     expect(r.next).toBe(c.missions[1]);
+  });
+});
+
+describe('the screen followed (the sound’s hook)', () => {
+  it('tells a follower the screen now at once, then each change, until it stops', () => {
+    showScreen({ is: 'chapter' });
+    const seen: Screen[] = [], stop = onScreen(s => seen.push(s));
+    showScreen({ is: 'result', id: 'geisa-1', won: true, stars: [true, true, false] });
+    stop();
+    showScreen({ is: 'chapter' });
+    expect(seen.map(s => s.is)).toEqual(['chapter', 'result']);
   });
 });
