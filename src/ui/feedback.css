@@ -1,0 +1,44 @@
+/* The HUD's feedback motions (src/ui/feedback.ts), of the kit (src/ui/kit.css: lengths in em; timings are the style's
+   tokens, src/ui/styles/kit.css). One event, one motion; nothing here loops but the stores' lamp. The moves use the
+   `translate`, `scale` and `rotate` properties, so they add to a thing's own pose instead of replacing it. */
+
+/* A flight ready again: it hops once. Ready for the first time in the mission: its lamp flares in and it hops. */
+.assets .slab.hop .face, .assets .slab.fresh .face { animation: fb-hop var(--kit-t-hop) var(--kit-ease-pop); }
+@keyframes fb-hop { 35% { translate: 0 -.83em; } }
+.assets .slab.fresh .lamp { animation: fb-flare var(--kit-t-fresh) ease-out; }
+@keyframes fb-flare { 0% { scale: 3.2; opacity: 0; } 35% { opacity: 1; } }
+
+/* The stores' lamp, for a newcomer: a slow glow round the request control while there is something new to buy. */
+.request.hint::before { content: ""; position: absolute; inset: -1.4em; z-index: -1; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(var(--kit-cash-rgb), .7) 55%, transparent); animation: fb-lamp var(--kit-t-lamp) ease-in-out infinite alternate; }
+@keyframes fb-lamp { from { opacity: .12; } to { opacity: 1; } }
+
+/* Bought: the item's price tag is cut and falls, turning. */
+.tray .item.snip .tag { animation: fb-snip var(--kit-t-snip) ease-in; }
+@keyframes fb-snip { 30% { translate: 0 0; rotate: 0deg; opacity: 1; } 100% { translate: 0 7em; rotate: 25deg; opacity: 0; } }
+
+/* The position hit: every HUD thing jolts once. */
+.kit.jolt { animation: fb-jolt var(--kit-t-jolt) linear; }
+@keyframes fb-jolt { 25% { translate: 0 .28em; } 60% { translate: 0 -.14em; } }
+
+/* A second of the wave's last ten: its countdown pulses. */
+.wave-strip.tick .to { animation: fb-tick var(--kit-t-tick) ease-out; }
+@keyframes fb-tick { 50% { scale: 1.08; } }
+
+/* Money in: a chit pops where the money was made and flies to the funds on an arc, shrinking. */
+.kit-chit { position: fixed; z-index: 5; pointer-events: none; margin: -1.6em 0 0 -3em; width: 6em; height: 3.2em; display: flex; align-items: center; justify-content: center; border-radius: var(--kit-radius-xs); background: #e6d19c; box-shadow: 0 .3em .4em rgba(var(--kit-shadow-rgb), .5); color: #20190c; animation: fb-chit calc(var(--kit-t-snap) + var(--kit-t-chit)) linear forwards; }
+.kit-chit b { font-size: 2.1em; line-height: 1; }
+@keyframes fb-chit { 0% { scale: 1.3; opacity: 0; } 22% { scale: 1; opacity: 1; translate: 0 0; } 60% { translate: calc(var(--dx) * .42) calc(var(--dy) * .42 - 5em); scale: .82; } 100% { translate: var(--dx) var(--dy); scale: .6; opacity: .2; } }
+
+/* A wave beaten: its slip comes down at the top centre, a green tick is stamped on it, and it leaves upward. */
+.wave-slip { position: fixed; left: 50%; top: 12em; z-index: 3; pointer-events: none; translate: -50% 0; animation: fb-slip var(--kit-t-slip) ease-in-out forwards; }
+.wave-slip .slip { position: relative; display: flex; align-items: baseline; gap: .8em; padding: .9em 2.2em; border-radius: var(--kit-radius-s); background: var(--kit-strip-bg); box-shadow: 0 1em 1.4em rgba(var(--kit-shadow-rgb), .4); color: var(--kit-red-ink); rotate: -2deg; }
+.wave-slip span { font-size: 3em; line-height: 1; letter-spacing: .06em; }
+.wave-slip b { font-size: 5em; line-height: 1; font-weight: 400; }
+.wave-slip .stamp { position: absolute; right: -2.4em; top: -1.6em; width: 7em; height: 7em; color: var(--kit-green); rotate: -12deg; animation: fb-stamp var(--kit-t-slip) ease-out forwards; }
+.wave-slip .stamp svg { display: block; width: 100%; height: 100%; stroke-width: 3.4; }
+@keyframes fb-slip { 0% { translate: -50% -14em; opacity: 0; } 16%, 84% { translate: -50% 0; opacity: 1; } 100% { translate: -50% -14em; opacity: 0; } }
+@keyframes fb-stamp { 0%, 16% { scale: 1.6; opacity: 0; } 23%, 100% { scale: 1; opacity: 1; } }
+
+/* The battle over: the HUD slides off its edges, after the last moment has been seen. */
+.kit-over :is(.assets, .request, .hud) { translate: 0 50em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }
+.kit-over :is(.economy, .wave-strip) { translate: 0 -40em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }

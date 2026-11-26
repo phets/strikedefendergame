@@ -15,10 +15,12 @@ import { spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
 import { approachOf, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { assetList } from '../ui/assets';
-import { hudModel, readiness } from './hudModel';
+import { cuesOf, type Cue } from './cues';
+import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { waveStrip } from '../ui/waveStrip';
+import { feedback } from '../ui/feedback';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S } from '../ui/threat';
@@ -55,6 +57,8 @@ declare global {
        * loss a pass being drawn would cost (`null` ends it). */
       shootDown(k: number): void;
       stageForecast(loss: number | null): void;
+      /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
+      playCue(cue: Cue): void;
       money(): number;
       /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
       pickType(template: string): boolean;
@@ -291,6 +295,14 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const egress = egressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
+  /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
+   * ended; a sum's chit starts where the newest money was made, if that is in view. */
+  let lastHud: HudModel | null = null, isEnded = false;
+  const met = new Set<string>();
+  const motions = feedback(() => {
+    const e = battle.earned[battle.earned.length - 1], q = e ? view.project({ x: e.x, y: e.y, z: area.heightAt(e.x, e.y) }) : null;
+    return q?.isVisible ? { x: q.x, y: q.y } : null;
+  });
   /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
   let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
@@ -300,6 +312,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     setMoney: n => { battle.money = n; },
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
     stageForecast: loss => { stagedLoss = loss; },
+    playCue: cue => motions.play([cue]),
     money: () => battle.money,
     pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) picked = k; return k >= 0; },
     forecastLoss: () => forecastCache.value?.loss ?? null,
@@ -354,7 +367,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     for (let k = 0; k < n; k++) {
       step(battle, BALANCE);
       // A mission ends on its outcome: the clock held, the result screen up.
-      if (ending?.afterStep(BALANCE)) { clock.isPaused = true; break; }
+      if (ending?.afterStep(BALANCE)) { clock.isPaused = true; isEnded = true; break; }
     }
     input.keyPan(dt);
     const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
@@ -370,7 +383,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
-    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null }, clock);
+    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null, isEnded }, clock);
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
@@ -391,6 +404,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));
     panel.update(clock.isPaused);
+    // The moments the HUD answers with a motion (src/game/cues.ts), played once each.
+    motions.play(cuesOf(lastHud, hud, met));
+    lastHud = hud;
     frames++;
     requestAnimationFrame(frame);
   };

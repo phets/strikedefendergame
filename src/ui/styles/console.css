@@ -58,7 +58,7 @@
 :root[data-style="console"] .assets::after { content: ""; position: absolute; left: -3%; right: -3%; bottom: -3.9em; height: 4.4em; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(0, 0, 0, .85), transparent); }
 :root[data-style="console"] .assets .rack { padding: 1em .9em .9em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: rotateX(var(--con-slope)); }
 /* Its top, behind the screens. */
-:root[data-style="console"] .assets .rack::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - .15em); height: 3.4em; border-radius: .6em .6em 0 0; transform-origin: 50% 100%; transform: rotateX(48deg); background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .5) 0 .2em, transparent .2em 1.1em) 50% 45% / 46% 34% no-repeat, linear-gradient(180deg, #0f1012 0%, #33363d 100%); box-shadow: inset 0 -.16em 0 rgba(255, 255, 255, .22); }
+:root[data-style="console"] .assets .rack::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - .15em); height: 3.4em; border-radius: .6em .6em 0 0; transform-origin: 50% 100%; transform: rotateX(48deg); background: var(--console-plate-vents) 50% 42% / 1.1em 1.5em repeat-x, linear-gradient(180deg, #0f1012 0%, #33363d 100%); box-shadow: inset 0 -.16em 0 rgba(255, 255, 255, .22); }
 :root[data-style="console"] .assets .slabs { height: auto; gap: .5em; padding: 0; transform-style: preserve-3d; }
 :root[data-style="console"] .assets .slab { width: 15.6em; height: 15.6em; animation: console-on .15s linear; }
 :root[data-style="console"] .assets .slabs:has(.slab:nth-child(8)) .slab { width: 13.55em; }
@@ -107,6 +107,7 @@
 :root[data-style="console"] .assets .strike::after { content: "LOST"; font: 400 2.2em/1 var(--kit-face); letter-spacing: .2em; padding: .2em .25em .2em .45em; color: #1d0503; background: var(--con-r); }
 /* The desk's front lip, upright: each slot's key, silk-screened; its top edge lit. */
 :root[data-style="console"] .assets .rail { position: absolute; left: 0; right: 0; top: calc(100% - .55em); height: 2.9em; margin: 0; padding: 0 .9em; gap: .5em; border: 0; border-image: none; border-radius: 0 0 .5em .5em; transform-origin: 50% 0; transform: rotateX(calc(-1 * var(--con-slope))); background: linear-gradient(180deg, #3a3d44 0%, #1d1f23 22%, #0c0d0f 100%); box-shadow: inset 0 .18em 0 rgba(255, 255, 255, .34); }
+:root[data-style="console"] .assets .rail::before { content: "FLIGHTS"; position: absolute; left: .7em; top: 50%; translate: 0 -50%; font: 400 1.55em/1 var(--kit-face); color: #7d837d; }
 :root[data-style="console"] .assets .rail span { flex: 1 1 0; width: auto; font-size: 1.85em; color: #d6dbd6; text-shadow: none; }
 
 /* ---- The STORES key, at the desk's left end: lit while the stores are open. ---- */
@@ -141,17 +142,20 @@
    each one's underside shows its depth. ---- */
 :root[data-style="console"] :is(.economy, .hud, .wave-strip) { perspective: 70em; perspective-origin: 50% 46em; }
 :root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate) { height: 11.4em; padding: 3em 1.5em 1.7em; gap: .9em; align-items: center; transform-style: preserve-3d; transform-origin: 50% 0; color: var(--con-silk); }
-:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate)::after { content: ""; position: absolute; left: .25em; right: .25em; top: calc(100% - .2em); height: 3.2em; border-radius: 0 0 .6em .6em; transform-origin: 50% 0; transform: rotateX(-64deg); background: linear-gradient(180deg, #24262b 0%, #0a0b0d 60%, #050506 100%); box-shadow: inset 0 .16em 0 rgba(255, 255, 255, .16); }
+:root[data-style="console"] :is(.economy .counter, .hud .clock, .wave-strip .acetate)::after { content: ""; position: absolute; left: .25em; right: .25em; top: calc(100% - .2em); height: 3.2em; border-radius: 0 0 .6em .6em; transform-origin: 50% 0; transform: rotateX(-64deg); background: var(--console-plate-vents) 50% 50% / 1.1em 1.5em repeat-x, linear-gradient(180deg, #24262b 0%, #0a0b0d 60%, #050506 100%); box-shadow: inset 0 .16em 0 rgba(255, 255, 255, .16); }
 /* An LED window: the baked dark glass, seven-segment figures lit in it. */
 :root[data-style="console"] :is(.economy .digits, .hud .time, .wave-strip b i, .wave-strip .to) { display: flex; align-items: center; justify-content: flex-end; height: 1.26em; padding: 0 .22em; border: 0 solid transparent; border-image: var(--console-plate-window) 28 fill / .22em stretch; border-radius: 0; box-shadow: none; background: none; font: 400 5.2em/1 var(--con-seg); letter-spacing: .02em; }
 :root[data-style="console"] .economy { right: 60em; top: 0; }
 :root[data-style="console"] .economy .counter::before { content: "FUNDS"; }
-:root[data-style="console"] .economy .sign { display: none; }
+/* Beside the funds, the IN window: dark until money arrives. */
+:root[data-style="console"] .economy .sign { order: 2; align-self: flex-end; position: relative; width: 10.4em; height: 4.9em; opacity: 1; filter: none; border: 0 solid transparent; border-image: var(--con-window); }
+:root[data-style="console"] .economy .sign svg { display: none; }
+:root[data-style="console"] .economy .sign::before { content: "IN"; position: absolute; left: .1em; top: -1.2em; font: 400 1.7em/1 var(--kit-face); letter-spacing: .14em; color: var(--con-silk); }
 :root[data-style="console"] .economy .cash { right: .22em; top: .13em; text-shadow: 0 0 .28em var(--con-g); }
 :root[data-style="console"] .economy .counter.gain .cash { animation: none; }
-/* Money arriving: the amber IN window in the unit's head lights with the sum, then goes dark. (It lies in the
-   unit's own plane: the same box, the same pose.) */
-:root[data-style="console"] .economy .sum { inset: 0; display: flex; justify-content: flex-end; padding: .2em .62em 0 0; transform-origin: 50% 0; transform: var(--kit-pose-money); font: 400 2.5em/1 var(--con-seg); color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); background: linear-gradient(#050606, #0d0f10) right .5em top .1em / 3.7em 1em no-repeat; animation: console-in var(--kit-t-rise) linear forwards; }
+/* Money arriving: the sum lights in the IN window, amber, then goes dark. (It lies in the unit's own plane: the same
+   box, the same pose.) */
+:root[data-style="console"] .economy .sum { inset: 0; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 .62em .62em 0; transform-origin: 50% 0; transform: var(--kit-pose-money); font: 400 3.6em/1 var(--con-seg); color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); background: none; animation: console-in var(--kit-t-rise) linear forwards; }
 @keyframes console-in { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
 :root[data-style="console"] .wave-strip { left: 1.6em; top: 0; }
 :root[data-style="console"] .wave-strip b { position: relative; display: block; font-size: 1em; text-shadow: none; }
@@ -184,3 +188,27 @@
 :root[data-style="console"] .pause .knob { filter: none; }
 :root[data-style="console"] .pause .level.on i { background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-g-core) 24%, var(--con-g) 62%); box-shadow: 0 0 .9em var(--con-g); }
 :root[data-style="console"] .pause .level i { background: #171a18; box-shadow: inset 0 0 0 .14em #050606; }
+
+/* ---- The feedback's motions (src/ui/feedback.css) in this style's language. ---- */
+/* Ready: the screen flashes on, as a relay closes (no hop). The first time: it flickers on. */
+:root[data-style="console"] .assets .slab:is(.hop, .fresh) .face { animation: none; }
+:root[data-style="console"] .assets .slab.hop .port::before { animation: console-relay var(--kit-t-hop) linear; }
+:root[data-style="console"] .assets .slab.fresh .port::before { animation: console-on var(--kit-t-fresh) linear; }
+@keyframes console-relay { 0% { opacity: .2; } 45% { opacity: 1; scale: 1.06; } }
+/* The stores' lamp: the STORES key's own lamp, glowing slowly. */
+:root[data-style="console"] .request.hint::before { inset: 0; z-index: 0; border-radius: 0; background: var(--console-plate-key-lit) center / 100% 100% no-repeat; }
+:root[data-style="console"] .request :is(svg) { z-index: 1; }
+:root[data-style="console"] .request::after { z-index: 1; }
+/* Bought: the price window blinks out and back. */
+:root[data-style="console"] .tray .item.snip .tag { animation: console-no var(--kit-t-snip) linear; }
+/* Money in: an amber blip flies to the funds. */
+:root[data-style="console"] .kit-chit { width: auto; height: auto; margin: -1.4em 0 0 -3em; padding: .2em .5em; background: #050606; box-shadow: 0 0 0 .12em #000; color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); }
+:root[data-style="console"] .kit-chit b { font: 400 3em/1 var(--con-seg); }
+/* A wave beaten: a unit comes down under the top units with the wave's number in amber, a green tick lit on it. */
+:root[data-style="console"] .wave-slip { top: 13em; }
+:root[data-style="console"] .wave-slip .slip { align-items: center; padding: 1.6em 2em 1.8em; border: 0 solid transparent; border-image: var(--con-housing); border-radius: 0; background: none; box-shadow: none; rotate: none; color: var(--con-silk); }
+:root[data-style="console"] .wave-slip span { font: 400 1.7em/1 var(--kit-face); letter-spacing: .14em; }
+:root[data-style="console"] .wave-slip b { height: 1.26em; padding: 0 .22em; border: 0 solid transparent; border-image: var(--console-plate-window) 28 fill / .22em stretch; font: 400 5.2em/1.26 var(--con-seg); color: var(--con-a-core); text-shadow: 0 0 .28em var(--con-a); }
+:root[data-style="console"] .wave-slip .stamp { position: static; width: 5em; height: 5em; rotate: none; color: var(--con-g-core); }
+/* The battle over: the units go up, the desk and the key down. */
+:root[data-style="console"] .kit-over .hud { translate: 0 -40em; }
