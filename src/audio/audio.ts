@@ -37,6 +37,14 @@ export interface GameAudio {
   /** The screen shown (the outer loop's, src/game/outerModel.ts onScreen): the chapter's theme, the battle's score, a
    * result's stinger. */
   screen(s: { is: 'chapter' | 'mission' } | { is: 'result'; won: boolean; stars: number }): void;
+  /** The volume, 0 to 1 (the pause panel's lever: eleven steps are 0, 0.1 ... 1); kept in this browser. */
+  readonly volume: number;
+  /** Sets the volume, 0 to 1 (clamped), kept in this browser. */
+  setVolume(v: number): void;
+  /** Whether the sound is muted (the pause panel's mute cap, or M); kept in this browser. */
+  readonly isMuted: boolean;
+  /** Mutes or unmutes, kept in this browser. */
+  setMuted(isMuted: boolean): void;
   /** Plays the cannot-afford buzz (the panels call it). */
   denied(): void;
 }
@@ -103,6 +111,10 @@ export function createAudio(): GameAudio {
   return {
     get started() { return started; },
     get music() { return music; },
+    get volume() { return kept.volume; },
+    setVolume(v) { kept.volume = Math.max(0, Math.min(1, Number.isFinite(v) ? v : kept.volume)); setMaster(); keep(); },
+    get isMuted() { return kept.isMuted; },
+    setMuted(m) { kept.isMuted = m; setMaster(); keep(); },
     setGround(h) { heightAt = h; },
     screen(sc) { shown = sc; applyScreen(); },
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
