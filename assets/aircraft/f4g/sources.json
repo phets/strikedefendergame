@@ -1,0 +1,20 @@
+{
+ "about": "What the strike game's F-4G (a video game asset) is made from.",
+ "model": {
+  "title": "low_poly_f-4_phantom.glb",
+  "by": "\"Low poly F-4 Phantom\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/low-poly-f-4-phantom-f69f4280748847e3bb1d1118ec7697ef",
+  "file": "source/low_poly_f-4_phantom.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/aircraft/f4e/)",
+  "changes": "the packed copy leaves out the gear, tanks and missiles, corrects the span (x scaled by 0.84), cuts the rudder out at its hinge, adds the F-4G's fin-tip fairing, pylons and HARMs of the build's own, makes three levels and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {"what": "length 19.2 m, the model scaled evenly to it; span 11.7 m (the x correction 0.84); height 5.0 m", "from": "the F-4G's published figures"},
+  {"what": "the AGM-88 HARM 4.17 m by 0.254 m", "from": "the missile's published figures"}
+ ],
+ "scheme": {"what": "European One: FS 34092 green, FS 34102 green, FS 36081 grey, wrapped round", "from": "the period's published F-4G paint scheme"},
+ "textures": [
+  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
+ ]
+}
