@@ -239,8 +239,8 @@ export function waveBeaten(ctx: BaseAudioContext, out: AudioNode, t = ctx.curren
 /** The wave's clock, each second of its last ten: a tick, the last three louder. */
 export function clockTick(ctx: BaseAudioContext, out: AudioNode, isLoud: boolean, t = ctx.currentTime): void {
   const { white } = noiseOf(ctx);
-  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'bandpass', isLoud ? 2600 : 3200, 6)], peak: isLoud ? 0.5 : 0.22, attackS: 0.0008, decayS: 0.03 });
-  if (isLoud) tone(ctx, out, { t, type: 'sine', hz0: 1320, hz1: 1320, peak: 0.07, attackS: 0.002, decayS: 0.1 });
+  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'bandpass', isLoud ? 2600 : 3200, 4)], peak: isLoud ? 0.9 : 0.5, attackS: 0.0008, decayS: 0.03 });
+  if (isLoud) tone(ctx, out, { t, type: 'sine', hz0: 1320, hz1: 1320, peak: 0.1, attackS: 0.002, decayS: 0.1 });
 }
 
 /** A star stamped on the result (the `k`th, each higher). */
