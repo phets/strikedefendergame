@@ -51,6 +51,9 @@ const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2,
 const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
 const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
+/** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
+ * third, s; the least time between two hits, s. */
+const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
 /** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
 const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
@@ -130,6 +133,20 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       postSignals.push(...post.signals);
     }
   };
+  /** The picture's mood (daylight.ts dayPost): paused, easing in and out over MOOD.ease s; hit, full when the held
+   * position's hold drops (again each MOOD.beat s while it keeps dropping: a heartbeat while the enemy is inside) and
+   * fading over MOOD.hit s. */
+  const mood = { paused: 0, hit: 0, hold: NaN, at: 0, hitAt: -1e9 };
+  const setMood = (s: Snapshot, now: number) => {
+    const dt = mood.at ? Math.min(0.25, (now - mood.at) / 1000) : 0, hold = s.positions?.[0]?.hold ?? NaN;
+    mood.at = now;
+    mood.paused += Math.sign((s.clock.isPaused ? 1 : 0) - mood.paused) * Math.min(Math.abs((s.clock.isPaused ? 1 : 0) - mood.paused), dt / MOOD.ease);
+    if (hold < mood.hold - 1e-6 && now - mood.hitAt > MOOD.beat * 1000) { mood.hit = 1; mood.hitAt = now; } else mood.hit *= Math.exp(-dt / MOOD.hit);
+    mood.hold = hold;
+    look.post?.setMood(mood.paused, mood.hit);
+  };
+  // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
+  report.hit = () => { mood.hit = 1; mood.hitAt = performance.now(); };
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
@@ -260,6 +277,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const theirs = s.units.some(u => u.side === 'ours') ? s.units.filter(u => u.side !== 'ours') : s.units;
       markers.update(theirs, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
+      setMood(s, now);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k]); }
       loose.length = 0;
