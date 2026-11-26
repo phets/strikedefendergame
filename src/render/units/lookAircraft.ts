@@ -12,29 +12,37 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { float, normalView, positionViewDirection, vec3 } from 'three/tsl';
+import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 
-/** The drawn size over the real aircraft's; the least and most length on the screen, px. */
-const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60;
+/** The drawn size over the real aircraft's; the least and most length on the screen, px; the most while shown off (the
+ * lead: "cap up to about 90 px on its pass from the play view with the sun glint, on rungs 0 to 2"). */
+const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60, SHOWN_OFF_PX = 90;
+/** The sun's glint on the skin: its sharpness (the half-vector's power) and strength. */
+const GLINT = { power: 220, strength: 5 } as const;
 /** The length on the screen from which the near level is drawn, and under which the far one, px. */
 const LEVEL_PX = { near: 140, far: 40 } as const;
 /** The most aircraft drawn at once. */
 const MAX = 8;
 
-/** The aircraft layer: added to `scene` on camera layer `layer`, updated each frame. */
-export async function lookAircraft(scene: THREE.Scene, url: string, layer: number) {
+/** The aircraft layer: added to `scene` on camera layer `layer`, updated each frame; `sun` the light whose glint it
+ * catches when shown off. */
+export async function lookAircraft(scene: THREE.Scene, url: string, layer: number, sun?: THREE.DirectionalLight) {
   const gltf = await gltfLoader().loadAsync(url), source = gltf.scene;
   // Its materials with a pale blue rim (the aircraft's own colour, the overlay's edge chip's): dark camouflage over dark
   // woods was hard to find from the play view.
   const rimmed = new Map<THREE.Material, THREE.Material>();
+  // The sun's glint (shown off only): a sharp warm flash where the skin's normal halves the sun and the eye.
+  const glintOn = uniform(0), toSun = uniform(new THREE.Vector3(0, 1, 0));
+  const half = normalize(toSun.add(normalize(cameraPosition.sub(positionWorld))));
+  const glint = vec3(1, 0.93, 0.8).mul(max(normalWorld.dot(half), 0).pow(GLINT.power).mul(GLINT.strength).mul(glintOn));
   source.traverse(o => {
     const m = o as THREE.Mesh, src = m.material as THREE.MeshStandardMaterial;
     if (!m.isMesh || src.name === 'a10_muzzle_flash') return;
     if (!rimmed.has(src)) {
       const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
-      mat.emissiveNode = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2).mul(1.4));
+      mat.emissiveNode = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2).mul(1.4)).add(glint);
       rimmed.set(src, mat);
     }
     m.material = rimmed.get(src)!;
@@ -56,17 +64,19 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
     return { root, levels, stores, heading: NaN };
   };
   const pool = Array.from({ length: MAX }, make), e = new THREE.Euler(0, 0, 0, 'YXZ');
+  let mostPx: number = MOST_PX;
 
   return {
     /** Draws the snapshot's aircraft; `perPx(p)` the metres a pixel covers there. */
     update(s: Snapshot, perPx: (x: number, y: number, z: number) => number) {
       const all = s.aircraft;
+      if (sun) toSun.value.subVectors(sun.position, sun.target.position).normalize();
       pool.forEach((one, k) => {
         const a: AircraftPose | undefined = all[k];
         one.root.visible = !!a;
         if (!a) { one.heading = NaN; return; }
         const mpp = perPx(a.x, a.y, a.z);
-        const size = THREE.MathUtils.clamp(real * SCALE, LEAST_PX * mpp, MOST_PX * mpp), shown = size / mpp;
+        const size = THREE.MathUtils.clamp(real * SCALE, LEAST_PX * mpp, (a.health > 0 ? mostPx : MOST_PX) * mpp), shown = size / mpp;
         one.levels.forEach((l, j) => { l.visible = j === (shown >= LEVEL_PX.near ? 0 : shown < LEVEL_PX.far ? 2 : 1); });
         // Banking into its turn (from its heading's change), nose down falling.
         const turn = Number.isNaN(one.heading) ? 0 : Math.atan2(Math.sin(a.heading - one.heading), Math.cos(a.heading - one.heading));
@@ -81,6 +91,8 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
         for (const st of one.stores) { const w = view?.weapons.find(q => q.spec.id === st.weapon); st.node.visible = !w || w.rounds >= st.round; }
       });
     },
+    /** Shown off (the top rungs): larger on the screen on its pass, and catching the sun's glint. */
+    setShowOff(on: boolean) { mostPx = on ? SHOWN_OFF_PX : MOST_PX; glintOn.value = on ? 1 : 0; },
     dispose() { for (const one of pool) scene.remove(one.root); },
   };
 }
