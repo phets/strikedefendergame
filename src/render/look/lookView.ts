@@ -18,13 +18,15 @@
 
 import * as THREE from 'three/webgpu';
 import type { Area } from '../../area/area';
-import type { CameraState, PickHandlers, Snapshot, View } from '../view';
+import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
 import { lookScene } from './lookScene';
 import { lookUnits } from '../units/lookUnits';
 import { groundMarks } from '../units/groundMarks';
 import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
+import { commandPost } from '../units/commandPost';
+import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { likelyRungs, qualityLadder, RUNGS, type Rung } from './quality';
@@ -41,6 +43,8 @@ import balance from '../../balance.json';
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
 /** The camera's least height over the ground under it, m (the stand-in view's). */
 const CLEARANCE = 20;
+/** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
+const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
 
@@ -53,7 +57,7 @@ export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promis
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** The look's view of the game over `area`, drawing into `canvas`. */
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[] } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
@@ -92,6 +96,22 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const units = await lookUnits(scene, f => vehicleUrls[f]!, heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
+  // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
+  // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
+  const posts = new Map<string, ReturnType<typeof commandPost>>();
+  const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
+  for (const p of options.positions ?? []) postOf(p.id);
+  /** The posts' tracer and smoke this frame (gathered from each). */
+  const postFire: { from: Xyz; to: Xyz }[] = [], postSignals: Signal[] = [];
+  const updatePosts = (positions: readonly PositionPose[], units: readonly UnitPose[], t: number) => {
+    postFire.length = postSignals.length = 0;
+    for (const p of positions) postOf(p.id);
+    for (const [id, post] of posts) {
+      post.update(SHOW_POST ? positions.find(p => p.id === id) : undefined, units, t, perPx);
+      postFire.push(...post.fire);
+      postSignals.push(...post.signals);
+    }
+  };
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, a => !hasModel(a)), fx = flightFx(scene, heightAt, 1);
@@ -214,10 +234,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       units.update(s.units, perPx, s.clock.time);
       blobs.update(s.units);
       markers.update(s.units, cam, perPx);
-      smokes.update(s.marks, s.clock.time, cam, s.units);
+      updatePosts(s.positions ?? [], s.units, s.clock.time);
+      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals);
       planes.update(s.aircraft, perPx, heightAt);
       aircraft3d.update(s, perPx);
-      fx.update(s, cam, perPx);
+      // (The roadblocks' tracer drawn as the guns' fire.)
+      fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx);
       if (win) {
         // The attack aircraft: the fleet's first HOG, the A-10 the window's model is (the trial's one window).
         lastHud = s.hud;
@@ -282,6 +304,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   pipelines._releaseProgram = () => {};
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
+  // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
+  updatePosts(options.positions ?? [], [], 0);
   for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
