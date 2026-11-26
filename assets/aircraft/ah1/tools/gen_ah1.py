@@ -71,40 +71,84 @@ MATS = {k: bpy.data.materials.new(k) for k in ("skin", "glass", "black", "steel"
 for k, c in (("skin", (0.05, 0.06, 0.04)), ("glass", (0.02, 0.03, 0.05)), ("black", (0.01, 0.01, 0.01)), ("steel", (0.2, 0.2, 0.2))):
     MATS[k].diffuse_color = c + (1,)
 
-# ---------------------------------------------------------------- the fuselage: superellipse sections along the profile
-N, EXP = 22, 2.5
-bm = bmesh.new(); rings = []
-for p in ST:
-    d = p["d"]
-    if d > 12.6 or p["top"] is None:
-        continue
-    top, bot, hw = p["top"], p["bot"], max(p["hw"], 0.04)
-    if d > 10.9:                                                      # the boom's top under the fin, not the fin
-        top = min(top, 1.62 + (d - 10.9) * 0.17)
-        bot = max(bot, top - 0.55)
-    if d < 0.3:
-        hw, top, bot = 0.06, 0.86, 0.74
-    if d < 1.3:                                                       # the slim nose ahead of the cockpit
-        hw *= 0.78
-    zc, h = (top + bot) / 2, max((top - bot) / 2, 0.04)
-    # the tandem cockpit: above the sill the section narrows to the flat-plate canopy, its sides and roof flat
-    cab = max(0.0, min(1.0, (d - 0.9) / 0.3, (4.4 - d) / 0.3))
+# ---------------------------------------------------------------- the fuselage, in layers: the slab-sided body up to its
+# deck, the narrow faceted canopy on it, the engine's cowling behind and the slim rotor pylon above; each a loft of
+# superellipse sections whose width tapers from bottom to top, the outline in side view the drawing's (the profile)
+N = 22
+
+
+def interp(tab, d):
+    """A piecewise-linear table [(d, v), ...] at d."""
+    if d <= tab[0][0]:
+        return tab[0][1]
+    for (d0, v0), (d1, v1) in zip(tab, tab[1:]):
+        if d <= d1:
+            return v0 + (v1 - v0) * (d - d0) / (d1 - d0)
+    return tab[-1][1]
+
+
+TOP = [(p["d"], p["top"]) for p in ST if p["top"] is not None]
+BOT = [(p["d"], p["bot"]) for p in ST if p["top"] is not None]
+HW = [(p["d"], max(p["hw"], 0.04)) for p in ST if p["top"] is not None]
+DECK = [(0.0, 0.9), (0.6, 1.478), (0.9, 1.5), (3.5, 1.6), (4.0, 1.8), (6.9, 1.8), (7.3, 1.56), (20.0, 1.56)]
+
+
+def section(bm, d, zb, zt, hwb, hwt, e):
+    """A ring at station d: a superellipse of exponent e from zb to zt, hwb wide at its bottom, hwt at its top."""
+    zc, h = (zt + zb) / 2, max((zt - zb) / 2, 0.02)
     ring = []
     for k in range(N):
         t = 2 * math.pi * k / N
-        c, s = math.cos(t), math.sin(t)
-        e = EXP + (5.0 - EXP) * cab * (s > 0)
-        x = hw * math.copysign(abs(c) ** (2 / e), c); z = zc + h * math.copysign(abs(s) ** (2 / e), s)
-        if s > 0:
-            x *= 1 - 0.34 * cab * max(0.0, (z - zc) / h)
-        ring.append(bm.verts.new((x, Y(d), z)))
-    rings.append((d, zc, h, ring))
-for (d0, zc, h, A), (d1, _, _, B) in zip(rings, rings[1:]):
-    for k in range(N):
-        t = 2 * math.pi * (k + 0.5) / N
-        canopy = 0.9 < (d0 + d1) / 2 < 4.4 and math.sin(t) > 0.42       # the tandem cockpit's flat-plate canopy
-        face(bm, [A[k], A[(k + 1) % N], B[(k + 1) % N], B[k]], "glass" if canopy else "skin")
-face(bm, rings[0][3][::-1], "skin"); face(bm, rings[-1][3], "skin")
+        c, s_ = math.cos(t), math.sin(t)
+        x0 = math.copysign(abs(c) ** (2 / e), c); z0 = math.copysign(abs(s_) ** (2 / e), s_)
+        ring.append(bm.verts.new((x0 * (hwb + (hwt - hwb) * (z0 + 1) / 2), Y(d), zc + h * z0)))
+    return ring
+
+
+def loft(bm, rows, kind_of_face):
+    """Rings along the length, (d, ring); each face's kind from kind_of_face(d, angle); both ends capped."""
+    for (d0, A), (d1, B) in zip(rows, rows[1:]):
+        for k in range(N):
+            face(bm, [A[k], A[(k + 1) % N], B[(k + 1) % N], B[k]], kind_of_face((d0 + d1) / 2, 2 * math.pi * (k + 0.5) / N))
+    face(bm, rows[0][1][::-1], "skin"); face(bm, rows[-1][1], "skin")
+
+
+def stations(d0, d1, step):
+    n = max(1, round((d1 - d0) / step))
+    return [d0 + (d1 - d0) * i / n for i in range(n + 1)]
+
+
+bm = bmesh.new()
+# the body: flat-sided, a little narrower at the keel, up to the deck (the nose's top and the boom's are the profile's)
+rows = []
+for d in stations(0.05, 12.6, 0.15):
+    top, bot, hw = interp(TOP, d), interp(BOT, d), interp(HW, d)
+    zt = min(top, interp(DECK, d))
+    if d > 10.9:                                                      # the boom's top under the fin, not the fin
+        zt = min(zt, 1.62 + (d - 10.9) * 0.17); bot = max(bot, zt - 0.55)
+    if d < 1.3:                                                       # the slim nose ahead of the cockpit
+        hw *= 0.78
+    rows.append((d, section(bm, d, bot, zt, hw * 0.9, hw * 1.02, 4.0)))
+loft(bm, rows, lambda d, t: "skin")
+# the canopy: the tandem cockpit's flat plates, narrow on the deck, framed between and round the two seats
+FRAMES = (1.0, 2.25, 3.35)
+rows = []
+for d in stations(0.92, 3.45, 0.08):
+    hw = interp(HW, d) * (0.78 if d >= 1.3 else 0.7)
+    rows.append((d, section(bm, d, interp(DECK, d) - 0.06, max(interp(TOP, d), interp(DECK, d) + 0.05), hw * 0.92, hw * 0.48, 6.0)))
+loft(bm, rows, lambda d, t: "skin" if math.sin(t) < -0.55 or math.sin(t) > 0.985 or min(abs(d - f) for f in FRAMES) < 0.045 else "glass")
+# the engine's cowling behind the cockpit, its own smooth line (the drawing's outline there is the pylon's), its
+# intakes either side at the front
+COWL = [(3.25, 1.75), (3.8, 2.25), (4.4, 2.46), (6.6, 2.46), (7.3, 1.62)]
+rows = []
+for d in stations(3.25, 7.3, 0.15):
+    rows.append((d, section(bm, d, interp(DECK, d) - 0.06, max(interp(COWL, d), interp(DECK, d) + 0.04), 0.43, 0.3, 3.0)))
+loft(bm, rows, lambda d, t: "black" if 3.85 < d < 4.5 and -0.3 < math.sin(t) < 0.45 and abs(math.cos(t)) > 0.75 else "skin")
+# the rotor pylon's fairing over the transmission, up to the mast
+rows = []
+for d in stations(3.75, 5.7, 0.15):
+    rows.append((d, section(bm, d, 2.25, max(min(interp(TOP, d), 3.0), 2.35), 0.27, 0.15, 3.0)))
+loft(bm, rows, lambda d, t: "skin")
 # the fin, swept up from the boom: thin, tapering in thickness to its tip, its edges sharpened; and the tail skid
 FIN = [(10.9, 1.5), (11.3, 1.85), (12.75, 3.0), (13.3, 3.0), (13.59, 2.76), (13.3, 1.65), (12.4, 1.3)]
 fz = lambda z: 0.16 - 0.09 * max(0.0, min(1.0, (z - 1.3) / 1.7))

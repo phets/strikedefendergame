@@ -10,8 +10,12 @@ traced into textures, never shipped, never kept in the repo.
    0.2 m station from the nose, the side view's top and bottom and the top view's half-width, in metres. The scale is
    the fuselage's 13.59 m, nose to the fin's trailing edge.
 2. **`tools/gen_ah1.py`** (Blender) builds the shape:
-   - superellipse sections lofted along the profile; over the tandem cockpit the section narrows above the sill to
-     the flat-plate canopy with flat sides and roof (painted as glass), the nose ahead of it slimmer;
+   - the fuselage in layers, each a loft of superellipse sections that taper from bottom to top. The side view's
+     outline is the profile's. The layers are:
+     - the slab-sided body up to its deck line, with a slimmer nose;
+     - the narrow flat-plate canopy on the deck, painted as glass, framed round and between the two seats;
+     - the engine's cowling behind the cockpit, on its own smooth line, with its intakes;
+     - the slim rotor pylon up to the mast;
    - the build's own tapered, slightly drooped stub wings with the outboard pylons and the M65 launchers' frames;
    - the skids and cross tubes, the ball chin turret with the 20 mm gun, the TOW sight's window in the nose;
    - the exhaust, mast, stabilizer and tail skid;
@@ -38,15 +42,15 @@ blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- asset
 
 | View | IoU |
 |---|---|
-| side | 0.892 |
-| top | 0.79 |
+| side | 0.891 |
+| top | 0.791 |
 
 Both are below the 0.95 the jets were held to. The only free drawing is 574 px wide, about 4 cm a pixel, so on the
 0.5 m tail boom one pixel at each edge is already about 15 %. A larger drawing would be needed to prove more.
 
 ## The file
 
-- **`ah1.glb`:** three levels under the root `ah1`: near 4,132, middle 1,790 and far 302 triangles; the TOW tubes and
+- **`ah1.glb`:** three levels under the root `ah1`: near 8,344, middle 1,796 and far 306 triangles; the TOW tubes and
   rotor discs at near and middle only.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its overall length.
 - **Rotors:**
