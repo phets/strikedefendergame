@@ -42,10 +42,11 @@ export interface AaPose { id: string; x: number; y: number; z: number; kind: 'gu
  * it is empty (an empty one is marked by a recognition panel across its entrance: src/render/units/recognitionPanels.ts). */
 export interface PreparedPose { id: string; x: number; y: number; heading: number; isEmpty: boolean }
 
-/** A shot of one of our ground units (src/rules/ground.ts): the unit (its UnitPose id), its weapon ('tow' the Bradley's
- * missile, 'gun' the tank's), from where and at what (z their ground's height), and when (game time, s). The picture
- * draws its flight and trail for a few seconds after (src/render/units/unitFire.ts). */
-export interface UnitShot { unit: string; weapon: 'tow' | 'gun'; from: Xyz; to: Xyz; t: number }
+/** A shot of one of our ground units (src/rules/ground.ts, kept 3 s): from its spot, at the vehicle fired at (z their
+ * ground's height), when (game time, s), with which weapon ('tow' the Bradley's missile, 'gun' the tank's), and the unit
+ * (its UnitPose id) when known, else found by where it stands. The rules' hit is at once; the picture flies the TOW
+ * and keeps its trail for a few seconds more (src/render/units/unitFire.ts). */
+export interface UnitShot { from: Xyz; to: Xyz; t: number; weapon: 'tow' | 'gun'; unit?: string }
 
 /** What the game hands the picture each frame. Positions carry their height (z, m): the rules place them. */
 export interface Snapshot {
