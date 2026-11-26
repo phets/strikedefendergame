@@ -156,8 +156,9 @@
       "x": 95
     },
     {
-      "is": "keepOut",
-      "n": 0
+      "is": "multiKill",
+      "n": 5,
+      "k": 3
     }
   ],
   "pay": {
