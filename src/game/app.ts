@@ -21,6 +21,7 @@ import { roadGraph } from '../rules/roadGraph';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
 import { airSnapshot } from './airSnapshot';
+import { egressTracker } from './egress';
 import type { CameraState, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders } from '../ui/order';
@@ -188,6 +189,8 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
 
   /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
   const air = airSnapshot(area.heightAt);
+  /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
+  const egress = egressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let last = performance.now(), frames = 0;
@@ -250,7 +253,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
       const age = battle.time - f.t, d = f.speed * 0.6 * age, x = f.x + Math.sin(f.heading) * d, y = f.y + Math.cos(f.heading) * d, g = area.heightAt(x, y);
       return { id: `fall${k}`, asset: f.asset, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
-    const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
+    const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
