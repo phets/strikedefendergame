@@ -75,28 +75,21 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const win = model && damage ? await aircraftWindow(renderer, scene, look.overlay, cam, look.inset, centre, heightAt, { model, damage }).catch(() => null) : null;
   let picks: PickHandlers | null = null, winAsset = -1;
   const toNdc = (ev: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: ((ev.clientX - r.left) / r.width) * 2 - 1, y: -((ev.clientY - r.top) / r.height) * 2 + 1 }; };
-  // Over the pane the pointer is the window's: the map's ground cursor (its ring, its weapon plate) is told the pointer
-  // has left, and the moves over the pane do not reach it (taken first, in the capture phase).
-  let wasOverPane = false;
-  const onMove = (ev: PointerEvent) => {
-    if (!win) return;
-    win.point(toNdc(ev));
-    const isOverPane = win.isOver();
-    if (isOverPane && !wasOverPane) canvas.dispatchEvent(new PointerEvent('pointerleave'));
-    wasOverPane = isOverPane;
-    if (isOverPane && ev.target === canvas) ev.stopPropagation();
-  };
-  // A press on the pane is the window's: kept from the map's orders (taken first, in the capture phase).
-  const onDown = (ev: PointerEvent) => {
-    if (!win?.isOver()) return;
-    ev.stopPropagation();
+  // The pane's place on the screen as a page element, transparent, over the canvas (its box round the slanted slab, kept
+  // up each frame): the pointer over it is the window's, so the map's ground cursor leaves and the map's orders never
+  // see a press there, as with any panel of the page (and a check that keeps clear of the panels sees it).
+  const hit = win ? document.body.appendChild(document.createElement('div')) : null;
+  if (hit) hit.style.cssText = 'position: fixed; left: 0; top: 0; width: 0; height: 0; background: transparent;';
+  hit?.addEventListener('pointermove', ev => win?.point(toNdc(ev)));
+  hit?.addEventListener('pointerleave', () => win?.point(null));
+  hit?.addEventListener('pointerdown', ev => {
     ev.preventDefault();
-    const what = win.clickTarget(), hud = lastHud;
+    win?.point(toNdc(ev));
+    const what = win?.clickTarget(), hud = lastHud;
     if (!what || !hud || winAsset < 0 || !picks) return;
     if ('weapon' in what) { const j = hud.assets[winAsset]!.spec.weapons.findIndex(w => w.id === what.weapon); if (j >= 0) picks.pickWeapon(winAsset, j); }
     else picks.pickAsset(winAsset);
-  };
-  if (win) { addEventListener('pointermove', onMove, true); addEventListener('pointerdown', onDown, true); addEventListener('click', e => { if (win.isOver()) e.stopPropagation(); }, true); }
+  });
   let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
@@ -143,6 +136,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
         lastHud = s.hud;
         winAsset = s.hud?.assets.findIndex(a => a.spec.weapons.some(w => w.guided)) ?? -1;
         if (winAsset >= 0) win.update(s, winAsset, cam.aspect);
+        const b = win.box(), r = canvas.getBoundingClientRect();
+        if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
       }
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
@@ -176,8 +171,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       smokes.dispose();
       planes.dispose();
       win?.dispose();
-      removeEventListener('pointermove', onMove, true);
-      removeEventListener('pointerdown', onDown, true);
+      hit?.remove();
       fx.dispose();
       renderer.dispose();
     },

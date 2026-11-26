@@ -29,7 +29,7 @@ export const WINDOW_LAYER = 2;
 const SCALE = 1.5;
 /** The pane: its share of the screen's height, its width over its height, its thickness, its tilt back (rad), its
  * distance in front of the camera (m), the render target's size (px). */
-const PANE = { share: 0.26, aspect: 1.6, thick: 0.09, tilt: 0.62, depth: 4, px: [512, 320] as [number, number] } as const;
+const PANE = { share: 0.22, aspect: 1.6, thick: 0.09, tilt: 0.62, depth: 4, px: [512, 320] as [number, number] } as const;
 /** Ready: the circle it flies over the rear of the map (its middle offset from the patch's middle, radius, height
  * over the ground, period). */
 const ORBIT = { north: 700, radius: 900, height: 450, period: 46 } as const;
@@ -125,8 +125,8 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector2();
   let pointer: { x: number; y: number } | null = null, over: Store | null = null, isOver = false;
   const lag = new THREE.Vector2(), drag = new THREE.Vector2(), lastQ = new THREE.Quaternion().copy(camera.quaternion);
-  let swing = 0, face0 = 0, view: AssetView | null = null, wasPose: AircraftPose | null = null, gone = 0;
-  const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), back = new THREE.Vector3(), up2 = new THREE.Vector3(), look = new THREE.Vector3();
+  let swing = 0, face0 = 0, grow = 0, view: AssetView | null = null, wasPose: AircraftPose | null = null, gone = 0;
+  const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), back = new THREE.Vector3(), up2 = new THREE.Vector3(), look = new THREE.Vector3(), corner = new THREE.Vector3();
 
   /** The pane placed in front of `camera`, tilted, lagging its turns. */
   const placePane = (canvasAspect: number) => {
@@ -136,13 +136,17 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     e.setFromQuaternion(q);
     lag.multiplyScalar(0.86).add(drag.set(e.y, -e.x).multiplyScalar(PANE.depth * 0.6));
     lastQ.copy(camera.quaternion);
+    // (Picked it turns to face the player; hovered it also grows: the aircraft is nearly always the one picked.)
     face0 += ((view?.isPicked || isOver ? 1 : 0) - face0) * 0.15;
+    grow += ((isOver ? 1 : 0) - grow) * 0.15;
     // (In the overlay camera's frame: the origin, looking down −Z.)
     // (Right of the bottom's middle: the game's cards stand at the left, its next-wave chip in the middle.)
     // (Low and to the side: a press on it is the window's, so it keeps clear of where passes are drawn.)
-    pane.position.set(w * 0.26 + lag.x, -h / 2 + size * 0.04 + lag.y, -PANE.depth);
-    pane.quaternion.setFromEuler(e.set(-PANE.tilt * (1 - face0), -0.22 * (1 - face0), 0));
-    pane.scale.setScalar(size * (1 + 0.3 * face0));
+    // (At the left, standing above the game's cards (their row's top about 22 % of the height up), its left edge a
+    // little in from the screen's: the right and the middle are where the columns come in and passes are drawn.)
+    pane.position.set(-w / 2 + size * (1 + 0.3 * grow) * (PANE.aspect / 2 + 0.2) + lag.x, -h / 2 + h * 0.255 + lag.y, -PANE.depth);
+    pane.quaternion.setFromEuler(e.set(-PANE.tilt * (1 - face0), 0.22 * (1 - face0), 0));
+    pane.scale.setScalar(size * (1 + 0.06 * face0 + 0.3 * grow));
     pane.updateMatrixWorld(true);
   };
 
@@ -231,6 +235,16 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     /** Draws the pane over the finished frame. */
     /** The pointer moved to `ndc` (−1..1), or left (null). */
     point(at: { x: number; y: number } | null) { pointer = at; },
+    /** The pane's box on the screen (−1..1 each way, y up): round its slab's corners as the overlay camera sees them. */
+    box() {
+      const bb = slab.geometry.boundingBox ?? (slab.geometry.computeBoundingBox(), slab.geometry.boundingBox!);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let k = 0; k < 8; k++) {
+        corner.set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z).applyMatrix4(slab.matrixWorld).project(overlay.camera);
+        x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x); y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
+      }
+      return { x0: Math.max(-1, x0), y0: Math.max(-1, y0), x1: Math.min(1, x1), y1: Math.min(1, y1) };
+    },
     /** Whether the pointer is over the pane (a press there is the window's, not the map's). */
     isOver: () => isOver,
     /** What a click on the pane picks: the store's weapon under the pointer, else the aircraft. */
