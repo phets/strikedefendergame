@@ -103,6 +103,9 @@ try {
   for (const [w, h] of [[1280, 720], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(800);
+    // (Money arriving, so its sign shows.)
+    await page.evaluate(() => window.__strike.setMoney(window.__strike.money() + 150));
+    await page.waitForTimeout(260);
     await page.screenshot({ path: `${prefix}-lost-${w}.png` });
     console.log(`hudShots: ${prefix}-lost-${w}.png`);
   }

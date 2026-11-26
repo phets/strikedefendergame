@@ -26,7 +26,7 @@
 .loop .route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
 /* A mission: a pin through the corner of a paper tag, at its place on the map. */
-.loop .mission { position: absolute; width: 19.5em; height: 9.6em; transform: rotate(var(--tilt, 2deg)); transform-origin: 1.6em 1.6em; transition: transform .16s var(--kit-ease-hard); animation: loop-drop var(--kit-t-in) ease-out backwards; }
+.loop .mission { position: absolute; left: var(--px); top: var(--py); width: 19.5em; height: 9.6em; transform: rotate(var(--tilt, 2deg)); transform-origin: 1.6em 1.6em; transition: transform .16s var(--kit-ease-hard); animation: loop-drop var(--kit-t-in) ease-out backwards; }
 .loop .mission.flip { margin-left: -19.5em; transform-origin: 17.9em 1.6em; }
 .loop .mission:not(:disabled):hover, .loop .mission:focus-visible { transform: rotate(var(--tilt, 2deg)) translateY(-.4em); }
 @keyframes loop-drop { from { opacity: 0; transform: rotate(var(--tilt, 2deg)) translateY(-3em) scale(1.12); } }
@@ -77,6 +77,7 @@
 .loop .tally .big i { width: 8em; height: 8em; background: var(--loop-star) center / contain no-repeat; }
 .loop .tally .big span { font: var(--kit-num-weight) 9em/1 var(--kit-num); }
 .loop .tally .big small { font-size: .56em; opacity: .6; margin: 0 .08em; }
+.loop .tally .big em { font-style: normal; }
 .loop .tally .row { display: flex; margin-top: 2.4em; }
 .loop .tally .row i { flex: none; width: 4.4em; height: 4.4em; background: var(--loop-star-empty) center / contain no-repeat; }
 .loop .tally .row i.on { background-image: var(--loop-star); }
@@ -166,6 +167,7 @@
 .loop.lost .trio .cond { opacity: .42; }
 .loop .pay { left: 50%; bottom: 18.6em; width: 44em; height: 12.5em; margin-left: -22em; transform: rotate(.8deg); animation: loop-rise var(--kit-t-in) ease-out .1s backwards; }
 .loop .pay .phos span { font-size: 8em; }
+.loop .pay .phos span::before { content: "+"; }
 .loop .pay .bar { position: absolute; left: 1.6em; right: 1.6em; bottom: .5em; height: .5em; background: rgba(var(--kit-cash-rgb), .18); }
 .loop .pay .bar b { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--done, 0)); background: var(--kit-cash); box-shadow: 0 0 .6em rgba(var(--kit-cash-rgb), .8); }
 .loop .ctl { left: 50%; bottom: 2.6em; height: 16em; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 4.2em; padding: 0 2.8em; animation: loop-ctl var(--kit-t-in) ease-out .15s backwards; }
