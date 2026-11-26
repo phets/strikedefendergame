@@ -154,6 +154,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     listen(on) { picks = on; },
     draw(s: Snapshot) {
       stages.firstDraw ??= Math.round(performance.now() - t0);
+      // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
+      if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
       units.update(s.units, perPx, s.clock.time);
       markers.update(s.units, cam, perPx);
