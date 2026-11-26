@@ -172,3 +172,31 @@
 .loop .pay .bar b { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--done, 0)); background: var(--kit-cash); box-shadow: 0 0 .6em rgba(var(--kit-cash-rgb), .8); }
 .loop .ctl { left: 50%; bottom: 2.6em; height: 16em; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 4.2em; padding: 0 2.8em; animation: loop-ctl var(--kit-t-in) ease-out .15s backwards; }
 @keyframes loop-ctl { from { opacity: 0; transform: translateX(-50%) rotate(-.6deg) translateY(4em); } }
+
+/* What the mission picked asks for its three stars: a slip of paper by the controls, a row a star (its star, stamped
+   once earned; its pictogram; its label; what it needs; the best figure so far, small). */
+.loop .aims { right: 5.5em; top: 44.6em; width: 40em; padding: 1.2em 1.6em; display: flex; flex-direction: column; gap: .7em; transform: rotate(1.1deg); }
+.loop .aims:empty { display: none; }
+.loop .aim { display: grid; grid-template-columns: 3.6em 3.6em 1fr auto auto; align-items: center; gap: .9em; height: 4.2em; }
+.loop .aim i { width: 3.6em; height: 3.6em; background: var(--loop-star-empty) center / contain no-repeat; }
+.loop .aim.met i { background-image: var(--loop-star); }
+.loop .aim .pic { width: 3.2em; height: 3.2em; color: var(--kit-ink); }
+.loop .aim b { font: var(--kit-name-weight) 2.3em/1 var(--kit-name); letter-spacing: .04em; white-space: nowrap; }
+.loop .aim .tgt { font: var(--kit-num-weight) 2.5em/1 var(--kit-num); white-space: nowrap; }
+.loop .aim .best { font: var(--kit-num-weight) 1.9em/1 var(--kit-num); opacity: .6; white-space: nowrap; }
+.loop.last .console { right: 49em; }
+/* On the result: under each pictogram its label and the figure reached against what was needed. */
+.loop .trio .said { text-align: center; }
+.loop .trio .said b { display: block; font: var(--kit-name-weight) 2.2em/1.2 var(--kit-name); letter-spacing: .04em; }
+.loop .trio .said p { margin: 0; white-space: nowrap; font: var(--kit-num-weight) 2.4em/1.2 var(--kit-num); }
+.loop .trio .said u { text-decoration: none; opacity: .5; margin: 0 .25em; }
+.loop .trio .met .said .now { color: var(--kit-green); }
+.loop .trio .failed .said .now { color: var(--kit-red); }
+.loop.lost .trio .said { opacity: .55; }
+/* (Room for them on the sheet: the stars and the pictograms' rings a little smaller.) */
+.loop .trio .slot > i { width: 14em; height: 14em; }
+.loop .cond { width: 8em; height: 8em; }
+.loop .cond .pic { width: 5em; height: 5em; }
+.loop .cond .mark { right: -3.6em; bottom: -.8em; width: 5.6em; height: 5.6em; }
+.loop .trio .said b { font-size: 2em; }
+.loop .trio .said p { font-size: 2.2em; }
