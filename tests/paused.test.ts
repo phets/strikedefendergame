@@ -20,11 +20,11 @@ describe('orders given while paused', () => {
     const orders = [[one!, { x: 1500, y: 0 }], [two!, { x: 1500, y: 300 }], [light!, { x: 1200, y: 0 }], [heavy!, { x: 1800, y: 0 }]] as const;
     for (const [a, p] of orders) {
       for (let k = frameSteps(clock, 0.5); k > 0; k--) step(s, B);
-      expect(orderStrike(s, a, a.weapons.find(w => !w.guided)!, p, { x: p.x + 80, y: p.y })).toBe(true);
+      expect(orderStrike(s, a, a.weapon, p, { x: p.x + 80, y: p.y })).toBe(true);
     }
     expect(s.time).toBe(at);
     expect(s.flights.map(f => f.t0)).toEqual([at, at]);
-    s.strikes.forEach((k, n) => expect(k.at - at).toBeCloseTo(orders[n]![0].weapons.find(w => !w.guided)!.toImpact, 6));
+    s.strikes.forEach((k, n) => expect(k.at - at).toBeCloseTo(orders[n]![0].weapon.toImpact, 6));
     // Unpaused: they run together; every strike lands.
     clock.isPaused = false;
     const bursts = s.bursts.length;

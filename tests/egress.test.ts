@@ -15,7 +15,7 @@ describe('the egress', () => {
   it('carries an aircraft on and up after its pass ends, until it is out of sight, then drops it', () => {
     const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
     const s = newBattle([routeOf([[3000, 0], [0, 0]])], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
-    orderStrike(s, hog, hog.weapons.find(w => !w.guided)!, { x: 1500, y: 500 }, { x: 1500, y: 600 });
+    orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
     const f = s.flights[0]!, egress = egressTracker(flat);
     let seen: ReturnType<typeof egress.of> = [];
     run(s, quiet, f.endAt - s.time + 5, () => { seen = egress.of(s); });
@@ -33,7 +33,7 @@ describe('the egress', () => {
   it('draws no egress for an aircraft shot down before its pass ends', () => {
     const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
     const s = newBattle([routeOf([[3000, 0], [0, 0]])], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
-    orderStrike(s, hog, hog.weapons.find(w => !w.guided)!, { x: 1500, y: 500 }, { x: 1500, y: 600 });
+    orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
     const egress = egressTracker(flat);
     step(s, quiet); egress.of(s);
     s.airHp.hog = 0;

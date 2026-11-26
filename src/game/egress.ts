@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { flightPose, type Flight } from '../rules/air';
+import { flightPose, isInBand, type Flight } from '../rules/air';
 import { typeOf, vehiclePlace, type Battle } from '../rules/battle';
 import type { AircraftPose } from '../render/view';
 
@@ -27,7 +27,7 @@ export function flightPoseOf(s: Battle, f: Flight, heightAt: (x: number, y: numb
   const isBreaking = s.time >= f.releaseAt && s.time - f.releaseAt < BREAK_FLARES_S;
   const isThreatened = s.time < f.releaseAt && s.vehicles.some(v => {
     const aa = typeOf(s.cfg, v).aa;
-    if (!aa || v.hp <= 0 || v.along < 0 || p.height > aa.ceiling) return false;
+    if (!aa || v.hp <= 0 || v.along < 0 || !isInBand(aa, p.height)) return false;
     const at = vehiclePlace(s, v);
     return Math.hypot(at.x - p.x, at.y - p.y) <= FLARE_REACH * aa.range;
   });

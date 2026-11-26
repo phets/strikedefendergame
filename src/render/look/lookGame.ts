@@ -63,7 +63,7 @@ async function start(): Promise<void> {
     const asset = striker();
     if (lead && battle.time > nextStrike && isReady(battle, asset)) {
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 });
-      orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y });
+      orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
       nextStrike = battle.time + STRIKE_EVERY;
     }
     follow?.();
@@ -73,7 +73,7 @@ async function start(): Promise<void> {
     // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
     // (the game's come with the rules' pose).
     const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud: hudModel(battle, balance, { picked: pickedK, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -93,8 +93,8 @@ async function start(): Promise<void> {
       const before = battle.bursts.length, asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
       // (The trial's bomber is always ready, its rounds topped up: the rules count them.)
       battle.readyAt[asset.id] = 0;
-      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
-      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      battle.rounds[asset.id] = { [asset.weapon.id]: 99 };
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
       // Run to 3 s before it lands: the measure's 4 s of frames then catch it a second old (its flash, its ring, young
       // smoke).
       const k = battle.strikes.at(-1);
@@ -107,8 +107,8 @@ async function start(): Promise<void> {
     pass: () => {
       const asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
       battle.readyAt[asset.id] = 0;
-      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
-      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      battle.rounds[asset.id] = { [asset.weapon.id]: 99 };
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
       const f = battle.flights.at(-1);
       // (The camera follows the aircraft through the measure's frames, from its left.)
       if (f) follow = () => { const a = flightAt(f, battle.time); Object.assign(camera, { at: { x: a.x, y: a.y }, az: f.heading - Math.PI / 2, el: Math.PI / 4, dist: 600 }); };
@@ -116,10 +116,12 @@ async function start(): Promise<void> {
     // A guided missile from the play view (300 m up, 45°): a strike with a guided weapon on the lead, the camera on the
     // missile while it flies (on the aircraft before), as a player would see it.
     missile: () => {
-      const asset = battle.fleet.find(a => !isDown(battle, a) && a.weapons.some(w => w.guided)) ?? striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
+      const asset = balance.assets.find(a => a.weapon.guided && !a.weapon.guided.only) ?? striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
       battle.readyAt[asset.id] = 0;
-      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
-      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      battle.rounds[asset.id] = { [asset.weapon.id]: 99 };
+      // (The Maverick's aircraft is not in the trial's fleet: its row flown as it is, its hit points given.)
+      if (asset.pass) battle.airHp[asset.id] ??= asset.pass.hp;
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
       const f = battle.flights.at(-1);
       follow = () => { const m = battle.missiles.find(q => q.at), a = f ? flightAt(f, battle.time) : null, at = m?.at ?? a; if (at) Object.assign(camera, { at: { x: at.x, y: at.y }, az: (f?.heading ?? 0) - Math.PI / 2, el: Math.PI / 4, dist: 424 }); };
     },
