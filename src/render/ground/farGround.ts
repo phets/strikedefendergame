@@ -90,7 +90,8 @@ export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchF
   geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
   geo.setIndex(idx);
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true });
+  // (Drawn further toward the eye than the far ground itself, which is offset too.)
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   mat.opacityNode = float(1).sub(smoothstep(0.6, 1, attribute<'float'>('aAcross', 'float').abs()));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -129,7 +130,9 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   // Blended, not alpha-hashed: the hash is fixed per place, so with a still camera its dither showed as speckle.
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true });
+  // (Drawn a little toward the eye: where the patch's own ground stands a few centimetres above it, along the patch's
+  // edge, the patch showed through as a dark line down the edge.)
+  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.95, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const east = positionWorld.x, north = positionWorld.z.negate(), A = attribute<'vec4'>('aWa', 'vec4'), B = attribute<'vec2'>('aWb', 'vec2');
   const meadow = groundLife(groundSample(colors, 0, east, north), east, north), soil = groundSample(colors, 1, east, north);
   const farm = fields(east, north, soil, meadow);
