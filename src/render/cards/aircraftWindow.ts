@@ -167,7 +167,7 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     update(s: Snapshot, k: number, canvasAspect: number) {
       view = s.hud?.assets[k] ?? null;
       const id = view?.spec.id, state = view?.state.kind;
-      const pose = s.aircraft.find(a => a.asset === id) ?? (state === 'down' ? s.aircraft.find(a => a.health <= 0) ?? null : null);
+      const pose = s.aircraft.find(a => a.asset === id) ?? null;
       gone = state === 'rearming' || state === 'arriving' || (state === 'down' && !pose) ? 1 : 0;
       dim.value = gone;
       ring.value = view && (view.state.kind === 'rearming' || view.state.kind === 'arriving') ? view.state.done : 0;
