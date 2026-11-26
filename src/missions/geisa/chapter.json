@@ -17,32 +17,32 @@
     {
       "id": "viper",
       "kind": "aircraft",
-      "price": 300
+      "price": 200
     },
     {
       "id": "heavy",
       "kind": "battery",
-      "price": 250
+      "price": 150
     },
     {
       "id": "pig",
       "kind": "aircraft",
-      "price": 450
+      "price": 400
     },
     {
       "id": "cobra",
       "kind": "aircraft",
-      "price": 350
+      "price": 300
     },
     {
       "id": "weasel",
       "kind": "aircraft",
-      "price": 500
+      "price": 250
     },
     {
       "id": "buff",
       "kind": "aircraft",
-      "price": 700
+      "price": 500
     },
     {
       "id": "hog-rounds",

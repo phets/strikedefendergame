@@ -113,7 +113,6 @@
     ]
   },
   "expects": [
-    "viper",
     "heavy"
   ],
   "stars": [

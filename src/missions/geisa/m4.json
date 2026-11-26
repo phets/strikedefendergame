@@ -152,12 +152,9 @@
     ]
   },
   "expects": [
-    "viper",
     "heavy",
-    "weasel",
-    "cobra",
-    "pig",
-    "buff"
+    "viper",
+    "weasel"
   ],
   "stars": [
     {
