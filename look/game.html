@@ -58,9 +58,37 @@
       .hud button { width: 30px; height: 30px; padding: 0; font: bold 15px monospace; color: #e8e8e8; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 3px; cursor: pointer; }
       .hud .time { margin-right: 6px; }
       .overlay .pane { pointer-events: all; cursor: default; }
+      #loading { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #1b1f24; color: #cfd6dc; font: bold 13px monospace; pointer-events: none; }
+      #loading .bar { width: min(420px, 60vw); height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 3px; overflow: hidden; }
+      #loading .bar i { display: block; height: 100%; width: 0; background: #ffd24a; }
+      /* Once the world's first picture is drawn: only the bar, at the foot of the screen, over the picture. */
+      #loading.picture { inset: auto 0 24px 0; background: none; }
     </style>
   </head>
   <body>
+    <!-- The loading screen, painted before anything heavy: plain HTML and CSS, no words, a bar filled by the real stages
+         (the one-file build's payload, then the look's stages in window.__look.stages, src/render/look/lookView.ts).
+         Full until the first picture of the world, then a bar at the foot until the game's first frame. -->
+    <div id="loading"><div class="bar"><i></i></div><div class="pct"></div></div>
+    <script>
+      (() => {
+        // Each stage's share of the way, from its usual time to the first frame (tools/look/firstFrame.mjs, 2026-11-26).
+        const AT = { payload: 0.08, ground: 0.12, trees: 0.35, far: 0.38, houses: 0.53, scene: 0.55, units: 0.56, aircraft: 0.56, view: 0.57, firstDraw: 0.64, firstFrame: 1 };
+        const el = document.getElementById('loading'), bar = el.querySelector('i'), pct = el.querySelector('.pct');
+        let shown = 0;
+        const tick = () => {
+          const reached = { ...(window.__loading ?? {}), ...(window.__look?.stages ?? {}) };
+          const p = Math.max(0, ...Object.keys(reached).map(k => AT[k] ?? 0));
+          shown += (Math.max(shown, p) - shown) * 0.25;
+          bar.style.width = `${(100 * shown).toFixed(1)}%`;
+          pct.textContent = `${Math.round(100 * shown)}`;
+          if ('ground' in reached) el.classList.add('picture');
+          if ('firstFrame' in reached || !el.isConnected) { el.remove(); return; }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })();
+    </script>
     <script type="module" src="../src/lookMain.ts"></script>
   </body>
 </html>
