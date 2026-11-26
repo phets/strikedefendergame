@@ -36,20 +36,21 @@ export function aircraftLayer(scene: THREE.Scene) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const unhurt = new THREE.Color(0xc9d6e6), hurt = new THREE.Color(0x3a3a40), c = new THREE.Color();
   return {
-    /** Draws `aircraft`; `perPx(p)` is the metres a pixel covers there (the drop line keeps a pixel or two). */
-    update(aircraft: readonly AircraftPose[], perPx: (x: number, y: number, z: number) => number) {
+    /** Draws `aircraft`; `perPx(p)` is the metres a pixel covers there (the drop line keeps a pixel or two); `groundAt`,
+     * if given, the drawn ground's height under it (the look view's, not the rules' `ground`). */
+    update(aircraft: readonly AircraftPose[], perPx: (x: number, y: number, z: number) => number, groundAt?: (x: number, y: number) => number) {
       const n = Math.min(MAX, aircraft.length);
       for (let k = 0; k < n; k++) {
-        const a = aircraft[k]!;
+        const a = aircraft[k]!, ground = groundAt ? groundAt(a.x, a.y) : a.ground;
         q.setFromEuler(e.set(0, -a.heading, 0));
         const k1 = Math.max(1, (LEAST_PX * perPx(a.x, a.y, a.z)) / LENGTH);
         m.compose(p.set(a.x, a.z, -a.y), q, sc.set(k1, k1, k1));
         planes.setMatrixAt(k, m);
-        m.compose(p.set(a.x, a.ground + 1.2, -a.y), q, sc.set(k1, 1, k1));
+        m.compose(p.set(a.x, ground + 1.2, -a.y), q, sc.set(k1, 1, k1));
         shadows.setMatrixAt(k, m);
         planes.setColorAt(k, c.copy(hurt).lerp(unhurt, Math.max(0, a.health)));
-        const w = 1.5 * perPx(a.x, a.y, a.ground);
-        m.compose(p.set(a.x, a.ground, -a.y), q.identity(), sc.set(w, Math.max(1, a.z - a.ground), w));
+        const w = 1.5 * perPx(a.x, a.y, ground);
+        m.compose(p.set(a.x, ground, -a.y), q.identity(), sc.set(w, Math.max(1, a.z - ground), w));
         drops.setMatrixAt(k, m);
       }
       planes.count = n; drops.count = n; shadows.count = n;
