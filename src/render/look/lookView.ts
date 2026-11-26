@@ -27,6 +27,7 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { commandPost } from '../units/commandPost';
 import { aaReach } from '../units/aaReach';
+import { recognitionPanels } from '../units/recognitionPanels';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
@@ -103,6 +104,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
   const reach = aaReach(heightAt);
+  // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
+  const panels = recognitionPanels(scene, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
   const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
   for (const p of options.positions ?? []) postOf(p.id);
@@ -238,6 +241,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       place(s.camera);
       drawnAt = s.clock.time;
       units.update(s.units, perPx, s.clock.time);
+      panels.update(s.prepared ?? [], s.units, perPx);
       blobs.update(s.units);
       markers.update(s.units, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
