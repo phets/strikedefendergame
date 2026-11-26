@@ -156,18 +156,17 @@
   ],
   "stars": [
     {
-      "is": "noLoss",
-      "n": 1
+      "is": "hold",
+      "x": 90
     },
     {
-      "is": "multiKill",
-      "n": 3,
-      "k": 3
+      "is": "keepOut",
+      "n": 1
     }
   ],
   "pay": {
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "pig-load"
+  "thirdStarNeeds": "light-rate"
 }

@@ -62,21 +62,21 @@
       }
     },
     {
-      "id": "viper-rounds",
+      "id": "hog-gun",
       "kind": "upgrade",
       "price": 500,
-      "asset": "viper",
+      "asset": "hog",
       "set": {
-        "weapon.rounds": 3
+        "weapon.damage": 40
       }
     },
     {
-      "id": "pig-load",
+      "id": "light-rate",
       "kind": "upgrade",
       "price": 600,
-      "asset": "pig",
+      "asset": "light",
       "set": {
-        "weapon.rounds": 2
+        "rearm": 10
       }
     }
   ],

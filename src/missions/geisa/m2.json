@@ -113,13 +113,12 @@
   ],
   "stars": [
     {
-      "is": "aaQuick",
-      "t": 90
+      "is": "thrift",
+      "x": 5000
     },
     {
-      "is": "multiKill",
-      "n": 2,
-      "k": 3
+      "is": "hold",
+      "x": 95
     }
   ],
   "pay": {
