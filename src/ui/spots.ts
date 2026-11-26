@@ -43,15 +43,21 @@ const CHOICE = { px: 150, lean: 0.55, gap: 0.7, rise: 0.22 } as const;
  * price strip. */
 const BOARD = { w: 512, h: 420, portrait: 320 } as const;
 
-/** The spots as SVG for this frame: each spot's mark in the look of the style in use (src/ui/marks.ts); the boards as
- * they are in every style. */
+/** The picked spot's choices' boards as SVG for this frame (the page draws them under the marks, outside the marks'
+ * glow: they have their own look). */
+export function spotBoardsSvg(c: SpotsContext, spots: readonly SpotView[]): string {
+  let svg = '';
+  for (const sp of spots) if (!sp.unit && sp.isPicked && sp.choices?.length && c.project({ x: sp.at.x, y: sp.at.y, z: c.heightAt(sp.at.x, sp.at.y) }).isVisible) svg += choicesSvg(c, sp);
+  return svg;
+}
+
+/** The spots' marks as SVG for this frame, in the look of the style in use (src/ui/marks.ts). */
 export function spotsSvg(c: SpotsContext, spots: readonly SpotView[]): string {
   const m = marksNow(), t = m.spot;
   let svg = '';
   for (const sp of spots) {
     const q = c.project({ x: sp.at.x, y: sp.at.y, z: c.heightAt(sp.at.x, sp.at.y) });
     if (!q.isVisible) continue;
-    if (!sp.unit && sp.isPicked && sp.choices?.length) svg += choicesSvg(c, sp);
     const box = `x="${(q.x - HALF).toFixed(1)}" y="${(q.y - HALF).toFixed(1)}" width="${2 * HALF}" height="${2 * HALF}"`;
     if (!sp.unit) {
       // Empty: a mark to press (lit when picked). The press is the square's in every style; a diamond is drawn beside
