@@ -12,7 +12,7 @@ import { CHAPTERS, MISSIONS, OUTER } from '../missions';
 import type { Balance, Battle } from '../rules/battle';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
-import { buyOffer, recordPlay, type Progress } from '../rules/progress';
+import { chapterAt, buyOffer, recordPlay, type Progress } from '../rules/progress';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
@@ -41,14 +41,14 @@ function go(id?: string): void {
 /** A screen's host over the whole page. */
 const host = () => document.body.appendChild(document.createElement('div'));
 
-/** The chapter screen (the first chapter for now), drawn again after each purchase. */
+/** The chapter screen of the chapter the player is at (the newest open one), drawn again after each purchase. */
 function showChapter(store: Store, g: Progress): void {
   const at = host();
   // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
   // so it would stay over the chapter for good (the owner's "loading bar stuck at 0%", 2026-11-26).
   document.getElementById('loading')?.remove();
-  const draw = (p: Progress) => chapterScreen(at, chapterModel(p, OUTER, CHAPTERS, MISSIONS, 0), go, id => {
-    const after = buyOffer(p, CHAPTERS[0]!, id);
+  const draw = (p: Progress) => chapterScreen(at, chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS)), go, id => {
+    const after = buyOffer(p, CHAPTERS[chapterAt(p, OUTER, CHAPTERS)]!, id);
     saveProgress(store, after);
     draw(after);
   });
