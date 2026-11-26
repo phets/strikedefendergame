@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { catchBox } from './pane';
 import type { AaSpec } from '../rules/air';
 import type { XY } from '../rules/pattern';
 
@@ -96,8 +97,8 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     if (!q.isVisible) { dx = -dx; dy = -dy; }
     const m = 34, k = Math.min((w / 2 - m) / Math.max(1e-6, Math.abs(dx)), (h / 2 - m) / Math.max(1e-6, Math.abs(dy)));
     const x = w / 2 + dx * k, y = h / 2 + dy * k, a = Math.atan2(dy, dx), r = 13;
-    svg += `<polygon points="${x + Math.cos(a) * (r + 10)},${y + Math.sin(a) * (r + 10)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}" fill="#9cc8f0"/>`
-      + `<circle cx="${x}" cy="${y}" r="${r}" fill="#1c2a38" stroke="#9cc8f0" stroke-width="2"/><path d="M${x},${y - 8}L${x + 7},${y + 6}L${x},${y + 2}L${x - 7},${y + 6}Z" fill="#c9d6e6"/>`;
+    svg += `<g class="pane">${catchBox(x, y, r + 10)}<polygon points="${x + Math.cos(a) * (r + 10)},${y + Math.sin(a) * (r + 10)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}" fill="#9cc8f0"/>`
+      + `<circle cx="${x}" cy="${y}" r="${r}" fill="#1c2a38" stroke="#9cc8f0" stroke-width="2"/><path d="M${x},${y - 8}L${x + 7},${y + 6}L${x},${y + 2}L${x - 7},${y + 6}Z" fill="#c9d6e6"/></g>`;
   }
   return svg;
 }

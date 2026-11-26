@@ -37,6 +37,21 @@ try {
   await wait(800);
   const t4 = await page.evaluate(() => window.__strike.time());
   const backend = await page.evaluate(() => window.__strike.backend());
+  // No HUD element passes a press to the map: every point of every pane (the status plate, the cards and the gaps
+  // between them, the money and the shop row, the chips in the overlay) is the pane's, not the picture's; and a click on
+  // the status plate, with an aircraft ready, orders nothing.
+  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .overlay .pane')].flatMap(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return [];
+    return Array.from({ length: 25 }, (_, k) => ({ x: r.left + (0.5 + (k % 5)) * r.width / 5, y: r.top + (0.5 + Math.floor(k / 5)) * r.height / 5 }))
+      .filter(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS').map(p => `${el.className.baseVal ?? el.className} at ${Math.round(p.x)},${Math.round(p.y)}`);
+  }));
+  await page.evaluate(() => window.__strike.pick(0));
+  const plate = await page.evaluate(() => { const r = document.querySelector('.hud').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const readyBefore = await page.evaluate(() => window.__strike.isReady());
+  await page.mouse.click(plate.x, plate.y);
+  await page.mouse.click(plate.x, plate.y);
+  const plateOrdered = readyBefore && !(await page.evaluate(() => window.__strike.isReady()));
   // The core: a strike led onto the column knocks vehicles out. Unpaused at x4; once the column is well on the road,
   // a drag laid where its lead will be when the bombs land.
   await page.keyboard.press('KeyP');
@@ -104,6 +119,8 @@ try {
   if (!line || !isOrdered) fails.push('the strike could not be ordered by a drag');
   if (kills < 1) fails.push('the strike knocked nothing out');
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
+  if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
+  if (plateOrdered) fails.push('a click on the status plate ordered a strike');
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
   console.log(`smoke: backend ${backend}, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }

@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { catchBox } from './pane';
 import type { ShopItem } from '../rules/battle';
 import type { HudModel } from '../game/hudModel';
 
@@ -64,6 +65,7 @@ export function economySvg(c: EconomyContext, s: {
   time: number;
   earned: readonly { x: number; y: number; amount: number; t: number }[];
   next: { at: { x: number; y: number }; inS: number; mix: string[] } | null;
+  inPlay?: readonly { wave: number; at: { x: number; y: number }; type: string; left: number }[];
 }): string {
   let svg = '';
   for (const e of s.earned) {
@@ -73,6 +75,21 @@ export function economySvg(c: EconomyContext, s: {
     if (!q.isVisible) continue;
     const fade = 1 - age / RISE_S, y = q.y - 20 - 40 * (age / RISE_S);
     svg += `<text x="${q.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="rgba(140,230,120,${fade.toFixed(2)})" stroke="rgba(0,0,0,${(0.8 * fade).toFixed(2)})" stroke-width="3" paint-order="stroke" style="font:bold 16px monospace">+${e.amount}</text>`;
+  }
+  // A wave in play whose lead is out of view: a chip at the screen's edge pointing to it, with how many still run, held
+  // on that wave until it is beaten (so a wave on another road than the next one's is never lost from sight).
+  const { w: vw, h: vh } = c.view();
+  for (const p of s.inPlay ?? []) {
+    const q = c.project({ x: p.at.x, y: p.at.y, z: c.heightAt(p.at.x, p.at.y) });
+    if (q.isVisible && q.x >= 0 && q.x <= vw && q.y >= 0 && q.y <= vh) continue;
+    let dx = q.x - vw / 2, dy = q.y - vh / 2;
+    if (!q.isVisible) { dx = -dx; dy = -dy; }
+    const m = 40, k = Math.min((vw / 2 - m) / Math.max(1e-6, Math.abs(dx)), (vh / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+    const x = vw / 2 + dx * k, y = vh / 2 + dy * k, a = Math.atan2(dy, dx), r = 17;
+    svg += `<g class="pane">${catchBox(x, y, r + 11)}<polygon points="${(x + Math.cos(a) * (r + 11)).toFixed(1)},${(y + Math.sin(a) * (r + 11)).toFixed(1)} ${(x + Math.cos(a + 0.5) * r).toFixed(1)},${(y + Math.sin(a + 0.5) * r).toFixed(1)} ${(x + Math.cos(a - 0.5) * r).toFixed(1)},${(y + Math.sin(a - 0.5) * r).toFixed(1)}" fill="#d03a2a"/>`
+      + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="rgba(40,8,6,0.9)" stroke="#d03a2a" stroke-width="2"/>`
+      + `<g transform="translate(${(x - 13).toFixed(1)},${(y - 7).toFixed(1)})">${typeIcon(p.type)}</g>`
+      + `<text x="${(x + 8).toFixed(1)}" y="${(y + 12).toFixed(1)}" fill="#f0d0c8" style="font:bold 11px monospace">${p.left}</text></g>`;
   }
   if (s.next) {
     // Where the wave will come in, held inside the screen's edge.
@@ -87,7 +104,7 @@ export function economySvg(c: EconomyContext, s: {
     const counts = new Map<string, number>();
     for (const t of s.next.mix) counts.set(t, (counts.get(t) ?? 0) + 1);
     const rows = [...counts], wd = 58 + rows.length * 38;
-    svg += `<g transform="translate(${(x - wd / 2).toFixed(1)},${(y - 16).toFixed(1)})"><rect width="${wd}" height="32" rx="5" fill="rgba(40,8,6,0.85)" stroke="#d03a2a" stroke-width="1.5"/>`
+    svg += `<g class="pane" transform="translate(${(x - wd / 2).toFixed(1)},${(y - 16).toFixed(1)})"><rect width="${wd}" height="32" rx="5" fill="rgba(40,8,6,0.85)" stroke="#d03a2a" stroke-width="1.5"/>`
       + rows.map(([t, n], k) => `<g transform="translate(${8 + k * 38},9)">${typeIcon(t)}<text x="17" y="11" fill="#f0d0c8" style="font:bold 12px monospace">${n}</text></g>`).join('')
       + `<text x="${wd - 46}" y="21" fill="#ffb0a0" style="font:bold 13px monospace">${mmss(s.next.inS)}</text></g>`;
   }
