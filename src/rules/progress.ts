@@ -18,8 +18,8 @@ export interface MissionRecord { won: boolean; stars: boolean[]; bestKills: numb
 export interface Progress { version: typeof PROGRESS_VERSION; currency: number; unlocked: string[]; missions: Record<string, MissionRecord> }
 
 /** A mission's play as the outer loop takes it: won, its stars (src/rules/chapter.ts `starsEarned`), the kill money
- * earned and the kill money left unspent at the end. */
-export interface Played { won: boolean; stars: boolean[]; kills: number; unspent: number }
+ * earned, the kill money left unspent at the end, and how long it lasted (game time, s). */
+export interface Played { won: boolean; stars: boolean[]; kills: number; unspent: number; time?: number }
 
 /** A new game: no currency, `start` unlocked (the first chapter's types), nothing played. */
 export const newProgress = (start: readonly string[]): Progress => ({ version: PROGRESS_VERSION, currency: 0, unlocked: [...start], missions: {} });

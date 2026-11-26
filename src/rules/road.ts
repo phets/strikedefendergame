@@ -5,8 +5,10 @@
  * @module
  */
 
-/** A road to drive: its points (m, the area's frame), the distance along it at each, m, and its length, m. */
-export interface Route { pts: [number, number][]; cum: number[]; length: number }
+/** A road to drive: its points (m, the area's frame), the distance along it at each, m, its length, m, and the
+ * position it leads to (its index in the battle's positions, src/rules/battle.ts positionsOf; the main one when
+ * absent). */
+export interface Route { pts: [number, number][]; cum: number[]; length: number; to?: number }
 
 /** The route along `pts`. */
 export function routeOf(pts: [number, number][]): Route {
