@@ -10,9 +10,12 @@ if (run('git', ['status', '--porcelain'])) throw new Error('preview: commit firs
 if (!run('git', ['ls-remote', 'origin', `refs/heads/${branch}`]).startsWith(sha)) throw new Error('preview: push the branch first');
 
 execFileSync('npm', ['run', 'build'], { stdio: 'inherit', shell: true });
+// With --look, the game on the look too (tools/lookGame.mjs), published beside it.
+const withLook = process.argv.includes('--look');
+if (withLook) execFileSync('node', ['tools/lookGame.mjs'], { stdio: 'inherit' });
 const tag = `preview-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`, name = 'strikedefendergame.html';
 try { run('gh', ['release', 'delete', tag, '--yes', '--cleanup-tag']); } catch { /* none yet */ }
-run('gh', ['release', 'create', tag, `dist/${name}`, '--prerelease', '--target', sha, '--title', `Preview of ${branch}`,
+run('gh', ['release', 'create', tag, `dist/${name}`, ...(withLook ? ['dist/strikedefendergame-look.html'] : []), '--prerelease', '--target', sha, '--title', `Preview of ${branch}`,
   '--notes', `The game built from ${sha.slice(0, 7)} on this computer: download ${name} and open it in Chrome or Edge.`]);
 const repo = run('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner']);
 const link = `https://github.com/${repo}/releases/download/${tag}/${name}`;
