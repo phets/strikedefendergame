@@ -35,6 +35,17 @@ try {
   const t1 = await page.evaluate(() => window.__strike.time());
   await wait(1500);
   const t2 = await page.evaluate(() => window.__strike.time());
+  // The look's woods drawn (the lead found the near and middle trees missing once, the page otherwise fine): in the
+  // opening view, the share of the picture's lower half that is the woods' dark green, where the page has trees.
+  const woods = await page.evaluate(() => !!window.__look?.trees) ? await page.evaluate(async png => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d');
+    g.drawImage(bmp, 0, 0);
+    const { data } = g.getImageData(0, bmp.height >> 1, bmp.width, bmp.height >> 1);
+    let n = 0;
+    for (let k = 0; k < data.length; k += 4) { const r = data[k], gr = data[k + 1], b = data[k + 2]; if (gr < 110 && gr > r + 5 && gr >= b && r < 90) n++; }
+    return n / (data.length / 4);
+  }, (await page.screenshot()).toString('base64')) : null;
   // Space pauses, as P does.
   await page.keyboard.press('Space');
   const t3 = await page.evaluate(() => window.__strike.time());
@@ -131,6 +142,8 @@ try {
   const shot = await page.screenshot(process.argv[2] ? { path: process.argv[2] } : {});
   const fails = [];
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
+  // (About 28 % with the woods drawn, 0.2 % with them missing.)
+  if (woods !== null && woods < 0.08) fails.push(`the woods are not drawn: ${(woods * 100).toFixed(1)} % of the opening view's lower half is their green`);
   if (t4 !== t3) fails.push(`P did not pause: ${t3} -> ${t4}`);
   if (shot.length < 60000) fails.push(`the picture is nearly blank (${shot.length} bytes of PNG)`);
   if (!line || !isOrdered) fails.push('the strike could not be ordered by a drag');
@@ -140,7 +153,7 @@ try {
   if (plateOrdered) fails.push('a click on the status plate ordered a strike');
   if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the plate's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}`);
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

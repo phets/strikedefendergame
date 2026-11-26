@@ -145,8 +145,8 @@ export interface PatchStep {
    * (daylight.ts depthHaze), so the patch has no outline. */
   far?: boolean;
   /** Called as the scene is built, after each stage ('ground', 'trees', 'far', 'houses'), with its camera and a call that
-   * draws a plain picture of what is built (the trees' lists made for the camera first): the game's look view draws one
-   * at each, so the world shows
+   * draws a plain picture of what is built (without the trees' own meshes): the game's look view draws one at each, so
+   * the world shows
    * while the rest loads (the lead: "show something in the world while it loads rather than a blank page"). */
   stage?(name: string, scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>): Promise<void>;
 }
@@ -203,7 +203,18 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const drawn = s.day ? dayPost(renderer, scene, camera, overlay) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   // (Plain, not through the post chain: drawn through it they cost about a second more and did not shorten the first
   // frame of the game.)
-  const follow = async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } renderer.render(scene, camera); };
+  // The trees' own meshes are left out of these pictures (the canopy hull still shows the woods): drawn once outside the
+  // post chain, the near and middle trees never drew in it afterwards (the lead found the woods bare in the game).
+  const follow = async () => {
+    const trees = [woods?.group, stands?.group].filter((g): g is THREE.Group => !!g);
+    // (The hull drawn from the camera out, so the woods show in them whole.)
+    const from = hullFrom.value;
+    hullFrom.value = 0;
+    for (const g of trees) g.visible = false;
+    renderer.render(scene, camera);
+    for (const g of trees) g.visible = true;
+    hullFrom.value = from;
+  };
   await s.stage?.('ground', scene, camera, follow);
   if (s.area) {
     const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
