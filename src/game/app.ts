@@ -111,6 +111,10 @@ const GROUP_AHEAD = { from: 25, step: 12, points: 14 } as const;
 
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
+/** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
+const PREPAINT_MS = 3000;
+/** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
+const PREPAINT_FRAMES = 6;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
@@ -372,12 +376,15 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
     },
   };
+  /** The first frame: the scene drawn at the battle's start, its clock not run until the HUD has been painted once
+   * (prepaint). */
+  let isFirst = true;
   const frame = (now: number) => {
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     // The battle stops where it is lost: the position fallen, the clock held.
     if (isLost(battle)) clock.isPaused = true;
-    const n = frameSteps(clock, dt);
+    const n = isFirst ? 0 : frameSteps(clock, dt);
     for (let k = 0; k < n; k++) {
       step(battle, BALANCE);
       // A mission ends on its outcome: the clock held, the result screen up.
@@ -420,8 +427,29 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     plate.update(battle.time, isLost(battle));
     panel.update(clock.isPaused);
     frames++;
+    if (isFirst) {
+      // The battle's first step only once the HUD is painted: its first raster held the first frames of play by about
+      // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
+      isFirst = false;
+      void prepaint().then(() => { view.restartTiming?.(); last = performance.now(); requestAnimationFrame(frame); });
+      return;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/** The HUD painted once (the first-frame freeze, 2026-11-26: the browser's first raster of the HUD's page cost about
+ * 300 ms on the GPU's own thread, holding the picture): the loading screen gone (look/game.html takes it away after the
+ * picture's first frame, and what it covers is not painted), every picture of the HUD decoded (the cards' portraits,
+ * the tray's, the plates), its faces loaded, then PREPAINT_FRAMES frames painted. At most PREPAINT_MS in all. */
+async function prepaint(): Promise<void> {
+  const until = performance.now() + PREPAINT_MS, nextFrame = () => new Promise(r => requestAnimationFrame(r));
+  while (document.getElementById('loading') && performance.now() < until) await nextFrame();
+  await Promise.race([
+    Promise.all([...document.querySelectorAll('img')].map(i => i.decode().catch(() => undefined))).then(() => document.fonts.ready),
+    new Promise(r => setTimeout(r, Math.max(0, until - performance.now()))),
+  ]);
+  for (let k = 0; k < PREPAINT_FRAMES; k++) await nextFrame();
 }
 
