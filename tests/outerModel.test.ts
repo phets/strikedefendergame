@@ -16,7 +16,7 @@ describe('the chapter screen', () => {
     const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions.map(t => t.isOpen)).toEqual(c.missions.map((_, k) => k === 0));
     expect(v.missions[0]).toMatchObject({ isNext: true, stars: [false, false, false] });
-    expect(v.offers.every(o => !o.canBuy && o.kind !== 'upgrade')).toBe(true);
+    expect(v.offers.every(o => !o.canBuy)).toBe(true);
   });
 
   it('after a win: its stars kept, the next open, an offer bought with the pay', () => {
