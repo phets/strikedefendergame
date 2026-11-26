@@ -54,7 +54,7 @@ describe('waves, money and the shop', () => {
   it('a lost aircraft leaves the fleet and can be bought again', () => {
     const s = newBattle([route], B, 1);
     s.airHp.hog = 0;
-    s.flights.push({ id: 'fx', asset: 'hog', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50 });
+    s.flights.push({ id: 'fx', asset: 'hog', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50, side: 1 });
     steps(s, B, 0.1);
     expect(s.fleet.some(a => a.template === 'hog')).toBe(false);
     s.money = 1000;
