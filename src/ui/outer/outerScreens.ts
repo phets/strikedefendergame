@@ -161,11 +161,14 @@ function missionTag(t: MissionTile, j: number, meta: MapMeta | undefined): strin
  * bought. (The padlock, the lamp and OWNED are for a style whose offers are modules with a price window.) */
 function offerCard(o: OfferTile, j: number): string {
   const name = o.id.replace(/-/g, ' ').toUpperCase(), isCard = o.kind === 'upgrade', picture = isCard ? undefined : portraitOf(o.id);
-  const whose = isCard && o.asset ? portraitOf(o.asset) : undefined, words = name.split(' ');
+  // An upgrade's unit: the asset it changes, else the unit its id names (a second aircraft's). Its short name is the
+  // unit's (with +1 for one more of it: its portrait says the rest, its pictogram what is added), else its last word.
+  const words = name.split(' '), unit = isCard ? o.asset ?? o.id.split('-').find(w => portraitOf(w)) : undefined, whose = unit ? portraitOf(unit) : undefined;
+  const isMore = isCard && o.picto === 'aircraft', short = unit ? `${unit.toUpperCase()}${isMore ? ' +1' : ''}` : words[words.length - 1]!;
   const shown = picture ? `<img data-src="${picture}" data-art="${artOf(picture)}" alt="" draggable="false">`
     : isCard ? `${whose ? `<img class="whose cx" data-src="${whose}" data-art="${artOf(whose)}" alt="" draggable="false">` : ''}${drawing(PICTOS[o.picto ?? ''] ?? GLYPHS.upgrade, 'pic')}` : glyph('cond-aircraft', 'pic');
-  return `<button class="offer ${isCard ? 'card' : 'unit'}" data-offer="${o.id}" data-sound="buy" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
-    + `<div class="body"><div class="screen ${isCard ? 'paper' : 'frame'}">${isCard ? '' : '<div class="glass kit-glass"></div>'}${shown}${glyph('lock', 'shut cx')}</div><div class="name${isCard ? '' : ' light'}${name.length > 8 ? ' long' : ''}"><span class="full">${name}</span><span class="short cx">${words[words.length - 1]}</span></div></div>`
+  return `<button class="offer ${isCard ? 'card' : 'unit'}${isMore ? ' more' : ''}" data-offer="${o.id}" data-sound="buy" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
+    + `<div class="body"><div class="screen ${isCard ? 'paper' : 'frame'}">${isCard ? '' : '<div class="glass kit-glass"></div>'}${shown}${isMore ? '<b class="badge cx">+1</b>' : ''}${glyph('lock', 'shut cx')}</div><div class="name${isCard ? '' : ' light'}${name.length > 8 ? ' long' : ''}"><span class="full">${name}</span><span class="short cx">${short}</span></div></div>`
     + `<div class="tag"><i class="led cx"></i><b>${o.price}</b><em class="cx">OWNED</em></div>`
     + '<svg class="stamp" viewBox="0 0 90 90"><g filter="url(#loop-ink)" fill="none" stroke="#2f8a3c" stroke-linecap="round" stroke-linejoin="round"><circle cx="45" cy="45" r="38" stroke-width="6"/><path d="M26 47l13 13 26-30" stroke-width="9"/></g></svg></button>';
 }
@@ -193,7 +196,7 @@ function chapterHtml(m: ChapterModel): string {
     + `<div class="abs map"><svg class="terrain cx" viewBox="0 0 1172 570" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${MAPS[m.id] ?? ''}</svg>${FRONT}<svg class="roads cx" viewBox="0 0 1172 570" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${roads}</svg>${home ? `<i class="home cx" style="left:${(home[0] * 100).toFixed(2)}%;top:${(home[1] * 100).toFixed(2)}%"></i>` : ''}${route(m.missions)}${m.missions.map((t, j) => missionTag(t, j, meta)).join('')}<i class="scan cx"></i></div>`
     + `<div class="abs title plate light"><b>${m.id.toUpperCase()}</b>${m.year ? `<span>${m.year}</span>` : ''}</div>`
     + `<div class="abs funds frame">${label('FUNDS')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div><i class="vent cx"></i></div>`
-    + `<div class="abs tally paper"><div class="clip"></div>${label('STARS')}${label('GATE', 'gate-lbl')}<div class="big"><i></i><span></span></div><div class="gatewin cx"><i class="led"></i><b></b></div><div class="row"></div></div>`
+    + `<div class="abs tally paper"><div class="clip"></div>${label('STARS')}${label('GATE', 'gate-lbl')}<div class="big"><i></i><span></span></div><div class="gatewin cx"><i class="led"></i><b class="need"></b><u>OF</u><b class="all"></b></div><div class="row"></div></div>`
     + (m.next ? `<div class="abs next"><div class="fold"></div><div class="band paper">${m.next.isOpen ? '' : glyph('lock')}<span>${m.next.need}</span><i></i></div></div>` : '')
     + `<div class="abs console plate">${label('MISSION')}<div class="picked cx"><b></b></div><i class="guard cx"></i><button class="cap go" data-smoke="start" data-sound="tile">${glyph('play')}<b class="word cx">START</b><span class="keytag"><b></b></span></button></div>`
     + `<div class="abs depot cx">${label('DEPOT')}<i class="vent"></i></div>`
@@ -232,7 +235,8 @@ function showChapter(s: ChapterScreen, isFirst: boolean): void {
   go.querySelector('.keytag b')!.textContent = picked ? `${picked.n}` : '';
   q('.console .picked b').textContent = picked ? picked.name.toUpperCase() : '';
   q('.tally .big span').innerHTML = `${m.stars}<small>/</small><em>${m.next ? m.next.need : m.slots}</em>`;
-  q('.tally .gatewin b').textContent = `${m.gate}/${m.slots}`;
+  q('.tally .gatewin .need').textContent = `${m.gate}`;
+  q('.tally .gatewin .all').textContent = `${m.slots}`;
   q('.tally .gatewin .led').classList.toggle('on', m.stars >= m.gate);
   q('.tally .row').innerHTML = tallyRow(m);
   for (const o of m.offers.slice(0, MOST_OFFERS)) {
@@ -279,12 +283,13 @@ export function chapterScreen(host: HTMLElement, m: ChapterModel, play: (id: str
 }
 
 /** One star of the result with what is under it: the star stamped if earned; its pictogram (the win's, or its
- * condition's) with a tick or a cross (on a loss only the win is crossed). */
+ * condition's) with a tick or a cross (on a loss only the win is crossed); and, for a style of lamps, a lamp lit when
+ * it was met. */
 function resultSlot(r: ResultModel, j: number): string {
   const c = r.conditions[j - (r.stars.length - r.conditions.length)], isMet = c ? c.isMet : r.won;
   const mark = !r.won && c ? '' : glyph(isMet ? 'tick' : 'cross', `mark ${isMet ? 'yes' : 'no'}`, 3.4, 'loop-rough');
   return `<div class="slot ${r.stars[j] ? 'on' : ''}" style="--k:${j}"><i></i><div class="cond">${glyph(c ? CONDITION[c.is] : 'cond-position', 'pic')}${mark}</div>`
-    + '</div>';
+    + `<b class="led cx${isMet && r.won ? ' on' : ''}"></b></div>`;
 }
 
 /** The result screen of `r` in `host`: `again`, `next` (no cap without a next mission) and `chapter`. */
@@ -294,13 +299,16 @@ export function resultScreen(host: HTMLElement, r: ResultModel, again: () => voi
     + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${clockOf(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
     + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
     + `<div class="trio">${r.stars.map((_, j) => resultSlot(r, j)).join('')}</div></div><div class="clip"></div></div>`
-    + `<div class="abs pay frame">${label('PAY')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>0</span></div><div class="bar"><b></b></div></div>`
-    + `<div class="abs ctl plate"><button class="cap" data-sound="tile" data-do="again">${glyph('again')}</button>${next ? `<button class="cap" data-sound="tile" data-do="next">${glyph('next')}</button>` : ''}<button class="cap" data-sound="tile" data-do="chapter">${glyph('chapter')}</button></div></div>`;
+    + `<div class="abs pay frame">${label('PAY')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>0</span></div><div class="bar"><b></b></div>${label('FUNDS', 'total-lbl')}<div class="total cx"><b>${r.currency}</b></div></div>`
+    + `<div class="abs desk cx"></div><div class="abs ctl plate"><button class="cap" data-sound="tile" data-do="again">${glyph('again')}</button>${next ? `<button class="cap" data-sound="tile" data-do="next">${glyph('next')}</button>` : ''}<button class="cap" data-sound="tile" data-do="chapter">${glyph('chapter')}</button></div></div>`;
   const acts: Record<string, (() => void) | undefined> = { again, next, chapter };
   root.addEventListener('click', e => acts[(e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do ?? '']?.());
   const glass = root.querySelector<HTMLElement>('.pay .phos span')!, bar = root.querySelector<HTMLElement>('.pay .bar b')!;
   setTimeout(() => count(glass, 0, r.pay, PAY_MS, n => `${n}`, done => bar.style.setProperty('--done', (r.pay > 0 ? done : 0).toFixed(3))), PAY_AFTER_MS);
-  root.querySelector<HTMLElement>(`[data-do="${next ? 'next' : r.won ? 'chapter' : 'again'}"]`)?.focus({ preventScroll: true });
+  // The control a player most likely wants: the next mission, the chapter after the last one, again after a loss.
+  const main = root.querySelector<HTMLElement>(`[data-do="${next ? 'next' : r.won ? 'chapter' : 'again'}"]`);
+  main?.classList.add('main');
+  main?.focus({ preventScroll: true });
 }
 
 /** What the pictures' tools do (window.__outer, as window.__strike is the battle's): `chapter(m)` and `result(r)`
