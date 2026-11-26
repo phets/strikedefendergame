@@ -27,6 +27,8 @@ const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
 const PX = { trail: 3, trailOld: 9, contrail: 1.2, ground: 10, tracer: 3.5, head: 12, flash: 60 } as const;
 /** Tracer: streaks per gun, their length, m, and how fast they run, of the line per second. */
 const TRACER = { streaks: 7, length: 45, rate: 1.4 } as const;
+/** The flares: a pair every `every` s, ejected `out` m/s to each side and `down` m/s, slowing by `drag`/s, burning `s` s. */
+const FLARE = { every: 0.35, out: 30, down: 12, drag: 1.2, s: 3 } as const;
 /** How long a hit's flash lasts, s. */
 const FLASH_S = 0.7;
 /** The most streaks and glows drawn at once. */
@@ -101,6 +103,34 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     if (!last || Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) > 4) pts.push({ ...p, t });
     while (pts.length && t - pts[0]!.t > keep) pts.shift();
   };
+  /** The decoy flares (the lead, for show, no rule): while an aircraft's pose says `flares`, a pair popped every
+   * FLARE.every s, out to its sides and down at its speed, falling and slowing; each a hot white-orange point with a short
+   * smoke trail, burning out in FLARE.s. Points and streaks only (no lights), so every rung draws them. */
+  const flares: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }[] = [], lastPop = new Map<string, number>();
+  const drawFlares = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+    for (const pl of aircraft as readonly (AircraftPose & { flares?: boolean })[]) {
+      if (!pl.flares) continue;
+      const pts = planes.get(pl.id)?.pts, a = pts?.[pts.length - 2], b = pts?.[pts.length - 1];
+      const dt = a && b ? Math.max(0.05, b.t - a.t) : 1, vx = a && b ? (b.x - a.x) / dt : 0, vy = a && b ? (b.y - a.y) / dt : 0;
+      if (time - (lastPop.get(pl.id) ?? -Infinity) < FLARE.every) continue;
+      lastPop.set(pl.id, time);
+      const sx = Math.cos(pl.heading), sy = -Math.sin(pl.heading);
+      for (const side of [-1, 1]) flares.push({ x: pl.x, y: pl.y, z: pl.z - 2, vx: vx * 0.7 + sx * side * FLARE.out, vy: vy * 0.7 + sy * side * FLARE.out, vz: -FLARE.down, t: time });
+    }
+    for (let k = flares.length - 1; k >= 0; k--) if (time - flares[k]!.t > FLARE.s || time < flares[k]!.t) flares.splice(k, 1);
+    /** Where flare `f` is `a` s after its pop: its speed slowing (drag), falling (gravity). */
+    const at = (f: (typeof flares)[number], a: number): Xyz => { const d = (1 - Math.exp(-FLARE.drag * a)) / FLARE.drag; return { x: f.x + f.vx * d, y: f.y + f.vy * d, z: f.z + f.vz * d - 4.9 * a * a }; };
+    for (const f of flares) {
+      const a = time - f.t, burn = 1 - a / FLARE.s, p = at(f, a);
+      glow(p, 5 + 6 * burn, 1.5, 1, 0.78, 0.45, Math.min(1, burn * 1.6), camera, perPx);
+      // Its trail: back over its last second, grey smoke thinning behind it.
+      for (let k = 1; k <= 4; k++) {
+        const t0 = Math.max(0, a - k * 0.25), t1 = Math.max(0, a - (k - 1) * 0.25);
+        if (t1 <= t0) break;
+        streak('smoke', at(f, t0), at(f, t1), 2 + k, 0.8 + k * 0.5, 0.85, 0.85, 0.82, 0.5 * (1 - k / 5) * Math.min(1, burn * 2), camera, perPx);
+      }
+    }
+  };
   /** The aircraft's contrails (smoke when hurt) and their tracks on the ground. */
   const drawPlanes = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
     for (const pl of aircraft) {
@@ -154,6 +184,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
         else if (time - tr.ended < FLASH_S) { const f = (time - tr.ended) / FLASH_S; glow(head, PX.head + PX.flash * f, 8 + 30 * f, 1, 0.85, 0.55, 1 - f, camera, perPx); }
       }
       drawPlanes(s.aircraft, time, camera, perPx);
+      drawFlares(s.aircraft, time, camera, perPx);
       // The guns' fire: tracer streaks running from the gun to the aircraft.
       for (const gun of s.aaGuns) {
         const len = Math.hypot(gun.to.x - gun.from.x, gun.to.y - gun.from.y, gun.to.z - gun.from.z), part = Math.min(1, TRACER.length / Math.max(1, len));
