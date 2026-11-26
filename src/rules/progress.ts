@@ -55,6 +55,13 @@ export const chapterStars = (g: Progress, c: Chapter): number => c.missions.redu
 export const isChapterOpen = (g: Progress, r: OuterRules, chapters: readonly Chapter[], k: number): boolean =>
   k === 0 || (!!chapters[k - 1] && isChapterOpen(g, r, chapters, k - 1) && chapterStars(g, chapters[k - 1]!) >= r.nextChapterStars);
 
+/** The chapter the player is at: the newest open one (its index in `chapters`; the first when none is). */
+export function chapterAt(g: Progress, r: OuterRules, chapters: readonly Chapter[]): number {
+  let k = 0;
+  while (k + 1 < chapters.length && isChapterOpen(g, r, chapters, k + 1)) k++;
+  return k;
+}
+
 /** Whether the mission at place `k` in its chapter is open (choice 6; its chapter open): all of them, or the first
  * and each after a won one. */
 export const isMissionOpen = (g: Progress, r: OuterRules, c: Chapter, k: number): boolean =>
