@@ -1,0 +1,7 @@
+{
+ "about": "What the strike game's M110A2 (a video game asset) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_m110.py", "licence": "the project's own"},
+ "measures": [{"what": "hull 5.72 m long, 3.15 m wide; five road wheels of 0.81 m; the L/39 203 mm tube about 8 m with its muzzle brake", "from": "the M110A2's published figures"}],
+ "scheme": {"what": "MERDC four-colour verdant: forest green, light green, field drab, black", "from": "the US Army's published camouflage pattern of the period"},
+ "textures": [{"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal, as on the T-72"}]
+}
