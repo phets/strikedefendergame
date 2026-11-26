@@ -70,7 +70,7 @@ describe('audio: what began this frame', () => {
     expect(hits(5, 0.6)).toBe(1);
   });
 
-  it('hears the money, a purchase, the wave's clock, a wave beaten, the battery firing, a kill, the position hit, the pause and the loss', () => {
+  it('hears the money, a purchase, the wave clock, a wave beaten, the battery firing, a kill, the position hit, the pause and the loss', () => {
     const c = new Cues();
     c.next(snap(1));
     const kinds = (s: Snapshot) => c.next(s).map(q => q.kind);
