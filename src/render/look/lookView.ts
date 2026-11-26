@@ -122,10 +122,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   };
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
-  const planes = aircraftLayer(scene, 1, false), fx = flightFx(scene, heightAt, 1);
+  const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
   // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
   // camera draws its own).
-  const aircraft3d = await lookAircraft(scene, new URL('../../../packed/aircraft/a10.glb', import.meta.url).href, 1, look.sun);
+  // Every packed aircraft model, by its id (packed/aircraft/<id>.glb): a type without one keeps the arrowhead.
+  const aircraftUrls = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../packed/aircraft/*.glb', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+  const aircraft3d = await lookAircraft(scene, aircraftUrls, 1, look.sun);
   stages.aircraft = Math.round(performance.now() - t0);
   // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
   const still = staticSun(scene, look.sun, patch.box, heightAt), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
@@ -247,7 +249,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, reach.puffs);
-      planes.update(s.aircraft, perPx, heightAt);
+      planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
       // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
       fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx, reach.extra);

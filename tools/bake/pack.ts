@@ -96,6 +96,18 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
   rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
+  // The player's placed vehicles (the M1, the M3 Bradley) and the prepared position they fill, in the tank's format
+  // (3D MODELS' lines, 2026-11-26).
+  await model('packed/vehicles/m1.glb', ['assets/vehicles/m1/m1.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m1/m1_${m}.png`), VEHICLE_TEXELS);
+  await model('packed/vehicles/m3.glb', ['assets/vehicles/m3/m3.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m3/m3_${m}.png`), VEHICLE_TEXELS);
+  await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
+  // The roster's other aircraft, in the A-10's format, each with its damage mask (no muzzle flash but the A-10's); the
+  // look draws each type by its own (src/render/units/lookAircraft.ts). The Cobra (ah1) joins once it is on main.
+  for (const id of ['f16', 'f111', 'f4g', 'b52']) {
+    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
+    packImage(`assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
+    rows.push({ out: `packed/aircraft/${id}_damage.ktx2`, from: [`assets/aircraft/${id}/${id}_damage.png`], before: size(`assets/aircraft/${id}/${id}_damage.png`), after: size(`packed/aircraft/${id}_damage.ktx2`) });
+  }
   for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
     const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
     packImage(from, out, kind);

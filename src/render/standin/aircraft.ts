@@ -44,21 +44,24 @@ export function aircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
   const shadows = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
   planes.frustumCulled = false; drops.frustumCulled = false; shadows.frustumCulled = false;
   for (const o of [planes, drops, shadows]) o.layers.set(layer);
-  // (Without the arrowhead where a model flies in its place: the drop line and the shadow kept.)
+  // (Without the arrowhead where a model flies in its place: the drop line and the shadow kept; `update`'s `isModelled`
+  // hides it for one aircraft at a time.)
   planes.visible = arrow;
   scene.add(planes, drops, shadows);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const unhurt = new THREE.Color(0xc9d6e6), hurt = new THREE.Color(0x3a3a40), c = new THREE.Color();
   return {
     /** Draws `aircraft`; `perPx(p)` is the metres a pixel covers there (the drop line keeps a pixel or two); `groundAt`,
-     * if given, the drawn ground's height under it (the look view's, not the rules' `ground`). */
-    update(aircraft: readonly AircraftPose[], perPx: (x: number, y: number, z: number) => number, groundAt?: (x: number, y: number) => number) {
+     * if given, the drawn ground's height under it (the look view's, not the rules' `ground`); `isModelled`, if given, the
+     * aircraft drawn by a model instead (no arrowhead for them: the arrowhead stands in only where a model is missing). */
+    update(aircraft: readonly AircraftPose[], perPx: (x: number, y: number, z: number) => number, groundAt?: (x: number, y: number) => number, isModelled?: (a: AircraftPose) => boolean) {
       const n = Math.min(MAX, aircraft.length);
       for (let k = 0; k < n; k++) {
         const a = aircraft[k]!, ground = groundAt ? groundAt(a.x, a.y) : a.ground;
         q.setFromEuler(e.set(0, -a.heading, 0));
         const mpp = perPx(a.x, a.y, a.z), k1 = Math.min(Math.max(1, (LEAST_PX * mpp) / LENGTH), (MOST_PX * mpp) / LENGTH);
-        m.compose(p.set(a.x, a.z, -a.y), q, sc.set(k1, k1, k1));
+        const shown = isModelled?.(a) ? 0 : k1;
+        m.compose(p.set(a.x, a.z, -a.y), q, sc.set(shown, shown, shown));
         planes.setMatrixAt(k, m);
         m.compose(p.set(a.x, ground + 1.2, -a.y), q, sc.set(k1, 1, k1));
         shadows.setMatrixAt(k, m);
