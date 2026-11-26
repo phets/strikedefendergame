@@ -84,6 +84,10 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
         o.layers.set(layer);
         const m = o as THREE.Mesh;
         if (m.isMesh) { m.castShadow = true; if (isFlash(m.material as THREE.Material)) m.visible = false; }
+        // Its gear up, as it flies (3D MODELS: each `gear_*` node turned about its +X to the far end of its
+        // `hingeLimits`, the legs up and the doors shut; the cards' portraits fold it the same way).
+        const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
+        if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
       });
       const levels = ['near', 'middle', 'far'].map(n => root.getObjectByName(n)!).filter(Boolean);
       const stores: Kind['pool'][number]['stores'] = [], spins: THREE.Object3D[] = [];

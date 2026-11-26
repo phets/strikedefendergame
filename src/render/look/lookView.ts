@@ -52,7 +52,7 @@ const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
 const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
 /** The picture's mood: how long the pause takes to settle in or lift, s; how long a hit's red takes to fade to a
- * third, s; the least time between two hits, s. */
+ * third, s; how long the hold must have stood still for its next drop to be a new hit, s. */
 const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
 /** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
 const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
@@ -133,20 +133,23 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       postSignals.push(...post.signals);
     }
   };
-  /** The picture's mood (daylight.ts dayPost): paused, easing in and out over MOOD.ease s; hit, full when the held
-   * position's hold drops (again each MOOD.beat s while it keeps dropping: a heartbeat while the enemy is inside) and
-   * fading over MOOD.hit s. */
-  const mood = { paused: 0, hit: 0, hold: NaN, at: 0, hitAt: -1e9 };
+  /** The picture's mood (daylight.ts dayPost): paused, easing in and out over MOOD.ease s; hit, one beat fading over
+   * MOOD.hit s when the held position is hit: an enemy more inside it, or its hold dropping again after MOOD.beat s
+   * without a drop (not a beat on every frame of its draining). */
+  const mood = { paused: 0, hit: 0, hold: NaN, inside: 0, at: 0, droppedAt: -1e9 };
   const setMood = (s: Snapshot, now: number) => {
-    const dt = mood.at ? Math.min(0.25, (now - mood.at) / 1000) : 0, hold = s.positions?.[0]?.hold ?? NaN;
+    const dt = mood.at ? Math.min(0.25, (now - mood.at) / 1000) : 0, hold = s.positions?.[0]?.hold ?? NaN, inside = s.positions?.[0]?.inside ?? 0;
     mood.at = now;
     mood.paused += Math.sign((s.clock.isPaused ? 1 : 0) - mood.paused) * Math.min(Math.abs((s.clock.isPaused ? 1 : 0) - mood.paused), dt / MOOD.ease);
-    if (hold < mood.hold - 1e-6 && now - mood.hitAt > MOOD.beat * 1000) { mood.hit = 1; mood.hitAt = now; } else mood.hit *= Math.exp(-dt / MOOD.hit);
+    const isDropping = hold < mood.hold - 1e-6, isHit = inside > mood.inside || (isDropping && now - mood.droppedAt > MOOD.beat * 1000);
+    mood.hit = isHit ? 1 : mood.hit * Math.exp(-dt / MOOD.hit);
+    if (isDropping) mood.droppedAt = now;
     mood.hold = hold;
+    mood.inside = inside;
     look.post?.setMood(mood.paused, mood.hit);
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
-  report.hit = () => { mood.hit = 1; mood.hitAt = performance.now(); };
+  report.hit = () => { mood.hit = 1; };
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);

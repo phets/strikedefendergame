@@ -17,7 +17,7 @@
     ]
   },
   "waves": {
-    "first": 20,
+    "first": 40,
     "every": 75,
     "list": [
       {
@@ -39,27 +39,24 @@
         "entry": "south",
         "mix": [
           "t72",
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "south",
-        "mix": [
-          "t72",
-          "t72",
           "zsu234",
+          "t72"
+        ],
+        "before": 110
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
           "t72",
           "t72",
           "t72"
@@ -76,14 +73,15 @@
       "light"
     ]
   },
+  "expects": [],
   "stars": [
     {
-      "is": "noLoss",
-      "n": 0
+      "is": "thrift",
+      "x": 500
     },
     {
-      "is": "tempo",
-      "n": 5
+      "is": "keepOut",
+      "n": 0
     }
   ],
   "pay": {

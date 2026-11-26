@@ -10,7 +10,8 @@
     "test": "vitest run",
     "lint": "eslint .",
     "smoke": "node tools/smoke.mjs",
-    "check": "npm run lint && npm run build && npm run test && npm run smoke",
+    "smoke:owner": "node tools/smokeOwner.mjs",
+    "check": "npm run lint && npm run build && npm run test && npm run smoke && npm run smoke:owner",
     "preview": "node tools/preview.mjs",
     "hooks": "git config core.hooksPath .githooks",
     "pack:assets": "node tools/bake/pack.ts"

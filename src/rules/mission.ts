@@ -20,8 +20,9 @@ import type { Offer } from './chapter';
 import { withUpgrades } from './upgrade';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
- * position it drives to (one of the mission's `positions` by id; the main one when absent). */
-export interface MissionWave { entry: string; mix: string[]; to?: string }
+ * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
+ * wave before it, s (the mission's `every` when absent). */
+export interface MissionWave { entry: string; mix: string[]; to?: string; before?: number }
 
 /** A mission's file. */
 export interface Mission {
@@ -42,6 +43,9 @@ export interface Mission {
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number };
+  /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
+   * the third star's proof play with exactly these, tools/missions.ts). */
+  expects?: string[];
   /** Prepared spots for our ground units of its own, added to the table's. */
   spots?: Spot[];
   /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
@@ -57,7 +61,7 @@ export interface Mission {
 /** The waves as the battle reads them: the mission's mixes, nothing growing past the last. */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
-  return { first: w.first, every: w.every, mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
+  return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
     bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
 

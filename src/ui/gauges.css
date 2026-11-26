@@ -22,6 +22,7 @@
 .wave-strip { position: fixed; left: 2.4em; top: 2em; z-index: 1; }
 .wave-strip .acetate { display: flex; align-items: center; gap: 1.4em; height: 5.2em; padding: 0 2.6em; border: 0 solid transparent; border-image: var(--kit-strip-image); background: var(--kit-strip-bg); border-radius: var(--kit-radius-s); transform-origin: 0 0; transform: var(--kit-pose-strip); box-shadow: 0 1em 1.4em rgba(var(--kit-shadow-rgb), .4); color: var(--kit-red-ink); transition: opacity var(--kit-t); }
 .wave-strip b { font-size: 3em; line-height: 1; letter-spacing: .06em; font-weight: 400; text-shadow: .03em .03em 0 rgba(120, 14, 8, .6); }
+.wave-strip b i { font-style: normal; }
 .wave-strip svg { flex: none; width: 3em; height: 3em; }
 .wave-strip .to { font-size: 3em; line-height: 1; min-width: 2.2em; text-shadow: .03em .03em 0 rgba(120, 14, 8, .6); }
 .wave-strip.soon .to, .wave-strip.soon svg { animation: kit-blink var(--kit-t-blink-fast) ease-in-out infinite alternate; }
