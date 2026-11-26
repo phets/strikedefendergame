@@ -2,13 +2,16 @@
   "id": "geisa",
   "area": "pointalpha-1985",
   "patch": "patch-geisa",
+  "year": 1985,
   "start": [
     "hog",
     "light"
   ],
   "missions": [
     "geisa-1",
-    "geisa-2"
+    "geisa-2",
+    "geisa-3",
+    "geisa-4"
   ],
   "offers": [
     {
@@ -48,7 +51,8 @@
       "asset": "hog",
       "set": {
         "weapon.rounds": 3
-      }
+      },
+      "picto": "ammo"
     },
     {
       "id": "light-shells",
@@ -57,7 +61,28 @@
       "asset": "light",
       "set": {
         "weapon.radius": 40
-      }
+      },
+      "picto": "blast"
+    },
+    {
+      "id": "viper-rounds",
+      "kind": "upgrade",
+      "price": 500,
+      "asset": "viper",
+      "set": {
+        "weapon.rounds": 3
+      },
+      "picto": "ammo"
+    },
+    {
+      "id": "pig-load",
+      "kind": "upgrade",
+      "price": 600,
+      "asset": "pig",
+      "set": {
+        "weapon.rounds": 2
+      },
+      "picto": "bomb"
     }
   ],
   "pay": {
