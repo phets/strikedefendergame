@@ -17,8 +17,8 @@ const panel: Level = { loud: [-45, -29], peakMax: -12 };
 /** Each sound's target, by its name in the render's --levels report. */
 export const LEVELS: Record<string, Level> = {
   'pass-a10': pass, 'pass-f16': pass, 'pass-f4g': pass, 'pass-ah1': pass, 'pass-b52': loudPass, 'pass-f111': loudPass,
-  'impact-small': { loud: [-20, -12], peakMax: -1 }, 'impact-mid': { loud: [-14, -8], peakMax: -1 }, 'impact-big': { loud: [-12, -6], peakMax: -1 },
-  knockedOut: { loud: [-15, -8], peakMax: -1 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -15], peakMax: -3 },
+  'impact-small': { loud: [-20, -12], peakMax: -1 }, 'impact-mid': { loud: [-14, -7], peakMax: -1 }, 'impact-big': { loud: [-12, -6], peakMax: -1 },
+  knockedOut: { loud: [-15, -6], peakMax: -1 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -15], peakMax: -3 },
   aaMissile: { loud: [-30, -20], peakMax: -3 }, tankGun: { loud: [-30, -20], peakMax: -3 }, tow: { loud: [-34, -24], peakMax: -3 },
   earned: panel, bought: panel, latch: panel,
   coin: panel, relay: panel, purchase: panel, stamp: panel, waveBeaten: panel, clockTick: panel, starPing: panel,
@@ -27,6 +27,8 @@ export const LEVELS: Record<string, Level> = {
   lost: { loud: [-32, -26], peakMax: -12 },
   // The alarm is felt: the loudest of the panels', still under the world.
   alarm: { loud: [-29, -23], peakMax: -6 },
+  // The A-10's gun: as loud as a bomb, the rip the game is known by.
+  'gun-a10': { loud: [-14, -6], peakMax: -1 },
   radio: { loud: [-27, -21], peakMax: -6 },
   // The score at its worst: under the passes and the impacts.
   'music-top': { loud: [-27, -22], peakMax: -6 },

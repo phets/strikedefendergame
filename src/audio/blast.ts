@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { playClip } from './clips';
 import { filter, noise, noiseOf } from './sfx';
 
 /** An explosion's size class, from its blast radius, m: a gun's hit, a bomb or missile, the heaviest. */
@@ -77,17 +78,33 @@ function saturated(ctx: BaseAudioContext, to: AudioNode): AudioNode {
   return drive;
 }
 
+/** The recorded blast of size class `size` into `out` at `t` (src/audio/clips.ts): a gun's hit a short take sped up, a
+ * bomb a take with a slower one under it for weight, the heaviest the long rolling take with a deep one under it.
+ * False while the clips are not yet decoded. */
+function recorded(ctx: BaseAudioContext, out: AudioNode, size: 'small' | 'medium' | 'large', t: number): boolean {
+  if (size === 'small') return playClip(ctx, out, SHORT[Math.floor(Math.random() * SHORT.length)]!, { t, rate: 1.3 + Math.random() * 0.2, gain: 0.5 });
+  if (size === 'medium') {
+    const r = 0.9 + Math.random() * 0.15;
+    return playClip(ctx, out, 'boom-', { t, rate: r, gain: 1.2 }) && playClip(ctx, out, 'boom-a', { t: t + 0.02, rate: r * 0.7, gain: 0.8 });
+  }
+  return playClip(ctx, out, 'boom-e', { t, rate: 0.8, gain: 1.2 }) && playClip(ctx, out, 'boom-a', { t: t + 0.03, rate: 0.6, gain: 0.9 });
+}
+
+/** The short takes, for a gun's hits. */
+const SHORT = ['boom-b', 'boom-c', 'boom-d'] as const;
+
 /** An explosion of blast radius `radius`, m, into `out` at `t`. */
 export function blast(ctx: BaseAudioContext, to: AudioNode, radius: number, t = ctx.currentTime): void {
   const { white, brown } = noiseOf(ctx), k = scaleOf(radius), size = sizeOf(radius), out = saturated(ctx, to);
   const echo = size === 'small' ? null : valley(ctx, out, size === 'large' ? 1 : 0.7);
   const wet = (n: AudioNode) => { if (echo) n.connect(echo); return n; };
   const body = wet(ctx.createGain()); body.connect(out);
-  // The crack: a hard, bright transient.
-  layer(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 1800)], peak: 0.9, attackS: 0.001, decayS: 0.05 + 0.03 * k });
-  layer(ctx, body, { t, buf: white, chain: [filter(ctx, 'bandpass', 1400 / Math.sqrt(k), 0.7)], peak: 0.7, attackS: 0.002, decayS: 0.18 * k + 0.06 });
-  // The body: the heavy mid-low roar, pitched down with the size.
-  layer(ctx, body, { t, buf: brown, rate: 1 / Math.sqrt(k), chain: [filter(ctx, 'lowpass', 1500 / k)], peak: 1.4, attackS: 0.006, decayS: 0.5 * k + 0.25 });
+  // The crack and the body: a real explosion recorded, pitched down with the size (else their synthesis).
+  if (!recorded(ctx, body, size, t)) {
+    layer(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 1800)], peak: 0.9, attackS: 0.001, decayS: 0.05 + 0.03 * k });
+    layer(ctx, body, { t, buf: white, chain: [filter(ctx, 'bandpass', 1400 / Math.sqrt(k), 0.7)], peak: 0.7, attackS: 0.002, decayS: 0.18 * k + 0.06 });
+    layer(ctx, body, { t, buf: brown, rate: 1 / Math.sqrt(k), chain: [filter(ctx, 'lowpass', 1500 / k)], peak: 1.4, attackS: 0.006, decayS: 0.5 * k + 0.25 });
+  }
   // The thump you feel.
   thump(ctx, out, t, size === 'small' ? 95 : 80, 0.9 * Math.min(1.2, k + 0.3), 0.3 + 0.45 * k);
   if (size === 'small') return;
@@ -108,7 +125,7 @@ export function cookOff(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTi
   // The ammunition cooking off: sharp pops, irregular, for about two seconds.
   for (let n = 0; n < 7; n++) {
     const at = t + 0.5 + n * 0.22 + Math.random() * 0.18;
-    layer(ctx, out, { t: at, buf: white, chain: [filter(ctx, 'bandpass', 900 + Math.random() * 1600, 1.2)], peak: 0.35 + Math.random() * 0.3, attackS: 0.001, decayS: 0.06 + Math.random() * 0.05 });
+    layer(ctx, out, { t: at, buf: white, chain: [filter(ctx, 'bandpass', 900 + Math.random() * 1600, 1.2)], peak: 0.2 + Math.random() * 0.2, attackS: 0.001, decayS: 0.06 + Math.random() * 0.05 });
   }
   // The fire: a soft crackle that burns for four seconds.
   for (let n = 0; n < 30; n++) {

@@ -14,6 +14,7 @@ import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { blast, cookOff, sizeOf } from './blast';
+import { loadClips, playClip } from './clips';
 import { clickOf, latch } from './clicks';
 import { RadioCalls, RadioQueue, type RadioCall } from './radioCalls';
 import { callLength, speak } from './radio';
@@ -88,6 +89,7 @@ export function createAudio(): GameAudio {
     if (!started) {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       started = { ctx, ...desk(ctx) }; setMaster();
+      void loadClips(ctx, CLIPS);
       // The music keeps time on its own clock, also on screens with no frames (the chapter's).
       music = new Music(ctx, started.buses.music); applyScreen();
       setInterval(() => { if (ctx.state === 'running') music?.tick(); }, 100);
@@ -208,6 +210,23 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
   return air;
 }
 
+/** The recorded clips, by name (src/audio/clips/*.ogg, inlined by the build as data URLs). */
+const CLIPS: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('./clips/*.ogg', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.ogg$/g, ''), url]));
+
+/** The A-10's gun: its rounds' small hits come close together (several within GUN_WINDOW_S); then the gun's long
+ * buzzing rip is heard, a moment after the rounds land (the gun fires far up the run, its sound comes late), once a run. */
+const GUN_WINDOW_S = 0.6, GUN_HITS = 4, GUN_RUN_S = 3, GUN_LATE_S = 0.35;
+let smallHits: number[] = [], lastRip = -Infinity;
+
+/** Counts a small hit at `at` heard at `t`; on the run's fourth close hit, plays the gun's rip. */
+function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, t: number): void {
+  const now = ctx.currentTime;
+  smallHits = smallHits.filter(h => now - h < GUN_WINDOW_S); smallHits.push(now);
+  if (smallHits.length < GUN_HITS || now - lastRip < GUN_RUN_S) return;
+  lastRip = now;
+  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: t + GUN_LATE_S, gain: 0.9 });
+}
+
 /** A big blast hits: the music dips for about 400 ms at `t` so the explosion lands clear of it. */
 function hitHard(b: Buses, t: number): void {
   const g = b.music.gain;
@@ -221,7 +240,7 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
   // A sound far off arrives late (its distance over the speed of sound): the flash, then the boom.
   const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
   switch (c.kind) {
-    case 'impact': blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); if (sizeOf(c.radius) !== 'small') hitHard(b, late(c.at)); break;
+    case 'impact': if (c.radius < 15) gunRip(ctx, b, ear, c.at, late(c.at)); blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); if (sizeOf(c.radius) !== 'small') hitHard(b, late(c.at)); break;
     case 'aaMissile': sfx.aaMissile(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'knockedOut': cookOff(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
