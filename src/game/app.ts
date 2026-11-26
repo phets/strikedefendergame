@@ -251,7 +251,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
-    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next })}${orders.draw()}</svg>`;
+    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);

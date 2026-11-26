@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { catchBox } from './pane';
 
 /** What drawing the position needs of the page. */
 export interface PositionContext {
@@ -53,6 +54,6 @@ function edgeMarker(p: { x: number; y: number; isVisible: boolean }, w: number, 
   // The rim's state: an arc round the chip, as long as the hold left.
   const end = -Math.PI / 2 + 2 * Math.PI * Math.max(0, Math.min(0.9999, hold));
   const arc = hold > 0 && !isLost ? `<path d="M${x},${y - r - 4} A${r + 4},${r + 4} 0 ${hold > 0.5 ? 1 : 0} 1 ${x + Math.cos(end) * (r + 4)},${y + Math.sin(end) * (r + 4)}" fill="none" stroke="rgba(140,200,255,0.95)" stroke-width="3"/>` : '';
-  return `<polygon points="${tip}" fill="${colour}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${colour}" fill-opacity="0.85" stroke="#dfe9f5" stroke-width="1.5"/>`
-    + `<line x1="${x - 3}" y1="${y + 7}" x2="${x - 3}" y2="${y - 8}" stroke="#dfe9f5" stroke-width="2"/><path d="M${x - 3},${y - 8}L${x + 6},${y - 5}L${x - 3},${y - 2}Z" fill="#dfe9f5"/>` + arc;
+  return `<g class="pane">${catchBox(x, y, r + 11)}<polygon points="${tip}" fill="${colour}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${colour}" fill-opacity="0.85" stroke="#dfe9f5" stroke-width="1.5"/>`
+    + `<line x1="${x - 3}" y1="${y + 7}" x2="${x - 3}" y2="${y - 8}" stroke="#dfe9f5" stroke-width="2"/><path d="M${x - 3},${y - 8}L${x + 6},${y - 5}L${x - 3},${y - 2}Z" fill="#dfe9f5"/>` + arc + '</g>';
 }

@@ -36,4 +36,21 @@ describe('the panels’ model', () => {
     const after = hudModel(s, B, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
     expect(after.assets[2]!.state.kind).toBe('ready');
   });
+  it('holds a wave in play on its foremost running vehicle until it is beaten, on whichever road it came', () => {
+    const two: Balance = { ...B, waves: { ...B.waves!, first: 1, every: 5, mixes: [['t72', 't72'], ['t72']], growth: [] } };
+    const west = routeOf([[0, 3000], [0, 0]]);
+    const s = newBattle([route, west], two, 1);
+    for (let k = 0; k < 8 * 50; k++) step(s, two);
+    const m = hudModel(s, two, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock);
+    // Both waves sent, neither beaten: each has its chip, the second on the west road; the next wave's is the south's.
+    expect(m.inPlay.map(p => [p.wave, p.left])).toEqual([[0, 2], [1, 1]]);
+    expect(m.inPlay[1]!.at.x).toBeCloseTo(0, 3);
+    const lead = s.vehicles.filter(v => v.wave === 0).reduce((a, v) => (v.along > a.along ? v : a));
+    expect(m.inPlay[0]!.at.y).toBeCloseTo(0, 3);
+    expect(m.inPlay[0]!.at.x).toBeCloseTo(3000 - lead.along, 1);
+    // The second wave knocked out: beaten, its chip gone.
+    for (const v of s.vehicles.filter(v => v.wave === 1)) v.hp = 0;
+    step(s, two);
+    expect(hudModel(s, two, { picked: 0, weapon: {}, isDrawing: false, forecastLoss: null }, clock).inPlay.map(p => p.wave)).toEqual([0]);
+  });
 });
