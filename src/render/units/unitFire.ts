@@ -15,7 +15,7 @@
  * @module
  */
 
-import type { UnitShot, Xyz } from '../view';
+import type { UnitPose, UnitShot, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
 import { WIND, type LoosePuff } from './smoke';
 
@@ -24,7 +24,7 @@ import { WIND, type LoosePuff } from './smoke';
 const TOW = { speed: 170, height: 3.5, trail: 7, launcher: 3.2 } as const;
 /** A TOW's smoke: a puff every this many metres of its path, each's size (m, birth and end), density and colour
  * (linear); its wobble on the wire, m, and how many swings over its flight. */
-const TRAIL = { every: 2.5, from: 1.5, to: 5.5, density: 0.6, colour: [0.86, 0.86, 0.84], wobble: 1.6, swings: 3.5 } as const;
+const TRAIL = { every: 2, from: 1.1, to: 4, density: 0.85, colour: [0.86, 0.86, 0.84], wobble: 1.6, swings: 3.5 } as const;
 /** A gun: its tracer's speed, m/s, streak's length, m (short: a long one read as a white stick) and width, px; the
  * muzzle's height over the ground, m. */
 const GUN = { speed: 1400, streak: 15, px: 3, muzzle: 2.6 } as const;
@@ -35,14 +35,19 @@ const FLASH = { life: 0.3, muzzle: 48, launch: 30, hit: 34 } as const;
 const BLAST = { life: 2.5, from: 3, to: 10, colour: [0.6, 0.56, 0.48], puffs: 3 } as const;
 /** How far in front of the gun its muzzle dust rises, m (clear of the scrape's parapet). */
 const DUST_AHEAD = 10;
-/** How long after its shot a unit's launcher stays raised, s (its missile's flight and the trail hanging). */
-const RAISED_S = 8;
+/** How long after its shot a unit's launcher stays raised, s (its missile's flight and the trail hanging); how near its
+ * shot's `from` a unit stands to be the one that fired, m (when the shot does not name it). */
+const RAISED_S = 8, SAME_PLACE = 6;
+/** How long a shot is drawn after its time, s: a TOW's flight (the picture's) and its trail outlast the rules' 3 s. */
+const KEEP_S = 16;
 
 /** The fire layer: `update` fills `extra` (flightFx.ts) and `puffs` (smoke.ts), and says which launchers are raised. */
 export function unitFire() {
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const trails: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashes: { at: Xyz; age: number; px?: number }[] = [];
-  const puffs: LoosePuff[] = [], raised = new Set<string>();
+  const puffs: LoosePuff[] = [], raisedAt: Xyz[] = [], raisedIds = new Set<string>();
+  /** Every shot seen, by its time and place, drawn until KEEP_S after it (the snapshot keeps each only 3 s). */
+  const seen = new Map<string, UnitShot>();
   const xyz = (p: Xyz, dz = 0): Xyz => ({ x: p.x, y: p.y, z: p.z + dz });
   /** The point a share `s` of the way from `a` to `b`. */
   const along = (a: Xyz, b: Xyz, s: number): Xyz => ({ x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s, z: a.z + (b.z - a.z) * s });
@@ -64,7 +69,7 @@ export function unitFire() {
       p.x += side.x * w; p.y += side.y * w; p.z += Math.sin(Math.PI * s) * TOW.height + 0.4 * w;
       return p;
     };
-    if (age < RAISED_S) raised.add(sh.unit);
+    if (age < RAISED_S) { if (sh.unit) raisedIds.add(sh.unit); else raisedAt.push(sh.from); }
     if (age < FLASH.life) flashes.push({ at: from, age: age / FLASH.life, px: FLASH.launch });
     blast(from, age, sh.t % 1);
     // Its smoke: a puff every TRAIL.every metres it has flown, born as it passed, thickening, drifting, fading.
@@ -95,14 +100,16 @@ export function unitFire() {
     extra: { rounds, sparks, trails, flashes } as FxExtra,
     /** The back-blast and muzzle dust this frame (smoke.ts). */
     puffs: puffs as readonly LoosePuff[],
-    /** Whether unit `id`'s launcher is raised (a TOW of its in the air or its trail hanging). */
-    isRaised: (id: string) => raised.has(id),
-    /** The fire of `shots` at game time `t`. */
+    /** Whether `u`'s launcher is raised (a TOW of its in the air or its trail hanging). */
+    isRaised: (u: UnitPose) => raisedIds.has(u.id) || raisedAt.some(p => Math.hypot(p.x - u.x, p.y - u.y) < SAME_PLACE),
+    /** The fire of `shots` (and of those seen before, until KEEP_S after each) at game time `t`. */
     update(shots: readonly UnitShot[], t: number) {
-      rounds.length = sparks.length = trails.length = flashes.length = puffs.length = 0;
-      raised.clear();
-      for (const sh of shots) {
+      rounds.length = sparks.length = trails.length = flashes.length = puffs.length = raisedAt.length = 0;
+      raisedIds.clear();
+      for (const sh of shots) seen.set(`${sh.t}:${sh.from.x}:${sh.from.y}`, sh);
+      for (const [key, sh] of seen) {
         const age = t - sh.t;
+        if (age > KEEP_S || age < -1) { seen.delete(key); continue; }
         if (age < 0) continue;
         (sh.weapon === 'tow' ? tow : gun)(sh, age);
       }

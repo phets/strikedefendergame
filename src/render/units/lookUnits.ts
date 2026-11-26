@@ -125,7 +125,7 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number, raised?: (id: string) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
@@ -152,7 +152,7 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       else if (nd.motion === 'raise') w.multiply(turn.makeRotationX(u.gun));
       else if (nd.motion === 'spin') w.multiply(turn.makeRotationY(u.health > 0 ? time * RADAR_SPIN + u.x * 0.01 : 0));
       // (The Bradley's TOW launcher: stowed, or raised about its own +X while it fires: unitFire.ts.)
-      else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u.id) ? TOW_RAISED : 0));
+      else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u) ? TOW_RAISED : 0));
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
     const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
@@ -162,7 +162,7 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
   };
   const deck = new THREE.Vector3();
   /** Whether a unit's launcher is raised this frame (`update`'s `raised`). */
-  let isRaised: (id: string) => boolean = () => false;
+  let isRaised: (u: UnitPose) => boolean = () => false;
   return {
     /** Where `u`'s air-recognition panel lies (the rules' frame, z its height), on its model's deck as drawn, or null
      * for a model without one (recognitionPanels.ts then lays it at a deck's height). */
