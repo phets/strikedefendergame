@@ -192,18 +192,22 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   let cardsKey = '';
   const names = Object.fromEntries(BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]));
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
-  let pickedSpot: string | null = null;
-  const shop = economyPanel(document.body.appendChild(document.createElement('div')), shopOf(BALANCE), BALANCE.assets, names, id => {
-    // A ground unit fills the spot picked; anything else is bought for the fleet.
-    if (id.startsWith('unit-')) { if (pickedSpot && placeUnit(battle, id.slice(5), pickedSpot)) pickedSpot = null; }
-    else buy(battle, id);
-  }, BALANCE.units ?? []);
-  // A press on an empty spot picks it (pressed again, lets it go).
+  let pickedSpot: string | null = null, pickedAt = 0;
+  // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
+  const shop = economyPanel(document.body.appendChild(document.createElement('div')), shopOf(BALANCE), BALANCE.assets, names, id => { buy(battle, id); }, []);
+  // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
   overlay.addEventListener('pointerdown', e => {
+    const board = (e.target as Element).closest<SVGElement>('[data-buy]');
+    if (board && pickedSpot) {
+      e.stopPropagation();
+      if (placeUnit(battle, board.dataset.buy ?? '', pickedSpot)) pickedSpot = null;
+      return;
+    }
     const g = (e.target as Element).closest<SVGElement>('[data-spot]');
     if (!g) return;
     e.stopPropagation();
     pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
+    pickedAt = performance.now();
   });
   const plate = clockPlate(status, clock);
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
@@ -216,7 +220,10 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   /** The spots as the overlay shows them (src/ui/spots.ts): picked, empty, a unit on its way or standing. */
   const spotViews = () => (BALANCE.spots ?? []).map(sp => {
     const u = battle.units.find(q => q.spot === sp.id && q.hp > 0);
-    return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked: pickedSpot === sp.id, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
+    const isPicked = pickedSpot === sp.id;
+    // Picked and free: the units that fit it, each lit when the money is there.
+    const choices = isPicked && !u ? (BALANCE.units ?? []).filter(r => r.fits === sp.kind).map(r => ({ row: r.id, model: r.model, price: r.price, isAffordable: battle.money >= r.price && battle.hold > 0 })) : undefined;
+    return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked, pickedFor: (performance.now() - pickedAt) / 1000, choices, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
@@ -334,7 +341,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     const position = { id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: Math.max(0, battle.hold / pos.hold), inside: battle.inside };
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, unitShots: unitShotsOf(), hud });
-    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${spotsSvg(ground, spotViews())}${orders.draw()}</svg>`;
+    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${spotsSvg({ ...ground, az: () => camera.az }, spotViews())}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);
