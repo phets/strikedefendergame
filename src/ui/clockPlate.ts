@@ -8,7 +8,7 @@
  */
 import { nextSpeed, type Clock } from '../rules/clock';
 import sheet from './gauges.css?inline';
-import nextGlyph from './glyphs/next.svg?raw';
+import fasterGlyph from './glyphs/faster.svg?raw';
 import pauseGlyph from './glyphs/pause.svg?raw';
 import { useKit } from './kit';
 
@@ -20,7 +20,7 @@ export function clockPlate(host: HTMLElement, clock: Clock): { update(time: numb
   host.className = 'hud';
   useKit(host, { id: 'kit-gauges-sheet', sheet });
   host.innerHTML = '<div class="clock"><div class="glass kit-frame kit-glass"><span class="time"></span></div>'
-    + `<button class="slower" tabindex="-1">${nextGlyph}</button><button class="play" tabindex="-1">${pauseGlyph}</button><button class="faster" tabindex="-1">${nextGlyph}</button></div>`;
+    + `<button class="slower" tabindex="-1">${fasterGlyph}</button><button class="play" tabindex="-1">${pauseGlyph}</button><button class="faster" tabindex="-1">${fasterGlyph}</button></div>`;
   const time = host.querySelector<HTMLElement>('.time')!;
   const act = (what: string) => {
     if (what === 'play') clock.isPaused = !clock.isPaused;
