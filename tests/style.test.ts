@@ -18,6 +18,11 @@ describe('the HUD’s styles', () => {
     expect(styleFrom('?style=chrome', 'neon')).toBe('kit');
     expect(styleFrom('?style=chrome', 'glass')).toBe('glass');
   });
+  it('finds each style by its sheets’ names, the kit first', () => {
+    expect(names.slice(0, 1)).toEqual(['kit']);
+    expect(names).toContain('glass');
+    expect(names).toContain('console');
+  });
   it('goes round the styles with F4', () => {
     expect(names.reduce(n => nextStyle(n), 'kit')).toBe('kit');
     expect(nextStyle('kit')).toBe(names[1]);
@@ -32,7 +37,10 @@ describe('the HUD’s styles', () => {
     expect(unset).toEqual([]);
   });
   it('scopes every rule of another style to that style', () => {
-    const rules = STYLES.glass!.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')[0]!.trim()).filter(sel => sel && !sel.startsWith('--') && !/^(content|background|linear)/.test(sel));
-    expect(rules.filter(sel => !sel.split(',').every(part => part.trim().startsWith(':root[data-style="glass"]')))).toEqual([]);
+    // (Read from the file: the test runner hands sheets over empty.)
+    const rules = readFileSync('src/ui/styles/glass.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')[0]!.trim()).filter(sel => sel && !sel.startsWith('--') && !/^(content|background|linear)/.test(sel));
+    // (Each selector of a list, the lists inside :is(...) apart.)
+    const flat = (sel: string) => { let s = sel; while (/\([^()]*\)/.test(s)) s = s.replace(/\([^()]*\)/g, ''); return s; };
+    expect(rules.filter(sel => !flat(sel).split(',').every(part => part.trim().startsWith(':root[data-style="glass"]')))).toEqual([]);
   });
 });

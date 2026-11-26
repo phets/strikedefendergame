@@ -1,17 +1,23 @@
 /**
  * The HUD's styles (a video game's interface): the whole look of the HUD and of the screens between missions is one
- * named style, a sheet of its own in src/ui/styles (the tokens it sets and, where its shapes differ, its own rules, all
+ * named style, sheets of its own in src/ui/styles (the tokens it sets and, where its shapes differ, its own rules, all
  * under `:root[data-style="<name>"]`). The first, "kit", is every token's first value, so another style sets only what
  * it changes. The style in use is the page's `?style=<name>` (then remembered in this browser), else the one
  * remembered, else the first; it is the root element's `data-style`, and F4 goes to the next one in play, at once.
  *
  * @module
  */
-import glass from './styles/glass.css?inline';
-import kit from './styles/kit.css?inline';
+/** Every sheet in src/ui/styles, by its file's name. */
+const SHEETS = import.meta.glob<string>('./styles/*.css', { query: '?inline', import: 'default', eager: true });
 
-/** Each style's sheet, by its name: the first is the one every token starts from. */
-export const STYLES: Readonly<Record<string, string>> = { kit, glass };
+/** Each style's sheet, by its name: a style is the sheets named after it (`<name>.css` and any `<name>.<part>.css`, one
+ * a part of the interface, so two people can work on one style), in the files' order. The first is "kit", the one every
+ * token starts from. */
+export const STYLES: Readonly<Record<string, string>> = (() => {
+  const styles: Record<string, string> = { kit: '' };
+  for (const path of Object.keys(SHEETS).sort()) { const name = path.replace(/^.*\//, '').split('.')[0]!; styles[name] = `${styles[name] ?? ''}${SHEETS[path]}\n`; }
+  return styles;
+})();
 
 /** Where the style chosen is kept in this browser. */
 const KEPT = 'strike.style';
