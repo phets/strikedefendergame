@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { CONDITIONS, figureOf, isMet, isMoreBetter, starsOf, targetOf, type Condition } from '../src/rules/stars';
+import type { Tally } from '../src/rules/tally';
+
+// A video game's rules: which of a mission's three conditions a tally meets.
+/** A tally with the figures given (the rest as at a battle's start). */
+const tallyOf = (over: Partial<Tally>): Tally => ({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, strikes: [], open: 0, openAt: 0, seen: { window: 2, start: 0, income: 0, earned: 0, beaten: 0, kills: 0, lost: 0, onAt: [], flags: [] }, ...over });
+
+describe('the stars: a mission’s conditions against the tally', () => {
+  it('each condition reads its own figure and threshold', () => {
+    const t = tallyOf({ hold: 62.5, entered: 3, downed: 1, aaLongest: 41.5, tempo: 4, spent: 1800, strikes: [0, 5, 2, 1], open: 3 });
+    const all: Condition[] = [{ is: 'hold', x: 50 }, { is: 'keepOut', n: 2 }, { is: 'noLoss', n: 0 }, { is: 'aaQuick', t: 45 }, { is: 'tempo', n: 5 }, { is: 'thrift', x: 2500 }, { is: 'multiKill', n: 2, k: 3 }];
+    expect(all.map(c => c.is)).toEqual([...CONDITIONS]);
+    expect(all.map(c => figureOf(t, c))).toEqual([62.5, 3, 1, 41.5, 4, 1800, 2]);
+    expect(all.map(targetOf)).toEqual([50, 2, 0, 45, 5, 2500, 2]);
+    expect(all.map(isMoreBetter)).toEqual([true, false, false, false, true, false, true]);
+    expect(starsOf(t, all)).toEqual([true, false, false, true, false, true, true]);
+  });
+
+  it('a threshold just met is met, either way round', () => {
+    const t = tallyOf({ hold: 50, entered: 2, downed: 0, aaLongest: 45, tempo: 5, spent: 2500, strikes: [0, 0, 0, 2] });
+    const edge: Condition[] = [{ is: 'hold', x: 50 }, { is: 'keepOut', n: 2 }, { is: 'noLoss', n: 0 }, { is: 'aaQuick', t: 45 }, { is: 'tempo', n: 5 }, { is: 'thrift', x: 2500 }, { is: 'multiKill', n: 2, k: 3 }];
+    expect(starsOf(t, edge)).toEqual([true, true, true, true, true, true, true]);
+    const past: Condition[] = [{ is: 'hold', x: 50.1 }, { is: 'keepOut', n: 1 }, { is: 'aaQuick', t: 44.9 }, { is: 'tempo', n: 6 }, { is: 'thrift', x: 2499 }, { is: 'multiKill', n: 3, k: 3 }, { is: 'multiKill', n: 2, k: 4 }];
+    expect(starsOf(t, past)).toEqual([false, false, false, false, false, false, false]);
+  });
+
+  it('a time is not lost to the clock’s rounding', () => {
+    expect(isMet(tallyOf({ aaLongest: 45.000000000004 }), { is: 'aaQuick', t: 45 })).toBe(true);
+    expect(isMet(tallyOf({ aaLongest: 45.02 }), { is: 'aaQuick', t: 45 })).toBe(false);
+  });
+
+  it('gives the stars in the mission’s own order, as plain data read from its file', () => {
+    const mission = JSON.parse('{ "stars": [ { "is": "hold", "x": 50 }, { "is": "thrift", "x": 2500 }, { "is": "tempo", "n": 5 } ] }') as { stars: Condition[] };
+    expect(starsOf(tallyOf({ hold: 80, spent: 3000, tempo: 5 }), mission.stars)).toEqual([true, false, true]);
+    expect(starsOf(tallyOf({}), [])).toEqual([]);
+  });
+});

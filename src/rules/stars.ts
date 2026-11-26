@@ -1,0 +1,66 @@
+/**
+ * The stars (a video game's rules): a mission shows three conditions chosen from a pool of seven, each with its own
+ * threshold (plain data in the mission's file); each one met is a star. The figures come from the tally kept beside
+ * the battle (src/rules/tally.ts). Whether the mission was won is not judged here: the caller gives stars only for a
+ * won mission. Pure.
+ *
+ * @module
+ */
+import { strikesOf, type Tally } from './tally';
+
+/** A star condition as a mission's file names it (`is`) with its threshold:
+ *
+ * - `hold`: the weakest position ends with at least `x` percent of its hold;
+ * - `keepOut`: at most `n` enemy vehicles ever entered a position;
+ * - `noLoss`: at most `n` aircraft shot down;
+ * - `aaQuick`: every anti-aircraft vehicle knocked out within `t` s of coming onto the map;
+ * - `tempo`: at least `n` waves beaten before the next one entered;
+ * - `thrift`: at most `x` money spent;
+ * - `multiKill`: at least `n` strikes that knocked out `k` or more vehicles each. */
+export type Condition =
+  | { is: 'hold'; x: number }
+  | { is: 'keepOut'; n: number }
+  | { is: 'noLoss'; n: number }
+  | { is: 'aaQuick'; t: number }
+  | { is: 'tempo'; n: number }
+  | { is: 'thrift'; x: number }
+  | { is: 'multiKill'; n: number; k: number };
+
+/** The pool's ids, in the order the design lists them. */
+export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill'] as const;
+
+/** The tally's figure for condition `c`: the number shown beside its threshold. */
+export function figureOf(t: Tally, c: Condition): number {
+  switch (c.is) {
+    case 'hold': return t.hold;
+    case 'keepOut': return t.entered;
+    case 'noLoss': return t.downed;
+    case 'aaQuick': return t.aaLongest;
+    case 'tempo': return t.tempo;
+    case 'thrift': return t.spent;
+    case 'multiKill': return strikesOf(t, c.k);
+  }
+}
+
+/** The threshold of condition `c`: the number its figure is held against. */
+export function targetOf(c: Condition): number {
+  switch (c.is) {
+    case 'hold': case 'thrift': return c.x;
+    case 'keepOut': case 'noLoss': case 'tempo': case 'multiKill': return c.n;
+    case 'aaQuick': return c.t;
+  }
+}
+
+/** Whether more is better for condition `c` (its figure must reach the threshold), or less (it must not pass it). */
+export const isMoreBetter = (c: Condition): boolean => c.is === 'hold' || c.is === 'tempo' || c.is === 'multiKill';
+
+/** Whether the tally meets condition `c`. A time is met within a hundredth of a step of its threshold (the clock's
+ * sums are not exact). */
+export function isMet(t: Tally, c: Condition): boolean {
+  const figure = figureOf(t, c), target = targetOf(c);
+  if (isMoreBetter(c)) return figure >= target;
+  return figure <= target + (c.is === 'aaQuick' ? 1e-4 : 0);
+}
+
+/** The stars earned: for each of a mission's conditions, in their order, whether the tally meets it. */
+export const starsOf = (t: Tally, conditions: readonly Condition[]): boolean[] => conditions.map(c => isMet(t, c));
