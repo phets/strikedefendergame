@@ -15,12 +15,13 @@ import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
 import { approachOf, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { assetList } from '../ui/assets';
-import { cuesOf, type Cue } from './cues';
+import { cuesOf, starsOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { waveStrip } from '../ui/waveStrip';
 import { feedback } from '../ui/feedback';
+import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S, type EnemyGroup } from '../ui/threat';
@@ -61,6 +62,8 @@ declare global {
       stageForecast(loss: number | null): void;
       /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
       playCue(cue: Cue): void;
+      /** For the HUD's pictures: shows these stars in the objectives (none: the model's own again). */
+      stageStars(stars: StarView[] | null): void;
       money(): number;
       /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
       pickType(template: string): boolean;
@@ -236,6 +239,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   const shop = economyPanel(document.body.appendChild(document.createElement('div')));
   const strip = waveStrip(document.body.appendChild(document.createElement('div')));
+  // What the mission's stars ask, live (src/ui/objectives.ts).
+  const goals = objectives(document.body.appendChild(document.createElement('div')));
   // The request tray: an item bought is on its way (the rules take the purchase).
   const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id));
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
@@ -336,6 +341,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
    * ended; a sum's chit starts where the newest money was made, if that is in view. */
   let lastHud: HudModel | null = null, isEnded = false;
+  /** Stars shown in the objectives in the model's place (the HUD's pictures, window.__strike.stageStars). */
+  let stagedStars: StarView[] | null = null;
   const met = new Set<string>();
   const motions = feedback(() => {
     const e = battle.earned[battle.earned.length - 1], q = e ? view.project({ x: e.x, y: e.y, z: area.heightAt(e.x, e.y) }) : null;
@@ -351,6 +358,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
     stageForecast: loss => { stagedLoss = loss; },
     playCue: cue => motions.play([cue]),
+    stageStars: stars => { stagedStars = stars; },
     money: () => battle.money,
     pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) picked = k; return k >= 0; },
     forecastLoss: () => forecastCache.value?.loss ?? null,
@@ -452,6 +460,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));
     panel.update(clock.isPaused);
+    if (stagedStars) Object.assign(hud, { stars: stagedStars });
+    goals.update(starsOf(hud), orders.isDrawing());
     // The moments the HUD answers with a motion (src/game/cues.ts), played once each.
     motions.play(cuesOf(lastHud, hud, met));
     lastHud = hud;
