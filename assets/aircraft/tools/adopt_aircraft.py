@@ -10,7 +10,7 @@ adopt.json names:
 - the source file, kept untouched beside it in source/ and credited;
 - the real length the model is scaled to evenly, and which way its nose points;
 - the source nodes to leave out, and the game's nodes (each a source node whose subtree it takes);
-- the cuts (control surfaces: a polygon in plan or in side view, a hinge);
+- the cuts (control surfaces: a polygon in plan or in side view, a hinge; the cut faces are left open, a slit too thin to see);
 - the stores (kind, station, weapon, round, place) and the scheme;
 - each level's triangle budget.
 
@@ -140,7 +140,7 @@ def in_poly(p, poly):
 
 
 def cut(src_bm, c):
-    """Cut the polygon's faces out of src_bm (bisected along its edges first, the holes closed both sides); a new
+    """Cut the polygon's faces out of src_bm (bisected along its edges first); a new
     bmesh with them. c["view"] "plan" (x, y) or "side" (y, z); c["range"] the third axis's range."""
     ax = (0, 1) if c.get("view", "plan") == "plan" else (1, 2)
     third = 3 - ax[0] - ax[1]
@@ -183,12 +183,6 @@ def cut(src_bm, c):
                 l1[uv_out].uv = l0[uv_src].uv
     bmesh.ops.delete(src_bm, geom=take, context="FACES")
 
-    def on_planes(e):
-        return all(any(abs((v.co - co).dot(no)) < 1e-3 for co, no in planes) for v in e.verts)
-    for bm_ in (src_bm, out):                                         # close the holes the cut opened, both sides
-        edges = [e for e in bm_.edges if e.is_boundary and on_planes(e)]
-        if edges:
-            bmesh.ops.holes_fill(bm_, edges=edges, sides=0)
     print("cut", c["name"], len(take), "faces")
     return out
 
@@ -528,7 +522,7 @@ def material(src):
         base = mix(base, lin(SCHEME["radome"]), ramp(Y, SCHEME["radomeFrom"], SCHEME["radomeFrom"] + 0.05))
     pm_c = box_img(PM, 0.8)
     hsv = nd("ShaderNodeHueSaturation"); L(pm_c.outputs["Color"], hsv.inputs["Color"]); hsv.inputs["Saturation"].default_value = 0.0
-    grain = nd("ShaderNodeMix", data_type="RGBA"); grain.inputs[0].default_value = 0.25
+    grain = nd("ShaderNodeMix", data_type="RGBA"); grain.inputs[0].default_value = 1.0 - CFG.get("grain", 0.25)   # the texture's share of the grain
     L(hsv.outputs[0], grain.inputs[6]); grain.inputs[7].default_value = (PM_MEAN, PM_MEAN, PM_MEAN, 1)
     gm = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); gm.inputs[0].default_value = 1.0
     L(base, gm.inputs[6]); g2 = nd("ShaderNodeMix", data_type="RGBA", blend_type="DIVIDE"); g2.inputs[0].default_value = 1.0
@@ -538,7 +532,7 @@ def material(src):
     rough = mth("ADD", 0.62, mth("MULTIPLY", box_img(load("PaintedMetal005_2K-JPG", "_Roughness", False), 0.8).outputs[0], 0.2))
     metal = 0.0
     pm_n = box_img(load("PaintedMetal005_2K-JPG", "_NormalGL", False), 0.8)
-    nmap = nd("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 0.35; L(pm_n.outputs["Color"], nmap.inputs["Color"])
+    nmap = nd("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = CFG.get("normalStrength", 0.35); L(pm_n.outputs["Color"], nmap.inputs["Color"])
     nrm = nmap.outputs[0]
     if kind == "glass":                                               # the canopy, painted: dark, a soft sheen
         col_, rough = mix(lin((16, 20, 24)), lin((52, 60, 66)), mth("MULTIPLY", ramp(nz, 0.2, 0.9), 0.6)), 0.22
@@ -566,8 +560,8 @@ def material(src):
         bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.02; L(nrm, bev.inputs["Normal"])
         dot = nd("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["Normal"], dot.inputs[1])
         chips = mth("MULTIPLY", ramp(mth("SUBTRACT", 1.0, dot.outputs["Value"]), 0.004, 0.04), ramp(noise(16.0, detail_=8.0), 0.42, 0.56))
-        col_ = mix(col_, lin((150, 152, 150)), mth("MULTIPLY", chips, 0.5))
-        col_ = mix(col_, lin((52, 52, 50)), mth("MULTIPLY", ramp(noise(2.0, (1.5, 0.12, 1.5)), 0.52, 0.8), 0.22))
+        col_ = mix(col_, lin((150, 152, 150)), mth("MULTIPLY", chips, CFG.get("chips", 0.5)))
+        col_ = mix(col_, lin((52, 52, 50)), mth("MULTIPLY", ramp(noise(2.0, (1.5, 0.12, 1.5)), 0.52, 0.8), CFG.get("grime", 0.22)))
         if "exhaust" in CFG:                                          # the soot round and behind each nozzle
             for ex in CFG["exhaust"]:
                 d_ = nd("ShaderNodeVectorMath", operation="DISTANCE"); L(geo.outputs["Position"], d_.inputs[0])
@@ -675,6 +669,20 @@ bake("EMIT", "metal", False, 4)
 for m in MATS:
     m.node_tree.links.new(DAMAGE_OUT[m.name], m.node_tree.nodes["metal_em"].inputs["Color"])
 bake("EMIT", "damage", False, 4)
+# the probes for the finish: each texel's place, normal and whether it is the airframe's paint
+SRC_OF = {bm_.name: sm for sm, bm_ in BAKE_MATS.items()}
+for what in ("pos", "nrm", "paint"):
+    for m in MATS:
+        em = m.node_tree.nodes["metal_em"]
+        for l_ in list(em.inputs["Color"].links):
+            m.node_tree.links.remove(l_)
+        if what == "paint":
+            v = 1.0 if kind_of(bpy.data.materials[SRC_OF[m.name]]) == "paint" else 0.0
+            em.inputs["Color"].default_value = (v, v, v, 1)
+        else:
+            g_ = m.node_tree.nodes.new("ShaderNodeNewGeometry")
+            m.node_tree.links.new(g_.outputs["Position" if what == "pos" else "Normal"], em.inputs["Color"])
+    bake("EMIT", what, False, 1)
 for lvl, (e, objs) in LEVELS.items():
     for o in objs:
         o.hide_render = False
@@ -689,6 +697,138 @@ def save_png(arr, name):
     im = bpy.data.images.new(name, SIZE, SIZE, alpha=False); im.colorspace_settings.name = "Non-Color"
     im.pixels.foreach_set(np.ascontiguousarray(arr, np.float32).ravel())
     im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()
+
+
+# ---------------------------------------------------------------- the finish, per texel: the scheme's dark tone, panel
+# lines, the exhaust's staining and the markings (low visibility), laid over the baked albedo
+POS, NRM = px(IMGS["pos"])[..., :3], px(IMGS["nrm"])[..., :3]
+PAINTED = (px(IMGS["paint"])[..., 0] > 0.5) & (np.linalg.norm(NRM, axis=-1) > 0.5)
+XS, YS, ZS = POS[..., 0], POS[..., 1], POS[..., 2]
+AX = np.abs(XS)
+NX, NZ = NRM[..., 0], NRM[..., 2]
+alb = px(IMGS["albedo"])
+lin_ = np.where(alb[..., :3] <= 0.04045, alb[..., :3] / 12.92, ((alb[..., :3] + 0.055) / 1.055) ** 2.4)
+
+
+def srgb2lin(c):
+    return np.array(lin(c)[:3], np.float32)
+
+
+def vnoise(a_, b_, sa, sb, seed):
+    """A smooth value noise of two coordinates (sa, sb metres a cell)."""
+    r_ = np.random.default_rng(seed); G = r_.random((64, 64)).astype(np.float32)
+    u = a_ / sa; v = b_ / sb
+    i0 = np.floor(u).astype(np.int64); j0 = np.floor(v).astype(np.int64); fu = u - i0; fv = v - j0
+    fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv)
+    g = lambda i, j: G[i % 64, j % 64]
+    return (g(i0, j0) * (1 - fu) * (1 - fv) + g(i0 + 1, j0) * fu * (1 - fv) + g(i0, j0 + 1) * (1 - fu) * fv + g(i0 + 1, j0 + 1) * fu * fv)
+
+
+def where(w):
+    """The airframe's painted texels inside a region: ranges on |x| (ax), x, y, z and the normal's z (nz) or x (nx)."""
+    m = PAINTED.copy()
+    for k, arr in (("ax", AX), ("x", XS), ("y", YS), ("z", ZS), ("nz", NZ), ("nx", NX)):
+        if k in w:
+            m &= (arr >= w[k][0]) & (arr <= w[k][1])
+    return m
+
+
+FIN = CFG.get("finish", {})
+if "dark" in FIN:                                                     # the scheme's darker tone, its edges soft and wavy
+    dark = np.zeros(XS.shape, np.float32)
+    wob = (vnoise(XS, YS, 0.9, 0.9, 21) - 0.5) * FIN["dark"].get("wobble", 0.3)
+    for r in FIN["dark"]["regions"]:
+        e_ = 0.12
+        f = np.ones(XS.shape, np.float32)
+        for k, arr in (("ax", AX), ("y", YS), ("z", ZS)):
+            if k in r:
+                a0, a1 = r[k]
+                f = np.minimum(f, np.clip((arr + wob - a0) / e_ + 0.5, 0, 1) * np.clip((a1 - arr - wob) / e_ + 0.5, 0, 1))
+        dark = np.maximum(dark, np.where(PAINTED, f, 0) * np.clip((NZ - r.get("nzMin", 0.3)) / 0.15, 0, 1))
+    if os.environ.get("ADOPT_DEBUG"):
+        np.save(os.path.join(OUT, "debug_dark.npy"), dark); np.save(os.path.join(OUT, "debug_pos.npy"), POS); np.save(os.path.join(OUT, "debug_nrm.npy"), NRM)
+        np.save(os.path.join(OUT, "debug_painted.npy"), PAINTED)
+    ratio = srgb2lin(FIN["dark"]["colour"]) / srgb2lin(SCHEME["side"])
+    lin_ *= 1 + dark[..., None] * (ratio - 1)
+lines = np.zeros(XS.shape, bool)
+for pl in FIN.get("panels", []):                                      # the panel lines: frames, ribs, spars
+    arr = {"x": AX, "y": YS, "z": ZS}[pl["axis"]]
+    w = pl.get("width", 0.012)
+    sel = where(pl.get("where", {}))
+    if "every" in pl:
+        ph = np.mod(arr - pl.get("from", 0.0), pl["every"])
+        lines |= sel & ((ph < w) | (ph > pl["every"] - w))
+    for v in pl.get("at", []):
+        lines |= sel & (np.abs(arr - v) < w)
+lin_ *= np.where(lines, FIN.get("panelShade", 0.72), 1.0)[..., None]
+for st_ in FIN.get("streaks", []):                                    # staining aft of the nozzle and along the belly
+    sel = where(st_.get("where", {}))
+    s_ = np.clip((vnoise(XS * 6 + ZS * 6, YS, 0.25, 2.0, 7) - 0.35) * 2.0, 0, 1)
+    fade = np.clip((st_["from"] - YS) / max(st_["from"] - st_["to"], 1e-3), 0, 1)
+    lin_ *= (1 - np.where(sel, s_ * fade * st_.get("strength", 0.5), 0))[..., None]
+GLYPHS = {  # segments on a 4 x 6 grid, (x0, y0, x1, y1), y up: the build's own small stencil font (the A-10's)
+    "W": [(0, 6, 0.8, 0), (0.8, 0, 2, 4), (2, 4, 3.2, 0), (3.2, 0, 4, 6)], "R": [(0, 0, 0, 6), (0, 6, 3, 6), (3, 6, 4, 5), (4, 5, 4, 4), (4, 4, 3, 3), (3, 3, 0, 3), (2, 3, 4, 0)],
+    "U": [(0, 6, 0, 1), (0, 1, 1, 0), (1, 0, 3, 0), (3, 0, 4, 1), (4, 1, 4, 6)], "S": [(4, 6, 1, 6), (1, 6, 0, 5), (0, 5, 0, 4), (0, 4, 1, 3), (1, 3, 3, 3), (3, 3, 4, 2), (4, 2, 4, 1), (4, 1, 3, 0), (3, 0, 0, 0)],
+    "A": [(0, 0, 2, 6), (2, 6, 4, 0), (0.8, 2.4, 3.2, 2.4)], "F": [(0, 0, 0, 6), (0, 6, 4, 6), (0, 3, 3, 3)],
+    "0": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)], "1": [(1, 5, 2, 6), (2, 6, 2, 0), (1, 0, 3, 0)],
+    "2": [(0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3), (0, 3, 0, 0), (0, 0, 4, 0)], "3": [(0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (1, 3, 4, 3)],
+    "4": [(0, 6, 0, 3), (0, 3, 4, 3), (3, 6, 3, 0)], "5": [(4, 6, 0, 6), (0, 6, 0, 3), (0, 3, 4, 3), (4, 3, 4, 0), (4, 0, 0, 0)],
+    "6": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (4, 0, 4, 3), (4, 3, 0, 3)], "7": [(0, 6, 4, 6), (4, 6, 1.5, 0)],
+    "8": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (0, 3, 4, 3)], "9": [(4, 3, 0, 3), (0, 3, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
+    "H": [(0, 0, 0, 6), (4, 0, 4, 6), (0, 3, 4, 3)], "N": [(0, 0, 0, 6), (0, 6, 4, 0), (4, 0, 4, 6)], "O": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
+    "T": [(0, 6, 4, 6), (2, 6, 2, 0)], "E": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (0, 3, 3, 3)], "P": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3)],
+    "C": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0)], "-": [(0.5, 3, 3.5, 3)], " ": []}
+
+
+def text_mask(a_, b_, text, a0, b0, height, stroke=0.16):
+    """Texels where `text` is written, its baseline starting at (a0, b0), letters `height` tall, reading along +a."""
+    out = np.zeros(a_.shape, bool)
+    s = height / 6.0; adv = 5.2 * s; w = stroke * height / 2
+    pos = a0
+    for ch in text:
+        for x0, y0, x1, y1 in GLYPHS.get(ch, []):
+            p0 = np.array([pos + x0 * s, b0 + y0 * s]); p1 = np.array([pos + x1 * s, b0 + y1 * s])
+            d = p1 - p0; L2 = max(float(d @ d), 1e-9)
+            t = np.clip(((a_ - p0[0]) * d[0] + (b_ - p0[1]) * d[1]) / L2, 0, 1)
+            out |= (a_ - (p0[0] + t * d[0])) ** 2 + (b_ - (p0[1] + t * d[1])) ** 2 < w * w
+        pos += adv
+    return out
+
+
+def outline(a_, b_, poly, w):
+    out = np.zeros(a_.shape, bool)
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = x1 - x0, y1 - y0; L2 = max(dx * dx + dy * dy, 1e-9)
+        t = np.clip(((a_ - x0) * dx + (b_ - y0) * dy) / L2, 0, 1)
+        out |= (a_ - (x0 + t * dx)) ** 2 + (b_ - (y0 + t * dy)) ** 2 < w * w
+    return out
+
+
+def star_bar(a_, b_, ca, cb, r):
+    """The national insignia in outline, the low-visibility kind: its circle, its five-point star, its bars."""
+    w = 0.05 * r
+    d = np.sqrt((a_ - ca) ** 2 + (b_ - cb) ** 2)
+    star = [(ca + (r if k % 2 == 0 else r * 0.382) * math.cos(math.pi / 2 + k * math.pi / 5),
+             cb + (r if k % 2 == 0 else r * 0.382) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
+    bar = lambda s: [(ca + s * r * 0.93, cb + 0.33 * r), (ca + s * r * 2.0, cb + 0.33 * r), (ca + s * r * 2.0, cb - 0.33 * r), (ca + s * r * 0.93, cb - 0.33 * r)]
+    return (np.abs(d - r) < w) | outline(a_, b_, star, w) | ((d > r) & (outline(a_, b_, bar(1), w) | outline(a_, b_, bar(-1), w)))
+
+
+MARK = np.zeros(XS.shape, bool)
+FACES = {"top": (XS, YS, NZ > 0.5), "bottom": (-XS, YS, NZ < -0.5), "right": (YS, ZS, NX > 0.45), "left": (-YS, ZS, NX < -0.45)}
+for mk in FIN.get("markings", []):                                    # a, b: the face as seen from outside
+    a_, b_, facing = FACES[mk["face"]]
+    sel = facing & where(mk.get("where", {}))
+    if mk["kind"] == "star":
+        MARK |= sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"])
+    else:
+        MARK |= sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"])
+lin_ = np.where(MARK[..., None], srgb2lin(FIN.get("markColour", (48, 52, 56)))[None, None, :], lin_)
+out_ = np.where(lin_ <= 0.0031308, lin_ * 12.92, 1.055 * np.power(np.clip(lin_, 0, None), 1 / 2.4) - 0.055)
+alb[..., :3] = np.clip(out_, 0, 1)
+IMGS["albedo"].pixels.foreach_set(np.ascontiguousarray(alb, np.float32).ravel())
+print("finish: panels", int(lines.sum()), "marks", int(MARK.sum()))
+
 
 
 IMGS["albedo"].filepath_raw = os.path.join(OUT, NAME + "_albedo.png"); IMGS["albedo"].file_format = "PNG"; IMGS["albedo"].save()

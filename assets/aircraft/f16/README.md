@@ -15,15 +15,15 @@ credited. `f16.glb` is a packed copy in the A-10's format, made a 1985 F-16C:
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 4,601 | every node below |
-| `middle` | 1,480 | the same nodes, simplified; the small parts left out |
+| `near` | 4,565 | every node below |
+| `middle` | 1,478 | the same nodes, simplified; the small parts left out |
 | `far` | 298 | the airframe and its surfaces; no pylons, launchers or stores |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at the middle of its length on the
   fuselage's axis. There is no gear: it is always flying.
 - **Hinges:** every moving node turns about its own +X, positive meaning trailing edge down (the rudder: trailing edge
   left), within `extras.hingeLimits` in degrees. The surfaces are cut out of the source's wing and fin at their hinge
-  lines and the cuts closed.
+  lines; the cuts are left open, a slit too thin to see.
 
 | Node | Limits | What |
 |---|---|---|
@@ -48,17 +48,18 @@ credited. `f16.glb` is a packed copy in the A-10's format, made a 1985 F-16C:
 
 ## The look
 
-- **Paint:** the Hill Grey II scheme of 1985, over the paint's grain:
-  - gunship grey over the spine and the wings' inner tops;
-  - medium grey beyond;
-  - light grey underneath.
-- **Detail and wear:** the source's own drawn detail is kept only as a faint brightness factor. On top of it:
-  - light wear on the edges;
-  - grime streaking aft;
-  - soot round the nozzle;
-  - the occlusion baked.
+- **Paint:** the Hill Grey II scheme of 1985. From above, gunship grey covers the fuselage's top from the canopy to the
+  tail and the wings' roots, with soft, wavy edges; the outer wings, the tail and the fin are medium grey; the underside
+  is light grey.
+- **Panel lines:** the fuselage's frames and two longerons; the wings' ribs and spar; the fin's ribs. They are laid per
+  texel from each texel's baked place, not traced from anything.
+- **Staining:** soot streaking aft over the rear fuselage to the nozzle, grime along the belly; light wear on the
+  edges; the occlusion baked. The source's drawn detail and the paint's grain are left out, so no speckle.
+- **Markings:** low visibility in dark grey, from the A-10's stencil font:
+  - the national insignia on the upper left and lower right wing;
+  - USAF on the upper right and lower left wing (outboard of the launchers underneath);
+  - the tail code HR with AF84 296 on both sides of the fin.
 - **Stores:** the Mavericks white with dark seeker heads; the launchers and pylons grey.
-- **Markings:** none yet.
 
 ## Making it again
 
