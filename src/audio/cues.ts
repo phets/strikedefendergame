@@ -27,12 +27,15 @@ export type Cue =
   | { kind: 'wave'; wave: number }
   | { kind: 'lost' };
 
+/** How long before a wave comes it is warned of, s. */
+export const WAVE_WARN_S = 10;
+
 /** The alarm's least interval, s of game time. */
 export const ALARM_S = 3;
 
 /** What the cues remember of the last frame. */
 interface Memory {
-  bursts: number; aaT: number; shots: number; money: number; wave: number; hold: number;
+  bursts: number; aaT: number; shots: number; money: number; wave: number; nextIn: number; hold: number;
   isPaused: boolean; isLost: boolean; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>;
 }
 
@@ -66,7 +69,8 @@ export class Cues {
     if (hud) {
       if (hud.money > was.money) out.push({ kind: 'earned', amount: hud.money - was.money });
       if (hud.money < was.money) out.push({ kind: 'bought' });
-      if (hud.wave > was.wave) out.push({ kind: 'wave', wave: hud.wave });
+      // A wave is warned of WAVE_WARN_S before it comes (the siren), so the player hears it coming.
+      if (now.nextIn <= WAVE_WARN_S && was.nextIn > WAVE_WARN_S) out.push({ kind: 'wave', wave: hud.wave + 1 });
       if (hud.isLost && !was.isLost) out.push({ kind: 'lost' });
       hud.assets.forEach((a, k) => {
         if (a.state.kind === 'ready' && was.states[k] && was.states[k] !== 'ready' && was.states[k] !== 'arriving') out.push({ kind: 'ready' });
@@ -86,7 +90,7 @@ function memoryOf(s: Snapshot): Memory {
   const hud = s.hud;
   return {
     bursts: newest(s.bursts), aaT: newest(s.aaMissiles), shots: newest(s.unitShots),
-    money: hud?.money ?? 0, wave: hud?.wave ?? 0, hold: s.positions?.[0]?.hold ?? 1,
+    money: hud?.money ?? 0, wave: hud?.wave ?? 0, nextIn: hud?.next?.inS ?? Infinity, hold: s.positions?.[0]?.hold ?? 1,
     isPaused: s.clock.isPaused, isLost: hud?.isLost ?? false,
     down: new Set(s.units.filter(u => u.health <= 0).map(u => u.id)),
     // An aircraft shot down falls (its health 0) until it hits the ground: where it was last seen falling.

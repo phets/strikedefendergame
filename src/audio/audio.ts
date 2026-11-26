@@ -13,6 +13,7 @@ import { Cues, type Cue } from './cues';
 import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
+import { clickOf, latch } from './clicks';
 import { RadioCalls, RadioQueue } from './radioCalls';
 import { callLength, speak } from './radio';
 import { dangerOf, Music } from './music';
@@ -77,9 +78,18 @@ export function createAudio(): GameAudio {
     }
     if (started.ctx.state === 'suspended') void started.ctx.resume();
   };
-  window.addEventListener('pointerdown', start, { capture: true });
+  // A press starts the audio, and the panels' presses click (src/audio/clicks.ts).
+  window.addEventListener('pointerdown', e => {
+    start();
+    const c = clickOf(e.target as Element | null), d = started;
+    if (!c || !d) return;
+    if (c === 'refused') sfx.denied(d.ctx, d.buses.panel);
+    else latch(d.ctx, d.buses.panel, c === 'tile');
+  }, { capture: true });
   window.addEventListener('keydown', e => {
     start();
+    // A card's number key latches it as its press would.
+    if (/^Digit[1-9]$/.test(e.code) && started) latch(started.ctx, started.buses.panel, false);
     if (e.code === 'KeyM') kept.isMuted = !kept.isMuted;
     else if (e.code === 'Minus') kept.volume = Math.max(0, Math.round((kept.volume - 0.1) * 10) / 10);
     else if (e.code === 'Equal') kept.volume = Math.min(1, Math.round((kept.volume + 0.1) * 10) / 10);

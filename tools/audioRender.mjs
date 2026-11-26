@@ -20,6 +20,7 @@ import * as sfx from '../src/audio/sfx';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
 import { dopplerOf, heardAt } from '../src/audio/hearing';
 import { speak } from '../src/audio/radio';
+import { latch } from '../src/audio/clicks';
 import { Music } from '../src/audio/music';
 const RATE = 44100;
 function wav(buf) {
@@ -84,6 +85,7 @@ window.measureAll = async () => {
   'ready': await oneShots(1, (c, o) => sfx.ready(c, o, 0.1)), 'denied': await oneShots(1, (c, o) => sfx.denied(c, o, 0.1)),
   'pause': await oneShots(1, (c, o) => sfx.pause(c, o, true, 0.1)), 'wave': await oneShots(4, (c, o) => sfx.wave(c, o, 0.1)),
   'alarm': await oneShots(2, (c, o) => sfx.alarm(c, o, 0.2, 0.1)), 'lost': await oneShots(5, (c, o) => sfx.lost(c, o, 0.1)),
+  'latch': await oneShots(1, (c, o) => latch(c, o, false, 0.1)),
   'radio': await oneShots(3, (c, o) => speak(c, o, { kind: 'checkIn', speaker: { kind: 'fac' }, isUrgent: false }, 0.1)),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),

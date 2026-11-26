@@ -43,6 +43,8 @@ describe('audio: heard from the camera', () => {
 /** A HUD with `money`, wave `wave`, and the artillery battery `arty` inbound or ready. */
 const hud = (money: number, wave: number, arty: 'ready' | 'inbound', lost = false) => ({
   assets: [{ spec: { id: 'heavy' }, state: { kind: arty, inS: 5 }, hp: null }], money, wave, isLost: lost,
+  // The next wave comes in 30 s at wave 0, in 8 s at wave 1 (inside the warning).
+  next: { at: { x: 0, y: 0 }, inS: wave === 1 ? 8 : 30, mix: [] },
 }) as unknown as HudModel;
 /** A snapshot at `t` with `bursts`, `hud` and the position's hold. */
 const snap = (t: number, o: { bursts?: { t: number; radius: number }[]; hud?: HudModel; hold?: number; paused?: boolean; dead?: boolean } = {}): Snapshot => ({
