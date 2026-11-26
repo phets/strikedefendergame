@@ -1,13 +1,14 @@
 /**
- * The flights (bottom left): slabs from the field kit (src/ui/kit.ts), one per asset, standing on a shelf tilted back
- * in perspective, picked by its number key or a press, with no instruction text (docs/HOUSE-RULES.md 0b). The portrait
- * is the slab: a lit 3/4 picture of what it is (src/render/cards/portraits.ts) on display glass in a thin metal frame,
- * its callsign over the picture's lower edge; under it its one weapon (a small drawing of its pattern's shape) with its
- * rounds as pips, and an aircraft's hit points as a bar. Its state is the slab's own: a lamp lit when ready; its strike
- * on the way, the seconds in cerise; turning or rearming, a sweep over the portrait with the seconds left; picked, it
- * stands up to face the player and lifts, a cerise clip on its top edge; shot down, it stays, dark and struck off with
- * a red cross, and cannot be picked; bought and on its way, it is dim, its sweep filling as it comes. The slabs follow
- * the fleet as it changes (`rebuild` keeps the ones that stay, so only a new one slides in).
+ * The flights (bottom left): slabs from the field kit (src/ui/kit.ts), one per asset, standing on a shelf as long as
+ * they are, each tilted back in perspective, picked by its number key or a press, with no instruction text
+ * (docs/HOUSE-RULES.md 0b). The portrait is the slab: a lit 3/4 picture of what it is (src/render/cards/portraits.ts)
+ * on display glass in a thin metal frame, its callsign over the picture's lower edge; under it its rounds as one row
+ * of pips (a spent one hollow), and an aircraft's hit points as a bar. Its state is the slab's own: a lamp lit when
+ * ready; not ready, the portrait grey with a small chip where the lamp was: the stopwatch and the seconds while it
+ * turns, rearms or is on its way after a purchase (a thin hand sweeping the portrait), the falling mark and the
+ * seconds, cerise, while its strike is on the way; picked, it stands up to face the player and lifts, a cerise clip on
+ * its top edge; shot down, it stays, dark and struck off with a red cross, and cannot be picked. The slabs follow the
+ * fleet as it changes (`rebuild` keeps the ones that stay, so only a new one slides in).
  *
  * @module
  */
@@ -15,6 +16,8 @@ import type { AssetSpec, WeaponSpec } from '../rules/battle';
 import { portraitOf } from '../render/cards/portraits';
 
 import type { AssetView } from '../game/hudModel';
+import inboundGlyph from './glyphs/inbound.svg?raw';
+import waitGlyph from './glyphs/cond-time.svg?raw';
 import { loadPictures, useKit } from './kit';
 
 /** Seconds left as the slabs show them: whole seconds, m:ss from 100 s. */
@@ -70,13 +73,16 @@ export function slabLook(v: AssetView): SlabLook {
   };
 }
 
+/** The chip's two pictograms: the stopwatch of a wait, the falling mark of a strike on its way. */
+const CHIP_GLYPHS = waitGlyph.replace('<svg ', '<svg class="g-wait" ') + inboundGlyph.replace('<svg ', '<svg class="g-in" ');
+
 /** A new slab for asset `a`. */
 function newSlab(a: AssetSpec): HTMLElement {
   const slab = Object.assign(document.createElement('div'), { className: 'slab' });
   slab.dataset.id = a.id;
   slab.innerHTML = '<i class="cast"></i>'
-    + `<div class="face kit-frame kit-glass"><div class="port">${portrait(a)}<div class="sweep"><b></b></div><div class="name">${callsign(a)}</div><i class="lamp"></i></div>`
-    + `<div class="row">${glyph(a.weapon)}<div class="pips"></div></div><div class="hp${a.pass ? '' : ' none'}"><i></i><s></s></div></div><i class="strike"></i><i class="clip"></i>`;
+    + `<div class="face kit-frame kit-glass"><div class="port">${portrait(a)}<i class="sweep"></i><div class="chip">${CHIP_GLYPHS}<b></b></div><div class="name">${callsign(a)}</div><i class="lamp"></i></div>`
+    + `<div class="pips"></div><div class="hp${a.pass ? '' : ' none'}"><i></i><s></s></div></div><i class="strike"></i><i class="clip"></i>`;
   loadPictures(slab);
   return slab;
 }
@@ -96,7 +102,7 @@ function show(s: Slab, key: string, value: string, write: (value: string) => voi
 export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void) {
   host.className = 'assets';
   useKit(host);
-  host.innerHTML = '<div class="rack"><div class="slabs"></div><div class="rail kit-solid"></div></div>';
+  host.innerHTML = '<div class="rack"><div class="slabs"></div><div class="deck"></div><div class="rail kit-solid"></div></div>';
   const row = host.querySelector<HTMLElement>('.slabs')!, rail = host.querySelector<HTMLElement>('.rail')!;
   let assets = first, slabs: Slab[] = [];
   // Every press on the rack is the rack's (none reaches the map); one on a slab picks it.
@@ -114,7 +120,7 @@ export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: 
       const old = kept.get(a.id);
       if (old) { kept.delete(a.id); return old; }
       const root = newSlab(a), q = (sel: string) => root.querySelector<HTMLElement>(sel)!;
-      return { root, sweep: q('.sweep'), secs: q('.sweep b'), pips: q('.pips'), keep: q('.hp i'), lose: q('.hp s'), shown: {} };
+      return { root, sweep: q('.sweep'), secs: q('.chip b'), pips: q('.pips'), keep: q('.hp i'), lose: q('.hp s'), shown: {} };
     });
     for (const s of kept.values()) s.root.remove();
     slabs.forEach((s, k) => { if (row.children[k] !== s.root) row.insertBefore(s.root, row.children[k] ?? null); });

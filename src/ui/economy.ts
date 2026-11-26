@@ -1,22 +1,20 @@
 /**
  * The money loop on screen, with no sentences (docs/HOUSE-RULES.md 0b):
  *
- * - the money, always in view at the top right, and the wave's number;
+ * - the money, always in view at the top right: the kit's counter (src/ui/kit.ts), counting up, flaring when a sum
+ *   arrives (the wave's number is the wave's strip, src/ui/waveStrip.ts);
  * - each sum earned rising from where it was earned (a wreck, or the position for a wave's bonus) and fading;
- * - the shop, a row of cards under the money (open at any time, also paused): each a drawing of what it gives, its
- *   name and its price, dim when the money does not cover it; a click buys;
+ * - (the shop is the request tray, src/ui/tray.ts);
  * - the next wave at the map's edge where it will come in: an icon for each vehicle type with its count, and the
  *   seconds until it comes.
- *
- * Drawing and input only: the rules take the purchase (src/rules/battle.ts buy).
  *
  * @module
  */
 import { catchBox } from './pane';
-import type { AssetSpec, ShopItem } from '../rules/battle';
-import type { UnitRow } from '../rules/ground';
-import { glyph } from './assets';
 import type { HudModel } from '../game/hudModel';
+import sheet from './gauges.css?inline';
+import currencyGlyph from './glyphs/currency.svg?raw';
+import { useKit } from './kit';
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -38,35 +36,48 @@ function typeIcon(type: string): string {
   return `<svg width="14" height="14" viewBox="0 0 14 14">${body}</svg>`;
 }
 
-/** A shop item's drawing: an aircraft's arrowhead or an artillery battery's ring, then its one weapon's glyph (each type
- * told apart by what it drops, with no words). */
-function itemIcon(a: AssetSpec | undefined): string {
-  const body = a && !a.pass ? '<circle cx="7" cy="7" r="5" fill="none" stroke="#ffd24a"/><circle cx="5" cy="6" r="1.2" fill="#ffd24a"/><circle cx="9" cy="8" r="1.2" fill="#ffd24a"/>'
-    : '<path d="M7 1L13 12L7 9L1 12Z" fill="#c9d6e6"/>';
-  return `<svg width="16" height="16" viewBox="0 0 14 14">${body}</svg>${a ? `<span class="w">${glyph(a.weapon)}</span>` : ''}`;
+/** How fast the counter's numerals close on the money, as the share of the gap left after a second. */
+const LEFT_AFTER_1S = 1e-4;
+
+/** The number the counter shows next: `shown` moved toward `money` over `dt` s (most of the way in a quarter of a
+ * second, never less than one unit a step, never past it). */
+export function countToward(shown: number, money: number, dt: number): number {
+  const gap = money - shown;
+  if (Math.abs(gap) < 1) return money;
+  const step = gap * (1 - LEFT_AFTER_1S ** dt);
+  return shown + (Math.abs(step) < 1 ? Math.sign(gap) : step);
 }
 
-/** A ground unit's drawing: a square (ours, on a spot), and its role: a tank's barrel, or an anti-tank team's missile
- * on its wire. */
-function unitIcon(r: UnitRow): string {
-  const role = r.id === 'tank' ? '<path d="M7 7H13" stroke="#8cc8ff" stroke-width="2"/>' : '<path d="M3 11Q6 8 8 9T12 4" fill="none" stroke="#8cc8ff" stroke-width="1"/><circle cx="12" cy="4" r="1.5" fill="#8cc8ff"/>';
-  return `<svg width="16" height="16" viewBox="0 0 14 14"><rect x="2" y="4" width="8" height="7" rx="1" fill="none" stroke="#8cc8ff" stroke-width="1.5"/>${role}</svg>`;
-}
+/** How long a sum risen from the counter stays, ms, and the flare of the numerals, ms. */
+const SUM_MS = 900, FLARE_MS = 250;
 
-/** The money, the wave and the shop in `host` (`items`, of the types in `assets`); `buyItem(id)` is called when a shop
- * card is clicked. */
-export function economyPanel(host: HTMLElement, items: readonly ShopItem[], assets: readonly AssetSpec[], names: Record<string, string>, buyItem: (id: string) => void, units: readonly UnitRow[] = []) {
+/** The money counter in `host` (top right): green phosphor numerals on glass, counting up to the money; a sum
+ * arriving flares them and rises from the counter. */
+export function economyPanel(host: HTMLElement) {
   host.className = 'economy';
-  const unitCards = units.map(r => `<div class="item" data-id="unit-${r.id}">${unitIcon(r)}<span class="label">${r.name.split(' ')[0]}</span><span class="price">$${r.price}</span></div>`).join('');
-  host.innerHTML = `<div class="money"><b>$</b><span class="cash"></span><span class="wave"></span></div><div class="shop">${items.map(i => `<div class="item" data-id="${i.id}">${itemIcon(assets.find(a => a.id === i.asset))}<span class="label">${names[i.asset] ?? i.asset} +1</span><span class="price">$${i.price}</span></div>`).join('')}${unitCards}</div>`;
-  host.addEventListener('pointerdown', e => { const it = (e.target as HTMLElement).closest<HTMLElement>('.item'); if (it) { e.stopPropagation(); buyItem(it.dataset.id!); } });
-  const cash = host.querySelector<HTMLElement>('.cash')!, wave = host.querySelector<HTMLElement>('.wave')!, cards = [...host.querySelectorAll<HTMLElement>('.item')];
+  useKit(host, { id: 'kit-gauges-sheet', sheet });
+  host.innerHTML = `<div class="counter kit-frame kit-glass"><span class="sign">${currencyGlyph}</span><span class="digits"><span class="ghost">88888</span><span class="cash"></span></span></div>`;
+  // Every press on the counter is the counter's (none reaches the map).
+  host.addEventListener('pointerdown', e => e.stopPropagation());
+  const counter = host.querySelector<HTMLElement>('.counter')!, cash = host.querySelector<HTMLElement>('.cash')!;
+  let shown: number | null = null, target = 0, last = performance.now(), flare = 0;
   return {
-    /** The money and the wave's number now; each shop card lit or dim by what the money covers (the panels' model). */
-    update(m: Pick<HudModel, 'money' | 'wave' | 'shop'>) {
-      cash.textContent = `${Math.floor(m.money)}`;
-      wave.textContent = m.wave > 0 ? `▼${m.wave}` : '';
-      cards.forEach((c, k) => c.classList.toggle('dim', !m.shop[k]?.isAffordable));
+    /** The money now (the panels' model): the numerals count toward it; a rise flares them and shows its sum. */
+    update(m: Pick<HudModel, 'money'>) {
+      const now = performance.now(), money = Math.floor(m.money), gain = money - target;
+      if (shown !== null && gain > 0) {
+        counter.classList.remove('gain');
+        void counter.offsetWidth;
+        counter.classList.add('gain');
+        clearTimeout(flare);
+        flare = window.setTimeout(() => counter.classList.remove('gain'), FLARE_MS);
+        const sum = host.appendChild(Object.assign(document.createElement('div'), { className: 'sum', textContent: `+${gain}` }));
+        setTimeout(() => sum.remove(), SUM_MS);
+      }
+      target = money;
+      const next = shown === null ? money : Math.round(countToward(shown, money, Math.min(0.25, (now - last) / 1000)));
+      last = now;
+      if (next !== shown) { shown = next; cash.textContent = `${next}`; }
     },
   };
 }

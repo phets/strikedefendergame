@@ -176,7 +176,7 @@ export interface LookScene {
   parts: Record<string, THREE.Object3D[]>;
   /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
   setGroundLite(on: boolean, houses?: boolean): void;
-  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void };
+  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number): void };
 }
 
 /** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
@@ -336,7 +336,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     (ground as THREE.Mesh).material = on ? lite! : full;
     for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'configure' in drawn ? (drawn as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void }) : undefined };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number): void }) : undefined };
 }
 
 /** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit
