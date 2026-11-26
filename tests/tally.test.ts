@@ -105,7 +105,7 @@ describe('the tally: a battle watched from outside its step', () => {
   it('noLoss: one aircraft with two passes in the air is one aircraft (the battle’s `lost` counts both flights)', () => {
     const s = newBattle([route], T, 1), t = newTally(s);
     s.airHp.jet = 0;
-    for (const id of ['fx', 'fy']) s.flights.push({ id, asset: 'jet', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50 });
+    for (const id of ['fx', 'fy']) s.flights.push({ id, asset: 'jet', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50, side: 1 });
     runTo(s, T, 0.1, t);
     expect(s.lost).toBe(2);
     expect(t.downed).toBe(1);
