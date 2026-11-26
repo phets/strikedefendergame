@@ -1,0 +1,56 @@
+{
+ "id": "tunguska",
+ "source": "source/low_poly_2k22_tunguska.glb",
+ "length": 7.93,
+ "nose": "-z",
+ "centre": [
+  0.28,
+  0.295
+ ],
+ "hide": [
+  "bone94_272"
+ ],
+ "size": {
+  "length": 7.93,
+  "width": 3.24,
+  "height": 3.36
+ },
+ "nodes": {
+  "turret": {
+   "source": "bone23_266"
+  },
+  "guns_L": {
+   "source": "bone29_213",
+   "pivot": "bone30_212",
+   "parent": "turret"
+  },
+  "guns_R": {
+   "source": "bone49_264",
+   "pivot": "bone50_263",
+   "parent": "turret"
+  },
+  "radar": {
+   "source": "bone77_136",
+   "pivot": "bone77_136",
+   "parent": "turret"
+  }
+ },
+ "levels": {
+  "near": 5000,
+  "middle": 1100,
+  "far": 200
+ },
+ "credit": "\"Low poly 2k22 Tunguska\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-2k22-tunguska-0bea108df2434f779418e51af9597f5b; repainted, simplified into levels and its parts merged into the game's nodes; a loose missile beside it left out",
+ "about": "2K22 Tunguska, a video game asset: SIpriv's model adopted untouched (source/), packed in the T-72's format: levels near, middle and far, hull > turret (turns about +Y) > guns_L, guns_R (each side's guns and missiles, elevating about +X), radar (the search radar, turning about +Y). A new paint set baked the T-72's way. size: the real vehicle in metres.",
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.3,
+  "far": 0.9
+ },
+ "kinds": {
+  "material_0": "track",
+  "material_4": "steel",
+  "material_8": "paint"
+ },
+ "kindsNote": "where the source material's mean colour misleads: checked against the parts each material covers"
+}

@@ -1,0 +1,263 @@
+{
+ "about": "The SA-9's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1]; px the same in texels [x, y, width, height] of the 2048 set.",
+ "size": {
+  "length": 5.75,
+  "width": 2.35,
+  "heightRoof": 1.99,
+  "height": 3.3
+ },
+ "triangles": {
+  "near": 1312,
+  "middle": 562,
+  "far": 148
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1200
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.585938
+   ],
+   "what": "this level's own faces, packed"
+  },
+  "middle": {
+   "px": [
+    0,
+    1216,
+    2048,
+    344
+   ],
+   "uv": [
+    0.0,
+    0.59375,
+    1.0,
+    0.761719
+   ],
+   "what": "this level's own faces, packed"
+  },
+  "far": {
+   "px": [
+    0,
+    1576,
+    1024,
+    240
+   ],
+   "uv": [
+    0.0,
+    0.769531,
+    0.5,
+    0.886719
+   ],
+   "what": "this level's own faces, packed"
+  }
+ },
+ "shared": {
+  "about": "The bottom strip, at the T-72's places: the wheel's face (here the tyre and its rim), the tread and the number panels; the idler, sprocket, roller and track rectangles are unused.",
+  "rects": {
+   "wheel": {
+    "px": [
+     16,
+     1832,
+     200,
+     200
+    ],
+    "uv": [
+     0.007812,
+     0.894531,
+     0.105469,
+     0.992188
+    ]
+   },
+   "idler": {
+    "px": [
+     232,
+     1832,
+     160,
+     160
+    ],
+    "uv": [
+     0.113281,
+     0.894531,
+     0.191406,
+     0.972656
+    ]
+   },
+   "sprocket": {
+    "px": [
+     408,
+     1832,
+     176,
+     176
+    ],
+    "uv": [
+     0.199219,
+     0.894531,
+     0.285156,
+     0.980469
+    ]
+   },
+   "roller": {
+    "px": [
+     600,
+     1832,
+     64,
+     64
+    ],
+    "uv": [
+     0.292969,
+     0.894531,
+     0.324219,
+     0.925781
+    ]
+   },
+   "tread": {
+    "px": [
+     680,
+     1832,
+     48,
+     200
+    ],
+    "uv": [
+     0.332031,
+     0.894531,
+     0.355469,
+     0.992188
+    ]
+   },
+   "rim": {
+    "px": [
+     744,
+     1832,
+     48,
+     200
+    ],
+    "uv": [
+     0.363281,
+     0.894531,
+     0.386719,
+     0.992188
+    ]
+   },
+   "track_outer": {
+    "px": [
+     808,
+     1832,
+     256,
+     64
+    ],
+    "uv": [
+     0.394531,
+     0.894531,
+     0.519531,
+     0.925781
+    ]
+   },
+   "track_inner": {
+    "px": [
+     808,
+     1912,
+     256,
+     64
+    ],
+    "uv": [
+     0.394531,
+     0.933594,
+     0.519531,
+     0.964844
+    ]
+   },
+   "track_edge": {
+    "px": [
+     808,
+     1992,
+     256,
+     40
+    ],
+    "uv": [
+     0.394531,
+     0.972656,
+     0.519531,
+     0.992188
+    ]
+   },
+   "number_left": {
+    "px": [
+     1080,
+     1832,
+     320,
+     96
+    ],
+    "uv": [
+     0.527344,
+     0.894531,
+     0.683594,
+     0.941406
+    ]
+   },
+   "number_right": {
+    "px": [
+     1080,
+     1944,
+     320,
+     96
+    ],
+    "uv": [
+     0.527344,
+     0.949219,
+     0.683594,
+     0.996094
+    ]
+   },
+   "number_rear": {
+    "px": [
+     1416,
+     1832,
+     320,
+     96
+    ],
+    "uv": [
+     0.691406,
+     0.894531,
+     0.847656,
+     0.941406
+    ]
+   }
+  }
+ },
+ "numbers": {
+  "about": "Blank panels of the hull's paint for the tactical number (three digits, white, drawn per instance). The number reads left to right along +u; its top is at v0 (the rectangle's top). Each panel is 0.70 m wide and 0.22 m tall: on the lower sides and the rear plate, near only.",
+  "panels": {
+   "left": [
+    0.527344,
+    0.894531,
+    0.683594,
+    0.941406
+   ],
+   "right": [
+    0.527344,
+    0.949219,
+    0.683594,
+    0.996094
+   ],
+   "rear": [
+    0.691406,
+    0.894531,
+    0.847656,
+    0.941406
+   ]
+  }
+ },
+ "wheels": {
+  "about": "wheels_L and wheels_R (near): the two wheels a side in one mesh; the node's origin on the axles' line. Each vertex's _WHEEL is its wheel's centre (y, z in the node's frame) and radius: spin about the node's X through that centre by metres driven / radius. Middle and far: the wheels are in the hull and do not turn."
+ },
+ "launcher": {
+  "about": "turret (the launcher's turning base) turns about its +Y; launcher (the arm) elevates about its +X between launcherElevation's limits (degrees, on the root); box_1..4 left to right (box_1 the outer left), each about its middle, box_N_mouth empties at each box's front end. Hide a box once it is fired."
+ }
+}
