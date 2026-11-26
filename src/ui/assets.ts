@@ -139,7 +139,8 @@ export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: 
         if (!v) return;
         const look = slabLook(v);
         show(s, 'class', `slab ${look.state}${v.isPicked ? ' picked' : ''}`, c => { s.root.className = c; });
-        show(s, 'secs', look.seconds, t => { s.secs.textContent = t; });
+        // (Their length rides along: a style that sets them large sizes them by it.)
+        show(s, 'secs', look.seconds, t => { s.secs.textContent = t; s.secs.dataset.n = `${t.length}`; });
         show(s, 'done', look.done.toFixed(2), d => s.sweep.style.setProperty('--done', d));
         show(s, 'pips', look.pips.join(' '), () => { s.pips.innerHTML = look.pips.map(p => `<i class="${p}"></i>`).join(''); });
         show(s, 'keep', `${(100 * (look.hp?.keep ?? 0)).toFixed(1)}%`, w => { s.keep.style.width = w; });

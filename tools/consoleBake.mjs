@@ -24,7 +24,7 @@ const browser = await chromium.launch({ headless: true, ...(CHROME ? { executabl
  * body to its white core). */
 async function phosphor(url) {
   const W = 208, H = 130, BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-  const RAMPS = { g: [[38, 235, 120], [215, 255, 228]], r: [[255, 62, 44], [255, 214, 204]] };
+  const RAMPS = { g: [[64, 255, 150], [232, 255, 240]], r: [[255, 72, 52], [255, 224, 214]] };
   const img = new Image();
   img.src = url;
   await img.decode();
@@ -45,7 +45,7 @@ async function phosphor(url) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     if (alpha[i] < 0.5) continue;
-    const t = 0.2 + 0.62 * Math.min(1, Math.max(0, (lum[i] - lo) / Math.max(1e-6, hi - lo))) ** 0.9, q = t * 3;
+    const t = 0.34 + 0.56 * Math.min(1, Math.max(0, (lum[i] - lo) / Math.max(1e-6, hi - lo))) ** 0.85, q = t * 3;
     const isEdge = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].some(([dx, dy]) => { const xx = x + dx, yy = y + dy; return xx < 0 || yy < 0 || xx >= W || yy >= H || alpha[yy * W + xx] < 0.5; });
     light[i] = isEdge ? 1 : (Math.floor(q) + (q - Math.floor(q) > (BAYER[y & 3][x & 3] + 0.5) / 16 ? 1 : 0)) / 3;
   }
@@ -57,7 +57,17 @@ async function phosphor(url) {
       for (let c = 0; c < 3; c++) px.data[i * 4 + c] = Math.round(body[c] + (core[c] - body[c]) * m);
       px.data[i * 4 + 3] = Math.round(255 * Math.min(1, t * 1.15));
     }
+    // The picture, then under it its own halo (the tube's bloom): the picture again, soft and faint.
+    ctx.clearRect(0, 0, W, H);
     ctx.putImageData(px, 0, 0);
+    const sharp = await createImageBitmap(canvas);
+    ctx.clearRect(0, 0, W, H);
+    ctx.filter = 'blur(5px)';
+    ctx.globalAlpha = 0.6;
+    ctx.drawImage(sharp, 0, 0);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(sharp, 0, 0);
     out[name] = canvas.toDataURL('image/png');
   }
   return out;
@@ -73,9 +83,11 @@ const PLATES = `<style>
   /* The housing: brushed dark metal, a lit upper edge, its thickness under it. 80 px, slice 20. */
   #housing { padding: 0 0 8px; }
   #housing > i { width: 80px; height: 72px; border-radius: 7px; background: ${BRUSH}, linear-gradient(180deg, #33363d 0%, #24262b 55%, #191a1e 100%); box-shadow: inset 0 1.2px 0 rgba(255,255,255,.22), inset 0 -1.5px 0 rgba(0,0,0,.7), inset 0 0 0 1px rgba(0,0,0,.75), 0 4px 0 #0b0c0e, 0 7px 0 #050506; }
-  /* A screen: CRT glass in a moulded bezel, the tube's dark corners, a reflection across the glass. 64 px, slice 20. */
-  #screen > i { width: 64px; height: 64px; border-radius: 9px; background: linear-gradient(180deg, #111214, #2a2c31); box-shadow: inset 0 1px 0 rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,255,255,.14); position: relative; }
-  #screen > i::before { content: ""; position: absolute; inset: 4px; border-radius: 7px / 9px; background: linear-gradient(118deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.03) 17%, transparent 31%), radial-gradient(130% 130% at 50% 50%, #0d1a14 0%, #08110d 55%, #020403 100%); box-shadow: inset 0 0 6px 1px #000, 0 0 0 1px #050606; }
+  /* A screen: CRT glass in a moulded bezel, the tube's dark corners, a reflection streak across the glass; lit, the
+     phosphor's glow in the glass. 64 px, slice 22. */
+  .screen > i { width: 64px; height: 64px; border-radius: 9px; background: linear-gradient(180deg, #111214, #2a2c31); box-shadow: inset 0 1px 0 rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,255,255,.14); position: relative; }
+  .screen > i::before { content: ""; position: absolute; inset: 4px; border-radius: 7px / 9px; background: linear-gradient(118deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,.02) 17%, transparent 31%), radial-gradient(130% 130% at 50% 50%, #0b1410 0%, #070d0a 55%, #020403 100%); box-shadow: inset 0 0 6px 1px #000, 0 0 0 1px #050606; }
+  #screen > i::before { background: linear-gradient(118deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.07) 15%, transparent 30%), linear-gradient(118deg, transparent 62%, rgba(200,255,225,.07) 66%, transparent 74%), radial-gradient(95% 90% at 50% 52%, rgba(53,245,138,.34) 0%, rgba(53,245,138,.14) 45%, rgba(3,10,6,0) 78%), radial-gradient(130% 130% at 50% 50%, #0f2218 0%, #091510 55%, #020403 100%); box-shadow: inset 0 0 5px 1px #000, 0 0 0 1px #050606, 0 0 3px 1px rgba(53,245,138,.25); }
   /* An LED window: dark smoked glass, sunk. 48 px, slice 14. */
   #window > i { width: 48px; height: 48px; border-radius: 5px; background: linear-gradient(118deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,.02) 18%, transparent 30%), linear-gradient(180deg, #060707, #101213); box-shadow: inset 0 2px 4px #000, inset 0 0 0 1px #000, 0 1px 0 rgba(255,255,255,.14); }
   /* The keys: moulded caps; down, sunk and dark; lit, the lamp behind it on. 48 px, slice 14. */
@@ -88,7 +100,7 @@ const PLATES = `<style>
   /* The scanlines' tile: one dark line in three. */
   #scan > i { width: 3px; height: 3px; background: linear-gradient(180deg, rgba(0,0,0,.34) 0 33.4%, transparent 33.4%); }
 </style>
-<div class="shot" id="housing"><i></i></div><div class="shot" id="screen"><i></i></div><div class="shot" id="window"><i></i></div>
+<div class="shot" id="housing"><i></i></div><div class="shot screen" id="screen"><i></i></div><div class="shot screen" id="screen-off"><i></i></div><div class="shot" id="window"><i></i></div>
 <div class="shot key" id="key-up"><i></i></div><div class="shot key" id="key-down"><i></i></div><div class="shot key" id="key-lit"><i></i></div><div class="shot" id="scan"><i></i></div>`;
 
 try {
@@ -98,7 +110,7 @@ try {
     for (const [colour, url] of Object.entries(out)) writeFileSync(join(TO, 'portraits', `${file.replace('.webp', '')}-${colour}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
   await page.setContent(PLATES);
-  for (const name of ['housing', 'screen', 'window', 'key-up', 'key-down', 'key-lit', 'scan']) await page.locator(`#${name}`).screenshot({ path: join(TO, 'plates', `${name}.png`), omitBackground: true });
+  for (const name of ['housing', 'screen', 'screen-off', 'window', 'key-up', 'key-down', 'key-lit', 'scan']) await page.locator(`#${name}`).screenshot({ path: join(TO, 'plates', `${name}.png`), omitBackground: true });
   console.log(`consoleBake: ${readdirSync(join(TO, 'portraits')).length} portraits, ${readdirSync(join(TO, 'plates')).length} plates in ${TO}`);
 } finally {
   await browser.close();
