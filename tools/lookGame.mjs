@@ -9,9 +9,11 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
 const OUT = 'dist/look-game-build';
+// The images under src (the HUD kit's plates, the cards' portraits) inside the script as data URLs, as the plain build
+// does: CSS and <img> reach them without a fetch, which the shim below cannot answer. The rest stays in the payload.
 await build({
   configFile: false, base: './', publicDir: false, logLevel: 'warn',
-  build: { outDir: OUT, emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 8000, rollupOptions: { input: 'look/game.html' } },
+  build: { outDir: OUT, emptyOutDir: true, target: 'es2022', assetsInlineLimit: file => /[\\/]src[\\/].*\.(webp|png|jpe?g|svg)$/.test(file), chunkSizeWarningLimit: 8000, rollupOptions: { input: 'look/game.html' } },
 });
 
 /** Every file under `dir`. */

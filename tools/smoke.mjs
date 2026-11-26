@@ -14,7 +14,8 @@ const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).ev
   const el = document.elementFromPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
   return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
 });
-const url = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href;
+// The endless battle (`?mission=free`, src/game/outerLoop.ts); without it the page opens on the chapter screen.
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free`;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
@@ -57,7 +58,7 @@ try {
   // No HUD element passes a press to the map: every point of every pane (the status plate, the cards and the gaps
   // between them, the money and the shop row, the chips in the overlay) is the pane's, not the picture's; and a click on
   // the status plate, with an aircraft ready, orders nothing.
-  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .overlay .pane')].flatMap(el => {
+  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .request, .tray.open, .overlay .pane')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return [];
     return Array.from({ length: 25 }, (_, k) => ({ x: r.left + (0.5 + (k % 5)) * r.width / 5, y: r.top + (0.5 + Math.floor(k / 5)) * r.height / 5 }))
