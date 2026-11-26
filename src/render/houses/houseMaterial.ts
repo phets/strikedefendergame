@@ -75,7 +75,10 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
   mat.colorNode = color;
   mat.roughnessNode = orm.g.clamp(0.3, 1);
-  mat.aoNode = orm.r;
+  // Contact shading (the owner's "far from AAA" list): less of the sky's light reaches a wall's foot and the wall under
+  // its eaves (the ambient only; the sun lights them as before).
+  const contact = float(1).sub(clamp(float(1).sub(up.div(0.7)), 0, 1).mul(0.55)).mul(float(1).sub(clamp(float(1).sub(wallTop.sub(up).div(1.1)), 0, 1).mul(0.5)));
+  mat.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
   mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
   return mat;
 }
