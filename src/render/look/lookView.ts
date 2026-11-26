@@ -28,6 +28,7 @@ import { smoke } from '../units/smoke';
 import { commandPost } from '../units/commandPost';
 import { aaReach } from '../units/aaReach';
 import { recognitionPanels } from '../units/recognitionPanels';
+import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
@@ -96,7 +97,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
   // (Each file named whole, so the build finds and bundles it.)
-  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href };
+  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f]!, heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
@@ -106,6 +107,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const reach = aaReach(heightAt);
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
+  // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
+  const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
   const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
   for (const p of options.positions ?? []) postOf(p.id);
@@ -243,7 +246,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       place(s.camera);
       drawnAt = s.clock.time;
       units.update(s.units, perPx, s.clock.time);
-      panels.update(s.prepared ?? [], s.units, perPx);
+      panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
+      spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
       // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
       const theirs = s.units.some(u => u.side === 'ours') ? s.units.filter(u => u.side !== 'ours') : s.units;

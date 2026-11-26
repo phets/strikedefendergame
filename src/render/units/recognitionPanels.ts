@@ -28,12 +28,13 @@ const CERISE = [0.62, 0.0, 0.14] as const, GLOW = 0.22, PEG = [0.06, 0.05, 0.04]
 /** The least length on the screen, px, of a panel at an empty position and on a deck; the metres a pixel covers beyond
  * which they grow no more (as commandPost.ts). */
 const SPOT_PX = 44, DECK_PX = 20, FAR_M_PX = 0.95;
-/** How far behind a position's middle its entrance is, m (the pad's half length, 4.6, and a step: assets/positions/
- * prepared/README.md); a deck's height over a vehicle's ground, per metre of its body radius. */
-const ENTRANCE = 5.6, DECK_PER_BODY = 0.8;
+/** How far behind a position's middle its entrance is, m (the pad's half length, 4.6, and a step, at the 1.5 × life
+ * the position is drawn at: assets/positions/prepared/README.md, preparedPositions.ts); a deck's height over a vehicle's
+ * ground, per metre of its body radius, for a model without its own place for the panel. */
+const ENTRANCE = 8.4, DECK_PER_BODY = 0.8;
 /** A deck panel's least length over its vehicle's (the vehicles stand at 1.5 × life: the panel at life size was lost on
  * the deck), as lookUnits.ts draws a vehicle 1.75 m long per metre of body radius. */
-const DECK_SHARE = 0.45, LENGTH_PER_BODY = 1.75;
+const DECK_SHARE = 0.3, LENGTH_PER_BODY = 1.75;
 /** The most panels. */
 const MAX = 256;
 
@@ -93,8 +94,8 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: (x: number, y: 
   };
   return {
     /** The panels for this frame: across each empty position's entrance, on each of our vehicles' decks (`perPx` the
-     * metres a screen pixel covers at a point). */
-    update(prepared: readonly PreparedPose[], units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number) {
+     * metres a screen pixel covers at a point; `deckOf` where a vehicle's model has its place for the panel). */
+    update(prepared: readonly PreparedPose[], units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, deckOf?: (u: UnitPose) => { x: number; y: number; z: number } | null) {
       let n = 0;
       for (const sp of prepared) {
         if (!sp.isEmpty || n >= MAX) continue;
@@ -104,9 +105,10 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: (x: number, y: 
       }
       for (const u of units) {
         if (u.side !== 'ours' || u.health <= 0 || n >= MAX) continue;
-        // (On the drawn ground the vehicle stands on, not the area's coarser grid.)
-        const z = surfaceAt(u.x, u.y) + DECK_PER_BODY * u.body;
-        lay(n++, u.x, u.y, z, u.heading + Math.PI / 2, DECK_PX, perPx(u.x, u.y, z), (DECK_SHARE * LENGTH_PER_BODY * u.body) / PANEL.length);
+        // On its model's own flat place (the M1's turret roof, the M3's rear deck: extras.recognitionPanel), else at a
+        // deck's height over the drawn ground the vehicle stands on.
+        const at = deckOf?.(u), x = at?.x ?? u.x, y = at?.y ?? u.y, z = at?.z ?? surfaceAt(u.x, u.y) + DECK_PER_BODY * u.body;
+        lay(n++, x, y, z, u.heading + Math.PI / 2, DECK_PX, perPx(x, y, z), (DECK_SHARE * LENGTH_PER_BODY * u.body) / PANEL.length);
       }
       mesh.count = n;
       // (All of it sent: a mesh of up to MAX instances keeps its matrices in a uniform buffer, which three fills from
