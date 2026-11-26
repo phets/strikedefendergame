@@ -72,7 +72,7 @@ export function createAudio(): GameAudio {
   let shown: Parameters<GameAudio['screen']>[0] = { is: 'mission' };
   const kept = loadKept();
   let music: Music | null = null;
-  const applyScreen = () => { if (!music) return; if (shown.is === 'result') music.sting(shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
+  const applyScreen = () => { if (!music || !started) return; if (shown.is === 'result') resultMoment(started.ctx, started.buses.panel, music, shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
   let started: { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } | null = null;
   const setMaster = () => { if (started) started.master.gain.setTargetAtTime(kept.isMuted ? 0 : kept.volume, started.ctx.currentTime, 0.05); };
   const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* not kept in this browser */ } };
@@ -151,6 +151,25 @@ function dangerIn(s: Snapshot): number {
   return dangerOf({ running, nearestM, hold: p?.hold ?? 1 });
 }
 
+/** The money coming in within a 400 ms window, summed, and its tick's timer (the chits merge: pause-README 2.1). */
+let earning: { sum: number; timer: ReturnType<typeof setTimeout> | null } = { sum: 0, timer: null };
+
+/** Money in: its coin tick as the HUD's chit reaches the counter (520 ms), the chits of 400 ms one sum. */
+function earn(ctx: AudioContext, out: AudioNode, amount: number): void {
+  earning.sum += amount;
+  if (earning.timer) return;
+  earning.timer = setTimeout(() => { sfx.coin(ctx, out, earning.sum, ctx.currentTime + 0.12); earning = { sum: 0, timer: null }; }, 400);
+}
+
+/** A result's moment (pause-README 2.7 and 2.8): won, the sting, the WON stamp at 1350 ms and a ping for each star
+ * every 350 ms after; lost, the falling sting and the LOST stamp at 1550 ms, no stars. */
+function resultMoment(ctx: AudioContext, out: AudioNode, music: Music | null, won: boolean, stars: number): void {
+  const t = ctx.currentTime;
+  music?.sting(won, stars);
+  sfx.stamp(ctx, out, t + (won ? 1.35 : 1.55));
+  if (won) for (let k = 0; k < stars; k++) sfx.starPing(ctx, out, k, t + 1.35 + 0.35 * (k + 1));
+}
+
 /** A pause ducks and dulls the world, the music and the voices (the panels' sounds stay clear). */
 function pauseMix(d: { ctx: AudioContext; duck: GainNode; dull: BiquadFilterNode }, isPaused: boolean): void {
   const t = d.ctx.currentTime;
@@ -181,12 +200,14 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'crash': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); break;
     case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
     case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
-    case 'earned': sfx.earned(ctx, b.panel, c.amount); break;
-    case 'bought': sfx.bought(ctx, b.panel); break;
-    case 'ready': sfx.ready(ctx, b.panel); break;
-    case 'positionHit': sfx.alarm(ctx, b.panel, c.share); break;
+    // The HUD's moments (the UI expert's table, pause-README.md 2): each its one sound, timed to its motion.
+    case 'earned': earn(ctx, b.panel, c.amount); break;
+    case 'bought': sfx.purchase(ctx, b.panel); break;
+    case 'ready': sfx.relay(ctx, b.panel); break;
+    case 'positionHit': if (c.share <= 0) sfx.alarm(ctx, b.panel, c.share); else sfx.positionHit(ctx, b.panel); break;
+    case 'countdown': sfx.clockTick(ctx, b.panel, c.left <= 3); break;
+    case 'waveBeaten': sfx.waveBeaten(ctx, b.panel); break;
     case 'pause': sfx.pause(ctx, b.panel, c.isPaused); break;
-    case 'wave': sfx.wave(ctx, b.panel); break;
     // The battle lost: the score's stinger (the endless battle has no result screen to give it).
     case 'lost': if (music) music.sting(false); else sfx.lost(ctx, b.panel); break;
   }

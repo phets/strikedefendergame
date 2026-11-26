@@ -24,7 +24,8 @@ export type Cue =
   | { kind: 'ready' }
   | { kind: 'positionHit'; share: number }
   | { kind: 'pause'; isPaused: boolean }
-  | { kind: 'wave'; wave: number }
+  | { kind: 'countdown'; left: number }
+  | { kind: 'waveBeaten' }
   | { kind: 'lost' };
 
 /** How long before a wave comes it is warned of, s. */
@@ -35,7 +36,7 @@ export const ALARM_S = 3;
 
 /** What the cues remember of the last frame. */
 interface Memory {
-  bursts: number; aaT: number; shots: number; money: number; wave: number; nextIn: number; hold: number;
+  bursts: number; aaT: number; shots: number; money: number; wave: number; nextIn: number; inPlay: number[]; hold: number;
   isPaused: boolean; isLost: boolean; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>;
 }
 
@@ -69,8 +70,10 @@ export class Cues {
     if (hud) {
       if (hud.money > was.money) out.push({ kind: 'earned', amount: hud.money - was.money });
       if (hud.money < was.money) out.push({ kind: 'bought' });
-      // A wave is warned of WAVE_WARN_S before it comes (the siren), so the player hears it coming.
-      if (now.nextIn <= WAVE_WARN_S && was.nextIn > WAVE_WARN_S) out.push({ kind: 'wave', wave: hud.wave + 1 });
+      // The wave's clock in its last WAVE_WARN_S: a tick as each whole second passes.
+      const left = Math.ceil(now.nextIn);
+      if (left >= 1 && left <= WAVE_WARN_S && left < Math.ceil(was.nextIn)) out.push({ kind: 'countdown', left });
+      for (const w of was.inPlay) if (!now.inPlay.includes(w) && !hud.isLost) out.push({ kind: 'waveBeaten' });
       if (hud.isLost && !was.isLost) out.push({ kind: 'lost' });
       hud.assets.forEach((a, k) => {
         if (a.state.kind === 'ready' && was.states[k] && was.states[k] !== 'ready' && was.states[k] !== 'arriving') out.push({ kind: 'ready' });
@@ -90,7 +93,7 @@ function memoryOf(s: Snapshot): Memory {
   const hud = s.hud;
   return {
     bursts: newest(s.bursts), aaT: newest(s.aaMissiles), shots: newest(s.unitShots),
-    money: hud?.money ?? 0, wave: hud?.wave ?? 0, nextIn: hud?.next?.inS ?? Infinity, hold: s.positions?.[0]?.hold ?? 1,
+    money: hud?.money ?? 0, wave: hud?.wave ?? 0, nextIn: hud?.next?.inS ?? Infinity, inPlay: hud?.inPlay.map(w => w.wave) ?? [], hold: s.positions?.[0]?.hold ?? 1,
     isPaused: s.clock.isPaused, isLost: hud?.isLost ?? false,
     down: new Set(s.units.filter(u => u.health <= 0).map(u => u.id)),
     // An aircraft shot down falls (its health 0) until it hits the ground: where it was last seen falling.

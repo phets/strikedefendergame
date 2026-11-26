@@ -85,6 +85,10 @@ window.measureAll = async () => {
   'ready': await oneShots(1, (c, o) => sfx.ready(c, o, 0.1)), 'denied': await oneShots(1, (c, o) => sfx.denied(c, o, 0.1)),
   'pause': await oneShots(1, (c, o) => sfx.pause(c, o, true, 0.1)), 'wave': await oneShots(4, (c, o) => sfx.wave(c, o, 0.1)),
   'alarm': await oneShots(2, (c, o) => sfx.alarm(c, o, 0.2, 0.1)), 'lost': await oneShots(5, (c, o) => sfx.lost(c, o, 0.1)),
+  'coin': await oneShots(1, (c, o) => sfx.coin(c, o, 300, 0.1)), 'relay': await oneShots(1, (c, o) => sfx.relay(c, o, 0.1)),
+  'purchase': await oneShots(1.5, (c, o) => sfx.purchase(c, o, 0.1)), 'positionHit': await oneShots(1, (c, o) => sfx.positionHit(c, o, 0.1)),
+  'stamp': await oneShots(1, (c, o) => sfx.stamp(c, o, 0.1)), 'waveBeaten': await oneShots(1.5, (c, o) => sfx.waveBeaten(c, o, 0.1)),
+  'clockTick': await oneShots(1, (c, o) => sfx.clockTick(c, o, true, 0.1)), 'starPing': await oneShots(1.5, (c, o) => sfx.starPing(c, o, 2, 0.1)),
   'latch': await oneShots(1, (c, o) => latch(c, o, false, 0.1)),
   'radio': await oneShots(3, (c, o) => speak(c, o, { kind: 'checkIn', speaker: { kind: 'fac' }, isUrgent: false }, 0.1)),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
@@ -92,6 +96,8 @@ window.measureAll = async () => {
   'music-top': await score(20, () => 1),
 }; RAW = false; return r; };
 window.renderAll = async () => ({
+  'hud-moments': await oneShots(14, (c, o) => { sfx.coin(c, o, 50, 0.3); sfx.coin(c, o, 600, 0.9); sfx.relay(c, o, 1.6); sfx.purchase(c, o, 2.3); sfx.positionHit(c, o, 3.6);
+    sfx.waveBeaten(c, o, 4.6); for (let k = 10; k >= 1; k--) sfx.clockTick(c, o, k <= 3, 6.4 + (10 - k) * 0.5); sfx.stamp(c, o, 12); [0, 1, 2].forEach(k => sfx.starPing(c, o, k, 12.35 + 0.35 * k)); }),
   'music-build': await score(60, t => t / 50),
   'music-calm': await score(24, () => 0),
   'music-menu': await score(24, (t, m) => { m.menu(true); return 0; }),

@@ -44,7 +44,7 @@ describe('audio: heard from the camera', () => {
 const hud = (money: number, wave: number, arty: 'ready' | 'inbound', lost = false) => ({
   assets: [{ spec: { id: 'heavy' }, state: { kind: arty, inS: 5 }, hp: null }], money, wave, isLost: lost,
   // The next wave comes in 30 s at wave 0, in 8 s at wave 1 (inside the warning).
-  next: { at: { x: 0, y: 0 }, inS: wave === 1 ? 8 : 30, mix: [] },
+  next: { at: { x: 0, y: 0 }, inS: wave === 1 ? 8 : 30, mix: [] }, inPlay: wave === 1 ? [] : [{ wave: 0 }],
 }) as unknown as HudModel;
 /** A snapshot at `t` with `bursts`, `hud` and the position's hold. */
 const snap = (t: number, o: { bursts?: { t: number; radius: number }[]; hud?: HudModel; hold?: number; paused?: boolean; dead?: boolean } = {}): Snapshot => ({
@@ -70,12 +70,12 @@ describe('audio: what began this frame', () => {
     expect(hits(5, 0.6)).toBe(1);
   });
 
-  it('hears the money, a purchase, a wave, the battery firing, a kill, the position hit, the pause and the loss', () => {
+  it('hears the money, a purchase, the wave's clock, a wave beaten, the battery firing, a kill, the position hit, the pause and the loss', () => {
     const c = new Cues();
     c.next(snap(1));
     const kinds = (s: Snapshot) => c.next(s).map(q => q.kind);
     expect(kinds(snap(2, { hud: hud(100, 0, 'ready') }))).toEqual(['earned']);
-    expect(kinds(snap(3, { hud: hud(50, 1, 'inbound') }))).toEqual(['bought', 'wave', 'battery']);
+    expect(kinds(snap(3, { hud: hud(50, 1, 'inbound') }))).toEqual(['bought', 'countdown', 'waveBeaten', 'battery']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8 }))).toEqual(['knockedOut', 'positionHit']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8, paused: true }))).toEqual(['pause']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound', true), dead: true, hold: 0, paused: true }))).toEqual(['lost', 'positionHit']);
