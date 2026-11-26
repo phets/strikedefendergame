@@ -1,0 +1,198 @@
+/* The style "console" on the screens between missions (a video game; its battle half is src/ui/styles/console.css): a
+   1985 command post. Every number lives on phosphor glass or in a lamp window, set in dark moulded housings: the
+   wall-size situation screen (the area as vectors, the missions as lit nodes), the stars, the funds, the mission and
+   its start key, and the depot's rack of modules; the result is one console with a status window. Green is ours and
+   what can be had, amber what is picked and the stars, red the enemy, a loss and what is too dear. Flat on the screen
+   (no table, no paper); glows are one text-shadow or box-shadow, the scanlines one small repeating picture; no filter
+   is stacked. Lengths in em (src/ui/kit.css). Every rule is under :root[data-style="console"]. */
+:root[data-style="console"] .loop.kit {
+  --cx-g: #35f58a; --cx-gg: #c4ffdc; --cx-a: #ffab2e; --cx-aa: #ffe6b8; --cx-r: #ff4433; --cx-rr: #ffc9c0;
+  --cx-glow-g: 0 0 .16em #35f58a, 0 0 .55em #35f58a; --cx-glow-a: 0 0 .16em #ffab2e, 0 0 .55em #ffab2e; --cx-glow-r: 0 0 .16em #ff4433, 0 0 .55em #ff4433;
+  --cx-housing: linear-gradient(180deg, #32353c 0%, #202227 34%, #131417 100%);
+  --cx-housing-edge: inset 0 .16em 0 rgba(255, 255, 255, .22), inset 0 -.32em .2em rgba(0, 0, 0, .8), inset .14em 0 0 rgba(255, 255, 255, .07), inset -.14em 0 0 rgba(0, 0, 0, .45), 0 0 0 .12em #000, 0 1.6em 3em rgba(0, 0, 0, .6);
+  --cx-glass: radial-gradient(120% 130% at 50% 46%, #06281a 0%, #031208 52%, #010202 100%);
+  --cx-glass-amber: radial-gradient(120% 130% at 50% 46%, #2a1c06 0%, #120b02 52%, #020101 100%);
+  --cx-glass-red: radial-gradient(120% 130% at 50% 46%, #2c0a07 0%, #130403 52%, #020101 100%);
+  --cx-glass-edge: inset 0 0 1.5em .2em #000, 0 0 0 .34em #08090a, 0 .12em 0 .44em rgba(255, 255, 255, .13);
+  --cx-scan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='4' height='2' fill='%23000' fill-opacity='.3'/%3E%3C/svg%3E");
+  --cx-sheen: linear-gradient(118deg, rgba(255, 255, 255, .13) 0%, rgba(255, 255, 255, .03) 14%, transparent 28%), radial-gradient(130% 130% at 50% 50%, transparent 58%, rgba(0, 0, 0, .5) 100%);
+  --cx-key: linear-gradient(180deg, #4a4d54 0%, #2c2e33 42%, #1a1b1f 100%);
+  --cx-key-edge: inset 0 .14em 0 rgba(255, 255, 255, .34), inset 0 -.5em .3em rgba(0, 0, 0, .55), 0 .5em 0 #050506, 0 .75em .9em rgba(0, 0, 0, .75);
+  --cx-face: "Loop Digits", "Consolas", "Lucida Console", "Courier New", monospace;
+  --kit-name: var(--cx-face); --kit-num: var(--cx-face); --kit-name-weight: 400; --kit-num-weight: 400;
+  --kit-ink: var(--cx-gg); --kit-red: var(--cx-rr); --kit-green: var(--cx-gg); --kit-cash: var(--cx-gg);
+  --loop-pose: none; --loop-ground: #020303; --loop-lamp: none; --loop-lamp-result: none;
+  --loop-wood: radial-gradient(60% 50% at 34% 34%, rgba(40, 170, 100, .16), transparent 70%), radial-gradient(34% 40% at 86% 30%, rgba(255, 160, 40, .1), transparent 70%), linear-gradient(180deg, #0e1114 0%, #090b0d 62%, #020303 100%);
+  --loop-paper-bg: none; --loop-paper-edge: none; --loop-metal-drop: none; --loop-plate-image: none; --loop-frame-image: none;
+  --loop-light: var(--cx-gg); --loop-cap-ink: var(--cx-gg); --loop-cap-bg: var(--cx-key); --loop-clip-bg: none; --loop-string: transparent; --loop-tag-bg: #040505;
+  --loop-board-bg: var(--cx-housing); --loop-board-edge: var(--cx-housing-edge); --loop-rule: rgba(53, 245, 138, .4); --loop-rule-ring: transparent; --loop-map-bg: var(--cx-glass);
+}
+/* Nothing is turned or tilted; no rough ink; no paper things. */
+:root[data-style="console"] .loop :is(.map, .title, .funds, .tally, .next, .console, .board, .pay) { transform: none; filter: none; }
+:root[data-style="console"] .loop :is(.mission, .offer) { --tilt: 0deg !important; --tt: 0deg !important; }
+:root[data-style="console"] .loop :is(.clip, .ring, .stamp, .verdict, .next .fold, .lamp, .cap.go > svg, .phos > svg, .tally .big i, .keytag) { display: none; }
+:root[data-style="console"] .loop .wood { inset: 0; }
+:root[data-style="console"] .loop :is(.frame, .plate) { border: 0; }
+:root[data-style="console"] .loop .frame > .glass { inset: 0; opacity: 1; background: none; }
+
+/* The parts every housing has: its label, a vent, a lamp. */
+:root[data-style="console"] .loop .lbl { display: block; position: absolute; left: 2.4em; top: 1.2em; }
+:root[data-style="console"] .loop .lbl, :root[data-style="console"] .loop .tag em { font: 600 1.5em/1 "Bahnschrift", "DIN Alternate", "Arial Narrow", Arial, sans-serif; font-stretch: 100%; letter-spacing: .26em; color: #c9cdc4; opacity: .88; white-space: nowrap; }
+:root[data-style="console"] .loop .vent { display: block; position: absolute; height: 1em; border-radius: .2em; background: repeating-linear-gradient(90deg, #040405 0, #040405 .55em, rgba(255, 255, 255, .07) .55em, rgba(255, 255, 255, .07) .62em, transparent .62em, transparent 1.1em); }
+:root[data-style="console"] .loop .led { display: block; flex: none; width: 1.1em; height: 1.1em; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #4c4f55, #17181a 70%); box-shadow: 0 0 0 .13em #060607; }
+:root[data-style="console"] .loop .led.on { background: radial-gradient(circle at 36% 30%, #fff 0, var(--cx-gg) 22%, var(--cx-g) 60%, #0c6a3a 100%); box-shadow: 0 0 0 .13em #060607, 0 0 .9em .12em var(--cx-g); }
+:root[data-style="console"] .loop .led.amber.on { background: radial-gradient(circle at 36% 30%, #fff 0, var(--cx-aa) 22%, var(--cx-a) 60%, #7a4a00 100%); box-shadow: 0 0 0 .13em #060607, 0 0 .9em .12em var(--cx-a); }
+:root[data-style="console"] .loop :is(.wall, .funds, .tally, .console, .depot, .board) { background: var(--cx-housing); box-shadow: var(--cx-housing-edge); border-radius: 1.3em; }
+
+/* The situation screen: a housing on the wall, its glass, the area as vectors, the enemy's front, scanlines over all. */
+:root[data-style="console"] .loop .wall { display: block; left: 2.4em; top: 2em; width: 121em; height: 62.5em; border-radius: 1.6em; }
+:root[data-style="console"] .loop .wall .lbl { left: 4.6em; top: 1.1em; }
+:root[data-style="console"] .loop .wall .vent { left: 22em; right: 12em; top: 1.3em; }
+:root[data-style="console"] .loop .wall .led { position: absolute; top: 1.2em; right: 4.6em; }
+:root[data-style="console"] .loop .wall .led.amber { right: 7em; }
+:root[data-style="console"] .loop .map { left: 4.3em; top: 5.6em; width: 117.2em; height: 57em; overflow: hidden; border-radius: 2.6em / 3em; box-shadow: inset 0 0 4em 1em #000, 0 0 0 .5em #08090a, 0 .14em 0 .66em rgba(255, 255, 255, .13), 0 0 5em rgba(53, 245, 138, .14); }
+:root[data-style="console"] .loop.result .map { display: none; }
+:root[data-style="console"] .loop :is(.terrain, .front) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+:root[data-style="console"] .loop .terrain path { vector-effect: non-scaling-stroke; }
+:root[data-style="console"] .loop .terrain .contour { stroke: #1c7a4c; stroke-width: 1px; opacity: .75; }
+:root[data-style="console"] .loop .terrain .contour.index { stroke: #2aa468; stroke-width: 1.5px; opacity: .9; }
+:root[data-style="console"] .loop .terrain .town { stroke: #35f58a; opacity: .2; }
+:root[data-style="console"] .loop .terrain .water { stroke: #3fd0c0; stroke-width: 1px; opacity: .55; }
+:root[data-style="console"] .loop .terrain .water.river { stroke-width: 3px; opacity: .8; }
+:root[data-style="console"] .loop .terrain .road { stroke: #7dffb6; stroke-width: 1px; opacity: .4; }
+:root[data-style="console"] .loop .terrain .road.minor { stroke-width: 1.5px; opacity: .6; }
+:root[data-style="console"] .loop .terrain .road.major { stroke: #c4ffdc; stroke-width: 2.2px; opacity: .8; }
+:root[data-style="console"] .loop .front path { stroke: var(--cx-r); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+:root[data-style="console"] .loop .scan { display: block; position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit; background: var(--cx-sheen), var(--cx-scan) 0 0 / .56em .56em; }
+:root[data-style="console"] .loop .route polyline { stroke: var(--cx-gg); stroke-width: 4; stroke-dasharray: none; filter: none; opacity: .85; }
+:root[data-style="console"] .loop .title { left: 7.4em; top: 7.6em; padding: 0 0 .8em; gap: 1.6em; background: none; border-bottom: .2em solid rgba(53, 245, 138, .6); pointer-events: none; }
+:root[data-style="console"] .loop .title b { font-size: 6em; letter-spacing: .1em; text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .title span { font-size: 6em; letter-spacing: .06em; opacity: 1; text-shadow: var(--cx-glow-g); }
+
+/* A mission: a lit node at its place, a label tag beside it (its name, its number, its star lamps). */
+:root[data-style="console"] .loop .mission { width: 0; height: 0; transform: none; }
+:root[data-style="console"] .loop .mission.flip { margin-left: 0; }
+:root[data-style="console"] .loop .pin, :root[data-style="console"] .loop .mission.flip .pin { left: -1.6em; top: -1.6em; width: 3.2em; height: 3.2em; border-radius: 50%; border: .4em solid var(--cx-gg); background: radial-gradient(circle, var(--cx-gg) 0 26%, #03140b 30%); box-shadow: 0 0 1em var(--cx-g), 0 0 0 .5em rgba(1, 9, 5, .8); transform: none; transition: box-shadow var(--kit-t), border-color var(--kit-t); }
+:root[data-style="console"] .loop .mission .slip { inset: auto; left: 3.4em; top: 1.6em; width: max-content; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: baseline; gap: .3em 1em; padding: .7em 1.1em .6em; background: rgba(1, 9, 5, .84); border: .16em solid var(--cx-g); border-radius: .2em; color: var(--cx-gg); text-shadow: var(--cx-glow-g); transition: border-color var(--kit-t), color var(--kit-t), box-shadow var(--kit-t); }
+:root[data-style="console"] .loop .mission.flip .slip { left: auto; right: 3.4em; }
+:root[data-style="console"] .loop .mission .nm, :root[data-style="console"] .loop .mission .nm.long { grid-row: 1; grid-column: 1; margin: 0; font-size: 3em; letter-spacing: .04em; }
+:root[data-style="console"] .loop .mission .no { grid-row: 1; grid-column: 2; font-size: 2em; opacity: .8; text-align: right; }
+:root[data-style="console"] .loop .mission .stars { grid-row: 2; grid-column: 1 / span 2; gap: .3em; }
+:root[data-style="console"] .loop .mission:not(:disabled):hover, :root[data-style="console"] .loop .mission:focus-visible { transform: none; }
+:root[data-style="console"] .loop .mission:not(:disabled):hover .slip { box-shadow: 0 0 1.4em rgba(53, 245, 138, .5); }
+:root[data-style="console"] .loop .mission.now .slip { border-color: var(--cx-a); border-width: .26em; background: rgba(14, 7, 0, .88); color: var(--cx-aa); text-shadow: var(--cx-glow-a); box-shadow: 0 0 1.6em rgba(255, 171, 46, .35); }
+:root[data-style="console"] .loop .mission.now .pin { border-color: var(--cx-aa); background: radial-gradient(circle, #ffc45c 0 26%, #1a0c00 30%); box-shadow: 0 0 1.2em var(--cx-a), 0 0 0 .5em rgba(14, 7, 0, .8); }
+/* The one picked: brackets round its node. */
+:root[data-style="console"] .loop .mission.now .pin::before { content: ""; position: absolute; inset: -2.6em; --b: var(--cx-aa); --l: 1.8em; --w: .3em;
+  background: linear-gradient(var(--b), var(--b)) 0 0 / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 0 0 / var(--w) var(--l), linear-gradient(var(--b), var(--b)) 100% 0 / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 100% 0 / var(--w) var(--l),
+    linear-gradient(var(--b), var(--b)) 0 100% / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 0 100% / var(--w) var(--l), linear-gradient(var(--b), var(--b)) 100% 100% / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 100% 100% / var(--w) var(--l);
+  background-repeat: no-repeat; animation: cx-lock-on var(--kit-t) ease-out; }
+@keyframes cx-lock-on { from { inset: -5em; opacity: 0; } }
+:root[data-style="console"] .loop .mission.locked :is(.slip, .pin) { filter: none; opacity: .45; box-shadow: none; }
+:root[data-style="console"] .loop .mission.locked .slip { text-shadow: none; }
+:root[data-style="console"] .loop .mission.locked .stars { visibility: visible; }
+:root[data-style="console"] .loop .lockmark { left: -1.3em; top: -5em; width: 2.6em; height: 2.6em; color: var(--cx-gg); opacity: .7; }
+
+/* The stars: lamps, amber when earned (each slot's size is its own font-size). */
+:root[data-style="console"] .loop :is(.stars i, .tally .row i, .next .band i, .trio .slot > i) { background: none; display: grid; place-items: center; width: 1em; height: 1em; }
+:root[data-style="console"] .loop :is(.stars i, .tally .row i, .next .band i, .trio .slot > i)::before { content: "\2606"; font: 400 1em/1 "Segoe UI Symbol", "Arial Unicode MS", sans-serif; color: #7a5a22; text-shadow: none; }
+:root[data-style="console"] .loop :is(.stars i.on, .tally .row i.on, .next .band i, .trio .slot.on > i)::before { content: "\2605"; color: #ffd591; text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .stars i { font-size: 2.8em; }
+
+/* The consoles on the right: the stars (and the gate to the next place), the funds, the mission and its start key. */
+:root[data-style="console"] .loop .tally { left: 127em; right: auto; top: 2em; width: 48.4em; height: 22.4em; padding: 4.2em 2.4em 0; }
+:root[data-style="console"] .loop .tally .big { height: 9em; padding: 0 1.6em; gap: 1.4em; justify-content: center; border-radius: 1em / 1.25em; background: var(--cx-glass-amber), #020101; box-shadow: var(--cx-glass-edge); color: var(--cx-aa); }
+:root[data-style="console"] .loop .tally .big::before { content: "\2605"; font: 400 5.4em/1 "Segoe UI Symbol", "Arial Unicode MS", sans-serif; color: #ffd591; text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .tally .big span { font-size: 6.6em; letter-spacing: .06em; text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .tally .big small { opacity: .7; margin: 0 .1em; }
+:root[data-style="console"] .loop .tally .row { margin-top: 1.8em; height: 5em; padding: 0 1.2em; align-items: center; justify-content: space-between; border-radius: .9em; background: #08090a; box-shadow: inset 0 .25em .6em #000, 0 .12em 0 rgba(255, 255, 255, .12); }
+:root[data-style="console"] .loop .tally .row i { font-size: 3em; }
+:root[data-style="console"] .loop .tally .gate { width: 2.6em; height: 3.6em; display: grid; place-items: center; color: var(--cx-aa); border: solid var(--cx-a); border-width: 0 .2em; box-shadow: 0 0 .8em rgba(255, 171, 46, .5); }
+:root[data-style="console"] .loop .tally .gate .lock { position: static; width: 2em; height: 2em; }
+:root[data-style="console"] .loop .tally .gate .bar { display: none; }
+:root[data-style="console"] .loop .funds { left: 127em; right: auto; top: 26.4em; width: 48.4em; height: 15.6em; }
+:root[data-style="console"] .loop .funds .phos { inset: 4.2em auto 2.2em 2.4em; width: 24em; padding: 0 1.6em; justify-content: flex-end; border-radius: 1em / 1.25em; background: var(--cx-glass), #010202; box-shadow: var(--cx-glass-edge), 0 0 2.2em rgba(53, 245, 138, .16); }
+:root[data-style="console"] .loop .phos span { font-size: 6.6em; letter-spacing: .08em; text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .funds .vent { left: 29.4em; right: 2.6em; top: 5.6em; height: 6.4em; }
+:root[data-style="console"] .loop .console, :root[data-style="console"] .loop.last .console { left: 127em; right: auto; top: 44em; width: 48.4em; height: 20.5em; display: block; padding: 0; }
+:root[data-style="console"] .loop .picked { display: flex; position: absolute; left: 2.4em; top: 6.2em; width: 19em; height: 9.6em; align-items: center; justify-content: center; overflow: hidden; border-radius: 1em / 1.25em; background: var(--cx-glass-amber), #020101; box-shadow: var(--cx-glass-edge); }
+:root[data-style="console"] .loop .picked b { font: 400 3em/1 var(--cx-face); letter-spacing: .04em; color: var(--cx-aa); text-shadow: var(--cx-glow-a); white-space: nowrap; }
+:root[data-style="console"] .loop .guard { display: block; position: absolute; left: 23.6em; right: 2.4em; top: 4em; height: 1.3em; border-radius: .3em; background: repeating-linear-gradient(-45deg, #c8301f 0, #c8301f 1.1em, #1c1c1c 1.1em, #1c1c1c 2.2em); box-shadow: inset 0 .12em 0 rgba(255, 255, 255, .3), 0 .3em .5em rgba(0, 0, 0, .7); }
+:root[data-style="console"] .loop .cap { border-radius: .8em; box-shadow: var(--cx-key-edge); transition: transform var(--kit-t-snap), box-shadow var(--kit-t-snap), filter var(--kit-t-snap); }
+:root[data-style="console"] .loop .cap svg { color: var(--cx-gg); opacity: 1; filter: drop-shadow(0 0 .5em var(--cx-g)); }
+:root[data-style="console"] .loop .cap:not(:disabled):active { background: var(--cx-key); transform: translateY(.35em); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .34), 0 .15em 0 #050506; }
+:root[data-style="console"] .loop .cap.go { position: absolute; left: 23.6em; top: 6.2em; width: 22.4em; height: 9.6em; background: radial-gradient(circle at 50% 56%, rgba(53, 245, 138, .7), rgba(53, 245, 138, .18) 72%), var(--cx-key); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .5), inset 0 -.4em .3em rgba(0, 0, 0, .4), 0 .5em 0 #050506, 0 0 1.6em rgba(53, 245, 138, .55); }
+:root[data-style="console"] .loop .cap.go:disabled { background: var(--cx-key); box-shadow: var(--cx-key-edge); }
+:root[data-style="console"] .loop .cap.go:not(:disabled):active { box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .5), 0 .15em 0 #050506, 0 0 2.2em rgba(53, 245, 138, .8); }
+:root[data-style="console"] .loop .word { display: block; font: 400 4em/1 var(--cx-face); letter-spacing: .24em; padding-left: .24em; color: #f2fff7; text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .cap.go:disabled .word { color: #5b6a62; text-shadow: none; }
+
+/* The next place: a tag on the screen's edge, what opens it. */
+:root[data-style="console"] .loop .next { left: 100em; right: auto; top: 9em; width: auto; height: auto; z-index: 3; }
+:root[data-style="console"] .loop .next .band { position: static; height: 4.4em; padding: 0 1em; gap: .6em; background: rgba(14, 7, 0, .86); border: .16em dashed var(--cx-a); color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .next .band svg { width: 2.6em; height: 2.6em; }
+:root[data-style="console"] .loop .next .band i { font-size: 2.6em; }
+
+/* The depot: a rack of modules. A module: a small screen (the portrait in phosphor, or a pictogram), its name, and
+   its price in a window with a lamp; OWNED in green once bought; a red padlock and a red price when too dear. */
+:root[data-style="console"] .loop .depot { display: block; left: 2.4em; right: 2.4em; top: 66.6em; height: 31.6em; border-radius: 1.6em 1.6em .6em .6em; }
+:root[data-style="console"] .loop .depot .vent { left: 16em; right: 3em; top: 1.3em; }
+:root[data-style="console"] .loop .offers { left: 4.8em; right: 4.8em; top: 70.4em; height: 26em; gap: 1.4em; justify-content: center; }
+:root[data-style="console"] .loop .offer, :root[data-style="console"] .loop .offer.unit { flex: 1 1 0; font-size: 1em; max-width: 19em; height: 25.4em; transform: none; }
+:root[data-style="console"] .loop .offer .body { inset: 0 0 5.6em; border-radius: .8em .8em .3em .3em; background: linear-gradient(180deg, #56574f 0%, #3c3d37 36%, #2a2b27 100%); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .32), inset 0 -.35em .25em rgba(0, 0, 0, .5), 0 0 0 .1em #000, 0 .6em .9em rgba(0, 0, 0, .7); transition: transform var(--kit-t) var(--kit-ease-soft), box-shadow var(--kit-t); }
+:root[data-style="console"] .loop .offer:not(:disabled):hover .body, :root[data-style="console"] .loop .offer:focus-visible .body { transform: translateY(-.8em); box-shadow: inset 0 .14em 0 rgba(255, 255, 255, .4), 0 0 0 .1em #000, 0 1.4em 1.2em rgba(0, 0, 0, .8), 0 0 1.6em rgba(53, 245, 138, .3); }
+:root[data-style="console"] .loop .offer:not(:disabled):hover, :root[data-style="console"] .loop .offer:focus-visible, :root[data-style="console"] .loop .offer:not(:disabled):active, :root[data-style="console"] .loop .offer.own { transform: none; }
+:root[data-style="console"] .loop .offer .screen, :root[data-style="console"] .loop .offer.unit .frame, :root[data-style="console"] .loop .offer.card .paper { position: absolute; inset: 1.2em 1em 6.2em; display: block; padding: 0; overflow: hidden; border-radius: .8em / 1em; background: var(--cx-glass), #010202; box-shadow: var(--cx-glass-edge); }
+:root[data-style="console"] .loop .offer .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--cx-sheen), var(--cx-scan) 0 0 / .56em .56em; }
+/* The portrait in phosphor: one filter, the picture's greys turned to green. */
+:root[data-style="console"] .loop .offer.unit img { max-width: 96%; max-height: 92%; filter: grayscale(1) brightness(1.5) contrast(1.3) sepia(1) hue-rotate(75deg) saturate(3.2); transition: opacity var(--kit-t); }
+:root[data-style="console"] .loop .offer svg.pic, :root[data-style="console"] .loop .offer.unit .frame svg.pic, :root[data-style="console"] .loop .offer.card svg.pic { position: absolute; left: 50%; top: 50%; width: 6.6em; height: 6.6em; margin: -3.3em 0 0 -3.3em; inset: auto; left: 50%; top: 50%; color: var(--cx-gg); filter: drop-shadow(0 0 .5em var(--cx-g)); }
+:root[data-style="console"] .loop .offer .name, :root[data-style="console"] .loop .offer.card .name { position: absolute; left: .2em; right: .2em; top: auto; bottom: 1.5em; font-size: 2.6em; letter-spacing: .02em; color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .offer .name.long, :root[data-style="console"] .loop .offer.card .name.long { font-size: 1.9em; bottom: 2.3em; letter-spacing: 0; }
+:root[data-style="console"] .loop .tag { left: 0; right: 0; bottom: 0; width: auto; height: 4.6em; margin: 0; padding: 0 1em; transform: none; justify-content: space-between; border-radius: .45em; box-shadow: inset 0 .22em .55em #000, 0 .1em 0 rgba(255, 255, 255, .12); color: var(--cx-gg); opacity: 1; }
+:root[data-style="console"] .loop .tag::before { display: none; }
+:root[data-style="console"] .loop .tag b { font-size: 3.4em; letter-spacing: .06em; text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .tag .led { background: radial-gradient(circle at 36% 30%, #fff 0, var(--cx-gg) 22%, var(--cx-g) 60%, #0c6a3a 100%); box-shadow: 0 0 0 .13em #060607, 0 0 .9em .12em var(--cx-g); }
+:root[data-style="console"] .loop .offer.dear .body { filter: none; background: linear-gradient(180deg, #34352f, #22231f 40%, #171815); }
+:root[data-style="console"] .loop .offer.dear .screen { background: var(--cx-glass-red), #020101; }
+:root[data-style="console"] .loop .offer.dear :is(img, svg.pic) { opacity: .22; }
+:root[data-style="console"] .loop .offer.dear .name { color: var(--cx-rr); text-shadow: var(--cx-glow-r); opacity: .8; }
+:root[data-style="console"] .loop .offer.dear .shut { display: block; position: absolute; left: 50%; top: 50%; z-index: 2; width: 4.4em; height: 4.4em; margin: -2.2em 0 0 -2.2em; color: var(--cx-rr); filter: drop-shadow(0 0 .5em var(--cx-r)); }
+:root[data-style="console"] .loop .offer.dear .tag { color: var(--cx-rr); }
+:root[data-style="console"] .loop .offer.dear .tag b { text-shadow: var(--cx-glow-r); }
+:root[data-style="console"] .loop .offer.dear .tag .led { background: radial-gradient(circle at 36% 30%, #fff 0, var(--cx-rr) 22%, var(--cx-r) 60%, #6a0c06 100%); box-shadow: 0 0 0 .13em #060607, 0 0 .9em .12em var(--cx-r); }
+:root[data-style="console"] .loop .offer.own .body { transform: translateY(.4em); }
+:root[data-style="console"] .loop .offer.own .tag { opacity: 1; transform: none; }
+:root[data-style="console"] .loop .offer.own .tag b { display: none; }
+:root[data-style="console"] .loop .offer.own .tag em { display: block; font-style: normal; font-size: 2em; letter-spacing: .14em; color: var(--cx-gg); opacity: 1; text-shadow: var(--cx-glow-g); animation: cx-lit var(--kit-t) ease-out; }
+@keyframes cx-lit { from { opacity: 0; } }
+
+/* The result: one console. Its head, a status window (green or red), three star lamps each over its condition's
+   small screen, the pay in an amber window, and the keys in a well. */
+:root[data-style="console"] .loop .board { top: 3em; width: 108em; height: 94em; margin-left: -54em; }
+:root[data-style="console"] .loop .sheet { left: 3em; right: 3em; top: 2em; bottom: 3em; padding: 2em 1.6em; box-shadow: none; }
+:root[data-style="console"] .loop .sheet .head { border-bottom: 0; padding: 0 1em; height: 5em; border-radius: .6em; background: #08090a; box-shadow: inset 0 .25em .6em #000, 0 .12em 0 rgba(255, 255, 255, .12); color: var(--cx-gg); }
+:root[data-style="console"] .loop .sheet .head :is(span, b, em) { font-size: 3em; text-shadow: var(--cx-glow-g); opacity: 1; }
+:root[data-style="console"] .loop .status { display: grid; place-items: center; position: relative; margin-top: 2.4em; height: 21em; overflow: hidden; border-radius: 1.6em / 2em; background: var(--cx-glass), #010202; box-shadow: var(--cx-glass-edge), 0 0 4em rgba(53, 245, 138, .18); animation: cx-lit var(--kit-t-flare) ease-out; }
+:root[data-style="console"] .loop .status::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--cx-sheen), var(--cx-scan) 0 0 / .56em .56em; }
+:root[data-style="console"] .loop .status b { font: 400 15em/1 var(--cx-face); letter-spacing: .2em; padding-left: .2em; color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop.lost .status { background: var(--cx-glass-red), #020101; box-shadow: var(--cx-glass-edge), 0 0 4em rgba(255, 68, 51, .2); }
+:root[data-style="console"] .loop.lost .status b { color: var(--cx-rr); text-shadow: var(--cx-glow-r); }
+:root[data-style="console"] .loop .trio { top: 34em; left: 6em; right: 6em; }
+:root[data-style="console"] .loop .trio .slot { gap: 1em; }
+:root[data-style="console"] .loop .trio .slot > i, :root[data-style="console"] .loop .trio .slot:nth-child(2) > i { font-size: 12em; margin-top: 0; }
+:root[data-style="console"] .loop .cond { width: 12em; height: 9em; border: 0; border-radius: .8em / 1em; background: var(--cx-glass), #010202; box-shadow: var(--cx-glass-edge); }
+:root[data-style="console"] .loop .cond .pic { color: var(--cx-gg); filter: drop-shadow(0 0 .5em var(--cx-g)); }
+:root[data-style="console"] .loop .cond .mark { right: -3.4em; bottom: 1em; }
+:root[data-style="console"] .loop .cond .mark g { filter: none; }
+:root[data-style="console"] .loop .cond .mark.yes { color: var(--cx-g); }
+:root[data-style="console"] .loop .cond .mark.no { color: var(--cx-r); }
+:root[data-style="console"] .loop .pay { bottom: 19.6em; width: 46em; height: 11em; margin-left: -23em; background: none; }
+:root[data-style="console"] .loop .pay .lbl { left: -9em; top: 4.6em; }
+:root[data-style="console"] .loop .pay .phos { border-radius: 1em / 1.25em; background: var(--cx-glass-amber), #020101; box-shadow: var(--cx-glass-edge); color: var(--cx-aa); padding: 0 2em; justify-content: center; }
+:root[data-style="console"] .loop .pay .phos span { font-size: 7.4em; color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .pay .bar { left: 2em; right: 2em; bottom: .9em; background: rgba(255, 171, 46, .2); }
+:root[data-style="console"] .loop .pay .bar b { background: var(--cx-aa); box-shadow: 0 0 .6em var(--cx-a); }
+:root[data-style="console"] .loop .ctl { bottom: 5em; height: 12em; gap: 1.6em; padding: 0 1.2em; transform: translateX(-50%); border-radius: .9em; background: #08090a; box-shadow: inset 0 .25em .6em #000, 0 .12em 0 rgba(255, 255, 255, .12); }
+:root[data-style="console"] .loop .ctl .cap { width: 9.6em; height: 9em; }
+:root[data-style="console"] .loop .ctl .cap:focus-visible { box-shadow: var(--cx-key-edge), 0 0 1.6em rgba(53, 245, 138, .55); }
