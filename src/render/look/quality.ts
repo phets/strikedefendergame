@@ -71,6 +71,8 @@ const PROBES: readonly { letter: string; has: (r: Rung) => boolean; flip: (r: Ru
 /** The frame times, ms: slower than `slow` steps down, faster than `fast` (for `upAfter` s) steps up; the dynamic
  * resolution aims at `aim`. */
 const TARGET = { slow: 40, fast: 24, aim: 30, upAfter: 4, settle: 2.5, forget: 60 } as const;
+/** Whether the read-out (frame time, rung, scale) shows at the top left: `?readout` on the page. */
+const READOUT = new URLSearchParams(globalThis.location?.search ?? '').has('readout');
 /** How far the dynamic resolution may go below a rung's scale, as a share of it. */
 const SCALE_FLOOR = 0.8;
 
@@ -84,6 +86,9 @@ export function qualityLadder(apply: (rung: Rung, scale: number, index: number) 
   let played = 0;
   const readout = document.body.appendChild(document.createElement('div'));
   readout.style.cssText = 'position: fixed; left: 8px; top: 6px; font: 11px monospace; color: rgba(230,235,240,0.75); text-shadow: 0 0 2px #000; pointer-events: none; z-index: 5;';
+  // (Shown only for the measures, `?readout`, or while a feature is probed (F): never in play, where the HUD's wave strip
+  // has that corner: the lead, 2026-11-26.)
+  const isShown = () => READOUT || probe >= 0;
   const set = (k: number) => {
     rung = Math.max(0, Math.min(RUNGS.length - 1, k));
     scale = lastScale = RUNGS[rung]!.scale;
@@ -107,6 +112,7 @@ export function qualityLadder(apply: (rung: Rung, scale: number, index: number) 
       ema += (dtMs - ema) * 0.08;
       sinceChange += dtMs / 1000;
       played += dtMs / 1000;
+      readout.style.display = isShown() ? '' : 'none';
       readout.textContent = `${ema.toFixed(1)}  ${RUNGS[rung]!.name ?? rung}${auto ? '' : '·'}  ${scale.toFixed(2)}${probed()}`;
       if (!auto || sinceChange < TARGET.settle) return;
       if (ema > TARGET.slow) {
