@@ -20,7 +20,7 @@
  *
  * @module
  */
-import type { ChapterModel, ConditionLine, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
+import type { ChapterModel, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
 import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit } from '../kit';
 import consoleSheet from '../styles/console.outer.css?inline';
@@ -76,7 +76,49 @@ const GLYPHS = Object.fromEntries(Object.entries({
 }).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]).concat([['upgrade', UPGRADE]])) as Record<'again' | 'chapter' | 'cond-aircraft' | 'cond-airdefence' | 'cond-line' | 'cond-multi' | 'cond-position' | 'cond-thrift' | 'cond-time' | 'cross' | 'currency' | 'lock' | 'next' | 'play' | 'tick' | 'upgrade', string>;
 
 /** The pictogram of each star condition. */
-const CONDITION: Readonly<Record<ConditionLine['is'], keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi' };
+const CONDITION: Readonly<Record<string, keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi' };
+
+/** A star as the screens show it (the model's `StarView`): its id, its pictogram's key, its short label, what it
+ * needs, the figure reached (the best so far before a mission, this run's after it; none when there is none), and
+ * whether it is still open, met or failed. */
+interface StarLine { id: string; picto: string; label: string; target: string; now: string; state: 'open' | 'met' | 'failed' }
+
+/** A condition as an older model gave it (its id, its figure against its target, whether it was met). */
+interface OldLine { is: string; figure: number; target: number; isMet: boolean }
+
+/** Each condition's label and how its target reads, for a model that gives only numbers. */
+const OLD: Readonly<Record<string, { label: string; target: (n: number) => string; now: (n: number) => string }>> = {
+  hold: { label: 'HOLD', target: n => `\u2265 ${n} %`, now: n => `${n} %` }, keepOut: { label: 'KEEP OUT', target: n => `\u2264 ${n}`, now: n => `${n}` },
+  noLoss: { label: 'NO LOSS', target: n => `\u2264 ${n}`, now: n => `${n}` }, aaQuick: { label: 'AA DOWN', target: n => `\u2264 ${n} s`, now: n => `${n} s` },
+  tempo: { label: 'TEMPO', target: n => `\u2265 ${n}`, now: n => `${n}` }, thrift: { label: 'SPEND', target: n => `\u2264 $${n}`, now: n => `$${n}` },
+  multiKill: { label: 'MULTI', target: n => `\u2265 ${n}`, now: n => `${n}` },
+};
+
+/** The win's star, for a model that does not describe it. */
+const winLine = (state: StarLine['state']): StarLine => ({ id: 'win', picto: 'hold', label: 'HOLD', target: 'TO END', now: '', state });
+
+/** A list of stars as the screens show them: the model's own views (`starViews`, beside its pips) as they are; where
+ * a model gives only the pips, those become views (the win first; `old` its conditions when it gives them, for their
+ * labels and figures; `lost` a run lost). */
+function linesOf(from: { stars: readonly boolean[]; starViews?: readonly StarLine[] }, old: readonly OldLine[] = [], lost = false): StarLine[] {
+  if (from.starViews?.length) return [...from.starViews];
+  const stars = from.stars;
+  return stars.map((s, j) => {
+    const state = s ? 'met' : lost ? 'failed' : 'open', c = old[j - (stars.length - old.length)], text = c ? OLD[c.is] : undefined;
+    if (!c) return j === 0 ? winLine(state) : { id: `${j}`, picto: '', label: '', target: '', now: '', state };
+    return { id: c.is, picto: c.is, label: text?.label ?? c.is.toUpperCase(), target: text?.target(c.target) ?? `${c.target}`, now: text?.now(c.figure) ?? `${c.figure}`, state: lost ? 'failed' : c.isMet ? 'met' : 'failed' };
+  });
+}
+
+/** A star's pictogram: its key is a condition's id or a pictogram's own name; the win's flag for any other. */
+const pictoOf = (line: StarLine): keyof typeof GLYPHS => CONDITION[line.picto] ?? ([line.picto, `cond-${line.picto}`].find(k => k in GLYPHS) as keyof typeof GLYPHS | undefined) ?? 'cond-position';
+
+/** A figure on a screen: a plain number is marked `num` (a style may draw it in its figures' face). */
+const figure = (text: string, cls = '') => `<span class="${cls}${/^\d+$/.test(text) ? ' num' : ''}">${text}</span>`;
+
+/** The three rows that say what a mission's stars need (the chapter screen, before it is played): for each its lamp
+ * (lit once earned), its pictogram, its label, what it needs, and the best figure so far beside it when there is one. */
+const aimRows = (lines: readonly StarLine[]) => lines.map(l => `<div class="aim ${l.state}"><i></i>${l.label ? `${glyph(pictoOf(l), 'pic')}<b>${l.label}</b>${figure(l.target, 'tgt')}${l.now ? figure(l.now, 'best') : ''}` : ''}</div>`).join('');
 
 /** The rough edges of ink and wax: a grease pencil's line, a rubber stamp's ink, a pencilled mark. */
 const DEFS = '<svg class="defs" aria-hidden="true"><defs>'
@@ -199,7 +241,7 @@ function chapterHtml(m: ChapterModel): string {
     + `<div class="abs tally paper"><div class="clip"></div>${label('STARS')}${label('GATE', 'gate-lbl')}<div class="big"><i></i><span></span></div><div class="gatewin cx"><i class="led"></i><b class="need"></b><u>OF</u><b class="all"></b></div><div class="row"></div></div>`
     + (m.next ? `<div class="abs next"><div class="fold"></div><div class="band paper">${m.next.isOpen ? '' : glyph('lock')}<span>${m.next.need}</span><i></i></div></div>` : '')
     + `<div class="abs console plate">${label('MISSION')}<div class="picked cx"><b></b></div><i class="guard cx"></i><button class="cap go" data-smoke="start" data-sound="tile">${glyph('play')}<b class="word cx">START</b><span class="keytag"><b></b></span></button></div>`
-    + `<div class="abs depot cx">${label('DEPOT')}<i class="vent"></i></div>`
+    + `<div class="abs aims paper"></div><div class="abs depot cx">${label('DEPOT')}<i class="vent"></i></div>`
     + `<div class="abs offers" style="--fit:${fit.toFixed(3)}">${offers.map(offerCard).join('')}</div></div>`;
 }
 
@@ -234,6 +276,7 @@ function showChapter(s: ChapterScreen, isFirst: boolean): void {
   go.disabled = !picked;
   go.querySelector('.keytag b')!.textContent = picked ? `${picked.n}` : '';
   q('.console .picked b').textContent = picked ? picked.name.toUpperCase() : '';
+  q('.aims').innerHTML = picked ? aimRows(linesOf(picked)) : '';
   q('.tally .big span').innerHTML = `${m.stars}<small>/</small><em>${m.next ? m.next.need : m.slots}</em>`;
   q('.tally .gatewin .need').textContent = `${m.gate}`;
   q('.tally .gatewin .all').textContent = `${m.slots}`;
@@ -282,14 +325,13 @@ export function chapterScreen(host: HTMLElement, m: ChapterModel, play: (id: str
   if (isFirst) s.root.querySelector<HTMLElement>('.cap.go')?.focus({ preventScroll: true });
 }
 
-/** One star of the result with what is under it: the star stamped if earned; its pictogram (the win's, or its
- * condition's) with a tick or a cross (on a loss only the win is crossed); and, for a style of lamps, a lamp lit when
- * it was met. */
-function resultSlot(r: ResultModel, j: number): string {
-  const c = r.conditions[j - (r.stars.length - r.conditions.length)], isMet = c ? c.isMet : r.won;
-  const mark = !r.won && c ? '' : glyph(isMet ? 'tick' : 'cross', `mark ${isMet ? 'yes' : 'no'}`, 3.4, 'loop-rough');
-  return `<div class="slot ${r.stars[j] ? 'on' : ''}" style="--k:${j}"><i></i><div class="cond">${glyph(c ? CONDITION[c.is] : 'cond-position', 'pic')}${mark}</div>`
-    + `<b class="led cx${isMet && r.won ? ' on' : ''}"></b></div>`;
+/** One star of the result with what is under it: the star stamped if earned; its pictogram with a tick or a cross (on
+ * a loss only the win is crossed); its label and the figure reached against what it needed (the figure alone marked
+ * met or failed); and, for a style of lamps, a lamp lit when it was met. */
+function resultSlot(l: StarLine, j: number, won: boolean): string {
+  const isMet = l.state === 'met', mark = !won && j > 0 ? '' : glyph(isMet ? 'tick' : 'cross', `mark ${isMet ? 'yes' : 'no'}`, 3.4, 'loop-rough');
+  return `<div class="slot ${isMet ? 'on' : ''} ${l.state}" style="--k:${j}"><i></i><div class="cond">${glyph(pictoOf(l), 'pic')}${mark}</div>`
+    + `<div class="said"><b>${l.label}</b><p>${l.now ? `${figure(l.now, 'now')}<u>/</u>` : ''}${figure(l.target, 'tgt')}</p></div><b class="led cx${isMet ? ' on' : ''}"></b></div>`;
 }
 
 /** The result screen of `r` in `host`: `again`, `next` (no cap without a next mission) and `chapter`. */
@@ -298,7 +340,7 @@ export function resultScreen(host: HTMLElement, r: ResultModel, again: () => voi
   root.innerHTML = `${DEFS}<div class="scene">${TABLE}<div class="abs map"></div>`
     + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${clockOf(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
     + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
-    + `<div class="trio">${r.stars.map((_, j) => resultSlot(r, j)).join('')}</div></div><div class="clip"></div></div>`
+    + `<div class="trio">${linesOf(r, (r as { conditions?: OldLine[] }).conditions, !r.won).map((l, j) => resultSlot(l, j, r.won)).join('')}</div></div><div class="clip"></div></div>`
     + `<div class="abs pay frame">${label('PAY')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>0</span></div><div class="bar"><b></b></div>${label('FUNDS', 'total-lbl')}<div class="total cx"><b>${r.currency}</b></div></div>`
     + `<div class="abs desk cx"></div><div class="abs ctl plate"><button class="cap" data-sound="tile" data-do="again">${glyph('again')}</button>${next ? `<button class="cap" data-sound="tile" data-do="next">${glyph('next')}</button>` : ''}<button class="cap" data-sound="tile" data-do="chapter">${glyph('chapter')}</button></div></div>`;
   const acts: Record<string, (() => void) | undefined> = { again, next, chapter };

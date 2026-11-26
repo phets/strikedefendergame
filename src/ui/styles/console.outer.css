@@ -350,3 +350,43 @@
 /* A loss: the status screen's glass is dark red under its red word (the bezel is the same). */
 :root[data-style="console"] .loop.lost .status::before { content: ""; position: absolute; inset: .8em; border-radius: .6em; background: radial-gradient(120% 130% at 50% 46%, #3a0d09 0%, #1a0504 55%, #060101 100%); }
 :root[data-style="console"] .loop .status b { position: relative; }
+
+/* ---- What the stars need. Before the mission: the MISSION unit grows downward (the funds shrink to a strip) and
+   holds, under the mission's name and START, a row for each of its three stars: its lamp, its pictogram, its label,
+   what it needs, and the best figure so far beside it. The second most readable thing on the page, after START. ---- */
+:root[data-style="console"] .loop .funds { top: 25.4em; height: 9.6em; }
+:root[data-style="console"] .loop .funds .lbl { top: 4em; }
+:root[data-style="console"] .loop .funds .phos { inset: 1.6em 2.4em 2em auto; width: 26em; }
+:root[data-style="console"] .loop .funds .phos span { font-size: 5em; }
+:root[data-style="console"] .loop .funds .vent { display: none; }
+:root[data-style="console"] .loop .console, :root[data-style="console"] .loop.last .console { top: 36em; height: 28.6em; }
+:root[data-style="console"] .loop .picked { top: 3.8em; height: 7.6em; }
+:root[data-style="console"] .loop .guard { top: 2.2em; height: 1em; }
+:root[data-style="console"] .loop .cap.go { top: 3.8em; height: 7.6em; }
+:root[data-style="console"] .loop .word { font-size: 3.6em; }
+:root[data-style="console"] .loop .aims { left: 129.4em; right: auto; top: 48.6em; width: 43.6em; padding: 0; gap: .5em; transform: none; }
+:root[data-style="console"] .loop .aim { grid-template-columns: 3em 3.4em 1fr auto auto; gap: .8em; height: 4.5em; padding: 0 1.2em 0 .9em; border: 0 solid transparent; border-image: var(--con-window); color: var(--cx-gg); }
+:root[data-style="console"] .loop .aim i { width: 1em; height: 1em; font-size: 3em; background: none; display: grid; place-items: center; }
+:root[data-style="console"] .loop .aim i::before { content: "\2606"; font: 400 1em/1 "Segoe UI Symbol", "Arial Unicode MS", sans-serif; color: #7a5a22; }
+:root[data-style="console"] .loop .aim.met i::before { content: "\2605"; color: #ffd591; text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .aim .pic { width: 3em; height: 3em; color: var(--cx-gg); }
+:root[data-style="console"] .loop .aim b { font: 400 2.5em/1 var(--cx-face); letter-spacing: .04em; text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .aim .tgt { font: 400 2.5em/1 var(--cx-face); color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .aim .best { font: 400 1.8em/1 var(--cx-face); color: var(--cx-gg); opacity: .7; }
+:root[data-style="console"] .loop .aim .num { font-family: var(--cx-seg); }
+
+/* ---- After the mission: each lamp window says its star: the label, and the figure reached against what was needed.
+   Met is green; a figure that missed is amber and the largest thing in its window. ---- */
+:root[data-style="console"] .loop .trio .slot { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 13em auto; align-content: center; justify-items: center; align-items: center; gap: .4em 0; padding: 1.4em 2em 1.8em; }
+:root[data-style="console"] .loop .trio .slot > i, :root[data-style="console"] .loop .trio .slot:nth-child(2) > i { font-size: 10.5em; }
+:root[data-style="console"] .loop .cond { width: 12em; height: 10em; }
+:root[data-style="console"] .loop .trio .said { grid-column: 1 / span 2; text-align: center; color: var(--cx-gg); }
+:root[data-style="console"] .loop .trio .said b { font: 400 2.5em/1.2 var(--cx-face); letter-spacing: .08em; opacity: .85; }
+:root[data-style="console"] .loop .trio .said p { font: 400 3.4em/1.2 var(--cx-face); }
+:root[data-style="console"] .loop .trio .said .num { font-family: var(--cx-seg); }
+:root[data-style="console"] .loop .trio .said u { opacity: .5; }
+:root[data-style="console"] .loop .trio .said .tgt { font-size: .78em; opacity: .75; }
+:root[data-style="console"] .loop .trio .met .said .now { color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .trio .failed .said .now { font-size: 1.25em; color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .trio .met .said .tgt:first-child { font-size: 1em; opacity: 1; text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop.lost .trio .said { opacity: .6; }
