@@ -46,6 +46,10 @@ const FIRE = { s: 50, fade: 40, puffs: 18, life: 10, rise: 7, from: 2, to: 15, d
  * not given), and whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's). */
 export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean }
 
+/** A puff placed by its caller (the anti-aircraft's flak, trails and bursts: aaReach.ts): where (z above sea level), its
+ * size, m, its life share (0 to 1), its colour (linear), density and seed. */
+export interface LoosePuff { x: number; y: number; z: number; size: number; f: number; colour: readonly number[]; density: number; seed: number }
+
 /** A seeded number in 0 … 1 from a source and a puff. */
 const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
@@ -107,8 +111,8 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   };
   return {
     /** The dust of every hit in `landed` younger than DUST.s at `time`, and the fire and smoke of every wreck in
-     * `units`, and each smoke pot's stream in `signals`, turned to `camera`. */
-    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = []) {
+     * `units`, each smoke pot's stream in `signals`, and the puffs `loose` as placed, turned to `camera`. */
+    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = [], loose: readonly LoosePuff[] = []) {
       n = 0;
       if (sun) sunDir.subVectors(sun.position, sun.target.position).normalize();
       else sunDir.set(-0.5, 0.75, 0.3).normalize();
@@ -149,6 +153,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
           puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), hash(key, k + 50), camera, ground);
         }
       }
+      for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, camera, heightAt(l.x, l.y));
       // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
       const fires: { x: number; y: number; z: number; heat: number; dist: number }[] = [];
       let g = 0;

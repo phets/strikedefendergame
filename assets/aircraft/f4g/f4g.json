@@ -1,0 +1,94 @@
+{
+ "about": "f4g's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 19.2,
+  "span": 11.7,
+  "height": 5.0
+ },
+ "triangles": {
+  "near": 1923,
+  "middle": 1486,
+  "far": 294
+ },
+ "kinds": {
+  "material_0": "paint",
+  "material_1": "glass",
+  "material_2": "paint",
+  "material_3": "paint",
+  "gen_store_od": "store_od",
+  "gen_store_white": "store_white",
+  "gen_store_grey": "store_grey",
+  "gen_seeker": "seeker",
+  "gen_steel": "steel",
+  "gen_band_yellow": "band_yellow",
+  "gen_skin": "paint"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ },
+ "damage": {
+  "texture": 3,
+  "channels": {
+   "R": "holes",
+   "G": "soot",
+   "B": "scorch"
+  },
+  "levels": [
+   0.33,
+   0.66,
+   1.0
+  ],
+  "rule": "a texel's channel shows at damage level d (0 to 1) when d > its value; 1 never shows (levels 1, 2, 3 are d = 0.33, 0.66, 1.0)",
+  "image": "f4g_damage.png",
+  "about": "The damage mask on the same layout (linear), the A-10's rule."
+ },
+ "nodes": {
+  "fuselage": "everything fixed: the fuselage, wings, fin ahead of the rudder",
+  "fin_pod": "the fin-tip fairing of the F-4G's warning receiver (not a weapon)",
+  "stabilator_L/R": "the anhedral all-moving tailplanes",
+  "rudder": "positive: trailing edge left",
+  "pylon_L/R": "the inboard pylons, stations 2 and 8",
+  "agm88_1, agm88_2": "AGM-88 HARM, extras.round 1 (right) and 2 (left)"
+ }
+}
