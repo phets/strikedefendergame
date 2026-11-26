@@ -115,7 +115,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
-  el.addEventListener('pointermove', e => { cursor = toGround(e) ?? cursor; });
+  el.addEventListener('pointermove', e => {
+    // A right press while the left is held comes as a move (the Pointer Events standard's chorded press: button 2,
+    // the right's bit in buttons), never as a press: it cancels the call being drawn as a right press does.
+    if (start && e.button === 2 && (e.buttons & 2)) { cancel(); e.preventDefault(); return; }
+    cursor = toGround(e) ?? cursor;
+  });
   el.addEventListener('pointerleave', () => { if (!start) cursor = null; });
   // Taken before the camera's own (capture): a right press during the drag cancels it and turns nothing.
   el.addEventListener('pointerdown', e => {
