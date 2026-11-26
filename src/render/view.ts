@@ -81,9 +81,8 @@ export interface Snapshot {
   hud?: HudModel;
 }
 
-/** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet, or one
- * of its weapons, by index. */
-export interface PickHandlers { pickAsset(k: number): void; pickWeapon(k: number, j: number): void }
+/** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet. */
+export interface PickHandlers { pickAsset(k: number): void }
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
 export interface View {

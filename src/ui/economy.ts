@@ -13,7 +13,9 @@
  * @module
  */
 import { catchBox } from './pane';
-import type { ShopItem } from '../rules/battle';
+import type { AssetSpec, ShopItem } from '../rules/battle';
+import type { UnitRow } from '../rules/ground';
+import { glyph } from './assets';
 import type { HudModel } from '../game/hudModel';
 
 /** Seconds as m:ss. */
@@ -36,18 +38,27 @@ function typeIcon(type: string): string {
   return `<svg width="14" height="14" viewBox="0 0 14 14">${body}</svg>`;
 }
 
-/** A shop item's drawing: an aircraft's arrowhead, an artillery battery's salvo, an upgrade's plus. */
-function itemIcon(i: ShopItem): string {
-  const body = i.upgrade ? '<path d="M7 2V12M2 7H12" stroke="#ffd24a" stroke-width="2.5"/>'
-    : i.asset === 'light' || i.asset === 'heavy' ? '<circle cx="7" cy="7" r="5" fill="none" stroke="#ffd24a"/><circle cx="5" cy="6" r="1.2" fill="#ffd24a"/><circle cx="9" cy="8" r="1.2" fill="#ffd24a"/>'
-      : '<path d="M7 1L13 12L7 9L1 12Z" fill="#c9d6e6"/>';
-  return `<svg width="16" height="16" viewBox="0 0 14 14">${body}</svg>`;
+/** A shop item's drawing: an aircraft's arrowhead or an artillery battery's ring, then its one weapon's glyph (each type
+ * told apart by what it drops, with no words). */
+function itemIcon(a: AssetSpec | undefined): string {
+  const body = a && !a.pass ? '<circle cx="7" cy="7" r="5" fill="none" stroke="#ffd24a"/><circle cx="5" cy="6" r="1.2" fill="#ffd24a"/><circle cx="9" cy="8" r="1.2" fill="#ffd24a"/>'
+    : '<path d="M7 1L13 12L7 9L1 12Z" fill="#c9d6e6"/>';
+  return `<svg width="16" height="16" viewBox="0 0 14 14">${body}</svg>${a ? `<span class="w">${glyph(a.weapon)}</span>` : ''}`;
 }
 
-/** The money, the wave and the shop in `host`; `buyItem(id)` is called when a shop card is clicked. */
-export function economyPanel(host: HTMLElement, items: readonly ShopItem[], names: Record<string, string>, buyItem: (id: string) => void) {
+/** A ground unit's drawing: a square (ours, on a spot), and its role: a tank's barrel, or an anti-tank team's missile
+ * on its wire. */
+function unitIcon(r: UnitRow): string {
+  const role = r.id === 'tank' ? '<path d="M7 7H13" stroke="#8cc8ff" stroke-width="2"/>' : '<path d="M3 11Q6 8 8 9T12 4" fill="none" stroke="#8cc8ff" stroke-width="1"/><circle cx="12" cy="4" r="1.5" fill="#8cc8ff"/>';
+  return `<svg width="16" height="16" viewBox="0 0 14 14"><rect x="2" y="4" width="8" height="7" rx="1" fill="none" stroke="#8cc8ff" stroke-width="1.5"/>${role}</svg>`;
+}
+
+/** The money, the wave and the shop in `host` (`items`, of the types in `assets`); `buyItem(id)` is called when a shop
+ * card is clicked. */
+export function economyPanel(host: HTMLElement, items: readonly ShopItem[], assets: readonly AssetSpec[], names: Record<string, string>, buyItem: (id: string) => void, units: readonly UnitRow[] = []) {
   host.className = 'economy';
-  host.innerHTML = `<div class="money"><b>$</b><span class="cash"></span><span class="wave"></span></div><div class="shop">${items.map(i => `<div class="item" data-id="${i.id}">${itemIcon(i)}<span class="label">${i.upgrade ? names[i.upgrade.weapon] ?? i.upgrade.weapon : names[i.asset ?? ''] ?? i.asset} ${i.upgrade ? `+${i.upgrade.rounds}` : '+1'}</span><span class="price">$${i.price}</span></div>`).join('')}</div>`;
+  const unitCards = units.map(r => `<div class="item" data-id="unit-${r.id}">${unitIcon(r)}<span class="label">${r.name.split(' ')[0]}</span><span class="price">$${r.price}</span></div>`).join('');
+  host.innerHTML = `<div class="money"><b>$</b><span class="cash"></span><span class="wave"></span></div><div class="shop">${items.map(i => `<div class="item" data-id="${i.id}">${itemIcon(assets.find(a => a.id === i.asset))}<span class="label">${names[i.asset] ?? i.asset} +1</span><span class="price">$${i.price}</span></div>`).join('')}${unitCards}</div>`;
   host.addEventListener('pointerdown', e => { const it = (e.target as HTMLElement).closest<HTMLElement>('.item'); if (it) { e.stopPropagation(); buyItem(it.dataset.id!); } });
   const cash = host.querySelector<HTMLElement>('.cash')!, wave = host.querySelector<HTMLElement>('.wave')!, cards = [...host.querySelectorAll<HTMLElement>('.item')];
   return {

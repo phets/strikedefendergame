@@ -117,8 +117,7 @@ function readVehicles(t: Tally, s: Battle, b: Balance): void {
   }
 }
 
-/** The aircraft shot down: counted again whenever the battle loses a flight, as the aircraft whose hit points are
- * gone (the battle's `lost` counts flights, and one aircraft can have two in the air). */
+/** The aircraft shot down: counted again whenever the battle loses one, as the aircraft whose hit points are gone. */
 function readAircraft(t: Tally, s: Battle): void {
   if (s.lost === t.seen.lost) return;
   t.seen.lost = s.lost;

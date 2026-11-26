@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, isLost, newBattle, orderStrike, placeIn, routesOf, step, waveMix, type Balance } from '../src/rules/battle';
+import { buy, shopOf, isLost, newBattle, orderStrike, placeIn, routesOf, step, waveMix, type Balance } from '../src/rules/battle';
 import { play } from '../src/rules/bot';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -27,16 +27,17 @@ describe('waves, money and the shop', () => {
     const s = newBattle([route], one, 1), arty = s.fleet.find(a => a.id === 'light')!;
     steps(s, one, 30);
     // Where it will be when the salvo lands, at its wave's pace (the rules' own prediction).
-    const v = s.vehicles[0]!, p = placeIn(s, one, v, arty.weapons[0]!.toImpact);
+    const v = s.vehicles[0]!, p = placeIn(s, one, v, arty.weapon.toImpact);
     const before = s.money;
-    orderStrike(s, arty, arty.weapons[0]!, p, { x: p.x + 1, y: p.y });
-    steps(s, one, arty.weapons[0]!.toImpact + 1);
+    orderStrike(s, arty, arty.weapon, p, { x: p.x + 1, y: p.y });
+    steps(s, one, arty.weapon.toImpact + 1);
     expect(v.hp).toBe(0);
     expect(s.money - before).toBe(one.types.t72!.reward! + one.waves!.bonus);
     expect(s.earned.map(e => e.amount)).toEqual([one.types.t72!.reward, one.waves!.bonus]);
   });
-  it('buys only what the money pays for; a bought asset arrives after its delay; an upgrade adds rounds', () => {
-    const s = newBattle([route], B, 1), hog = B.shop!.find(i => i.id === 'buy-hog')!;
+  it('sells every type with a price, one item each; buys only what the money pays for; a bought asset arrives after its delay', () => {
+    expect(shopOf(B).map(i => i.asset)).toEqual(B.assets.filter(a => a.price !== undefined).map(a => a.id));
+    const s = newBattle([route], B, 1), hog = shopOf(B).find(i => i.id === 'buy-hog')!;
     expect(buy(s, 'buy-hog')).toBe(false);
     s.money = 2000;
     expect(buy(s, 'buy-hog')).toBe(true);
@@ -47,9 +48,7 @@ describe('waves, money and the shop', () => {
     const second = s.fleet[2]!;
     expect(second.id).not.toBe('hog');
     expect(second.template).toBe('hog');
-    expect(buy(s, 'agm-reload')).toBe(true);
-    expect(s.rounds.hog!.agm65).toBe(3);
-    expect(s.rounds[second.id]!.agm65).toBe(3);
+    expect(buy(s, 'agm-reload')).toBe(false);
   });
   it('a lost aircraft leaves the fleet and can be bought again', () => {
     const s = newBattle([route], B, 1);
