@@ -20,6 +20,7 @@ import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalVi
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 
 /** The grade's saturation (1.25 in step 4; the lead on step 6: "rich but natural", not acid meadows and orange
@@ -120,7 +121,7 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; then `overlay` (the panes standing over the world, src/render/cards) laid over it by its alpha, untouched by
  * the haze, the occlusion and TRAA; AgX by the renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean }): void } {
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
   const ui = overlay ? pass(overlay.scene, overlay.camera).getTextureNode('output') : null;
@@ -147,9 +148,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // picture less a quarter of its four neighbours, each a pixel away.
   const texel = vec2(1, 1).div(screenSize), at = (dx: number, dy: number) => plain.sample(screenUV.add(texel.mul(vec2(dx, dy)))).rgb;
   const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
-  const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean }) => {
+  const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
-    pipeline.outputNode = over(o.traa ? traa(graded, depth, scenePass.getTextureNode('velocity'), camera) : graded) as THREE.Node;
+    // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
+    // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
+    pipeline.outputNode = over(o.traa ? traa(graded, depth, scenePass.getTextureNode('velocity'), camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.

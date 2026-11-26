@@ -174,9 +174,9 @@ export interface LookScene {
   near?: NearGround;
   /** The scene's parts by name: ground, trees, hull, far, houses, hedges, near. */
   parts: Record<string, THREE.Object3D[]>;
-  /** The ground and the houses drawn plain, or in full (the quality ladder's low rungs). */
-  setGroundLite(on: boolean): void;
-  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean }): void };
+  /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
+  setGroundLite(on: boolean, houses?: boolean): void;
+  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void };
 }
 
 /** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
@@ -330,13 +330,13 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
    * plain lit material reading it (on a weak device the full ground's eight layers, fields and edges were its largest
    * cost); `false` puts the full material back. */
   let full: THREE.Material | null = null, lite: THREE.MeshStandardNodeMaterial | null = null;
-  const setGroundLite = (on: boolean) => {
+  const setGroundLite = (on: boolean, houses = on) => {
     full ??= ground.material as THREE.Material;
     if (on && !lite) lite = bakedGround(renderer, ground, full as THREE.MeshStandardNodeMaterial, p);
     (ground as THREE.Mesh).material = on ? lite! : full;
-    for (const h of houseMats) h.mesh.material = on ? h.plain : h.full;
+    for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'configure' in drawn ? (drawn as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean }): void }) : undefined };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'configure' in drawn ? (drawn as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void }) : undefined };
 }
 
 /** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit

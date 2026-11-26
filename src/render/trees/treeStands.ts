@@ -6,8 +6,10 @@
  * - Levels by chunk: the trees are kept in CHUNK m squares; a chunk nearer the camera than NEAR (and its own half-diagonal) draws its trees at the
  *   near level, the rest at the middle one (a far stand-in, rendered from `near`, comes with the backdrop's work). The
  *   instance lists are rebuilt only when the camera has moved a few metres.
- * - Wind: each vertex sways by its `_wind` attribute (x: how far out on the tree, squared; y: its branch's phase), a
- *   slow lean and a quicker flutter, each tree in its own phase.
+ * - Wind: each vertex of the near level sways by its `_wind` attribute (x: how far out on the tree, squared; y: its
+ *   branch's phase), a slow lean and a quicker flutter, each tree in its own phase. The middle level stands still: from
+ *   beyond NEAR its sway is less than a pixel, and moved the leaves' cut across the pixels from frame to frame, a
+ *   shimmer that at a few frames a second (the owner's laptop, rungs 1 and 2) was seen as the trees wobbling.
  * - Shadows: every tree casts and receives (the sun's cascades, daylight.ts); a leaf passes some light on (THROUGH),
  *   so a crown's shade side is dark green, not black.
  *
@@ -35,8 +37,8 @@ type Level = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
 /** A tree file's two levels. */
 export interface TreeFile { near: Level; middle: Level }
 
-/** A material of the tree files as a node material that sways in the wind. */
-function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial {
+/** A material of the tree files as a node material, swaying in the wind if `isWindy`. */
+function swaying(m: THREE.MeshStandardMaterial, isWindy: boolean): THREE.MeshStandardNodeMaterial {
   const out = new THREE.MeshStandardNodeMaterial({
     color: m.color, map: m.map, normalMap: m.normalMap, normalScale: m.normalScale, roughness: m.roughness, metalness: m.metalness,
     roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap, alphaTest: m.alphaTest, side: m.side, transparent: false,
@@ -57,6 +59,7 @@ function swaying(m: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial 
     const level = log2(max(dot(d1, d1), dot(d2, d2)).max(1e-8)).mul(0.5).max(0);
     out.opacityNode = leaf.a.mul(level.mul(0.25).add(1));
   }
+  if (!isWindy) return out;
   const wind = attribute<'vec2'>('_wind', 'vec2'), phase = wind.y.mul(6.283).add(hash(instanceIndex).mul(40));
   const lean = sin(time.mul(0.7).add(phase.mul(0.3))).mul(LEAN), flutter = sin(time.mul(3.1).add(phase)).mul(FLUTTER);
   out.positionNode = positionLocal.add(vec3(lean.add(flutter), float(0), lean.mul(0.6).sub(flutter)).mul(wind.x));
@@ -71,8 +74,8 @@ export async function loadTree(ref: string): Promise<TreeFile> {
   const [url, n] = ref.split('#') as [string, string | undefined];
   if (!files.has(url)) files.set(url, gltfLoader().loadAsync(url));
   const gltf = await files.get(url)!, scene = gltf.scenes[Number(n ?? 0)] ?? gltf.scene, levels: Record<string, Level> = {};
-  const cache = new Map<THREE.Material, THREE.Material>();
   for (const name of ['near', 'middle']) {
+    const cache = new Map<THREE.Material, THREE.Material>();
     // three keeps node names unique across a file: the second shape's levels are `near_1`, `middle_1`.
     let node: THREE.Object3D | undefined;
     scene.traverse(o => { if (!node && (o.name === name || o.name.startsWith(`${name}_`))) node = o; });
@@ -83,7 +86,7 @@ export async function loadTree(ref: string): Promise<TreeFile> {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const src = mesh.material as THREE.MeshStandardMaterial;
-      if (!cache.has(src)) cache.set(src, swaying(src));
+      if (!cache.has(src)) cache.set(src, swaying(src, name === 'near'));
       level.push({ geometry: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), material: cache.get(src)! });
     });
     levels[name] = level;
