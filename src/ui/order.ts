@@ -31,7 +31,7 @@ import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import { glyph } from './assets';
-import { appear, ink, label, line as seg, marksNow, plate, stroke, type MarkStyle } from './marks';
+import { appear, faint, ink, label, line as seg, marksNow, plate, stroke, tint, type MarkStyle } from './marks';
 import { screenLine } from './screenLine';
 
 /** What ordering needs of the page. */
@@ -224,7 +224,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     const half = Math.max(w.radius, 11 * mpp);
     const band = () => [...Array.from({ length: 9 }, (_, j) => { const t = (-90 + j * 22.5) * (Math.PI / 180); return offset(end, laid.heading, Math.cos(t) * half, Math.sin(t) * half); }), ...Array.from({ length: 9 }, (_, j) => { const t = (90 + j * 22.5) * (Math.PI / 180); return offset(laid.start, laid.heading, Math.cos(t) * half, Math.sin(t) * half); })];
     const area = path((outlineOf(p, laid) ?? band()).map(on), true);
-    let svg = `<path d="${area}" fill="${ink('0,26,10', 0.34 * alpha)}"/><path d="${area}" fill="url(#marks-hatch)" fill-opacity="${((k.fill + k.fillDense * dense) * alpha * a).toFixed(2)}"/>`
+    let svg = `<path d="${area}" fill="${tint(m, k.rgb, k.area * alpha)}"/><path d="${area}" fill="url(#marks-hatch)" fill-opacity="${faint(m, (k.fill + k.fillDense * dense) * alpha * a).toFixed(3)}"/>`
       + stroke(m, `path d="${area}"`, { rgb: k.rgb, alpha, width: k.edge });
     if (isDrawn) {
       // The range ticks: one every `ticks` m (fewer on a long call or from far), every other one long.

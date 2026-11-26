@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/battle';
-import { appear, MARKS, marksDefs, marksGroup, marksNow, mix, PHOSPHOR, stroke, wantsGlow } from '../src/ui/marks';
+import { appear, faint, MARKS, marksDefs, marksGroup, marksNow, mix, PHOSPHOR, stroke, tint, wantsGlow } from '../src/ui/marks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { spotBoardsSvg, spotsSvg } from '../src/ui/spots';
@@ -70,16 +70,44 @@ describe('the marks over the scene', () => {
     const c = MARKS.console!;
     expect([c.call.rgb, c.position.calm, c.spot.empty, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
   });
-  it('draw the console position with no fill, and from near as its tag and four corner ticks alone', () => {
+  it('draw the console position’s ring at every distance, subtly: a faint tint, a thin rim, its quarters lit by the hold left', () => {
     wear('console');
-    const far = positionSvg(ground, { x: 0, y: 0, radius: 30, hold: 0.6, inside: 0, time: 3 }), near = positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0.6, inside: 0, time: 3 });
-    // (A metre is two pixels: a 30 m ring is 120 px wide, a 60 m ring 240 px, over 22 % of 720.)
-    expect(far).toContain('stroke-dasharray="2 7"');
-    expect(near).not.toContain('stroke-dasharray="2 7"');
-    for (const svg of [far, near]) { expect(svg).not.toContain('0,30,12'); expect(svg).toContain('<rect x="618"'); }
-    // The ring's own strokes are never filled: the tag's plate and its flag are the only fills.
-    expect((far.match(/fill="rgba/g) ?? []).length).toBe(2);
-    expect((near.match(/H\d/g) ?? []).length).toBe(8);
+    const p = MARKS.console!.position;
+    // (A metre is two pixels: a 30 m ring is 120 px wide, a 300 m ring 1200 px, wider than the screen is high.)
+    const far = positionSvg(ground, { x: 0, y: 0, radius: 30, hold: 0.6, inside: 0, time: 3 }), near = positionSvg(ground, { x: 0, y: 0, radius: 300, hold: 0.6, inside: 0, time: 3 });
+    for (const svg of [far, near]) { expect(svg).toContain('stroke-dasharray="2 7"'); expect(svg).toContain('<rect x="618"'); expect(svg).not.toContain('0,30,12'); }
+    // The tint: the ring's colour at the table's strength, 6 % at most; nothing dark is laid over the ground.
+    expect(p.fill).toBeGreaterThan(0);
+    expect(p.fill).toBeLessThanOrEqual(0.06);
+    expect(far).toContain(`fill="${tint(MARKS.console!, PHOSPHOR.green, p.fill)}"`);
+    // (Under the glow a flat fill is laid three times, so it is drawn fainter and seen as the table says; with no glow, as it is.)
+    expect(1 - (1 - faint(MARKS.console!, 0.06)) ** 3).toBeCloseTo(0.06, 6);
+    wear('console', true);
+    expect(tint(MARKS.console!, PHOSPHOR.green, 0.06)).toBe(`rgba(${PHOSPHOR.green},0.060)`);
+    wear('console');
+    // The rim: thin, at three quarters' strength, on a lighter under-stroke; with 60 % of the hold left three quarters
+    // of it are lit and the fourth is dim; the dashed ring fainter still.
+    expect([p.rimWidth, p.rimAlpha, p.under, p.innerAlpha]).toEqual([1.5, 0.75, 0.4, 0.45]);
+    const rims = (alpha: number) => (far.match(new RegExp(`stroke="rgba\\(${PHOSPHOR.green},${alpha.toFixed(2)}\\)" stroke-width="${p.rimWidth}"`, 'g')) ?? []).length;
+    expect([rims(p.rimAlpha), rims(p.rimDim)]).toEqual([3, 1]);
+    expect(far).toContain(`stroke="rgba(0,0,0,${p.under.toFixed(2)})" stroke-width="${p.rimWidth + 3}"`);
+    expect(far).toContain(`stroke="rgba(${PHOSPHOR.green},${p.innerAlpha.toFixed(2)})" stroke-width="1.2" stroke-dasharray="2 7"`);
+    // From close inside, its lines are cut to the screen and its margin.
+    const numbers = (near.match(/<path d="[^"]*" fill="none" stroke="rgba\(53,245,138,0\.75\)" stroke-width="1\.5"/g) ?? []).join(' ').match(/-?\d+(\.\d+)?/g)!.map(Number);
+    expect(Math.max(...numbers)).toBeLessThanOrEqual(1280 * 1.25 + 1);
+  });
+  it('keep the enemy’s band and the call’s area faint, each by a value of the table', () => {
+    const c = MARKS.console!;
+    expect([c.enemy.bandFill, c.enemy.bandAlpha, c.enemy.bandWidth, c.enemy.bandUnder]).toEqual([0.1, 0.7, 1.5, 0.4]);
+    // The area's tint and its hatching at their strongest (a line 1.4 px wide every `hatch` px, at 70 %): 12 % at most.
+    expect(c.call.area + (c.call.fill + c.call.fillDense) * 0.7 * (1.4 / c.call.hatch)).toBeLessThanOrEqual(0.12);
+    wear('console');
+    const group = { id: '0 0', at: { x: 0, y: 0 }, along: { x: 0, y: 1 }, path: [{ x: 0, y: -40 }, { x: 0, y: 0 }, { x: 0, y: 40 }], count: 3, ahead: [] };
+    const svg = threatSvg(ground, { aa: [], tracers: [], missiles: [], smoke: [], drawingHeight: null, time: 3, planes: [], view: ground.view(), outgoing: [], groups: [group] });
+    expect(svg).toContain(`fill="${tint(c, PHOSPHOR.red, 0.1)}" stroke="rgba(${PHOSPHOR.red},0.70)" stroke-width="1.5"`);
+    // The diamond and its count stay crisp.
+    expect(svg).toContain(`fill="rgba(46,0,0,0.72)" stroke="rgba(${PHOSPHOR.red},1.00)" stroke-width="2.8"`);
+    expect(orderRig(1).orders.draw()).toContain(`fill="${tint(c, PHOSPHOR.green, c.call.area * c.call.pending)}"`);
   });
   it('show one countdown window among several ordered calls, the newest’s or the one’s under the pointer, the others a tag', () => {
     wear('console');

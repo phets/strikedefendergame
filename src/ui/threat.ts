@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { appear, ink, isLowGfx, label, line, marksNow, stroke, type MarkStyle } from './marks';
+import { appear, ink, isLowGfx, label, line, marksNow, stroke, tint, type MarkStyle } from './marks';
 import { catchBox } from './pane';
 import type { AaSpec } from '../rules/air';
 import type { XY } from '../rules/pattern';
@@ -110,7 +110,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const isOut = s.drawingHeight !== null && s.drawingHeight > aa.ceiling, colour = aa.kind === 'gun' ? e.gun : e.missile;
     // While a pass is drawn, every ring that can reach that aircraft is plain: filled, its edge solid.
     const isThreat = s.drawingHeight !== null && !isOut;
-    svg += stroke(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: ink(colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
+    svg += stroke(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: tint(m, colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
   }
   if (e.group) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now); }
   // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
@@ -184,7 +184,7 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number): s
   const out = (k: number, turn: number) => { const d = way(k), p = g.path[k]!, cos = Math.cos(turn), sin = Math.sin(turn); return ground({ x: p.x + (d.x * cos + d.y * sin) * half, y: p.y + (d.y * cos - d.x * sin) * half }); };
   const sides = g.path.map((_, k) => k), quarter = Math.PI / 2;
   const edge = [...sides.map(k => out(k, quarter)), out(last, quarter / 2), out(last, 0), out(last, -quarter / 2), ...sides.reverse().map(k => out(k, -quarter)), out(0, -1.5 * quarter), out(0, 2 * quarter), out(0, 1.5 * quarter)];
-  let svg = stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { rgb: e.rgb, width: 2.2, fill: ink('46,0,0', 0.42), join: true });
+  let svg = stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { rgb: e.rgb, alpha: e.bandAlpha, width: e.bandWidth, fill: tint(m, e.rgb, e.bandFill), join: true, under: e.bandUnder });
   // The chevrons: along the route ahead on the screen, a spacing apart, each pointing the way the route runs there;
   // they march a spacing in 1 / `march` s, fading in at the lead and out at the far end.
   const route = g.ahead.map(ground).filter(p => p.isVisible), lengths = route.map((p, k) => (k ? Math.hypot(p.x - route[k - 1]!.x, p.y - route[k - 1]!.y) : 0));

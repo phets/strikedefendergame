@@ -15,7 +15,7 @@
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
 import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
-import { appear, ink, label, line, marksNow, stroke, type MarkStyle } from './marks';
+import { appear, ink, label, line, marksNow, stroke, tint, type MarkStyle } from './marks';
 
 /** What drawing the spots needs of the page: the camera's heading (rad, clockwise from north) and the view's size
  * among it. */
@@ -94,7 +94,7 @@ function diamondSvg(m: MarkStyle, c: SpotsContext, sp: SpotView, q: { x: number;
   const brackets = pts.map((p, k) => `M${f(toward(p, pts[(k + 3) % 4]!))}L${f(p)}L${f(toward(p, pts[(k + 1) % 4]!))}`).join('');
   const picked = sp.isPicked ? lit : 0, top = q.y - 46;
   return `<g opacity="${a.toFixed(2)}">`
-    + stroke(m, `path d="M${pts.map(f).join('L')}Z"`, { rgb: t.empty, alpha: 0.75 + 0.25 * picked, width: 1.1, dash: sp.isPicked ? undefined : t.dash, fill: ink(sp.isPicked ? t.empty : '0,30,12', t.fill + (t.fillPicked - t.fill) * picked) })
+    + stroke(m, `path d="M${pts.map(f).join('L')}Z"`, { rgb: t.empty, alpha: 0.75 + 0.25 * picked, width: 1.1, dash: sp.isPicked ? undefined : t.dash, fill: tint(m, sp.isPicked ? t.empty : '0,30,12', t.fill + (t.fillPicked - t.fill) * picked) })
     + stroke(m, `path d="${brackets}"`, { rgb: t.empty, width: t.edge })
     + stroke(m, plus, { rgb: t.empty, width: t.edge })
     + line(m, { x: q.x, y: q.y - 9 }, { x: q.x, y: top + 14 }, { rgb: t.empty, width: 1.4, dash: '4 4' })
