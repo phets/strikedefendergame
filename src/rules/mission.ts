@@ -42,6 +42,9 @@ export interface Mission {
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number };
+  /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
+   * the third star's proof play with exactly these, tools/missions.ts). */
+  expects?: string[];
   /** Prepared spots for our ground units of its own, added to the table's. */
   spots?: Spot[];
   /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
