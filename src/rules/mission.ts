@@ -38,8 +38,14 @@ export interface Mission {
   fleet?: { start?: string[]; slots?: number; batteries?: number };
   /** The prepared spots for our ground units (the table's when absent). */
   spots?: Spot[];
-  /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts). */
+  /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
+   * the first star, these the second and third). */
   stars: Condition[];
+  /** What a win pays, every run, and each star (the chapter's when absent; src/rules/progress.ts `payOf`). */
+  pay?: { win: number; star: number };
+  /** The upgrade between missions (one of its chapter's offers) its last star is balanced against: out of reach
+   * without it (the bots' proof comes with OL5). */
+  thirdStarNeeds?: string;
 }
 
 /** The waves as the battle reads them: the mission's mixes, nothing growing past the last. */

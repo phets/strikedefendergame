@@ -17,5 +17,7 @@
   },
   "economy": { "start": 200 },
   "fleet": { "start": ["hog", "light"] },
-  "stars": [{ "is": "aaQuick", "t": 90 }, { "is": "keepOut", "n": 3 }, { "is": "multiKill", "n": 2, "k": 3 }]
+  "stars": [{ "is": "aaQuick", "t": 90 }, { "is": "multiKill", "n": 2, "k": 3 }],
+  "pay": { "win": 100, "star": 40 },
+  "thirdStarNeeds": "light-shells"
 }

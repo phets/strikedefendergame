@@ -24,9 +24,14 @@ export interface Played { won: boolean; stars: boolean[]; kills: number; unspent
 /** A new game: no currency, `start` unlocked (the first chapter's types), nothing played. */
 export const newProgress = (start: readonly string[]): Progress => ({ version: PROGRESS_VERSION, currency: 0, unlocked: [...start], missions: {} });
 
-/** What a play of a mission pays (choice 4), against its record before. `A`: a first win's pay and each first star's;
- * `AB`: and a share of the kills above the mission's best; `C`: a share of the kill money left unspent. */
-export function payOf(r: OuterRules, c: Chapter, before: MissionRecord | undefined, p: Played): number {
+/** What a mission pays for a win and for each star, when its file sets it (src/rules/mission.ts `Mission.pay`). */
+export interface MissionPay { win: number; star: number }
+
+/** What a play of a mission pays (choice 4), against its record before. `everyRun`: a win pays every time, replays
+ * too, its win and each star got (the mission's own amounts, `own`, or the chapter's); `A`: a first win's pay and each
+ * first star's; `AB`: and a share of the kills above the mission's best; `C`: a share of the kill money left unspent. */
+export function payOf(r: OuterRules, c: Chapter, before: MissionRecord | undefined, p: Played, own?: MissionPay): number {
+  if (r.pay === 'everyRun') return p.won ? (own ?? c.pay).win + p.stars.filter(Boolean).length * (own ?? c.pay).star : 0;
   if (r.pay === 'C') return Math.round(c.pay.unspentShare * p.unspent);
   const firstWin = p.won && !before?.won ? c.pay.win : 0;
   const newStars = p.stars.filter((got, k) => got && !before?.stars[k]).length * c.pay.star;
@@ -34,11 +39,12 @@ export function payOf(r: OuterRules, c: Chapter, before: MissionRecord | undefin
   return firstWin + newStars + better;
 }
 
-/** The progress after a play of mission `id` of chapter `c`: paid (payOf), its record kept with every star got. */
-export function recordPlay(g: Progress, r: OuterRules, c: Chapter, id: string, p: Played): Progress {
+/** The progress after a play of mission `id` of chapter `c`: paid (payOf, the mission's own amounts `own` if it has
+ * them), its record kept with every star got. */
+export function recordPlay(g: Progress, r: OuterRules, c: Chapter, id: string, p: Played, own?: MissionPay): Progress {
   const before = g.missions[id];
   const record: MissionRecord = { won: p.won || !!before?.won, stars: p.stars.map((got, k) => got || !!before?.stars[k]), bestKills: Math.max(p.kills, before?.bestKills ?? 0) };
-  return { ...g, currency: g.currency + payOf(r, c, before, p), missions: { ...g.missions, [id]: record } };
+  return { ...g, currency: g.currency + payOf(r, c, before, p, own), missions: { ...g.missions, [id]: record } };
 }
 
 /** The stars got in chapter `c`. */

@@ -13,8 +13,10 @@
  *    conditions), `ladder` (the three in order: a star only with every one before it);
  * 2. `lostWhen`: with several positions, the mission is lost when `any` falls, `all` fall, or the `main` (the first);
  * 3. `nextChapterStars`: the stars of a chapter that open the next;
- * 4. `pay`: `A` (fixed pay for a first win and each first star), `AB` (and a share of the kills above the mission's
- *    best), `C` (a share of the kill money left unspent);
+ * 4. `pay`: `everyRun` (the owner's: every run won pays, replays too, its mission's `pay.win` and `pay.star` for each
+ *    star; missions can be farmed, and a mission's third star is balanced against an upgrade, its `thirdStarNeeds`,
+ *    priced at a couple of runs' pay), or as first scoped: `A` (fixed pay for a first win and each first star), `AB`
+ *    (and a share of the kills above the mission's best), `C` (a share of the kill money left unspent);
  * 5. `abilities`: once unlocked, a big strike or a protection is a `shop` item, a number of free `uses`, or carried in
  *    a flight `slot` (no ability exists yet: no rule reads it);
  * 6. `order`: a chapter's missions open `inTurn` (each after the one before is won) or `allOpen`;
@@ -26,7 +28,7 @@ export interface OuterRules {
   stars: 'each' | 'winIsFirst' | 'ladder';
   lostWhen: 'any' | 'all' | 'main';
   nextChapterStars: number;
-  pay: 'A' | 'AB' | 'C';
+  pay: 'everyRun' | 'A' | 'AB' | 'C';
   abilities: 'shop' | 'uses' | 'slot';
   order: 'inTurn' | 'allOpen';
   slots: 'everywhere' | 'perMission' | 'byChapter';
@@ -36,11 +38,12 @@ export interface OuterRules {
 }
 
 /** Something a chapter offers for the currency: an aircraft or battery type (by its row's id in src/balance.json
- * `assets`), and its price. */
-export interface Offer { id: string; kind: 'aircraft' | 'battery'; price: number }
+ * `assets`), or an upgrade between missions (its id; what it changes comes with its rule), and its price. */
+export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number }
 
 /** A chapter's file: its area and patch, its missions in order (by id), its offers, and its pay: for a first win, for
- * each first star, the share of the kills above a mission's best (`AB`), the share of the kill money unspent (`C`). */
+ * each first star (or every run's, `everyRun`, unless the mission sets its own), the share of the kills above a
+ * mission's best (`AB`), the share of the kill money unspent (`C`). */
 export interface Chapter {
   id: string; area: string; patch: string; missions: string[]; offers: Offer[];
   pay: { win: number; star: number; killShare: number; unspentShare: number };

@@ -83,7 +83,12 @@ describe('the data', () => {
     expect(CHAPTERS.map(c => c.id)).toEqual(OUTER.chapters);
     for (const c of CHAPTERS) {
       for (const id of c.missions) expect(MISSIONS[id], id).toBeDefined();
-      for (const o of c.offers) expect(types.has(o.id), o.id).toBe(true);
+      for (const o of c.offers) if (o.kind !== 'upgrade') expect(types.has(o.id), o.id).toBe(true);
+      // Each mission's third star is balanced against an upgrade its chapter sells.
+      for (const id of c.missions) {
+        const up = MISSIONS[id]?.thirdStarNeeds;
+        if (up) expect(c.offers.find(o => o.id === up)?.kind, `${id} ${up}`).toBe('upgrade');
+      }
     }
     for (const m of Object.values(MISSIONS)) {
       expect(m.stars.length, m.id).toBe(OUTER.stars === 'winIsFirst' ? 2 : 3);

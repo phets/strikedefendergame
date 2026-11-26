@@ -1,11 +1,13 @@
 {
-  "stars": "each",
+  "stars": "winIsFirst",
   "lostWhen": "any",
   "nextChapterStars": 8,
-  "pay": "AB",
+  "pay": "everyRun",
   "abilities": "shop",
   "order": "inTurn",
   "slots": "everywhere",
   "friendlyStar": true,
-  "chapters": ["geisa"]
+  "chapters": [
+    "geisa"
+  ]
 }

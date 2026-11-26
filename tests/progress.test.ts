@@ -50,6 +50,15 @@ describe('the owner’s choices, one value each', () => {
     expect(payOf(R, C, g.missions.m1, { ...first, stars: [true, true, true], kills: 1500 })).toBe(50 + 50);
   });
 
+  it('4, the owner’s pay: every run won pays its win and each star, replays too; a loss nothing', () => {
+    const e = { ...R, pay: 'everyRun' as const }, run = { won: true, stars: [true, true, false], kills: 0, unspent: 0 };
+    let g = recordPlay(newProgress([]), e, C, 'm1', run, { win: 100, star: 40 });
+    g = recordPlay(g, e, C, 'm1', run, { win: 100, star: 40 });
+    expect(g.currency).toBe(2 * (100 + 2 * 40));
+    expect(payOf(e, C, g.missions.m1, { ...run, won: false, stars: [false, false, false] })).toBe(0);
+    expect(payOf(e, C, undefined, run)).toBe(100 + 2 * 50);
+  });
+
   it('7, slots: the table’s everywhere, the mission’s, or the chapter’s', () => {
     expect(slotsOf(R, 6, 1, 4)).toBe(6);
     expect(slotsOf({ ...R, slots: 'perMission' }, 6, 1, 4)).toBe(4);

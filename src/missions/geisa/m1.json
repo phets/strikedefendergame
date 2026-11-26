@@ -16,5 +16,7 @@
   },
   "economy": { "start": 200 },
   "fleet": { "start": ["hog", "light"] },
-  "stars": [{ "is": "hold", "x": 90 }, { "is": "noLoss", "n": 0 }, { "is": "tempo", "n": 5 }]
+  "stars": [{ "is": "noLoss", "n": 0 }, { "is": "tempo", "n": 5 }],
+  "pay": { "win": 100, "star": 40 },
+  "thirdStarNeeds": "hog-rounds"
 }
