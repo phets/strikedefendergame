@@ -22,7 +22,7 @@
 
 import type { AaPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
-import type { LoosePuff } from './smoke';
+import { WIND, type LoosePuff } from './smoke';
 
 /** A gun's searching bursts: how many streams at once (their bearings spread round it) and the period between one
  * stream's bursts, s; rounds a burst, the time between them and each one's flight to the reach's edge, s (slower than a
@@ -34,10 +34,19 @@ const BURST = { streams: 6, period: 3.2, rounds: 2, spacing: 0.1, flight: 1.3, s
 /** A gun's sweep: one turn's time, s; the time between its rounds and each round's flight to the ground at the reach, s
  * (slower than a real shell, to be seen); its arc's top over the straight line, a share of the reach; a round's streak,
  * a share of its path. */
-const SWEEP = { turn: 6, spacing: 0.04, flight: 1.1, arc: 0.07, streak: 0.06 } as const;
+const SWEEP = { turn: 6, spacing: 0.03, flight: 1.1, arc: 0.07, streak: 0.06 } as const;
 /** The dust a round kicks up where it lands: its life, s, size (m, birth and end), least size on the screen, px, colour
  * (linear) and density; how far from the exact edge it lands, m (a ragged ring, not a drawn line). */
-const SPURT = { life: 6.5, from: 4, to: 12, px: 22, colour: [0.62, 0.55, 0.42], density: 1, scatter: 6 } as const;
+const SPURT = { life: 6.5, from: 3, to: 13, px: 24, density: 0.9, scatter: 4 } as const;
+/** A spurt's look, loosened so no two neighbours match (the ring's radius stays exact): its earth's colour between dark
+ * and pale (linear); its size's spread; its bearing's jitter (rad) and its landing's (s); how high its dust kicks, m,
+ * and how fast that slows; how far it drifts with the wind (a share of the wind's speed); the dark kick at the moment
+ * of impact, its life, s, and size over the spurt's. */
+const DUST_LOOK = { dark: [0.32, 0.28, 0.21], pale: [0.64, 0.58, 0.46], spread: [0.5, 1.6], bearing: 0.025, timing: 0.2, kick: 14, slow: 1.1, drift: 1.2, kickLife: 1.6, kickSize: 0.7 } as const;
+/** The kick's colour (linear): the earth thrown up, dark and wet. */
+const CLOD = [0.16, 0.13, 0.1] as const;
+/** A tracer round's width on the screen, px (the hot thing in the picture), and its glow's; the muzzle flash's, px. */
+const ROUND_PX = 6, MUZZLE_PX = 18;
 /** A flak puff: its life, s, size (m, birth and end), least size on the screen, px, colour (linear) and density. */
 const FLAK = { life: 11, from: 8, to: 22, px: 34, colour: [0.03, 0.03, 0.035], density: 1 } as const;
 /** A launcher's ranging shots: how many and the period between one shot's launches, s; its flight, s; its trail's
@@ -70,18 +79,23 @@ const along = (a: Xyz, b: Xyz, s: number, out: Xyz) => { out.x = a.x + (b.x - a.
  * (for smoke.ts). */
 export function aaReach(heightAt: (x: number, y: number) => number) {
   const sparks: FxExtra['sparks'][number][] = [], sparkPool: { at: Xyz }[] = [], rounds: FxExtra['rounds'][number][] = [], trails: FxExtra['trails'][number][] = [], flashes: FxExtra['flashes'][number][] = [], puffs: LoosePuff[] = [];
-  const roundPool: { from: Xyz; to: Xyz; alpha: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashPool: { at: Xyz; age: number; px?: number }[] = [], puffPool: LoosePuff[] = [];
+  const roundPool: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashPool: { at: Xyz; age: number; px?: number }[] = [], puffPool: LoosePuff[] = [];
   const xyz = (): Xyz => ({ x: 0, y: 0, z: 0 });
   const round = () => { const r = roundPool[rounds.length] ??= { from: xyz(), to: xyz(), alpha: 1 }; rounds.push(r); return r; };
   const trail = () => { const t = trailPool[trails.length] ??= { from: xyz(), to: xyz(), age: 0 }; trails.push(t); return t; };
   const spark = (at: Xyz) => { const p = sparkPool[sparks.length] ??= { at: xyz() }; Object.assign(p.at, at); sparks.push(p); };
   const flash = (at: Xyz, age: number, px?: number) => { const f = flashPool[flashes.length] ??= { at: xyz(), age: 0 }; Object.assign(f.at, at); f.age = age; f.px = px; flashes.push(f); };
   const puff = (at: Xyz, size: number, f: number, colour: readonly number[], density: number, seed: number) => {
-    const p = puffPool[puffs.length] ??= { x: 0, y: 0, z: 0, size: 0, f: 0, colour, density: 0, seed: 0 };
-    p.x = at.x; p.y = at.y; p.z = at.z; p.size = size; p.f = f; p.colour = colour; p.density = density; p.seed = seed;
+    // (Its own colour, copied: a colour worked out per puff is not kept by reference.)
+    const p = puffPool[puffs.length] ??= { x: 0, y: 0, z: 0, size: 0, f: 0, colour: [0, 0, 0], density: 0, seed: 0 };
+    const own = p.colour as number[];
+    own[0] = colour[0]!; own[1] = colour[1]!; own[2] = colour[2]!;
+    p.x = at.x; p.y = at.y; p.z = at.z; p.size = size; p.f = f; p.density = density; p.seed = seed;
     puffs.push(p);
   };
   const muzzle = xyz(), end = xyz(), tmp2 = xyz();
+  /** A spurt's earth colour, worked out here and copied into its puff. */
+  const tint = [0, 0, 0];
 
   /** Where round `r` of burst `n` of stream `k` of gun `g` burns out, into `out`. */
   const roundEnd = (g: AaPose, k: number, n: number, r: number, out: Xyz) => {
@@ -103,11 +117,15 @@ export function aaReach(heightAt: (x: number, y: number) => number) {
     if (g.firingAt) return;
     const turn = hash(g.id, 1, 2) * 2 * Math.PI, sense = hash(g.id, 3, 4) < 0.5 ? -1 : 1;
     const bearing = (at: number) => turn + (sense * 2 * Math.PI * at) / SWEEP.turn, last = Math.floor(t / SWEEP.spacing);
+    // The muzzle's flash, flickering while it sweeps.
+    flash(muzzle, 0.15 + 0.5 * hash(g.id, Math.floor(t * 20), 9), MUZZLE_PX);
     for (let i = 0; ; i++) {
-      const fired = (last - i) * SWEEP.spacing, age = t - fired;
-      if (age > SWEEP.flight + SPURT.life) break;
+      const k = last - i, fired = k * SWEEP.spacing, age = t - fired - hash(g.id, k, 8) * DUST_LOOK.timing;
+      if (age > SWEEP.flight + SPURT.life + DUST_LOOK.timing) break;
       if (fired < 0) break;
-      landing(g, bearing(fired), end);
+      if (age < 0) continue;
+      const az = bearing(fired) + (hash(g.id, k, 7) - 0.5) * 2 * DUST_LOOK.bearing;
+      landing(g, az, end);
       const s = age / SWEEP.flight;
       if (s < 1) {
         // In flight: a glowing round on a low arc from the muzzle down to the edge.
@@ -115,16 +133,26 @@ export function aaReach(heightAt: (x: number, y: number) => number) {
         along(muzzle, end, s0, rd.from); rd.from.z += 4 * lift * s0 * (1 - s0);
         along(muzzle, end, s, rd.to); rd.to.z += 4 * lift * s * (1 - s);
         rd.alpha = 1;
+        rd.px = ROUND_PX;
         spark(rd.to);
         continue;
       }
-      // Down: a spurt of dust and a spark, a little off the exact edge.
-      const after = age - SWEEP.flight, k = last - i, off = (hash(g.id, k, 5) - 0.5) * 2 * SPURT.scatter;
-      tmp2.x = end.x + Math.sin(bearing(fired)) * off; tmp2.y = end.y + Math.cos(bearing(fired)) * off;
-      const ground = heightAt(tmp2.x, tmp2.y), f = after / SPURT.life, size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * perPx);
-      tmp2.z = ground + size * 0.35;
-      if (after < FLASH_S) { flash(tmp2, after / FLASH_S, 9); }
-      puff(tmp2, size, f, SPURT.colour, SPURT.density, hash(g.id, k, 6));
+      // Down: the earth kicked up (a dark clod at once, then pale dust rising and drifting downwind), a bright spark at
+      // the moment of impact; a little off the exact edge along its bearing, never off its radius by more than SCATTER.
+      const after = age - SWEEP.flight, off = (hash(g.id, k, 5) - 0.5) * 2 * SPURT.scatter;
+      const gx = end.x + Math.sin(az) * off, gy = end.y + Math.cos(az) * off, ground = heightAt(gx, gy), f = after / SPURT.life;
+      const spread = DUST_LOOK.spread[0] + (DUST_LOOK.spread[1] - DUST_LOOK.spread[0]) * hash(g.id, k, 10);
+      const size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * perPx) * spread;
+      const rise = (DUST_LOOK.kick / DUST_LOOK.slow) * (1 - Math.exp(-DUST_LOOK.slow * after)), drift = after * DUST_LOOK.drift;
+      tmp2.x = gx + WIND[0] * drift; tmp2.y = gy + WIND[1] * drift; tmp2.z = ground + size * 0.3 + rise;
+      const pale = hash(g.id, k, 11);
+      for (let c = 0; c < 3; c++) tint[c] = DUST_LOOK.dark[c]! + (DUST_LOOK.pale[c]! - DUST_LOOK.dark[c]!) * pale;
+      puff(tmp2, size, f, tint, SPURT.density * (0.7 + 0.3 * hash(g.id, k, 12)), hash(g.id, k, 6));
+      if (after < DUST_LOOK.kickLife) {
+        tmp2.x = gx; tmp2.y = gy; tmp2.z = ground + size * DUST_LOOK.kickSize * 0.4;
+        puff(tmp2, size * DUST_LOOK.kickSize, after / DUST_LOOK.kickLife, CLOD, 1, hash(g.id, k, 13));
+      }
+      if (after < FLASH_S) { tmp2.z = ground + 1.5; flash(tmp2, after / FLASH_S, 14); }
     }
   };
   /** A gun's sweep and its searching bursts higher up at game time `t`, `perPx` the metres a pixel covers at it. */

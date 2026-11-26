@@ -35,7 +35,7 @@ const FLASH_S = 0.7;
 /** What a caller places for the effects to draw (aaReach.ts): tracer rounds (a streak each, its strength 0 to 1, and a spark at its head), smoke
  * trail stretches (their age 0 to 1: wider and fainter as it grows) and flashes (their age 0 to 1). */
 export interface FxExtra {
-  rounds: readonly { from: Xyz; to: Xyz; alpha: number }[];
+  rounds: readonly { from: Xyz; to: Xyz; alpha: number; px?: number }[];
   /** A bright spark at each tracer round's head. */
   sparks: readonly { at: Xyz }[];
   trails: readonly { from: Xyz; to: Xyz; age: number; px?: number }[];
@@ -198,8 +198,8 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
       drawPlanes(s.aircraft, time, camera, perPx);
       drawFlares(s.aircraft, time, camera, perPx);
       if (extra) {
-        for (const r of extra.rounds) streak('bright', r.from, r.to, PX.tracer, 0.6, 1, 0.62, 0.18, 0.95 * r.alpha, camera, perPx);
-        for (const sp of extra.sparks) glow(sp.at, 7, 2.5, 1, 0.75, 0.35, 1, camera, perPx);
+        for (const r of extra.rounds) streak('bright', r.from, r.to, r.px ?? PX.tracer, 0.8, 1, 0.78, 0.42, r.alpha, camera, perPx);
+        for (const sp of extra.sparks) glow(sp.at, 12, 3, 1, 0.8, 0.45, 1, camera, perPx);
         for (const t of extra.trails) streak('smoke', t.from, t.to, (t.px ?? PX.trail) + (PX.trailOld - PX.trail) * t.age, 1.5 + 6 * t.age, 0.95, 0.95, 0.93, 0.9 * (1 - t.age) ** 1.3, camera, perPx);
         for (const f of extra.flashes) glow(f.at, f.px ?? PX.head + PX.flash * 0.5 * f.age, f.px ? 3 : 8 + 25 * f.age, 1, 0.8, 0.5, 1 - f.age, camera, perPx);
       }
