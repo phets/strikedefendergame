@@ -143,6 +143,10 @@ async function start(): Promise<void> {
     // held on the pane's middle each frame.
     facing: () => { views.square!(); pickedK = 0; },
     hover: () => { views.square!(); follow = () => dispatchEvent(new PointerEvent('pointermove', { clientX: innerWidth * 0.16, clientY: innerHeight * 0.62 })); },
+    // The column's anti-aircraft vehicles close (their own models: the ZSU's guns and turning dish, the SA-9's launcher):
+    // the camera on the first running one, then the second kind.
+    aa: () => { while (battle.time < 200) tick(0.25); const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type === 'zsu234') ?? battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type !== 't72'); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (40 * Math.PI) / 180, el: 0.9, dist: 110 }); },
+    aa2: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type === 'sa9'); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (40 * Math.PI) / 180, el: 0.9, dist: 110 }); },
     // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),

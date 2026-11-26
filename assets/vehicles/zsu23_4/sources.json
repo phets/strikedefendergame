@@ -1,0 +1,98 @@
+{
+ "about": "What the strike game's ZSU-23-4 (a video game asset) was measured and textured from. The photos were looked at, not shipped; the textures are CC0 sources baked into zsu23_4_*.png.",
+ "measures": [
+  {
+   "what": "hull length 6.535 m; width 3.125 m; height 2.58 m to the turret roof (radar stowed), about 3.57 m with the dish up; ground clearance 0.40 m; gun elevation -4 to +85 degrees",
+   "from": "published ZSU-23-4 figures (Wikipedia's ZSU-23-4 Shilka article, man.fas.org, armyrecognition.com); the height taken as 2.58 m where sources give 2.58-2.64 m"
+  },
+  {
+   "what": "2.67 m between the tracks' centres; track 0.38 m wide; six road wheels a side, no return rollers, the idler forward and the sprocket at the rear",
+   "from": "a published data sheet (weaponsystems.net) and the photos"
+  },
+  {
+   "what": "road wheels 760 mm, first to last 4.02 m; the deck 1.78 m; the turret 3.52 m long, its ring 0.20 m behind the hull's middle; the trunnions, the barrels' spacing and the dish's height (its centre about 3.13 m up)",
+   "from": "the side and front photos below, scaled by the published length and width, checked by overlaying the model's side outline on the side photo; not a drawing"
+  }
+ ],
+ "photos": [
+  {
+   "title": "ZSU-23-4 Shilka 05.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka_05.jpg",
+   "use": "the side view the profile was measured from"
+  },
+  {
+   "title": "ZSU-23-4 Shilka 02.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka_02.jpg",
+   "use": "the front view: the widths, the gun slot, the barrels' spacing"
+  },
+  {
+   "title": "ZSU-23-4 Shilka 01.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka_01.jpg",
+   "use": "three-quarter front"
+  },
+  {
+   "title": "ZSU-23-4 Shilka 03.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka_03.jpg",
+   "use": "three-quarter front"
+  },
+  {
+   "title": "ZSU-23-4 Shilka 06.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka_06.jpg",
+   "use": "three-quarter rear: the turret's back, the mast"
+  },
+  {
+   "title": "ZSU-23-4 Shilka 07.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka_07.jpg",
+   "use": "the rear plate"
+  },
+  {
+   "title": "ZSU-23-4 Shilka, Togliatti, Russia-2.JPG",
+   "author": "ShinePhantom",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:ZSU-23-4_Shilka,_Togliatti,_Russia-2.JPG",
+   "use": "the side walls' doors, the road wheels"
+  },
+  {
+   "title": "Shilka at Tula (2017).jpg",
+   "author": "Егор Журавлёв",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Shilka_at_Tula_(2017).jpg",
+   "use": "the dish and its yoke"
+  }
+ ],
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, moved to the period's green"
+  },
+  {
+   "name": "Rubber004",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Rubber004",
+   "use": "the road wheels' tyres"
+  },
+  {
+   "name": "Wood051",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Wood051",
+   "use": "in the shared bake materials; no wooden part on this vehicle"
+  }
+ ]
+}

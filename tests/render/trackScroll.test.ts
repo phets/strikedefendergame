@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HIGHLIGHT, LEVEL_PX, highlightAt, levelAt } from '../../src/render/units/lookUnits';
+import { HIGHLIGHT, LEVEL_PX, MODELS, highlightAt, levelAt, motionOf } from '../../src/render/units/lookUnits';
 import { linkLength, trackRuns } from '../../src/render/units/trackScroll';
 
 const pose = (x: number, y: number, heading: number) => ({ id: 'u1', type: 't72', x, y, z: 0, heading, turret: 0, gun: 0, speed: 0, number: 0, health: 1, body: 5.7 });
@@ -59,5 +59,18 @@ describe('highlight', () => {
     expect(highlightAt(HIGHLIGHT.FAINT_PX)).toBeCloseTo(HIGHLIGHT.faint);
     expect(highlightAt(HIGHLIGHT.FAINT_PX * 1.5)).toBeCloseTo(HIGHLIGHT.faint / 2);
     expect(highlightAt(HIGHLIGHT.FAINT_PX * 2)).toBe(0);
+  });
+});
+
+describe('vehicle models', () => {
+  it('draws each type the waves send with its own model', () => {
+    expect(MODELS).toMatchObject({ t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9' });
+  });
+  it('turns the turret, raises the gun, the guns and the launcher, spins the dish, and moves nothing else', () => {
+    expect(motionOf('turret')).toBe('turret');
+    expect(motionOf('turret_2')).toBe('turret');
+    for (const n of ['gun', 'guns', 'launcher_1']) expect(motionOf(n)).toBe('raise');
+    expect(motionOf('radar')).toBe('spin');
+    for (const n of ['hull', 'box_1', 'tracks_L', 'muzzle_3']) expect(motionOf(n)).toBeNull();
   });
 });

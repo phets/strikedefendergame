@@ -1,0 +1,16 @@
+{
+  "about": "Geisa's parish church's sources (a video game: 1985). Textures CC0 1.0; the plan from OpenStreetMap (ODbL); the photos used for measuring only, not shipped. Read with README.md.",
+  "textures": [
+    { "what": "rubble", "name": "Bricks 084", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bricks084", "set": "Bricks084_1K-JPG" },
+    { "what": "ashlar, plinth, cornice, balustrade", "name": "Large Sandstone Blocks 01", "author": "Poly Haven", "licence": "CC0 1.0", "url": "https://polyhaven.com/a/large_sandstone_blocks_01", "set": "PH_large_sandstone_blocks_01" },
+    { "what": "slate, slate_fine", "name": "Roofing Tiles 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=RoofingTiles001", "set": "RoofingTiles001_1K-JPG" },
+    { "what": "the clock storey's plaster", "name": "Plaster 003", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Plaster003", "set": "Plaster003_1K-JPG" }
+  ],
+  "plan": { "what": "the footprint", "source": "OpenStreetMap way 135322425", "licence": "ODbL 1.0", "credit": "© OpenStreetMap contributors" },
+  "photos": [
+    { "name": "Kirche Geisa.JPG", "author": "Michael Sander", "licence": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Kirche_Geisa.JPG", "use": "heights: nave, ridge, tower, clock storey, cap" },
+    { "name": "Kirchenplatz, kath. Kirche Geisa 20180302 001.jpg", "author": "Tilman2007", "licence": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Kirchenplatz,_kath._Kirche_Geisa_20180302_001.jpg", "use": "the choir, the north side, the stair turret" },
+    { "name": "Kirche Geisa, Frontalansicht Turm.jpg", "author": "GerritR", "licence": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Kirche_Geisa,_Frontalansicht_Turm.jpg", "use": "the tower's openings and quoins" },
+    { "name": "Kirchturm Geisa.JPG", "author": "Michael Sander", "licence": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Kirchturm_Geisa.JPG", "use": "the clock storey and cap" }
+  ]
+}

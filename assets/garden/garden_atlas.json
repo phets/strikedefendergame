@@ -1,0 +1,241 @@
+{
+ "about": "The garden kit's atlas (a video game asset). rect: [x, y, width, height] in texels from the top-left; uv: [u0, v0, u1, v1] as glTF reads it; metres: the region's size on the piece.",
+ "size": [
+  1024,
+  1024
+ ],
+ "regions": {
+  "picket": {
+   "rect": [
+    0,
+    0,
+    512,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    0.5,
+    0.25
+   ],
+   "metres": [
+    2.0,
+    1.0
+   ]
+  },
+  "gate_picket": {
+   "rect": [
+    640,
+    256,
+    256,
+    256
+   ],
+   "uv": [
+    0.625,
+    0.25,
+    0.875,
+    0.5
+   ],
+   "metres": [
+    1.0,
+    1.0
+   ]
+  },
+  "wire": {
+   "rect": [
+    512,
+    0,
+    512,
+    246
+   ],
+   "uv": [
+    0.5,
+    0.0,
+    1.0,
+    0.240234375
+   ],
+   "metres": [
+    2.5,
+    1.2
+   ]
+  },
+  "board": {
+   "rect": [
+    0,
+    256,
+    320,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.25,
+    0.3125,
+    0.5
+   ],
+   "metres": [
+    2.0,
+    1.6
+   ]
+  },
+  "wood_paint": {
+   "rect": [
+    320,
+    256,
+    128,
+    256
+   ],
+   "uv": [
+    0.3125,
+    0.25,
+    0.4375,
+    0.5
+   ],
+   "metres": [
+    0.5,
+    1.0
+   ]
+  },
+  "wood_raw": {
+   "rect": [
+    448,
+    256,
+    128,
+    256
+   ],
+   "uv": [
+    0.4375,
+    0.25,
+    0.5625,
+    0.5
+   ],
+   "metres": [
+    0.5,
+    1.0
+   ]
+  },
+  "concrete": {
+   "rect": [
+    576,
+    256,
+    64,
+    256
+   ],
+   "uv": [
+    0.5625,
+    0.25,
+    0.625,
+    0.5
+   ],
+   "metres": [
+    0.25,
+    1.0
+   ]
+  },
+  "wall": {
+   "rect": [
+    0,
+    512,
+    512,
+    384
+   ],
+   "uv": [
+    0.0,
+    0.5,
+    0.5,
+    0.875
+   ],
+   "metres": [
+    2.0,
+    1.5
+   ]
+  },
+  "wall_end": {
+   "rect": [
+    512,
+    512,
+    128,
+    384
+   ],
+   "uv": [
+    0.5,
+    0.5,
+    0.625,
+    0.875
+   ],
+   "metres": [
+    0.5,
+    1.5
+   ]
+  },
+  "cap": {
+   "rect": [
+    640,
+    512,
+    256,
+    64
+   ],
+   "uv": [
+    0.625,
+    0.5,
+    0.875,
+    0.5625
+   ],
+   "metres": [
+    2.0,
+    0.5
+   ]
+  }
+ },
+ "weathering": {
+  "texture": "garden_weather.png",
+  "size": [
+   512,
+   512
+  ],
+  "colorSpace": "linear",
+  "about": "The house trim sheet's weathering (assets/houses/trim.json), dialled by the plot's house's `wear` (0 new, 1 the worst; most 1985 plots 0.4 to 0.8). The masks already sit at each piece's foot, so no gradient is needed from the piece's height.",
+  "grime": {
+   "channel": "r",
+   "colour": [
+    58,
+    52,
+    44
+   ],
+   "strength": 0.6,
+   "formula": "albedo = mix(albedo, colour, clamp(wear * strength * r, 0, 1))"
+  },
+  "patches": {
+   "channel": "g",
+   "lighter": [
+    214,
+    208,
+    194
+   ],
+   "darker": [
+    150,
+    146,
+    138
+   ],
+   "strength": 0.6,
+   "appliesTo": "the wall's render only",
+   "formula": "albedo = mix(albedo, hash(plot) < 0.5 ? lighter : darker, wear * strength * g)"
+  },
+  "moss": {
+   "channel": "b",
+   "colour": [
+    70,
+    82,
+    46
+   ],
+   "strength": 0.7,
+   "appliesTo": "the feet of posts, boards and walls, the wall's cap",
+   "formula": "albedo = mix(albedo, colour, wear * strength * b)"
+  },
+  "variation": {
+   "channel": "a",
+   "what": "each picket's or board's own tone on the wood; a mottle elsewhere",
+   "formula": "albedo *= 1 + toneStrength * (a - 0.5) * 2",
+   "toneStrength": 0.12
+  }
+ }
+}

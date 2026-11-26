@@ -1,16 +1,18 @@
 /**
- * The game's vehicles on the look (lookView.ts): each UnitPose drawn with 3D MODELS' T-72 (packed/vehicles/t72.glb), at
- * the rules' drawn size (the body's length, balance.json column.body), draped on the patch's drawn ground and tilted to
- * its slope, its turret and gun turned as the pose says; a knocked-out vehicle dark and burnt. The rules' x and y are
- * kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (the Architect's agreement: a
- * few decimetres at most along the routes).
+ * The game's vehicles on the look (lookView.ts): each UnitPose drawn with 3D MODELS' model of its type (packed/vehicles:
+ * the T-72, the ZSU-23-4, the SA-9; MODELS below), at the rules' drawn size (the body's length, balance.json
+ * column.body), draped on the patch's drawn ground and tilted to its slope; its turret turned and its gun, guns or
+ * launcher raised as the pose says, the ZSU's radar dish turning on its own; a knocked-out vehicle dark and burnt. The
+ * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (the
+ * Architect's agreement: a few decimetres at most along the routes).
  *
  * Its level by its size on the screen (the lead's tank levels item): the near level (road wheels, finer tracks and
- * turret) once it is drawn LEVEL_PX.near px long or more, the far one (hull, turret, gun) under LEVEL_PX.far, the middle
- * between; its tracks' links running as it drives (trackScroll.ts).
+ * turret) once it is drawn LEVEL_PX.near px long or more, the far one under LEVEL_PX.far, the middle between; its
+ * tracks' links running as it drives (trackScroll.ts).
  *
- * One instanced mesh per part and level, so a wave of any size is at most fifteen draw calls (and as many again for the
- * silhouettes through cover).
+ * Each model's level is walked as a tree of nodes (the models share the tank's format: hull > turret > gun or launcher,
+ * the tracks and wheels the hull's); one instanced mesh per mesh node and level, so a wave of any size is a few draw
+ * calls per type (and as many again for the silhouettes through cover).
  *
  * @module
  */
@@ -21,19 +23,16 @@ import { gltfLoader } from '../look/ktx2';
 import type { UnitPose } from '../view';
 import { linkLength, scrolledUv, trackRuns } from './trackScroll';
 
-/** The most vehicles drawn at once. */
+/** The most vehicles of one type drawn at once. */
 const MAX_UNITS = 400;
 /** A vehicle's drawn length per metre of body radius (the stand-in's box, src/render/standin/units.ts). */
 const LENGTH_PER_BODY = 1.75;
 /** A knocked-out vehicle's tone (burnt), and a hurt one's at no health left (it darkens as it is hurt). */
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
-/** The model's levels and their parts, by node name (the same pivots in each: hull > turret (its ring) > gun (its
- * trunnions); the tracks and road wheels the hull's). */
-const LEVELS = [
-  { name: 'near', parts: ['hull', 'tracks_L', 'tracks_R', 'turret', 'gun', 'wheels_L', 'wheels_R'] },
-  { name: 'middle', parts: ['hull', 'tracks_L', 'tracks_R', 'turret', 'gun'] },
-  { name: 'far', parts: ['hull', 'turret', 'gun'] },
-] as const;
+/** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb); any other type drawn as the tank. */
+export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9' };
+/** How fast the ZSU's radar dish turns, rad/s. */
+const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
 export const LEVEL_PX = { near: 110, far: 22 } as const;
 /** The highlight (the owner after playing the look build: "The units are very hard to spot, they need to be
@@ -56,28 +55,36 @@ export const highlightAt = (px: number) => {
 /** The level a vehicle drawn `px` long takes: 0 near, 1 middle, 2 far. */
 export const levelAt = (px: number) => (px >= LEVEL_PX.near ? 0 : px < LEVEL_PX.far ? 2 : 1);
 
-/** A part of one level: its meshes (the vehicle and its silhouette through cover), its rest matrix under its parent. */
-type Part = { name: string; inst: THREE.InstancedMesh; ghost: THREE.InstancedMesh; rest: THREE.Matrix4 };
-/** A level: its parts, its vehicles' highlights and track runs (instance attributes its parts share), the length of
- * track one link covers, and how many vehicles it draws this frame. */
-type Level = { parts: Part[]; hi: THREE.InstancedBufferAttribute; track: THREE.InstancedBufferAttribute; link: number; n: number };
+/** How a node moves with the pose: turned (the turret), raised (the gun, the guns, the launcher), spinning (the dish),
+ * or not at all. */
+export const motionOf = (name: string): 'turret' | 'raise' | 'spin' | null => {
+  const base = name.replace(/_[0-9]+$/, '');
+  return base === 'turret' ? 'turret' : base === 'gun' || base === 'guns' || base === 'launcher' ? 'raise' : base === 'radar' ? 'spin' : null;
+};
 
-/** The node `name` under `level` (the loader names a repeated node `name_N`: the levels share their parts' names). */
-function nodeOf(level: THREE.Object3D, name: string): THREE.Object3D {
-  let hit: THREE.Object3D | undefined;
-  level.traverse(o => { if (!hit && (o.name === name || new RegExp(`^${name}_[0-9]+$`).test(o.name))) hit = o; });
-  if (!hit) throw new Error(`t72.glb: no ${name} in its ${level.name} level`);
-  return hit;
-}
+/** A node of a level's tree: its parent (an index into the list, −1 the level), its rest matrix, how it moves; and, a
+ * mesh node, its meshes (the vehicle and its silhouette through cover). */
+type TreeNode = { parent: number; rest: THREE.Matrix4; motion: ReturnType<typeof motionOf>; inst?: THREE.InstancedMesh; ghost?: THREE.InstancedMesh };
+/** A level of a model: its nodes (parents first) and their matrices this vehicle, its vehicles' highlights and track
+ * runs, the length of track one link covers, and how many vehicles it draws this frame. */
+type Level = { nodes: TreeNode[]; world: THREE.Matrix4[]; hi: THREE.InstancedBufferAttribute; track: THREE.InstancedBufferAttribute; link: number; n: number };
+/** A model: its levels, its real length (m), its tracks' distance from its middle (m, for a turn's runs). */
+type Model = { levels: Level[]; real: number; gauge: number };
 
-/** A level's parts, added to `scene`. */
-function levelOf(scene: THREE.Scene, root: THREE.Object3D, name: string, parts: readonly string[]): Level {
-  const level = root.getObjectByName(name)!, dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * size), size).setUsage(THREE.DynamicDrawUsage);
-  const hi = dynamic(4), track = dynamic(2);
+/** A level's tree of nodes, its mesh nodes added to `scene`. */
+function levelOf(scene: THREE.Scene, level: THREE.Object3D): Level {
+  const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * size), size).setUsage(THREE.DynamicDrawUsage);
+  const hi = dynamic(4), track = dynamic(2), nodes: TreeNode[] = [], index = new Map<THREE.Object3D, number>();
   let link = 1;
-  const out = parts.map(part => {
-    const n = nodeOf(level, part), m = (n as THREE.Mesh).isMesh ? (n as THREE.Mesh) : (n.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh);
-    const geo = m.geometry.clone(), side = part === 'tracks_L' ? 'x' : part === 'tracks_R' ? 'y' : undefined;
+  level.traverse(o => {
+    if (o === level) return;
+    const node: TreeNode = { parent: index.get(o.parent!) ?? -1, rest: o.matrix.clone(), motion: motionOf(o.name) };
+    index.set(o, nodes.length);
+    nodes.push(node);
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const base = o.name.replace(/_[0-9]+$/, ''), side = base === 'tracks_L' ? 'x' : base === 'tracks_R' ? 'y' : undefined;
+    const geo = m.geometry.clone();
     geo.setAttribute('aHighlight', hi);
     if (side) { geo.setAttribute('aTrack', track); link = linkLength(geo); }
     const inst = new THREE.InstancedMesh(geo, rimmed(m.material as THREE.MeshStandardMaterial, side), MAX_UNITS);
@@ -87,26 +94,36 @@ function levelOf(scene: THREE.Scene, root: THREE.Object3D, name: string, parts: 
     const ghost = new THREE.InstancedMesh(geo, throughCover(), MAX_UNITS);
     ghost.instanceMatrix = inst.instanceMatrix;
     ghost.renderOrder = 10;
-    for (const o of [inst, ghost]) { o.frustumCulled = false; o.count = 0; }
+    for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; }
     scene.add(inst, ghost);
-    return { name: part, inst, ghost, rest: n.matrix.clone() };
+    node.inst = inst;
+    node.ghost = ghost;
   });
-  return { parts: out, hi, track, link, n: 0 };
+  return { nodes, world: nodes.map(() => new THREE.Matrix4()), hi, track, link, n: 0 };
 }
 
-/** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. */
-export async function lookUnits(scene: THREE.Scene, url: string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number): void; dispose(): void }> {
+/** A model loaded from `url`: its three levels, added to `scene`. */
+async function modelOf(scene: THREE.Scene, url: string): Promise<Model> {
   const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
-  const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
   gltf.scene.updateMatrixWorld(true);
-  const levels = LEVELS.map(l => levelOf(scene, gltf.scene, l.name, l.parts));
-  // The tracks' distance from the middle, in the model's metres (for how far each runs on a turn).
-  const gauge = Math.abs(nodeOf(gltf.scene.getObjectByName('middle')!, 'tracks_L').position.x), runs = trackRuns();
-  const base = new THREE.Matrix4(), hull = new THREE.Matrix4(), turret = new THREE.Matrix4(), gun = new THREE.Matrix4(), turn = new THREE.Matrix4(), part = new THREE.Matrix4();
+  const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
+  const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!));
+  let gauge = 1.4;
+  gltf.scene.getObjectByName('middle')!.traverse(o => { if (/^(tracks|wheels)_L(_[0-9]+)?$/.test(o.name)) gauge = Math.abs(o.position.x) || gauge; });
+  return { levels, real, gauge };
+}
+
+/** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
+ * (MODELS' names). */
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; dispose(): void }> {
+  const files = [...new Set(Object.values(MODELS))], loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f))));
+  const models = new Map(files.map((f, k) => [f, loaded[k]!]));
+  const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
+  const runs = trackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), c = new THREE.Color();
-  /** `u`'s base matrix, draped on the drawn ground: its height the ground's under its middle; its pitch and roll from
-   * the ground under its ends and sides (the drawn length and width). Forward is −Z (north at heading 0); the heading
-   * turns it clockwise from north. */
+  /** `u`'s base matrix, draped on the drawn ground: its height the drawn ground's under its middle; its pitch and roll
+   * from the ground under its ends and sides (the drawn length and width). Forward is −Z (north at heading 0); the
+   * heading turns it clockwise from north. */
   const drape = (u: UnitPose, len: number, scale: number) => {
     const fx = Math.sin(u.heading), fy = Math.cos(u.heading), half = len / 2, side = (len * 0.52) / 2;
     const zf = surfaceAt(u.x + fx * half, u.y + fy * half), zb = surfaceAt(u.x - fx * half, u.y - fy * half);
@@ -114,41 +131,42 @@ export async function lookUnits(scene: THREE.Scene, url: string, surfaceAt: (x: 
     const pitch = Math.atan2(zf - zb, len), roll = Math.atan2(zl - zr, 2 * side);
     return base.compose(p.set(u.x, (zf + zb + zr + zl) / 4, -u.y), q.setFromEuler(e.set(pitch, -u.heading, roll)), s.setScalar(scale));
   };
-  /** Lays `u` as vehicle `k` of `level`. */
-  const lay = (level: Level, k: number, u: UnitPose, len: number, scale: number, strength: number) => {
+  /** Lays `u` as vehicle `k` of `level` (of `model`) at `time`. */
+  const lay = (model: Model, level: Level, k: number, u: UnitPose, len: number, scale: number, strength: number, time: number) => {
     drape(u, len, scale);
     c.copy(u.health <= 0 ? BURNT : WORN).lerp(WHOLE, u.health <= 0 ? 0 : Math.max(0, Math.min(1, u.health)));
-    for (const pt of level.parts) {
-      // (The parts in order, each after its parent: the turret turns on its ring, the gun in elevation.)
-      if (pt.name === 'hull') hull.multiplyMatrices(base, pt.rest);
-      else if (pt.name === 'turret') turret.multiplyMatrices(hull, pt.rest).multiply(turn.makeRotationY(-u.turret));
-      else if (pt.name === 'gun') gun.multiplyMatrices(turret, pt.rest).multiply(turn.makeRotationX(u.gun));
-      else part.multiplyMatrices(hull, pt.rest);
-      pt.inst.setMatrixAt(k, pt.name === 'hull' ? hull : pt.name === 'turret' ? turret : pt.name === 'gun' ? gun : part);
-      pt.inst.setColorAt(k, c);
-    }
-    const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, gauge * scale);
+    // Each node after its parent: its rest under the parent, then its own motion.
+    level.nodes.forEach((nd, j) => {
+      const w = level.world[j]!.multiplyMatrices(nd.parent < 0 ? base : level.world[nd.parent]!, nd.rest);
+      if (nd.motion === 'turret') w.multiply(turn.makeRotationY(-u.turret));
+      else if (nd.motion === 'raise') w.multiply(turn.makeRotationX(u.gun));
+      else if (nd.motion === 'spin') w.multiply(turn.makeRotationY(u.health > 0 ? time * RADAR_SPIN + u.x * 0.01 : 0));
+      if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
+    });
+    const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
     level.hi.setXYZW(k, col.r, col.g, col.b, strength);
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   return {
-    update(units, perPx) {
-      for (const level of levels) level.n = 0;
-      for (let k = 0; k < Math.min(MAX_UNITS, units.length); k++) {
-        const u = units[k]!, len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = levels[levelAt(px)]!;
+    update(units, perPx, time = 0) {
+      for (const m of models.values()) for (const level of m.levels) level.n = 0;
+      for (let k = 0; k < units.length; k++) {
+        const u = units[k]!, model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
+        if (level.n >= MAX_UNITS) continue;
         // The highlight: none on a wreck; else its kind's colour, as strong as it is small on the screen.
-        lay(level, level.n++, u, len, len / real, u.health <= 0 ? 0 : highlightAt(px));
+        lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);
       }
-      for (const level of levels) {
+      for (const m of models.values()) for (const level of m.levels) {
         level.hi.needsUpdate = level.track.needsUpdate = true;
-        for (const pt of level.parts) {
-          pt.inst.count = pt.ghost.count = level.n;
-          pt.inst.instanceMatrix.needsUpdate = true;
-          if (pt.inst.instanceColor) pt.inst.instanceColor.needsUpdate = true;
+        for (const nd of level.nodes) {
+          if (!nd.inst || !nd.ghost) continue;
+          nd.inst.count = nd.ghost.count = level.n;
+          nd.inst.instanceMatrix.needsUpdate = true;
+          if (nd.inst.instanceColor) nd.inst.instanceColor.needsUpdate = true;
         }
       }
     },
-    dispose() { for (const level of levels) for (const pt of level.parts) for (const o of [pt.inst, pt.ghost]) { scene.remove(o); o.dispose(); } },
+    dispose() { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) for (const o of [nd.inst, nd.ghost]) if (o) { scene.remove(o); o.dispose(); } },
   };
 }
 

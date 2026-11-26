@@ -11,8 +11,8 @@ import { chromium } from 'playwright';
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
 /** Whether a drawing from `a` to `b` (screen px) lies wholly on the picture, clear of every HUD pane (run in the page). */
 const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).every(t => {
-  const el = document.elementFromPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-  return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
+  const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, el = document.elementFromPoint(x, y);
+  return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg')) && !window.__strike.covers(x, y);
 });
 const url = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).

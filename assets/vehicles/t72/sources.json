@@ -1,0 +1,111 @@
+{
+ "about": "What the strike game's T-72 was measured and textured from. The photos were looked at, not shipped; the textures are CC0 sources baked into t72_*.png.",
+ "measures": [
+  {
+   "what": "hull length 6.95 m, 9.53 m with the gun forward; width 3.59 m (over the skirts); height 2.19-2.23 m to the turret roof; track 0.58 m wide",
+   "from": "published T-72A figures (Wikipedia's T-72 article, weaponsystems.net, man.fas.org); where they differ (height 2.19 or 2.23 m) the model takes 2.19 m to the turret roof"
+  },
+  {
+   "what": "width over the tracks 3.37 m; ground clearance 0.47 m; road wheels 750 mm; first to last road wheel 4.25 m",
+   "from": "commonly cited figures for the T-72 family, checked against the photos' proportions (a road wheel against the hull height and the wheel spacing)"
+  },
+  {
+   "what": "deck 1.40 m, turret 0.79 m above it; skirt from 0.80 m to the deck; the turret's ring 0.55 m ahead of the hull's middle; the glacis 68 degrees",
+   "from": "the photos below, scaled by the 750 mm road wheel and the published height; not a drawing"
+  }
+ ],
+ "photos": [
+  {
+   "title": "Russian T-72A Main Battle Tank (Ank Kumar, Infosys Limited) 01.jpg",
+   "author": "Ank Kumar",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Russian_T-72A_Main_Battle_Tank_(Ank_Kumar,_Infosys_Limited)_01.jpg"
+  },
+  {
+   "title": "Russian Tank at JBLM.jpg",
+   "author": "Articseahorse",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Russian_Tank_at_JBLM.jpg"
+  },
+  {
+   "title": "Russian Tank at JBLM side.jpg",
+   "author": "Articseahorse",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Russian_Tank_at_JBLM_side.jpg"
+  },
+  {
+   "title": "T-72A.jpg",
+   "author": "RajatonRakkaus",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:T-72A.jpg"
+  },
+  {
+   "title": "T-72A - Patriot Museum, Kubinka (37756848074).jpg",
+   "author": "Alan Wilson from Stilton, Peterborough, Cambs, UK",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:T-72A_-_Patriot_Museum,_Kubinka_(37756848074).jpg"
+  },
+  {
+   "title": "T-72M (NMMH).jpg",
+   "author": "Tourbillon",
+   "licence": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:T-72M_(NMMH).jpg"
+  },
+  {
+   "title": "T-72M MBT, National Museum of Military History, Bulgaria.jpg",
+   "author": "DAVID HOLT",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:T-72M_MBT,_National_Museum_of_Military_History,_Bulgaria.jpg"
+  },
+  {
+   "title": "T-72 tank in museum.jpg",
+   "author": "Mack Male from Edmonton, AB, Canada",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:T-72_tank_in_museum.jpg"
+  }
+ ],
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, moved to the period's green"
+  },
+  {
+   "name": "PaintedMetal006",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal006",
+   "use": "downloaded for the chipped paint; not used in this round"
+  },
+  {
+   "name": "Rust009",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Rust009",
+   "use": "downloaded for the rust; this round's rust is a flat colour"
+  },
+  {
+   "name": "Rubber004",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Rubber004",
+   "use": "the road wheels' tyres"
+  },
+  {
+   "name": "Metal041B",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Metal041B",
+   "use": "downloaded for the track's steel; this round's track is a flat colour"
+  },
+  {
+   "name": "Wood051",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Wood051",
+   "use": "the unditching log"
+  }
+ ]
+}

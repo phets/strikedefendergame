@@ -63,6 +63,9 @@ export interface View {
   draw(s: Snapshot): void;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
+  /** Whether a screen point (CSS px) falls on one of the picture's own controls drawn in it (the aircraft window), where
+   * a press is the control's, not the map's. Views without such controls leave it out. */
+  covers?(px: number, py: number): boolean;
   resize(w: number, h: number): void;
   /** The ground under a screen point (CSS px), the rules' frame, or null. */
   groundAt(px: number, py: number): { x: number; y: number; z: number } | null;

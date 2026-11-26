@@ -1,0 +1,74 @@
+{
+ "about": "t80u's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "lengthGunForward": 9.654,
+  "width": 3.603,
+  "height": 2.202
+ },
+ "triangles": {
+  "near": 4997,
+  "middle": 1180,
+  "far": 276
+ },
+ "kinds": {
+  "material_0": "track",
+  "material_1": "paint",
+  "material_2": "paint",
+  "material_11": "paint",
+  "material_12": "black",
+  "material_13": "steel",
+  "material_14": "black",
+  "material_3": "paint",
+  "material_4": "paint",
+  "material_5": "paint",
+  "material_6": "black",
+  "material_7": "paint",
+  "material_8": "steel",
+  "material_9": "black",
+  "material_10": "black"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ }
+}

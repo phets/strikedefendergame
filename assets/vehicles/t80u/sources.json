@@ -1,0 +1,27 @@
+{
+ "about": "What the strike game's T-80U (a video game asset) is made from.",
+ "model": {
+  "title": "low-poly_t-80.glb",
+  "by": "\"Low-poly T-80\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/low-poly-t-80-d66cc0e5c7684e728f04b60442e8ca76",
+  "file": "source/low-poly_t-80.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/ground/, main at c0918793)",
+  "changes": "the packed copy merges its parts into the game's nodes, makes three levels by simplification (small loose parts left out at middle and far, boxes where the far level would not simplify) and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {
+   "what": "scaled evenly to the real length, 9.654 m with the gun forward",
+   "from": "phets/merge's unit.json for the type (its published figures)"
+  }
+ ],
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, as on the T-72"
+  }
+ ]
+}

@@ -1,0 +1,299 @@
+{
+ "about": "The yard kit's atlas (a video game asset). rect: [x, y, width, height] in texels from the top-left; uv: [u0, v0, u1, v1] as glTF reads it; metres: the region's size where it lies.",
+ "size": [
+  2048,
+  2048
+ ],
+ "regions": {
+  "shed_wall": {
+   "rect": [
+    0,
+    0,
+    640,
+    512
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    0.3125,
+    0.25
+   ],
+   "metres": [
+    2.5,
+    2.0
+   ]
+  },
+  "shed_door": {
+   "rect": [
+    640,
+    0,
+    192,
+    432
+   ],
+   "uv": [
+    0.3125,
+    0.0,
+    0.40625,
+    0.2109375
+   ],
+   "metres": [
+    0.8,
+    1.8
+   ]
+  },
+  "felt": {
+   "rect": [
+    832,
+    0,
+    512,
+    512
+   ],
+   "uv": [
+    0.40625,
+    0.0,
+    0.65625,
+    0.25
+   ],
+   "metres": [
+    2.0,
+    2.0
+   ]
+  },
+  "shed_window": {
+   "rect": [
+    1344,
+    0,
+    128,
+    96
+   ],
+   "uv": [
+    0.65625,
+    0.0,
+    0.71875,
+    0.046875
+   ],
+   "metres": [
+    0.5,
+    0.4
+   ]
+  },
+  "logs_face": {
+   "rect": [
+    0,
+    512,
+    384,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.25,
+    0.1875,
+    0.375
+   ],
+   "metres": [
+    1.5,
+    1.0
+   ]
+  },
+  "bark": {
+   "rect": [
+    384,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.1875,
+    0.25,
+    0.3125,
+    0.375
+   ],
+   "metres": [
+    1.0,
+    1.0
+   ]
+  },
+  "cart_boards": {
+   "rect": [
+    640,
+    512,
+    384,
+    192
+   ],
+   "uv": [
+    0.3125,
+    0.25,
+    0.5,
+    0.34375
+   ],
+   "metres": [
+    1.2,
+    0.6
+   ]
+  },
+  "cart_wheel": {
+   "rect": [
+    1024,
+    512,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.25,
+    0.625,
+    0.375
+   ],
+   "metres": [
+    0.6,
+    0.6
+   ]
+  },
+  "iron": {
+   "rect": [
+    1280,
+    512,
+    128,
+    128
+   ],
+   "uv": [
+    0.625,
+    0.25,
+    0.6875,
+    0.3125
+   ],
+   "metres": [
+    0.3,
+    0.3
+   ]
+  },
+  "laundry": {
+   "rect": [
+    0,
+    768,
+    768,
+    192
+   ],
+   "uv": [
+    0.0,
+    0.375,
+    0.375,
+    0.46875
+   ],
+   "metres": [
+    4.0,
+    1.0
+   ]
+  },
+  "hutch_boards": {
+   "rect": [
+    768,
+    768,
+    384,
+    256
+   ],
+   "uv": [
+    0.375,
+    0.375,
+    0.5625,
+    0.5
+   ],
+   "metres": [
+    1.2,
+    0.8
+   ]
+  },
+  "hutch_mesh": {
+   "rect": [
+    1152,
+    768,
+    256,
+    192
+   ],
+   "uv": [
+    0.5625,
+    0.375,
+    0.6875,
+    0.46875
+   ],
+   "metres": [
+    0.6,
+    0.45
+   ]
+  },
+  "butt": {
+   "rect": [
+    1408,
+    768,
+    512,
+    192
+   ],
+   "uv": [
+    0.6875,
+    0.375,
+    0.9375,
+    0.46875
+   ],
+   "metres": [
+    1.9,
+    0.9
+   ]
+  },
+  "butt_lid": {
+   "rect": [
+    1408,
+    960,
+    128,
+    128
+   ],
+   "uv": [
+    0.6875,
+    0.46875,
+    0.75,
+    0.53125
+   ],
+   "metres": [
+    0.6,
+    0.6
+   ]
+  }
+ },
+ "weathering": {
+  "texture": "yard_weather.png",
+  "size": [
+   1024,
+   1024
+  ],
+  "colorSpace": "linear",
+  "about": "The house trim sheet's weathering (assets/houses/trim.json), dialled by the plot's house's `wear`.",
+  "grime": {
+   "channel": "r",
+   "colour": [
+    58,
+    52,
+    44
+   ],
+   "strength": 0.5,
+   "formula": "albedo = mix(albedo, colour, clamp(wear * strength * r, 0, 1))"
+  },
+  "patches": {
+   "channel": "g",
+   "note": "unused here (0)"
+  },
+  "moss": {
+   "channel": "b",
+   "colour": [
+    70,
+    82,
+    46
+   ],
+   "strength": 0.6,
+   "formula": "albedo = mix(albedo, colour, wear * strength * b)"
+  },
+  "variation": {
+   "channel": "a",
+   "formula": "albedo *= 1 + toneStrength * (a - 0.5) * 2",
+   "toneStrength": 0.1
+  }
+ }
+}

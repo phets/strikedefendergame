@@ -1,0 +1,106 @@
+{
+ "seed": 1957,
+ "type": "deciduous",
+ "bark": {
+  "type": "oak",
+  "tint": 16777215,
+  "flatShading": false,
+  "textured": false,
+  "textureScale": {
+   "x": 1,
+   "y": 1
+  }
+ },
+ "branch": {
+  "levels": 3,
+  "angle": {
+   "1": 54,
+   "2": 48,
+   "3": 40
+  },
+  "children": {
+   "0": 6,
+   "1": 5,
+   "2": 3
+  },
+  "force": {
+   "direction": {
+    "x": 0,
+    "y": 1,
+    "z": 0
+   },
+   "strength": 0.004
+  },
+  "gnarliness": {
+   "0": 0.06,
+   "1": 0.26,
+   "2": 0.3,
+   "3": 0.15
+  },
+  "length": {
+   "0": 7.0,
+   "1": 10.5,
+   "2": 5.0,
+   "3": 1.8
+  },
+  "radius": {
+   "0": 0.75,
+   "1": 0.55,
+   "2": 0.6,
+   "3": 0.6
+  },
+  "sections": {
+   "0": 8,
+   "1": 4,
+   "2": 2,
+   "3": 2
+  },
+  "segments": {
+   "0": 6,
+   "1": 4,
+   "2": 3,
+   "3": 3
+  },
+  "start": {
+   "1": 0.5,
+   "2": 0.2,
+   "3": 0.2
+  },
+  "taper": {
+   "0": 0.7,
+   "1": 0.55,
+   "2": 0.7,
+   "3": 0.7
+  },
+  "twist": {
+   "0": 0,
+   "1": 0,
+   "2": 0,
+   "3": 0
+  }
+ },
+ "leaves": {
+  "type": "oak",
+  "billboard": "single",
+  "angle": 30,
+  "count": 13,
+  "start": 0.15,
+  "size": 2.3,
+  "sizeVariance": 0.3,
+  "tint": 16777215,
+  "alphaTest": 0.5
+ },
+ "trellis": {
+  "enabled": false
+ },
+ "strike": {
+  "barkTileMetres": 1.4,
+  "normalBend": 0.85,
+  "flare": 1.35,
+  "midMode": "subset",
+  "midEvery": 7,
+  "midScale": 2.2,
+  "nearBarkLevels": 2,
+  "shellKeep": 0.78
+ }
+}
