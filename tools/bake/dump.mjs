@@ -3,8 +3,8 @@
  * baker's input (tools/bake/package.mjs makes the area package from it). The old game reads the map's sources and
  * builds its tiles in a browser; this opens it headless in its JTAC mode, waits for the battle area's six pinned
  * tiles to be complete (as merge's tools/pointAlphaGround.ts does for the height grid), and reads from each tile's
- * build: the roads, railways, rivers, streams and ditches as lines, the buildings' footprints, the places of worship
- * and the trees. Everything is moved into the area's frame (the shipped grid's: metres east and north of its centre,
+ * build: the roads, railways, rivers, streams and ditches as lines, the buildings' footprints, the places of worship,
+ * the trees, and the ground mesh with each triangle's land class. Everything is moved into the area's frame (the shipped grid's: metres east and north of its centre,
  * equirectangular with its own kx, ky), so the package's files and its height grid agree.
  *
  * Run it from a merge checkout's heavy queue (a browser on the GPU):
@@ -68,7 +68,10 @@ async function readTiles({ frame, keys }) {
       for (let k = B.offsets[n]; k < B.offsets[n + 1]; k++) ring.push(X(B.pts[2 * k]), Y(B.pts[2 * k + 1]));
       buildings.push({ ring, base: B.base[n], top: B.top[n], roof: B.roof[n] });
     }
-    out.push({ key, centre: c, size: b.size, attribution: b.attribution, lines, buildings, worship: b.worship ? move3(b.worship) : [], trees: treesOf(b, move3) });
+    // The ground mesh: its vertices moved, its triangles and each one's land class (terrain/types.ts Face) as built,
+    // whose edges follow the land cover's own (the 30 m grid's classes are cells).
+    const mesh = { vertices: move3(Array.from(b.vertices)), triangles: Array.from(b.triangles), faces: Array.from(b.faces) };
+    out.push({ key, centre: c, size: b.size, attribution: b.attribution, lines, buildings, worship: b.worship ? move3(b.worship) : [], trees: treesOf(b, move3), mesh });
   }
   return out;
 }
