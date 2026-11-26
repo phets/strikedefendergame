@@ -119,7 +119,7 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; dispose(): void }> {
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
@@ -170,6 +170,8 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
         }
       }
     },
+    /** Casting into the sun's shadows or not (not while the shadows are drawn once: staticSun.ts). */
+    setCastShadow(on: boolean) { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) if (nd.inst) nd.inst.castShadow = on; },
     dispose() { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) for (const o of [nd.inst, nd.ghost]) if (o) { scene.remove(o); o.dispose(); } for (const mt of shared.values()) mt.dispose(); },
   };
 }
