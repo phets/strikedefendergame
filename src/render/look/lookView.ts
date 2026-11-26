@@ -121,6 +121,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
   let inFlight = false, lastGpu: number | null = null;
+  // The camera of the picture on screen: the frame's camera taken when it is sent (`drawing`) and made the shown one when
+  // its render is done; a frame skipped (one in flight at a time) changes neither. The page's overlay and its picks project with it, so on a slow machine the rings and chips stay on the
+  // picture shown instead of running ahead of it with the newest camera.
+  const shown = cam.clone(), drawing = cam.clone();
 
   /** The camera placed where the state says, kept above the drawn ground. */
   const place = (s: CameraState) => {
@@ -135,7 +139,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const pick = (px: number, py: number) => {
     const r = canvas.getBoundingClientRect();
     ndc.set(((px - r.left) / r.width) * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, cam);
+    ray.setFromCamera(ndc, shown);
     const o = ray.ray.origin, d = ray.ray.direction, at = (t: number) => ({ x: o.x + d.x * t, y: -(o.z + d.z * t), z: o.y + d.y * t });
     const above = (t: number) => { const p = at(t); return p.z - heightAt(p.x, p.y); };
     let t0 = 0, t1 = PICK.step;
@@ -175,19 +179,21 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       if (inFlight) return;
       inFlight = true;
-      void look.render().then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      drawing.copy(cam);
+      void look.render().then(() => { shown.copy(drawing); stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);
       cam.aspect = width / Math.max(1, height);
       cam.updateProjectionMatrix();
+      shown.copy(cam);
       look.overlay.camera.aspect = cam.aspect;
       look.overlay.camera.updateProjectionMatrix();
     },
     groundAt: pick,
     project(p) {
       const r = canvas.getBoundingClientRect();
-      v.set(p.x, p.z, -p.y).project(cam);
+      v.set(p.x, p.z, -p.y).project(shown);
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
     metresPerPx: p => perPx(p.x, p.y, p.z),
