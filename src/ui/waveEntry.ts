@@ -1,0 +1,128 @@
+/**
+ * The next wave announced where it enters the map (the lead, 2026-11-26: "a marker in the scene at the entry with the
+ * countdown and the mix as vehicle silhouettes, sized to stay readable from far, and an edge-of-screen pointer when the
+ * entry is off screen"), with no words (docs/HOUSE-RULES.md 0b):
+ *
+ * - **at the entry**: a warning board standing beside the road, in the scene's perspective, leaning back with its face
+ *   to the camera, its shadow on the ground: the wave's vehicles as dark silhouettes (src/render/cards/portraits.ts,
+ *   drawn side-on) with each type's count, over its countdown stamped on a paper strip; its red rim beats faster as
+ *   the wave nears and glows in its last seconds;
+ * - **on the road**: red chevrons painted along it from the entry inward, flowing in the way the column will come;
+ * - **off the screen**: a small plate held inside the screen's edge toward the entry, an arrow pointing to it, the
+ *   countdown and the mix.
+ *
+ * Its size on the screen is held (like the spots' boards, src/ui/spots.ts) so it reads from any distance. Drawing only:
+ * the rules decide the wave (src/rules/battle.ts).
+ *
+ * @module
+ */
+import type { XY } from '../rules/pattern';
+import { portraitOf } from '../render/cards/portraits';
+
+/** What drawing the marker needs of the page: the camera's heading (rad, clockwise from north) among it. */
+export interface WaveEntryContext {
+  project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  heightAt(x: number, y: number): number;
+  az(): number;
+  view(): { w: number; h: number };
+}
+
+/** The next wave: where it enters (and the way its road runs in, a unit vector), its seconds to come and its vehicles'
+ * types. */
+export interface WaveEntryView { at: XY; along: XY; inS: number; mix: readonly string[] }
+
+/** The board: its width on the screen at 1080 px high, px, its lean back from the upright, rad, its distance beside the
+ * road over its width; the chevrons' width on the screen, px, their spacing over their width, how many, and how fast
+ * they flow, a spacing a second; the seconds under which the rim glows;
+ * the edge plate's margin when the board is held on the screen, px. */
+const MARK = { px: 190, lean: 0.5, beside: 0.2, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70 } as const;
+/** The board's drawing in its own frame, units: its width and height, the silhouettes' band's height. */
+const BOARD = { w: 512, h: 340, band: 220 } as const;
+/** The enemy's red, its dark, and the paper's colour. */
+const RED = '#d03a2a', DARK = '#2a0c08', PAPER = '#e8dcb8';
+
+/** The next wave's marker as SVG for this frame, `now` the page's clock (s, for the beat and the flow). */
+export function waveEntrySvg(c: WaveEntryContext, wave: WaveEntryView | null, now: number): string {
+  if (!wave) return '';
+  const z = c.heightAt(wave.at.x, wave.at.y), at = c.project({ x: wave.at.x, y: wave.at.y, z });
+  const { w: vw, h: vh } = c.view(), m = MARK.margin;
+  const isOn = at.isVisible && at.x >= m && at.x <= vw - m && at.y >= m && at.y <= vh - m;
+  const counts = [...wave.mix.reduce((n, t) => n.set(t, (n.get(t) ?? 0) + 1), new Map<string, number>())];
+  // The beat: once every 2 s far off, four times a second at the end; a glow in the last seconds.
+  const inS = Math.max(0, wave.inS), rate = 0.5 + 3.5 * Math.max(0, 1 - inS / 40), beat = 0.5 + 0.5 * Math.sin(now * rate * 2 * Math.PI);
+  const isUrgent = inS < MARK.urgentS;
+  const defs = `<defs><filter id="wave-sil"><feFlood flood-color="${DARK}"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="wave-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><filter id="wave-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>`;
+  return defs + (isOn ? chevronsSvg(c, wave, at, now) + boardSvg(c, wave, at, counts, inS, beat, isUrgent) : edgeSvg(c, at, counts, inS, beat));
+}
+
+/** The metres a pixel covers at `p` (projected `q`), across the view. */
+function metresPerPx(c: WaveEntryContext, p: XY, z: number, q: { x: number; y: number }): number {
+  const az = c.az(), t = c.project({ x: p.x + Math.cos(az) * 10, y: p.y - Math.sin(az) * 10, z });
+  return 10 / Math.max(1, Math.hypot(t.x - q.x, t.y - q.y));
+}
+
+/** The chevrons on the road from the entry inward, flowing in. */
+function chevronsSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: number }, now: number): string {
+  const z = c.heightAt(wave.at.x, wave.at.y), mpp = metresPerPx(c, wave.at, z, at);
+  const w = MARK.chevronPx * (c.view().h / 1080) * mpp, gap = w * MARK.spacing, d = wave.along, side = { x: d.y, y: -d.x };
+  const flow = (now * MARK.flow) % 1;
+  let svg = '';
+  for (let k = 0; k < MARK.chevrons; k++) {
+    const s = (k + flow) * gap, fade = Math.sin(Math.PI * Math.min(1, (k + flow) / MARK.chevrons));
+    // A chevron: its tip ahead along the road, its arms back to either side, its notch between them.
+    const pt = (a: number, b: number) => { const x = wave.at.x + d.x * (s + a) + side.x * b, y = wave.at.y + d.y * (s + a) + side.y * b; const q = c.project({ x, y, z: c.heightAt(x, y) + 0.5 }); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; };
+    svg += `<polygon points="${pt(w * 0.5, 0)} ${pt(-w * 0.1, w * 0.5)} ${pt(-w * 0.35, w * 0.5)} ${pt(w * 0.15, 0)} ${pt(-w * 0.35, -w * 0.5)} ${pt(-w * 0.1, -w * 0.5)}" fill="${RED}" fill-opacity="${(0.95 * fade).toFixed(2)}" stroke="${DARK}" stroke-opacity="${(0.7 * fade).toFixed(2)}" stroke-width="1.5"/>`;
+  }
+  return svg;
+}
+
+/** The warning board beside the road at the entry. */
+function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: number }, counts: readonly [string, number][], inS: number, beat: number, isUrgent: boolean): string {
+  const z = c.heightAt(wave.at.x, wave.at.y), mpp = metresPerPx(c, wave.at, z, at);
+  const az = c.az(), right = { x: Math.cos(az), y: -Math.sin(az) }, away = { x: Math.sin(az), y: Math.cos(az) };
+  const w = MARK.px * (c.view().h / 1080) * mpp, h = (w * BOARD.h) / BOARD.w;
+  // Beside the road on the screen's right of the entry, so the road and the chevrons stay clear.
+  const off = w * (0.5 + MARK.beside), mx = wave.at.x + right.x * off, my = wave.at.y + right.y * off;
+  const bl = { x: mx - (right.x * w) / 2, y: my - (right.y * w) / 2 }, br = { x: mx + (right.x * w) / 2, y: my + (right.y * w) / 2 };
+  const back = Math.sin(MARK.lean) * h, tall = Math.cos(MARK.lean) * h;
+  const g = (p: XY, dz: number, dt: number) => c.project({ x: p.x + away.x * dt, y: p.y + away.y * dt, z: c.heightAt(p.x, p.y) + dz });
+  const pbl = g(bl, 0, 0), pbr = g(br, 0, 0), ptl = g(bl, tall, back), s1 = g(br, 0, back + h * 0.5), s0 = g(bl, 0, back + h * 0.5);
+  if (!pbl.isVisible || !pbr.isVisible || !ptl.isVisible) return '';
+  const matrix = [(pbr.x - pbl.x) / BOARD.w, (pbr.y - pbl.y) / BOARD.w, (pbl.x - ptl.x) / BOARD.h, (pbl.y - ptl.y) / BOARD.h, ptl.x, ptl.y].map(v => v.toFixed(4)).join(' ');
+  const shadow = `<polygon points="${[pbl, pbr, s1, s0].map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="rgba(8,10,6,0.36)" filter="url(#wave-soft)"/>`;
+  return shadow + `<g class="pane wave-entry" transform="matrix(${matrix})">${plateSvg(BOARD.w, BOARD.h, BOARD.band, counts, inS, beat, isUrgent)}</g>`;
+}
+
+/** The plate's drawing, `w` × `h` units, its silhouettes' band `band` high over its countdown strip. */
+function plateSvg(w: number, h: number, band: number, counts: readonly [string, number][], inS: number, beat: number, isUrgent: boolean): string {
+  const cell = (w - 32) / Math.max(1, counts.length), rim = isUrgent ? 10 + 6 * beat : 6 + 4 * beat;
+  const sil = counts.map(([t, n], k) => {
+    const url = portraitOf(t), x = 16 + k * cell, iw = cell * 0.92, ih = Math.min(band - 70, iw * 0.625);
+    return (url ? `<image href="${url}" x="${(x + (cell - iw) / 2).toFixed(1)}" y="${(16 + (band - 56 - ih) / 2).toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" filter="url(#wave-sil)" preserveAspectRatio="xMidYMid meet"/>` : '')
+      + `<text x="${(x + cell / 2).toFixed(1)}" y="${band - 8}" text-anchor="middle" fill="${PAPER}" style="font:bold 48px monospace">×${n}</text>`;
+  }).join('');
+  const s = Math.ceil(inS), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return (isUrgent ? `<rect x="-20" y="-20" width="${w + 40}" height="${h + 40}" rx="30" fill="${RED}" opacity="${(0.25 + 0.45 * beat).toFixed(2)}" filter="url(#wave-glow)"/>` : '')
+    // Its thickness, its plate (a warning plate's dull red over dark), its silhouettes' field.
+    + `<rect x="10" y="14" width="${w}" height="${h}" rx="14" fill="#140806"/>`
+    + `<rect width="${w}" height="${h}" rx="14" fill="#5a1d15" stroke="${RED}" stroke-width="${rim.toFixed(1)}"/>`
+    + `<rect x="16" y="16" width="${w - 32}" height="${band - 16}" rx="6" fill="#b98a6e"/>${sil}`
+    // The countdown stamped on a paper strip.
+    + `<rect x="16" y="${band + 8}" width="${w - 32}" height="${h - band - 24}" rx="6" fill="${PAPER}"/>`
+    + `<text x="${w / 2}" y="${band + (h - band) / 2 + 24}" text-anchor="middle" fill="${isUrgent ? '#a01a10' : '#1d1f16'}" style="font:bold 72px monospace">${clock}</text>`;
+}
+
+/** The plate at the screen's edge toward an entry off the screen, its arrow pointing to it. */
+function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boolean }, counts: readonly [string, number][], inS: number, beat: number): string {
+  const { w: vw, h: vh } = c.view();
+  // Held in by its own size and its arrow's, so the arrow stays on the screen.
+  const scale = (0.24 * vh) / 1080, pw = 512 * scale, ph = 340 * scale, r = Math.hypot(pw, ph) / 2 + 6, m = r + 26;
+  let dx = at.x - vw / 2, dy = at.y - vh / 2;
+  if (!at.isVisible) { dx = -dx; dy = -dy; }
+  const k = Math.min((vw / 2 - m) / Math.max(1e-6, Math.abs(dx)), (vh / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+  const x = vw / 2 + dx * k, y = vh / 2 + dy * k, a = Math.atan2(dy, dx);
+  // The arrow out of the plate toward the entry, beating.
+  const tip = r + 14 + 6 * beat, arrow = [[tip, 0], [r - 4, 14], [r - 4, -14]].map(([u, v]) => `${(x + Math.cos(a) * u! - Math.sin(a) * v!).toFixed(1)},${(y + Math.sin(a) * u! + Math.cos(a) * v!).toFixed(1)}`).join(' ');
+  return `<g class="pane wave-entry"><polygon points="${arrow}" fill="${RED}"/>`
+    + `<g transform="translate(${(x - pw / 2).toFixed(1)},${(y - ph / 2).toFixed(1)}) scale(${scale.toFixed(4)})">${plateSvg(512, 340, 220, counts, inS, beat, inS < MARK.urgentS)}</g></g>`;
+}
