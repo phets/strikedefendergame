@@ -1,10 +1,11 @@
 /**
  * The cards' portraits' render page (look/portraits.html, run by tools/look/portraits.mjs): each packed aircraft and
- * ground-unit model (packed/aircraft, packed/vehicles), and the two artillery pieces built here from simple shapes (no
- * model of them is packed), drawn alone on a clear background from a 3/4 view a little above, under the game's own
- * light (daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same exposure; the sun placed as the
- * play camera sees it, behind and above, turned a little to the side to give the shape), at twice the size and
- * scaled down. Each picture a WebP with its alpha (`window.__portraits`), written by the tool to
+ * ground-unit model (packed/aircraft, packed/vehicles; the M102 among them), and the heavy artillery's piece built
+ * here from simple shapes (no model of it is packed yet), drawn alone on a clear background from a 3/4 view a little
+ * above, under the game's own light (daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same
+ * exposure; the sun placed as the play camera sees it, behind and above, turned a little to the side to give the
+ * shape), at twice the size and scaled down. Each picture a WebP with its alpha (`window.__portraits`), written by the
+ * tool to
  * src/render/cards/portraits/<id>.webp.
  *
  * @module
@@ -22,7 +23,7 @@ const VIEW = { az: 0.85, el: 0.3, fov: 22, fill: 0.9 } as const;
  * (rad), and its colour and strength; the sky's fill; the exposure. */
 const LIGHT = { turn: 0.6, el: (38 * Math.PI) / 180, colour: 0xfff0dc, sun: 5.2, sky: 0x9ec4f0, ground: 0x6b5a3e, fill: 0.85, exposure: 1.15 } as const;
 /** The models drawn: each portrait's id and its file (packed/...). */
-const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
 /** The olive drab of the US Army's guns (linear), its darker parts', the tracks' and the barrels'. */
 const PAINT = { olive: 0x4a4f30, dark: 0x33361f, track: 0x2a2a26, steel: 0x3d4128 } as const;
@@ -51,23 +52,6 @@ function wheel(r: number, w: number, x: number, y: number, z: number): THREE.Mes
   return m;
 }
 
-/** The light artillery's piece, the M102 105 mm towed howitzer (about 5.2 m long in battery): a low carriage on two
- * wheels, its long thin barrel raised over its box trail, the trail's end on the ground behind. */
-function m102(): THREE.Object3D {
-  const g = new THREE.Group();
-  g.add(wheel(0.42, 0.22, -0.82, 0.42, 0), wheel(0.42, 0.22, 0.82, 0.42, 0));
-  g.add(box(1.4, 0.22, 0.7, 0, 0.5, 0, PAINT.olive), box(0.62, 0.42, 0.9, 0, 0.78, 0.05, PAINT.olive));
-  // The trail: a bow from the carriage to the spade behind, low on the ground.
-  const trail = box(0.42, 0.18, 2.6, 0, 0.34, 1.45, PAINT.olive);
-  trail.rotation.x = -0.2;
-  g.add(trail, box(0.9, 0.12, 0.3, 0, 0.1, 2.75, PAINT.dark));
-  // The recoil sleigh and the barrel, raised a little, its muzzle well forward.
-  const pitch = 0.18;
-  g.add(tube(0.13, 1.3, 0, 1.02, -0.2, pitch, PAINT.dark), tube(0.07, 3.1, 0, 1.2, -1.55, pitch, PAINT.steel, 0.06));
-  g.add(tube(0.1, 0.22, 0, 1.47, -3.05, pitch, PAINT.dark));
-  return g;
-}
-
 /** The heavy artillery's piece, the M110 203 mm self-propelled howitzer (about 7.5 m long with its barrel): a low
  * tracked hull, its big gun on an open mount at the rear, raised, its spade up behind. */
 function m110(): THREE.Object3D {
@@ -89,7 +73,7 @@ function m110(): THREE.Object3D {
 }
 
 /** The pieces built here, by id. */
-const BUILT: Readonly<Record<string, () => THREE.Object3D>> = { m102, m110 };
+const BUILT: Readonly<Record<string, () => THREE.Object3D>> = { m110 };
 
 /** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept. */
 function prepared(root: THREE.Object3D): THREE.Object3D {

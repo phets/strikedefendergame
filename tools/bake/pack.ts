@@ -100,6 +100,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // (3D MODELS' lines, 2026-11-26).
   await model('packed/vehicles/m1.glb', ['assets/vehicles/m1/m1.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m1/m1_${m}.png`), VEHICLE_TEXELS);
   await model('packed/vehicles/m3.glb', ['assets/vehicles/m3/m3.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m3/m3_${m}.png`), VEHICLE_TEXELS);
+  // The light battery's piece, the M102 (the cards' portrait), in the tank's format.
+  await model('packed/vehicles/m102.glb', ['assets/vehicles/m102/m102.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m102/m102_${m}.png`), VEHICLE_TEXELS);
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
   // The roster's other aircraft, in the A-10's format, each with its damage mask (no muzzle flash but the A-10's); the
   // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra with its rotor discs' image too.
