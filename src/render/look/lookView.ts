@@ -27,7 +27,7 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
-import { qualityLadder, RUNGS } from './quality';
+import { qualityLadder } from './quality';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { aircraftWindow } from '../cards/aircraftWindow';
@@ -160,11 +160,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const startRung = info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
-  const ladder = qualityLadder((r, scale) => {
+  const ladder = qualityLadder((r, scale, index) => {
     renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
     renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
-    const config = `${r.ao} ${r.traa} ${r.sharpen}`;
-    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen }); }
+    const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
+    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
     look.sun.castShadow = r.shadows;
     if (look.near) look.near.mesh.visible = r.grass;
     look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
@@ -172,9 +172,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
     ROOMS_ON.value = r.rooms ? 1 : 0;
     aircraft3d.setShowOff(r.showOff);
-    look.setGroundLite(r.liteGround);
-    report.rung = RUNGS.indexOf(r);
-  }, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'));
+    look.setGroundLite(r.liteGround, r.liteHouses);
+    report.rung = index;
+  }, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
   let lastFrameAt = 0;
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
