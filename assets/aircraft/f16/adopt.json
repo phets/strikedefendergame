@@ -1,0 +1,397 @@
+{
+ "id": "f16",
+ "source": "source/lowpoly_f16_block_70.glb",
+ "length": 15.03,
+ "xScale": 0.836,
+ "nose": "-z",
+ "axis": 0.31,
+ "hide": [
+  "bone9_61",
+  "bone10_70",
+  "bone18_11",
+  "bone19_13",
+  "bone12_75",
+  "bone13_90",
+  "bone14_99"
+ ],
+ "nodes": {
+  "stabilator_R": {
+   "source": "cuboid_28",
+   "at": [
+    1.3,
+    -4.65,
+    0.01
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     25
+    ]
+   }
+  },
+  "stabilator_L": {
+   "source": "cuboid_29",
+   "at": [
+    -1.3,
+    -4.65,
+    0.01
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     25
+    ]
+   }
+  }
+ },
+ "levels": {
+  "near": 9000,
+  "middle": 1500,
+  "far": 300
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.25,
+  "far": 0.8
+ },
+ "size": {
+  "length": 15.03,
+  "span": 9.45,
+  "height": 5.09
+ },
+ "scheme": {
+  "top": [
+   78,
+   84,
+   88
+  ],
+  "side": [
+   132,
+   137,
+   140
+  ],
+  "under": [
+   165,
+   170,
+   173
+  ],
+  "topHalfWidth": 2.2
+ },
+ "credit": "\"Lowpoly F16 Block 70\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/lowpoly-f16-block-70-52c6f5ad114c48adad7a3205a53a56ab; made a 1985 F-16C: conformal tanks, spine, gear and stores left out, span corrected, repainted",
+ "about": "F-16C (1985), a video game asset: SIpriv's F-16 Block 70 adopted untouched (source/), made a 1985 F-16C (conformal tanks, dorsal spine, gear and its stores left out; its span corrected, xScale) and packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits (degrees). Stores: six AGM-65 on two LAU-88 (extras.weapon agm65, extras.round 1 to 6, alternating sides). One paint set in the Hill Grey II scheme; the A-10's damage mask. size: the real aircraft in metres.",
+ "cuts": [
+  {
+   "name": "flaperon_R",
+   "view": "plan",
+   "poly": [
+    [
+     1.25,
+     -2.7399999999999998
+    ],
+    [
+     3.65,
+     -2.7399999999999998
+    ],
+    [
+     3.65,
+     -1.9699999999999998
+    ],
+    [
+     1.25,
+     -1.9699999999999998
+    ]
+   ],
+   "range": [
+    -0.05,
+    0.5
+   ],
+   "hinge": [
+    [
+     1.25,
+     -1.9699999999999998,
+     0.11
+    ],
+    [
+     3.65,
+     -1.9699999999999998,
+     0.11
+    ]
+   ],
+   "limits": [
+    -23,
+    20
+   ]
+  },
+  {
+   "name": "flaperon_L",
+   "view": "plan",
+   "poly": [
+    [
+     -1.25,
+     -2.7399999999999998
+    ],
+    [
+     -3.65,
+     -2.7399999999999998
+    ],
+    [
+     -3.65,
+     -1.9699999999999998
+    ],
+    [
+     -1.25,
+     -1.9699999999999998
+    ]
+   ],
+   "range": [
+    -0.05,
+    0.5
+   ],
+   "hinge": [
+    [
+     -3.65,
+     -1.9699999999999998,
+     0.11
+    ],
+    [
+     -1.25,
+     -1.9699999999999998,
+     0.11
+    ]
+   ],
+   "limits": [
+    -23,
+    20
+   ]
+  },
+  {
+   "name": "rudder",
+   "view": "side",
+   "poly": [
+    [
+     -5.6,
+     1.2
+    ],
+    [
+     -6.75,
+     1.2
+    ],
+    [
+     -7.65,
+     2.6
+    ],
+    [
+     -6.48,
+     2.6
+    ]
+   ],
+   "range": [
+    -0.3,
+    0.3
+   ],
+   "hinge": [
+    [
+     0,
+     -6.48,
+     2.6
+    ],
+    [
+     0,
+     -5.6,
+     1.2
+    ]
+   ],
+   "limits": [
+    -30,
+    30
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "name": "pylon_R",
+   "kind": "pylon",
+   "at": [
+    3.0,
+    -1.3,
+    -0.16
+   ],
+   "station": 7
+  },
+  {
+   "name": "lau88_R",
+   "kind": "lau88",
+   "at": [
+    3.0,
+    -1.2,
+    -0.5
+   ],
+   "station": 7
+  },
+  {
+   "name": "pylon_L",
+   "kind": "pylon",
+   "at": [
+    -3.0,
+    -1.3,
+    -0.16
+   ],
+   "station": 3
+  },
+  {
+   "name": "lau88_L",
+   "kind": "lau88",
+   "at": [
+    -3.0,
+    -1.2,
+    -0.5
+   ],
+   "station": 3
+  },
+  {
+   "name": "agm65_1",
+   "kind": "agm65",
+   "at": [
+    3.0,
+    -1.1,
+    -0.86
+   ],
+   "station": 7,
+   "weapon": "agm65",
+   "round": 1,
+   "parent": "lau88_R"
+  },
+  {
+   "name": "agm65_3",
+   "kind": "agm65",
+   "at": [
+    3.33,
+    -1.1,
+    -0.62
+   ],
+   "station": 7,
+   "weapon": "agm65",
+   "round": 3,
+   "parent": "lau88_R"
+  },
+  {
+   "name": "agm65_5",
+   "kind": "agm65",
+   "at": [
+    2.67,
+    -1.1,
+    -0.62
+   ],
+   "station": 7,
+   "weapon": "agm65",
+   "round": 5,
+   "parent": "lau88_R"
+  },
+  {
+   "name": "agm65_2",
+   "kind": "agm65",
+   "at": [
+    -3.0,
+    -1.1,
+    -0.86
+   ],
+   "station": 3,
+   "weapon": "agm65",
+   "round": 2,
+   "parent": "lau88_L"
+  },
+  {
+   "name": "agm65_4",
+   "kind": "agm65",
+   "at": [
+    -3.33,
+    -1.1,
+    -0.62
+   ],
+   "station": 3,
+   "weapon": "agm65",
+   "round": 4,
+   "parent": "lau88_L"
+  },
+  {
+   "name": "agm65_6",
+   "kind": "agm65",
+   "at": [
+    -2.67,
+    -1.1,
+    -0.62
+   ],
+   "station": 3,
+   "weapon": "agm65",
+   "round": 6,
+   "parent": "lau88_L"
+  }
+ ],
+ "exhaust": [
+  [
+   0,
+   -7.0,
+   0.05,
+   1.3
+  ]
+ ],
+ "levelsOf": {
+  "pylon_R": [
+   "near",
+   "middle"
+  ],
+  "pylon_L": [
+   "near",
+   "middle"
+  ],
+  "lau88_R": [
+   "near",
+   "middle"
+  ],
+  "lau88_L": [
+   "near",
+   "middle"
+  ],
+  "agm65_1": [
+   "near",
+   "middle"
+  ],
+  "agm65_3": [
+   "near",
+   "middle"
+  ],
+  "agm65_5": [
+   "near",
+   "middle"
+  ],
+  "agm65_2": [
+   "near",
+   "middle"
+  ],
+  "agm65_4": [
+   "near",
+   "middle"
+  ],
+  "agm65_6": [
+   "near",
+   "middle"
+  ]
+ },
+ "nodesAbout": {
+  "fuselage": "everything fixed: the fuselage, wings, fin, ventral fins, the wing tanks and their pylons, the wingtip AIM-9s",
+  "flaperon_L/R": "the flaperons (roll and flap)",
+  "stabilator_L/R": "the all-moving tailplanes, about their spindles",
+  "rudder": "positive: trailing edge left",
+  "pylon_L/R, lau88_L/R": "stations 3 and 7: the pylons and the triple launchers (not weapons)",
+  "agm65_1..agm65_6": "AGM-65 on the launchers, extras.round 1 to 6 alternating right and left"
+ },
+ "kinds": {
+  "material_6": "glass",
+  "material_5": "store_white"
+ },
+ "kindsNote": "material_6 is the canopy (painted dark), material_5 the wingtip AIM-9s",
+ "detail": [
+  0.9,
+  1.08
+ ]
+}

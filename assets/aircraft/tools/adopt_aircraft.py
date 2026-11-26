@@ -1,0 +1,755 @@
+"""Adopting a downloaded aircraft into the strike game (a video game) without changing its file: a packed copy in the
+A-10's format. Its parts are merged into the game's nodes; its control surfaces are cut out at their hinges and turn
+about their own +X; stores of the build's own carry the game's weapons; three levels are made by simplification. A new
+paint set is baked in the period's scheme over the source's own drawn detail, with the A-10's damage mask. Blender,
+headless:
+
+    blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- <adopt.json> <CC0 folder> <absolute out dir>
+
+adopt.json names:
+- the source file, kept untouched beside it in source/ and credited;
+- the real length the model is scaled to evenly, and which way its nose points;
+- the source nodes to leave out, and the game's nodes (each a source node whose subtree it takes);
+- the cuts (control surfaces: a polygon in plan or in side view, a hinge);
+- the stores (kind, station, weapon, round, place) and the scheme;
+- each level's triangle budget.
+
+Every place in adopt.json is in the game's frame, in metres, as Blender holds it: +X right, +Y forward, +Z up, the
+origin at the aircraft's middle on its fuselage axis.
+"""
+import bpy, bmesh, math, os, sys, json, struct
+import numpy as np
+from mathutils import Matrix, Vector
+
+a = sys.argv[sys.argv.index("--") + 1:]
+CFG_PATH, CC0, OUT = a[0], a[1], a[2]
+CFG = json.load(open(CFG_PATH, encoding="utf-8"))
+NAME = CFG["id"]
+SIZE = 2048
+REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0, 1832, 1024, 216)}
+SCHEME = CFG["scheme"]
+
+# ---------------------------------------------------------------- the source, untouched, and its parts by node
+bpy.ops.wm.read_factory_settings(use_empty=True)
+col = bpy.context.scene.collection
+bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(CFG_PATH), CFG["source"]))
+if "frame" in CFG:                                                    # the source's animation at a frame (gear up, wings spread)
+    bpy.context.scene.frame_set(CFG["frame"])
+SRC = list(bpy.context.scene.objects)
+BY_NAME = {o.name: o for o in SRC}
+for nm in CFG.get("hide", []):                                        # left out: the gear, other eras' parts, its stores
+    for o in [BY_NAME[nm]] + list(BY_NAME[nm].children_recursive):
+        o.hide_render = True; o["out"] = True
+bpy.context.view_layer.update()
+MESHES = [o for o in SRC if o.type == "MESH" and not o.get("out")]
+NODES = CFG.get("nodes", {})                                          # game node -> {"source", "parent"}
+
+
+def owner(o):
+    """The game node a source mesh belongs to: the nearest ancestor that a node takes; else the fuselage."""
+    p = o
+    while p is not None:
+        for nm, nd in NODES.items():
+            if nd.get("source") == p.name:
+                return nm
+        p = p.parent
+    return "fuselage"
+
+
+# the frame: nose to +Y, scaled evenly so the length is the real one, centred in plan, the origin's height given as a
+# fraction of the model's height (the fuselage's axis)
+turn = Matrix.Rotation(math.pi, 4, "Z") if CFG.get("nose", "-z") == "+z" else Matrix.Identity(4)
+pts = [turn @ o.matrix_world @ Vector(c) for o in MESHES for c in o.bound_box]
+lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+S_ = CFG["length"] / (hi.y - lo.y)
+cz = lo.z + CFG.get("axis", 0.35) * (hi.z - lo.z)
+XS = CFG.get("xScale", 1.0)                                           # the span's correction, where the source is drawn wide
+W = Matrix.Diagonal((S_ * XS, S_, S_, 1.0)) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -cz)) @ turn
+print("scale", round(S_, 4), "span", round((hi.x - lo.x) * S_ * XS, 3), "height", round((hi.z - lo.z) * S_, 3),
+      "ground", round((lo.z - cz) * S_, 3))
+
+
+def frame(origin, xdir=(1, 0, 0), fwd=(0, 1, 0)):
+    """A node's frame: at origin, its +X along xdir, its +Y as near forward as it can be."""
+    x = Vector(xdir).normalized()
+    y = Vector(fwd) - x * x.dot(Vector(fwd))
+    if y.length < 1e-4:
+        y = Vector((0, 0, 1)) - x * x.z
+    y.normalize(); z = x.cross(y)
+    m = Matrix.Identity(4)
+    m.col[0][:3], m.col[1][:3], m.col[2][:3], m.col[3][:3] = x, y, z, Vector(origin)
+    return m
+
+
+KIND_OF = {}                                                          # source material -> the paint's kind
+
+
+def kind_of(mat):
+    """paint, glass (the canopy, painted dark), black, steel, or a generated store's own kind."""
+    if mat.name in KIND_OF:
+        return KIND_OF[mat.name]
+    if mat.name.startswith("gen_"):
+        KIND_OF[mat.name] = mat.name[4:]; return KIND_OF[mat.name]
+    if mat.name in CFG.get("kinds", {}):
+        KIND_OF[mat.name] = CFG["kinds"][mat.name]; return KIND_OF[mat.name]
+    im = next((x.image for x in mat.node_tree.nodes if x.type == "TEX_IMAGE"), None) if mat.use_nodes else None
+    if im:
+        px_ = np.zeros(len(im.pixels), np.float32); im.pixels.foreach_get(px_); c = px_.reshape(-1, 4)[:, :3].mean(0)
+    else:
+        c = np.array(mat.diffuse_color[:3])
+    l_ = float(c @ np.array([0.3, 0.59, 0.11]))
+    k = "black" if l_ < 0.03 else ("glass" if c[2] > c[1] * 1.05 and c[2] > c[0] * 1.10 else "paint")
+    KIND_OF[mat.name] = k
+    return k
+
+
+def node_mesh(nm):
+    """One bmesh of a node's source parts in the game's frame (not yet about its pivot); the source's uv kept as 'src',
+    its materials listed."""
+    ms = [o for o in MESHES if owner(o) == nm]
+    bm = bmesh.new()
+    mats = []
+    for o in ms:
+        me = o.data.copy()
+        me.transform(W @ o.matrix_world)
+        if me.uv_layers:
+            me.uv_layers[0].name = "src"
+        idx = []
+        for m in me.materials:
+            if m not in mats:
+                mats.append(m)
+            idx.append(mats.index(m))
+        for p in me.polygons:
+            p.material_index = idx[p.material_index] if idx else 0
+        if W.determinant() < 0:
+            me.flip_normals()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    return bm, mats
+
+
+# ---------------------------------------------------------------- the cuts: control surfaces out of their node
+def in_poly(p, poly):
+    inside = False
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+        if (y0 > p[1]) != (y1 > p[1]) and p[0] < (x1 - x0) * (p[1] - y0) / (y1 - y0) + x0:
+            inside = not inside
+    return inside
+
+
+def cut(src_bm, c):
+    """Cut the polygon's faces out of src_bm (bisected along its edges first, the holes closed both sides); a new
+    bmesh with them. c["view"] "plan" (x, y) or "side" (y, z); c["range"] the third axis's range."""
+    ax = (0, 1) if c.get("view", "plan") == "plan" else (1, 2)
+    third = 3 - ax[0] - ax[1]
+    poly = c["poly"]; rng = c.get("range", [-99, 99])
+    box_lo = [min(p[i] for p in poly) - 0.05 for i in (0, 1)]; box_hi = [max(p[i] for p in poly) + 0.05 for i in (0, 1)]
+    planes = []
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+        co, no = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        co[ax[0]], co[ax[1]] = x0, y0
+        no[ax[0]], no[ax[1]] = (y1 - y0), -(x1 - x0)
+        planes.append((Vector(co), Vector(no).normalized()))
+
+    def near_box(f):
+        return any(box_lo[0] <= v.co[ax[0]] <= box_hi[0] or box_lo[1] <= v.co[ax[1]] <= box_hi[1] for v in f.verts) and \
+            any(rng[0] - 0.05 <= v.co[third] <= rng[1] + 0.05 for v in f.verts)
+    for co, no in planes:
+        geom = [f for f in src_bm.faces if near_box(f)]
+        geom = list({e for f in geom for e in f.edges}) + list({v for f in geom for v in f.verts}) + geom
+        bmesh.ops.bisect_plane(src_bm, geom=geom, plane_co=co, plane_no=no, dist=1e-5)
+    src_bm.faces.ensure_lookup_table()
+    take = []
+    for f in src_bm.faces:
+        cen = f.calc_center_median()
+        if in_poly((cen[ax[0]], cen[ax[1]]), poly) and rng[0] <= cen[third] <= rng[1]:
+            take.append(f)
+    out = bmesh.new()
+    uv_src = src_bm.loops.layers.uv.get("src")
+    uv_out = out.loops.layers.uv.new("src") if uv_src else None
+    vmap = {}
+    for f in take:
+        vs = []
+        for v in f.verts:
+            if v not in vmap:
+                vmap[v] = out.verts.new(v.co)
+            vs.append(vmap[v])
+        g = out.faces.new(vs); g.material_index = f.material_index
+        if uv_src:
+            for l0, l1 in zip(f.loops, g.loops):
+                l1[uv_out].uv = l0[uv_src].uv
+    bmesh.ops.delete(src_bm, geom=take, context="FACES")
+
+    def on_planes(e):
+        return all(any(abs((v.co - co).dot(no)) < 1e-3 for co, no in planes) for v in e.verts)
+    for bm_ in (src_bm, out):                                         # close the holes the cut opened, both sides
+        edges = [e for e in bm_.edges if e.is_boundary and on_planes(e)]
+        if edges:
+            bmesh.ops.holes_fill(bm_, edges=edges, sides=0)
+    print("cut", c["name"], len(take), "faces")
+    return out
+
+
+# ---------------------------------------------------------------- the stores: the build's own, about their own middle
+def lathe(bm, prof, n, mat, y0=0.0):
+    """A body of revolution along +Y: prof [(y, r)] from tail to nose; the ends closed (or pointed where r is 0)."""
+    rings = []
+    for y, r in prof:
+        if r <= 1e-4:
+            rings.append([bm.verts.new((0, y0 + y, 0))])
+        else:
+            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / n), y0 + y, r * math.sin(2 * math.pi * k / n))) for k in range(n)])
+    for A, B in zip(rings, rings[1:]):
+        if len(A) == 1 and len(B) == 1:
+            continue
+        for k in range(n):
+            if len(A) == 1:
+                f = bm.faces.new([A[0], B[(k + 1) % n], B[k]])
+            elif len(B) == 1:
+                f = bm.faces.new([A[k], A[(k + 1) % n], B[0]])
+            else:
+                f = bm.faces.new([A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]])
+            f.material_index = mat
+    for R, flip in ((rings[0], True), (rings[-1], False)):
+        if len(R) > 2:
+            f = bm.faces.new(R[::-1] if flip else R); f.material_index = mat
+
+
+def fins(bm, n, r, y0, y1, span, mat, sweep=0.0, phase=math.pi / 4, thick=0.006):
+    """n thin fins round a body of radius r, from y0 (aft) to y1 (fore); span out from the body."""
+    for k in range(n):
+        ang = phase + 2 * math.pi * k / n
+        ca, sa = math.cos(ang), math.sin(ang)
+        px_, pz = -sa * thick, ca * thick
+        q = [((r) * ca, y0, r * sa), ((r) * ca, y1, r * sa), ((r + span) * ca, y1 - sweep, (r + span) * sa), ((r + span) * ca, y0, (r + span) * sa)]
+        a_ = [bm.verts.new((x + px_, y, z + pz)) for x, y, z in q]
+        b_ = [bm.verts.new((x - px_, y, z - pz)) for x, y, z in q]
+        for f in (a_, b_[::-1]):
+            bm.faces.new(f).material_index = mat
+        for i in range(4):
+            bm.faces.new([a_[i], b_[i], b_[(i + 1) % 4], a_[(i + 1) % 4]]).material_index = mat
+
+
+def block(bm, c, s, mat):
+    vs = [bm.verts.new((c[0] + sx * s[0] / 2, c[1] + sy * s[1] / 2, c[2] + sz * s[2] / 2)) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
+    for q in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
+        bm.faces.new([vs[i] for i in q]).material_index = mat
+
+
+STORE_MATS = ["store_od", "store_white", "store_grey", "seeker", "steel", "band_yellow"]
+
+
+def store_mesh(kind, n):
+    """A store along +Y (forward), about its own middle; materials by STORE_MATS."""
+    bm = bmesh.new()
+    M = {k: i for i, k in enumerate(STORE_MATS)}
+    if kind == "agm65":                                               # AGM-65A/B: 2.49 m, 0.305 m, long-chord wings
+        L, r = 2.49, 0.1525
+        lathe(bm, [(-L / 2, 0.11), (-L / 2 + 0.06, r), (L / 2 - 0.30, r)], n, M["store_white"])
+        lathe(bm, [(L / 2 - 0.30, r), (L / 2 - 0.12, 0.12), (L / 2, 0.0)], n, M["seeker"])
+        fins(bm, 4, r, -0.15, 0.55, 0.22, M["store_white"], sweep=0.15)
+        fins(bm, 4, r, -L / 2 + 0.05, -L / 2 + 0.35, 0.16, M["store_white"], sweep=0.1)
+    elif kind == "lau88":                                             # LAU-88: the triple launcher's beam, 2.4 m
+        block(bm, (0, 0, 0.06), (0.16, 2.4, 0.14), M["store_grey"])
+        for sx in (-1, 1):
+            block(bm, (sx * 0.17, 0, -0.10), (0.22, 1.9, 0.06), M["store_grey"])
+        block(bm, (0, 0, -0.06), (0.10, 1.9, 0.14), M["store_grey"])
+    elif kind == "pylon":                                             # a wing pylon of the period
+        block(bm, (0, 0, 0), (0.10, 1.6, 0.34), M["store_grey"])
+    elif kind == "mk82se":                                            # Mk 82 Snakeye: 2.5 m, 0.273 m, the four petals folded
+        L, r = 2.5, 0.1365
+        lathe(bm, [(-L / 2, 0.08), (-L / 2 + 0.55, r), (L / 2 - 0.55, r), (L / 2 - 0.12, 0.07), (L / 2, 0.0)], n, M["store_od"])
+        lathe(bm, [(L / 2 - 0.75, r + 0.003), (L / 2 - 0.69, r + 0.003)], n, M["band_yellow"])
+        fins(bm, 4, 0.08, -L / 2 - 0.05, -L / 2 + 0.55, 0.12, M["store_od"], sweep=-0.1)
+    elif kind == "agm88":                                             # AGM-88 HARM: 4.17 m, 0.254 m
+        L, r = 4.17, 0.127
+        lathe(bm, [(-L / 2, 0.10), (-L / 2 + 0.05, r), (L / 2 - 0.55, r), (L / 2, 0.0)], n, M["store_white"])
+        fins(bm, 4, r, 0.55, 1.15, 0.24, M["store_white"], sweep=0.3)
+        fins(bm, 4, r, -L / 2 + 0.05, -L / 2 + 0.45, 0.20, M["store_white"])
+    elif kind == "m117":                                              # M117: 2.16 m, 0.408 m, the bomber's 750 lb bomb
+        L, r = 2.16, 0.204
+        lathe(bm, [(-L / 2, 0.10), (-L / 2 + 0.45, r), (L / 2 - 0.55, r), (L / 2 - 0.10, 0.08), (L / 2, 0.0)], n, M["store_od"])
+        fins(bm, 4, 0.10, -L / 2 - 0.05, -L / 2 + 0.45, 0.14, M["store_od"])
+    elif kind == "ecm":                                               # an ECM pod of the period: 2.9 m
+        L = 2.9
+        block(bm, (0, 0, 0), (0.26, L - 0.5, 0.34), M["store_grey"])
+        lathe(bm, [(L / 2 - 0.25, 0.16), (L / 2, 0.0)], n, M["store_grey"])
+        lathe(bm, [(-L / 2, 0.0), (-L / 2 + 0.25, 0.16)], n, M["store_grey"])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+# ---------------------------------------------------------------- the nodes: their meshes and frames (in the game's frame)
+BM, MATS_OF, FRAME, PARENT, EXTRAS = {}, {}, {}, {}, {}
+for nm in ["fuselage"] + list(NODES):
+    BM[nm], MATS_OF[nm] = node_mesh(nm)
+    PARENT[nm] = NODES.get(nm, {}).get("parent", "fuselage") if nm != "fuselage" else None
+    FRAME[nm] = frame(NODES[nm].get("at", (0, 0, 0))) if nm in NODES else Matrix.Identity(4)
+    EXTRAS[nm] = NODES.get(nm, {}).get("extras", {})
+for c in CFG.get("cuts", []):                                         # each surface out of its node, about its hinge
+    nm = c["name"]; src = c.get("from", "fuselage")
+    BM[nm] = cut(BM[src], c); MATS_OF[nm] = MATS_OF[src]
+    h0, h1 = Vector(c["hinge"][0]), Vector(c["hinge"][1])
+    FRAME[nm] = frame((h0 + h1) / 2, h1 - h0, c.get("fwd", (0, 1, 0)))
+    PARENT[nm] = c.get("parent", src)
+    EXTRAS[nm] = {"hingeLimits": c["limits"]}
+GEN = {k: bpy.data.materials.new("gen_" + k) for k in STORE_MATS}
+for st in CFG.get("stores", []):                                      # the stores, the game's weapons in their extras
+    nm = st["name"]
+    BM[nm] = store_mesh(st["kind"], 12)
+    MATS_OF[nm] = [GEN[k] for k in STORE_MATS]
+    FRAME[nm] = Matrix.Translation(st["at"]) @ Matrix.Rotation(math.radians(st.get("roll", 0.0)), 4, "Y")
+    BM[nm].transform(FRAME[nm])                                       # held in the game's frame like the others
+    PARENT[nm] = st.get("parent", "fuselage")
+    EXTRAS[nm] = {k: st[k] for k in ("station", "weapon", "round") if k in st}
+ORDER = ["fuselage"]
+while len(ORDER) < len(BM):
+    ORDER += [n for n in BM if n not in ORDER and PARENT[n] in ORDER]
+
+
+def to_mesh(nm):
+    me = bpy.data.meshes.new(nm); BM[nm].to_mesh(me)
+    for m in MATS_OF[nm]:
+        me.materials.append(m)
+    me.transform(FRAME[nm].inverted())
+    return me
+
+
+def drop_small(me, size):
+    """Leave out the mesh's loose parts whose box is under `size` metres across (antennas, lamps at a distance)."""
+    if size <= 0:
+        return
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    seen, gone = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, part = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); part.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index); stack.append(h)
+        vs = {v for g in part for v in g.verts}
+        lo_ = [min(v.co[i] for v in vs) for i in range(3)]; hi_ = [max(v.co[i] for v in vs) for i in range(3)]
+        if max(hi_[i] - lo_[i] for i in range(3)) < size:
+            gone += part
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bm.to_mesh(me); bm.free()
+
+
+# ---------------------------------------------------------------- the levels
+root = bpy.data.objects.new(NAME, None); col.objects.link(root)
+LEVELS = {}
+for lvl in ("near", "middle", "far"):
+    e = bpy.data.objects.new(lvl, None); col.objects.link(e); e.parent = root
+    keep = [n for n in ORDER if lvl in CFG.get("levelsOf", {}).get(n, ["near", "middle", "far"])]
+    base = {n: to_mesh(n) for n in keep}
+    for n in keep:
+        drop_small(base[n], CFG.get("minPart", {}).get(lvl, 0.0))
+    have = sum(sum(len(p.vertices) - 2 for p in base[n].polygons) for n in keep)
+    ratio = min(1.0, CFG["levels"][lvl] / max(1, have))
+    objs, by = [], {}
+    for nm in keep:
+        me = base[nm]; me.name = f"{lvl}_{nm}"
+        o = bpy.data.objects.new(f"{lvl}_{nm}", me); col.objects.link(o)
+        par = PARENT[nm]
+        while par is not None and par not in by:                      # a parent left out at this level: its own
+            par = PARENT[par]
+        o.parent = by[par] if par else e
+        o.matrix_parent_inverse = Matrix.Identity(4)
+        o.matrix_basis = (FRAME[par].inverted() if par else Matrix.Identity(4)) @ FRAME[nm]
+        if ratio < 1.0:
+            bpy.context.view_layer.objects.active = o
+            mod = o.modifiers.new("dec", "DECIMATE"); mod.decimate_type = "COLLAPSE"; mod.ratio = ratio; mod.use_collapse_triangulate = True
+            dg = bpy.context.evaluated_depsgraph_get()
+            new = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            o.modifiers.clear(); old = o.data; o.data = new; new.name = f"{lvl}_{nm}"; bpy.data.meshes.remove(old)
+        for k_, v in EXTRAS[nm].items():
+            o[k_] = v
+        o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+        o.data.set_sharp_from_angle(angle=math.radians(35))
+        if "UVMap" not in o.data.uv_layers:
+            o.data.uv_layers.new(name="UVMap")
+        by[nm] = o; objs.append(o)
+    LEVELS[lvl] = (e, objs)
+tris = {lvl: sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs) for lvl, (e, objs) in LEVELS.items()}
+print("triangles", tris)
+
+
+# ---------------------------------------------------------------- the atlas: each level packed in its region
+def unwrap(objs, region):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True); o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.average_islands_scale()
+    x, y, w, h = region
+    for o in objs:                                                    # into the region's shape, then packed there
+        bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
+        for f in bm.faces:
+            for l in f.loops:
+                l[uvl].uv = (l[uvl].uv[0] * w / SIZE, l[uvl].uv[1] * h / SIZE)
+        bmesh.update_edit_mesh(o.data)
+    bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.004, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in objs:
+        uv = o.data.uv_layers["UVMap"].data
+        for l in uv:
+            u_, v_ = l.uv
+            l.uv = (x / SIZE + u_, 1 - (y + h) / SIZE + v_)
+
+
+for lvl, (e, objs) in LEVELS.items():
+    unwrap(objs, REGIONS[lvl])
+if os.environ.get("ADOPT_GEOMETRY_ONLY"):
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "geometry_check.blend"))
+    sys.exit(0)
+
+
+# ---------------------------------------------------------------- the paint: the scheme over the source's drawn detail
+def load(folder, key, colour):
+    d = os.path.join(CC0, folder)
+    f = next(x for x in os.listdir(d) if key in x)
+    im = bpy.data.images.load(os.path.join(d, f), check_existing=True)
+    im.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    return im
+
+
+def lin(c):
+    f = lambda v: (v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return tuple(f(x / 255) for x in c) + (1.0,)
+
+
+def mean_lin(im):
+    a_ = np.zeros(len(im.pixels), np.float32); im.pixels.foreach_get(a_)
+    a_ = a_.reshape(-1, 4)[:, :3]
+    a_ = np.where(a_ <= 0.04045, a_ / 12.92, ((a_ + 0.055) / 1.055) ** 2.4)
+    return float((a_ @ np.array([0.2126, 0.7152, 0.0722], np.float32)).mean()), float(a_.max(axis=1).mean())
+
+
+PM = load("PaintedMetal005_2K-JPG", "_Color", True)
+PM_MEAN = mean_lin(PM)[1]
+METAL_OUT, DAMAGE_OUT = {}, {}
+STORE_COL = {"store_od": (78, 82, 62), "store_white": (196, 198, 192), "store_grey": (118, 122, 124),
+             "seeker": (30, 34, 36), "steel": (92, 92, 90), "band_yellow": (196, 160, 40)}
+
+
+def material(src):
+    """A bake material for one source (or store) material: the scheme's colours with the paint's grain, times the
+    source's own detail (its texture's brightness over its mean, held to 0.75-1.15), then light wear, grime, the
+    exhaust's soot and the occlusion; the damage mask beside it."""
+    kind = kind_of(src)
+    m = bpy.data.materials.new("bake_" + src.name); m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links.new
+    bsdf = N["Principled BSDF"]
+
+    def nd(t, **kw):
+        x = N.new(t)
+        for k, v in kw.items():
+            setattr(x, k, v)
+        return x
+
+    def mth(op, x, y=None):
+        n_ = nd("ShaderNodeMath", operation=op)
+        for i, v in enumerate((x, y)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n_.inputs[i].default_value = v
+            else:
+                L(v, n_.inputs[i])
+        return n_.outputs[0]
+
+    def mix(c1, c2, f):
+        n_ = nd("ShaderNodeMix", data_type="RGBA")
+        for s_, v in ((n_.inputs[6], c1), (n_.inputs[7], c2), (n_.inputs[0], f)):
+            if isinstance(v, (tuple, int, float)):
+                s_.default_value = v
+            else:
+                L(v, s_)
+        return n_.outputs[2]
+
+    def mixf(a_, b_, f):
+        n_ = nd("ShaderNodeMix", data_type="FLOAT")
+        for s_, v in ((n_.inputs[2], a_), (n_.inputs[3], b_), (n_.inputs[0], f)):
+            if isinstance(v, (int, float)):
+                s_.default_value = v
+            else:
+                L(v, s_)
+        return n_.outputs[0]
+
+    def ramp(x, a_, b_):
+        r = nd("ShaderNodeMapRange", clamp=True); L(x, r.inputs[0]); r.inputs[1].default_value = a_; r.inputs[2].default_value = b_
+        return r.outputs[0]
+
+    geo = nd("ShaderNodeNewGeometry")
+    sep = nd("ShaderNodeSeparateXYZ"); L(geo.outputs["Position"], sep.inputs[0])
+    sepn = nd("ShaderNodeSeparateXYZ"); L(geo.outputs["Normal"], sepn.inputs[0])
+    X, Y, Z, nz = sep.outputs[0], sep.outputs[1], sep.outputs[2], sepn.outputs[2]
+
+    def box_img(im, scale):
+        mp = nd("ShaderNodeMapping"); L(geo.outputs["Position"], mp.inputs[0]); mp.inputs["Scale"].default_value = (scale,) * 3
+        t = nd("ShaderNodeTexImage", projection="BOX", projection_blend=0.25); t.image = im; L(mp.outputs[0], t.inputs[0])
+        return t
+
+    def noise(scale, stretch=(1, 1, 1), detail_=4.0, offset=(0, 0, 0)):
+        mp = nd("ShaderNodeMapping"); L(geo.outputs["Position"], mp.inputs[0]); mp.inputs["Scale"].default_value = stretch
+        mp.inputs["Location"].default_value = offset
+        n_ = nd("ShaderNodeTexNoise"); n_.inputs["Scale"].default_value = scale; n_.inputs["Detail"].default_value = detail_
+        L(mp.outputs[0], n_.inputs["Vector"])
+        return n_.outputs["Fac"]
+
+    # the scheme: camouflage patches (hard-edged, large, wrapping round) or the grey's top, sides and belly
+    if "camo" in SCHEME:
+        cols = [lin(c) for c in SCHEME["camo"]]
+        sc_ = SCHEME.get("camoScale", 0.12)
+        p1 = ramp(noise(sc_, detail_=1.5, offset=(3.1, 7.7, 1.3)), 0.49, 0.51)
+        p2 = ramp(noise(sc_ * 1.3, detail_=1.5, offset=(9.2, 2.4, 5.8)), 0.53, 0.55)
+        base = mix(mix(cols[0], cols[1], p1), cols[2], p2) if len(cols) > 2 else mix(cols[0], cols[1], p1)
+    else:
+        top, side = lin(SCHEME["top"]), lin(SCHEME["side"])
+        # the darker grey over the spine and the wings' inner tops, the medium grey beyond, both broken softly
+        spine = mth("MULTIPLY", ramp(nz, 0.35, 0.65), ramp(mth("ABSOLUTE", X), SCHEME.get("topHalfWidth", 2.0) + 0.3, SCHEME.get("topHalfWidth", 2.0) - 0.3))
+        base = mix(side, top, spine)
+    if "under" in SCHEME:
+        base = mix(lin(SCHEME["under"]), base, ramp(nz, -0.45, -0.15))
+    if "radome" in SCHEME:                                            # the nose's cone in its own grey
+        base = mix(base, lin(SCHEME["radome"]), ramp(Y, SCHEME["radomeFrom"], SCHEME["radomeFrom"] + 0.05))
+    pm_c = box_img(PM, 0.8)
+    hsv = nd("ShaderNodeHueSaturation"); L(pm_c.outputs["Color"], hsv.inputs["Color"]); hsv.inputs["Saturation"].default_value = 0.0
+    grain = nd("ShaderNodeMix", data_type="RGBA"); grain.inputs[0].default_value = 0.25
+    L(hsv.outputs[0], grain.inputs[6]); grain.inputs[7].default_value = (PM_MEAN, PM_MEAN, PM_MEAN, 1)
+    gm = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); gm.inputs[0].default_value = 1.0
+    L(base, gm.inputs[6]); g2 = nd("ShaderNodeMix", data_type="RGBA", blend_type="DIVIDE"); g2.inputs[0].default_value = 1.0
+    L(grain.outputs[2], g2.inputs[6]); g2.inputs[7].default_value = (PM_MEAN, PM_MEAN, PM_MEAN, 1)
+    L(g2.outputs[2], gm.inputs[7])
+    col_ = gm.outputs[2]
+    rough = mth("ADD", 0.62, mth("MULTIPLY", box_img(load("PaintedMetal005_2K-JPG", "_Roughness", False), 0.8).outputs[0], 0.2))
+    metal = 0.0
+    pm_n = box_img(load("PaintedMetal005_2K-JPG", "_NormalGL", False), 0.8)
+    nmap = nd("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 0.35; L(pm_n.outputs["Color"], nmap.inputs["Color"])
+    nrm = nmap.outputs[0]
+    if kind == "glass":                                               # the canopy, painted: dark, a soft sheen
+        col_, rough = mix(lin((16, 20, 24)), lin((52, 60, 66)), mth("MULTIPLY", ramp(nz, 0.2, 0.9), 0.6)), 0.22
+    elif kind == "black":
+        col_, rough = lin((20, 20, 20)), 0.7
+    elif kind == "steel":
+        col_, rough, metal = mix(col_, lin((70, 70, 68)), 0.7), 0.45, 0.6
+    elif kind in STORE_COL:
+        col_ = lin(STORE_COL[kind]); rough = 0.25 if kind == "seeker" else 0.55
+    # the source's drawn detail: its texture's brightness over its mean, by its own uv
+    im = next((x.image for x in src.node_tree.nodes if x.type == "TEX_IMAGE"), None) if src.use_nodes else None
+    if im and kind == "paint":
+        uvn = nd("ShaderNodeUVMap", uv_map="src")
+        t = nd("ShaderNodeTexImage", interpolation="Closest"); t.image = im; L(uvn.outputs[0], t.inputs[0])
+        lum = nd("ShaderNodeRGBToBW"); L(t.outputs["Color"], lum.inputs[0])
+        mean = max(mean_lin(im)[0], 1e-3)
+        detail = mth("MULTIPLY", mth("MINIMUM", mth("MAXIMUM", mth("DIVIDE", lum.outputs[0], mean), CFG.get("detail", [0.75, 1.15])[0]), CFG.get("detail", [0.75, 1.15])[1]), CFG.get("value", 1.0))
+        dm = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); dm.inputs[0].default_value = 1.0
+        L(col_, dm.inputs[6]); cmb = nd("ShaderNodeCombineColor")
+        for i in range(3):
+            L(detail, cmb.inputs[i])
+        L(cmb.outputs[0], dm.inputs[7]); col_ = dm.outputs[2]
+    if kind not in ("glass",):
+        # light wear on the edges, grime streaking aft, the exhaust's soot, the occlusion
+        bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.02; L(nrm, bev.inputs["Normal"])
+        dot = nd("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["Normal"], dot.inputs[1])
+        chips = mth("MULTIPLY", ramp(mth("SUBTRACT", 1.0, dot.outputs["Value"]), 0.004, 0.04), ramp(noise(16.0, detail_=8.0), 0.42, 0.56))
+        col_ = mix(col_, lin((150, 152, 150)), mth("MULTIPLY", chips, 0.5))
+        col_ = mix(col_, lin((52, 52, 50)), mth("MULTIPLY", ramp(noise(2.0, (1.5, 0.12, 1.5)), 0.52, 0.8), 0.22))
+        if "exhaust" in CFG:                                          # the soot round and behind each nozzle
+            for ex in CFG["exhaust"]:
+                d_ = nd("ShaderNodeVectorMath", operation="DISTANCE"); L(geo.outputs["Position"], d_.inputs[0])
+                d_.inputs[1].default_value = ex[:3]
+                soot = mth("MULTIPLY", ramp(d_.outputs["Value"], ex[3], ex[3] * 0.4), ramp(noise(6.0, detail_=6.0), 0.3, 0.7))
+                col_ = mix(col_, lin((26, 25, 24)), mth("MULTIPLY", soot, 0.8)); rough = mixf(rough, 0.85, soot)
+        aon = nd("ShaderNodeAmbientOcclusion", samples=16); aon.inputs["Distance"].default_value = 0.3
+        ao_ = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(col_, ao_.inputs[6])
+        L(mth("SUBTRACT", 1.0, aon.outputs["AO"]), ao_.inputs[0]); ao_.inputs[7].default_value = (0.5, 0.5, 0.5, 1)
+        col_ = ao_.outputs[2]
+    for nm_, v in (("Base Color", col_), ("Roughness", rough), ("Metallic", metal)):
+        if isinstance(v, (int, float, tuple)):
+            bsdf.inputs[nm_].default_value = v
+        else:
+            L(v, bsdf.inputs[nm_])
+    L(nrm, bsdf.inputs["Normal"])
+    METAL_OUT[m.name] = metal
+    # the damage mask, the A-10's: each channel's value the damage level beyond which that texel shows, 1 never;
+    # R holes in clusters at levels 1, 2 or 3; G soot spreading round them; B scorch, the burnt core
+    vor = nd("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value = 3.0; L(geo.outputs["Position"], vor.inputs["Vector"])
+    zone = noise(0.55, detail_=2.0, offset=(5.5, 2.2, 8.8))
+    lvl_ = mth("ADD", 0.30, mth("MULTIPLY", mth("ROUND", mth("MULTIPLY", ramp(noise(0.9, offset=(1, 9, 4)), 0.3, 0.7), 2.0)), 0.335))
+    hole = mth("MULTIPLY", ramp(vor.outputs["Distance"], 0.10, 0.08), ramp(zone, 0.58, 0.61))
+    holes = mth("SUBTRACT", 1.0, mth("MULTIPLY", hole, mth("SUBTRACT", 1.0, lvl_)))
+    soot_d = mth("SUBTRACT", 1.0, mth("MULTIPLY", ramp(zone, 0.58, 0.80), 0.70))
+    scorch = mth("SUBTRACT", 1.0, mth("MULTIPLY", ramp(zone, 0.64, 0.78), 0.70))
+    comb = nd("ShaderNodeCombineColor")
+    for i, v in enumerate((holes, soot_d, scorch)):
+        L(v, comb.inputs[i])
+    DAMAGE_OUT[m.name] = comb.outputs[0]
+    return m
+
+
+BAKE_MATS = {}
+for lvl, (e, objs) in LEVELS.items():
+    for o in objs:
+        for i, sm in enumerate(o.data.materials):
+            if sm.name not in BAKE_MATS:
+                BAKE_MATS[sm.name] = material(sm)
+            o.data.materials[i] = BAKE_MATS[sm.name]
+print("kinds", KIND_OF)
+MATS = list(BAKE_MATS.values())
+
+# ---------------------------------------------------------------- the bake, one level at a time
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+try:
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for dt in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = dt; prefs.get_devices()
+            for d in prefs.devices:
+                d.use = True
+            sc.cycles.device = "GPU"; break
+        except Exception:
+            pass
+except Exception:
+    pass
+for o in SRC:
+    o.hide_render = True
+IMGS = {}
+
+
+def target(name, colour):
+    im = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=not colour)
+    im.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    for m in MATS:
+        n_ = m.node_tree.nodes.get("bake_target") or m.node_tree.nodes.new("ShaderNodeTexImage")
+        n_.name = "bake_target"; n_.image = im
+        m.node_tree.nodes.active = n_
+    IMGS[name] = im
+
+
+def bake(kind, name, colour, samples, **kw):
+    target(name, colour)
+    sc.cycles.samples = samples
+    first = True
+    for lvl, (e, objs) in LEVELS.items():
+        for l2, (e2, o2) in LEVELS.items():
+            for o in o2:
+                o.hide_render = l2 != lvl
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+            o.data.uv_layers.active = o.data.uv_layers["UVMap"]; o.data.uv_layers["UVMap"].active_render = True
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.bake(type=kind, margin=6, use_clear=first, **kw)
+        first = False
+    print("baked", name)
+
+
+bake("DIFFUSE", "albedo", True, 16, pass_filter={"COLOR"})
+bake("NORMAL", "normal", False, 8, normal_space="TANGENT")
+bake("ROUGHNESS", "rough", False, 4)
+bake("AO", "ao", False, 64)
+for m in MATS:                                                        # metalness, then the damage mask, by emission
+    v = METAL_OUT[m.name]
+    em = m.node_tree.nodes.new("ShaderNodeEmission"); em.name = "metal_em"
+    if isinstance(v, (int, float)):
+        em.inputs["Color"].default_value = (v, v, v, 1)
+    else:
+        m.node_tree.links.new(v, em.inputs["Color"])
+    m.node_tree.links.new(em.outputs[0], m.node_tree.nodes["Material Output"].inputs["Surface"])
+bake("EMIT", "metal", False, 4)
+for m in MATS:
+    m.node_tree.links.new(DAMAGE_OUT[m.name], m.node_tree.nodes["metal_em"].inputs["Color"])
+bake("EMIT", "damage", False, 4)
+for lvl, (e, objs) in LEVELS.items():
+    for o in objs:
+        o.hide_render = False
+
+
+def px(im):
+    a_ = np.zeros(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a_)
+    return a_.reshape(SIZE, SIZE, 4)
+
+
+def save_png(arr, name):
+    im = bpy.data.images.new(name, SIZE, SIZE, alpha=False); im.colorspace_settings.name = "Non-Color"
+    im.pixels.foreach_set(np.ascontiguousarray(arr, np.float32).ravel())
+    im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()
+
+
+IMGS["albedo"].filepath_raw = os.path.join(OUT, NAME + "_albedo.png"); IMGS["albedo"].file_format = "PNG"; IMGS["albedo"].save()
+save_png(px(IMGS["normal"]), NAME + "_normal")
+ao, ro, me_ = px(IMGS["ao"]), px(IMGS["rough"]), px(IMGS["metal"])
+save_png(np.stack([ao[..., 0], ro[..., 0], me_[..., 0], np.ones_like(ao[..., 0])], axis=-1), NAME + "_orm")
+dm = px(IMGS["damage"]); dm[..., 3] = 1.0
+save_png(dm, NAME + "_damage")
+
+# ---------------------------------------------------------------- export: only the game's nodes, one material
+for o in SRC:
+    bpy.data.objects.remove(o, do_unlink=True)
+ALL = [o for lvl in LEVELS.values() for o in lvl[1]]
+for o in ALL:
+    if "src" in o.data.uv_layers:
+        o.data.uv_layers.remove(o.data.uv_layers["src"])
+    o.data.materials.clear()
+root["size"] = CFG["size"]
+root["credit"] = CFG["credit"]
+root["about"] = CFG["about"]
+GLB = os.path.join(OUT, NAME + ".glb")
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", use_selection=True, export_extras=True, export_yup=True,
+                          export_materials="NONE", export_apply=True, export_texcoords=True, export_normals=True,
+                          export_attributes=False, export_animations=False)
+DAMAGE = {"texture": 3, "channels": {"R": "holes", "G": "soot", "B": "scorch"}, "levels": [0.33, 0.66, 1.0],
+          "rule": "a texel's channel shows at damage level d (0 to 1) when d > its value; 1 never shows (levels 1, 2, 3 are d = 0.33, 0.66, 1.0)"}
+
+
+def finish(path):
+    """One material on every primitive, its images named beside the GLB; the level prefixes off the node names; the
+    source's credit in the asset's copyright."""
+    b = open(path, "rb").read()
+    jl = struct.unpack_from("<I", b, 12)[0]
+    g = json.loads(b[20:20 + jl]); bin_ = b[20 + jl + 8:]
+    g["images"] = [{"uri": NAME + s + ".png"} for s in ("_albedo", "_normal", "_orm", "_damage")]
+    g["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
+    g["textures"] = [{"source": i, "sampler": 0} for i in range(4)]
+    g["materials"] = [{"name": NAME, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 2}},
+                       "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}, "extras": {"damage": DAMAGE}}]
+    for m in g["meshes"]:
+        for p in m["primitives"]:
+            p["material"] = 0
+    for nd_ in g["nodes"]:
+        for lvl in ("near_", "middle_", "far_"):
+            if nd_.get("name", "").startswith(lvl):
+                nd_["name"] = nd_["name"][len(lvl):]
+    g.setdefault("asset", {})["copyright"] = CFG["credit"]
+    js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
+    out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_)) + struct.pack("<II", len(js), 0x4E4F534A) + js
+    out += struct.pack("<II", len(bin_), 0x004E4942) + bin_
+    open(path, "wb").write(out)
+
+
+finish(GLB)
+gl_uv = lambda r: [round(r[0] / SIZE, 6), round(r[1] / SIZE, 6), round((r[0] + r[2]) / SIZE, 6), round((r[1] + r[3]) / SIZE, 6)]
+layout = {"about": f"{NAME}'s texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+          "size": CFG["size"], "triangles": tris, "kinds": KIND_OF,
+          "regions": {k: {"px": list(v), "uv": gl_uv(v)} for k, v in REGIONS.items()},
+          "damage": dict(DAMAGE, image=NAME + "_damage.png", about="The damage mask on the same layout (linear), the A-10's rule."),
+          "nodes": CFG.get("nodesAbout", {})}
+with open(os.path.join(OUT, NAME + ".json"), "w", encoding="utf-8", newline="\n") as f:
+    json.dump(layout, f, indent=1); f.write("\n")
+print("triangles", tris)
