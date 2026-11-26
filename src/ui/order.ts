@@ -60,6 +60,9 @@ export interface OrderContext {
   rounds(): number;
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
   pending(): { laid: Laid; aims: XY[]; inS: number }[];
+  /** The passes ordered and still in the air, each with what it will cost (the rules' forecast), to draw as a pass being
+   * drawn is: while the clock is paused, so several orders queued in one pause can each be read; none otherwise. */
+  inFlight(): PassView[];
 }
 
 /** A pass as the order draws it: where it comes in and leaves, its heading, the stretches under fire (m along it from
@@ -158,6 +161,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     isDrawing: () => !!start,
     draw() {
       let svg = '';
+      for (const q of c.inFlight()) svg += passSvg(q);
       for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
       if (start) {
         for (const v of c.vehiclesIn(weapon().toImpact)) {

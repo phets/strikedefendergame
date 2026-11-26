@@ -10,7 +10,7 @@
 import balanceTable from '../balance.json';
 import { frameSteps, newClock } from '../rules/clock';
 import { clockPlate } from '../ui/clockPlate';
-import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, isDown, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
@@ -141,9 +141,18 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
       return forecastCache.value;
     },
     pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
+    inFlight: () => {
+      // While paused only: the time stands still, so the forecast is worked out once for the orders given so far.
+      if (!clock.isPaused) return [];
+      const key = `${battle.time} ${battle.flights.map(f => f.id).join(' ')}`;
+      if (flightsCache.key !== key) flightsCache = { key, value: forecastFlights(battle, BALANCE).flatMap(f => { const a = battle.fleet.find(q => q.id === f.flight.asset); return a ? [passView(f, a.weapon)] : []; }) };
+      return flightsCache.value;
+    },
   }, weapon);
   balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
   let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
+  /** The passes in the air as last forecast, by the time and the flights then. */
+  let flightsCache: { key: string; value: PassView[] } = { key: '', value: [] };
   const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });

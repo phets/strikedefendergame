@@ -326,7 +326,8 @@
         "guided": {
           "lead": 1,
           "standOff": 600,
-          "speed": 300
+          "speed": 300,
+          "wire": true
         }
       }
     },

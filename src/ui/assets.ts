@@ -17,10 +17,12 @@ import type { AssetView } from '../game/hudModel';
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** A tiny drawing of a weapon's pattern (24 × 14 px): a stick's dots in a row, a cluster's ellipse, a salvo's circle, a
- * strafe's dashes, a guided missile's crosshair (with a radar's arcs for one that takes only anti-aircraft). */
+ * strafe's dashes, a guided missile's crosshair (with a radar's arcs for one that takes only anti-aircraft, a trailing
+ * wire for a wire-guided one). */
 export function glyph(w: WeaponSpec): string {
   const s = w.pattern.shape;
-  const body = w.guided?.only === 'aa' ? '<circle cx="12" cy="7" r="5" fill="none" stroke="currentColor"/><circle cx="12" cy="7" r="1.4"/><path d="M3 2Q0 7 3 12M21 2Q24 7 21 12" fill="none" stroke="currentColor"/>'
+  const body = w.guided?.wire ? '<circle cx="17" cy="7" r="4.5" fill="none" stroke="currentColor"/><circle cx="17" cy="7" r="1.2"/><path d="M0 9Q5 5 8 8T12.5 7" fill="none" stroke="currentColor" stroke-width="0.8"/>'
+    : w.guided?.only === 'aa' ? '<circle cx="12" cy="7" r="5" fill="none" stroke="currentColor"/><circle cx="12" cy="7" r="1.4"/><path d="M3 2Q0 7 3 12M21 2Q24 7 21 12" fill="none" stroke="currentColor"/>'
     : s === 'stick' ? [2, 6, 10, 14, 18, 22].map(x => `<circle cx="${x}" cy="7" r="1.6"/>`).join('')
     : s === 'cluster' ? '<ellipse cx="12" cy="7" rx="10" ry="4.5" fill="none" stroke="currentColor"/>' + [5, 9, 13, 17, 8, 15].map((x, k) => `<circle cx="${x}" cy="${k < 4 ? 6 : 9}" r="1"/>`).join('')
       : s === 'salvo' ? '<circle cx="12" cy="7" r="6" fill="none" stroke="currentColor"/>' + [[9, 5], [14, 6], [11, 9], [15, 9]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1"/>`).join('')
