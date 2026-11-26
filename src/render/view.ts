@@ -28,6 +28,10 @@ export interface Xyz { x: number; y: number; z: number }
  * frames. */
 export interface MissilePose { id: string; x: number; y: number; z: number; heading: number; climb: number }
 
+/** A position the player holds (src/balance.json position, battle.hold): its id, its middle and radius, m, the share of
+ * its hold left (0 to 1; lost at 0) and the enemy vehicles inside it now. */
+export interface PositionPose { id: string; x: number; y: number; radius: number; hold: number; inside: number }
+
 /** What the game hands the picture each frame. Positions carry their height (z, m): the rules place them. */
 export interface Snapshot {
   /** The game time, s, and the speed (for effects drawn by time). */
@@ -48,6 +52,9 @@ export interface Snapshot {
   /** Each anti-aircraft missile fired (battle.shots): from where, at which aircraft (its id in `aircraft`), when, s. The
    * rules' hit is at once; the picture draws its trail by time. */
   aaMissiles: readonly { from: Xyz; flight: string; t: number }[];
+  /** The positions the player holds (a mission may have several; the look draws each in the world:
+   * src/render/units/commandPost.ts). */
+  positions?: readonly PositionPose[];
   /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
   hud?: HudModel;
 }

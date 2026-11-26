@@ -1,0 +1,124 @@
+{
+ "id": "m3",
+ "source": "source/low_poly_m3a3_bradley.glb",
+ "length": 6.55,
+ "nose": "-z",
+ "centre": [
+  -0.31,
+  0.63
+ ],
+ "hide": [
+  "bone52_278",
+  "bone61_298",
+  "bone63_296",
+  "bone13_110"
+ ],
+ "size": {
+  "length": 6.55,
+  "width": 3.2,
+  "height": 2.98
+ },
+ "nodes": {
+  "turret": {
+   "source": "bone11_169",
+   "pivot": "bone11_169"
+  },
+  "gun": {
+   "source": "bone28_163",
+   "pivot": "bone28_163",
+   "parent": "turret"
+  },
+  "tow": {
+   "source": "bone25_159",
+   "pivot": [
+    -1.3,
+    -0.37,
+    1.95
+   ],
+   "parent": "turret",
+   "extras": {
+    "weapon": "tow",
+    "hingeLimits": [
+     0,
+     90
+    ]
+   }
+  }
+ },
+ "empties": {
+  "muzzle": {
+   "node": "gun",
+   "at": [
+    -0.3,
+    2.86,
+    2.0
+   ]
+  },
+  "tow_mouth": {
+   "node": "tow",
+   "at": [
+    -1.3,
+    0.72,
+    2.05
+   ]
+  }
+ },
+ "levels": {
+  "near": 6000,
+  "middle": 1300,
+  "far": 240
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.3,
+  "far": 0.9
+ },
+ "kindsBySource": {
+  "bone2_11": "track",
+  "bone10_35": "track"
+ },
+ "camo": {
+  "scale": 0.6,
+  "bands": true,
+  "colours": [
+   [
+    56,
+    66,
+    46
+   ],
+   [
+    84,
+    94,
+    62
+   ],
+   [
+    74,
+    68,
+    50
+   ],
+   [
+    26,
+    26,
+    24
+   ]
+  ]
+ },
+ "camoNote": "MERDC four-colour verdant, as on the M1",
+ "value": 1.25,
+ "credit": "\"Low poly M3a3 Bradley\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-m3a3-bradley-013cf36644314d1787fa55997729a08f; made an M3 of the period (the A3's commander's viewer and loose parts beside it left out), repainted, simplified into levels and its parts merged into the game's nodes",
+ "about": "M3 Bradley (1985), a video game asset: the friendly anti-tank missile vehicle. SIpriv's M3A3 adopted untouched (source/), the A3's commander's independent viewer left out, packed in the T-72's format: levels near, middle and far, hull > turret (its ring; turns about +Y) > gun (the 25 mm gun; elevates about +X) > muzzle, and turret > tow (the TOW launcher, extras.weapon tow; raised about its +X, 0 stowed to 90) > tow_mouth. A new paint in the period's MERDC four-colour pattern. size: the real vehicle in metres.",
+ "kinds": {
+  "material_1": "paint",
+  "material_2": "paint",
+  "material_4": "paint",
+  "material_5": "paint",
+  "material_6": "paint",
+  "material_7": "paint",
+  "material_8": "paint",
+  "material_9": "paint",
+  "material_10": "paint",
+  "material_12": "paint"
+ },
+ "kindsNote": "the source's materials are dark, so the colour test reads them as steel or track: all but the black vision blocks are paint; the tracks are marked by subtree",
+ "valueNote": "the source's texture is dark, so its detail factor runs low; the value is raised so from above it sits at the M1's"
+}
