@@ -1,0 +1,80 @@
+/* The forward air controller's field kit, 1985 (a video game's HUD): one family of physical things. This sheet holds
+   the kit's tokens and materials, and the shelf of flights (src/ui/assets.ts). Every length is in em: the kit's root sets
+   1em to a hundredth of the screen's height (held to 16:9's width on a narrower screen), so the whole kit scales with it.
+   An element that sets its own font-size holds text only. */
+.kit {
+  /* The one face (system fonts for now; a bundled face is named first here when it lands). */
+  --kit-face: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --kit-drab: #5d6440; --kit-drab-hi: #7d8459; --kit-drab-lo: #34391f;
+  --kit-ours: #6fb6ff; --kit-cerise: #ff3d8b; --kit-theirs: #e2382b; --kit-aa: #ffaa28; --kit-cash: #7dff7a;
+  --kit-pencil: #f4efe2;
+  /* The material plates (src/ui/plates, set by src/ui/kit.ts as url(...)); `none` keeps the painted fallback. */
+  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none;
+  --kit-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --kit-scuff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .22' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .85  0 0 0 1.6 -.95'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  font: 700 min(1vh, 0.5625vw) var(--kit-face); font-stretch: 75%; font-variant-numeric: tabular-nums; color: var(--kit-pencil); user-select: none;
+}
+.kit * { box-sizing: border-box; }
+
+/* The materials. A thin worn olive-drab metal frame round a recessed opening (a 9-slice plate, 48 px corners); a solid
+   plate of the same metal; matte dark display glass. Each falls back to paint where its plate is missing. */
+.kit-frame { border: 1.5em solid var(--kit-drab); border-image: var(--kit-plate-frame) 48 fill / 1.5em stretch; }
+.kit-solid { background: var(--kit-grain), var(--kit-scuff), linear-gradient(168deg, var(--kit-drab-hi) 0%, var(--kit-drab) 28%, #4a5033 72%, var(--kit-drab-lo) 100%); border-image: var(--kit-plate-solid) 48 fill / 1.3em stretch; }
+.kit-glass { background: var(--kit-plate-glass) center / 100% 100%, radial-gradient(130% 100% at 30% 0%, #1e2b25 0%, #0d1512 60%, #050807 100%); }
+
+/* ---- The flights, bottom left: slabs standing on a shelf tilted back, in perspective, on a dark falloff at the
+   screen's foot so the row never fights the ground. ---- */
+.assets { position: fixed; left: 2em; bottom: 1.4em; z-index: 1; }
+.assets::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 30em; z-index: -1; pointer-events: none; background: linear-gradient(to top, rgba(4, 7, 6, .86) 0%, rgba(4, 7, 6, .62) 38%, rgba(4, 7, 6, .22) 72%, transparent 100%); }
+.assets .rack { position: relative; transform-style: preserve-3d; transform-origin: 50% 100%; transform: perspective(72em) rotateX(19deg); }
+.assets .slabs { display: flex; align-items: flex-end; gap: .9em; height: 16.8em; padding: 0 1.2em; margin-bottom: 4.7em; transform-style: preserve-3d; }
+.assets .slab { position: relative; flex: none; width: 13.4em; height: 16.8em; cursor: pointer; transform-style: preserve-3d; transform-origin: 50% 100%; transition: transform .2s cubic-bezier(.2, .9, .3, 1.25); animation: kit-slab-in .22s ease-out; }
+@keyframes kit-slab-in { from { transform: translateY(8em); opacity: 0; } }
+/* The slab's face: glass in the thin frame, its thickness under its foot. */
+.assets .face { position: absolute; inset: 0; border-radius: .5em; display: flex; flex-direction: column; background-clip: padding-box; box-shadow: 0 .55em 0 #1d2114, 0 .7em 0 #0b0d08; transition: filter .2s; }
+.assets .cast { position: absolute; left: -4%; right: -4%; bottom: -1.6em; height: 3.4em; background: radial-gradient(closest-side, rgba(0, 0, 0, .75), transparent); transform: translateZ(-.5em); transition: transform .2s, opacity .2s; }
+/* The portrait is the slab: lit, edge to edge over the top two thirds, the callsign over its lower edge. */
+.assets .port { position: relative; flex: none; height: 9.4em; margin: -.5em -.5em 0; overflow: hidden; border-radius: .3em; background: radial-gradient(90% 85% at 50% 48%, #e3eef0 0%, #a9c2c9 38%, #4d6670 78%, #1c282d 100%); }
+.assets .port::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(4, 8, 8, .92) 0%, rgba(4, 8, 8, .55) 22%, transparent 42%), linear-gradient(115deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .04) 24%, transparent 25%), repeating-linear-gradient(0deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px); }
+.assets .port img { position: absolute; left: -9%; top: -4%; width: 118%; height: 92%; object-fit: contain; filter: brightness(1.12) contrast(1.12) saturate(1.15) drop-shadow(0 .5em .4em rgba(0, 0, 0, .5)); transition: opacity .2s, filter .2s; }
+.assets .port svg { position: absolute; inset: 14% 12% 26%; width: 76%; height: 60%; color: #1c282d; }
+.assets .name { position: absolute; left: .3em; bottom: .15em; z-index: 1; font-size: 2.35em; line-height: 1; letter-spacing: .03em; white-space: nowrap; color: #f6f1dc; text-shadow: 0 0 .3em rgba(246, 241, 220, .45), 0 .06em 0 #000; }
+.assets .lamp { position: absolute; right: .6em; top: .6em; z-index: 1; width: 1.5em; height: 1.5em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #39434a, #12181b); box-shadow: inset 0 0 0 .14em #05080a, 0 .1em 0 rgba(255, 255, 255, .25); transition: box-shadow .15s; }
+.assets .slab.ready .lamp { background: radial-gradient(circle at 38% 32%, #eaf6ff, var(--kit-ours) 55%, #1f6fc0); box-shadow: inset 0 0 0 .14em #062a4d, 0 0 1em var(--kit-ours), 0 0 2.2em rgba(111, 182, 255, .6); }
+.assets .row { display: flex; align-items: center; flex: 1; padding: 0 .5em; }
+.assets .row svg { flex: none; width: 3.9em; height: 2.3em; color: #f1ead0; filter: drop-shadow(0 0 .3em rgba(241, 234, 208, .45)); }
+.assets .pips { display: flex; gap: .45em; margin-left: auto; }
+.assets .pips i { width: 1.15em; height: 2em; border-radius: .2em; background: #f1ead0; box-shadow: 0 0 .5em rgba(241, 234, 208, .6); transition: background-color .15s, box-shadow .15s; }
+.assets .pips i.off { background: transparent; box-shadow: inset 0 0 0 .16em rgba(241, 234, 208, .32); }
+.assets .pips i.spend { background: var(--kit-cerise); box-shadow: 0 0 .6em var(--kit-cerise); animation: kit-blink .8s ease-in-out infinite alternate; }
+.assets .hp { display: flex; flex: none; height: 1.15em; margin: 0 .3em .3em; border-radius: .2em; overflow: hidden; background: #05080a; box-shadow: inset 0 0 0 .1em #000; }
+.assets .hp.none { visibility: hidden; }
+.assets .hp i, .assets .hp s { transition: width .2s; -webkit-mask: repeating-linear-gradient(90deg, #000 0 .9em, transparent .9em 1.1em); mask: repeating-linear-gradient(90deg, #000 0 .9em, transparent .9em 1.1em); }
+.assets .hp i { background: linear-gradient(180deg, #c4e2ff, var(--kit-ours)); }
+.assets .hp s { background: var(--kit-theirs); animation: kit-blink .8s ease-in-out infinite alternate; }
+@keyframes kit-blink { from { opacity: .35; } to { opacity: 1; } }
+/* The wait: a sweep over the portrait, its hand lit, with the seconds; a strike on its way: its seconds, cerise. */
+.assets .sweep { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s; background: conic-gradient(from calc(var(--done, 0) * 1turn - 1.5deg), rgba(246, 241, 220, .95) 0 3deg, transparent 0), conic-gradient(transparent calc(var(--done, 0) * 1turn), rgba(3, 6, 6, .8) 0); }
+.assets .sweep b { font-size: 4.4em; line-height: 1; letter-spacing: .02em; color: #f6f1dc; text-shadow: 0 0 .25em rgba(246, 241, 220, .6), 0 .05em .1em #000; }
+.assets .slab.wait .sweep, .assets .slab.in .sweep, .assets .slab.arriving .sweep { opacity: 1; }
+.assets .slab.in .sweep { background: rgba(3, 6, 6, .45); }
+.assets .slab.in .sweep b { color: var(--kit-cerise); text-shadow: 0 0 .3em rgba(255, 61, 139, .8), 0 .05em .1em #000; }
+.assets .slab.wait .name, .assets .slab.in .name, .assets .slab.arriving .name { z-index: 2; }
+/* Picked: it stands up to face the player and lifts, a cerise clip on its top edge. */
+.assets .slab.picked { z-index: 2; transform: translateY(-2.6em) translateZ(2em) rotateX(-19deg); }
+.assets .slab.picked .cast { transform: translateZ(-3em) translateY(2.4em) scale(.9); opacity: .6; }
+.assets .clip { position: absolute; left: 50%; top: -1.5em; z-index: 3; width: 5em; height: 2.9em; margin-left: -2.5em; border-radius: .5em .5em .3em .3em; opacity: 0; transform: translateY(-1.6em); transition: transform .16s cubic-bezier(.2, .9, .3, 1.4), opacity .12s; background: linear-gradient(180deg, #ff86b6 0%, var(--kit-cerise) 22%, #c61f62 78%, #8d1243 100%); box-shadow: inset 0 .15em 0 rgba(255, 255, 255, .5), inset 0 -.2em 0 rgba(0, 0, 0, .35), 0 .35em .3em rgba(0, 0, 0, .6); }
+.assets .clip::after { content: ""; position: absolute; left: 22%; right: 22%; top: 30%; height: 22%; border-radius: .3em; background: rgba(60, 4, 26, .55); box-shadow: 0 .1em 0 rgba(255, 255, 255, .3); }
+.assets .slab.picked .clip { opacity: 1; transform: none; }
+/* On its way after a purchase: dim on its glass, its sweep filling as it comes. Idle (the battle lost): dim. */
+.assets .slab.arriving { cursor: default; }
+.assets .slab.arriving img, .assets .slab.idle img { filter: grayscale(.7) brightness(.7); }
+.assets .slab.idle .face { filter: saturate(.4) brightness(.7); }
+/* Lost: the whole slab stays, dark, struck off with a red cross. */
+.assets .slab.lost { cursor: default; transform: rotateZ(-2deg); }
+.assets .slab.lost .face { filter: grayscale(.85) brightness(.5); }
+.assets .strike { position: absolute; inset: 4% 2% 12%; z-index: 3; opacity: 0; transform: scale(1.5); transition: opacity .15s, transform .2s cubic-bezier(.2, .9, .3, 1.3); pointer-events: none; background: var(--kit-plate-struck) center / 100% 100% no-repeat; }
+.assets .slab.lost .strike { opacity: 1; transform: none; }
+/* The shelf's front lip: its thickness, a lit top edge, each slot's key stencilled on it, its shadow on the world. */
+.assets .rail { position: absolute; left: 0; right: 0; bottom: 0; height: 3.4em; padding: 0 1.2em; display: flex; align-items: center; gap: .9em; transform: translateZ(.9em); box-shadow: inset 0 .2em 0 rgba(255, 255, 225, .55), 0 1.2em 1.6em rgba(0, 0, 0, .7); border-radius: .3em; }
+.assets .rail span { flex: none; width: 6.7em; text-align: center; font-size: 2em; line-height: 1; letter-spacing: .1em; color: rgba(246, 241, 220, .9); text-shadow: 0 .06em 0 rgba(0, 0, 0, .7); }
