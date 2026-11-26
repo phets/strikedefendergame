@@ -50,14 +50,14 @@ export function nowText(c: Condition, t: Tally): string {
   }
 }
 
-/** Whether condition `c` is open, met or failed, from tally `t` and the mission's standing. A star needs the win, so a
- * loss fails every one. While the mission goes on: a figure that only grows fails a "at most" the moment it passes it
+/** Whether condition `c` is open, met or failed, from tally `t` and the mission's standing. At the end, won or lost,
+ * its own figure decides: met if its target held to the end, failed if not (on a loss no star is granted, the win's
+ * view is failed and the pips stay empty, but a condition kept is shown kept). While the mission goes on: a figure that only grows fails a "at most" the moment it passes it
  * (money spent, vehicles in, aircraft lost, an anti-air vehicle's life) and meets an "at least" the moment it reaches
- * it (waves on time, multi-kills); the hold only falls, so it fails once under its target. At a win, met or failed. */
+ * it (waves on time, multi-kills); the hold only falls, so it fails once under its target. */
 export function stateOf(c: Condition, t: Tally, standing: Standing): StarView['state'] {
-  if (standing === 'lost') return 'failed';
   const met = isMet(t, c);
-  if (standing === 'won') return met ? 'met' : 'failed';
+  if (standing !== 'on') return met ? 'met' : 'failed';
   if (c.is === 'tempo' || c.is === 'multiKill') return met ? 'met' : 'open';
   return met ? 'open' : 'failed';
 }

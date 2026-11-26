@@ -56,10 +56,12 @@ describe('a star’s state', () => {
     expect(stateOf({ is: 'multiKill', n: 2, k: 3 }, tally({ strikes: [0, 0, 0, 2] }), 'on')).toBe('met');
   });
 
-  it('at the end: met or failed on a win; every one failed on a loss (a star needs the win)', () => {
+  it('at the end, won or lost, its own figure decides: a target held is met, one missed failed', () => {
     expect(stateOf({ is: 'thrift', x: 500 }, tally({ spent: 0 }), 'won')).toBe('met');
     expect(stateOf({ is: 'tempo', n: 5 }, tally({ tempo: 4 }), 'won')).toBe('failed');
-    expect(stateOf({ is: 'thrift', x: 500 }, tally({ spent: 0 }), 'lost')).toBe('failed');
+    // A loss: SPEND $0 of at most $500 was kept, so it shows kept; KEEP OUT with one in did not.
+    expect(stateOf({ is: 'thrift', x: 500 }, tally({ spent: 0 }), 'lost')).toBe('met');
+    expect(stateOf({ is: 'keepOut', n: 0 }, tally({ entered: 1 }), 'lost')).toBe('failed');
   });
 });
 
@@ -71,7 +73,10 @@ describe('the stars before, during and after', () => {
     expect(live.map(v => v.id)).toEqual(['win', ...m.stars.map(c => c.is)]);
     expect(live[0]).toMatchObject({ label: 'HOLD', target: 'TO END', now: `2/${m.waves.list.length}`, state: 'open' });
     expect(liveStars(m, tally({}), m.waves.list.length, 'won')[0]!.state).toBe('met');
-    expect(liveStars(m, tally({}), 1, 'lost').every(v => v.state === 'failed')).toBe(true);
+    // A loss: the win's view failed; each condition by its own figure.
+    const lost = liveStars(m, tally({ spent: 0, entered: 2, hold: 0 }), 1, 'lost');
+    expect(lost[0]!.state).toBe('failed');
+    expect(lost.slice(1).map(v => v.state)).toEqual(m.stars.map(c => (c.is === 'thrift' ? 'met' : 'failed')));
   });
 
   it('before: targets with no figure, the stars got met', () => {
