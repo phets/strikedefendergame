@@ -124,6 +124,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     listen(on) { picks = on; },
+    // The aircraft window's pane (its box on the screen, the page element the pointer meets there).
+    covers(px, py) {
+      if (!hit) return false;
+      const r = hit.getBoundingClientRect();
+      return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
+    },
     draw(s: Snapshot) {
       place(s.camera);
       units.update(s.units, perPx);
