@@ -39,8 +39,8 @@
     ]
   },
   "waves": {
-    "first": 20,
-    "every": 70,
+    "first": 40,
+    "every": 85,
     "list": [
       {
         "entry": "south",
@@ -152,29 +152,25 @@
     ]
   },
   "expects": [
-    "viper",
     "heavy",
-    "weasel",
-    "cobra",
-    "pig",
-    "buff"
+    "viper",
+    "weasel"
   ],
   "stars": [
     {
-      "is": "hold",
-      "x": 95
+      "is": "thrift",
+      "x": 4100
     },
     {
-      "is": "multiKill",
-      "n": 7,
-      "k": 3
+      "is": "hold",
+      "x": 95
     }
   ],
   "pay": {
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "light-rate",
+  "thirdStarNeeds": "second-hog",
   "spots": [
     {
       "id": "e1",

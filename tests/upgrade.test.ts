@@ -49,3 +49,12 @@ describe('the upgrades', () => {
     expect(() => withUpgrades(B, [{ id: 'x', kind: 'upgrade', price: 1, asset: 'hog', set: { 'weapon.nope': 1 } }], ['x'])).toThrow(/nope/);
   });
 });
+
+describe('an upgrade that adds to the flight line', () => {
+  it('puts another of its asset at every mission’s start, only when had', () => {
+    const route = { pts: [[0, -200], [0, 0]] as [number, number][], cum: [0, 200], length: 200 };
+    const count = (had: string[]) => newBattle([route], missionBalance(B, m, had, c.offers), 1).fleet.filter(a => a.template === 'hog').length;
+    expect(count(['hog', 'light'])).toBe(1);
+    expect(count(['hog', 'light', 'second-hog'])).toBe(2);
+  });
+});
