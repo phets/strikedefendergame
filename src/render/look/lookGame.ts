@@ -107,7 +107,7 @@ async function start(): Promise<void> {
       if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
       const f = battle.flights.at(-1);
       // (The camera follows the aircraft through the measure's frames, from its left.)
-      if (f) follow = () => { const a = flightAt(f, battle.time); Object.assign(camera, { at: { x: a.x, y: a.y }, az: f.heading - Math.PI / 2, el: 0.5, dist: 900 }); };
+      if (f) follow = () => { const a = flightAt(f, battle.time); Object.assign(camera, { at: { x: a.x, y: a.y }, az: f.heading - Math.PI / 2, el: Math.PI / 4, dist: 600 }); };
     },
     // A guided missile from the play view (300 m up, 45°): a strike with a guided weapon on the lead, the camera on the
     // missile while it flies (on the aircraft before), as a player would see it.

@@ -22,9 +22,9 @@ import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
 
 /** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
-const TRAIL = { missile: 7, contrail: 3, smoke: 6, ground: 8 } as const;
+const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
 /** Least widths on the screen, px: a missile's trail (fresh, old), a contrail, the ground track, a tracer; a glow's. */
-const PX = { trail: 3, trailOld: 9, contrail: 2, ground: 3, tracer: 3.5, head: 12, flash: 60 } as const;
+const PX = { trail: 3, trailOld: 9, contrail: 1.2, ground: 10, tracer: 3.5, head: 12, flash: 60 } as const;
 /** Tracer: streaks per gun, their length, m, and how fast they run, of the line per second. */
 const TRACER = { streaks: 7, length: 45, rate: 1.4 } as const;
 /** How long a hit's flash lasts, s. */
@@ -115,11 +115,14 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
         const p = tr.pts[k - 1]!, q = tr.pts[k]!, age = time - q.t;
         // Its pass on the ground: a dark track under it.
         const gp = { x: p.x, y: p.y, z: heightAt(p.x, p.y) + 0.6 }, gq = { x: q.x, y: q.y, z: heightAt(q.x, q.y) + 0.6 };
-        streak('smoke', gp, gq, PX.ground, 4, 0.06, 0.07, 0.09, 0.45 * (1 - age / TRAIL.ground), camera, perPx);
+        // (A wide, soft shadow band, not a line: thin and dark it read as one more road, the lead did not see it.)
+        streak('smoke', gp, gq, PX.ground, 12, 0.02, 0.025, 0.03, 0.42 * (1 - age / TRAIL.ground), camera, perPx);
         if (age > keep) continue;
         const f = age / keep;
         if (tr.hurt) streak('smoke', p, q, PX.trail + 6 * f, 3 + 10 * f, 0.12, 0.11, 0.1, 0.8 * (1 - f), camera, perPx);
-        else streak('smoke', p, q, PX.contrail + 2 * f, 1 + 3 * f, 0.95, 0.96, 1, 0.6 * (1 - f), camera, perPx);
+        // (Thin and faint where fresh, wider and softer as it ages, gone from its tail forward: the lead found a hard
+        // white line the pass's length.)
+        else streak('smoke', p, q, PX.contrail + 5 * f, 0.8 + 6 * f, 0.95, 0.96, 1, 0.4 * (1 - f) ** 1.5, camera, perPx);
       }
     }
   };
