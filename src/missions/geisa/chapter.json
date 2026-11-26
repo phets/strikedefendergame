@@ -2,6 +2,10 @@
   "id": "geisa",
   "area": "pointalpha-1985",
   "patch": "patch-geisa",
+  "start": [
+    "hog",
+    "light"
+  ],
   "missions": [
     "geisa-1",
     "geisa-2"
