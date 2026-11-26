@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { float, smoothstep, uv } from 'three/tsl';
 import type { UnitPose } from '../view';
+import { uploadUsed } from '../uploadUsed';
 
 /** The most ovals drawn. */
 const MAX = 800;
@@ -51,7 +52,7 @@ export function blobShadows(scene: THREE.Scene, surfaceAt: (x: number, y: number
         mesh.setMatrixAt(n++, m.compose(p.set(x, surfaceAt(x, y) + LIFT, -y), q, s.set(len * WIDTH, 1, len * LENGTH)));
       }
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
+      uploadUsed(mesh.instanceMatrix, n);
     },
     dispose() { scene.remove(mesh); geo.dispose(); mat.dispose(); mesh.dispose(); },
   };
