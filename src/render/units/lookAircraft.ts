@@ -22,6 +22,8 @@ import type { AircraftPose, Snapshot } from '../view';
 /** The drawn size over the real aircraft's; the least and most length on the screen, px; the most while shown off (the
  * lead: "cap up to about 90 px on its pass from the play view with the sun glint, on rungs 0 to 2"). */
 const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60, SHOWN_OFF_PX = 90;
+/** The pale blue rim: its falloff from the silhouette (the facing's power) and strength. */
+const RIM = { power: 5, strength: 1.2 } as const;
 /** The sun's glint on the skin: its sharpness (the half-vector's power) and strength. */
 const GLINT = { power: 220, strength: 5 } as const;
 /** The length on the screen from which the near level is drawn, and under which the far one, px. */
@@ -53,7 +55,9 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
   const glintOn = uniform(0), toSun = uniform(new THREE.Vector3(0, 1, 0));
   const half = normalize(toSun.add(normalize(cameraPosition.sub(positionWorld))));
   const glint = vec3(1, 0.93, 0.8).mul(max(normalWorld.dot(half), 0).pow(GLINT.power).mul(GLINT.strength).mul(glintOn));
-  const rim = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2).mul(1.4)).add(glint);
+  // (The rim on the silhouette only, RIM.power: at the least size a wide rim covered every surface and washed each
+  // type's paint to the same chalk white; the lead wants the F-111's tan and green and the A-10's grey kept.)
+  const rim = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(RIM.power).mul(RIM.strength)).add(glint);
   const isFlash = (m: THREE.Material) => m.name.endsWith('muzzle_flash');
   /** A rotor disc's material (the Cobra's): blended, kept as it is, unrimmed. */
   const isDisc = (m: THREE.Material) => m.name.endsWith('_disc');
