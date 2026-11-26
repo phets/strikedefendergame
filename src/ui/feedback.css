@@ -41,4 +41,4 @@
 
 /* The battle over: the HUD slides off its edges, after the last moment has been seen. */
 .kit-over :is(.assets, .request, .hud) { translate: 0 50em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }
-.kit-over :is(.economy, .wave-strip) { translate: 0 -40em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }
+.kit-over :is(.economy, .wave-strip, .objectives) { translate: 0 -40em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }

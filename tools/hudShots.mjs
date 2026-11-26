@@ -57,7 +57,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(() => window.__strike.setMoney(20000));
   await page.waitForTimeout(200);
-  for (const id of process.env.HUD_FINAL ? ['viper', 'pig', 'weasel'] : ['viper', 'pig', 'buff', 'weasel', 'heavy']) await buy(id);
+  for (const id of process.env.HUD_FINAL || process.env.HUD_OBJECTIVES ? ['viper', 'pig', 'weasel'] : ['viper', 'pig', 'buff', 'weasel', 'heavy']) await buy(id);
   await page.keyboard.press('Escape');
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
@@ -76,10 +76,26 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(2500);
   }
-  if (!process.env.HUD_FINAL) { await buy('cobra'); await page.keyboard.press('Escape'); }
+  if (!process.env.HUD_FINAL && !process.env.HUD_OBJECTIVES) { await buy('cobra'); await page.keyboard.press('Escape'); }
   await page.evaluate(() => window.__strike.pick(2));
   await page.mouse.move(900, 300);
   await page.waitForTimeout(1500);
+  // HUD_OBJECTIVES: the battle live with the mission's stars staged: one open, one met, one failed.
+  if (process.env.HUD_OBJECTIVES) {
+    await page.evaluate(() => window.__strike.stageStars([
+      { id: 'win', picto: 'cond-position', label: 'HOLD', target: 'TO END', now: '100 %', state: 'open' },
+      { id: 'thrift', picto: 'cond-thrift', label: 'SPEND', target: '\u2264 $500', now: '$300', state: 'met' },
+      { id: 'aaQuick', picto: 'cond-airdefence', label: 'AA DOWN', target: '\u2264 45 s', now: '52', state: 'failed' },
+    ]));
+    for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: `${prefix}-objectives-${w}.png` });
+      console.log(`hudShots: ${prefix}-objectives-${w}.png`);
+    }
+    await browser.close();
+    process.exit(0);
+  }
   // HUD_FINAL: the walk a player takes, at both sizes: the battle live, the stores open, the same paused, the pause
   // panel. (Money for some of the stores only, so every state of an item shows.)
   if (process.env.HUD_FINAL) {
