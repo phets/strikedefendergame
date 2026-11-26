@@ -197,6 +197,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       missiles: viewDrawsAir ? [] : battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + flightHeight(f, m.t), age: battle.time - m.t }] : []; }),
       smoke: viewDrawsAir ? [] : battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + flightHeight(f, t) - 5 }; }) })),
       drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
+      ringsWhileDrawing: viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1',
       time: battle.time,
       planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + flightHeight(f, battle.time) }; }),
       view: { w: innerWidth, h: innerHeight },

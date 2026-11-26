@@ -26,6 +26,9 @@ export interface ThreatState {
   missiles: { from: XY; to: XY; toZ: number; age: number }[];
   smoke: { track: { x: number; y: number; z: number }[] }[];
   drawingHeight: number | null;
+  /** The picture shows the reach in the world (the look: src/render/units/aaReach.ts): the rings only while a pass is
+   * drawn (the exact edge for the decision), else none. */
+  ringsWhileDrawing?: boolean;
   time: number;
   /** The aircraft in the air (where, m: z its height above sea level), for the chip at the screen's edge when one is
    * out of view; and the screen's size, px. */
@@ -91,7 +94,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   const on = (p: XY, z?: number) => c.project({ x: p.x, y: p.y, z: z ?? c.heightAt(p.x, p.y) + 4 });
   const path = (pts: { x: number; y: number }[]) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}`;
   let svg = '';
-  for (const { at, aa } of s.aa) {
+  for (const { at, aa } of s.ringsWhileDrawing && s.drawingHeight === null ? [] : s.aa) {
     const ground = (a: number) => { const x = at.x + Math.sin(a) * aa.range, y = at.y + Math.cos(a) * aa.range; return on({ x, y }, c.heightAt(x, y)); };
     const ring = clipToBox(frontArc(ground, RING_STEPS), margined(s.view));
     if (ring.length < 3) continue;
