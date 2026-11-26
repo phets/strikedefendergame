@@ -56,11 +56,10 @@ describe('weapons per aircraft', () => {
     }
   });
   it('gun by missile from the side away from the SA-9 costs nothing; from the SA-9’s side it costs', () => {
-    // The gun parked at the origin, the SA-9 about 1,050 m east of it on the same road, tanks between.
+    // The gun parked at the origin, the SA-9 about 750 m east of it on the same road, tanks between.
     const { b: shipped } = withColumn(['zsu234', ...Array(20).fill('t72'), 'sa9'], routeOf([[4000, 0], [0, 0]]));
-    // The gap pinned (the vehicles park at the road's end half a gap apart): the SA-9 about 1,050 m behind the gun,
-    // beyond reach of the aircraft through its break after a 950 m stand-off launch.
-    const b: Balance = { ...shipped, column: { ...shipped.column, gap: 100 } };
+    // The gap pinned (the vehicles park at the road's end half a gap apart): the SA-9 about 735 m behind the gun.
+    const b: Balance = { ...shipped, column: { ...shipped.column, gap: 70 } };
     const cost = (approach: { x: number; y: number }) => {
       const s = newBattle([routeOf([[4000, 0], [0, 0]])], b, 1);
       steps(s, b, 400);
@@ -70,7 +69,7 @@ describe('weapons per aircraft', () => {
       expect(gun.hp).toBe(0);
       return before - Math.max(0, s.airHp.hog!);
     };
-    // The drag sets the approach: from the west (flying east) it launches 950 m west of the gun, far from the SA-9.
+    // The drag sets the approach: from the west (flying east) it launches 1,200 m west of the gun, far from the SA-9.
     expect(cost({ x: 100, y: 0 })).toBe(0);
     expect(cost({ x: -100, y: 0 })).toBeGreaterThan(0);
   });

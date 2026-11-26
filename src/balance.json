@@ -1,5 +1,5 @@
 {
-  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code (or press F2 in the game). Places are metres east and north of the area's centre. Sizes are faked for play: a vehicle's body is 14 m, about 3.5 times life, and the column's spacing, the position and the weapons' reach are scaled with it, so what is drawn and what is hit stay true to each other. The anti-aircraft's reaches (700 m gun, 1,500 m missile) are faked small too, so both rings fit the view a pass is drawn in and its direction matters; the real ones are 2.5 and 4 km (try them on F2).",
+  "about": "Every number a player would feel (docs/HOUSE-RULES.md 3). Balance before realism: change freely, no code (or press F2 in the game). Places are metres east and north of the area's centre. Sizes are faked for play: a vehicle's body is 14 m, about 3.5 times life, and the column's spacing, the position and the weapons' reach are scaled with it, so what is drawn and what is hit stay true to each other. The anti-aircraft's reaches (700 m gun, 1,250 m missile) are faked small too, so both rings fit the view a pass is drawn in and its direction matters; the real ones are 2.5 and 4 km (try them on F2).",
   "column": {
     "types": [
       "t72",
@@ -36,7 +36,7 @@
       "hp": 60,
       "aa": {
         "kind": "missile",
-        "range": 1500,
+        "range": 1250,
         "ceiling": 3500,
         "damage": 30,
         "reload": 8
@@ -99,7 +99,7 @@
   "fleet": {
     "start": [
       "hog",
-      "arty"
+      "light"
     ]
   },
   "shop": [
@@ -116,10 +116,16 @@
       "delay": 45
     },
     {
-      "id": "buy-arty",
-      "asset": "arty",
-      "price": 500,
-      "delay": 20
+      "id": "buy-light",
+      "asset": "light",
+      "price": 700,
+      "delay": 15
+    },
+    {
+      "id": "buy-heavy",
+      "asset": "heavy",
+      "price": 1100,
+      "delay": 30
     },
     {
       "id": "agm-reload",
@@ -207,7 +213,7 @@
           "rounds": 2,
           "guided": {
             "lead": 5,
-            "standOff": 950,
+            "standOff": 1200,
             "speed": 300
           }
         },
@@ -246,25 +252,49 @@
       ]
     },
     {
-      "id": "arty",
-      "name": "ARTILLERY",
+      "id": "light",
+      "name": "LIGHT ARTILLERY",
       "approach": 0,
       "turn": 0,
-      "rearm": 30,
+      "rearm": 15,
       "weapons": [
         {
-          "id": "m107",
-          "name": "155 mm × 8",
+          "id": "m102",
+          "name": "105 mm × 4",
           "pattern": {
             "shape": "salvo",
-            "count": 8,
-            "minRadius": 45,
-            "maxRadius": 240
+            "count": 4,
+            "minRadius": 30,
+            "maxRadius": 150
           },
-          "toImpact": 12,
-          "scatter": 14,
-          "radius": 55,
-          "damage": 120,
+          "toImpact": 3.5,
+          "scatter": 10,
+          "radius": 30,
+          "damage": 55,
+          "rounds": 1
+        }
+      ]
+    },
+    {
+      "id": "heavy",
+      "name": "HEAVY ARTILLERY",
+      "approach": 0,
+      "turn": 0,
+      "rearm": 45,
+      "weapons": [
+        {
+          "id": "m110",
+          "name": "203 mm × 12",
+          "pattern": {
+            "shape": "salvo",
+            "count": 12,
+            "minRadius": 50,
+            "maxRadius": 300
+          },
+          "toImpact": 8,
+          "scatter": 18,
+          "radius": 60,
+          "damage": 150,
           "rounds": 1
         }
       ]

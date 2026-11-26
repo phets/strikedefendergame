@@ -5,7 +5,7 @@
  *
  * - `idle`: never strikes, never buys (how long the position holds on its own);
  * - `careful`: anti-aircraft first (artillery on them, missiles on them), then bombs on the column's lead where it will be;
- *   buys an artillery battery, then a HOG, keeping a reserve;
+ *   buys a light and a heavy artillery battery, then HOGs, keeping a reserve;
  * - `greedy`: bombs the column's lead whatever covers it, and buys the dearest thing it can whenever it can;
  * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
@@ -72,8 +72,9 @@ export function play(s: Battle, b: Balance, how: Strategy): void {
     const dear = [...shop].sort((p, q) => q.price - p.price).find(i => i.price <= s.money);
     if (dear) buy(s, dear.id);
   } else {
-    // An artillery battery first, then aircraft, keeping a reserve to buy back a lost one.
-    const want = s.fleet.filter(a => a.template === 'arty').length < 2 ? 'buy-arty' : 'buy-hog';
+    // A battery of each kind first, then aircraft, keeping a reserve to buy back a lost one.
+    const has = (id: string) => s.fleet.some(a => a.template === id) || s.arriving.some(r => r.asset.id === id);
+    const want = !has('light') ? 'buy-light' : !has('heavy') ? 'buy-heavy' : 'buy-hog';
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
   }
