@@ -14,7 +14,8 @@ const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).ev
   const el = document.elementFromPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
   return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
 });
-const url = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href;
+// The endless battle (`?mission=free`, src/game/outerLoop.ts); without it the page opens on the chapter screen.
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free`;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
@@ -145,12 +146,13 @@ try {
   // No freeze on the look (the owner: "big almost 10s freezes always before explosions"): every frame after the first,
   // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
   const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
-  // A ground unit placed as a player does: the camera over a prepared spot, a press on it, then the shop's anti-tank
-  // team (the money given: the smoke tests the placing, not the economy).
+  // A ground unit placed as a player does: the camera over a prepared spot, a press on it, then its anti-tank
+  // team's board standing there, pressed where it is (the overlay is drawn again each frame; the money given: the
+  // smoke tests the placing, not the economy).
   await page.evaluate(() => { window.__strike.setMoney(5000); window.__strike.lookAtSpot('s1'); });
   await page.waitForTimeout(400);
   const spotPoint = await page.evaluate(() => window.__strike.spotAt('s1'));
-  if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); await page.click('.economy .item[data-id="unit-antitank"]'); }
+  if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); const board = await page.evaluate(() => { const b = document.querySelector('.overlay [data-buy="antitank"]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }); if (board) await page.mouse.click(board.x, board.y); }
   const placed = await page.evaluate(() => window.__strike.unitsPlaced());
   const fails = [];
   if (placed !== 1) fails.push(`a ground unit could not be placed on a spot (point ${JSON.stringify(spotPoint)}, units ${placed})`);

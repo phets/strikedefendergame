@@ -22,11 +22,13 @@ import { balancePanel, loadKept } from '../ui/balancePanel';
 import { roadGraph } from '../rules/roadGraph';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
+import { beginPlay } from './outerLoop';
 import { airSnapshot } from './airSnapshot';
 import { egressTracker, flightPoseOf } from './egress';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
+import { createAudio } from '../audio/audio';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
@@ -114,12 +116,16 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
+  // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
+  const play = beginPlay(BALANCE);
+  if (!play) return;
   const area = await loadArea();
-  const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, 1985);
+  const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, play.seed);
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
   const cash = Number(new URLSearchParams(location.search).get('cash') ?? (window as { __startCash?: number }).__startCash ?? 0);
   if (cash > 0) battle.money = cash;
+  const ending = play.watch?.(battle);
   const pos = BALANCE.position;
   /** The look draws the position in the world (src/render/units/commandPost.ts): the overlay keeps only the chip at the
    * screen's edge for it out of view; `?ring=1` brings the old disc and ring back (to compare). */
@@ -137,6 +143,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     if (!a || isDown(battle, a)) return;
     picked = k;
   };
+  /** The game's sound, heard from the camera (src/audio). */
+  const audio = createAudio((x, y) => area.heightAt(x, y));
   const canvas = document.body.appendChild(document.createElement('canvas'));
   const view = await makeView(area, canvas, { positions: [{ id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: 1, inside: 0 }] });
   // The camera opens on the first column's entry, close, looking down its road toward the position.
@@ -192,18 +200,22 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   let cardsKey = '';
   const names = Object.fromEntries(BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]));
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
-  let pickedSpot: string | null = null;
-  const shop = economyPanel(document.body.appendChild(document.createElement('div')), shopOf(BALANCE), BALANCE.assets, names, id => {
-    // A ground unit fills the spot picked; anything else is bought for the fleet.
-    if (id.startsWith('unit-')) { if (pickedSpot && placeUnit(battle, id.slice(5), pickedSpot)) pickedSpot = null; }
-    else buy(battle, id);
-  }, BALANCE.units ?? []);
-  // A press on an empty spot picks it (pressed again, lets it go).
+  let pickedSpot: string | null = null, pickedAt = 0;
+  // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
+  const shop = economyPanel(document.body.appendChild(document.createElement('div')), shopOf(BALANCE), BALANCE.assets, names, id => { buy(battle, id); }, []);
+  // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
   overlay.addEventListener('pointerdown', e => {
+    const board = (e.target as Element).closest<SVGElement>('[data-buy]');
+    if (board && pickedSpot) {
+      e.stopPropagation();
+      if (placeUnit(battle, board.dataset.buy ?? '', pickedSpot)) pickedSpot = null;
+      return;
+    }
     const g = (e.target as Element).closest<SVGElement>('[data-spot]');
     if (!g) return;
     e.stopPropagation();
     pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
+    pickedAt = performance.now();
   });
   const plate = clockPlate(status, clock);
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
@@ -216,7 +228,10 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   /** The spots as the overlay shows them (src/ui/spots.ts): picked, empty, a unit on its way or standing. */
   const spotViews = () => (BALANCE.spots ?? []).map(sp => {
     const u = battle.units.find(q => q.spot === sp.id && q.hp > 0);
-    return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked: pickedSpot === sp.id, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
+    const isPicked = pickedSpot === sp.id;
+    // Picked and free: the units that fit it, each lit when the money is there.
+    const choices = isPicked && !u ? (BALANCE.units ?? []).filter(r => r.fits === sp.kind).map(r => ({ row: r.id, model: r.model, price: r.price, isAffordable: battle.money >= r.price && battle.hold > 0 })) : undefined;
+    return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked, pickedFor: (performance.now() - pickedAt) / 1000, choices, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
@@ -316,7 +331,11 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     // The battle stops where it is lost: the position fallen, the clock held.
     if (isLost(battle)) clock.isPaused = true;
     const n = frameSteps(clock, dt);
-    for (let k = 0; k < n; k++) step(battle, BALANCE);
+    for (let k = 0; k < n; k++) {
+      step(battle, BALANCE);
+      // A mission ends on its outcome: the clock held, the result screen up.
+      if (ending?.afterStep(BALANCE)) { clock.isPaused = true; break; }
+    }
     input.keyPan(dt);
     const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
     // Our ground units in place (by their row's model), facing out of their spot's entrance.
@@ -333,8 +352,11 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
     const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     const position = { id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: Math.max(0, battle.hold / pos.hold), inside: battle.inside };
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, unitShots: unitShotsOf(), hud });
-    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${spotsSvg(ground, spotViews())}${orders.draw()}</svg>`;
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, unitShots: unitShotsOf(), hud };
+    view.draw(snapshot);
+    // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
+    audio.hear(snapshot);
+    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${spotsSvg({ ...ground, az: () => camera.az }, spotViews())}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);

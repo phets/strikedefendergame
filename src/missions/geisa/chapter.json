@@ -1,0 +1,51 @@
+{
+  "id": "geisa",
+  "area": "pointalpha-1985",
+  "patch": "patch-geisa",
+  "start": [
+    "hog",
+    "light"
+  ],
+  "missions": [
+    "geisa-1",
+    "geisa-2"
+  ],
+  "offers": [
+    {
+      "id": "viper",
+      "kind": "aircraft",
+      "price": 300
+    },
+    {
+      "id": "heavy",
+      "kind": "battery",
+      "price": 250
+    },
+    {
+      "id": "pig",
+      "kind": "aircraft",
+      "price": 450
+    },
+    {
+      "id": "cobra",
+      "kind": "aircraft",
+      "price": 350
+    },
+    {
+      "id": "hog-rounds",
+      "kind": "upgrade",
+      "price": 400
+    },
+    {
+      "id": "light-shells",
+      "kind": "upgrade",
+      "price": 450
+    }
+  ],
+  "pay": {
+    "win": 100,
+    "star": 50,
+    "killShare": 0.02,
+    "unspentShare": 0.05
+  }
+}
