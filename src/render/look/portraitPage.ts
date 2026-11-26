@@ -23,12 +23,16 @@ const LIGHT = { turn: 0.6, el: (38 * Math.PI) / 180, colour: 0xfff0dc, sun: 5.2,
 /** The models drawn: each portrait's id and its file (packed/...). */
 const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/m110.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
-/** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept. */
+/** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept, its
+ * gear up (each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the legs up and the doors shut,
+ * as the aircraft flies on the map). */
 function prepared(root: THREE.Object3D): THREE.Object3D {
   for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
   root.traverse(o => {
     if ((o.userData as { hiddenByDefault?: boolean }).hiddenByDefault) o.visible = false;
     if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).name.endsWith('muzzle_flash')) o.visible = false;
+    const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
+    if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
   });
   return root;
 }

@@ -2,8 +2,8 @@
  * The game's audio (a video game): one Web Audio context, started on the player's first press or key (browsers allow
  * sound only then), with its buses: the world's effects, the music, the radio voices and the panels' sounds, mixed into
  * the master and through a limiter. Each frame it is handed the snapshot the picture draws (src/render/view.ts) and
- * hears it from the camera (src/audio/hearing.ts): the aircraft's engines, the columns, the guns, and the one-shots of
- * what began this frame (src/audio/cues.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
+ * hears it from the camera (src/audio/hearing.ts): the aircraft's engines, the columns, the guns, the one-shots of
+ * what began this frame (src/audio/cues.ts), and the radio's calls (src/audio/radioCalls.ts, spoken by src/audio/radio.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
  * speed never pitches a voice. M mutes; - and = set the volume; both are kept in this browser. It decides nothing.
  *
  * @module
@@ -13,6 +13,9 @@ import { Cues, type Cue } from './cues';
 import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
+import { RadioCalls, RadioQueue } from './radioCalls';
+import { callLength, speak } from './radio';
+import { dangerOf, Music } from './music';
 
 /** Where the player's volume and mute are kept. */
 const KEPT = 'strike.audio';
@@ -26,6 +29,21 @@ export interface GameAudio {
   hear(s: Snapshot): void;
   /** The context and buses once started, else null (for the music and the voices). */
   readonly started: { ctx: AudioContext; buses: Buses } | null;
+  /** The score, once started (the menu's theme and the stingers: src/audio/music.ts). */
+  readonly music: Music | null;
+  /** The ground's height (to place the camera's eye), once the area is loaded. */
+  setGround(heightAt: (x: number, y: number) => number): void;
+  /** The screen shown (the outer loop's, src/game/outerModel.ts onScreen): the chapter's theme, the battle's score, a
+   * result's stinger. */
+  screen(s: { is: 'chapter' | 'mission' } | { is: 'result'; won: boolean; stars: number }): void;
+  /** The volume, 0 to 1 (the pause panel's lever: eleven steps are 0, 0.1 ... 1); kept in this browser. */
+  readonly volume: number;
+  /** Sets the volume, 0 to 1 (clamped), kept in this browser. */
+  setVolume(v: number): void;
+  /** Whether the sound is muted (the pause panel's mute cap, or M); kept in this browser. */
+  readonly isMuted: boolean;
+  /** Mutes or unmutes, kept in this browser. */
+  setMuted(isMuted: boolean): void;
   /** Plays the cannot-afford buzz (the panels call it). */
   denied(): void;
 }
@@ -46,14 +64,25 @@ function desk(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNo
   return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.5), voice: bus(duck, 0.8), panel: bus(master, 0.7) }, master, duck, dull };
 }
 
-/** The game's audio; `heightAt` the ground's height (to place the camera's eye). */
-export function createAudio(heightAt: (x: number, y: number) => number): GameAudio {
+/** The game's audio. */
+export function createAudio(): GameAudio {
+  let heightAt: (x: number, y: number) => number = () => 0;
+  /** The screen last shown, applied to the music once it has started. */
+  let shown: Parameters<GameAudio['screen']>[0] = { is: 'mission' };
   const kept = loadKept();
+  let music: Music | null = null;
+  const applyScreen = () => { if (!music) return; if (shown.is === 'result') music.sting(shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
   let started: { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } | null = null;
   const setMaster = () => { if (started) started.master.gain.setTargetAtTime(kept.isMuted ? 0 : kept.volume, started.ctx.currentTime, 0.05); };
   const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* not kept in this browser */ } };
   const start = () => {
-    if (!started) { const ctx = new AudioContext({ latencyHint: 'interactive' }); started = { ctx, ...desk(ctx) }; setMaster(); }
+    if (!started) {
+      const ctx = new AudioContext({ latencyHint: 'interactive' });
+      started = { ctx, ...desk(ctx) }; setMaster();
+      // The music keeps time on its own clock, also on screens with no frames (the chapter's).
+      music = new Music(ctx, started.buses.music); applyScreen();
+      setInterval(() => { if (ctx.state === 'running') music?.tick(); }, 100);
+    }
     if (started.ctx.state === 'suspended') void started.ctx.resume();
   };
   window.addEventListener('pointerdown', start, { capture: true });
@@ -66,18 +95,31 @@ export function createAudio(heightAt: (x: number, y: number) => number): GameAud
     setMaster(); keep();
   }, { capture: true });
 
+  const calls = new RadioCalls(), radio = new RadioQueue();
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
   return {
     get started() { return started; },
+    get music() { return music; },
+    get volume() { return kept.volume; },
+    setVolume(v) { kept.volume = Math.max(0, Math.min(1, Number.isFinite(v) ? v : kept.volume)); setMaster(); keep(); },
+    get isMuted() { return kept.isMuted; },
+    setMuted(m) { kept.isMuted = m; setMaster(); keep(); },
+    setGround(h) { heightAt = h; },
+    screen(sc) { shown = sc; applyScreen(); },
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
     hear(s) {
-      const found = cues.next(s);
+      const found = cues.next(s), said = calls.next(s.hud);
       if (!started || started.ctx.state !== 'running') return;
       const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
       lastT = s.clock.time;
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
-      for (const c of found) play(ctx, buses, ear, c);
+      for (const c of found) play(ctx, buses, ear, c, music);
+      music?.setMood({ danger: dangerIn(s) });
+      // The radio: one call on the air at a time, in the voice bus (ducked by the pause like the world).
+      radio.add(said, ctx.currentTime);
+      const call = radio.take(ctx.currentTime, callLength);
+      if (call) speak(ctx, buses.voice, call);
       hearPlanes(ctx, buses.world, ear, s, planes, dt);
       column ??= new EngineVoice(ctx, ENGINE_SOUNDS.column!, buses.world);
       guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
@@ -85,6 +127,18 @@ export function createAudio(heightAt: (x: number, y: number) => number): GameAud
       hearGuns(ear, s, guns);
     },
   };
+}
+
+/** The danger in frame `s` for the music (src/audio/music.ts dangerOf). */
+function dangerIn(s: Snapshot): number {
+  const p = s.positions?.[0];
+  let running = 0, nearestM = Infinity;
+  for (const u of s.units) {
+    if (u.side === 'ours' || u.health <= 0) continue;
+    running++;
+    if (p) nearestM = Math.min(nearestM, Math.hypot(u.x - p.x, u.y - p.y));
+  }
+  return dangerOf({ running, nearestM, hold: p?.hold ?? 1 });
 }
 
 /** A pause ducks and dulls the world, the music and the voices (the panels' sounds stay clear). */
@@ -105,7 +159,7 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
 }
 
 /** Plays cue `c`. */
-function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue): void {
+function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null): void {
   // A sound far off arrives late (its distance over the speed of sound): the flash, then the boom.
   const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
   switch (c.kind) {
@@ -113,6 +167,9 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue): void {
     case 'aaMissile': sfx.aaMissile(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'knockedOut': sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
+    case 'shotDown': sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)); break;
+    case 'crash': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); break;
+    case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
     case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
     case 'earned': sfx.earned(ctx, b.panel, c.amount); break;
     case 'bought': sfx.bought(ctx, b.panel); break;
@@ -120,7 +177,8 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue): void {
     case 'positionHit': sfx.alarm(ctx, b.panel, c.share); break;
     case 'pause': sfx.pause(ctx, b.panel, c.isPaused); break;
     case 'wave': sfx.wave(ctx, b.panel); break;
-    case 'lost': sfx.lost(ctx, b.panel); break;
+    // The battle lost: the score's stinger (the endless battle has no result screen to give it).
+    case 'lost': if (music) music.sting(false); else sfx.lost(ctx, b.panel); break;
   }
 }
 
