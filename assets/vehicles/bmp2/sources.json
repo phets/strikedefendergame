@@ -1,0 +1,73 @@
+{
+ "about": "What the strike game's BMP-2 (a video game asset) was measured and textured from. The photos were looked at, not shipped; the textures are CC0 sources baked into bmp2_*.png.",
+ "measures": [
+  {
+   "what": "length 6.735 m, width 3.15 m, height 2.45 m; gun elevation -5 to +74 degrees",
+   "from": "published BMP-2 figures (Wikipedia's BMP-2 article)"
+  },
+  {
+   "what": "the prow, the upper glacis's slope, the roof 1.62 m, the turret 2.06 m to its roof and its place, six road wheels of about 0.58 m, the sprocket forward and the idler aft, three return rollers",
+   "from": "the side photo below, scaled by the published length, the model's side outline laid over it; not a drawing"
+  }
+ ],
+ "photos": [
+  {
+   "title": "BMP-2, Simferopol.jpg",
+   "author": "Alexey Klyukin from Simferopol",
+   "licence": "CC BY-SA 2.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BMP-2,_Simferopol.jpg",
+   "use": "the near-square side view the profile was measured from and checked against"
+  },
+  {
+   "title": "BMP-2.JPG",
+   "author": "fi:User:Termos",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BMP-2.JPG",
+   "use": "three-quarter front, the ribbed glacis"
+  },
+  {
+   "title": "BMP-2 - TankBiathlon14part1-09.jpg",
+   "author": "Vitaly V. Kuzmin",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BMP-2_-_TankBiathlon14part1-09.jpg",
+   "use": "the side, the smoke dischargers"
+  },
+  {
+   "title": "BMP-2 Kiev.jpg",
+   "author": "Alex125visitor",
+   "licence": "CC BY-SA 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BMP-2_Kiev.jpg",
+   "use": "three-quarter front"
+  },
+  {
+   "title": "BMP-2 NVA.JPG",
+   "author": "Billyhill",
+   "licence": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:BMP-2_NVA.JPG",
+   "use": "the turret and the roof"
+  },
+  {
+   "title": "BMP-2 tank at the Open landmachtdagen 2010.jpg",
+   "author": "Alf van Beem",
+   "licence": "CC0",
+   "url": "https://commons.wikimedia.org/wiki/File:BMP-2_tank_at_the_Open_landmachtdagen_2010.jpg",
+   "use": "the side at a distance"
+  }
+ ],
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal"
+  },
+  {
+   "name": "Rubber004",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/Rubber004",
+   "use": "the road wheels' tyres"
+  }
+ ]
+}
