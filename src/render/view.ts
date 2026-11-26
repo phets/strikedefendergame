@@ -12,6 +12,7 @@ import { groundMesh } from './standin/ground';
 import { roadsMesh } from './standin/roads';
 import { unitsLayer, type BurstPose, type UnitPose } from './standin/units';
 import { aircraftLayer, type AircraftPose } from './standin/aircraft';
+import type { HudModel } from '../game/hudModel';
 
 export type { AircraftPose, BurstPose, UnitPose };
 
@@ -19,6 +20,13 @@ export type { AircraftPose, BurstPose, UnitPose };
  * (rad, clockwise from north), the tilt above the ground (rad) and the distance, m. The view owns the projection and
  * its limits. */
 export interface CameraState { at: { x: number; y: number }; az: number; el: number; dist: number }
+
+/** A point of the rules' frame with its height, m (z above sea level). */
+export interface Xyz { x: number; y: number; z: number }
+/** One of the player's guided missiles in the air (battle.missiles with `at`): where (z its height ABOVE THE GROUND,
+ * as the rules hold it), its heading (rad, clockwise from north) and climb (rad, up positive), from its motion between
+ * frames. */
+export interface MissilePose { id: string; x: number; y: number; z: number; heading: number; climb: number }
 
 /** What the game hands the picture each frame. Positions carry their height (z, m): the rules place them. */
 export interface Snapshot {
@@ -31,15 +39,30 @@ export interface Snapshot {
   bursts: readonly BurstPose[];
   /** Every hit that has landed (a lasting scorch mark each). */
   marks: readonly BurstPose[];
-  /** The aircraft on their passes. */
+  /** The aircraft on their passes (one shot down with its health 0, falling). */
   aircraft: readonly AircraftPose[];
+  /** The player's guided missiles in the air. */
+  missiles: readonly MissilePose[];
+  /** Each anti-aircraft gun firing this frame: from the vehicle to the aircraft it fires at (battle.gunsOn). */
+  aaGuns: readonly { from: Xyz; to: Xyz }[];
+  /** Each anti-aircraft missile fired (battle.shots): from where, at which aircraft (its id in `aircraft`), when, s. The
+   * rules' hit is at once; the picture draws its trail by time. */
+  aaMissiles: readonly { from: Xyz; flight: string; t: number }[];
+  /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
+  hud?: HudModel;
 }
+
+/** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet, or one
+ * of its weapons, by index. */
+export interface PickHandlers { pickAsset(k: number): void; pickWeapon(k: number, j: number): void }
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
 export interface View {
   /** The backend three draws with: always 'webgpu' (the game requires it). */
   readonly backend: string;
   draw(s: Snapshot): void;
+  /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
+  listen?(on: PickHandlers): void;
   resize(w: number, h: number): void;
   /** The ground under a screen point (CSS px), the rules' frame, or null. */
   groundAt(px: number, py: number): { x: number; y: number; z: number } | null;

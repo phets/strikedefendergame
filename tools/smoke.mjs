@@ -9,6 +9,11 @@ import { chromium } from 'playwright';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
+/** Whether a drawing from `a` to `b` (screen px) lies wholly on the picture, clear of every HUD pane (run in the page). */
+const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).every(t => {
+  const el = document.elementFromPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+  return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
+});
 const url = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
@@ -17,6 +22,8 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
 });
 const errors = [];
+/** The longest frame allowed on the look after its first, ms. */
+const FREEZE_MS = 100;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -27,6 +34,17 @@ try {
   const t1 = await page.evaluate(() => window.__strike.time());
   await wait(1500);
   const t2 = await page.evaluate(() => window.__strike.time());
+  // The look's woods drawn (the lead found the near and middle trees missing once, the page otherwise fine): in the
+  // opening view, the share of the picture's lower half that is the woods' dark green, where the page has trees.
+  const woods = await page.evaluate(() => !!window.__look?.trees) ? await page.evaluate(async png => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d');
+    g.drawImage(bmp, 0, 0);
+    const { data } = g.getImageData(0, bmp.height >> 1, bmp.width, bmp.height >> 1);
+    let n = 0;
+    for (let k = 0; k < data.length; k += 4) { const r = data[k], gr = data[k + 1], b = data[k + 2]; if (gr < 110 && gr > r + 5 && gr >= b && r < 90) n++; }
+    return n / (data.length / 4);
+  }, (await page.screenshot()).toString('base64')) : null;
   await page.keyboard.press('KeyP');
   const t3 = await page.evaluate(() => window.__strike.time());
   await wait(800);
@@ -42,6 +60,7 @@ try {
   await page.keyboard.press('KeyP');
   await page.evaluate(() => window.__strike.pick(1));
   const line = await page.evaluate(() => window.__strike.aheadOfLead(25));
+  if (line && !(await page.evaluate(clearOfPanes, line))) console.log('smoke: the click on the column is under a pane');
   if (line) {
     // A click: the tightest salvo, on the middle of the drawing (where the lead will be).
     await page.mouse.move((line.a.x + line.b.x) / 2, (line.a.y + line.b.y) / 2);
@@ -60,9 +79,15 @@ try {
   await page.evaluate(() => { window.__strike.pick(0); window.__strike.pickWeapon('mk20'); });
   // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
   // it first, so the drawing is on screen).
-  await page.evaluate(() => window.__strike.overAa(10));
-  await page.waitForTimeout(300);
-  const low = await page.evaluate(() => window.__strike.overAa(10));
+  // A player draws on the ground, not on a panel: the drawing is moved along the road (a little earlier or later) until
+  // the whole of it is clear of the HUD's panes (the cards, the aircraft window), so a pane never takes the press.
+  let low = null;
+  for (const seconds of [10, 7, 13, 4, 16]) {
+    await page.evaluate(sec => window.__strike.overAa(sec), seconds);
+    await page.waitForTimeout(300);
+    const at = await page.evaluate(sec => window.__strike.overAa(sec), seconds);
+    if (at && await page.evaluate(clearOfPanes, at)) { low = at; break; }
+  }
   let shown = null, flown = null;
   if (low && await page.evaluate(() => window.__strike.isReady())) {
     const hpBefore = await page.evaluate(() => window.__strike.airHp('hog'));
@@ -72,20 +97,34 @@ try {
     await page.mouse.up();
     await page.keyboard.press('KeyP');
     const t = await page.evaluate(() => window.__strike.time());
+    // A second picture path (the third argument): the camera over the aircraft as it flies the pass, under fire.
+    if (process.argv[3]) {
+      await page.waitForFunction(() => window.__strike.lookAtPlane(600), null, { timeout: 60000, polling: 100 });
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.__strike.lookAtPlane(600));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: process.argv[3] });
+    }
     await page.waitForFunction(t0 => window.__strike.time() > t0 + 30, t, { timeout: 60000 });
     flown = hpBefore - Math.max(0, await page.evaluate(() => window.__strike.airHp('hog')));
   }
   // A picture that is all one colour compresses to almost nothing: the ground must be drawn, not only the sky.
   const shot = await page.screenshot(process.argv[2] ? { path: process.argv[2] } : {});
+  // No freeze on the look (the owner: "big almost 10s freezes always before explosions"): every frame after the first,
+  // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
+  const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
   const fails = [];
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
+  // (About 28 % with the woods drawn, 0.2 % with them missing.)
+  if (woods !== null && woods < 0.08) fails.push(`the woods are not drawn: ${(woods * 100).toFixed(1)} % of the opening view's lower half is their green`);
   if (t4 !== t3) fails.push(`P did not pause: ${t3} -> ${t4}`);
   if (shot.length < 60000) fails.push(`the picture is nearly blank (${shot.length} bytes of PNG)`);
   if (!line || !isOrdered) fails.push('the strike could not be ordered by a drag');
   if (kills < 1) fails.push('the strike knocked nothing out');
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
+  if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}`);
+  console.log(`smoke: backend ${backend}, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${woods === null ? "" : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ""}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

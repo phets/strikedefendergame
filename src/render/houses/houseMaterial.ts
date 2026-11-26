@@ -9,6 +9,7 @@
  * - the weathering masks dialled by the house's wear: grime (and its two gradients under the eaves and at the foot),
  *   patches on the plaster, moss on the roofs and the walls' feet, each tile's or brick's tone; large, slow fades in the
  *   world (trim.json leaves those to the shader);
+ * - behind the windows' glass, a room (windowRooms.ts);
  * - the sheet's normals (OpenGL's convention) in a frame built from the screen's derivatives of the place and the
  *   unwrapped uv, so walls and both slopes of a roof get theirs the right way round; the ORM's occlusion and roughness.
  *
@@ -17,7 +18,8 @@
 
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../look/ktx2';
-import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { windowRoom } from './windowRooms';
 
 /** TSL values: a number, a colour. */
 type F = THREE.Node<'float'>;
@@ -39,6 +41,9 @@ export async function trimTextures(renderer: THREE.WebGPURenderer, dir: string):
 
 /** sRGB (0–255) as a linear colour node. */
 const lin = (c: readonly number[]) => { const k = new THREE.Color().setRGB(c[0]! / 255, c[1]! / 255, c[2]! / 255, THREE.SRGBColorSpace); return vec3(k.r, k.g, k.b); };
+
+/** Where the sheet's openings begin, v (trim.json `openings`: from row 3385 of 4096). */
+const OPENINGS_FROM = 0.82;
 
 /** The weathering's numbers (trim.json `weathering`). */
 const W = {
@@ -72,11 +77,23 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   // slow fades in the world (sun-bleach, replaced tiles).
   color = color.mul(weather.a.sub(0.5).mul(2 * W.toneStrength).mul(wallOnly).add(1));
   color = color.mul(mx_noise_float(vec3(positionWorld.x.div(14), positionWorld.y.div(14), positionWorld.z.div(14))).mul(0.1).add(1));
+  // Behind the windows' glass (the openings' band of the sheet, its smooth parts), a room (windowRooms.ts).
+  const glassy = float(1).sub(smoothstep(0.17, 0.32, orm.g)).mul(step(float(OPENINGS_FROM), rect.z)).mul(wallOnly);
+  color = windowRoom(color, glassy);
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
   mat.colorNode = color;
   mat.roughnessNode = orm.g.clamp(0.3, 1);
-  mat.aoNode = orm.r;
+  // Contact shading (the owner's "far from AAA" list): less of the sky's light reaches a wall's foot and the wall under
+  // its eaves (the ambient only; the sun lights them as before).
+  const contact = float(1).sub(clamp(float(1).sub(up.div(0.7)), 0, 1).mul(0.55)).mul(float(1).sub(clamp(float(1).sub(wallTop.sub(up).div(1.1)), 0, 1).mul(0.5)));
+  mat.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
   mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
+  // Its plain twin (the quality ladder's low rungs): the sheet's colour and tint alone, the mesh's own normals.
+  const plain = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: 0.85 });
+  plain.colorNode = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
+  // (The mesh's normals as the full material reads them: double sided, a face seen from behind went black.)
+  plain.normalNode = transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3')));
+  mat.userData.plain = plain;
   return mat;
 }
 

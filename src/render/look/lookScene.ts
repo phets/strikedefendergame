@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, mrt, mx_noise_float, normalView, output, pass, positionWorld, uniform } from 'three/tsl';
+import { attribute, mrt, mx_noise_float, normalView, output, pass, positionWorld, texture, uniform, vec2 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
@@ -144,6 +144,11 @@ export interface PatchStep {
   /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
    * (daylight.ts depthHaze), so the patch has no outline. */
   far?: boolean;
+  /** Called as the scene is built, after each stage ('ground', 'trees', 'far', 'houses'), with its camera and a call that
+   * draws a plain picture of what is built (without the trees' own meshes): the game's look view draws one at each, so
+   * the world shows
+   * while the rest loads (the lead: "show something in the world while it loads rather than a blank page"). */
+  stage?(name: string, scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>): Promise<void>;
 }
 
 /** The look's scene over the patch: the ground made, lit and dressed with what `s` has (the look pages' steps, the
@@ -161,7 +166,21 @@ export interface LookScene {
   info: Record<string, unknown>;
   /** Draws the scene from `camera` into `target`, with no post chain: a small extra view (a picture-in-picture). */
   inset(camera: THREE.Camera, target: THREE.RenderTarget): Promise<void>;
+  /** What stands over the finished frame (the day's post chain lays it on: src/render/cards), and the camera it is seen
+   * with (its own, wider than the world's, so a slanted pane shows its perspective; at the origin, looking down −Z). */
+  overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
+  /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
+   * switched by the quality ladder). */
+  near?: NearGround;
+  /** The scene's parts by name: ground, trees, hull, far, houses, hedges, near. */
+  parts: Record<string, THREE.Object3D[]>;
+  /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
+  setGroundLite(on: boolean, houses?: boolean): void;
+  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void };
 }
+
+/** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
+const GROUND_BAKE = 2048;
 
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
 export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
@@ -191,11 +210,34 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   let stands: TreeStands | undefined, woods: Forest | undefined;
   const hullFrom = uniform(BANDS.standIn);
   const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
+  /** The scene's parts by name (the quality ladder's measure hides them one by one: ?hide=). */
+  const parts: Record<string, THREE.Object3D[]> = { ground: [ground] };
+  const houseMats: { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[] = [];
+  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
+  const drawn = s.day ? dayPost(renderer, scene, camera, overlay) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  // (Plain, not through the post chain: drawn through it they cost about a second more and did not shorten the first
+  // frame of the game.)
+  // The trees' own meshes are left out of these pictures (the canopy hull still shows the woods): drawn once outside the
+  // post chain, the near and middle trees never drew in it afterwards (the lead found the woods bare in the game).
+  const follow = async () => {
+    const trees = [woods?.group, stands?.group].filter((g): g is THREE.Group => !!g);
+    // (The hull drawn from the camera out, so the woods show in them whole.)
+    const from = hullFrom.value;
+    hullFrom.value = 0;
+    for (const g of trees) g.visible = false;
+    renderer.render(scene, camera);
+    for (const g of trees) g.visible = true;
+    hullFrom.value = from;
+  };
+  await s.stage?.('ground', scene, camera, follow);
   if (s.area) {
     const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
     const t = areaTrees(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5);
     woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
-    scene.add(woods.group, canopyHull(grid, PLAY, 1.5, hullFrom));
+    const hull = canopyHull(grid, PLAY, 1.5, hullFrom);
+    scene.add(woods.group, hull);
+    parts.trees = [woods.group];
+    parts.hull = [hull];
     info.trees = woods.stats.total;
     if (s.day) cascadeShadows(scene, sun);
   } else if (s.trees) {
@@ -220,10 +262,15 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
     return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
   };
+  // (After the ground's heights above: the trees' lists read them.)
+  if (s.area || s.trees) await s.stage?.('trees', scene, camera, follow);
   // The area's ground round the patch, in the patch's materials (farGround.ts).
   if (s.far) {
     const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoads>[0] };
-    scene.add(farGround(grid, p, bilinear, color), farRoads(net.roads, grid, p, bilinear));
+    const fg = farGround(grid, p, bilinear, color), fr = farRoads(net.roads, grid, p, bilinear);
+    scene.add(fg, fr);
+    parts.far = [fg, fr];
+    await s.stage?.('far', scene, camera, follow);
   }
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
@@ -237,8 +284,16 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond);
-    scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
+    const hg = hedges(new Float32Array((await bytesOf(patchHedges)).buffer));
+    scene.add(v.group, hg);
+    parts.houses = [v.group];
+    // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
+    parts.wallfoot = v.group.children.filter(o => o.name === 'wallfoot' || o.name === 'chimneys');
+    // Each house mesh's material and its plain twin (houseMaterial.ts), for the quality ladder.
+    v.group.traverse(o => { const m = o as THREE.Mesh, mt = m.material as THREE.Material | undefined; if (m.isMesh && mt?.userData.plain) houseMats.push({ mesh: m, full: mt, plain: mt.userData.plain as THREE.Material }); });
+    parts.hedges = [hg];
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
+    await s.stage?.('houses', scene, camera, follow);
   }
   if (s.tanks) {
     // The primary road into Geisa from the south (network.json r5316), from its end at the village backwards.
@@ -258,8 +313,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   if (s.near && fields && edges) {
     near = nearGround({ p, heights, weights, colors: color, fields, edges, plots });
     scene.add(near.mesh);
+    parts.near = [near.mesh];
   }
-  const drawn = s.day ? dayPost(renderer, scene, camera) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   const draw = { render: async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } near?.update(camera); await drawn.render(); } };
   const inset = async (from: THREE.Camera, target: THREE.RenderTarget) => {
     // No shadow pass of its own (the cascades follow the main camera; a second set doubled the frame): the subject is
@@ -271,5 +326,42 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     renderer.setRenderTarget(was);
     renderer.shadowMap.enabled = shadows;
   };
-  return { scene, camera, sun, ground, patch: p, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset };
+  /** The ground drawn plain (the quality ladder's low rungs): its colour baked once from above into a texture, then a
+   * plain lit material reading it (on a weak device the full ground's eight layers, fields and edges were its largest
+   * cost); `false` puts the full material back. */
+  let full: THREE.Material | null = null, lite: THREE.MeshStandardNodeMaterial | null = null;
+  const setGroundLite = (on: boolean, houses = on) => {
+    full ??= ground.material as THREE.Material;
+    if (on && !lite) lite = bakedGround(renderer, ground, full as THREE.MeshStandardNodeMaterial, p);
+    (ground as THREE.Mesh).material = on ? lite! : full;
+    for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
+  };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'configure' in drawn ? (drawn as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void }) : undefined };
+}
+
+/** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit
+ * material reading it by the world's east and north. */
+function bakedGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p: PatchFile): THREE.MeshStandardNodeMaterial {
+  const { x0, y0, size } = p.box, target = new THREE.RenderTarget(GROUND_BAKE, GROUND_BAKE, { type: THREE.HalfFloatType });
+  target.texture.generateMipmaps = true;
+  target.texture.minFilter = THREE.LinearMipmapLinearFilter;
+  const flat = new THREE.MeshBasicNodeMaterial();
+  flat.colorNode = full.colorNode;
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(ground.geometry, flat), cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, -10000, 10000);
+  scene.add(mesh);
+  // Straight down over the patch's middle, north up the picture.
+  cam.position.set(x0 + size / 2, 5000, -(y0 + size / 2));
+  cam.up.set(0, 0, -1);
+  cam.lookAt(x0 + size / 2, 0, -(y0 + size / 2));
+  const was = renderer.getRenderTarget(), tone = renderer.toneMapping, fog = scene.fog;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setRenderTarget(target);
+  renderer.render(scene, cam);
+  renderer.setRenderTarget(was);
+  renderer.toneMapping = tone;
+  void fog;
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
+  // (The render target's rows run from its bottom: north is v = 1.)
+  mat.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), positionWorld.z.negate().sub(y0).div(size))).rgb;
+  return mat;
 }

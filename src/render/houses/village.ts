@@ -50,12 +50,14 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
   // without chimneys or the wall foot at that distance.
-  if (beyond) group.add(houseMesh(houseShapes(beyond.footprints, trim, 1986, beyond.groundAt), tex));
-  group.add(await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
+  if (beyond) { const far = houseMesh(houseShapes(beyond.footprints, trim, 1986, beyond.groundAt), tex); far.name = 'beyond'; group.add(far); }
+  const chim = await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex);
+  chim.name = 'chimneys';
+  group.add(chim);
   group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
   const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
-  if (foot) group.add(foot.group);
+  if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
   return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
 }
 
@@ -64,6 +66,8 @@ function houseMesh(s: ReturnType<typeof houseShapes>, tex: TrimTextures): THREE.
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
+  geo.setAttribute('aAlong', new THREE.BufferAttribute(s.tangent, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
   geo.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
   geo.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
   geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 3));

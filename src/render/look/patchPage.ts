@@ -97,7 +97,8 @@ async function start(s: PatchStep): Promise<void> {
   const views = s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   const draw = { render: look.render };
   Object.assign(window.__look, {
-    views: Object.keys(views),
+    // (`?only=a,b` pictures only those views.)
+    views: Object.keys(views).filter(v => !new URLSearchParams(location.search).get('only') || new URLSearchParams(location.search).get('only')!.split(',').includes(v)),
     setView: (v: string) => place(camera, views[v]!, groundAt),
     // The GPU time of each frame: every pass's timestamps summed (resolveTimestampsAsync's own return: the renderer's
     // info held only the last pass's, which under-read a post chain). cpuMs: the frame's own time on the page.

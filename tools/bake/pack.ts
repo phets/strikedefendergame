@@ -36,12 +36,14 @@ function gltf(...args: string[]): void {
 
 /** Models (merged into one file when several, their shared textures kept once) packed: normals UASTC or ETC1S, the
  * rest ETC1S; or with no textures at all. */
-export async function packModel(inputs: string[], output: string, normals: 'uastc' | 'etc1s' | 'none'): Promise<void> {
+export async function packModel(inputs: string[], output: string, normals: 'uastc' | 'etc1s' | 'none', texels?: number): Promise<void> {
   mkdirSync(dirname(output), { recursive: true });
   const step = (k: number) => `${output}.step${k}.glb`;
   if (inputs.length > 1) gltf('merge', ...inputs, step(0));
   else gltf('copy', inputs[0]!, step(0));
   gltf('dedup', step(0), step(1));
+  // Its textures down to `texels` a side, if given (a vehicle or aircraft drawn small on the screen).
+  if (texels) { gltf('resize', step(1), step(0), '--width', String(texels), '--height', String(texels)); gltf('copy', step(0), step(1)); }
   if (normals === 'none') {
     // No textures: the model's geometry and materials only (drawn with textures packed elsewhere).
     const io = new NodeIO(), doc = await io.read(step(1));
@@ -66,21 +68,34 @@ export function packImage(input: string, output: string, kind: 'normal' | 'colou
   execFileSync('toktx', [...args, output, input], { env, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
+/** The vehicles' and the aircraft's textures, texels a side: drawn 20 to 200 px long in the world, 512 px wide in the
+ * aircraft's window, 2048 carried four times the bytes for nothing seen (the lead: the one-file build over 50 MB). */
+const VEHICLE_TEXELS = 1024;
+
 /** Everything the look pages draw, packed into packed/: the files, their sources' sizes and theirs. */
 export async function packAll(): Promise<{ out: string; from: string[]; before: number; after: number }[]> {
   const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number }[] = [];
   const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
-  const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[]) => {
-    await packModel(ins, out, normals);
+  const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[], texels?: number) => {
+    await packModel(ins, out, normals, texels);
     const from = [...ins, ...extra].filter(f => { try { statSync(f); return true; } catch { return false; } });
     rows.push({ out, from, before: from.reduce((s, f) => s + size(f), 0), after: size(out) });
   };
   for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
-  await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
-  await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`));
+  // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
+  // 1.3 and 1.6 MB of the one-file build for nothing seen.)
+  await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
+  await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`), VEHICLE_TEXELS);
+  // The column's anti-aircraft vehicles (the wave table's zsu234 and sa9), in the tank's format.
+  await model('packed/vehicles/zsu23_4.glb', ['assets/vehicles/zsu23_4/zsu23_4.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/zsu23_4/zsu23_4_${m}.png`), VEHICLE_TEXELS);
+  await model('packed/vehicles/sa9.glb', ['assets/vehicles/sa9/sa9.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/sa9/sa9_${m}.png`), VEHICLE_TEXELS);
+  // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
+  await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
-  await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+  await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+  packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
+  rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
   for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
     const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
     packImage(from, out, kind);

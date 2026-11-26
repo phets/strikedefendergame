@@ -19,6 +19,8 @@ import { balancePanel, loadKept } from '../ui/balancePanel';
 import { roadGraph } from '../rules/roadGraph';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
+import { airSnapshot } from './airSnapshot';
+import { egressTracker } from './egress';
 import type { CameraState, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders } from '../ui/order';
@@ -81,10 +83,12 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(
 export function startGame(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
   // The look plays with its own figures laid over the table (src/balance.json look).
   if (mode === 'look') Object.assign(BALANCE.column, BALANCE.look?.column ?? {});
-  start(makeView, limits).catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
+  start(makeView, limits, mode === 'look').catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
 }
 
-async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits): Promise<void> {
+async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, viewDrawsAir: boolean): Promise<void> {
+  // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
+  // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   const area = await loadArea();
@@ -139,7 +143,10 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   }, weapon);
   balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
   let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
-  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset, (k, j) => { const a = battle.fleet[k]; if (!a) return; pickAsset(k); weaponPick[a.id] = j; picked = k; });
+  const pickWeaponOf = (k: number, j: number) => { const a = battle.fleet[k]; if (!a) return; pickAsset(k); weaponPick[a.id] = j; picked = k; };
+  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset, pickWeaponOf);
+  // The picture's own controls (the look view's aircraft window) pick as the cards do.
+  view.listen?.({ pickAsset, pickWeapon: pickWeaponOf });
   /** The fleet's ids as the cards were last made: made again when it changes. */
   let cardsKey = '';
   const names = Object.fromEntries([...BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]), ...BALANCE.assets.flatMap(a => a.weapons.map(w => [w.id, w.name]))]);
@@ -175,17 +182,21 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     const placed = (id: string) => { const f = flightOf(id); if (!f) return null; const p = flightAt(f, battle.time); return { to: p, toZ: area.heightAt(p.x, p.y) + f.height }; };
     return {
       aa: battle.vehicles.flatMap(v => { const aa = typeOf(BALANCE, v).aa; if (!aa || v.hp <= 0 || v.along < 0) return []; const p = vehiclePlace(battle, v); return [{ at: { x: p.x, y: p.y }, aa }]; }),
-      tracers: Object.entries(battle.gunsOn).flatMap(([vid, fid]) => { const v = battle.vehicles.find(w => w.id === vid), t = placed(fid); if (!v || !t) return []; const p = vehiclePlace(battle, v); return [{ from: { x: p.x, y: p.y }, ...t }]; }),
-      missiles: battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + f.height, age: battle.time - m.t }] : []; }),
-      smoke: battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height - 5 }; }) })),
+      tracers: viewDrawsAir ? [] : Object.entries(battle.gunsOn).flatMap(([vid, fid]) => { const v = battle.vehicles.find(w => w.id === vid), t = placed(fid); if (!v || !t) return []; const p = vehiclePlace(battle, v); return [{ from: { x: p.x, y: p.y }, ...t }]; }),
+      missiles: viewDrawsAir ? [] : battle.shots.filter(m => battle.time - m.t < TRAIL_S).flatMap(m => { const f = flightOf(m.flight); const p = f ? flightAt(f, m.t) : null; return p && f ? [{ from: m.from, to: p, toZ: area.heightAt(p.x, p.y) + f.height, age: battle.time - m.t }] : []; }),
+      smoke: viewDrawsAir ? [] : battle.flights.filter(f => (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) < 0.5).map(f => ({ track: Array.from({ length: 9 }, (_, k) => { const t = Math.max(f.t0, battle.time - k * 0.5), p = flightAt(f, t); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height - 5 }; }) })),
       drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
       time: battle.time,
       planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + f.height }; }),
       view: { w: innerWidth, h: innerHeight },
-      outgoing: [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
+      outgoing: viewDrawsAir ? [] : [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
     };
   };
 
+  /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
+  const air = airSnapshot(area.heightAt);
+  /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
+  const egress = egressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let last = performance.now(), frames = 0;
@@ -246,11 +257,11 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
     const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
       const age = battle.time - f.t, d = f.speed * 0.6 * age, x = f.x + Math.sin(f.heading) * d, y = f.y + Math.cos(f.heading) * d, g = area.heightAt(x, y);
-      return { id: `fall${k}`, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
+      return { id: `fall${k}`, asset: f.asset, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
-    const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
+    const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }

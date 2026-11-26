@@ -43,7 +43,9 @@ try {
     await tab.screenshot({ path: view ? out.replace(/\.png$/, `-${view}.png`) : out });
     shots[view ?? 'one'] = timed;
   }
-  console.log(JSON.stringify({ page, size: `${w}x${h}`, ...report, frames: shots, errors: errors.slice(0, 5) }));
+  // The frames over 50 ms after the first (lookView.ts), the worst first.
+  const slow = await tab.evaluate(() => (window.__look.slow ?? []).slice().sort((a, b) => b.ms - a.ms).slice(0, 8));
+  console.log(JSON.stringify({ page, size: `${w}x${h}`, ...report, frames: shots, slow, errors: errors.slice(0, 5) }));
 } finally {
   await browser.close();
   await server.close();
