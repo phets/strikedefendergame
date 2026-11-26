@@ -1,0 +1,89 @@
+{
+ "about": "ah1's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 13.59,
+  "lengthWithGun": 13.94,
+  "rotorDiameter": 13.41,
+  "span": 3.28,
+  "height": 4.09,
+  "lengthOverall": 14.08
+ },
+ "triangles": {
+  "near": 4132,
+  "middle": 1790,
+  "far": 302
+ },
+ "kinds": {
+  "skin": "paint",
+  "glass": "glass",
+  "black": "black",
+  "steel": "steel"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ },
+ "damage": {
+  "texture": 3,
+  "channels": {
+   "R": "holes",
+   "G": "soot",
+   "B": "scorch"
+  },
+  "levels": [
+   0.33,
+   0.66,
+   1.0
+  ],
+  "rule": "a texel's channel shows at damage level d (0 to 1) when d > its value; 1 never shows (levels 1, 2, 3 are d = 0.33, 0.66, 1.0)",
+  "image": "ah1_damage.png",
+  "about": "The damage mask on the same layout (linear), the A-10's rule."
+ },
+ "nodes": {
+  "fuselage": "everything fixed: the fuselage, the flat-plate canopy, stub wings and rails, skids, turret and gun, fin, stabilizer, mast",
+  "rotor": "the main rotor (hub and two blades), spinning about its own +Y",
+  "tail_rotor": "the tail rotor on the fin's left, spinning about its own +X",
+  "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8",
+  "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins"
+ }
+}
