@@ -13,6 +13,7 @@
  */
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
+import { catchBox } from './pane';
 import { INK, pencil, scaleOf, slip } from './pencil';
 
 /** What drawing the spots needs of the page: the camera's heading (rad, clockwise from north) and the view's size
@@ -54,7 +55,7 @@ export function spotsSvg(c: SpotsContext, spots: readonly SpotView[]): string {
       // small, where dashes would break it up).
       const k = scaleOf(c.view().h), r = Math.max(11, SPOT_R * k), p = 5 * k, colour = sp.isPicked ? INK.blue : INK.chalk;
       const ringD = `M${(q.x - r).toFixed(1)},${y}a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)},0a${r.toFixed(1)},${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)},0`;
-      svg += `<g class="pane" data-spot="${sp.id}"><circle cx="${x}" cy="${y}" r="${(r + 4).toFixed(1)}" fill="${INK.casing}" fill-opacity="0.01"/>${pencil(ringD, colour, 3.5, k, 1, r * 2 < 26 ? undefined : 6)}${pencil(`M${x},${(q.y - p).toFixed(1)}V${(q.y + p).toFixed(1)}M${(q.x - p).toFixed(1)},${y}H${(q.x + p).toFixed(1)}`, colour, 3, k)}</g>`;
+      svg += `<g class="pane" data-spot="${sp.id}">${catchBox(q.x, q.y, r + 4)}${pencil(ringD, colour, 3.5, k, 1, r * 2 < 26 ? undefined : 6)}${pencil(`M${x},${(q.y - p).toFixed(1)}V${(q.y + p).toFixed(1)}M${(q.x - p).toFixed(1)},${y}H${(q.x + p).toFixed(1)}`, colour, 3, k)}</g>`;
     } else if (sp.unit.inS > 0) {
       // On its way: a dashed blue ring, its seconds on a slip.
       const s = Math.ceil(sp.unit.inS), k = scaleOf(c.view().h), r = Math.max(11, SPOT_R * k);
