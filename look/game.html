@@ -73,7 +73,7 @@
     <script>
       (() => {
         // Each stage's share of the way, from its usual time to the first frame (tools/look/firstFrame.mjs, 2026-11-26).
-        const AT = { payload: 0.08, ground: 0.12, trees: 0.35, far: 0.38, houses: 0.53, scene: 0.55, units: 0.56, aircraft: 0.56, view: 0.57, firstDraw: 0.64, firstFrame: 1 };
+        const AT = { payload: 0.08, ground: 0.12, trees: 0.35, far: 0.38, houses: 0.53, scene: 0.55, units: 0.56, aircraft: 0.56, view: 0.57, warm: 0.63, firstDraw: 0.64, firstFrame: 1 };
         const el = document.getElementById('loading'), bar = el.querySelector('i'), pct = el.querySelector('.pct');
         let shown = 0;
         const tick = () => {

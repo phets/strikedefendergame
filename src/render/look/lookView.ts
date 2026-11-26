@@ -32,6 +32,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
+import { warmUp } from './warmUp';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -40,6 +41,8 @@ import balance from '../../balance.json';
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
 /** The camera's least height over the ground under it, m (the stand-in view's). */
 const CLEARANCE = 20;
+/** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
+const SLOW = 50;
 
 /** A small extra view (a picture-in-picture: a second camera on a subject, drawn into a texture the page frames):
  * draws the scene from `camera` into `target` and returns its GPU time, ms (null where timestamps are missing). */
@@ -184,7 +187,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     look.setGroundLite(r.liteGround, r.liteHouses);
     report.rung = index;
   }, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
-  let lastFrameAt = 0;
+  let lastFrameAt = 0, drawnAt = 0;
+  // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW ms,
+  // with the battle's time it was drawn at; the look smoke fails on any over its limit.
+  const slow: { ms: number; at: number }[] = [];
+  report.slow = slow;
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
@@ -203,6 +210,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
+      drawnAt = s.clock.time;
       units.update(s.units, perPx, s.clock.time);
       blobs.update(s.units);
       markers.update(s.units, cam, perPx);
@@ -221,13 +229,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
+      stages.firstCpu ??= Math.round(performance.now() - now);
       inFlight = true;
       // The camera this frame is drawn with: the one on the screen once it is shown (project, groundAt, metresPerPx).
       drawing.copy(cam);
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);
@@ -263,5 +272,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     },
   };
   view.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
+  // Every shader built behind the loading screen, not at the first burst (warmUp.ts).
+  await warmUp(scene, () => look.render());
+  stages.warm = Math.round(performance.now() - t0);
   return view;
 }
