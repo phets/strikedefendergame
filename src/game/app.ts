@@ -10,7 +10,8 @@
 import balanceTable from '../balance.json';
 import { frameSteps, newClock } from '../rules/clock';
 import { clockPlate } from '../ui/clockPlate';
-import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, weaponOf, buy, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance } from '../rules/battle';
+import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, weaponOf, buy, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { layPattern } from '../rules/pattern';
 import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
@@ -24,7 +25,8 @@ import { airSnapshot } from './airSnapshot';
 import { egressTracker } from './egress';
 import type { CameraState, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
-import { listenOrders } from '../ui/order';
+import { listenOrders, type PassView } from '../ui/order';
+import { chainOrders } from './chain';
 
 /** The balance table (docs/HOUSE-RULES.md 3). */
 const BALANCE = structuredClone(balanceTable) as unknown as Balance;
@@ -44,6 +46,12 @@ declare global {
       /** The hit points the pass drawn now would cost (the number shown), and an aircraft asset's hit points left. */
       forecastLoss(): number | null;
       airHp(id: string): number;
+      /** The fleet (ids and templates), the asset picked, whether an asset is ready with weapon `w`, and the combined
+       * strike's plan: the hit points each held drawing would cost its aircraft, in the order held. */
+      fleet(): { id: string; template: string }[];
+      picked(): string;
+      readyWith(id: string, w: string): boolean;
+      chainPlan(): { asset: string; loss: number }[];
       time(): number; isPaused(): boolean; backend(): string; frames(): number; kills(): number; isReady(): boolean; hold(): number; inside(): number;
       /** The screen points of a drawing along the road over the first anti-aircraft vehicle still running, where it
        * will be in `seconds` (for the smoke's low pass), or null. */
@@ -75,6 +83,11 @@ function showNoWebGpu(): void {
 
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
+
+/** A pass's forecast as the order draws it (src/ui/order.ts PassView), for weapon `w`. */
+function passView(f: PassForecast, w: WeaponSpec): PassView {
+  return { from: f.flight.from, to: flightEnd(f.flight), heading: f.flight.heading, hot: f.hot, loss: f.loss, isDown: f.isDown, impactIn: f.impactAt - f.flight.t0, ...(w.guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) };
+}
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
@@ -121,27 +134,45 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
-    readiness: () => readiness(battle, asset()),
+    // An asset with a drawing held in the chain is not ready for another until the chain is sent.
+    readiness: () => (chain.has(asset().id) ? 0 : readiness(battle, asset())),
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); afterOrder(); },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     forecast: (a, z) => {
+      // In a combined strike, the plan's forecast for the drawing in hand (it shares the fire with the held ones).
+      if (chain.held().length) { const f = chain.plan({ start: a, end: z }).current; return f ? passView(f, weapon()) : null; }
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
       // whether a bomb silences a gun, so nothing is rounded. Worked out again only when either changes.
       const key = `${asset().id} ${weapon().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
       if (forecastCache.key !== key) {
         const f = forecastPass(battle, BALANCE, asset(), weapon(), a, z);
-        forecastCache = { key, value: f ? { from: f.flight.from, to: flightEnd(f.flight), heading: f.flight.heading, hot: f.hot, loss: f.loss, isDown: f.isDown, impactIn: f.impactAt - battle.time, ...(weapon().guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) } : null };
+        forecastCache = { key, value: f ? passView(f, weapon()) : null };
       }
       return forecastCache.value;
     },
     pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
+    hold: (a, z) => chain.hold(a, z),
+    release: () => { if (chain.release()) afterOrder(); },
+    drop: () => chain.drop(),
+    isChaining: () => chain.held().length > 0,
+    held: () => {
+      const plan = orders.isDrawing() ? chain.last() : chain.plan();
+      return chain.held().flatMap((h, k) => {
+        const n = battle.fleet.findIndex(q => q.id === h.asset), a = battle.fleet[n], w = a?.weapons.find(q => q.id === h.weapon);
+        if (!a || !w) return [];
+        const v = w.guided ? guidedTarget(battle, h.start) : null, at = v ? vehiclePlace(battle, v) : null, f = plan.held[k];
+        return [{ weapon: w, laid: layPattern(w.pattern, h.start, h.end, approachOf(a)), target: at ? { x: at.x, y: at.y } : null, label: String(n + 1), pass: f ? passView(f, w) : null }];
+      });
+    },
   }, weapon);
   balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
   let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
   const pickWeaponOf = (k: number, j: number) => { const a = battle.fleet[k]; if (!a) return; pickAsset(k); weaponPick[a.id] = j; picked = k; };
+  /** The combined strike: drawings held while Shift is, sent together on its release (src/game/chain.ts). */
+  const chain = chainOrders({ battle: () => battle, balance: BALANCE, asset, weapon, pick: (k, j) => { picked = k; const a = battle.fleet[k]; if (a) weaponPick[a.id] = j; } });
   const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset, pickWeaponOf);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset, pickWeapon: pickWeaponOf });
@@ -187,6 +218,11 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     };
   };
 
+  /** The combined strike's plan for the cards: each held asset's weapon and the hit points the plan would cost it. */
+  const planOf = () => {
+    const plan = orders.isDrawing() ? chain.last() : chain.plan();
+    return Object.fromEntries(chain.held().flatMap((h, k) => { const f = plan.held[k]; return [[h.asset, { weapon: h.weapon, loss: f?.loss ?? 0 }]]; }));
+  };
   /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
   const air = airSnapshot(area.heightAt);
   /** The aircraft leaving after their passes (drawn only; src/game/egress.ts). */
@@ -202,6 +238,10 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     pickWeapon: (id: string) => { const j = asset().weapons.findIndex(w => w.id === id); if (j >= 0) weaponPick[asset().id] = j; },
     forecastLoss: () => forecastCache.value?.loss ?? null,
     airHp: id => battle.airHp[id] ?? 0,
+    fleet: () => battle.fleet.map(a => ({ id: a.id, template: a.template ?? a.id })),
+    picked: () => asset().id,
+    readyWith: (id, w) => { const a = battle.fleet.find(q => q.id === id), x = a?.weapons.find(q => q.id === w); return !!a && !!x && isReady(battle, a, x); },
+    chainPlan: () => { const plan = chain.plan(); return chain.held().map((h, k) => ({ asset: h.asset, loss: plan.held[k]?.loss ?? 0 })); },
     hold: () => battle.hold, inside: () => battle.inside,
     aheadOfLead(seconds) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
@@ -220,9 +260,10 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     overAa(seconds) {
       const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(BALANCE, w).aa);
       if (!v) return null;
-      camera.at = (({ x, y }) => ({ x, y }))(vehiclePlace(battle, v));
       const d = v.along + BALANCE.column.speed * seconds;
       const p = vehiclePlace(battle, { ...v, along: d + 200 }), q = vehiclePlace(battle, { ...v, along: d + 290 });
+      // The camera over the drawing's middle, so the drawing sits mid-screen, clear of the HUD's panes.
+      camera.at = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
     lookAtPlane(dist) {
@@ -254,7 +295,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
       return { id: `fall${k}`, asset: f.asset, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
-    const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
+    const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: chain.held().length ? chain.last().current?.loss ?? null : forecastCache.value?.loss ?? null, plan: planOf() }, clock);
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;

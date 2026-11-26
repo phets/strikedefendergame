@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
-import { forecastPass, isReady, newBattle, orderStrike, step, type AssetSpec, type Balance } from '../src/rules/battle';
+import { forecastPass, forecastPlan, isReady, newBattle, orderStrike, step, type AssetSpec, type Balance } from '../src/rules/battle';
 import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
 
@@ -90,5 +90,26 @@ describe('aircraft on a pass', () => {
   it('lays the pass along the pattern as laid, from the press', () => {
     const b = withColumn([]), a = asset(b, 'buff'), laid = layPattern(bomb(a).pattern, { x: 0, y: 0 }, { x: 300, y: 0 }, 0);
     expect(laid.heading).toBeCloseTo(Math.PI / 2, 6);
+  });
+  it('a combined strike: the plan’s warning for each aircraft is what each loses, and they share the guns’ fire', () => {
+    for (const types of [['zsu234'], ['zsu234', 'sa9']]) {
+      const b: Balance = { ...withColumn(types), fleet: { start: ['hog', 'hog'] } };
+      const s = parked(b), [one, two] = s.fleet.filter(a => a.template === 'hog');
+      // Two careless passes side by side over the anti-aircraft, ordered in the same instant.
+      const orders = [{ a: one!, w: bomb(one!), start: { x: 100, y: 0 }, end: { x: 190, y: 0 } }, { a: two!, w: bomb(two!), start: { x: 100, y: 60 }, end: { x: 190, y: 60 } }];
+      const plan = forecastPlan(s, b, orders), alone = forecastPass(s, b, one!, bomb(one!), orders[0]!.start, orders[0]!.end)!;
+      const before = orders.map(o => s.airHp[o.a.id]!);
+      for (const o of orders) expect(orderStrike(s, o.a, o.w, o.start, o.end)).toBe(true);
+      for (let k = 0; k < 60 * 50; k++) step(s, b);
+      orders.forEach((o, k) => expect(plan[k]!.loss).toBeCloseTo(before[k]! - Math.max(0, s.airHp[o.a.id]!), 9));
+      // The gun fires at one at a time: together they lose less than twice what one alone would.
+      if (types.length === 1) expect(plan[0]!.loss + plan[1]!.loss).toBeLessThan(1.5 * alone.loss);
+    }
+  });
+  it('a plan cannot order one aircraft twice: the second order of the same aircraft forecasts nothing', () => {
+    const b = withColumn(['zsu234']), s = parked(b), a = asset(b, 'hog');
+    const plan = forecastPlan(s, b, [{ a, w: bomb(a), start: { x: 100, y: 0 }, end: { x: 190, y: 0 } }, { a, w: bomb(a), start: { x: 100, y: 60 }, end: { x: 190, y: 60 } }]);
+    expect(plan[0]).not.toBeNull();
+    expect(plan[1]).toBeNull();
   });
 });

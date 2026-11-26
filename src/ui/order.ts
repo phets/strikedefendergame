@@ -52,12 +52,24 @@ export interface OrderContext {
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
-  forecast(start: XY, end: XY): { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY } | null;
+  forecast(start: XY, end: XY): PassView | null;
   /** The picked weapon's rounds left. */
   rounds(): number;
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
   pending(): { laid: Laid; aims: XY[]; inS: number }[];
+  /** The combined strike (src/game/chain.ts): holds a drawing instead of ordering it, sends every held one at once,
+   * drops them all; whether any is held; and each held one as drawn, with its pass's forecast in the plan. */
+  hold(start: XY, end: XY): void;
+  release(): void;
+  drop(): void;
+  isChaining(): boolean;
+  held(): { weapon: WeaponSpec; laid: Laid; target: XY | null; label: string; pass: PassView | null }[];
 }
+
+/** A pass as the order draws it: where it comes in and leaves, its heading, the stretches under fire (m along it from
+ * where it comes in) with the vehicles that reach them, the hit points it would lose, whether it would be shot down,
+ * the seconds to impact, and a guided weapon's launch point. */
+export interface PassView { from: XY; to: XY; heading: number; hot: { from: number; to: number; by: { id: string; at: XY }[] }[]; loss: number; isDown: boolean; impactIn: number; launch?: XY }
 
 /** The cursor ring's radius on screen, px. */
 const RING_PX = 13;
@@ -81,13 +93,27 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     start = toGround(e);
     if (start) { cursor = start; el.setPointerCapture(e.pointerId); }
   }, { capture: true });
+  // Shift held: each drawing is held (a combined strike), all sent on Shift's release; a release while drawing waits for
+  // the drawing to be done.
+  let isShift = false;
   el.addEventListener('pointerup', e => {
     if (e.button !== 0 || !start) return;
     // The order is the drawing as last shown (its forecast with it), not a point the release may have slipped to.
-    c.order(start, cursor ?? toGround(e) ?? start);
+    const end = cursor ?? toGround(e) ?? start;
+    if (isShift || e.shiftKey || c.isChaining()) { c.hold(start, end); if (!(isShift || e.shiftKey)) c.release(); }
+    else c.order(start, end);
     start = null;
   });
-  window.addEventListener('keydown', e => { if (e.code === 'Escape') cancel(); });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Escape') { cancel(); c.drop(); }
+    if (e.key === 'Shift') isShift = true;
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key !== 'Shift') return;
+    isShift = false;
+    if (!start && c.isChaining()) c.release();
+  });
+  window.addEventListener('blur', () => { isShift = false; });
 
   const at = (p: XY) => ({ ...p, z: c.heightAt(p.x, p.y) });
   const on = (p: XY) => c.project(at(p));
@@ -108,8 +134,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   };
 
   /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
-  const pattern = (laid: Laid, aims: XY[], alpha: number, label: string) => {
-    const p = weapon().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
+  const pattern = (laid: Laid, aims: XY[], alpha: number, label: string, w: WeaponSpec = weapon()) => {
+    const p = w.pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
     let svg = '';
     if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
     else if (laid.length > 0) svg += `<path d="${path([on(laid.start), on(offset(laid.start, laid.heading, laid.length, 0))], false)}" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
@@ -119,11 +145,37 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     return svg + small(on(laid.start), label, alpha);
   };
 
+  /** A pass on the ground: thin and cool where safe, thick and red under fire, a line from each vehicle that reaches it
+   * to its stretch, and the hit points it would lose on a dark plate by its first red stretch (a cross: shot down). */
+  const passSvg = (pass: PassView) => {
+    let svg = '';
+    const along = (d: number) => ({ x: pass.from.x + Math.sin(pass.heading) * d, y: pass.from.y + Math.cos(pass.heading) * d });
+    const total = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
+    svg += `<path d="${path([on(along(0)), on(along(total))], false)}" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
+    for (const h of pass.hot) {
+      const mid = on(along((h.from + h.to) / 2));
+      for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
+      svg += `<path d="${path([on(along(h.from)), on(along(Math.max(h.to, h.from + 20)))], false)}" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round"/>`;
+    }
+    const h = pass.hot[0];
+    if (h && pass.loss > 0) {
+      const q = on(along((h.from + h.to) / 2)), text = `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, w = 10 + 9.5 * text.length;
+      svg += `<rect x="${(q.x + 14).toFixed(1)}" y="${(q.y + 8).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 19).toFixed(1)}" y="${(q.y + 24).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
+    }
+    return svg;
+  };
+
   return {
     isDrawing: () => !!start,
     draw() {
       let svg = '';
       for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
+      // The combined strike's held drawings: each with its own pass, its plate and its pattern, at full strength (not
+      // yet sent), numbered by the card they belong to.
+      for (const h of c.held()) {
+        if (h.pass) svg += passSvg(h.pass);
+        svg += h.target ? targetRing(h.target, 0.9, h.label) : pattern(h.laid, aimsOf(h.weapon.pattern, h.laid, createRng(7)), 0.9, h.label, h.weapon);
+      }
       if (start) {
         for (const v of c.vehiclesIn(weapon().toImpact)) {
           const a = on(v.now), z = on(v.then);
@@ -133,21 +185,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
         }
         const end = cursor ?? start, laid = layPattern(weapon().pattern, start, end, c.approach());
         const pass = c.forecast(start, end);
-        if (pass) {
-          const along = (d: number) => ({ x: pass.from.x + Math.sin(pass.heading) * d, y: pass.from.y + Math.cos(pass.heading) * d });
-          const total = Math.hypot(pass.to.x - pass.from.x, pass.to.y - pass.from.y);
-          svg += `<path d="${path([on(along(0)), on(along(total))], false)}" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
-          for (const h of pass.hot) {
-            const mid = on(along((h.from + h.to) / 2));
-            for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
-            svg += `<path d="${path([on(along(h.from)), on(along(Math.max(h.to, h.from + 20)))], false)}" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round"/>`;
-          }
-          const h = pass.hot[0];
-          if (h && pass.loss > 0) {
-            const q = on(along((h.from + h.to) / 2)), text = `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, w = 10 + 9.5 * text.length;
-            svg += `<rect x="${(q.x + 14).toFixed(1)}" y="${(q.y + 8).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 19).toFixed(1)}" y="${(q.y + 24).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
-          }
-        }
+        if (pass) svg += passSvg(pass);
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         const taken = weapon().guided ? c.target(start) : null;
         // A guided weapon's launch: a mark where it is let go and the aircraft turns away, a line from there to its target.
@@ -179,7 +217,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       const mid = on(cursor);
       return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="none" stroke="rgba(${DIM},0.4)" stroke-width="1.5"/>`
         + `<path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}" fill="none" stroke="rgba(${DIM},0.85)" stroke-width="2"/>`
-        + `<text x="${mid.x + 20}" y="${mid.y + 5}" fill="rgba(${DIM},0.85)" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${mmss(c.readyIn())}</text>`;
+        // (No number when there is nothing to wait for: an aircraft already in a combined strike being built.)
+        + (c.readyIn() > 0 ? `<text x="${mid.x + 20}" y="${mid.y + 5}" fill="rgba(${DIM},0.85)" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${mmss(c.readyIn())}</text>` : '');
     },
   };
 }

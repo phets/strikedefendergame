@@ -435,34 +435,63 @@ function pay(s: Battle, v: Vehicle): void {
  * vehicles that reach it there (where each stands at the stretch's middle). */
 export interface HotStretch { from: number; to: number; by: { id: string; at: XY }[] }
 
-/** What a pass drawn now would cost its aircraft, by running the rules on a copy of the battle: the hit points it would
- * lose, whether it would be shot down, and the stretches of its flight within reach of an anti-aircraft weapon that can
- * hit it (distances along it from where it comes in, m; each starts where the flight enters a reach), with the vehicles
- * that reach it. The same rules as the battle, so the warning is what happens unless the player changes things first. */
-export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[]; impactAt: number; target: string | null } | null {
-  if (!a.pass || !isReady(s, a, w)) return null;
-  const c = cloneBattle(s), before = c.airHp[a.id] ?? 0;
-  if (!orderStrike(c, a, w, start, end)) return null;
-  const missile = w.guided ? c.missiles[c.missiles.length - 1] : undefined, strike = c.strikes[c.strikes.length - 1];
-  const impactAt = w.guided ? s.time + w.guided.lead + w.guided.standOff / w.guided.speed : strike?.at ?? s.time + w.toImpact;
-  const flight = c.flights[c.flights.length - 1]!, hot: HotStretch[] = [];
-  let open: { from: number; to: number; by: Map<string, XY> } | null = null;
-  while (c.time < flight.endAt && c.flights.some(f => f.id === flight.id)) {
+/** What a pass drawn now would cost its aircraft: its flight, the hit points it would lose, whether it would be shot
+ * down, the stretches of its flight within reach of an anti-aircraft weapon that can hit it (distances along it from
+ * where it comes in, m; each starts where the flight enters a reach) with the vehicles that reach it, when its weapon
+ * would hit, and the vehicle a guided weapon would follow. */
+export interface PassForecast { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[]; impactAt: number; target: string | null }
+
+/** One order of a plan: an asset, its weapon, and the drawing's press and release. */
+export interface PlannedOrder { a: AssetSpec; w: WeaponSpec; start: XY; end: XY }
+
+/** What a pass drawn now would cost its aircraft, by running the rules on a copy of the battle (forecastPlan with the
+ * one order). The same rules as the battle, so the warning is what happens unless the player changes things first. */
+export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): PassForecast | null {
+  return forecastPlan(s, b, [{ a, w, start, end }])[0] ?? null;
+}
+
+/** What orders given together now would cost each aircraft (a combined strike, all sent in the same instant): every
+ * order laid on one copy of the battle, in turn, then the rules run until each flight has ended or been shot down. The
+ * aircraft share the anti-aircraft's fire (a gun fires at one at a time, a missile launcher's reload goes on whichever
+ * it shoots first) and one aircraft's weapon may knock out a vehicle before the next comes in reach, so each forecast is
+ * the plan's, not its order's alone. Null for an order that is not an aircraft's pass or could not be given. */
+export function forecastPlan(s: Battle, b: Balance, orders: readonly PlannedOrder[]): (PassForecast | null)[] {
+  const c = cloneBattle(s);
+  type Open = { from: number; to: number; by: Map<string, XY> };
+  const laid = orders.map(o => {
+    if (!o.a.pass || !isReady(c, o.a, o.w)) return null;
+    const before = c.airHp[o.a.id] ?? 0;
+    if (!orderStrike(c, o.a, o.w, o.start, o.end)) return null;
+    const g = o.w.guided, missile = g ? c.missiles[c.missiles.length - 1] : undefined, strike = c.strikes[c.strikes.length - 1];
+    const impactAt = g ? s.time + g.lead + g.standOff / g.speed : strike?.at ?? s.time + o.w.toImpact;
+    return { o, before, flight: c.flights[c.flights.length - 1]!, impactAt, target: missile ? missile.target : null, hot: [] as HotStretch[], open: null as Open | null, isDone: false };
+  });
+  const close = (p: { hot: HotStretch[]; open: Open | null }) => { if (p.open) p.hot.push({ from: p.open.from, to: p.open.to, by: [...p.open.by].map(([id, at]) => ({ id, at })) }); p.open = null; };
+  const live = laid.filter(p => p !== null);
+  while (live.some(p => !p.isDone)) {
     step(c, b);
-    const p = flightAt(flight, c.time), d = flight.speed * (c.time - flight.t0), by = new Map<string, XY>();
-    for (const v of c.vehicles) {
-      const aa = typeOf(b, v).aa;
-      if (!aa || v.hp <= 0 || v.along < 0) continue;
-      const at = vehiclePlace(c, v);
-      if (reaches(aa, at, p, flight.height)) by.set(v.id, { x: at.x, y: at.y });
+    for (const p of live) {
+      if (p.isDone) continue;
+      const f = p.flight;
+      if (!(c.time < f.endAt && c.flights.some(q => q.id === f.id))) { p.isDone = true; continue; }
+      const at = flightAt(f, c.time), d = f.speed * (c.time - f.t0), by = new Map<string, XY>();
+      for (const v of c.vehicles) {
+        const aa = typeOf(b, v).aa;
+        if (!aa || v.hp <= 0 || v.along < 0) continue;
+        const where = vehiclePlace(c, v);
+        if (reaches(aa, where, at, f.height)) by.set(v.id, { x: where.x, y: where.y });
+      }
+      if (by.size) {
+        p.open ??= { from: d, to: d, by: new Map() };
+        p.open.to = d;
+        for (const [id, w] of by) if (!p.open.by.has(id)) p.open.by.set(id, w);
+      } else close(p);
     }
-    if (by.size) {
-      if (!open) open = { from: d, to: d, by: new Map() };
-      open.to = d;
-      for (const [id, at] of by) if (!open.by.has(id)) open.by.set(id, at);
-    } else if (open) { hot.push({ from: open.from, to: open.to, by: [...open.by].map(([id, at]) => ({ id, at })) }); open = null; }
   }
-  if (open) hot.push({ from: open.from, to: open.to, by: [...open.by].map(([id, at]) => ({ id, at })) });
-  const after = Math.max(0, c.airHp[a.id] ?? 0);
-  return { flight, loss: before - after, isDown: after <= 0, hot, impactAt, target: missile ? missile.target : null };
+  return laid.map(p => {
+    if (!p) return null;
+    close(p);
+    const after = Math.max(0, c.airHp[p.o.a.id] ?? 0);
+    return { flight: p.flight, loss: p.before - after, isDown: after <= 0, hot: p.hot, impactAt: p.impactAt, target: p.target };
+  });
 }

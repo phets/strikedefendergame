@@ -48,7 +48,10 @@ export interface HudModel {
 
 /** The player's picks the model reads: the asset picked (an index into the fleet), each asset's weapon picked (by asset
  * id), whether a pass is being drawn, and the hit points it would cost (the rules' forecast), if known. */
-export interface Picks { picked: number; weapon: Record<string, number>; isDrawing: boolean; forecastLoss: number | null }
+export interface Picks { picked: number; weapon: Record<string, number>; isDrawing: boolean; forecastLoss: number | null;
+  /** A combined strike being built (src/game/chain.ts): by asset id, the weapon each would spend and the hit points its
+   * pass would cost in the plan; its card shows them as the picked one's do. */
+  plan?: Record<string, { weapon: string; loss: number }> }
 
 /** How ready asset `a` is, 0 (just ordered) to 1 (ready). */
 export function readiness(s: Battle, a: AssetSpec): number {
@@ -80,8 +83,8 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     const isPicked = k === p.picked, wk = p.weapon[a.id] ?? 0, now = s.airHp[a.id] ?? 0;
     return {
       spec: a, state: stateOf(s, a), isPicked,
-      weapons: a.weapons.map((w, j) => ({ spec: w, rounds: s.rounds[a.id]?.[w.id] ?? 0, isPicked: j === wk, isSpending: isPicked && p.isDrawing && j === wk })),
-      hp: a.pass ? { now, max: a.pass.hp, ...(isPicked && p.isDrawing && p.forecastLoss ? { after: Math.max(0, now - p.forecastLoss) } : {}) } : null,
+      weapons: a.weapons.map((w, j) => ({ spec: w, rounds: s.rounds[a.id]?.[w.id] ?? 0, isPicked: j === wk, isSpending: (isPicked && p.isDrawing && j === wk) || p.plan?.[a.id]?.weapon === w.id })),
+      hp: a.pass ? { now, max: a.pass.hp, ...(isPicked && p.isDrawing && p.forecastLoss ? { after: Math.max(0, now - p.forecastLoss) } : p.plan?.[a.id] ? { after: Math.max(0, now - p.plan[a.id]!.loss) } : {}) } : null,
     };
   });
   const arriving = s.arriving.map((r): AssetView => {

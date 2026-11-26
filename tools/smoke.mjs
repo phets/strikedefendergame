@@ -80,6 +80,11 @@ try {
   const slowerShown = await speedShown();
   await press('.hud .play');
   const platePauses = await isPausedNow();
+  // Two more HOGs bought at the start (the shop's own items, pressed), for the combined strike later: they arrive while
+  // the first waves come, ready when the anti-aircraft does.
+  await page.evaluate(() => window.__strike.setMoney(5000));
+  await press('.economy .item[data-id="buy-hog"]');
+  await press('.economy .item[data-id="buy-hog"]');
   // The core: a strike led onto the column knocks vehicles out. Unpaused at x4; once the column is well on the road,
   // a drag laid where its lead will be when the bombs land.
   await page.keyboard.press('KeyP');
@@ -138,6 +143,52 @@ try {
     await page.waitForFunction(t0 => window.__strike.time() > t0 + 30, t, { timeout: 60000 });
     flown = hpBefore - Math.max(0, await page.evaluate(() => window.__strike.airHp('hog')));
   }
+  // The combined strike: a second HOG bought, both ready; Shift held, two passes drawn side by side over the
+  // anti-aircraft (the second drawing goes to the second HOG by itself); the plan's loss shown for each; Shift released
+  // sends both at once; each HOG then loses what its plate said.
+  let chained = null;
+  if (low) {
+    const readyHogs = () => page.evaluate(() => window.__strike.fleet().filter(a => a.template === 'hog' && window.__strike.readyWith(a.id, 'mk20')));
+    if (await page.evaluate(() => window.__strike.isPaused())) await page.keyboard.press('KeyP');
+    await page.waitForFunction(() => window.__strike.fleet().filter(a => a.template === 'hog' && window.__strike.readyWith(a.id, 'mk20')).length >= 2, null, { timeout: 60000, polling: 250 }).catch(() => {});
+    if ((await readyHogs()).length >= 2) {
+      await page.keyboard.press('KeyP');
+      const fleet = await page.evaluate(() => window.__strike.fleet()), hogs = (await readyHogs()).slice(0, 2);
+      await page.evaluate(k => { window.__strike.pick(k); window.__strike.pickWeapon('mk20'); }, fleet.findIndex(a => a.id === hogs[0].id));
+      let at = null;
+      for (const seconds of [10, 7, 13, 4, 16]) {
+        await page.evaluate(sec => window.__strike.overAa(sec), seconds);
+        await page.waitForTimeout(300);
+        const q = await page.evaluate(sec => window.__strike.overAa(sec), seconds);
+        // The second drawing beside the first, 40 px across it, on the side toward the screen's middle.
+        let side = null;
+        if (q) {
+          const dx = q.b.x - q.a.x, dy = q.b.y - q.a.y, l = Math.hypot(dx, dy) || 1, m = { x: 640 - q.a.x, y: 360 - q.a.y };
+          const k = (-dy * m.x + dx * m.y) >= 0 ? 40 / l : -40 / l;
+          side = { a: { x: q.a.x - dy * k, y: q.a.y + dx * k }, b: { x: q.b.x - dy * k, y: q.b.y + dx * k } };
+        }
+        if (q && await page.evaluate(clearOfPanes, q) && await page.evaluate(clearOfPanes, side)) { at = [q, side]; break; }
+      }
+      if (at) {
+        const before = await page.evaluate(ids => ids.map(id => window.__strike.airHp(id)), hogs.map(h => h.id));
+        await page.keyboard.down('Shift');
+        const pickedAt = [];
+        for (const d of at) {
+          pickedAt.push(await page.evaluate(() => window.__strike.picked()));
+          await page.mouse.move(d.a.x, d.a.y); await page.mouse.down(); await page.mouse.move(d.b.x, d.b.y, { steps: 6 }); await page.waitForTimeout(150); await page.mouse.up();
+        }
+        const plan = await page.evaluate(() => window.__strike.chainPlan());
+        // SMOKE_CHAIN_SHOT=<png>: the chain as built, before Shift's release (its lines, plates and cards).
+        if (process.env.SMOKE_CHAIN_SHOT) { await page.waitForTimeout(200); await page.screenshot({ path: process.env.SMOKE_CHAIN_SHOT }); }
+        await page.keyboard.up('Shift');
+        await page.keyboard.press('KeyP');
+        const t0 = await page.evaluate(() => window.__strike.time());
+        await page.waitForFunction(t => window.__strike.time() > t + 40, t0, { timeout: 90000 });
+        const after = await page.evaluate(ids => ids.map(id => window.__strike.airHp(id)), hogs.map(h => h.id));
+        chained = { pickedAt, plan, lost: hogs.map((h, k) => ({ asset: h.id, loss: before[k] - Math.max(0, after[k]) })) };
+      }
+    }
+  }
   // A picture that is all one colour compresses to almost nothing: the ground must be drawn, not only the sky.
   const shot = await page.screenshot(process.argv[2] ? { path: process.argv[2] } : {});
   const fails = [];
@@ -152,8 +203,15 @@ try {
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
   if (plateOrdered) fails.push('a click on the status plate ordered a strike');
   if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the plate's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
+  if (low && !chained) fails.push('the combined strike could not be drawn (no second HOG ready, or no clear drawing)');
+  if (chained) {
+    const { pickedAt, plan, lost } = chained;
+    if (pickedAt[0] === pickedAt[1]) fails.push(`the chain did not pick the next HOG: ${pickedAt.join(', ')}`);
+    if (plan.length !== 2) fails.push(`the chain held ${plan.length} drawings, not 2`);
+    for (const p of plan) { const l = lost.find(q => q.asset === p.asset); if (!l || Math.abs(l.loss - p.loss) > 1e-6) fails.push(`the combined strike's warning was not what happened: ${p.asset} shown ${p.loss}, lost ${l?.loss}`); }
+  }
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}`);
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${chained ? `, chain ${chained.plan.map(p => `${p.asset} -${p.loss.toFixed(1)}/${chained.lost.find(q => q.asset === p.asset)?.loss.toFixed(1)}`).join(' ')}` : ''}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {
