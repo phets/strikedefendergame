@@ -1,7 +1,7 @@
 // The time to the first playable frame of a one-file build opened from disk, as the owner opens it (the lead: "the
 // time to first playable frame measured on the owner's machine from disk"): headless Chrome on the GPU, as
 // tools/smoke.mjs; the seconds to the page's load, to its first picture of the world (window.__look.firstPicture, if
-// the page reports it) and to the game's first frame (window.__strike.frames() > 0), each run on a fresh browser.
+// the page reports it), the browser's first paint (the loading screen), and to the game's first frame (window.__strike.frames() > 0), each run on a fresh browser.
 //
 //   node tools/look/firstFrame.mjs <file.html> [runs]
 import { existsSync, statSync } from 'node:fs';
@@ -29,7 +29,7 @@ for (let k = 0; k < Number(runs); k++) {
     const playable = (Date.now() - t0) / 1000;
     await Promise.race([seen, new Promise(r => setTimeout(r, 10))]);
     // The page's own times from its start, ms: its first picture, and each stage of the look's scene.
-    const own = await page.evaluate(() => ({ firstPicture: window.__look?.firstPicture ?? null, stages: window.__look?.stages ?? null }));
+    const own = await page.evaluate(() => ({ firstPaint: Math.round(performance.getEntriesByName('first-paint')[0]?.startTime ?? -1), firstPicture: window.__look?.firstPicture ?? null, stages: window.__look?.stages ?? null }));
     times.push({ load, picture, playable, ...own });
   } finally {
     await browser.close();

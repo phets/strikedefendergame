@@ -4,7 +4,8 @@
  * pale blue rim, at each
  * AircraftPose, its level by its size on the screen, drawn at the houses' and vehicles' 1.5 and never smaller than
  * LEAST_PX nor larger than MOST_PX on the screen (so it is found from the play view and never hides the target);
- * banking into its turns, nose down when it falls; its spent stores hidden (the hud's rounds). The drop line and the
+ * banking into its turns, nose down when it falls (its flying on after its pass is the game's: src/game/egress.ts); its
+ * spent stores hidden (the hud's rounds). The drop line and the
  * ground shadow stay the stand-in's (src/render/standin/aircraft.ts).
  *
  * @module
@@ -55,11 +56,13 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
     return { root, levels, stores, heading: NaN };
   };
   const pool = Array.from({ length: MAX }, make), e = new THREE.Euler(0, 0, 0, 'YXZ');
+
   return {
     /** Draws the snapshot's aircraft; `perPx(p)` the metres a pixel covers there. */
     update(s: Snapshot, perPx: (x: number, y: number, z: number) => number) {
+      const all = s.aircraft;
       pool.forEach((one, k) => {
-        const a: AircraftPose | undefined = s.aircraft[k];
+        const a: AircraftPose | undefined = all[k];
         one.root.visible = !!a;
         if (!a) { one.heading = NaN; return; }
         const mpp = perPx(a.x, a.y, a.z);
@@ -68,7 +71,8 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
         // Banking into its turn (from its heading's change), nose down falling.
         const turn = Number.isNaN(one.heading) ? 0 : Math.atan2(Math.sin(a.heading - one.heading), Math.cos(a.heading - one.heading));
         one.heading = a.heading;
-        const bank = a.health <= 0 ? 0.9 : THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : 0;
+        // (The rules' bank when the pose gives it: the break after the release.)
+        const given = (a as AircraftPose & { bank?: number }).bank, bank = a.health <= 0 ? 0.9 : given ?? THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : 0;
         one.root.position.set(a.x, a.z, -a.y);
         one.root.quaternion.setFromEuler(e.set(pitch, -a.heading, -bank, 'YXZ'));
         one.root.scale.setScalar(size / real);
@@ -80,3 +84,4 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
     dispose() { for (const one of pool) scene.remove(one.root); },
   };
 }
+
