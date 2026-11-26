@@ -8,7 +8,8 @@
   ],
   "look": {
     "hour": 15,
-    "weather": "clear"
+    "weather": "clear",
+    "camera": "frame"
   },
   "entries": {
     "south": [

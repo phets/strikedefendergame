@@ -31,6 +31,7 @@ import { roadGraph } from '../rules/roadGraph';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
+import { openingCamera } from './opening';
 import { airSnapshot } from './airSnapshot';
 import { egressTracker, flightPoseOf } from './egress';
 import type { CameraState, PositionPose, View } from '../render/view';
@@ -178,9 +179,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = document.body.appendChild(document.createElement('canvas'));
   const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })) });
-  // The camera opens on the first column's entry, close, looking down its road toward the position.
-  const entry = battle.routes[0]!.pts[0]!;
-  const camera: CameraState = { at: { x: entry[0], y: entry[1] }, az: Math.atan2(pos.x - entry[0], pos.y - entry[1]), el: 0.75, dist: 800 };
+  // The opening camera: the mission's (src/game/opening.ts), else on the first wave's entry toward the position.
+  const camera: CameraState = openingCamera(BALANCE, battle.routes, play.camera);
   const input = listenCamera(canvas, camera, limits);
   const clock = newClock();
   const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));

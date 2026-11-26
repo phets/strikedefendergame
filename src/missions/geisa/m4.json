@@ -8,7 +8,8 @@
   "seed": 41,
   "look": {
     "hour": 19,
-    "weather": "dusk"
+    "weather": "dusk",
+    "camera": "frame"
   },
   "positions": [
     {
