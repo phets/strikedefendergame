@@ -53,7 +53,7 @@ function radioChain(ctx: BaseAudioContext, out: AudioNode, t: number, lenS: numb
   const curve = new Float32Array(1024);
   for (let i = 0; i < 1024; i++) { const x = (i / 511.5 - 1) * 3; curve[i] = Math.tanh(x) / Math.tanh(3); }
   drive.curve = curve;
-  const level = ctx.createGain(); level.gain.value = 0.5;
+  const level = ctx.createGain(); level.gain.value = 0.3;
   input.connect(hp).connect(drive).connect(lp).connect(level).connect(out);
   const { white } = noiseOf(ctx), hiss = noise(ctx, white), hissG = ctx.createGain(), hissF = filter(ctx, 'bandpass', 1800, 0.5);
   hissG.gain.setValueAtTime(0, t);

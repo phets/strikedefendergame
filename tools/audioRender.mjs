@@ -2,7 +2,8 @@
  * Renders the game's sounds to WAV files without playing them aloud (a video game's audio): the audio's modules
  * bundled with esbuild, run in headless Chromium in an OfflineAudioContext, each sound written to `<out>/audio-*.wav`.
  * An aircraft's pass is flown past a listener on the ground (its level, pan and Doppler set as it goes).
- * Usage: node tools/audioRender.mjs <out folder>
+ * Usage: node tools/audioRender.mjs <out folder>; with --levels, each sound alone, unlimited, its peak and loudest
+ * 0.4 s (dBFS) printed as JSON instead.
  *
  * @module
  */
@@ -11,8 +12,8 @@ import { chromium } from 'playwright';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const out = process.argv[2] ?? 'release/audio';
-mkdirSync(out, { recursive: true });
+const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'release/audio';
+if (!process.argv.includes('--levels')) mkdirSync(out, { recursive: true });
 
 const entry = `
 import * as sfx from '../src/audio/sfx';
@@ -31,8 +32,21 @@ function wav(buf) {
   let s = ''; const b = new Uint8Array(data.buffer); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
 }
-function mixer(ctx) { const g = ctx.createGain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 20; g.connect(lim).connect(ctx.destination); return g; }
-async function oneShots(lenS, play) { const ctx = new OfflineAudioContext(2, RATE * lenS, RATE); play(ctx, mixer(ctx)); return wav(await ctx.startRendering()); }
+function levelsOf(buf) {
+  const x = buf.getChannelData(0), y = buf.getChannelData(1), w = Math.floor(RATE * 0.4);
+  let peak = 0, loud = 0, acc = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = (x[i] * x[i] + y[i] * y[i]) / 2; peak = Math.max(peak, Math.abs(x[i]), Math.abs(y[i])); acc += v;
+    if (i >= w) { const u = x[i - w], z = y[i - w]; acc -= (u * u + z * z) / 2; }
+    if (i >= w - 1) loud = Math.max(loud, acc / w);
+  }
+  return { peakDb: 20 * Math.log10(peak + 1e-9), loudDb: 10 * Math.log10(loud + 1e-12) };
+}
+let RAW = false;
+function mixer(ctx) {
+  if (RAW) { const g = ctx.createGain(); g.connect(ctx.destination); return g; } const g = ctx.createGain(); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 20; g.connect(lim).connect(ctx.destination); return g; }
+const done = buf => (RAW ? levelsOf(buf) : wav(buf));
+async function oneShots(lenS, play) { const ctx = new OfflineAudioContext(2, RATE * lenS, RATE); play(ctx, mixer(ctx)); return done(await ctx.startRendering()); }
 async function pass(model, height, speed, lenS) {
   const ctx = new OfflineAudioContext(2, RATE * lenS, RATE), out = mixer(ctx), sound = ENGINE_SOUNDS[model];
   const ear = { eye: { x: 0, y: 0, z: 2 }, right: { x: 1, y: 0 }, at: { x: 0, y: 300, z: 0 } };
@@ -46,11 +60,25 @@ async function pass(model, height, speed, lenS) {
       voice.set(h.gain, h.pan, h.lowHz, pitch, 0.03); ctx.resume();
     });
   }
-  return wav(await ctx.startRendering());
+  return done(await ctx.startRendering());
 }
 const CALLS = [['checkIn', { kind: 'pilot', model: 'a10', asset: 'hog' }], ['ack', { kind: 'fac' }], ['offTarget', { kind: 'pilot', model: 'a10', asset: 'hog' }],
   ['checkIn', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['takingFire', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['lost', { kind: 'fac' }],
   ['shot', { kind: 'battery', asset: 'heavy' }], ['splash', { kind: 'battery', asset: 'heavy' }], ['wave', { kind: 'fac' }]];
+// Each sound alone, unlimited, for its level (tests/audioLevels.test.ts checks them against src/audio/levels.ts).
+window.measureAll = async () => { RAW = true; const r = {
+  'impact-small': await oneShots(4, (c, o) => sfx.impact(c, o, 10, 0.1)), 'impact-big': await oneShots(6, (c, o) => sfx.impact(c, o, 80, 0.1)),
+  'knockedOut': await oneShots(4, (c, o) => sfx.knockedOut(c, o, 0.1)),
+  'battery': await oneShots(4, (c, o) => sfx.battery(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.aaMissile(c, o, 0.1)),
+  'tankGun': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'gun', 0.1)), 'tow': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'tow', 0.1)),
+  'earned': await oneShots(1, (c, o) => sfx.earned(c, o, 600, 0.1)), 'bought': await oneShots(1, (c, o) => sfx.bought(c, o, 0.1)),
+  'ready': await oneShots(1, (c, o) => sfx.ready(c, o, 0.1)), 'denied': await oneShots(1, (c, o) => sfx.denied(c, o, 0.1)),
+  'pause': await oneShots(1, (c, o) => sfx.pause(c, o, true, 0.1)), 'wave': await oneShots(4, (c, o) => sfx.wave(c, o, 0.1)),
+  'alarm': await oneShots(2, (c, o) => sfx.alarm(c, o, 0.2, 0.1)), 'lost': await oneShots(5, (c, o) => sfx.lost(c, o, 0.1)),
+  'radio': await oneShots(3, (c, o) => speak(c, o, { kind: 'checkIn', speaker: { kind: 'fac' }, isUrgent: false }, 0.1)),
+  'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
+  'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
+}; RAW = false; return r; };
 window.renderAll = async () => ({
   'radio': await oneShots(22, (c, o) => { let t = 0.2; for (const [kind, speaker] of CALLS) t += speak(c, o, { kind, speaker, isUrgent: false }, t) + 0.5; }),
   'impacts': await oneShots(9, (c, o) => { sfx.impact(c, o, 10, 0.2); sfx.impact(c, o, 30, 1.6); sfx.impact(c, o, 80, 3.6); sfx.knockedOut(c, o, 6.5); }),
@@ -68,6 +96,11 @@ try {
   const page = await browser.newPage();
   await page.setContent('<html><body></body></html>');
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  if (process.argv.includes('--levels')) {
+    const levels = await page.evaluate(() => window.measureAll());
+    console.log(JSON.stringify(levels));
+    process.exit(0);
+  }
   const files = await page.evaluate(() => window.renderAll());
   for (const [name, b64] of Object.entries(files)) writeFileSync(join(out, `audio-${name}.wav`), Buffer.from(b64, 'base64'));
   console.log(`wrote ${Object.keys(files).length} files to ${out}`);
