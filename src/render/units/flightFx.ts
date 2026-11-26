@@ -32,8 +32,18 @@ const TRACER = { streaks: 7, length: 45, rate: 1.4 } as const;
 const FLARE = { every: 0.35, out: 30, down: 12, drag: 1.2, s: 3 } as const;
 /** How long a hit's flash lasts, s. */
 const FLASH_S = 0.7;
+/** What a caller places for the effects to draw (aaReach.ts): tracer rounds (a streak each, its strength 0 to 1, and a spark at its head), smoke
+ * trail stretches (their age 0 to 1: wider and fainter as it grows) and flashes (their age 0 to 1). */
+export interface FxExtra {
+  rounds: readonly { from: Xyz; to: Xyz; alpha: number; px?: number }[];
+  /** A bright spark at each tracer round's head. */
+  sparks: readonly { at: Xyz }[];
+  trails: readonly { from: Xyz; to: Xyz; age: number; px?: number }[];
+  flashes: readonly { at: Xyz; age: number; px?: number }[];
+}
+
 /** The most streaks and glows drawn at once. */
-const MAX = 6000, MAX_GLOWS = 200;
+const MAX = 6000, MAX_GLOWS = 600;
 
 type Pt = Xyz & { t: number };
 
@@ -161,8 +171,9 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     }
   };
   return {
-    /** Draws the snapshot's missiles, the aircraft's trails, the guns' fire and the anti-aircraft missiles. */
-    update(s: Snapshot, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) {
+    /** Draws the snapshot's missiles, the aircraft's trails, the guns' fire and the anti-aircraft missiles; and `extra`,
+     * placed by its caller (the anti-aircraft's searching rounds, ranging trails and their flashes: aaReach.ts). */
+    update(s: Snapshot, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number, extra?: FxExtra) {
       const time = s.clock.time;
       ns = nb = ng = 0;
       // The player's missiles: their tracks kept up, each ending (and flashing) when it leaves the snapshot.
@@ -186,6 +197,12 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
       }
       drawPlanes(s.aircraft, time, camera, perPx);
       drawFlares(s.aircraft, time, camera, perPx);
+      if (extra) {
+        for (const r of extra.rounds) streak('bright', r.from, r.to, r.px ?? PX.tracer, 0.8, 1, 0.78, 0.42, r.alpha, camera, perPx);
+        for (const sp of extra.sparks) glow(sp.at, 12, 3, 1, 0.8, 0.45, 1, camera, perPx);
+        for (const t of extra.trails) streak('smoke', t.from, t.to, (t.px ?? PX.trail) + (PX.trailOld - PX.trail) * t.age, 1.5 + 6 * t.age, 0.95, 0.95, 0.93, 0.9 * (1 - t.age) ** 1.3, camera, perPx);
+        for (const f of extra.flashes) glow(f.at, f.px ?? PX.head + PX.flash * 0.5 * f.age, f.px ? 3 : 8 + 25 * f.age, 1, 0.8, 0.5, 1 - f.age, camera, perPx);
+      }
       // The guns' fire: tracer streaks running from the gun to the aircraft.
       for (const gun of s.aaGuns) {
         const len = Math.hypot(gun.to.x - gun.from.x, gun.to.y - gun.from.y, gun.to.z - gun.from.z), part = Math.min(1, TRACER.length / Math.max(1, len));
