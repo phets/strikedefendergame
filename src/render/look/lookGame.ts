@@ -27,6 +27,8 @@ import { hudModel } from '../../game/hudModel';
 
 /** The joint scope's position and entries (the area's frame, m). */
 const POSITION = { x: 705, y: -4459 }, ENTRIES: [number, number][] = [[603, -5218], [86, -3747]];
+/** The hold shown at the position instead of the battle's (`?hold=0.4`: the post's pictures when hurt or nearly lost), or null. */
+const HOLD = new URLSearchParams(location.search).has('hold') ? Number(new URLSearchParams(location.search).get('hold')) : null;
 /** A strike on the leading vehicle every this many seconds of game time. */
 const STRIKE_EVERY = 9;
 
@@ -43,7 +45,7 @@ async function start(): Promise<void> {
   const area = await loadArea(), battle = newBattle(routesOf(roadGraph(area.roads), balance), balance, 1985);
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  const view = await createLookView(area, canvas, { timestamps: true });
+  const view = await createLookView(area, canvas, { timestamps: true, positions: [{ id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: 1, inside: 0 }] });
   const air = airSnapshot(area.heightAt);
   /** A view's camera that moves with something each frame (the `pass` view's aircraft), or none. */
   let follow: (() => void) | null = null;
@@ -73,7 +75,8 @@ async function start(): Promise<void> {
     // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
     // (the game's come with the rules' pose).
     const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
+    const position = { id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: HOLD ?? Math.max(0, battle.hold / balance.position.hold), inside: HOLD === null ? battle.inside : 2 };
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -88,6 +91,12 @@ async function start(): Promise<void> {
   // The measure's views: over the square from the play camera's 300 m; over the southern column as it comes in.
   const views: Record<string, () => void> = {
     square: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    // A roadblock from close by (the south-east one, where the road crosses the position's edge).
+    block: () => Object.assign(camera, { at: { x: 776, y: -4591 }, az: (200 * Math.PI) / 180, el: 0.5, dist: 120 }),
+    // The position from steeply above (the play camera tilted down).
+    postDown: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 1.25, dist: 600 }),
+    // The position from 1,500 m (the post must read there: commandPost.ts).
+    post1500: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
     // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.
     freshHit: () => {
       const before = battle.bursts.length, asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
