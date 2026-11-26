@@ -1,0 +1,51 @@
+/**
+ * The sun's shadows drawn once (the laptop's rungs, quality.ts `staticShadows`; the lead: "a whole-patch shadow map
+ * drawn once for the static scene"): a second sun, the day's sun's twin in colour, strength and direction, whose one
+ * shadow map covers the whole patch from above and is drawn only when it is switched on (the houses, the trees and the
+ * ground do not move; the sun does not either). While it is on the day's sun, with its four cascades drawn every
+ * frame, is off. What moves (the vehicles, the aircraft) is left out of it: their shadows are blobShadows.ts's ovals
+ * and the aircraft's stand-in shadow.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+
+/** The map's texels a side (about 0.7 m each over the patch's diagonal), and the sun's distance from the patch's middle
+ * and the depth it covers either side, m. */
+const MAP = 4096, AWAY = 3000, DEPTH = 2000;
+
+/** The twin of `sun` over the patch (`box`, the area's frame; `heightAt` the drawn ground), added to `scene`, off. */
+export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: { x0: number; y0: number; size: number }, heightAt: (x: number, y: number) => number) {
+  const light = new THREE.DirectionalLight();
+  const cx = box.x0 + box.size / 2, cy = box.y0 + box.size / 2, middle = new THREE.Vector3(cx, heightAt(cx, cy), -cy);
+  light.castShadow = true;
+  light.shadow.mapSize.set(MAP, MAP);
+  // (The patch's square seen from the sun: its half-diagonal either way covers it however the sun stands.)
+  const half = (box.size * Math.SQRT2) / 2;
+  Object.assign(light.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: AWAY - DEPTH, far: AWAY + DEPTH });
+  light.shadow.bias = -0.0002;
+  light.shadow.normalBias = 0.5;
+  light.shadow.autoUpdate = false;
+  light.visible = false;
+  light.target.position.copy(middle);
+  scene.add(light, light.target);
+  const toSun = new THREE.Vector3();
+  return {
+    /** On (the map drawn again, once) or off; the day's sun the other way. */
+    setOn(on: boolean) {
+      if (on) {
+        toSun.subVectors(sun.position, sun.target.position).normalize();
+        light.position.copy(middle).addScaledVector(toSun, AWAY);
+        light.color.copy(sun.color);
+        light.intensity = sun.intensity;
+        light.shadow.camera.updateProjectionMatrix();
+        light.shadow.needsUpdate = true;
+      }
+      light.visible = on;
+      sun.visible = !on;
+    },
+    /** Whether it is on. */
+    isOn: () => light.visible,
+  };
+}

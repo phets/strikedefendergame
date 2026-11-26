@@ -24,23 +24,34 @@
  * 125 % drew 1.56 times the pixels); a sharpening of the upscaled picture; the small pieces (wall-foot kit, chimneys,
  * hedges); the trees as stand-ins only (with the canopy hull); shadows; ambient occlusion; TRAA (else FXAA if `fxaa`, else no antialiasing); the near grass; the share of the
  * trees' band budgets drawn as trees; the stand-ins' shadows; the fires' lights and the smoke's shadows; the window rooms; the ground drawn plain (baked from above); the aircraft shown off (larger on its pass, with the sun's glint). */
-export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean; liteHouses: boolean; shadows: boolean; ao: boolean; traa: boolean; fxaa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean; showOff: boolean }
+export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces: boolean; standInsOnly: boolean; liteGround: boolean; liteHouses: boolean; shadows: boolean; ao: boolean; traa: boolean; fxaa: boolean; grass: boolean; trees: number; standInShadows: boolean; fireLights: number; smokeShadows: boolean; rooms: boolean; showOff: boolean;
+  /** The sun's shadows from one whole-patch map drawn once (staticSun.ts), the vehicles' as ovals; `name` the read-out's
+   * for a rung off the automatic ladder. */
+  staticShadows: boolean; name?: string }
 
 /** The ladder, best first. */
 export const RUNGS: readonly Rung[] = [
-  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 4, smokeShadows: true, rooms: true, showOff: true },
-  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true },
-  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true },
-  { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false },
-  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false },
+  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 4, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: false },
+  { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
   // The lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
   // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
-  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false },
+  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  // The laptop's candidates (the lead, for the owner's test: "from rung 3: FXAA, the real middle-level trees, a
+  // whole-patch shadow map drawn once ..., about 0.70 scale ... and a second variant at full resolution"): rung 3's
+  // plain ground and houses, its trees, FXAA, the shadows drawn once (and every tree's, the stand-ins' too, since
+  // they cost nothing after). Reached with G only (after rung 5); the automatic choice keeps to 0–5.
+  { name: 'L70', scale: 0.7, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
+  { name: 'L100', scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
 ];
+/** The rungs the automatic choice moves between (0 to AUTO_RUNGS − 1); the rest are G's only. */
+const AUTO_RUNGS = 6;
 
 /** The features F probes, by their read-out letter: whether a rung has it, and the rung with it turned the other way. */
 const PROBES: readonly { letter: string; has: (r: Rung) => boolean; flip: (r: Rung) => Rung }[] = [
-  { letter: 'S', has: r => r.shadows, flip: r => ({ ...r, shadows: !r.shadows }) },
+  { letter: 'S', has: r => r.shadows || r.staticShadows, flip: r => (r.staticShadows ? { ...r, staticShadows: false } : { ...r, shadows: !r.shadows }) },
   { letter: 'T', has: r => r.traa, flip: r => ({ ...r, traa: !r.traa }) },
   { letter: 'X', has: r => r.fxaa, flip: r => ({ ...r, fxaa: !r.fxaa }) },
   { letter: 'O', has: r => r.ao, flip: r => ({ ...r, ao: !r.ao }) },
@@ -89,13 +100,13 @@ export function qualityLadder(apply: (rung: Rung, scale: number, index: number) 
       ema += (dtMs - ema) * 0.08;
       sinceChange += dtMs / 1000;
       played += dtMs / 1000;
-      readout.textContent = `${ema.toFixed(1)}  ${rung}${auto ? '' : '·'}  ${scale.toFixed(2)}${probed()}`;
+      readout.textContent = `${ema.toFixed(1)}  ${RUNGS[rung]!.name ?? rung}${auto ? '' : '·'}  ${scale.toFixed(2)}${probed()}`;
       if (!auto || sinceChange < TARGET.settle) return;
       if (ema > TARGET.slow) {
         // Too slow: the resolution down first, then a rung (at once if far too slow).
         const floor = RUNGS[rung]!.scale * SCALE_FLOOR, farTooSlow = ema > TARGET.slow * 2;
         if (scale > floor + 0.01 && !farTooSlow) { scale = Math.max(floor, scale * 0.9); }
-        else if (rung < RUNGS.length - 1) { tooSlowAt[rung] = farTooSlow ? Infinity : played; set(rung + 1); return; }
+        else if (rung < AUTO_RUNGS - 1) { tooSlowAt[rung] = farTooSlow ? Infinity : played; set(rung + 1); return; }
       } else if (ema < TARGET.fast) {
         fastFor += dtMs / 1000;
         if (scale < RUNGS[rung]!.scale - 0.01) scale = Math.min(RUNGS[rung]!.scale, scale * 1.05);

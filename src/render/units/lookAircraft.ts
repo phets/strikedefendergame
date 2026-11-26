@@ -91,6 +91,8 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
         for (const st of one.stores) { const w = view?.weapons.find(q => q.spec.id === st.weapon); st.node.visible = !w || w.rounds >= st.round; }
       });
     },
+    /** Casting into the sun's shadows or not (not while the shadows are drawn once: staticSun.ts). */
+    setCastShadow(on: boolean) { for (const one of pool) one.root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = on; }); },
     /** Shown off (the top rungs): larger on the screen on its pass, and catching the sun's glint. */
     setShowOff(on: boolean) { mostPx = on ? SHOWN_OFF_PX : MOST_PX; glintOn.value = on ? 1 : 0; },
     dispose() { for (const one of pool) scene.remove(one.root); },

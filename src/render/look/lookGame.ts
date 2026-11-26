@@ -152,6 +152,8 @@ async function start(): Promise<void> {
     // vehicle knocked out last.
     wreck: () => { const v = [...battle.vehicles].reverse().find(w => w.hp <= 0 && w.along >= 0); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (200 * Math.PI) / 180, el: 0.5, dist: 160 }); },
     // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
+    // Zoomed well out over the town, still (the owner's laptop readings were taken so): the rungs compared.
+    wide: () => Object.assign(camera, { at: { x: 600, y: -4300 }, az: (60 * Math.PI) / 180, el: 0.7, dist: 1500 }),
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
     // The tank levels: low along the southern column at the battle's 230 s (the near, middle and far levels down it).
