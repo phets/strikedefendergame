@@ -23,7 +23,8 @@ import { waveStrip } from '../ui/waveStrip';
 import { feedback } from '../ui/feedback';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
-import { threatSvg, TRAIL_S } from '../ui/threat';
+import { threatSvg, TRAIL_S, type EnemyGroup } from '../ui/threat';
+import { asksLowGfx, marksDefs, marksGroup, marksNow } from '../ui/marks';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel, loadKept } from '../ui/balancePanel';
 import { roadGraph } from '../rules/roadGraph';
@@ -74,6 +75,8 @@ declare global {
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
       lookAtPosition(dist: number): void;
+      /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
+      lookAtPoint(x: number, y: number, dist: number): void;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
        * screen; our units placed. */
       lookAtSpot(id: string, dist?: number): void;
@@ -102,6 +105,13 @@ async function hasWebGpu(): Promise<boolean> {
 function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
+
+/** An asset's callsign as a mark writes it (as its slab does, src/ui/assets.ts): an aircraft's whole name, a battery's
+ * first word. */
+const callsignOf = (a: AssetSpec): string => (a.pass ? a.name : a.name.split(' ')[0]!);
+
+/** A group's route ahead of its lead, for its chevrons (src/ui/threat.ts): from how far, every how many m, how many points. */
+const GROUP_AHEAD = { from: 25, step: 12, points: 14 } as const;
 
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
@@ -134,6 +144,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
+  // The marks without their glow where the address asks for low graphics (src/ui/marks.ts).
+  if (asksLowGfx(location.search)) document.documentElement.dataset.lowgfx = '';
   /** The game's sound, heard from the camera (src/audio): made before the outer loop, so its screens have their music. */
   const audio = createAudio();
   onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
@@ -180,6 +192,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     readiness: () => readiness(battle, asset()),
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
+    callsign: () => callsignOf(asset()),
     approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
@@ -193,7 +206,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       }
       return forecastCache.value;
     },
-    pending: () => battle.strikes.map(k => ({ laid: k.laid, aims: k.aims, inS: k.at - battle.time })),
+    pending: () => battle.strikes.map(k => { const a = battle.fleet.find(q => q.id === k.asset); return { laid: k.laid, aims: k.aims, inS: k.at - battle.time, name: a ? callsignOf(a) : '' }; }),
     friendly: (a, z) => {
       const key = `${asset().id} ${a.x} ${a.y} ${z.x} ${z.y} ${battle.time}`;
       if (friendlyCache.key !== key) friendlyCache = { key, value: forecastFriendly(battle, BALANCE, asset(), weapon(), a, z).map(h => ({ at: h.at, loss: h.loss, isDown: h.isDown })) };
@@ -275,6 +288,18 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       if (t.ended !== null && battle.time - t.ended > TRAIL_S) trails.delete(id);
     }
   };
+  /** The enemy's groups on the roads (src/ui/threat.ts EnemyGroup): the vehicles of one wave on one route still running,
+   * from its tail to its lead, with its route's points ahead of the lead. */
+  const groupsOf = (): EnemyGroup[] => {
+    const by = new Map<string, typeof battle.vehicles>();
+    for (const v of battle.vehicles) if (v.hp > 0 && v.along >= 0) by.set(`${v.wave} ${v.route}`, [...(by.get(`${v.wave} ${v.route}`) ?? []), v]);
+    return [...by].map(([id, vs]) => {
+      const lead = vs.reduce((a, b) => (b.along > a.along ? b : a)), tail = vs.reduce((a, b) => (b.along < a.along ? b : a));
+      const mid = vehiclePlace(battle, { ...lead, along: (lead.along + tail.along) / 2 });
+      const ahead = Array.from({ length: GROUP_AHEAD.points }, (_, k) => { const p = vehiclePlace(battle, { ...lead, along: lead.along + GROUP_AHEAD.from + GROUP_AHEAD.step * k }); return { x: p.x, y: p.y }; });
+      return { id, at: { x: mid.x, y: mid.y }, along: { x: Math.sin(mid.heading), y: Math.cos(mid.heading) }, half: (lead.along - tail.along) / 2, count: vs.length, ahead };
+    });
+  };
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
   const threatOf = () => {
     const flightOf = (id: string) => battle.flights.find(f => f.id === id);
@@ -287,6 +312,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       drawingHeight: orders.isDrawing() ? asset().pass?.height ?? null : null,
       ringsWhileDrawing: viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1',
       time: battle.time,
+      groups: marksNow().enemy.group ? groupsOf() : undefined,
       planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + flightHeight(f, battle.time) }; }),
       view: { w: innerWidth, h: innerHeight },
       outgoing: viewDrawsAir ? [] : [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
@@ -351,6 +377,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       return true;
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
+    lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     spotAt(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     unitsPlaced: () => battle.units.length,
@@ -400,7 +427,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
     const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
-    overlay.innerHTML = `<svg>${positions.map(position => positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })).join('')}${threatSvg(ground, threatOf())}${waveEntrySvg({ ...ground, az: () => camera.az }, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotsSvg({ ...ground, az: () => camera.az }, spotViews())}${orders.draw()}</svg>`;
+    // The marks over the scene, in the look of the style in use (src/ui/marks.ts): one group, so one glow where it has one.
+    overlay.innerHTML = `<svg>${marksDefs()}${marksGroup(`${positions.map(position => positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })).join('')}${threatSvg(ground, threatOf())}${waveEntrySvg({ ...ground, az: () => camera.az }, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotsSvg({ ...ground, az: () => camera.az }, spotViews())}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);

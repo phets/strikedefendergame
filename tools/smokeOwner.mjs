@@ -27,6 +27,8 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
 });
 const errors = [], steps = [];
+/** The battle's first seconds, by its own clock, and the longest frame allowed in them, ms (Rendering's figures). */
+const EARLY_S = 2, EARLY_MS = 100;
 
 /** How many distinct colours (in 16 levels a channel) the picture of `selector`'s box holds: a drawn screen holds
  * hundreds, a flat cover over it a handful. */
@@ -70,6 +72,14 @@ try {
   if (!mission) errors.push(`the start cap did not start a mission (${page.url()})`);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
   steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
+  // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold,
+  // read from the look's own log of slow frames, window.__look.slow: {ms, at} for each frame over 50 ms). Only the
+  // start is gated: a strike's frames reach about 100 ms on this machine and would make a whole-run gate flake.
+  await page.waitForFunction(s => window.__strike.time() > s, EARLY_S, { timeout: 60000 });
+  const early = await page.evaluate(s => (window.__look?.slow ?? []).filter(f => f.at < s), EARLY_S);
+  const worst = early.reduce((a, f) => (f.ms > a.ms ? f : a), { ms: 0, at: 0 });
+  if (worst.ms > EARLY_MS) errors.push(`the battle's start froze: a ${Math.round(worst.ms)} ms frame at ${worst.at.toFixed(2)} s (at most ${EARLY_MS} ms in the first ${EARLY_S} s)`);
+  steps.push(`worst early frame ${Math.round(worst.ms)} ms`);
   // Left to itself at the top speed, the mission is lost: the result screen.
   for (let k = 0; k < 4; k++) await page.keyboard.press(']');
   await seen(page, 'result');
