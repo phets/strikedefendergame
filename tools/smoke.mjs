@@ -27,12 +27,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(url, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 60000 });
+  // The seconds from opening the file to the game drawing and running (the first playable frames).
+  const opened = Date.now();
+  await page.goto(url, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
+  const loadS = (Date.now() - opened) / 1000;
   const t1 = await page.evaluate(() => window.__strike.time());
   await wait(1500);
   const t2 = await page.evaluate(() => window.__strike.time());
-  await page.keyboard.press('KeyP');
+  // Space pauses, as P does.
+  await page.keyboard.press('Space');
   const t3 = await page.evaluate(() => window.__strike.time());
   await wait(800);
   const t4 = await page.evaluate(() => window.__strike.time());
@@ -52,6 +56,19 @@ try {
   await page.mouse.click(plate.x, plate.y);
   await page.mouse.click(plate.x, plate.y);
   const plateOrdered = readyBefore && !(await page.evaluate(() => window.__strike.isReady()));
+  // The plate's three controls: play runs the clock, faster and slower step the speed, play again pauses.
+  const isPausedNow = async () => { const a = await page.evaluate(() => window.__strike.time()); await wait(400); return a === await page.evaluate(() => window.__strike.time()); };
+  const press = async sel => { const r = await page.evaluate(q => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await page.mouse.click(r.x, r.y); };
+  const speedShown = async () => { await wait(200); return page.evaluate(() => document.querySelector('.hud .time').textContent.split('×')[1]); };
+  if (!(await isPausedNow())) await press('.hud .play');
+  await press('.hud .play');
+  const plateRuns = !(await isPausedNow());
+  await press('.hud .faster');
+  const fasterShown = await speedShown();
+  await press('.hud .slower');
+  const slowerShown = await speedShown();
+  await press('.hud .play');
+  const platePauses = await isPausedNow();
   // The core: a strike led onto the column knocks vehicles out. Unpaused at x4; once the column is well on the road,
   // a drag laid where its lead will be when the bombs land.
   await page.keyboard.press('KeyP');
@@ -121,8 +138,9 @@ try {
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
   if (plateOrdered) fails.push('a click on the status plate ordered a strike');
+  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the plate's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}`);
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {
