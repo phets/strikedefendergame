@@ -11,8 +11,7 @@
  *   stamped, once bought); and a rubber cap that plays the mission picked. A press on a tag picks it, a second press
  *   or the cap plays it, and so does its number key (the tag on the cap shows it).
  * - The result: a clipboard sheet with a green or red stamp, the stars stamped one after another, a pictogram under
- *   each (the first star is the win; the others the mission's conditions, ticked or crossed, with the figure against
- *   its target; dimmed on a loss), the pay counted up on glass, and rubber caps: again, next (when there is a next
+ *   each (the first star is the win; the others the mission's conditions, ticked or crossed; dimmed on a loss), the pay counted up on glass, and rubber caps: again, next (when there is a next
  *   mission), the chapter.
  *
  * Drawn from src/game/outerModel.ts only. No sentence, nothing scrolls, every length scales with the screen's height
@@ -32,6 +31,21 @@ import pinGrey from '../plates/loop-plate-pin-grey.webp?inline';
 import starEmpty from '../plates/loop-plate-star-empty.webp?inline';
 import star from '../plates/loop-plate-star-stamped.webp?inline';
 import table from '../plates/loop-plate-table.webp?inline';
+import againGlyph from '../glyphs/again.svg?raw';
+import chapterGlyph from '../glyphs/chapter.svg?raw';
+import condAircraftGlyph from '../glyphs/cond-aircraft.svg?raw';
+import condAirdefenceGlyph from '../glyphs/cond-airdefence.svg?raw';
+import condLineGlyph from '../glyphs/cond-line.svg?raw';
+import condMultiGlyph from '../glyphs/cond-multi.svg?raw';
+import condPositionGlyph from '../glyphs/cond-position.svg?raw';
+import condThriftGlyph from '../glyphs/cond-thrift.svg?raw';
+import condTimeGlyph from '../glyphs/cond-time.svg?raw';
+import crossGlyph from '../glyphs/cross.svg?raw';
+import currencyGlyph from '../glyphs/currency.svg?raw';
+import lockGlyph from '../glyphs/lock.svg?raw';
+import nextGlyph from '../glyphs/next.svg?raw';
+import playGlyph from '../glyphs/play.svg?raw';
+import tickGlyph from '../glyphs/tick.svg?raw';
 import sheet from './outer.css?inline';
 
 /** The screens' own plates (src/ui/plates; the metal, the glass, the price tag and the caps are the kit's), by the
@@ -41,15 +55,17 @@ const PLATES: Readonly<Record<string, string>> = {
   '--loop-pin-blue': pinBlue, '--loop-pin-cerise': pinCerise, '--loop-pin-grey': pinGrey, '--loop-star': star, '--loop-star-empty': starEmpty,
 };
 
-/** The pictograms' drawings (src/ui/glyphs, the kit's: a 24-unit grid, drawn in the colour of the text), by name. */
-const GLYPHS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('../glyphs/*.svg', { query: '?raw', import: 'default', eager: true }))
-  .map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]));
-
-/** The pictogram of each star condition. */
-const CONDITION: Readonly<Record<ConditionLine['is'], string>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi' };
-
 /** An upgrade's pictogram (a card with a plus) until each has its own. */
 const UPGRADE = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>';
+
+/** The pictograms' drawings (src/ui/glyphs, the kit's: a 24-unit grid, drawn in the colour of the text), by name:
+ * each file named here, so one taken away stops the build instead of leaving a control blank. */
+const GLYPHS = Object.fromEntries(Object.entries({
+  again: againGlyph, chapter: chapterGlyph, 'cond-aircraft': condAircraftGlyph, 'cond-airdefence': condAirdefenceGlyph, 'cond-line': condLineGlyph, 'cond-multi': condMultiGlyph, 'cond-position': condPositionGlyph, 'cond-thrift': condThriftGlyph, 'cond-time': condTimeGlyph, cross: crossGlyph, currency: currencyGlyph, lock: lockGlyph, next: nextGlyph, play: playGlyph, tick: tickGlyph,
+}).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]).concat([['upgrade', UPGRADE]])) as Record<'again' | 'chapter' | 'cond-aircraft' | 'cond-airdefence' | 'cond-line' | 'cond-multi' | 'cond-position' | 'cond-thrift' | 'cond-time' | 'cross' | 'currency' | 'lock' | 'next' | 'play' | 'tick' | 'upgrade', string>;
+
+/** The pictogram of each star condition. */
+const CONDITION: Readonly<Record<ConditionLine['is'], keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi' };
 
 /** The rough edges of ink and wax: a grease pencil's line, a rubber stamp's ink, a pencilled mark. */
 const DEFS = '<svg class="defs" aria-hidden="true"><defs>'
@@ -71,8 +87,8 @@ const MOST_OFFERS = 8;
 const FUNDS_MS = 250, PAY_MS = 700, PAY_AFTER_MS = 900;
 
 /** Pictogram `name` as an SVG: class `cls`, its strokes `width` thick, drawn through filter `filter` if given. */
-function glyph(name: string, cls = '', width = 2.3, filter = ''): string {
-  const body = GLYPHS[name] ?? name;
+function glyph(name: keyof typeof GLYPHS, cls = '', width = 2.3, filter = ''): string {
+  const body = GLYPHS[name];
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${filter ? `<g filter="url(#${filter})">${body}</g>` : body}</svg>`;
 }
 
@@ -120,7 +136,7 @@ function missionTag(t: MissionTile, j: number): string {
 function offerCard(o: OfferTile, j: number): string {
   const name = o.id.replace(/-/g, ' ').toUpperCase(), picture = portraitOf(o.id);
   const body = o.kind === 'upgrade'
-    ? `<div class="paper">${glyph(UPGRADE)}<div class="name">${name}</div></div>`
+    ? `<div class="paper">${glyph('upgrade')}<div class="name">${name}</div></div>`
     : `<div class="name light">${name}</div><div class="frame"><div class="glass kit-glass"></div>${picture ? `<img data-src="${picture}" alt="" draggable="false">` : glyph('cond-aircraft')}</div>`;
   return `<button class="offer ${o.kind === 'upgrade' ? 'card' : 'unit'}" data-offer="${o.id}" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
     + `<div class="body">${body}</div><div class="tag"><b>${o.price}</b></div>`
@@ -189,7 +205,7 @@ function showChapter(s: ChapterScreen, isFirst: boolean): void {
 /** A new chapter screen in `host`: its things, and its presses and keys (a tag picks its mission, and plays it once
  * picked; the cap plays the one picked; a number key plays that mission; an offer is bought). */
 function newChapter(host: HTMLElement, m: ChapterModel): ChapterScreen {
-  const root = screenIn(host, 'chapter');
+  const root = screenIn(host, m.next ? 'chapter' : 'chapter last');
   const s: ChapterScreen = { root, key: makeOf(m), model: m, picked: null, funds: m.currency, play: () => {}, buy: () => {} };
   root.innerHTML = chapterHtml(m);
   loadPictures(root);
@@ -218,12 +234,12 @@ export function chapterScreen(host: HTMLElement, m: ChapterModel, play: (id: str
 }
 
 /** One star of the result with what is under it: the star stamped if earned; its pictogram (the win's, or its
- * condition's) with a tick or a cross (on a loss only the win is crossed); a condition's figure against its target. */
+ * condition's) with a tick or a cross (on a loss only the win is crossed). */
 function resultSlot(r: ResultModel, j: number): string {
   const c = r.conditions[j - (r.stars.length - r.conditions.length)], isMet = c ? c.isMet : r.won;
   const mark = !r.won && c ? '' : glyph(isMet ? 'tick' : 'cross', `mark ${isMet ? 'yes' : 'no'}`, 3.4, 'loop-rough');
   return `<div class="slot ${r.stars[j] ? 'on' : ''}" style="--k:${j}"><i></i><div class="cond">${glyph(c ? CONDITION[c.is] : 'cond-position', 'pic')}${mark}</div>`
-    + `<div class="fig">${c ? `<b>${c.figure}/${c.target}</b>` : ''}</div></div>`;
+    + '</div>';
 }
 
 /** The result screen of `r` in `host`: `again`, `next` (no cap without a next mission) and `chapter`. */
