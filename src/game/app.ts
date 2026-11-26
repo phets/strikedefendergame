@@ -98,6 +98,10 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   const area = await loadArea();
   const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, 1985);
+  // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
+  // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
+  const cash = Number(new URLSearchParams(location.search).get('cash') ?? (window as { __startCash?: number }).__startCash ?? 0);
+  if (cash > 0) battle.money = cash;
   const pos = BALANCE.position;
   /** The asset picked (its card glows; the cursor ring is its): the first at the start. */
   let picked = 0;
