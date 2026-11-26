@@ -1,0 +1,22 @@
+{
+ "about": "What the strike game's F-16C (a video game asset) is made from.",
+ "model": {
+  "title": "lowpoly_f16_block_70.glb",
+  "by": "\"Lowpoly F16 Block 70\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/lowpoly-f16-block-70-52c6f5ad114c48adad7a3205a53a56ab",
+  "file": "source/lowpoly_f16_block_70.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/aircraft/f16block70/)",
+  "changes": "the packed copy leaves out the conformal tanks, dorsal spine, gear and stores; corrects the span (x scaled by 0.836); cuts the flaperons and rudder out at their hinges; merges its parts into the game's nodes; adds the build's own pylons, LAU-88s and AGM-65s; makes three levels by simplification and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {"what": "length 15.03 m, the model scaled evenly to it", "from": "the F-16C's published length"},
+  {"what": "span 9.45 m at the wingtips (without missiles): the x correction 0.836", "from": "the F-16's published span; the source's wingtips at 3.0 of its 3.99 length"},
+  {"what": "stations 3 and 7 at 3.0 m from the axis; the LAU-88 triple launcher; the AGM-65A/B at 2.49 m by 0.305 m", "from": "published F-16 station and store figures"},
+  {"what": "flaperon chord 0.62 m, from 1.25 to 3.65 m out; limits -23 to 20 degrees; stabilators +-25; rudder +-30", "from": "published F-16 control surface figures, placed on the source's wing"}
+ ],
+ "scheme": {"what": "Hill Grey II: FS 36118 gunship grey, FS 36270 medium grey, FS 36375 light ghost grey", "from": "the period's published F-16 paint scheme"},
+ "textures": [
+  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
+ ]
+}
