@@ -11,7 +11,8 @@
  * - `hit`: every HUD thing jolts once (`jolt`); the world's shake and red edge are the picture's;
  * - `waveBeaten`: a slip with the wave's number comes down at the top centre, a tick is stamped on it, it leaves;
  * - `waveTick`: the wave's countdown pulses (`tick`);
- * - `starMet`, `starFailed`: the star's row in the objectives lights once (`lit`), or flashes red once (`fail`);
+ * - `starMet`, `starFailed`: the star's row in the objectives lights once (`lit`), or flashes red once (`fail`), and
+ *   a small tag of the row (its label and figure) shows for a moment at the top centre;
  * - `over`: the HUD slides off its edges (`kit-over` on the root).
  *
  * @module
@@ -55,7 +56,12 @@ export function feedback(at: () => { x: number; y: number } | null) {
         if (c.is === 'hit') for (const el of document.querySelectorAll('.assets, .economy, .hud, .wave-strip, .request')) flash(el, 'jolt');
         if (c.is === 'waveTick') flash(document.querySelector('.wave-strip'), 'tick');
         if (c.is === 'waveBeaten') passing('wave-slip', `<div class="slip"><span>WAVE</span><b>${c.wave}</b><i class="stamp">${tickGlyph}</i></div>`);
-        if (c.is === 'starMet' || c.is === 'starFailed') flash(document.querySelector(`.objectives .row[data-id="${CSS.escape(c.id)}"]`), c.is === 'starMet' ? 'lit' : 'fail');
+        if (c.is === 'starMet' || c.is === 'starFailed') {
+          // The star's row flashes; and a small tag of it (its label and figure) shows once at the top centre.
+          const row = document.querySelector(`.objectives .row[data-id="${CSS.escape(c.id)}"]`);
+          flash(row, c.is === 'starMet' ? 'lit' : 'fail');
+          if (row) passing(`star-tag ${c.is === 'starMet' ? 'met' : 'failed'}`, `<span>${row.querySelector('.label')?.textContent ?? ''}</span><b>${row.querySelector('.now')?.textContent ?? ''}</b>`);
+        }
         if (c.is === 'over') document.documentElement.classList.add('kit-over');
         if (c.is === 'moneyIn') {
           const from = at(), to = document.querySelector('.economy .counter')?.getBoundingClientRect();

@@ -1,27 +1,37 @@
 /* The objectives (src/ui/objectives.ts), of the kit (src/ui/kit.css: lengths in em, a hundredth of the screen's
    height; the paints, poses and timings are the style's tokens, src/ui/styles/<name>.css). A small card under the
-   wave's strip, top left: one row a star. At most 17 % of the screen's width and 15 % of its height. */
+   wave's strip, top left: one row a star, read at a glance: labels 14 px at 1280 x 720. At most 20 % of the screen's
+   width and 17 % of its height. */
 .objectives { position: fixed; left: 2.4em; top: 9.6em; z-index: 1; }
 .objectives.none { display: none; }
-.objectives .unit { display: flex; flex-direction: column; gap: .3em; width: 29.6em; padding: .8em 1em; border-radius: var(--kit-radius-s); background: var(--kit-strip-bg); box-shadow: 0 1em 1.4em rgba(var(--kit-shadow-rgb), .4); color: var(--kit-ink); transform-origin: 0 0; transform: var(--kit-pose-strip); transition: width var(--kit-t) ease-out; }
-.objectives .row { display: flex; align-items: center; gap: .6em; height: 3.7em; transition: opacity var(--kit-t); }
-/* The star's lamp: dark while open, lit when met, dark with a red bar when failed. */
-.objectives .star { position: relative; flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #5a5d55, #1b1d18 70%); box-shadow: inset 0 0 0 .14em rgba(var(--kit-shadow-rgb), .7); transition: background-color var(--kit-t-quick), box-shadow var(--kit-t-quick); }
+.objectives .unit { display: flex; flex-direction: column; gap: .25em; width: 35.2em; padding: .9em 1em; border-radius: var(--kit-radius-s); background: var(--kit-strip-bg); box-shadow: 0 1em 1.4em rgba(var(--kit-shadow-rgb), .4); color: var(--kit-ink); transform-origin: 0 0; transform: var(--kit-pose-strip); transition: width var(--kit-t) ease-out; }
+.objectives .row { display: flex; align-items: center; gap: .5em; height: 4.3em; }
+/* The star's lamp: dark while open, lit when met, dark with a red bar through it when failed. */
+.objectives .star { position: relative; flex: none; width: 2.1em; height: 2.1em; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #5a5d55, #1b1d18 70%); box-shadow: inset 0 0 0 .14em rgba(var(--kit-shadow-rgb), .7); transition: background-color var(--kit-t-quick), box-shadow var(--kit-t-quick); }
 .objectives .row.met .star { background: radial-gradient(circle at 36% 30%, #fff 0, #ffe6b8 24%, var(--kit-aa) 62%, #9a5a06 100%); box-shadow: inset 0 0 0 .14em rgba(var(--kit-shadow-rgb), .5), 0 0 .8em var(--kit-aa); }
-.objectives .row.failed .star::after { content: ""; position: absolute; left: -.25em; right: -.25em; top: 50%; height: .34em; margin-top: -.17em; border-radius: .1em; background: var(--kit-theirs); rotate: -24deg; }
-.objectives .picto { flex: none; width: 2.5em; height: 2.5em; }
+.objectives .row.failed .star::after { content: ""; position: absolute; left: -.35em; right: -.35em; top: 50%; height: .42em; margin-top: -.21em; border-radius: .1em; background: var(--kit-theirs); rotate: -24deg; }
+.objectives .picto { flex: none; width: 2.9em; height: 2.9em; }
 .objectives .picto svg { display: block; width: 100%; height: 100%; }
-.objectives .label { flex: 1; min-width: 0; font-size: 1.7em; line-height: 1; white-space: nowrap; overflow: hidden; }
-.objectives .target { flex: none; font-size: 1.7em; line-height: 1; padding: .2em .35em; border-radius: .15em; white-space: nowrap; background: rgba(var(--kit-shadow-rgb), .12); }
-.objectives .now { flex: none; min-width: 3.1em; text-align: right; font-size: 2em; line-height: 1; font-weight: 400; white-space: nowrap; }
+.objectives .label { flex: 1; min-width: 0; font-size: 1.95em; line-height: 1; white-space: nowrap; }
+.objectives .target { flex: none; font-size: 1.7em; line-height: 1; padding: .2em .3em; border-radius: .15em; white-space: nowrap; background: rgba(var(--kit-shadow-rgb), .12); }
+.objectives .now { flex: none; min-width: 2.6em; text-align: right; font-size: 2.2em; line-height: 1; font-weight: 400; white-space: nowrap; }
+/* Met: its lamp and a bright figure. Failed: the row the eye must find: its label and figure in red at full strength
+   (nothing dimmed). */
 .objectives .row.met .now { color: var(--kit-green); }
-.objectives .row.failed { opacity: .5; }
-.objectives .row.failed .now { color: var(--kit-red); }
-/* Just met: the row lights once. Just failed: it flashes red once (and stays dim). */
+.objectives .row.failed :is(.label, .now, .picto) { color: var(--kit-red); }
+/* Just met: the row lights once. Just failed: it flashes red once. */
 .objectives .row.lit { animation: obj-lit var(--kit-t-in) ease-out; }
 @keyframes obj-lit { 0% { background-color: rgba(255, 170, 40, .7); scale: 1.04; } 100% { background-color: transparent; } }
 .objectives .row.fail { animation: obj-fail var(--kit-t) ease-out; }
-@keyframes obj-fail { 0% { background-color: rgba(226, 56, 43, .8); opacity: 1; } 100% { background-color: transparent; } }
+@keyframes obj-fail { 0% { background-color: rgba(226, 56, 43, .8); } 100% { background-color: transparent; } }
 /* While a call is drawn near it: its lamps and figures only. */
-.objectives.slim .unit { width: 10.4em; }
+.objectives.slim .unit { width: 11.6em; }
 .objectives.slim :is(.picto, .label, .target) { display: none; }
+
+/* A star just met or just failed, said once where the player is looking: a small tag of its row (the label and the
+   figure only) at the top centre, for a moment. */
+.star-tag { position: fixed; left: 50%; top: 3em; z-index: 3; pointer-events: none; translate: -50% 0; display: flex; align-items: baseline; gap: .9em; padding: .7em 1.4em; border-radius: var(--kit-radius-s); background: var(--kit-strip-bg); box-shadow: 0 1em 1.4em rgba(var(--kit-shadow-rgb), .4); color: var(--kit-green); animation: obj-tag var(--kit-t-tag) ease-out forwards; }
+.star-tag.failed { color: var(--kit-red); }
+.star-tag span { font-size: 2.6em; line-height: 1; white-space: nowrap; }
+.star-tag b { font-size: 3em; line-height: 1; font-weight: 400; white-space: nowrap; }
+@keyframes obj-tag { 0% { opacity: 0; translate: -50% -3em; scale: 1.15; } 12%, 82% { opacity: 1; translate: -50% 0; scale: 1; } 100% { opacity: 0; translate: -50% -3em; } }
