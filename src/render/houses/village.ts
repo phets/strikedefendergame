@@ -64,6 +64,8 @@ function houseMesh(s: ReturnType<typeof houseShapes>, tex: TrimTextures): THREE.
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
+  geo.setAttribute('aAlong', new THREE.BufferAttribute(s.tangent, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
   geo.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
   geo.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
   geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 3));
