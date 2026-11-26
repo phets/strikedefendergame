@@ -55,6 +55,8 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
   const glint = vec3(1, 0.93, 0.8).mul(max(normalWorld.dot(half), 0).pow(GLINT.power).mul(GLINT.strength).mul(glintOn));
   const rim = vec3(0.55, 0.75, 0.95).mul(float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2).mul(1.4)).add(glint);
   const isFlash = (m: THREE.Material) => m.name.endsWith('muzzle_flash');
+  /** A rotor disc's material (the Cobra's): blended, kept as it is, unrimmed. */
+  const isDisc = (m: THREE.Material) => m.name.endsWith('_disc');
 
   /** `source` made ready and cloned PER_TYPE times. */
   const kindOf = (source: THREE.Object3D): Kind => {
@@ -63,7 +65,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     const rimmed = new Map<THREE.Material, THREE.Material>();
     source.traverse(o => {
       const m = o as THREE.Mesh, src = m.material as THREE.MeshStandardMaterial;
-      if (!m.isMesh || isFlash(src)) return;
+      if (!m.isMesh || isFlash(src) || isDisc(src)) return;
       if (!rimmed.has(src)) {
         const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
         mat.emissiveNode = rim;
@@ -86,6 +88,17 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
         if (u.weapon && u.weapon !== 'gau8') stores.push({ node: o, weapon: u.weapon, round: u.round ?? 1 });
         if (u.spin) spins.push(o);
       });
+      // A rotor turning at game rate is its disc, not its blades (a spinning bar strobes: 3D MODELS' note): the disc
+      // lifted onto the rotor's parent where it stands and shown, the bladed rotor hidden. Where a level has no disc
+      // (the far one) its blades spin.
+      for (const r of [...spins]) {
+        const disc = r.children.find(c => (c.userData as { hiddenByDefault?: boolean }).hiddenByDefault);
+        if (!disc || !r.parent) continue;
+        r.parent.attach(disc);
+        disc.visible = true;
+        r.visible = false;
+        spins.splice(spins.indexOf(r), 1);
+      }
       root.visible = false;
       scene.add(root);
       return { root, levels, stores, spins, heading: NaN };
@@ -116,8 +129,8 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     // Its spent stores hidden: a store shows while its weapon has at least its round left.
     const view = s.hud?.assets.find(v => v.spec.id === a.asset);
     for (const st of one.stores) { const w = view?.weapons.find(q => q.spec.id === st.weapon); st.node.visible = !w || w.rounds >= st.round; }
-    // (A main rotor about its own +Y, a tail rotor about its own +X: the Cobra's README.)
-    for (const r of one.spins) r.rotation[r.name.includes('tail') ? 'x' : 'y'] = (s.clock.time * SPIN_HZ * 2 * Math.PI) % (2 * Math.PI);
+    // (About the axis its extras.spin names: the Cobra's main rotor +Y, its tail rotor +X.)
+    for (const r of one.spins) r.rotation[String((r.userData as { spin?: string }).spin).toLowerCase().includes('x') ? 'x' : 'y'] = (s.clock.time * SPIN_HZ * 2 * Math.PI) % (2 * Math.PI);
   };
 
   return {
