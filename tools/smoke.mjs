@@ -72,6 +72,14 @@ try {
     await page.mouse.up();
     await page.keyboard.press('KeyP');
     const t = await page.evaluate(() => window.__strike.time());
+    // A second picture path (the third argument): the camera over the aircraft as it flies the pass, under fire.
+    if (process.argv[3]) {
+      await page.waitForFunction(() => window.__strike.lookAtPlane(600), null, { timeout: 60000, polling: 100 });
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.__strike.lookAtPlane(600));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: process.argv[3] });
+    }
     await page.waitForFunction(t0 => window.__strike.time() > t0 + 30, t, { timeout: 60000 });
     flown = hpBefore - Math.max(0, await page.evaluate(() => window.__strike.airHp('hog')));
   }
