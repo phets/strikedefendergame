@@ -21,7 +21,7 @@ like any other model.
   - facing `facing` (−Z, the parapet's front);
   - the pad's `padWidth` (5.4 m) and `padLength` (9.2 m), room for an M1 with a margin;
   - the crest heights.
-- **`extras.size`:** about 14 × 12.7 m overall, 1.73 m high with the sandbags.
+- **`extras.size`:** 12.75 m long and 11.9 m wide overall, 1.73 m high with the sandbags.
 - **Material:** one, `position`, on a 2048 set beside the GLB (`position_albedo.png`, `position_normal.png`,
   `position_orm.png`); the layout is in `position.json`.
 
