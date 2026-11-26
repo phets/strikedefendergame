@@ -11,8 +11,9 @@ import type { Area } from '../area/area';
 import { groundMesh } from './standin/ground';
 import { roadsMesh } from './standin/roads';
 import { unitsLayer, type BurstPose, type UnitPose } from './standin/units';
+import { aircraftLayer, type AircraftPose } from './standin/aircraft';
 
-export type { BurstPose, UnitPose };
+export type { AircraftPose, BurstPose, UnitPose };
 
 /** The camera as the game's input leaves it: the point looked at (the rules' frame, m), the bearing it is seen from
  * (rad, clockwise from north), the tilt above the ground (rad) and the distance, m. The view owns the projection and
@@ -30,6 +31,8 @@ export interface Snapshot {
   bursts: readonly BurstPose[];
   /** Every hit that has landed (a lasting scorch mark each). */
   marks: readonly BurstPose[];
+  /** The aircraft on their passes. */
+  aircraft: readonly AircraftPose[];
 }
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
@@ -73,7 +76,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
   sun.position.set(-0.5, 0.8, 0.4);
   const ground = groundMesh(area);
   scene.add(sun, ground, roadsMesh(area));
-  const units = unitsLayer(scene);
+  const units = unitsLayer(scene), planes = aircraftLayer(scene);
   const cam = new THREE.PerspectiveCamera(35, 1, 10, 80000);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   /** The metres one pixel covers at a point of the rules' frame. */
@@ -85,6 +88,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();
       units.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
+      planes.update(s.aircraft, perPx);
       renderer.render(scene, cam);
     },
     resize(w, h) {
@@ -107,6 +111,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
     metresPerPx: p => perPx(p.x, p.y, p.z),
     dispose() {
       units.dispose();
+      planes.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();
       renderer.dispose();
