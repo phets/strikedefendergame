@@ -282,11 +282,36 @@
   ]
  },
  "credit": "the build's own shape (tools/gen_ah1.py), lofted from the measured profile of a public-domain AH-1F three-view on Wikimedia Commons",
- "about": "AH-1F Cobra (1985), a video game asset: the build's own shape, lofted from a public-domain three-view's measured profile, packed in the A-10's format: levels near, middle and far, the same pivots in each. rotor spins about its own +Y (up), tail_rotor about its own +X (across); their blades rest along the span and along the boom. tow_1..tow_8: the TOW tubes under the stub wings (extras.weapon tow, extras.round 1 to 8 alternating right and left). One paint set in the Army's dark green; the A-10's damage mask. size: the real helicopter in metres.",
+ "about": "AH-1F Cobra (1985), a video game asset: the build's own shape, lofted from a public-domain three-view's measured profile, packed in the A-10's format: levels near, middle and far, the same pivots in each. rotor spins about its own +Y (up), tail_rotor about its own +X (across); their blades rest along the span and along the boom; rotor_disc and tail_rotor_disc, translucent and hidden by default, stand in for the blades when spinning. tow_1..tow_8: the TOW tubes under the stub wings (extras.weapon tow, extras.round 1 to 8 alternating right and left). One paint set in the Army's dark green; the A-10's damage mask. size: the real helicopter in metres.",
  "nodesAbout": {
   "fuselage": "everything fixed: the fuselage, the flat-plate canopy, stub wings and rails, skids, turret and gun, fin, stabilizer, mast",
   "rotor": "the main rotor (hub and two blades), spinning about its own +Y",
   "tail_rotor": "the tail rotor on the fin's left, spinning about its own +X",
-  "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8"
- }
+  "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8",
+  "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins"
+ },
+ "discs": [
+  {
+   "name": "rotor_disc",
+   "node": "rotor",
+   "radius": 6.7,
+   "plane": "xy",
+   "offset": [
+    0,
+    0,
+    0.04
+   ]
+  },
+  {
+   "name": "tail_rotor_disc",
+   "node": "tail_rotor",
+   "radius": 1.3,
+   "plane": "yz",
+   "offset": [
+    -0.02,
+    0,
+    0
+   ]
+  }
+ ]
 }
