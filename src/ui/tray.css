@@ -2,7 +2,7 @@
    height). */
 
 /* The one request control: a round rubber cap at the shelf's left end, pressed while the tray is open. */
-.request { position: fixed; left: 1.6em; bottom: 2.6em; z-index: 3; width: 9em; height: 9em; cursor: pointer; background: var(--kit-plate-cap-up) center / contain no-repeat; border-radius: 50%; filter: drop-shadow(0 .6em .5em rgba(0, 0, 0, .7)); transition: transform .12s, filter .12s; }
+.request { position: fixed; left: 1.6em; bottom: 2.6em; z-index: 3; width: 9em; height: 9em; cursor: pointer; background: var(--kit-plate-cap-up) center / contain no-repeat; filter: drop-shadow(0 .6em .5em rgba(0, 0, 0, .7)); transition: transform .12s, filter .12s; }
 .request.open { transform: translateY(.25em) scale(.97); filter: drop-shadow(0 .2em .25em rgba(0, 0, 0, .8)); background-image: var(--kit-plate-cap-down); }
 .request svg { position: absolute; inset: 31%; width: 38%; height: 38%; color: #e9e4cf; opacity: .9; transition: color .15s, transform .2s; }
 .request.open svg { color: var(--kit-cerise); transform: rotate(45deg); }

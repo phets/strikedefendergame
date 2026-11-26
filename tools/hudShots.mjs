@@ -11,7 +11,8 @@ import { chromium } from 'playwright';
 
 const prefix = process.argv[2];
 if (!prefix) throw new Error('hudShots: node tools/hudShots.mjs <prefix>');
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?cash=20000`;
+// The endless battle (`?mission=free`), with money for the whole roster.
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=free&cash=20000`;
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
   headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
