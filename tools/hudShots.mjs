@@ -13,8 +13,9 @@ import { chromium } from 'playwright';
 
 const prefix = process.argv[2];
 if (!prefix) throw new Error('hudShots: node tools/hudShots.mjs <prefix>');
-// The endless battle (`?mission=free`), with money for the whole roster.
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=free&cash=20000`;
+// The endless battle (`?mission=free`), with money for the whole roster; HUD_STYLE names the HUD's style (`?style=`).
+const file = pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href, style = process.env.HUD_STYLE ? `&style=${process.env.HUD_STYLE}` : '';
+const url = `${file}?mission=free&cash=20000${style}`;
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
   headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
@@ -27,6 +28,8 @@ try {
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // The picture's own debug readout (top left) is not the HUD's: out of the pictures.
   await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
+  // HUD_FLAT: the HUD alone over a flat ground (to compare two builds' HUDs point by point).
+  if (process.env.HUD_FLAT) await page.addStyleTag({ content: 'canvas, .overlay { visibility: hidden !important; } body { background: #5b6f4c !important; }' });
   /** Buys shop item `id` as a player does (the shop is opened first where it is a tray). */
   const buy = async id => {
     if (!(await page.locator('.tray.open').count())) await page.locator('.request').click();
@@ -93,6 +96,14 @@ try {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${prefix}-lost-${w}.png` });
     console.log(`hudShots: ${prefix}-lost-${w}.png`);
+  }
+  // Last, the screen between missions: the page opened with no mission.
+  await page.goto(`${file}?x=1${style}`, { waitUntil: 'load', timeout: 180000 });
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${prefix}-chapter-${w}.png` });
+    console.log(`hudShots: ${prefix}-chapter-${w}.png`);
   }
 } finally {
   await browser.close();

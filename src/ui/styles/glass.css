@@ -1,0 +1,116 @@
+/* The style "glass" (a video game's HUD): a proof that a style can bend the kit far (src/ui/style.ts). Thin dark
+   translucent panels that blur the world behind them, hairline borders, corner brackets, one orange accent, a white
+   condensed sans; no metal, no paper, no rubber. It sets the tokens it changes (src/ui/styles/kit.css has them all) and,
+   where its shapes differ, its own rules. Rough on purpose. */
+:root[data-style="glass"] .kit {
+  --glass-accent: #ff8a1f; --glass-pane: rgba(10, 14, 18, .5); --glass-line: rgba(255, 255, 255, .32);
+  --kit-face: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif; --kit-weight: 600;
+  --kit-pencil: #fff; --kit-chalk: #fff; --kit-chalk-rgb: 255, 255, 255; --kit-soft: #fff; --kit-soft-rgb: 255, 255, 255; --kit-cap-ink: #fff;
+  --kit-cerise: var(--glass-accent); --kit-cerise-rgb: 255, 138, 31; --kit-cash: #fff; --kit-cash-rgb: 255, 255, 255; --kit-ours: #fff; --kit-ours-rgb: 255, 255, 255; --kit-theirs: var(--glass-accent);
+  --kit-edge-lit: transparent; --kit-thick-side: transparent; --kit-thick-a: transparent; --kit-thick-b: transparent; --kit-thick-c: transparent; --kit-thick-d: transparent; --kit-pit: rgba(255, 255, 255, .12);
+  --kit-radius: .15em; --kit-radius-s: .1em; --kit-radius-xs: 0;
+  --kit-t-snap: .09s; --kit-t-quick: .12s; --kit-t: .16s; --kit-t-in: .18s;
+  --kit-ease-pop: cubic-bezier(.2, .8, .2, 1); --kit-ease-soft: cubic-bezier(.2, .8, .2, 1); --kit-ease-hard: cubic-bezier(.2, .8, .2, 1); --kit-ease-snap: cubic-bezier(.2, .8, .2, 1);
+  /* No plate at all: a pressed cap is the accent, a struck slab two hairlines. */
+  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-tag: none; --kit-plate-acetate: none; --kit-plate-lever: none; --kit-plate-cap-up: none; --kit-plate-key-up: none;
+  --kit-plate-cap-down: linear-gradient(var(--glass-accent), var(--glass-accent)); --kit-plate-key-down: linear-gradient(var(--glass-accent), var(--glass-accent));
+  --kit-struck-bg: linear-gradient(to top right, transparent calc(50% - .12em), var(--glass-accent) calc(50% - .12em) calc(50% + .12em), transparent calc(50% + .12em)), linear-gradient(to bottom right, transparent calc(50% - .12em), var(--glass-accent) calc(50% - .12em) calc(50% + .12em), transparent calc(50% + .12em));
+  --kit-frame-border: 1px solid var(--glass-line); --kit-frame-image: none;
+  --kit-solid-bg: var(--glass-pane); --kit-solid-image: none; --kit-glass-bg: var(--glass-pane);
+  /* Shallower tilts; the picked slab comes forward. */
+  --kit-pose-slab: perspective(60em) rotateX(12deg); --kit-pose-slab-in: perspective(60em) rotateX(12deg) translateY(6em); --kit-pose-slab-lost: perspective(60em) rotateX(12deg); --kit-pose-slab-picked: perspective(60em) translateY(-2.2em) rotateX(0deg) scale(1.06);
+  --kit-pose-tray: perspective(110em) rotateX(8deg); --kit-pose-tray-shut: perspective(110em) rotateX(8deg) translateY(4em);
+  --kit-pose-money: perspective(60em) rotateY(-12deg); --kit-pose-clock: perspective(60em) rotateY(-12deg); --kit-pose-strip: perspective(60em) rotateY(12deg);
+  --kit-pose-panel: perspective(120em) rotateX(5deg); --kit-pose-panel-shut: perspective(120em) rotateX(5deg) translateY(3em);
+  --kit-thickness-slab: 0 1.2em 2em rgba(0, 0, 0, .35); --kit-thickness-card: 0 1.6em 2.4em rgba(0, 0, 0, .4); --kit-thickness-money: 0 1.2em 2em rgba(0, 0, 0, .35); --kit-thickness-clock: 0 1.2em 2em rgba(0, 0, 0, .35); --kit-thickness-panel: 0 3em 5em rgba(0, 0, 0, .5);
+  --kit-rail-edge: none; --kit-lip-edge: none; --kit-clip-edge: none;
+  --kit-port-bg: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .03)); --kit-port-bg-card: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .03));
+  --kit-port-veil: linear-gradient(to top, rgba(8, 11, 14, .85) 0%, transparent 46%); --kit-port-veil-card: linear-gradient(to top, rgba(8, 11, 14, .85) 0%, transparent 40%);
+  --kit-port-light: brightness(1.3) contrast(1.05) saturate(.55); --kit-port-light-card: brightness(1.3) contrast(1.05) saturate(.55); --kit-port-grey: grayscale(1) brightness(.7);
+  --kit-falloff: linear-gradient(to top, rgba(8, 11, 14, .55) 0%, transparent 100%); --kit-dim: rgba(6, 9, 12, .5);
+  --kit-lamp-bg: #fff; --kit-lamp-glow: 0 0 .8em rgba(255, 255, 255, .9); --kit-clip-bg: none; --kit-deck-bg: none; --kit-chip-bg: rgba(8, 11, 14, .78);
+  --kit-strip-bg: var(--glass-pane); --kit-strip-image: none; --kit-red-ink: #fff; --kit-price-ink: #fff; --kit-lack: var(--glass-accent); --kit-string: transparent;
+  --kit-tag-bg: rgba(8, 11, 14, .72); --kit-cap-up-bg: var(--glass-pane); --kit-key-up-bg: var(--glass-pane); --kit-lever-bg: #fff; --kit-slot-bg: rgba(255, 255, 255, .22);
+}
+/* Every pane blurs what is behind it; what had no frame gets the hairline. */
+:root[data-style="glass"] :is(.kit-glass, .kit-solid, .request, .hud button, .pause .cap, .tray .tag, .wave-strip .acetate) { -webkit-backdrop-filter: blur(1em) saturate(1.3); backdrop-filter: blur(1em) saturate(1.3); }
+:root[data-style="glass"] :is(.kit-solid, .request, .hud button, .pause .cap, .tray .tag, .wave-strip .acetate) { border: 1px solid var(--glass-line); filter: none; }
+/* Corner brackets, in the accent, on each main pane. */
+:root[data-style="glass"] :is(.assets .face, .tray .face, .economy .counter, .hud .glass, .pause .panel)::before {
+  content: ""; position: absolute; inset: -.5em; pointer-events: none; --b: var(--glass-accent); --l: 1.4em; --w: .16em;
+  background: linear-gradient(var(--b), var(--b)) 0 0 / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 0 0 / var(--w) var(--l), linear-gradient(var(--b), var(--b)) 100% 0 / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 100% 0 / var(--w) var(--l),
+    linear-gradient(var(--b), var(--b)) 0 100% / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 0 100% / var(--w) var(--l), linear-gradient(var(--b), var(--b)) 100% 100% / var(--l) var(--w), linear-gradient(var(--b), var(--b)) 100% 100% / var(--w) var(--l);
+  background-repeat: no-repeat; opacity: .0; transition: opacity var(--kit-t);
+}
+:root[data-style="glass"] :is(.assets .slab.picked .face, .tray .item:hover .face, .economy .counter, .hud .glass, .pause .panel)::before { opacity: 1; }
+/* The flights: no shelf, no clip; the picked one is ringed in the accent. */
+:root[data-style="glass"] .assets :is(.cast, .clip, .deck) { display: none; }
+:root[data-style="glass"] .assets .rail { border: 0; border-top: 1px solid var(--glass-line); border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; margin-top: .8em; }
+:root[data-style="glass"] .assets .rail span { font-size: 1.7em; width: 7.88em; opacity: .7; }
+:root[data-style="glass"] .assets .slab.picked .face { border-color: var(--glass-accent); }
+:root[data-style="glass"] .assets .slab.lost .face { filter: brightness(.6); }
+:root[data-style="glass"] .assets .name { font-size: 2.3em; letter-spacing: .05em; text-shadow: none; }
+:root[data-style="glass"] .assets .port, :root[data-style="glass"] .tray .port { margin: 0; border-radius: 0; }
+:root[data-style="glass"] .assets .port::after, :root[data-style="glass"] .tray .port::after { background: var(--kit-port-veil); }
+:root[data-style="glass"] .assets .pips i { width: .5em; height: 1.9em; box-shadow: none; }
+:root[data-style="glass"] .assets .pips i.off { background: rgba(255, 255, 255, .22); }
+:root[data-style="glass"] .assets .hp { height: .5em; margin: 0; box-shadow: none; }
+:root[data-style="glass"] .assets .lamp { width: 1em; height: 1em; }
+:root[data-style="glass"] .assets .chip { box-shadow: none; border-radius: 0; }
+/* The tray: tags are flat labels under their cards. */
+:root[data-style="glass"] .tray .lip { display: none; }
+:root[data-style="glass"] .tray .tag { transform: none; left: 0; right: 0; width: auto; height: 4.4em; margin: 0; bottom: -5.2em; padding: 0; }
+:root[data-style="glass"] .tray .tag b { font-weight: 600; }
+:root[data-style="glass"] .tray .item.short .tag b { opacity: .4; }
+:root[data-style="glass"] .tray .lack { bottom: -3.6em; font-size: 2.2em; text-shadow: none; }
+:root[data-style="glass"] .tray .name { text-shadow: none; letter-spacing: .05em; }
+:root[data-style="glass"] .request svg { color: #fff; }
+:root[data-style="glass"] .request.open { transform: none; }
+/* The gauges: white numerals, no ghost digits, no glow. */
+:root[data-style="glass"] .economy .ghost { visibility: hidden; }
+:root[data-style="glass"] .economy .cash, :root[data-style="glass"] .hud .time, :root[data-style="glass"] .wave-strip :is(b, .to) { text-shadow: none; }
+:root[data-style="glass"] .economy .sign { filter: none; color: var(--glass-accent); }
+:root[data-style="glass"] .wave-strip .acetate { box-shadow: none; }
+:root[data-style="glass"] .wave-strip svg { color: var(--glass-accent); }
+:root[data-style="glass"] .hud button:active, :root[data-style="glass"] .hud.paused .play, :root[data-style="glass"] .pause .cap:is(.on, :active, .holding) { transform: none; color: #0b0e12; }
+/* The pause panel: a thin white lever, hairline caps. */
+:root[data-style="glass"] .pause .knob { width: .9em; height: 5.4em; top: 2.4em; margin-left: -.45em; filter: none; }
+:root[data-style="glass"] .pause .slot { box-shadow: none; height: .3em; top: 5em; }
+:root[data-style="glass"] .pause .level.on i { background: var(--glass-accent); box-shadow: 0 0 .8em var(--glass-accent); }
+:root[data-style="glass"] .pause .level i { background: rgba(255, 255, 255, .2); box-shadow: none; }
+:root[data-style="glass"] .pause .line + .line { box-shadow: inset 0 1px 0 var(--glass-line); }
+
+/* ---- The screens between missions: no table, no paper, no metal: panes on a dark ground, flat on the screen. The
+   screens' own plates are set on the element (src/ui/outer/outerScreens.ts), so they are put out with !important. ---- */
+:root[data-style="glass"] .loop.kit {
+  --loop-map: none !important; --loop-paper: none !important; --loop-table: none !important; --loop-pin-blue: none !important; --loop-pin-cerise: none !important; --loop-pin-grey: none !important; --loop-star: none !important; --loop-star-empty: none !important;
+  --kit-ink: #fff; --kit-red: var(--glass-accent); --kit-green: #fff; --kit-name-weight: 600; --kit-num-weight: 600;
+  --loop-pose: none; --loop-ground: radial-gradient(120% 90% at 50% 20%, #1c252e 0%, #080a0d 100%); --loop-wood: none; --loop-lamp: none; --loop-lamp-result: none;
+  --loop-paper-bg: var(--glass-pane); --loop-paper-edge: none; --loop-metal-drop: none; --loop-plate-image: none; --loop-frame-image: none; --loop-light: #fff; --loop-cap-ink: #fff;
+  --loop-cap-bg: var(--glass-pane); --loop-clip-bg: none; --loop-keytag: var(--glass-accent); --loop-string: transparent; --loop-tag-bg: rgba(8, 11, 14, .72); --loop-board-bg: var(--glass-pane); --loop-board-edge: none;
+  --loop-rule: var(--glass-line); --loop-rule-ring: var(--glass-line);
+  --loop-map-bg: linear-gradient(var(--glass-line), var(--glass-line)) 0 0 / 100% 1px no-repeat, repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 6em), repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 6em), rgba(10, 14, 18, .5);
+}
+:root[data-style="glass"] .loop :is(.paper, .plate, .frame, .map, .cap, .tag, .board) { border: 1px solid var(--glass-line); border-radius: .15em; }
+:root[data-style="glass"] .loop :is(.map, .title, .funds, .tally, .next, .console, .board, .pay) { transform: none; filter: none; }
+:root[data-style="glass"] .loop .ctl { transform: translateX(-50%); }
+:root[data-style="glass"] .loop :is(.mission, .offer) { --tilt: 0deg !important; --tt: 0deg !important; }
+:root[data-style="glass"] .loop .title { border-width: 0 0 0 .3em; border-color: var(--glass-accent); background: none; padding-left: 1em; }
+:root[data-style="glass"] .loop .clip, :root[data-style="glass"] .loop .next .fold, :root[data-style="glass"] .loop .ring { display: none; }
+/* Stars and pins without pictures: cut shapes, the accent when earned or picked. */
+:root[data-style="glass"] .loop :is(.stars i, .tally .row i, .tally .big i, .next .band i, .trio .slot > i) { background: rgba(255, 255, 255, .2); clip-path: polygon(50% 4%, 61% 38%, 97% 38%, 68% 59%, 79% 94%, 50% 73%, 21% 94%, 32% 59%, 3% 38%, 39% 38%); }
+:root[data-style="glass"] .loop :is(.stars i.on, .tally .row i.on, .tally .big i, .next .band i, .trio .slot.on > i) { background: var(--glass-accent); }
+:root[data-style="glass"] .loop .pin { width: 1.4em; height: 1.4em; left: -.7em; top: -.7em; background: #fff; }
+:root[data-style="glass"] .loop .mission.flip .pin { left: 18.8em; }
+:root[data-style="glass"] .loop .mission.now .pin { background: var(--glass-accent); transform: none; }
+:root[data-style="glass"] .loop .mission.now .slip { border-color: var(--glass-accent); box-shadow: 0 0 1.6em rgba(255, 138, 31, .35); }
+:root[data-style="glass"] .loop .mission.locked .pin { background: rgba(255, 255, 255, .3); }
+:root[data-style="glass"] .loop .phos { color: #fff; }
+:root[data-style="glass"] .loop .phos :is(svg, span), :root[data-style="glass"] .loop .light { filter: none; text-shadow: none; }
+:root[data-style="glass"] .loop .phos svg { color: var(--glass-accent); }
+:root[data-style="glass"] .loop .cap:not(:disabled):active { background: var(--glass-accent); }
+:root[data-style="glass"] .loop .keytag { color: #0b0e12; box-shadow: none; }
+:root[data-style="glass"] .loop .tag { left: 0; right: 0; width: auto; margin: 0; height: 4.6em; bottom: -5.4em; padding: 0; }
+:root[data-style="glass"] .loop .offer.own .tag { transform: none; }
+:root[data-style="glass"] .loop .offer.unit .frame { border-width: 1px; }
+:root[data-style="glass"] .loop .offer.unit img { max-height: 80%; top: 58%; filter: brightness(1.3) saturate(.55); }

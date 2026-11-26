@@ -2,50 +2,50 @@
    height). */
 
 /* The one request control: a round rubber cap at the shelf's left end, pressed while the tray is open. */
-.request { position: fixed; left: 1.6em; bottom: 2.6em; z-index: 3; width: 9em; height: 9em; cursor: pointer; background: var(--kit-plate-cap-up) center / contain no-repeat; filter: drop-shadow(0 .6em .5em rgba(0, 0, 0, .7)); transition: transform .12s, filter .12s; }
-.request.open { transform: translateY(.25em) scale(.97); filter: drop-shadow(0 .2em .25em rgba(0, 0, 0, .8)); background-image: var(--kit-plate-cap-down); }
-.request svg { position: absolute; inset: 31%; width: 38%; height: 38%; color: #e9e4cf; opacity: .9; transition: color .15s, transform .2s; }
+.request { position: fixed; left: 1.6em; bottom: 2.6em; z-index: 3; width: 9em; height: 9em; cursor: pointer; background: var(--kit-cap-up-bg); filter: drop-shadow(0 .6em .5em rgba(var(--kit-shadow-rgb), .7)); transition: transform var(--kit-t-snap), filter var(--kit-t-snap); }
+.request.open { transform: translateY(.25em) scale(.97); filter: drop-shadow(0 .2em .25em rgba(var(--kit-shadow-rgb), .8)); background-image: var(--kit-plate-cap-down); }
+.request svg { position: absolute; inset: 31%; width: 38%; height: 38%; color: var(--kit-cap-ink); opacity: .9; transition: color var(--kit-t-quick), transform var(--kit-t); }
 .request.open svg { color: var(--kit-cerise); transform: rotate(45deg); }
 
 /* Open, the world dims a little behind the tray, and a press on it closes the tray. */
-.tray { position: fixed; inset: 0; z-index: 2; visibility: hidden; pointer-events: none; transition: visibility 0s .2s; }
+.tray { position: fixed; inset: 0; z-index: 2; visibility: hidden; pointer-events: none; transition: visibility 0s var(--kit-t); }
 .tray.open { visibility: visible; pointer-events: auto; transition: none; }
-.tray .dim { position: absolute; inset: 0; opacity: 0; transition: opacity .2s; background: radial-gradient(120% 90% at 50% 58%, rgba(4, 7, 6, .5) 0%, rgba(4, 7, 6, .68) 100%); }
+.tray .dim { position: absolute; inset: 0; opacity: 0; transition: opacity var(--kit-t); background: var(--kit-dim); }
 .tray.open .dim { opacity: 1; }
 
 /* The tray: a shelf centred above the flights, tilted back in perspective about its own centre, rising from the cap. */
-.tray .shelf { position: absolute; left: 50%; bottom: 33em; display: flex; gap: 5em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: translateX(-50%) perspective(110em) rotateX(42deg) translateY(10em); opacity: 0; transition: transform .22s cubic-bezier(.2, .9, .3, 1.15), opacity .16s; }
-.tray.open .shelf { transform: translateX(-50%) perspective(110em) rotateX(13deg); opacity: 1; }
+.tray .shelf { position: absolute; left: 50%; bottom: 33em; display: flex; gap: 5em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: translateX(-50%) var(--kit-pose-tray-shut); opacity: 0; transition: transform var(--kit-t-in) var(--kit-ease-soft), opacity var(--kit-t-quick); }
+.tray.open .shelf { transform: translateX(-50%) var(--kit-pose-tray); opacity: 1; }
 .tray .group { position: relative; display: flex; gap: 1.1em; padding: 0 1.2em 4.6em; transform-style: preserve-3d; }
 /* Each group's lip: the shelf's thickness, its top edge lit, its shadow on the world. */
-.tray .lip { position: absolute; left: 0; right: 0; bottom: 2.4em; height: 2.2em; border-radius: .3em; border-image-width: .9em; box-shadow: inset 0 .22em 0 rgba(255, 255, 225, .6), 0 1.6em 2em rgba(0, 0, 0, .75); }
+.tray .lip { position: absolute; left: 0; right: 0; bottom: 2.4em; height: 2.2em; border-radius: var(--kit-radius-s); border-image-width: .9em; box-shadow: var(--kit-lip-edge); }
 
 /* An item: a card larger than a flight's slab, the same glass in the same frame, its portrait lit. */
-.tray .item { position: relative; flex: none; width: 16.6em; height: 20.8em; cursor: pointer; transform-style: preserve-3d; transform-origin: 50% 100%; transition: transform .14s cubic-bezier(.2, .9, .3, 1.3); }
+.tray .item { position: relative; flex: none; width: 16.6em; height: 20.8em; cursor: pointer; transform-style: preserve-3d; transform-origin: 50% 100%; transition: transform var(--kit-t-snap) var(--kit-ease-hard); }
 .tray .item:hover { transform: translateY(-.8em) translateZ(1em); }
 .tray .item.pressed { transform: translateY(.5em) scale(.97); }
-.tray .face { position: absolute; inset: 0; border-radius: .5em; display: flex; flex-direction: column; background-clip: padding-box; box-shadow: 0 .6em 0 #1d2114, 0 .8em 0 #0b0d08, 0 1.6em 1.4em rgba(0, 0, 0, .6); }
-.tray .port { position: relative; flex: none; height: 12.6em; margin: -.5em -.5em 0; overflow: hidden; border-radius: .3em; background: radial-gradient(90% 85% at 50% 46%, #e3eef0 0%, #a9c2c9 38%, #4d6670 78%, #1c282d 100%); transition: filter .2s; }
-.tray .port::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(4, 8, 8, .92) 0%, rgba(4, 8, 8, .5) 20%, transparent 38%), linear-gradient(115deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .04) 24%, transparent 25%), repeating-linear-gradient(0deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px); }
-.tray .port img { position: absolute; left: -6%; top: 0; width: 112%; height: 88%; object-fit: contain; filter: brightness(1.12) contrast(1.12) saturate(1.15) drop-shadow(0 .6em .5em rgba(0, 0, 0, .5)); }
+.tray .face { position: absolute; inset: 0; border-radius: var(--kit-radius); display: flex; flex-direction: column; background-clip: padding-box; box-shadow: var(--kit-thickness-card); }
+.tray .port { position: relative; flex: none; height: 12.6em; margin: -.5em -.5em 0; overflow: hidden; border-radius: var(--kit-radius-s); background: var(--kit-port-bg-card); transition: filter var(--kit-t); }
+.tray .port::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--kit-port-veil-card); }
+.tray .port img { position: absolute; left: -6%; top: 0; width: 112%; height: 88%; object-fit: contain; filter: var(--kit-port-light-card); }
 .tray .port svg { position: absolute; inset: 16% 14% 28%; width: 72%; height: 56%; color: #1c282d; }
-.tray .name { position: absolute; left: .35em; bottom: .15em; z-index: 1; font-size: 2.9em; line-height: 1; letter-spacing: .03em; white-space: nowrap; color: #f6f1dc; text-shadow: 0 0 .3em rgba(246, 241, 220, .45), 0 .06em 0 #000; }
+.tray .name { position: absolute; left: .35em; bottom: .15em; z-index: 1; font-size: 2.9em; line-height: 1; letter-spacing: .03em; white-space: nowrap; color: var(--kit-chalk); text-shadow: 0 0 .3em rgba(var(--kit-chalk-rgb), .45), 0 .06em 0 var(--kit-black); }
 .tray .row { display: flex; align-items: center; flex: 1; padding: 0 .7em; }
-.tray .row svg { flex: none; width: 5.6em; height: 3.3em; color: #f1ead0; filter: drop-shadow(0 0 .3em rgba(241, 234, 208, .45)); }
+.tray .row svg { flex: none; width: 5.6em; height: 3.3em; color: var(--kit-soft); filter: drop-shadow(0 0 .3em rgba(var(--kit-soft-rgb), .45)); }
 .tray .pips { display: flex; gap: .5em; margin-left: auto; }
-.tray .pips i { width: 1.3em; height: 2.5em; border-radius: .2em; background: #f1ead0; box-shadow: 0 0 .5em rgba(241, 234, 208, .6); }
+.tray .pips i { width: 1.3em; height: 2.5em; border-radius: var(--kit-radius-xs); background: var(--kit-soft); box-shadow: 0 0 .5em rgba(var(--kit-soft-rgb), .6); }
 /* The price: a paper tag hung from the card on its string, dark ink on cream. */
-.tray .tag { position: absolute; left: 50%; bottom: -5.2em; z-index: 2; width: 11em; height: 6.6em; margin-left: -5.5em; transform: translateZ(1.4em) rotate(var(--tilt, -2deg)); transform-origin: 16% 50%; background: var(--kit-plate-tag) center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; padding: 0 .4em .5em 2.2em; transition: transform .15s; }
-.tray .tag b { font-size: 3em; line-height: 1; letter-spacing: .02em; color: #1c1810; }
-.tray .string { position: absolute; left: 22%; bottom: -1.6em; z-index: 2; width: .22em; height: 3.2em; border-radius: .1em; background: #e8e0c8; box-shadow: .1em .1em 0 rgba(0, 0, 0, .5); transform: translateZ(1.3em) rotate(14deg); }
+.tray .tag { position: absolute; left: 50%; bottom: -5.2em; z-index: 2; width: 11em; height: 6.6em; margin-left: -5.5em; transform: translateZ(1.4em) rotate(var(--tilt, -2deg)); transform-origin: 16% 50%; background: var(--kit-tag-bg); display: flex; align-items: center; justify-content: center; padding: 0 .4em .5em 2.2em; transition: transform var(--kit-t-quick); }
+.tray .tag b { font-size: 3em; line-height: 1; letter-spacing: .02em; color: var(--kit-price-ink); }
+.tray .string { position: absolute; left: 22%; bottom: -1.6em; z-index: 2; width: .22em; height: 3.2em; border-radius: .1em; background: var(--kit-string); box-shadow: .1em .1em 0 rgba(var(--kit-shadow-rgb), .5); transform: translateZ(1.3em) rotate(14deg); }
 /* What the money does not cover: the portrait dim and grey, its price in red ink, the shortfall under the tag in red
    (never a struck price: that would read as a discount). No slot free for it: dim only. */
 .tray .item.short, .tray .item.full { cursor: default; }
 .tray .item.short .port, .tray .item.full .port { filter: grayscale(.9) brightness(.5); }
 .tray .item.short .row, .tray .item.full .row { opacity: .4; }
-.tray .tag b { transition: color .15s; }
-.tray .item.short .tag b { color: #c21a0e; }
-.tray .lack { position: absolute; left: 0; right: 0; bottom: -3.3em; z-index: 2; text-align: center; font-size: 2.7em; line-height: 1; opacity: 0; transition: opacity .15s; color: #ff5a48; text-shadow: 0 .06em 0 #000, 0 0 .35em rgba(0, 0, 0, .9); transform: translateZ(.5em); }
+.tray .tag b { transition: color var(--kit-t-quick); }
+.tray .item.short .tag b { color: var(--kit-red-ink); }
+.tray .lack { position: absolute; left: 0; right: 0; bottom: -3.3em; z-index: 2; text-align: center; font-size: 2.7em; line-height: 1; opacity: 0; transition: opacity var(--kit-t-quick); color: var(--kit-lack); text-shadow: 0 .06em 0 var(--kit-black), 0 0 .35em rgba(var(--kit-shadow-rgb), .9); transform: translateZ(.5em); }
 .tray .item.short .lack { opacity: 1; }
-.tray .item.refused .tag { animation: tray-shake .22s; }
+.tray .item.refused .tag { animation: tray-shake var(--kit-t-in); }
 @keyframes tray-shake { 25% { transform: translateZ(1.4em) rotate(-9deg); } 75% { transform: translateZ(1.4em) rotate(6deg); } }
