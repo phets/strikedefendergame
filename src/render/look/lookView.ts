@@ -67,13 +67,25 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   cam.layers.enable(1);
   // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
   const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
-  // (Found at build time: where the model is not packed, a trial build from main, there is no window and no request.)
-  const a10 = import.meta.glob<string>(['../../../packed/aircraft/a10.glb', '../../../packed/aircraft/a10_damage.ktx2'], { query: '?url', import: 'default', eager: true });
+  // (A trial, on only in a build that asks for it, VITE_LOOK_WINDOW=1, so a commit is one game whatever is on disk;
+  // that build needs the model packed, packed/aircraft, until 3D MODELS' A-10 is on main.)
+  const a10 = import.meta.env.VITE_LOOK_WINDOW !== '1' ? {} : import.meta.glob<string>(['../../../packed/aircraft/a10.glb', '../../../packed/aircraft/a10_damage.ktx2'], { query: '?url', import: 'default', eager: true });
   const model = Object.entries(a10).find(([k]) => k.endsWith('.glb'))?.[1], damage = Object.entries(a10).find(([k]) => k.endsWith('.ktx2'))?.[1];
+  if (import.meta.env.VITE_LOOK_WINDOW === '1' && !(model && damage)) throw new Error('VITE_LOOK_WINDOW=1: the aircraft window needs packed/aircraft/a10.glb and a10_damage.ktx2');
   const win = model && damage ? await aircraftWindow(renderer, scene, look.overlay, cam, look.inset, centre, heightAt, { model, damage }).catch(() => null) : null;
   let picks: PickHandlers | null = null, winAsset = -1;
   const toNdc = (ev: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: ((ev.clientX - r.left) / r.width) * 2 - 1, y: -((ev.clientY - r.top) / r.height) * 2 + 1 }; };
-  const onMove = (ev: PointerEvent) => win?.point(toNdc(ev));
+  // Over the pane the pointer is the window's: the map's ground cursor (its ring, its weapon plate) is told the pointer
+  // has left, and the moves over the pane do not reach it (taken first, in the capture phase).
+  let wasOverPane = false;
+  const onMove = (ev: PointerEvent) => {
+    if (!win) return;
+    win.point(toNdc(ev));
+    const isOverPane = win.isOver();
+    if (isOverPane && !wasOverPane) canvas.dispatchEvent(new PointerEvent('pointerleave'));
+    wasOverPane = isOverPane;
+    if (isOverPane && ev.target === canvas) ev.stopPropagation();
+  };
   // A press on the pane is the window's: kept from the map's orders (taken first, in the capture phase).
   const onDown = (ev: PointerEvent) => {
     if (!win?.isOver()) return;
@@ -84,7 +96,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     if ('weapon' in what) { const j = hud.assets[winAsset]!.spec.weapons.findIndex(w => w.id === what.weapon); if (j >= 0) picks.pickWeapon(winAsset, j); }
     else picks.pickAsset(winAsset);
   };
-  if (win) { addEventListener('pointermove', onMove); addEventListener('pointerdown', onDown, true); addEventListener('click', e => { if (win.isOver()) e.stopPropagation(); }, true); }
+  if (win) { addEventListener('pointermove', onMove, true); addEventListener('pointerdown', onDown, true); addEventListener('click', e => { if (win.isOver()) e.stopPropagation(); }, true); }
   let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
@@ -164,7 +176,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       smokes.dispose();
       planes.dispose();
       win?.dispose();
-      removeEventListener('pointermove', onMove);
+      removeEventListener('pointermove', onMove, true);
       removeEventListener('pointerdown', onDown, true);
       fx.dispose();
       renderer.dispose();

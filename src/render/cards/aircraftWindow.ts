@@ -18,7 +18,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { atan, float, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { atan, float, normalView, positionViewDirection, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { gltfLoader, ktx2Loader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import type { AssetView } from '../../game/hudModel';
@@ -29,14 +29,12 @@ export const WINDOW_LAYER = 2;
 const SCALE = 1.5;
 /** The pane: its share of the screen's height, its width over its height, its thickness, its tilt back (rad), its
  * distance in front of the camera (m), the render target's size (px). */
-const PANE = { share: 0.2, aspect: 1.6, thick: 0.07, tilt: 0.62, depth: 4, px: [512, 320] as [number, number] } as const;
+const PANE = { share: 0.26, aspect: 1.6, thick: 0.09, tilt: 0.62, depth: 4, px: [512, 320] as [number, number] } as const;
 /** Ready: the circle it flies over the rear of the map (its middle offset from the patch's middle, radius, height
  * over the ground, period). */
 const ORBIT = { north: 700, radius: 900, height: 450, period: 46 } as const;
-/** How long the pointer rests on the pane before a press there is the window's, ms. */
-const ARMED_MS = 120;
 /** The store nodes: their weapon in extras. */
-type Store = { node: THREE.Object3D; weapon: string; round: number; mats: THREE.MeshStandardNodeMaterial[] };
+type Store = { node: THREE.Object3D; weapon: string; round: number; mats: THREE.MeshStandardNodeMaterial[]; rest: THREE.Vector3; lift: number };
 
 /** The window over the main `scene`, its pane in `overlay` (laid over the finished frame, with its own camera), drawn by
  * `renderer`; `camera` the world's (the pane lags its turns); `inset` renders the scene from a camera into a
@@ -53,13 +51,15 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     const mask = texture(damageMap, uv()), base = texture(src.map!, uv());
     const soot = step(mask.g, damage).mul(0.6), scorch = step(mask.b, damage).mul(0.35), hole = step(mask.r, damage);
     mat.colorNode = base.rgb.mul(float(1).sub(soot).mul(float(1).sub(scorch))).mul(float(1).sub(hole.mul(0.92)));
-    if (store) { const glow = uniform(0); lit.set(mat, glow); mat.emissiveNode = vec3(1, 0.72, 0.3).mul(glow); }
+    // A store's light: a bright rim where its surface turns from the eye, and a glow (the one under the pointer
+    // strongly, the picked weapon's softly, so the pick stays marked after the pointer leaves).
+    if (store) { const glow = uniform(0); lit.set(mat, glow); const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(1.6); mat.emissiveNode = vec3(1, 0.72, 0.3).mul(glow.mul(rim.mul(2.5).add(0.25))); }
     return mat;
   };
   const stores: Store[] = [];
   near.traverse(o => {
     const weapon = (o.userData as { weapon?: string }).weapon;
-    if (weapon) stores.push({ node: o, weapon, round: (o.userData as { round?: number }).round ?? 1, mats: [] });
+    if (weapon) stores.push({ node: o, weapon, round: (o.userData as { round?: number }).round ?? 1, mats: [], rest: o.position.clone(), lift: 0 });
   });
   near.traverse(o => {
     o.layers.set(WINDOW_LAYER);
@@ -73,6 +73,12 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
   });
   root.scale.setScalar(SCALE);
   scene.add(root);
+  // A soft fill from below and in front, on the window's layer (only its camera's), as strong as the camera has swung
+  // under: seen from below against the sky the load was a black silhouette.
+  const fill = new THREE.DirectionalLight(0xfff2e0, 0);
+  fill.layers.set(WINDOW_LAYER);
+  fill.target = root;
+  scene.add(fill);
 
   // The chase camera and its picture.
   const chase = new THREE.PerspectiveCamera(32, PANE.aspect, 2, 30000);
@@ -80,18 +86,24 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
   const target = new THREE.RenderTarget(PANE.px[0], PANE.px[1], { type: THREE.HalfFloatType, samples: 4 });
   // The pane, over the finished frame: its face the picture (dimmed, with a ring filling, while rearming), its edges
   // dark metal, its shadow a soft dark round behind.
-  const dim = uniform(0), ring = uniform(0);
+  const dim = uniform(0), ring = uniform(0), under = uniform(0);
   const face = new THREE.MeshBasicNodeMaterial({ depthTest: false, fog: false });
   const d = uv().sub(0.5).mul(vec2(PANE.aspect, 1)), r = d.length(), arc = atan(d.y, d.x).div(Math.PI * 2).add(0.5);
   const isRing = step(0.2, r).mul(step(r, 0.24)).mul(step(arc, ring)).mul(dim.greaterThan(0).select(float(1), float(0)));
   // (The render target's rows run the other way from the canvas's.)
-  face.colorNode = texture(target.texture, vec2(uv().x, float(1).sub(uv().y))).rgb.mul(float(1).sub(dim.mul(0.75))).add(vec3(1, 0.75, 0.35).mul(isRing));
+  const pic = texture(target.texture, vec2(uv().x, float(1).sub(uv().y))).rgb;
+  // From below, the bright sky darkened (the load reads against it); a dark bezel round the picture.
+  const sky = smoothstep(0.35, 0.9, pic.dot(vec3(0.3, 0.55, 0.15))).mul(under).mul(0.6);
+  const bez = vec2(uv().x.min(float(1).sub(uv().x)).mul(PANE.aspect), uv().y.min(float(1).sub(uv().y))), inner = smoothstep(0.025, 0.04, bez.x.min(bez.y));
+  face.colorNode = pic.mul(float(1).sub(sky)).mul(float(1).sub(dim.mul(0.75))).add(vec3(1, 0.75, 0.35).mul(isRing)).mul(inner.mul(0.92).add(0.08));
   const edge = new THREE.MeshBasicNodeMaterial({ color: 0x1c1f22, depthTest: false, fog: false });
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(PANE.aspect, 1, PANE.thick), [edge, edge, edge, edge, face, edge]);
+  // (Its origin on its bottom edge: it stands on the screen's bottom and tilts back from there.)
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(PANE.aspect, 1, PANE.thick).translate(0, 0.5, 0), [edge, edge, edge, edge, face, edge]);
   const shadowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
   shadowMat.colorNode = vec3(0, 0, 0);
-  shadowMat.opacityNode = float(1).sub(uv().sub(0.5).mul(2).length()).clamp(0, 1).pow(1.5).mul(0.45);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(PANE.aspect * 1.35, 1.5), shadowMat);
+  // A contact shadow on the scene under its foot: dark at the edge it stands on, fading behind it.
+  shadowMat.opacityNode = float(1).sub(uv().sub(vec2(0.5, 0.75)).mul(vec2(2, 2.6)).length()).clamp(0, 1).pow(1.2).mul(0.7);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(PANE.aspect * 1.25, 0.7), shadowMat);
   // The cannon's rounds: a digit on a small plate (the one number on the pane).
   const digits = digitTexture(), plateMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, fog: false });
   const digit = uniform(0);
@@ -99,17 +111,19 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
   plateMat.colorNode = cell.rgb;
   plateMat.opacityNode = cell.a;
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), plateMat);
-  plate.position.set(PANE.aspect / 2 - 0.12, -0.36, 0.05);
+  plate.position.set(PANE.aspect / 2 - 0.12, 0.14, 0.05);
   slab.add(plate);
   const pane = new THREE.Group();
-  shadow.position.set(0.06, -0.08, -0.05);
+  // (Lying on the ground's plane at its foot, behind it.)
+  shadow.position.set(0.04, 0.02, -0.12);
+  shadow.rotation.x = -1.2;
   pane.add(shadow, slab);
   for (const o of [shadow, slab, plate]) o.renderOrder = o === shadow ? 50 : 51;
   overlay.scene.add(pane);
 
   // The pointer over the pane: its place on the picture, and the store under it.
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector2();
-  let pointer: { x: number; y: number } | null = null, over: Store | null = null, isOver = false, overSince = 0;
+  let pointer: { x: number; y: number } | null = null, over: Store | null = null, isOver = false;
   const lag = new THREE.Vector2(), drag = new THREE.Vector2(), lastQ = new THREE.Quaternion().copy(camera.quaternion);
   let swing = 0, face0 = 0, view: AssetView | null = null, wasPose: AircraftPose | null = null, gone = 0;
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), back = new THREE.Vector3(), up2 = new THREE.Vector3(), look = new THREE.Vector3();
@@ -122,13 +136,13 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     e.setFromQuaternion(q);
     lag.multiplyScalar(0.86).add(drag.set(e.y, -e.x).multiplyScalar(PANE.depth * 0.6));
     lastQ.copy(camera.quaternion);
-    face0 += ((view?.isPicked ? 1 : 0) - face0) * 0.15;
+    face0 += ((view?.isPicked || isOver ? 1 : 0) - face0) * 0.15;
     // (In the overlay camera's frame: the origin, looking down −Z.)
     // (Right of the bottom's middle: the game's cards stand at the left, its next-wave chip in the middle.)
     // (Low and to the side: a press on it is the window's, so it keeps clear of where passes are drawn.)
-    pane.position.set(w * 0.26 + lag.x, -h / 2 + size * 0.74 + lag.y, -PANE.depth);
+    pane.position.set(w * 0.26 + lag.x, -h / 2 + size * 0.04 + lag.y, -PANE.depth);
     pane.quaternion.setFromEuler(e.set(-PANE.tilt * (1 - face0), -0.22 * (1 - face0), 0));
-    pane.scale.setScalar(size * (1 + 0.12 * face0));
+    pane.scale.setScalar(size * (1 + 0.3 * face0));
     pane.updateMatrixWorld(true);
   };
 
@@ -153,7 +167,11 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     // The chase camera: behind and above, swung under the aircraft while the pointer is over the pane.
     swing += ((isOver ? 1 : 0) - swing) * 0.12;
     const L = 16.26 * SCALE;
-    back.set(0, THREE.MathUtils.lerp(L * 0.35, -L * 0.75, swing), THREE.MathUtils.lerp(L * 1.9, L * 0.6, swing)).applyQuaternion(root.quaternion);
+    // (From below and a little to the side and ahead: the load seen whole, the sun reaching some of it.)
+    back.set(THREE.MathUtils.lerp(0, L * 0.35, swing), THREE.MathUtils.lerp(L * 0.35, -L * 0.8, swing), THREE.MathUtils.lerp(L * 1.9, L * 0.25, swing)).applyQuaternion(root.quaternion);
+    fill.position.copy(root.position).add(up2.set(0, -L * 3, -L * 2).applyQuaternion(root.quaternion));
+    fill.intensity = 3.2 * swing;
+    under.value = swing;
     chase.position.copy(root.position).add(back);
     // (Rolling only part way with the bank: a horizon tipped all the way was hard to read.)
     chase.up.set(0, 1, 0).lerp(up2.set(0, 1, 0).applyQuaternion(root.quaternion), 0.35).normalize();
@@ -181,7 +199,6 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
       placeModel(pose ?? null, s.clock.time);
       placePane(canvasAspect);
       // The store under the pointer.
-      const before = isOver;
       over = null;
       isOver = false;
       if (pointer) {
@@ -189,7 +206,6 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
         ray.setFromCamera(ndc, overlay.camera);
         const h = ray.intersectObject(slab, false)[0];
         if (h?.uv && typeof h.faceIndex === 'number' && Math.floor(h.faceIndex / 2) === 4) {
-          if (!before) overSince = performance.now();
           isOver = true;
           hit.set(h.uv.x * 2 - 1, h.uv.y * 2 - 1);
           ray.setFromCamera(hit, chase);
@@ -199,7 +215,14 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
           ray.layers.set(0);
         }
       }
-      for (const st of stores) for (const mt of st.mats) { const g = lit.get(mt) as unknown as { value: number } | undefined; if (g) g.value = st === over ? 1.4 : 0; }
+      // The store under the pointer lit strongly and lifted toward the camera; the picked weapon's stores lit softly.
+      const picked = view?.weapons.find(w => w.isPicked)?.spec.id;
+      for (const st of stores) {
+        const g = st === over ? 1.6 : st.weapon === picked ? 0.45 : 0;
+        for (const mt of st.mats) { const u = lit.get(mt) as unknown as { value: number } | undefined; if (u) u.value = g; }
+        st.lift += ((st === over ? 1 : 0) - st.lift) * 0.25;
+        st.node.position.copy(st.rest).add(up2.set(0, -0.35 * st.lift, 0));
+      }
     },
     /** Renders the chase camera's picture (after the main frame). */
     async renderPicture() {
@@ -208,9 +231,8 @@ export async function aircraftWindow(renderer: THREE.WebGPURenderer, scene: THRE
     /** Draws the pane over the finished frame. */
     /** The pointer moved to `ndc` (−1..1), or left (null). */
     point(at: { x: number; y: number } | null) { pointer = at; },
-    /** Whether the pointer is over the pane, and has rested there a moment (a press then is the window's, not the map's;
-     * a pass dragged straight across it is still the map's). */
-    isOver: () => isOver && performance.now() - overSince > ARMED_MS,
+    /** Whether the pointer is over the pane (a press there is the window's, not the map's). */
+    isOver: () => isOver,
     /** What a click on the pane picks: the store's weapon under the pointer, else the aircraft. */
     clickTarget: (): { weapon: string } | { asset: true } | null => (isOver ? (over ? { weapon: over.weapon } : { asset: true }) : null),
     dispose() { scene.remove(root); overlay.scene.remove(pane); target.dispose(); digits.dispose(); },
