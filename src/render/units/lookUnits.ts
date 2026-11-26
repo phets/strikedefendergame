@@ -31,6 +31,9 @@ const LENGTH_PER_BODY = 1.75;
 /** A knocked-out vehicle's tone (burnt), and a hurt one's at no health left (it darkens as it is hurt). */
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
 /** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb); any other type drawn as the tank. */
+/** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
+const TOW_RAISED = Math.PI / 2;
+
 export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', m1: 'm1', m3: 'm3' };
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
@@ -58,9 +61,9 @@ export const levelAt = (px: number) => (px >= LEVEL_PX.near ? 0 : px < LEVEL_PX.
 
 /** How a node moves with the pose: turned (the turret), raised (the gun, the guns, the launcher), spinning (the dish),
  * or not at all. */
-export const motionOf = (name: string): 'turret' | 'raise' | 'spin' | null => {
+export const motionOf = (name: string): 'turret' | 'raise' | 'spin' | 'tow' | null => {
   const base = name.replace(/_[0-9]+$/, '');
-  return base === 'turret' ? 'turret' : base === 'gun' || base === 'guns' || base === 'launcher' ? 'raise' : base === 'radar' ? 'spin' : null;
+  return base === 'turret' ? 'turret' : base === 'gun' || base === 'guns' || base === 'launcher' ? 'raise' : base === 'radar' ? 'spin' : base === 'tow' ? 'tow' : null;
 };
 
 /** A node of a level's tree: its parent (an index into the list, −1 the level), its rest matrix, how it moves; and, a
@@ -122,7 +125,7 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number, raised?: (id: string) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
@@ -148,6 +151,8 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       if (nd.motion === 'turret') w.multiply(turn.makeRotationY(-u.turret));
       else if (nd.motion === 'raise') w.multiply(turn.makeRotationX(u.gun));
       else if (nd.motion === 'spin') w.multiply(turn.makeRotationY(u.health > 0 ? time * RADAR_SPIN + u.x * 0.01 : 0));
+      // (The Bradley's TOW launcher: stowed, or raised about its own +X while it fires: unitFire.ts.)
+      else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u.id) ? TOW_RAISED : 0));
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
     const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
@@ -156,6 +161,8 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   const deck = new THREE.Vector3();
+  /** Whether a unit's launcher is raised this frame (`update`'s `raised`). */
+  let isRaised: (id: string) => boolean = () => false;
   return {
     /** Where `u`'s air-recognition panel lies (the rules' frame, z its height), on its model's deck as drawn, or null
      * for a model without one (recognitionPanels.ts then lays it at a deck's height). */
@@ -166,7 +173,8 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       deck.copy(model.panel).applyMatrix4(drape(u, len, scale));
       return { x: deck.x, y: -deck.z, z: deck.y };
     },
-    update(units, perPx, time = 0) {
+    update(units, perPx, time = 0, raised = () => false) {
+      isRaised = raised;
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
       for (let k = 0; k < units.length; k++) {
         const u = units[k]!, model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;

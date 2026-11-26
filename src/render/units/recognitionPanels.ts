@@ -108,7 +108,8 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: (x: number, y: 
         // On its model's own flat place (the M1's turret roof, the M3's rear deck: extras.recognitionPanel), else at a
         // deck's height over the drawn ground the vehicle stands on.
         const at = deckOf?.(u), x = at?.x ?? u.x, y = at?.y ?? u.y, z = at?.z ?? surfaceAt(u.x, u.y) + DECK_PER_BODY * u.body;
-        lay(n++, x, y, z, u.heading + Math.PI / 2, DECK_PX, perPx(x, y, z), (DECK_SHARE * LENGTH_PER_BODY * u.body) / PANEL.length);
+        // (Its long side across the hull, as 3D MODELS gives it: the same turn as a spot's, across its way in.)
+        lay(n++, x, y, z, u.heading, DECK_PX, perPx(x, y, z), (DECK_SHARE * LENGTH_PER_BODY * u.body) / PANEL.length);
       }
       mesh.count = n;
       // (All of it sent: a mesh of up to MAX instances keeps its matrices in a uniform buffer, which three fills from

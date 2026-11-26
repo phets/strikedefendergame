@@ -27,6 +27,9 @@ import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { commandPost } from '../units/commandPost';
 import { aaReach } from '../units/aaReach';
+import { unitFire } from '../units/unitFire';
+import type { FxExtra } from '../units/flightFx';
+import type { LoosePuff } from '../units/smoke';
 import { recognitionPanels } from '../units/recognitionPanels';
 import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
@@ -105,6 +108,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
   const reach = aaReach(heightAt);
+  // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
+  // and smoke.ts.
+  const fire = unitFire();
+  const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
@@ -244,7 +251,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
       drawnAt = s.clock.time;
-      units.update(s.units, perPx, s.clock.time);
+      fire.update(s.unitShots ?? [], s.clock.time);
+      units.update(s.units, perPx, s.clock.time, fire.isRaised);
       panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
       spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
@@ -253,11 +261,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       markers.update(theirs, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
-      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, reach.puffs);
+      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k]); }
+      loose.length = 0;
+      loose.push(...reach.puffs, ...fire.puffs);
+      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
       // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
-      fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx, reach.extra);
+      fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx, extra);
       if (win) {
         // The attack aircraft: the fleet's first HOG, the A-10 the window's model is (the trial's one window).
         lastHud = s.hud;
