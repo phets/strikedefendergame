@@ -4,7 +4,8 @@
  * pale blue rim, at each
  * AircraftPose, its level by its size on the screen, drawn at the houses' and vehicles' 1.5 and never smaller than
  * LEAST_PX nor larger than MOST_PX on the screen (so it is found from the play view and never hides the target);
- * banking into its turns, nose down when it falls; its spent stores hidden (the hud's rounds). The drop line and the
+ * banking into its turns, nose down when it falls; flying on and climbing away after its pass (EGRESS); its spent
+ * stores hidden (the hud's rounds). The drop line and the
  * ground shadow stay the stand-in's (src/render/standin/aircraft.ts).
  *
  * @module
@@ -19,6 +20,8 @@ import type { AircraftPose, Snapshot } from '../view';
 const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60;
 /** The length on the screen from which the near level is drawn, and under which the far one, px. */
 const LEVEL_PX = { near: 140, far: 40 } as const;
+/** Flying on after its pass: for how long, s, and its climb (m up per m along). */
+export const EGRESS = { s: 25, climb: 0.22 } as const;
 /** The most aircraft drawn at once. */
 const MAX = 8;
 
@@ -55,11 +58,14 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
     return { root, levels, stores, heading: NaN };
   };
   const pool = Array.from({ length: MAX }, make), e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const egress = egressTracker();
+  const withEgress = egress.of;
   return {
     /** Draws the snapshot's aircraft; `perPx(p)` the metres a pixel covers there. */
     update(s: Snapshot, perPx: (x: number, y: number, z: number) => number) {
+      const all = withEgress(s.aircraft, s.clock.time);
       pool.forEach((one, k) => {
-        const a: AircraftPose | undefined = s.aircraft[k];
+        const a: AircraftPose | undefined = all[k];
         one.root.visible = !!a;
         if (!a) { one.heading = NaN; return; }
         const mpp = perPx(a.x, a.y, a.z);
@@ -68,7 +74,7 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
         // Banking into its turn (from its heading's change), nose down falling.
         const turn = Number.isNaN(one.heading) ? 0 : Math.atan2(Math.sin(a.heading - one.heading), Math.cos(a.heading - one.heading));
         one.heading = a.heading;
-        const bank = a.health <= 0 ? 0.9 : THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : 0;
+        const bank = a.health <= 0 ? 0.9 : THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : a.id.endsWith('~') ? Math.atan(EGRESS.climb) : 0;
         one.root.position.set(a.x, a.z, -a.y);
         one.root.quaternion.setFromEuler(e.set(pitch, -a.heading, -bank, 'YXZ'));
         one.root.scale.setScalar(size / real);
@@ -78,5 +84,34 @@ export async function lookAircraft(scene: THREE.Scene, url: string, layer: numbe
       });
     },
     dispose() { for (const one of pool) scene.remove(one.root); },
+  };
+}
+
+/** The aircraft flying on after their pass (the owner: it "dissappears instead of egressing"): each aircraft's last
+ * pose and its velocity (from its motion between snapshots) kept by id; one that leaves the snapshot unhurt (its pass
+ * over: the rules give its pose no longer) flies on along its velocity and climbs away for EGRESS.s, as a pose of its
+ * own (its id with a `~`). A falling one that leaves has hit the ground and is not flown on. */
+export function egressTracker() {
+  const last = new Map<string, { pose: AircraftPose; t: number; vx: number; vy: number }>();
+  const leaving: { pose: AircraftPose; t: number; vx: number; vy: number }[] = [];
+  return {
+    /** The snapshot's `aircraft` at `time`, and those flying on after their pass. */
+    of(aircraft: readonly AircraftPose[], time: number): AircraftPose[] {
+      for (const a of aircraft) {
+        const was = last.get(a.id), dt = was ? time - was.t : 0;
+        const vx = was && dt > 0.01 ? (a.x - was.pose.x) / dt : was?.vx ?? 0, vy = was && dt > 0.01 ? (a.y - was.pose.y) / dt : was?.vy ?? 0;
+        last.set(a.id, { pose: a, t: time, vx, vy });
+      }
+      for (const [id, l] of last) {
+        if (aircraft.some(a => a.id === id)) continue;
+        last.delete(id);
+        if (l.pose.health > 0 && Math.hypot(l.vx, l.vy) > 1) leaving.push(l);
+      }
+      for (let k = leaving.length - 1; k >= 0; k--) if (time - leaving[k]!.t > EGRESS.s || time < leaving[k]!.t) leaving.splice(k, 1);
+      return [...aircraft, ...leaving.map(l => {
+        const a = time - l.t;
+        return { ...l.pose, id: `${l.pose.id}~`, x: l.pose.x + l.vx * a, y: l.pose.y + l.vy * a, z: l.pose.z + Math.hypot(l.vx, l.vy) * EGRESS.climb * a };
+      })];
+    },
   };
 }
