@@ -1,0 +1,52 @@
+/**
+ * Aircraft on a pass and the enemy's anti-aircraft (a video game's rules; stage 2 step 1). An aircraft asset flies
+ * each strike itself: it appears on the line the player drew, `speed × (toImpact − fall)` metres behind the pattern's
+ * start, flies straight along it at its height, lets its load go `fall` seconds before the impact, and leaves `runOut`
+ * metres past it. Anti-aircraft vehicles fire at the nearest aircraft within their reach and ceiling: a gun's damage
+ * flows each second it has a target, a missile's comes as one hit each reload. No dice: the damage is the balance
+ * table's. An aircraft keeps its damage for the mission; at zero it is destroyed and removed, and drops nothing if it
+ * had not let go yet. Pure; stepped by src/rules/battle.ts.
+ *
+ * @module
+ */
+import type { Laid, XY } from './pattern';
+
+/** An aircraft asset's pass (src/balance.json `assets[].pass`): its height above the ground, m, its speed, m/s, how long
+ * its load falls, s, how far it flies on past the pattern, m, and its hit points. */
+export interface PassSpec { height: number; speed: number; fall: number; runOut: number; hp: number }
+
+/** An anti-aircraft weapon (src/balance.json `types[].aa`): a gun (damage each second it has a target) or a missile
+ * (one hit each reload); its reach on the ground and its ceiling, m. */
+export type AaSpec =
+  | { kind: 'gun'; range: number; ceiling: number; dps: number }
+  | { kind: 'missile'; range: number; ceiling: number; damage: number; reload: number };
+
+/** An aircraft on its pass: which asset, where it came in (m), its heading, speed and height, when it was ordered,
+ * when it lets go and when it leaves (game time, s). */
+export interface Flight { id: string; asset: string; from: XY; heading: number; speed: number; height: number; t0: number; releaseAt: number; endAt: number }
+
+/** The flight for asset `asset` ordered at `now` on the pattern `laid`, its hits due at `impactAt`. */
+export function flightOf(id: string, asset: string, p: PassSpec, laid: Laid, now: number, impactAt: number): Flight {
+  const releaseAt = impactAt - p.fall;
+  return flightTo(id, asset, p, laid.start, laid.heading, now, releaseAt, laid.length + p.runOut);
+}
+
+/** A flight that is over `at` (m) on `heading` at `releaseAt`, ordered at `now`, and flies on `after` metres past it
+ * before it leaves (a guided missile's launch: it turns away at once). */
+export function flightTo(id: string, asset: string, p: PassSpec, at: XY, heading: number, now: number, releaseAt: number, after: number): Flight {
+  const back = p.speed * Math.max(0, releaseAt - now);
+  const from = { x: at.x - Math.sin(heading) * back, y: at.y - Math.cos(heading) * back };
+  return { id, asset, from, heading, speed: p.speed, height: p.height, t0: now, releaseAt, endAt: releaseAt + after / p.speed };
+}
+
+/** Where a flight is at time `t` (m, the area's frame; its height above the ground is `f.height`). */
+export function flightAt(f: Flight, t: number): XY {
+  const d = f.speed * (t - f.t0);
+  return { x: f.from.x + Math.sin(f.heading) * d, y: f.from.y + Math.cos(f.heading) * d };
+}
+
+/** Where a flight leaves the picture (its end), m. */
+export const flightEnd = (f: Flight): XY => flightAt(f, f.endAt);
+
+/** Whether an anti-aircraft weapon at `at` reaches a flight at `p` (the flight's height against its ceiling). */
+export const reaches = (aa: AaSpec, at: XY, p: XY, height: number): boolean => height <= aa.ceiling && Math.hypot(p.x - at.x, p.y - at.y) <= aa.range;
