@@ -1,0 +1,189 @@
+/**
+ * What flies, drawn in the world (the lead: "give the aircraft and the missile enough presence to be noticed from the
+ * usual play view without moving the camera"):
+ *
+ * - **the player's missiles**: a bright head, and a smoke trail left behind it that lingers TRAIL.missile s, from
+ *   launch to hit, and a flash where it ends;
+ * - **each aircraft**: a thin contrail behind it (dark smoke once it is hurt or falling), and its pass marked on the
+ *   ground under it, a dark track that fades;
+ * - **the anti-aircraft guns' fire**: tracer, short bright streaks running from the gun to the aircraft;
+ * - **the anti-aircraft missiles**: a pale trail from the launcher to the aircraft, fading over the overlay's TRAIL_S
+ *   (src/ui/threat.ts), with a flash at the aircraft (the rules' hit is at once).
+ *
+ * Streaks are quads stretched along their run and turned about it to the camera, soft across; glows are quads turned
+ * to the camera, soft round. Their widths keep a least size on the screen.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { attribute, float, smoothstep, uv, vec3 } from 'three/tsl';
+import { TRAIL_S } from '../../ui/threat';
+import type { AircraftPose, Snapshot, Xyz } from '../view';
+
+/** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
+const TRAIL = { missile: 7, contrail: 3, smoke: 6, ground: 8 } as const;
+/** Least widths on the screen, px: a missile's trail (fresh, old), a contrail, the ground track, a tracer; a glow's. */
+const PX = { trail: 3, trailOld: 9, contrail: 2, ground: 3, tracer: 3.5, head: 12, flash: 60 } as const;
+/** Tracer: streaks per gun, their length, m, and how fast they run, of the line per second. */
+const TRACER = { streaks: 7, length: 45, rate: 1.4 } as const;
+/** How long a hit's flash lasts, s. */
+const FLASH_S = 0.7;
+/** The most streaks and glows drawn at once. */
+const MAX = 6000, MAX_GLOWS = 200;
+
+type Pt = Xyz & { t: number };
+
+/** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
+function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
+  const geo = new THREE.PlaneGeometry(1, 1), tint = new Float32Array(max * 4);
+  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
+  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
+  // Soft across a streak; soft round a glow.
+  const soft = streak ? float(1).sub(smoothstep(0.3, 1, d.x.abs())) : float(1).sub(smoothstep(0, 1, d.length())).pow(1.5);
+  mat.colorNode = vec3(t.x, t.y, t.z);
+  mat.opacityNode = soft.mul(t.w);
+  const mesh = new THREE.InstancedMesh(geo, mat, max);
+  mesh.frustumCulled = false;
+  mesh.castShadow = mesh.receiveShadow = false;
+  mesh.count = 0;
+  mesh.renderOrder = glow ? 7 : 6;
+  scene.add(mesh);
+  return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute };
+}
+
+/** The flight effects layer: added to `scene`, updated each frame with the snapshot. */
+export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) => number) {
+  const smoke = quads(scene, MAX, true, false), bright = quads(scene, MAX, true, true), glows = quads(scene, MAX_GLOWS, false, true);
+  const missiles = new Map<string, { pts: Pt[]; ended: number | null }>(), planes = new Map<string, { pts: Pt[]; hurt: boolean; seen: number }>();
+  /** Each anti-aircraft missile's aim, fixed when first seen (its aircraft may be gone the next frame). */
+  const aims = new Map<string, Xyz>();
+  const m = new THREE.Matrix4(), a = new THREE.Vector3(), b = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), toEye = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(), s3 = new THREE.Vector3();
+  let ns = 0, nb = 0, ng = 0;
+  /** A streak from `p` to `q` (the rules' frame), `px` wide at least (else `metres`), coloured. */
+  const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+    const L = layer === 'smoke' ? smoke : bright, k = layer === 'smoke' ? ns : nb;
+    if (k >= MAX || alpha <= 0.003) return;
+    a.set(p.x, p.z, -p.y);
+    b.set(q.x, q.z, -q.y);
+    dir.subVectors(b, a);
+    const len = dir.length();
+    if (len < 1e-3) return;
+    dir.divideScalar(len);
+    mid.addVectors(a, b).multiplyScalar(0.5);
+    toEye.subVectors(camera.position, mid).normalize();
+    side.crossVectors(dir, toEye);
+    if (side.lengthSq() < 1e-8) return;
+    side.normalize();
+    n.crossVectors(side, dir);
+    const w = Math.max(metres, px * perPx((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2));
+    m.makeBasis(side.multiplyScalar(w), dir.multiplyScalar(len), n).setPosition(mid);
+    L.mesh.setMatrixAt(k, m);
+    L.tint.set([r, g, bl, alpha], k * 4);
+    if (layer === 'smoke') ns++; else nb++;
+  };
+  /** A glow at `p`, `px` across on the screen at least (else `metres`). */
+  const glow = (p: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+    if (ng >= MAX_GLOWS || alpha <= 0.003) return;
+    const w = Math.max(metres, px * perPx(p.x, p.y, p.z));
+    m.compose(a.set(p.x, p.z, -p.y), camera.quaternion, s3.set(w, w, 1));
+    glows.mesh.setMatrixAt(ng, m);
+    glows.tint.set([r, g, bl, alpha], ng * 4);
+    ng++;
+  };
+  /** Adds `p` at `t` to a track if it has moved, and drops what is older than `keep` s. */
+  const track = (pts: Pt[], p: Xyz, t: number, keep: number) => {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) > 4) pts.push({ ...p, t });
+    while (pts.length && t - pts[0]!.t > keep) pts.shift();
+  };
+  /** The aircraft's contrails (smoke when hurt) and their tracks on the ground. */
+  const drawPlanes = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
+    for (const pl of aircraft) {
+      let tr = planes.get(pl.id);
+      if (!tr) planes.set(pl.id, tr = { pts: [], hurt: false, seen: time });
+      tr.hurt = pl.health < 0.5;
+      tr.seen = time;
+      track(tr.pts, { x: pl.x, y: pl.y, z: pl.z }, time, TRAIL.ground);
+    }
+    for (const [id, tr] of planes) {
+      while (tr.pts.length && time - tr.pts[0]!.t > TRAIL.ground) tr.pts.shift();
+      if (!tr.pts.length) { planes.delete(id); continue; }
+      const keep = tr.hurt ? TRAIL.smoke : TRAIL.contrail;
+      for (let k = 1; k < tr.pts.length; k++) {
+        const p = tr.pts[k - 1]!, q = tr.pts[k]!, age = time - q.t;
+        // Its pass on the ground: a dark track under it.
+        const gp = { x: p.x, y: p.y, z: heightAt(p.x, p.y) + 0.6 }, gq = { x: q.x, y: q.y, z: heightAt(q.x, q.y) + 0.6 };
+        streak('smoke', gp, gq, PX.ground, 4, 0.06, 0.07, 0.09, 0.45 * (1 - age / TRAIL.ground), camera, perPx);
+        if (age > keep) continue;
+        const f = age / keep;
+        if (tr.hurt) streak('smoke', p, q, PX.trail + 6 * f, 3 + 10 * f, 0.12, 0.11, 0.1, 0.8 * (1 - f), camera, perPx);
+        else streak('smoke', p, q, PX.contrail + 2 * f, 1 + 3 * f, 0.95, 0.96, 1, 0.6 * (1 - f), camera, perPx);
+      }
+    }
+  };
+  return {
+    /** Draws the snapshot's missiles, the aircraft's trails, the guns' fire and the anti-aircraft missiles. */
+    update(s: Snapshot, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) {
+      const time = s.clock.time;
+      ns = nb = ng = 0;
+      // The player's missiles: their tracks kept up, each ending (and flashing) when it leaves the snapshot.
+      for (const ms of s.missiles) {
+        let tr = missiles.get(ms.id);
+        if (!tr) missiles.set(ms.id, tr = { pts: [], ended: null });
+        track(tr.pts, { x: ms.x, y: ms.y, z: heightAt(ms.x, ms.y) + ms.z }, time, TRAIL.missile);
+      }
+      for (const [id, tr] of missiles) {
+        if (tr.ended === null && !s.missiles.some(q => q.id === id)) tr.ended = time;
+        while (tr.pts.length && time - tr.pts[0]!.t > TRAIL.missile) tr.pts.shift();
+        if (!tr.pts.length) { missiles.delete(id); continue; }
+        for (let k = 1; k < tr.pts.length; k++) {
+          const p = tr.pts[k - 1]!, q = tr.pts[k]!, age = (time - q.t) / TRAIL.missile;
+          // White smoke, widening and thinning as it ages.
+          streak('smoke', p, q, PX.trail + (PX.trailOld - PX.trail) * age, 1.5 + 6 * age, 0.92, 0.92, 0.9, 0.9 * (1 - age) ** 1.3, camera, perPx);
+        }
+        const head = tr.pts[tr.pts.length - 1]!;
+        if (tr.ended === null) glow(head, PX.head, 3, 1, 0.8, 0.45, 1, camera, perPx);
+        else if (time - tr.ended < FLASH_S) { const f = (time - tr.ended) / FLASH_S; glow(head, PX.head + PX.flash * f, 8 + 30 * f, 1, 0.85, 0.55, 1 - f, camera, perPx); }
+      }
+      drawPlanes(s.aircraft, time, camera, perPx);
+      // The guns' fire: tracer streaks running from the gun to the aircraft.
+      for (const gun of s.aaGuns) {
+        const len = Math.hypot(gun.to.x - gun.from.x, gun.to.y - gun.from.y, gun.to.z - gun.from.z), part = Math.min(1, TRACER.length / Math.max(1, len));
+        for (let k = 0; k < TRACER.streaks; k++) {
+          const f0 = (time * TRACER.rate + k / TRACER.streaks) % 1, f1 = Math.min(1, f0 + part);
+          const at = (f: number): Xyz => ({ x: gun.from.x + (gun.to.x - gun.from.x) * f, y: gun.from.y + (gun.to.y - gun.from.y) * f, z: gun.from.z + (gun.to.z - gun.from.z) * f });
+          streak('bright', at(f0), at(f1), PX.tracer, 0.6, 1, 0.62, 0.18, 0.95, camera, perPx);
+        }
+      }
+      // The anti-aircraft missiles: a pale trail from the launcher to the aircraft, a flash there.
+      for (const sh of s.aaMissiles) {
+        const key = `${sh.flight}@${sh.t}`;
+        let aim = aims.get(key);
+        if (!aim) {
+          const pl = s.aircraft.find(p => p.id === sh.flight) ?? nearest(s.aircraft, sh.from);
+          if (!pl) continue;
+          aims.set(key, aim = { x: pl.x, y: pl.y, z: pl.z });
+        }
+        const age = time - sh.t, fade = Math.max(0, 1 - age / TRAIL_S);
+        streak('smoke', sh.from, aim, PX.trail + 4 * (1 - fade), 2 + 5 * (1 - fade), 0.85, 0.83, 0.9, 0.85 * fade, camera, perPx);
+        if (age < FLASH_S) glow(aim, PX.head + PX.flash * (age / FLASH_S), 10 + 30 * (age / FLASH_S), 1, 0.75, 0.45, 1 - age / FLASH_S, camera, perPx);
+      }
+      for (const key of aims.keys()) if (!s.aaMissiles.some(sh => `${sh.flight}@${sh.t}` === key)) aims.delete(key);
+      for (const [L, count] of [[smoke, ns], [bright, nb], [glows, ng]] as const) {
+        L.mesh.count = count;
+        L.mesh.instanceMatrix.needsUpdate = true;
+        L.attr.needsUpdate = true;
+      }
+    },
+    dispose() { for (const L of [smoke, bright, glows]) { scene.remove(L.mesh); L.mesh.geometry.dispose(); (L.mesh.material as THREE.Material).dispose(); } },
+  };
+}
+
+/** The aircraft nearest `p`, or none. */
+function nearest(aircraft: readonly AircraftPose[], p: Xyz): AircraftPose | undefined {
+  let best: AircraftPose | undefined, d = Infinity;
+  for (const q of aircraft) { const e = Math.hypot(q.x - p.x, q.y - p.y); if (e < d) { d = e; best = q; } }
+  return best;
+}

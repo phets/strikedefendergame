@@ -19,6 +19,7 @@ import { balancePanel, loadKept } from '../ui/balancePanel';
 import { roadGraph } from '../rules/roadGraph';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
+import { airSnapshot } from './airSnapshot';
 import type { CameraState, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders } from '../ui/order';
@@ -186,6 +187,8 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     };
   };
 
+  /** The snapshot's air fields (the missiles, the guns' fire, the anti-aircraft missiles). */
+  const air = airSnapshot(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let last = performance.now(), frames = 0;
@@ -249,7 +252,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
       return { id: `fall${k}`, x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
     const aircraft = [...falling, ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle) });
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
