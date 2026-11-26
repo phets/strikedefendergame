@@ -1,12 +1,10 @@
 /**
  * The cards' portraits' render page (look/portraits.html, run by tools/look/portraits.mjs): each packed aircraft and
- * ground-unit model (packed/aircraft, packed/vehicles; the M110 among them), and the light artillery's piece built
- * here from simple shapes (no model of it is packed yet), drawn alone on a clear background from a 3/4 view a little
- * above, under the game's own light (daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same
- * exposure; the sun placed as the play camera sees it, behind and above, turned a little to the side to give the
- * shape), at twice the size and scaled down. Each picture a WebP with its alpha (`window.__portraits`), written by the
- * tool to
- * src/render/cards/portraits/<id>.webp.
+ * ground-unit model (packed/aircraft, packed/vehicles; the artillery's M110 and M102 among them), drawn alone on a
+ * clear background from a 3/4 view a little above, under the game's own light (daylight.ts: the sun's colour and
+ * strength, the sky's fill, AgX at the same exposure; the sun placed as the play camera sees it, behind and above,
+ * turned a little to the side to give the shape), at twice the size and scaled down. Each picture a WebP with its alpha
+ * (`window.__portraits`), written by the tool to src/render/cards/portraits/<id>.webp.
  *
  * @module
  */
@@ -23,54 +21,7 @@ const VIEW = { az: 0.85, el: 0.3, fov: 22, fill: 0.9 } as const;
  * (rad), and its colour and strength; the sky's fill; the exposure. */
 const LIGHT = { turn: 0.6, el: (38 * Math.PI) / 180, colour: 0xfff0dc, sun: 5.2, sky: 0x9ec4f0, ground: 0x6b5a3e, fill: 0.85, exposure: 1.15 } as const;
 /** The models drawn: each portrait's id and its file (packed/...). */
-const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/m110.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
-
-/** The olive drab of the US Army's guns (linear), its darker parts', the tracks' and the barrels'. */
-const PAINT = { olive: 0x4a4f30, dark: 0x33361f, track: 0x2a2a26, steel: 0x3d4128 } as const;
-
-/** A box `w` × `h` × `l` m at (x, y, z), its paint `c`. */
-function box(w: number, h: number, l: number, x: number, y: number, z: number, c: number): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
-  m.position.set(x, y, z);
-  return m;
-}
-
-/** A cylinder of radius `r` and length `l` m along the model's length (−z forward), its middle at (x, y, z), raised
- * `pitch` rad, its paint `c`. */
-function tube(r: number, l: number, x: number, y: number, z: number, pitch: number, c: number, r2 = r): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, 20), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.3 }));
-  m.rotation.x = -Math.PI / 2 + pitch;
-  m.position.set(x, y, z);
-  return m;
-}
-
-/** A wheel of radius `r` and width `w` m at (x, y, z), its axle across. */
-function wheel(r: number, w: number, x: number, y: number, z: number): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 24), new THREE.MeshStandardMaterial({ color: PAINT.track, roughness: 0.95 }));
-  m.rotation.z = Math.PI / 2;
-  m.position.set(x, y, z);
-  return m;
-}
-
-/** The light artillery's piece, the M102 105 mm towed howitzer (about 5.2 m long in battery): a low carriage on two
- * wheels, its long thin barrel raised over its box trail, the trail's end on the ground behind. */
-function m102(): THREE.Object3D {
-  const g = new THREE.Group();
-  g.add(wheel(0.42, 0.22, -0.82, 0.42, 0), wheel(0.42, 0.22, 0.82, 0.42, 0));
-  g.add(box(1.4, 0.22, 0.7, 0, 0.5, 0, PAINT.olive), box(0.62, 0.42, 0.9, 0, 0.78, 0.05, PAINT.olive));
-  // The trail: a bow from the carriage to the spade behind, low on the ground.
-  const trail = box(0.42, 0.18, 2.6, 0, 0.34, 1.45, PAINT.olive);
-  trail.rotation.x = -0.2;
-  g.add(trail, box(0.9, 0.12, 0.3, 0, 0.1, 2.75, PAINT.dark));
-  // The recoil sleigh and the barrel, raised a little, its muzzle well forward.
-  const pitch = 0.18;
-  g.add(tube(0.13, 1.3, 0, 1.02, -0.2, pitch, PAINT.dark), tube(0.07, 3.1, 0, 1.2, -1.55, pitch, PAINT.steel, 0.06));
-  g.add(tube(0.1, 0.22, 0, 1.47, -3.05, pitch, PAINT.dark));
-  return g;
-}
-
-/** The pieces built here, by id. */
-const BUILT: Readonly<Record<string, () => THREE.Object3D>> = { m102 };
+const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/m110.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
 /** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept, its
  * gear up (each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the legs up and the doors shut,
@@ -146,10 +97,10 @@ async function draw(): Promise<Record<string, string>> {
   const pen = out.getContext('2d')!;
   pen.imageSmoothingQuality = 'high';
   const shots: Record<string, string> = {};
-  const ids = [...Object.keys(FILES), ...Object.keys(BUILT)];
+  const ids = Object.keys(FILES);
   for (const id of ids) {
     const scene = new THREE.Scene();
-    const root = FILES[id] ? prepared((await gltfLoader().loadAsync(FILES[id]!)).scene) : BUILT[id]!();
+    const root = prepared((await gltfLoader().loadAsync(FILES[id]!)).scene);
     scene.add(root);
     const points = shownPoints(root);
     frame(camera, points);
