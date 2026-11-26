@@ -44,6 +44,9 @@ const host = () => document.body.appendChild(document.createElement('div'));
 /** The chapter screen (the first chapter for now), drawn again after each purchase. */
 function showChapter(store: Store, g: Progress): void {
   const at = host();
+  // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
+  // so it would stay over the chapter for good (the owner's "loading bar stuck at 0%", 2026-11-26).
+  document.getElementById('loading')?.remove();
   const draw = (p: Progress) => chapterScreen(at, chapterModel(p, OUTER, CHAPTERS, MISSIONS, 0), go, id => {
     const after = buyOffer(p, CHAPTERS[0]!, id);
     saveProgress(store, after);
@@ -88,7 +91,7 @@ export function beginPlay(table: Balance): Play | undefined {
   const store = storeOf(), g = loadProgress(store, CHAPTERS[0]?.start ?? []);
   const m = id ? MISSIONS[id] : undefined, c = id ? chapterOf(id) : undefined;
   if (!m || !c) { showChapter(store, g); return undefined; }
-  Object.assign(table, missionBalance(table, m, g.unlocked));
+  Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
   showScreen({ is: 'mission', id: m.id });
   return { seed: m.seed, watch: s => watchMission(store, g, c, m, s) };
 }

@@ -24,9 +24,6 @@
 import type { ChapterModel, ConditionLine, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
 import { portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit, usePlates } from '../kit';
-import capDown from '../plates/hud-plate-button-square-pressed.webp?inline';
-import cap from '../plates/hud-plate-button-square-up.webp?inline';
-import tag from '../plates/hud-plate-tag.webp?inline';
 import map from '../plates/loop-plate-map.webp?inline';
 import paper from '../plates/loop-plate-paper.webp?inline';
 import pinBlue from '../plates/loop-plate-pin-blue.webp?inline';
@@ -37,14 +34,15 @@ import star from '../plates/loop-plate-star-stamped.webp?inline';
 import table from '../plates/loop-plate-table.webp?inline';
 import sheet from './outer.css?inline';
 
-/** The screens' plates (src/ui/plates), by the sheet's variable each fills. */
+/** The screens' own plates (src/ui/plates; the metal, the glass, the price tag and the caps are the kit's), by the
+ * sheet's variable each fills. */
 const PLATES: Readonly<Record<string, string>> = {
-  '--loop-map': map, '--loop-paper': paper, '--loop-table': table, '--loop-tag': tag, '--loop-cap': cap, '--loop-cap-down': capDown,
+  '--loop-map': map, '--loop-paper': paper, '--loop-table': table,
   '--loop-pin-blue': pinBlue, '--loop-pin-cerise': pinCerise, '--loop-pin-grey': pinGrey, '--loop-star': star, '--loop-star-empty': starEmpty,
 };
 
-/** The pictograms' drawings (src/ui/outer/glyphs: a 24-unit grid, drawn in the colour of the text), by name. */
-const GLYPHS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('./glyphs/*.svg', { query: '?raw', import: 'default', eager: true }))
+/** The pictograms' drawings (src/ui/glyphs, the kit's: a 24-unit grid, drawn in the colour of the text), by name. */
+const GLYPHS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('../glyphs/*.svg', { query: '?raw', import: 'default', eager: true }))
   .map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]));
 
 /** The pictogram of each star condition. */
@@ -84,10 +82,9 @@ const pips = (stars: readonly boolean[]) => stars.map(s => `<i class="${s ? 'on'
 /** A fresh screen in `host` (anything there before is taken out): the kit's sheet and this one's in the page once, its
  * plates set. */
 function screenIn(host: HTMLElement, extra: string): HTMLElement {
-  if (!document.getElementById('outer-sheet')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'outer-sheet', textContent: sheet }));
   host.replaceChildren();
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: `loop ${extra}` }));
-  useKit(root);
+  useKit(root, { id: 'outer-sheet', sheet });
   usePlates(root, PLATES);
   return root;
 }
@@ -121,7 +118,7 @@ function missionTag(t: MissionTile, j: number): string {
 /** An offer on the table: a metal card with its portrait on glass (an aircraft, a battery) or a paper card (an
  * upgrade), its price on a hanging tag, and the tick stamped on it once it is bought. */
 function offerCard(o: OfferTile, j: number): string {
-  const name = o.id.replace(/-/g, ' '), picture = portraitOf(o.id);
+  const name = o.id.replace(/-/g, ' ').toUpperCase(), picture = portraitOf(o.id);
   const body = o.kind === 'upgrade'
     ? `<div class="paper">${glyph(UPGRADE)}<div class="name">${name}</div></div>`
     : `<div class="name light">${name}</div><div class="frame"><div class="glass kit-glass"></div>${picture ? `<img data-src="${picture}" alt="" draggable="false">` : glyph('cond-aircraft')}</div>`;
@@ -140,7 +137,7 @@ function tallyRow(m: ChapterModel): string {
 /** The chapter screen's things: everything that does not change with the progress. */
 function chapterHtml(m: ChapterModel): string {
   return `${DEFS}<div class="scene">${TABLE}<div class="abs map">${route(m.missions)}${m.missions.map(missionTag).join('')}</div>`
-    + `<div class="abs title plate light"><b>${m.id}</b></div>`
+    + `<div class="abs title plate light"><b>${m.id.toUpperCase()}</b></div>`
     + `<div class="abs funds frame"><div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div></div>`
     + `<div class="abs tally paper"><div class="clip"></div><div class="big"><i></i><span></span></div><div class="row"></div></div>`
     + (m.next ? `<div class="abs next"><div class="fold"></div><div class="band paper">${m.next.isOpen ? '' : glyph('lock')}<span>${m.next.need}</span><i></i></div></div>` : '')
@@ -233,7 +230,7 @@ function resultSlot(r: ResultModel, j: number): string {
 export function resultScreen(host: HTMLElement, r: ResultModel, again: () => void, next: (() => void) | undefined, chapter: () => void): void {
   const root = screenIn(host, `result ${r.won ? 'won' : 'lost'}`), ink = r.won ? '#2f8a3c' : '#c8302a';
   root.innerHTML = `${DEFS}<div class="scene">${TABLE}<div class="abs map"></div>`
-    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter}</span><b>${r.n}</b></div>`
+    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b></div>`
     + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
     + `<div class="trio">${r.stars.map((_, j) => resultSlot(r, j)).join('')}</div></div><div class="clip"></div></div>`
     + `<div class="abs pay frame"><div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>+0</span></div><div class="bar"><b></b></div></div>`

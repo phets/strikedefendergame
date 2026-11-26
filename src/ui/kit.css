@@ -3,17 +3,19 @@
    1em to a hundredth of the screen's height (held to 16:9's width on a narrower screen), so the whole kit scales with it.
    An element that sets its own font-size holds text only. */
 .kit {
-  /* The one face (system fonts for now; a bundled face is named first here when it lands). */
-  --kit-face: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif;
+  /* The one face: the kit's own family (a stencil for names, a display mono for numerals: src/ui/kit.ts), then system
+     faces while it loads. */
+  --kit-face: "Kit", "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif;
   --kit-drab: #5d6440; --kit-drab-hi: #7d8459; --kit-drab-lo: #34391f;
   --kit-ours: #6fb6ff; --kit-cerise: #ff3d8b; --kit-theirs: #e2382b; --kit-aa: #ffaa28; --kit-cash: #7dff7a;
   --kit-pencil: #f4efe2;
-  /* Names and numerals (the one face until the bundled faces land: then only these four change), and the inks on
-     paper: writing, not met or too dear, met or bought. */
-  --kit-name: var(--kit-face); --kit-name-weight: 700; --kit-num: var(--kit-face); --kit-num-weight: 600;
+  /* Names and numerals as paper and glass show them (the kit's family at its drawn weight), and the inks on paper:
+     writing, not met or too dear, met or bought. */
+  --kit-name: var(--kit-face); --kit-name-weight: 400; --kit-num: var(--kit-face); --kit-num-weight: 400;
   --kit-ink: #23201a; --kit-red: #c8302a; --kit-green: #2f8a3c;
   /* The material plates (src/ui/plates, set by src/ui/kit.ts as url(...)); `none` keeps the painted fallback. */
-  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none;
+  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none; --kit-plate-tag: none;
+  --kit-plate-cap-up: none; --kit-plate-cap-down: none; --kit-plate-key-up: none; --kit-plate-key-down: none; --kit-plate-acetate: none;
   --kit-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --kit-scuff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .22' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .85  0 0 0 1.6 -.95'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   font: 700 min(1vh, 0.5625vw) var(--kit-face); font-stretch: 75%; font-variant-numeric: tabular-nums; color: var(--kit-pencil); user-select: none;
@@ -23,12 +25,12 @@
 /* The materials. A thin worn olive-drab metal frame round a recessed opening (a 9-slice plate, 48 px corners); a solid
    plate of the same metal; matte dark display glass. Each falls back to paint where its plate is missing. */
 .kit-frame { border: 1.5em solid var(--kit-drab); border-image: var(--kit-plate-frame) 48 fill / 1.5em stretch; }
-.kit-solid { background: var(--kit-grain), var(--kit-scuff), linear-gradient(168deg, var(--kit-drab-hi) 0%, var(--kit-drab) 28%, #4a5033 72%, var(--kit-drab-lo) 100%); border-image: var(--kit-plate-solid) 48 fill / 1.3em stretch; }
+.kit-solid { border: 0 solid transparent; background: var(--kit-grain), var(--kit-scuff), linear-gradient(168deg, var(--kit-drab-hi) 0%, var(--kit-drab) 28%, #4a5033 72%, var(--kit-drab-lo) 100%); border-image: var(--kit-plate-solid) 48 fill / 1.3em stretch; }
 .kit-glass { background: var(--kit-plate-glass) center / 100% 100%, radial-gradient(130% 100% at 30% 0%, #1e2b25 0%, #0d1512 60%, #050807 100%); }
 
 /* ---- The flights, bottom left: slabs standing on a shelf tilted back, in perspective, on a dark falloff at the
    screen's foot so the row never fights the ground. ---- */
-.assets { position: fixed; left: 2em; bottom: 1.4em; z-index: 1; }
+.assets { position: fixed; left: 11.5em; bottom: 1.4em; z-index: 1; }
 .assets::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 30em; z-index: -1; pointer-events: none; background: linear-gradient(to top, rgba(4, 7, 6, .86) 0%, rgba(4, 7, 6, .62) 38%, rgba(4, 7, 6, .22) 72%, transparent 100%); }
 .assets .rack { position: relative; padding-bottom: 4em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: perspective(72em) rotateX(19deg); }
 .assets .slabs { display: flex; align-items: flex-end; gap: .9em; height: 16.8em; padding: 0 1.2em; transform-style: preserve-3d; }
@@ -42,7 +44,7 @@
 .assets .port::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(4, 8, 8, .92) 0%, rgba(4, 8, 8, .55) 22%, transparent 42%), linear-gradient(115deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .04) 24%, transparent 25%), repeating-linear-gradient(0deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px); }
 .assets .port img { position: absolute; left: -9%; top: -4%; width: 118%; height: 92%; object-fit: contain; filter: brightness(1.12) contrast(1.12) saturate(1.15) drop-shadow(0 .5em .4em rgba(0, 0, 0, .5)); transition: opacity .2s, filter .2s; }
 .assets .port svg { position: absolute; inset: 14% 12% 26%; width: 76%; height: 60%; color: #1c282d; }
-.assets .name { position: absolute; left: .3em; bottom: .15em; z-index: 1; font-size: 2.35em; line-height: 1; letter-spacing: .03em; white-space: nowrap; color: #f6f1dc; text-shadow: 0 0 .3em rgba(246, 241, 220, .45), 0 .06em 0 #000; }
+.assets .name { position: absolute; left: .3em; bottom: .2em; z-index: 1; font-size: 1.95em; line-height: 1; letter-spacing: 0; white-space: nowrap; color: #f6f1dc; text-shadow: 0 0 .3em rgba(246, 241, 220, .45), 0 .06em 0 #000; }
 .assets .lamp { position: absolute; right: .6em; top: .6em; z-index: 1; width: 1.5em; height: 1.5em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #39434a, #12181b); box-shadow: inset 0 0 0 .14em #05080a, 0 .1em 0 rgba(255, 255, 255, .25); transition: box-shadow .15s; }
 .assets .slab.ready .lamp { background: radial-gradient(circle at 38% 32%, #eaf6ff, var(--kit-ours) 55%, #1f6fc0); box-shadow: inset 0 0 0 .14em #062a4d, 0 0 1em var(--kit-ours), 0 0 2.2em rgba(111, 182, 255, .6); }
 .assets .row { display: flex; align-items: center; flex: 1; padding: 0 .5em; }

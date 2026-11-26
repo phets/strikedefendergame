@@ -58,7 +58,7 @@ try {
   // No HUD element passes a press to the map: every point of every pane (the status plate, the cards and the gaps
   // between them, the money and the shop row, the chips in the overlay) is the pane's, not the picture's; and a click on
   // the status plate, with an aircraft ready, orders nothing.
-  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .overlay .pane')].flatMap(el => {
+  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .wave-strip, .request, .tray.open, .overlay .pane')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return [];
     return Array.from({ length: 25 }, (_, k) => ({ x: r.left + (0.5 + (k % 5)) * r.width / 5, y: r.top + (0.5 + Math.floor(k / 5)) * r.height / 5 }))
