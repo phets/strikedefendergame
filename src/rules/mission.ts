@@ -3,7 +3,7 @@
  * file (src/missions/<chapter>/m<n>.json) laid over the balance table, which it never edits. It names its entries,
  * lists its waves (each one's entry and vehicles, in order), may move the position, and sets the money, fleet, spots
  * and its three star conditions (src/rules/stars.ts). A mission is won when its last wave is beaten with the position
- * still held. Pure.
+ * still held (every one of them, when it holds several). Pure.
  *
  * The battle (src/rules/battle.ts) takes its entries in turn, wave n on route n modulo their count; the mission's
  * balance therefore lists one entry a wave, wave n's own, so every wave comes in where its file says without the
@@ -12,13 +12,14 @@
  *
  * @module
  */
-import { isLost, newBattle, routesOf, type Balance, type Battle, type WavesSpec } from './battle';
+import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
 import type { Spot } from './ground';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 
-/** One wave of a mission: the entry it comes in at (one of the mission's `entries`) and its vehicles in order. */
-export interface MissionWave { entry: string; mix: string[] }
+/** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
+ * position it drives to (one of the mission's `positions` by id; the main one when absent). */
+export interface MissionWave { entry: string; mix: string[]; to?: string }
 
 /** A mission's file. */
 export interface Mission {
@@ -27,8 +28,9 @@ export interface Mission {
   seed: number;
   /** The hour and the weather: the picture only, no rule reads them. */
   look?: { hour?: number; weather?: string };
-  /** The position's figures it changes (the table's otherwise). */
+  /** The main position's figures it changes (the table's otherwise), and the other positions held, each with its id. */
   position?: Partial<Balance['position']>;
+  positions?: (Position & { id: string })[];
   /** Its entries by name (m, the area's frame). */
   entries: Record<string, [number, number]>;
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs. */
@@ -63,8 +65,14 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (!at) throw new Error(`mission ${m.id}: no entry ${w.entry}`);
     return at;
   });
+  const entryTo = m.waves.list.map(w => {
+    if (!w.to) return 0;
+    const k = (m.positions ?? []).findIndex(p => p.id === w.to);
+    if (k < 0) throw new Error(`mission ${m.id}: no position ${w.to}`);
+    return k + 1;
+  });
   const fleet = { ...b.fleet, ...m.fleet, start: m.fleet?.start ?? b.fleet?.start ?? [], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

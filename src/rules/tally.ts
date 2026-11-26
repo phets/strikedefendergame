@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { vehiclePlace, type Balance, type Battle } from './battle';
+import { positionsOf, vehiclePlace, type Balance, type Battle } from './battle';
 import { STEP } from './clock';
 
 /** How long after a strike's first knock-out its others still count as the same strike, s. */
@@ -90,16 +90,16 @@ export function strikesOf(t: Tally, k: number): number {
   return n;
 }
 
-/** The hold left, percent (one position today: src/balance.json `position`). */
+/** The hold left of the weakest position, percent. */
 function readHold(t: Tally, s: Battle, b: Balance): void {
-  t.hold = b.position.hold > 0 ? (100 * Math.max(0, s.hold)) / b.position.hold : 0;
+  t.hold = positionsOf(b).reduce((low, p, k) => Math.min(low, p.hold > 0 ? (100 * Math.max(0, s.holds[k] ?? s.hold)) / p.hold : 0), 100);
 }
 
 /** The vehicles: each one's coming onto the map, its entering the position (the battle's own test: on the map and
  * within the position's radius; tested only while the battle counts any inside), and an anti-aircraft vehicle's life
  * so far. A vehicle knocked out is read once more, where it stopped, then left alone. */
 function readVehicles(t: Tally, s: Battle, b: Balance): void {
-  const { onAt, flags } = t.seen, pos = b.position;
+  const { onAt, flags } = t.seen, ps = positionsOf(b);
   for (let i = 0; i < s.vehicles.length; i++) {
     if (i >= flags.length) { flags.push(0); onAt.push(-1); }
     const f = flags[i]!;
@@ -108,7 +108,7 @@ function readVehicles(t: Tally, s: Battle, b: Balance): void {
     if (v.along >= 0) {
       if (onAt[i]! < 0) onAt[i] = s.time;
       if (!(f & IN) && s.inside > 0) {
-        const p = vehiclePlace(s, v);
+        const p = vehiclePlace(s, v), pos = ps[s.routes[v.route]!.to ?? 0] ?? b.position;
         if (Math.hypot(p.x - pos.x, p.y - pos.y) <= pos.radius) { flags[i] = f | IN; t.entered++; }
       }
       if (b.types[v.type]?.aa) t.aaLongest = Math.max(t.aaLongest, s.time - onAt[i]!);

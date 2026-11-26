@@ -1,0 +1,165 @@
+{
+  "id": "geisa-4",
+  "seed": 41,
+  "look": {
+    "hour": 19,
+    "weather": "dusk"
+  },
+  "positions": [
+    {
+      "id": "east",
+      "x": 1287,
+      "y": -4564,
+      "radius": 150,
+      "hold": 300,
+      "drain": 1
+    }
+  ],
+  "entries": {
+    "south": [
+      603,
+      -5218
+    ],
+    "northWest": [
+      86,
+      -3747
+    ],
+    "east": [
+      1837,
+      -4909
+    ],
+    "north": [
+      1259,
+      -3540
+    ]
+  },
+  "waves": {
+    "first": 20,
+    "every": 70,
+    "list": [
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "north",
+        "to": "east",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "to": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72"
+        ]
+      },
+      {
+        "entry": "northWest",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "south",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72"
+        ]
+      },
+      {
+        "entry": "north",
+        "to": "east",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "to": "east",
+        "mix": [
+          "t72",
+          "sa9",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "northWest",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 300
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "stars": [
+    {
+      "is": "noLoss",
+      "n": 1
+    },
+    {
+      "is": "multiKill",
+      "n": 3,
+      "k": 3
+    }
+  ],
+  "pay": {
+    "win": 180,
+    "star": 60
+  },
+  "thirdStarNeeds": "pig-load"
+}

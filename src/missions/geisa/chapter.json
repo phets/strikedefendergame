@@ -8,7 +8,9 @@
   ],
   "missions": [
     "geisa-1",
-    "geisa-2"
+    "geisa-2",
+    "geisa-3",
+    "geisa-4"
   ],
   "offers": [
     {
@@ -40,6 +42,24 @@
       "id": "light-shells",
       "kind": "upgrade",
       "price": 450
+    },
+    {
+      "id": "viper-rounds",
+      "kind": "upgrade",
+      "price": 500,
+      "asset": "viper",
+      "set": {
+        "weapon.rounds": 3
+      }
+    },
+    {
+      "id": "pig-load",
+      "kind": "upgrade",
+      "price": 600,
+      "asset": "pig",
+      "set": {
+        "weapon.rounds": 2
+      }
     }
   ],
   "pay": {
