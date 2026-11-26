@@ -1,0 +1,19 @@
+{
+ "about": "What the strike game's M3 Bradley (a video game asset) is made from.",
+ "model": {
+  "title": "low_poly_m3a3_bradley.glb",
+  "by": "\"Low poly M3a3 Bradley\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/low-poly-m3a3-bradley-013cf36644314d1787fa55997729a08f",
+  "file": "source/low_poly_m3a3_bradley.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/ground/m3a3/)",
+  "changes": "the packed copy leaves out the A3's commander's independent viewer and three loose parts beside the vehicle, merges its parts into the game's nodes (the TOW launcher its own), makes three levels by simplification and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {"what": "scaled evenly to the real length, 6.55 m; width 3.2 m, height 2.98 m", "from": "the M3 Bradley's published figures"}
+ ],
+ "scheme": {"what": "MERDC four-colour verdant: forest green, light green, field drab, black", "from": "the US Army's published camouflage pattern of the period"},
+ "textures": [
+  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal, as on the T-72"}
+ ]
+}
