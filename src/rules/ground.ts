@@ -1,0 +1,142 @@
+/**
+ * Our ground units (a video game's rules; the owner, 2026-11-26): bought with kill money and placed on prepared spots
+ * (the mission's `spots`), at any time; from then on they fight by themselves and cannot be ordered. Each fires at the
+ * nearest running enemy vehicle in its reach, at its own rate. An enemy vehicle that can fire on the ground and has one
+ * of our units in its reach halts and fights it ("halt and fight", his choice): it stops, fires at the nearest at its
+ * own rate, and drives on once the unit is gone; the vehicles behind it on its road close up and wait (the road's
+ * queue). Our own strikes hurt our units as they hurt the enemy's (src/rules/battle.ts burst). A unit destroyed frees
+ * its spot. No dice: every number is the balance table's. Pure; stepped by src/rules/battle.ts.
+ *
+ * @module
+ */
+import type { XY } from './pattern';
+import type { Balance, Battle, Vehicle } from './battle';
+
+/** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
+export interface UnitShot { unit: string; target: string; t: number }
+
+/** How long a unit's shot is kept for the picture, s (the TOW's flight and its fading trail: src/render/units/unitFire.ts). */
+export const SHOT_S = 8;
+
+/** A unit type (src/balance.json `units`, one row by role): its name, its model's id and its shot (`tow` or `gun`, for
+ * the picture), the spot kind it
+ * fits, its reach, m, its damage a shot and the time between shots, s, its hit points, its price and how long it takes
+ * to arrive on its spot, s. */
+export interface UnitRow { id: string; name: string; model: string; shot: 'tow' | 'gun'; fits: 'field' | 'building'; reach: number; damage: number; reload: number; hp: number; price: number; delay: number }
+
+/** A prepared spot (the mission's data): its id, its middle (m, the area's frame), the way its entrance faces (rad,
+ * clockwise from north) and its kind (a dug-in field position, or a building to hold). */
+export interface Spot { id: string; x: number; y: number; heading: number; kind: 'field' | 'building' }
+
+/** An enemy vehicle type's fire on the ground (src/balance.json `types[].ground`): its reach, m, its damage a shot and
+ * the time between shots, s. */
+export interface GroundFire { range: number; damage: number; reload: number }
+
+/** One of our units on its spot: its type's row id, its hit points, when it is in place (it fights and can be hit
+ * from then on) and when it can fire next (game time, s). */
+export interface Unit { id: string; row: string; spot: string; hp: number; readyAt: number; reloadAt: number }
+
+/** A unit's row. */
+export const rowOf = (b: Balance, u: Unit): UnitRow => b.units!.find(r => r.id === u.row)!;
+
+/** A unit's place (its spot's middle). */
+export const unitPlace = (b: Balance, u: Unit): XY => { const p = b.spots!.find(q => q.id === u.spot)!; return { x: p.x, y: p.y }; };
+
+/** Whether a unit is in place and standing (it fights and can be hit). */
+export const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
+
+/** Whether spot `id` is free: no unit of ours standing on it or on its way to it. */
+export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.spot === id && u.hp > 0);
+
+/** Places a unit of type `row` on spot `spot` if the money is there, the spot is free and fits it: it arrives after
+ * its row's delay. False (and nothing done) otherwise, or once the battle is lost. */
+export function placeUnit(s: Battle, row: string, spot: string): boolean {
+  const r = s.cfg.units?.find(q => q.id === row), p = s.cfg.spots?.find(q => q.id === spot);
+  if (!r || !p || p.kind !== r.fits || !isFree(s, spot) || s.money < r.price || s.hold <= 0) return false;
+  s.money -= r.price;
+  s.units.push({ id: `u${s.units.length}`, row, spot, hp: r.hp, readyAt: s.time + r.delay, reloadAt: s.time + r.delay });
+  return true;
+}
+
+/** The nearest of `among` within `reach` of `at`, by `placeOf`, or null. */
+function nearest<T>(among: readonly T[], placeOf: (t: T) => XY, at: XY, reach: number): T | null {
+  let best: T | null = null, bestD = reach;
+  for (const t of among) { const p = placeOf(t), d = Math.hypot(p.x - at.x, p.y - at.y); if (d <= bestD) { best = t; bestD = d; } }
+  return best;
+}
+
+/** How far onto the map, m along its road, a vehicle must be before it fights our units or they fire at it (the
+ * map's edge: nothing fights where the column only appears; src/balance.json column.edge, this when absent). */
+export const EDGE_M = 150;
+
+/** Whether vehicle `v` is far enough onto the map to fight or be fought (EDGE_M, or the table's column.edge). */
+export const isInPlay = (b: Balance, v: Vehicle): boolean => v.hp > 0 && v.along >= (b.column.edge ?? EDGE_M);
+
+/** Whether vehicle `v` (running, in play) halts to fight: its type fires on the ground and one of our units in place
+ * stands within its reach. */
+export function isFighting(s: Battle, b: Balance, v: Vehicle, at: XY): boolean {
+  const g = b.types[v.type]?.ground;
+  return !!g && isInPlay(b, v) && s.units.some(u => isActive(s, u) && Math.hypot(unitPlace(b, u).x - at.x, unitPlace(b, u).y - at.y) <= g.range);
+}
+
+/** The fire between our units and the enemy's vehicles this step: each unit in place at the nearest running vehicle in
+ * its reach, each fighting vehicle at the nearest unit in its; `knockOut` is called for a vehicle knocked out (the
+ * battle pays it), with the unit's id. */
+export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, knockOut: (v: Vehicle, by: string) => void): void {
+  if (!s.units.length) return;
+  s.unitShots = s.unitShots.filter(q => s.time - q.t < SHOT_S);
+  // (Only vehicles in play, past the map's edge, are fired at or fire.)
+  const running = s.vehicles.filter(v => isInPlay(b, v));
+  for (const u of s.units) {
+    if (!isActive(s, u) || s.time < u.reloadAt) continue;
+    const r = rowOf(b, u), v = nearest(running, place, unitPlace(b, u), r.reach);
+    if (!v) continue;
+    u.reloadAt = s.time + r.reload;
+    s.unitShots.push({ unit: u.id, target: v.id, t: s.time });
+    v.hp -= r.damage;
+    if (v.hp <= 0) { v.hp = 0; knockOut(v, u.id); }
+  }
+  const standing = s.units.filter(u => isActive(s, u));
+  for (const v of running) {
+    const g = b.types[v.type]?.ground;
+    if (!g || v.hp <= 0 || s.time < v.reloadAt) continue;
+    const u = nearest(standing, q => unitPlace(b, q), place(v), g.range);
+    if (!u) continue;
+    v.reloadAt = s.time + g.reload;
+    u.hp = Math.max(0, u.hp - g.damage);
+  }
+}
+
+/** The vehicles' moves this step along their roads with the halt and the queue: a fighting vehicle stays; one behind a
+ * halted vehicle on its road comes no closer than `gap` to it, and if held there waits too, so the column queues back
+ * from the fight. `move(v)` is where `v` would be (m along its road) with nothing in its way. */
+export function queueMoves(s: Battle, b: Balance, move: (v: Vehicle) => number, place: (v: Vehicle) => XY): void {
+  const gap = b.column.gap, byRoute = new Map<number, Vehicle[]>();
+  for (const v of s.vehicles) if (v.hp > 0) (byRoute.get(v.route) ?? byRoute.set(v.route, []).get(v.route)!).push(v);
+  for (const list of byRoute.values()) {
+    // Foremost first: a halt ahead holds everyone behind it.
+    list.sort((p, q) => q.along - p.along);
+    let block: number | null = null;
+    for (const v of list) {
+      if (s.units.length && isFighting(s, b, v, place(v))) { v.isHalted = true; block = v.along; continue; }
+      const free = move(v);
+      if (block !== null && free > block - gap) { v.along = Math.max(v.along, Math.min(free, block - gap)); v.isHalted = true; block = v.along; }
+      else v.along = free;
+    }
+  }
+}
+
+/** Our units an area hurts: each unit in place within `radius` of `p` (its body `body` m round its spot) loses hit
+ * points as a vehicle would (`share(gap)`: the share of the damage at that gap). */
+export function hurtUnits(s: Battle, b: Balance, p: XY, radius: number, damage: number, body: number, share: (gap: number) => number): void {
+  for (const u of s.units) {
+    if (!isActive(s, u)) continue;
+    const at = unitPlace(b, u), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);
+    if (gap < radius) u.hp = Math.max(0, u.hp - damage * share(gap));
+  }
+}
+
+/** What one order would do to our own units: each unit its hits would hurt (its place, the hit points it would lose,
+ * whether it would be destroyed), by running the rules twice on copies of the battle, with the order and without it, to
+ * the order's last hit. The same rules as the battle (src/rules/battle.ts forecastFriendly). */
+export interface FriendlyHit { id: string; at: XY; loss: number; isDown: boolean }

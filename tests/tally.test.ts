@@ -20,14 +20,13 @@ const T: Balance = {
   entries: [[1000, 0]],
   assets: [
     // BIG knocks out everything within 300 m of the vehicle pressed; PIN only that vehicle; JET flies a pass.
-    { id: 'big', name: 'BIG', approach: 0, turn: 0, rearm: 0, weapons: [{ id: 'blast', name: 'blast', pattern: point, toImpact: 0.1, scatter: 0, radius: 300, damage: 1000, rounds: 99 }] },
-    { id: 'pin', name: 'PIN', approach: 0, turn: 0, rearm: 0, weapons: [{ id: 'dart', name: 'dart', pattern: point, toImpact: 0.1, scatter: 0, radius: 10, damage: 1000, rounds: 99 }] },
-    { id: 'jet', name: 'JET', approach: 270, turn: 0, rearm: 0, pass: { height: 100, speed: 100, fall: 1, runOut: 500, hp: 50 }, weapons: [{ id: 'bomb', name: 'bomb', pattern: point, toImpact: 20, scatter: 0, radius: 10, damage: 10, rounds: 99 }] },
+    { id: 'big', name: 'BIG', price: 9000, delay: 5, approach: 0, turn: 0, rearm: 0, weapon: { id: 'blast', name: 'blast', pattern: point, toImpact: 0.1, scatter: 0, radius: 300, damage: 1000, rounds: 99 } },
+    { id: 'pin', name: 'PIN', price: 300, delay: 5, approach: 0, turn: 0, rearm: 0, weapon: { id: 'dart', name: 'dart', pattern: point, toImpact: 0.1, scatter: 0, radius: 10, damage: 1000, rounds: 99 } },
+    { id: 'jet', name: 'JET', price: 150, delay: 0, approach: 270, turn: 0, rearm: 0, pass: { height: 100, speed: 100, fall: 1, runOut: 500, hp: 50 }, weapon: { id: 'bomb', name: 'bomb', pattern: point, toImpact: 20, scatter: 0, radius: 10, damage: 10, rounds: 99 } },
   ],
   waves: { first: 1, every: 30, mixes: [['tank', 'tank', 'tank'], ['tank', 'flak', 'tank'], ['tank']], growth: [], bonus: 100, bonusGrowth: 0 },
   economy: { start: 500 },
   fleet: { start: ['big', 'pin', 'jet'] },
-  shop: [{ id: 'buy-pin', asset: 'pin', price: 300, delay: 5 }, { id: 'more-darts', upgrade: { weapon: 'dart', rounds: 1 }, price: 150, delay: 0 }, { id: 'buy-gold', asset: 'big', price: 9000, delay: 5 }],
 };
 /** The table with one wave only, of `mix`. */
 const oneWave = (mix: string[]): Balance => ({ ...T, waves: { ...T.waves!, mixes: [mix], every: 1e9 } });
@@ -39,7 +38,7 @@ function runTo(s: Battle, b: Balance, until: number, ...tallies: Tally[]): void 
 /** Orders asset `id`'s only weapon pressed on vehicle `v`. */
 function hit(s: Battle, id: string, v: Vehicle): void {
   const a = s.fleet.find(q => q.id === id)!, p = vehiclePlace(s, v);
-  expect(orderStrike(s, a, a.weapons[0]!, p, p)).toBe(true);
+  expect(orderStrike(s, a, a.weapon, p, p)).toBe(true);
 }
 
 describe('the tally: a battle watched from outside its step', () => {
@@ -83,7 +82,7 @@ describe('the tally: a battle watched from outside its step', () => {
     const v = s.vehicles[0]!;
     v.along = 899.9;
     // A hit due now on where it will be: it lands in the next step, after the tank has driven in.
-    s.strikes.push({ asset: 'pin', weapon: 'dart', laid: { start: { x: 100, y: 0 }, heading: 0, length: 0, isAtMax: false }, aims: [{ x: 100, y: 0 }], impacts: [{ x: 100, y: 0 }], at: s.time });
+    s.strikes.push({ id: 'kx', asset: 'pin', weapon: 'dart', laid: { start: { x: 100, y: 0 }, heading: 0, length: 0, isAtMax: false }, aims: [{ x: 100, y: 0 }], impacts: [{ x: 100, y: 0 }], at: s.time });
     runTo(s, b, s.time + 0.02, t);
     expect(v.hp).toBe(0);
     expect(s.inside).toBe(1);
@@ -102,12 +101,12 @@ describe('the tally: a battle watched from outside its step', () => {
     expect(starsOf(t, [{ is: 'noLoss', n: 0 }, { is: 'noLoss', n: 1 }])).toEqual([false, true]);
   });
 
-  it('noLoss: one aircraft with two passes in the air is one aircraft (the battle’s `lost` counts both flights)', () => {
+  it('noLoss: one aircraft with two passes in the air is one aircraft (and one in the battle’s `lost`)', () => {
     const s = newBattle([route], T, 1), t = newTally(s);
     s.airHp.jet = 0;
     for (const id of ['fx', 'fy']) s.flights.push({ id, asset: 'jet', from: { x: 0, y: 0 }, heading: 0, speed: 100, height: 100, t0: 0, releaseAt: 5, endAt: 50, side: 1 });
     runTo(s, T, 0.1, t);
-    expect(s.lost).toBe(2);
+    expect(s.lost).toBe(1);
     expect(t.downed).toBe(1);
   });
 
@@ -162,8 +161,8 @@ describe('the tally: a battle watched from outside its step', () => {
     // Three tanks at 50 and the wave's 100 came in; the spending is still 300.
     expect(s.money).toBe(500 - 300 + 150 + 100);
     expect(t.spent).toBe(300);
-    expect(buy(s, 'buy-gold')).toBe(false);
-    expect(buy(s, 'more-darts')).toBe(true);
+    expect(buy(s, 'buy-big')).toBe(false);
+    expect(buy(s, 'buy-jet')).toBe(true);
     runTo(s, T, 21, t);
     expect(t.spent).toBe(450);
     expect(starsOf(t, [{ is: 'thrift', x: 450 }, { is: 'thrift', x: 449 }])).toEqual([true, false]);

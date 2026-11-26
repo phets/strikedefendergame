@@ -37,7 +37,7 @@ function run(how: Strategy, seed: number) {
   return { held: Math.round(s.time), waves: s.sent, beaten: s.beaten.length, lost: s.lost, hurt: Math.round(hurt), spent, replaced, rows };
 }
 
-for (const how of ['idle', 'careful', 'greedy', 'aaFirst'] as Strategy[]) {
+for (const how of ['idle', 'careful', 'greedy', 'aaFirst', 'defender', 'unitsOnly'] as Strategy[]) {
   const all = Array.from({ length: RUNS }, (_, k) => run(how, 1000 + k));
   const mean = (f: (r: ReturnType<typeof run>) => number) => (all.reduce((a, r) => a + f(r), 0) / all.length).toFixed(1);
   console.log(`\n${how}: held ${mean(r => r.held)} s on average, waves sent ${mean(r => r.waves)}, beaten ${mean(r => r.beaten)}, aircraft lost ${mean(r => r.lost)}, hit points taken ${mean(r => r.hurt)}, spent $${mean(r => r.spent)}, on aircraft after a loss $${mean(r => r.replaced)}; runs to the 25 min limit: ${all.filter(r => r.held >= LIMIT_S).length}/${RUNS}`);

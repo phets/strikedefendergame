@@ -132,7 +132,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     one.root.visible = true;
     // Its spent stores hidden: a store shows while its weapon has at least its round left.
     const view = s.hud?.assets.find(v => v.spec.id === a.asset);
-    for (const st of one.stores) { const w = view?.weapons.find(q => q.spec.id === st.weapon); st.node.visible = !w || w.rounds >= st.round; }
+    for (const st of one.stores) st.node.visible = !!view && st.weapon === view.weapon.spec.id && view.weapon.rounds >= st.round;
     // (About the axis its extras.spin names: the Cobra's main rotor +Y, its tail rotor +X.)
     for (const r of one.spins) r.rotation[String((r.userData as { spin?: string }).spin).toLowerCase().includes('x') ? 'x' : 'y'] = (s.clock.time * SPIN_HZ * 2 * Math.PI) % (2 * Math.PI);
   };
