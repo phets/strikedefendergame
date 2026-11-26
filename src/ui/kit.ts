@@ -12,13 +12,20 @@ import solid from './plates/hud-plate-metal-solid.webp?inline';
 import glass from './plates/hud-plate-glass.webp?inline';
 import struck from './plates/hud-plate-tag-struck.webp?inline';
 
-/** The material plates (src/ui/plates: generated images, inside the script as data URLs in every build), as the
- * sheet's variables; with its plate, the solid metal needs no paint under it. */
-const PLATES = `.kit { --kit-plate-frame: url("${frame}"); --kit-plate-solid: url("${solid}"); --kit-plate-glass: url("${glass}"); --kit-plate-struck: url("${struck}"); } .kit .kit-solid { background: none; }`;
+/** The material plates (src/ui/plates: generated images, inside the script as data URLs in the one-file build), by
+ * the sheet's variable each fills. */
+const PLATES: Readonly<Record<string, string>> = { '--kit-plate-frame': frame, '--kit-plate-solid': solid, '--kit-plate-glass': glass, '--kit-plate-struck': struck };
 
-/** Puts the kit's sheet in the page (once), and marks `host` as one of the kit's things. */
+/** Puts the kit's sheet in the page (once), and marks `host` as one of the kit's things. The plates follow as the
+ * sheet's variables once each can be drawn (`pictureOf`: at once in the one-file build); with its plate, the solid
+ * metal needs no paint under it. */
 export function useKit(host: HTMLElement): void {
-  if (!document.getElementById('kit-sheet')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'kit-sheet', textContent: sheet + PLATES }));
+  if (!document.getElementById('kit-sheet')) {
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'kit-sheet', textContent: sheet }));
+    void Promise.all(Object.entries(PLATES).map(([name, url]) => pictureOf(url).then(src => `${name}: url("${src}");`, () => ''))).then(rules => {
+      document.head.appendChild(Object.assign(document.createElement('style'), { id: 'kit-plates', textContent: `.kit { ${rules.join(' ')} } .kit .kit-solid { background: none; }` }));
+    });
+  }
   host.classList.add('kit');
 }
 
