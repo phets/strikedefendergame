@@ -22,15 +22,8 @@
  */
 import type { ChapterModel, ConditionLine, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
 import { portraitOf } from '../../render/cards/portraits';
-import { loadPictures, useKit, usePlates } from '../kit';
-import map from '../plates/loop-plate-map.webp?inline';
-import paper from '../plates/loop-plate-paper.webp?inline';
-import pinBlue from '../plates/loop-plate-pin-blue.webp?inline';
-import pinCerise from '../plates/loop-plate-pin-cerise.webp?inline';
-import pinGrey from '../plates/loop-plate-pin-grey.webp?inline';
-import starEmpty from '../plates/loop-plate-star-empty.webp?inline';
-import star from '../plates/loop-plate-star-stamped.webp?inline';
-import table from '../plates/loop-plate-table.webp?inline';
+import { loadPictures, useKit } from '../kit';
+import consoleSheet from '../styles/console.outer.css?inline';
 import againGlyph from '../glyphs/again.svg?raw';
 import chapterGlyph from '../glyphs/chapter.svg?raw';
 import condAircraftGlyph from '../glyphs/cond-aircraft.svg?raw';
@@ -47,12 +40,18 @@ import nextGlyph from '../glyphs/next.svg?raw';
 import playGlyph from '../glyphs/play.svg?raw';
 import tickGlyph from '../glyphs/tick.svg?raw';
 import sheet from './outer.css?inline';
+import { useOuterPlates } from './outerPlates';
 
-/** The screens' own plates (src/ui/plates; the metal, the glass, the price tag and the caps are the kit's), by the
- * sheet's variable each fills. */
-const PLATES: Readonly<Record<string, string>> = {
-  '--loop-map': map, '--loop-paper': paper, '--loop-table': table,
-  '--loop-pin-blue': pinBlue, '--loop-pin-cerise': pinCerise, '--loop-pin-grey': pinGrey, '--loop-star': star, '--loop-star-empty': starEmpty,
+/** Each chapter's map drawn from its area's own data (src/ui/outer/maps, baked by bakeMap.mjs): the SVG's inside, by
+ * the chapter's id. A style shows it or not (the kit's map is a paper sheet). */
+const MAPS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('./maps/*.svg', { query: '?raw', import: 'default', eager: true }))
+  .map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]));
+
+/** An upgrade's pictogram by its offer's `picto` (rounds, a wider burst, a heavier bomb); `upgrade` for any other. */
+const PICTOS: Readonly<Record<string, string>> = {
+  ammo: '<path d="M6 21V10c0-3 1-5 2-7 1 2 2 4 2 7v11zM14 21V10c0-3 1-5 2-7 1 2 2 4 2 7v11zM6 16h4M14 16h4"/>',
+  blast: '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="5.6"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
+  bomb: '<path d="M12 21c-2.6-2.4-4-5.4-4-9 0-2.4 1.4-4.6 4-6 2.6 1.4 4 3.6 4 6 0 3.6-1.4 6.6-4 9zM9 6l-1.6-3.2h9.2L15 6M8.4 13.5h7.2"/>',
 };
 
 /** An upgrade's pictogram (a card with a plus) until each has its own. */
@@ -81,8 +80,9 @@ const TABLE = '<div class="wood"></div><div class="lamp"></div>';
 const TAG_TILT = [-3, 2.5, -2, 3];
 /** Each offer's turn on the table and its price tag's on its string, degrees, by its place in the row. */
 const OFFER_TILT = [-2, 1.5, -1, 2.2, -1.6, 1.2, -2.4, 1.8], PRICE_TILT = [-3.3, 2.2, -4.8, 3, -2.6, 5.3, -4, 2.4];
-/** The most offers the row holds (more would need a second page, never a scroll bar). */
-const MOST_OFFERS = 8;
+/** The most offers the row holds (more would need a second page, never a scroll bar), and how many it holds at their
+ * full size: more are drawn smaller, to the row's width. */
+const MOST_OFFERS = 10, FULL_OFFERS = 8;
 /** How long the currency takes to reach a new figure, and the pay to count up (after the stars are stamped), ms. */
 const FUNDS_MS = 250, PAY_MS = 700, PAY_AFTER_MS = 900;
 
@@ -91,6 +91,15 @@ function glyph(name: keyof typeof GLYPHS, cls = '', width = 2.3, filter = ''): s
   const body = GLYPHS[name];
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${filter ? `<g filter="url(#${filter})">${body}</g>` : body}</svg>`;
 }
+
+/** A drawing's SVG from its body (24-unit grid, in the colour of the text). */
+const drawing = (body: string, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+/** Seconds as the sheet's time: m:ss. */
+const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+
+/** A housing's label (a style with housings shows it; the kit's paper and metal carry none). */
+const label = (word: string) => `<span class="lbl cx">${word}</span>`;
 
 /** The pips of `stars` as slots: stamped gold for each got, a pencil outline for the others. */
 const pips = (stars: readonly boolean[]) => stars.map(s => `<i class="${s ? 'on' : ''}"></i>`).join('');
@@ -102,7 +111,8 @@ function screenIn(host: HTMLElement, extra: string): HTMLElement {
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: `loop ${extra}` }));
   root.dataset.smoke = extra.split(' ')[0]!; // the check's hook (tools/smokeOwner.mjs): `chapter` or `result`
   useKit(root, { id: 'outer-sheet', sheet });
-  usePlates(root, PLATES);
+  if (!document.getElementById('outer-console-sheet')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'outer-console-sheet', textContent: consoleSheet }));
+  useOuterPlates();
   return root;
 }
 
@@ -124,25 +134,31 @@ function route(tiles: readonly MissionTile[]): string {
   return `<svg class="route" viewBox="0 0 1060 662.5" preserveAspectRatio="none">${points.length > 1 ? `<polyline points="${points.join(' ')}" fill="none" stroke="#1f6fd0" stroke-width="8" stroke-linecap="round" stroke-dasharray="30 16" filter="url(#loop-wax)"/>` : ''}</svg>`;
 }
 
-/** A mission's tag, pinned at its place (hung to the pin's left near the map's right edge). */
+/** A mission's tag, pinned at its place (hung to the pin's left near the map's right edge): its number, its short
+ * name, its star pips; a padlock while it is locked. */
 function missionTag(t: MissionTile, j: number): string {
-  const flip = t.pin[0] > 0.78 ? ' flip' : '';
-  return `<button class="mission${flip}" data-mission="${t.id}" style="left:${(t.pin[0] * 100).toFixed(2)}%;top:${(t.pin[1] * 100).toFixed(2)}%;--tilt:${TAG_TILT[j % TAG_TILT.length]}deg;animation-delay:${j * 60}ms">`
+  const flip = t.pin[0] > 0.78 ? ' flip' : '', name = t.name.toUpperCase();
+  return `<button class="mission${flip}" data-mission="${t.id}" data-sound="tile" style="left:${(t.pin[0] * 100).toFixed(2)}%;top:${(t.pin[1] * 100).toFixed(2)}%;--tilt:${TAG_TILT[j % TAG_TILT.length]}deg;animation-delay:${j * 60}ms">`
     + '<svg class="ring" viewBox="0 0 250 140" preserveAspectRatio="none"><ellipse cx="125" cy="70" rx="118" ry="62" fill="none" stroke="#ee3a86" stroke-width="5" stroke-linecap="round" transform="rotate(-3 125 70)" filter="url(#loop-wax)"/></svg>'
-    + `<div class="slip paper"><div class="no">${t.n}</div><div class="stars"></div></div>${glyph('lock', 'lockmark')}<i class="pin"></i></button>`;
+    + `<div class="slip paper"><div class="no">${t.n}</div><div class="nm${name.length > 7 ? ' long' : ''}">${name === `${t.n}` ? '' : name}</div><div class="stars"></div></div>${glyph('lock', 'lockmark')}<i class="pin"></i></button>`;
 }
 
-/** An offer on the table: a metal card with its portrait on glass (an aircraft, a battery) or a paper card (an
- * upgrade), its price on a hanging tag, and the tick stamped on it once it is bought. */
+/** An offer on the table: its picture on a screen (an aircraft's or a battery's portrait on glass in a metal card; an
+ * upgrade's pictogram on a paper card), its name, its price on a hanging tag, and the tick stamped on it once it is
+ * bought. (The padlock, the lamp and OWNED are for a style whose offers are modules with a price window.) */
 function offerCard(o: OfferTile, j: number): string {
-  const name = o.id.replace(/-/g, ' ').toUpperCase(), picture = portraitOf(o.id);
-  const body = o.kind === 'upgrade'
-    ? `<div class="paper">${glyph('upgrade')}<div class="name">${name}</div></div>`
-    : `<div class="name light">${name}</div><div class="frame"><div class="glass kit-glass"></div>${picture ? `<img data-src="${picture}" alt="" draggable="false">` : glyph('cond-aircraft')}</div>`;
-  return `<button class="offer ${o.kind === 'upgrade' ? 'card' : 'unit'}" data-offer="${o.id}" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
-    + `<div class="body">${body}</div><div class="tag"><b>${o.price}</b></div>`
+  const name = o.id.replace(/-/g, ' ').toUpperCase(), isCard = o.kind === 'upgrade', picture = isCard ? undefined : portraitOf(o.id);
+  const shown = picture ? `<img data-src="${picture}" alt="" draggable="false">` : isCard ? drawing(PICTOS[o.picto ?? ''] ?? GLYPHS.upgrade, 'pic') : glyph('cond-aircraft', 'pic');
+  return `<button class="offer ${isCard ? 'card' : 'unit'}" data-offer="${o.id}" data-sound="buy" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
+    + `<div class="body"><div class="screen ${isCard ? 'paper' : 'frame'}">${isCard ? '' : '<div class="glass kit-glass"></div>'}${shown}${glyph('lock', 'shut cx')}</div><div class="name${isCard ? '' : ' light'}${name.length > 8 ? ' long' : ''}">${name}</div></div>`
+    + `<div class="tag"><i class="led cx"></i><b>${o.price}</b><em class="cx">OWNED</em></div>`
     + '<svg class="stamp" viewBox="0 0 90 90"><g filter="url(#loop-ink)" fill="none" stroke="#2f8a3c" stroke-linecap="round" stroke-linejoin="round"><circle cx="45" cy="45" r="38" stroke-width="6"/><path d="M26 47l13 13 26-30" stroke-width="9"/></g></svg></button>';
 }
+
+/** The enemy's front on a situation screen (the map's own 1060 x 662.5 units): a toothed line down its east edge, a
+ * stand-in until the missions say where the enemy stands. */
+const FRONT = '<svg class="front cx" viewBox="0 0 1060 662.5" preserveAspectRatio="none"><path d="M1010 -10C985 70 1030 130 1005 210S1035 330 1000 420 1030 560 1005 680" fill="none"/>'
+  + [40, 110, 180, 250, 320, 390, 460, 530, 600].map(y => `<path d="M${1012 - Math.round(12 * Math.sin(y / 60))} ${y}l-16 -5" fill="none"/>`).join('') + '</svg>';
 
 /** The tally card's row: a slot for every star the chapter has to give, and where the next chapter opens (while it is
  * shut and within the chapter's reach) a red line with a padlock after that many. */
@@ -151,15 +167,20 @@ function tallyRow(m: ChapterModel): string {
   return Array.from({ length: m.slots }, (_, k) => (k === gateAt ? `<div class="gate">${glyph('lock', 'lock', 2.2)}<svg class="bar" viewBox="0 0 12 74" preserveAspectRatio="none"><path d="M6 2 L5 72" stroke="currentColor" stroke-width="5" stroke-linecap="round" filter="url(#loop-wax)"/></svg></div>` : '') + `<i class="${k < m.stars ? 'on' : ''}"></i>`).join('');
 }
 
-/** The chapter screen's things: everything that does not change with the progress. */
+/** The chapter screen's things: everything that does not change with the progress. (The parts marked `cx` are for a
+ * style of housings and screens: its labels, the vector map and the enemy's front on the situation screen, the
+ * mission's name beside the start key; the kit shows none of them.) */
 function chapterHtml(m: ChapterModel): string {
-  return `${DEFS}<div class="scene">${TABLE}<div class="abs map">${route(m.missions)}${m.missions.map(missionTag).join('')}</div>`
-    + `<div class="abs title plate light"><b>${m.id.toUpperCase()}</b></div>`
-    + `<div class="abs funds frame"><div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div></div>`
-    + `<div class="abs tally paper"><div class="clip"></div><div class="big"><i></i><span></span></div><div class="row"></div></div>`
+  const offers = m.offers.slice(0, MOST_OFFERS), fit = Math.min(1, (FULL_OFFERS * 19.4 + (FULL_OFFERS - 1) * 2.08) / (offers.length * 19.4 + (offers.length - 1) * 2.08));
+  return `${DEFS}<div class="scene">${TABLE}<div class="abs wall cx">${label('SITUATION')}<i class="vent"></i><i class="led on"></i><i class="led amber on"></i></div>`
+    + `<div class="abs map"><svg class="terrain cx" viewBox="0 0 1172 570" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${MAPS[m.id] ?? ''}</svg>${FRONT}${route(m.missions)}${m.missions.map(missionTag).join('')}<i class="scan cx"></i></div>`
+    + `<div class="abs title plate light"><b>${m.id.toUpperCase()}</b>${m.year ? `<span>${m.year}</span>` : ''}</div>`
+    + `<div class="abs funds frame">${label('FUNDS')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div><i class="vent cx"></i></div>`
+    + `<div class="abs tally paper"><div class="clip"></div>${label('STARS')}<div class="big"><i></i><span></span></div><div class="row"></div></div>`
     + (m.next ? `<div class="abs next"><div class="fold"></div><div class="band paper">${m.next.isOpen ? '' : glyph('lock')}<span>${m.next.need}</span><i></i></div></div>` : '')
-    + `<div class="abs console plate"><button class="cap go" data-smoke="start">${glyph('play')}<span class="keytag"><b></b></span></button></div>`
-    + `<div class="abs offers">${m.offers.slice(0, MOST_OFFERS).map(offerCard).join('')}</div></div>`;
+    + `<div class="abs console plate">${label('MISSION')}<div class="picked cx"><b></b></div><i class="guard cx"></i><button class="cap go" data-smoke="start" data-sound="tile">${glyph('play')}<b class="word cx">START</b><span class="keytag"><b></b></span></button></div>`
+    + `<div class="abs depot cx">${label('DEPOT')}<i class="vent"></i></div>`
+    + `<div class="abs offers" style="--fit:${fit.toFixed(3)}">${offers.map(offerCard).join('')}</div></div>`;
 }
 
 /** A chapter screen on the page: its root, what it shows, the mission picked, the currency its glass shows, and what
@@ -189,6 +210,7 @@ function showChapter(s: ChapterScreen, isFirst: boolean): void {
   const go = q<HTMLButtonElement>('.cap.go');
   go.disabled = !picked;
   go.querySelector('.keytag b')!.textContent = picked ? `${picked.n}` : '';
+  q('.console .picked b').textContent = picked ? picked.name.toUpperCase() : '';
   q('.tally .big span').innerHTML = `${m.stars}<small>/</small>${m.next ? m.next.need : m.slots}`;
   q('.tally .row').innerHTML = tallyRow(m);
   for (const o of m.offers.slice(0, MOST_OFFERS)) {
@@ -247,11 +269,11 @@ function resultSlot(r: ResultModel, j: number): string {
 export function resultScreen(host: HTMLElement, r: ResultModel, again: () => void, next: (() => void) | undefined, chapter: () => void): void {
   const root = screenIn(host, `result ${r.won ? 'won' : 'lost'}`), ink = r.won ? '#2f8a3c' : '#c8302a';
   root.innerHTML = `${DEFS}<div class="scene">${TABLE}<div class="abs map"></div>`
-    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b></div>`
+    + `<div class="abs board"><div class="sheet paper"><div class="head"><span>${r.chapter.toUpperCase()}</span><b>${r.n}</b><span>${r.name === `${r.n}` ? '' : r.name.toUpperCase()}</span><em>${clockOf(r.time)}</em></div><div class="status cx"><b>${r.won ? 'WON' : 'LOST'}</b></div>`
     + `<svg class="verdict" viewBox="0 0 540 150"><g filter="url(#loop-ink)"><rect x="8" y="8" width="524" height="134" rx="10" fill="none" stroke="${ink}" stroke-width="9"/><text x="277" y="112" text-anchor="middle" fill="${ink}">${r.won ? 'WON' : 'LOST'}</text></g></svg>`
     + `<div class="trio">${r.stars.map((_, j) => resultSlot(r, j)).join('')}</div></div><div class="clip"></div></div>`
-    + `<div class="abs pay frame"><div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>+0</span></div><div class="bar"><b></b></div></div>`
-    + `<div class="abs ctl plate"><button class="cap" data-do="again">${glyph('again')}</button>${next ? `<button class="cap" data-do="next">${glyph('next')}</button>` : ''}<button class="cap" data-do="chapter">${glyph('chapter')}</button></div></div>`;
+    + `<div class="abs pay frame">${label('PAY')}<div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span>+0</span></div><div class="bar"><b></b></div></div>`
+    + `<div class="abs ctl plate"><button class="cap" data-sound="tile" data-do="again">${glyph('again')}</button>${next ? `<button class="cap" data-sound="tile" data-do="next">${glyph('next')}</button>` : ''}<button class="cap" data-sound="tile" data-do="chapter">${glyph('chapter')}</button></div></div>`;
   const acts: Record<string, (() => void) | undefined> = { again, next, chapter };
   root.addEventListener('click', e => acts[(e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do ?? '']?.());
   const glass = root.querySelector<HTMLElement>('.pay .phos span')!, bar = root.querySelector<HTMLElement>('.pay .bar b')!;
