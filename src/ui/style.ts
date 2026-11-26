@@ -2,8 +2,9 @@
  * The HUD's styles (a video game's interface): the whole look of the HUD and of the screens between missions is one
  * named style, sheets of its own in src/ui/styles (the tokens it sets and, where its shapes differ, its own rules, all
  * under `:root[data-style="<name>"]`). The first, "kit", is every token's first value, so another style sets only what
- * it changes. The style in use is the page's `?style=<name>` (then remembered in this browser), else the one
- * remembered, else the first; it is the root element's `data-style`, and F4 goes to the next one in play, at once.
+ * it changes. The style in use is the page's `?style=<name>`, else the one the player chose before in this browser
+ * (by the address or F4; a style the game merely started in is not remembered), else {@link DEFAULT_STYLE}; it is the
+ * root element's `data-style`, and F4 goes to the next one in play, at once.
  *
  * @module
  */
@@ -19,14 +20,18 @@ export const STYLES: Readonly<Record<string, string>> = (() => {
   return styles;
 })();
 
-/** Where the style chosen is kept in this browser. */
-const KEPT = 'strike.style';
+/** The style a new player gets: the 1985 command post (the owner's comparison of five styles, 2026-11-26). */
+export const DEFAULT_STYLE = 'console';
+
+/** Where the style the player chose is kept in this browser (not `strike.style`, which also held styles nobody
+ * chose, so every browser that had opened the game would stay on the old default). look/game.html reads it too. */
+const KEPT = 'strike.look';
 
 /** The style to use: the address's `?style=` if it names one of `names`, else the one `kept` if it does, else the
- * first. */
+ * default (the first, if the default is not among them). */
 export function styleFrom(search: string, kept: string | null, names: readonly string[] = Object.keys(STYLES)): string {
   const asked = new URLSearchParams(search).get('style');
-  return [asked, kept].find((n): n is string => !!n && names.includes(n)) ?? names[0]!;
+  return [asked, kept].find((n): n is string => !!n && names.includes(n)) ?? (names.includes(DEFAULT_STYLE) ? DEFAULT_STYLE : names[0]!);
 }
 
 /** The style after `now` in `names`, round to the first. */
@@ -35,11 +40,12 @@ export function nextStyle(now: string, names: readonly string[] = Object.keys(ST
 }
 
 /** The style in use. */
-export const styleNow = (): string => document.documentElement.dataset.style ?? Object.keys(STYLES)[0]!;
+export const styleNow = (): string => document.documentElement.dataset.style ?? DEFAULT_STYLE;
 
-/** Puts style `name` in use and remembers it in this browser. */
-export function setStyle(name: string): void {
+/** Puts style `name` in use; `isChosen` (the player asked for it) remembers it in this browser. */
+export function setStyle(name: string, isChosen = true): void {
   document.documentElement.dataset.style = name;
+  if (!isChosen) return;
   try { localStorage.setItem(KEPT, name); } catch { /* not kept in this browser */ }
 }
 
@@ -49,6 +55,7 @@ export function useStyles(): void {
   for (const [name, sheet] of Object.entries(STYLES)) document.head.appendChild(Object.assign(document.createElement('style'), { id: `kit-style-${name}`, textContent: sheet }));
   let kept: string | null = null;
   try { kept = localStorage.getItem(KEPT); } catch { /* none kept */ }
-  setStyle(styleFrom(location.search, kept));
+  const style = styleFrom(location.search, kept);
+  setStyle(style, new URLSearchParams(location.search).get('style') === style);
   window.addEventListener('keydown', e => { if (e.code === 'F4' && !e.altKey) { e.preventDefault(); setStyle(nextStyle(styleNow())); } });
 }

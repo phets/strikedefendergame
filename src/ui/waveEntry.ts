@@ -33,10 +33,10 @@ export interface WaveEntryContext {
 export interface WaveEntryView { at: XY; along: XY; inS: number; mix: readonly string[] }
 
 /** The board: its width on the screen at 1080 px high, px, its lean back from the upright, rad, its distance beside the
- * road over its width; the chevrons' width on the screen, px, their spacing over their width, how many, and how fast
- * they flow, a spacing a second; the seconds under which the rim glows;
- * the edge plate's margin when the board is held on the screen, px. */
-const MARK = { px: 190, lean: 0.5, beside: 0.2, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70 } as const;
+ * road over its width and in metres, how far back from the entry over its width; the chevrons' width on the screen,
+ * px, their spacing over their width, how many, and how fast they flow, a spacing a second; the seconds under which
+ * the rim glows; the edge plate's margin when the board is held on the screen, px. */
+const MARK = { px: 190, lean: 0.5, beside: 0.2, clearM: 35, behind: 0.6, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70 } as const;
 /** The board's drawing in its own frame, units: its width and height, the silhouettes' band's height. */
 const BOARD = { w: 512, h: 340, band: 220 } as const;
 /** The enemy's red, its dark, and the paper's colour. */
@@ -82,8 +82,12 @@ function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: 
   const z = c.heightAt(wave.at.x, wave.at.y), mpp = metresPerPx(c, wave.at, z, at);
   const az = c.az(), right = { x: Math.cos(az), y: -Math.sin(az) }, away = { x: Math.sin(az), y: Math.cos(az) };
   const w = MARK.px * (c.view().h / 1080) * mpp, h = (w * BOARD.h) / BOARD.w;
-  // Beside the road on the screen's right of the entry, so the road and the chevrons stay clear.
-  const off = w * (0.5 + MARK.beside), mx = wave.at.x + right.x * off, my = wave.at.y + right.y * off;
+  // Beside the road, off the lane the first call is drawn on (a newcomer found it standing over the road mid-screen):
+  // to the side of the road's way in that is the screen's right, MARK.clearM m and a share of its width clear of it,
+  // and back toward the map's edge by MARK.behind of its width, so the road ahead of the entry stays open.
+  const across = { x: wave.along.y, y: -wave.along.x }, sign = across.x * right.x + across.y * right.y >= 0 ? 1 : -1;
+  const off = w * (0.5 + MARK.beside) + MARK.clearM, back0 = w * MARK.behind;
+  const mx = wave.at.x + across.x * sign * off - wave.along.x * back0, my = wave.at.y + across.y * sign * off - wave.along.y * back0;
   const bl = { x: mx - (right.x * w) / 2, y: my - (right.y * w) / 2 }, br = { x: mx + (right.x * w) / 2, y: my + (right.y * w) / 2 };
   const back = Math.sin(MARK.lean) * h, tall = Math.cos(MARK.lean) * h;
   const g = (p: XY, dz: number, dt: number) => c.project({ x: p.x + away.x * dt, y: p.y + away.y * dt, z: c.heightAt(p.x, p.y) + dz });
