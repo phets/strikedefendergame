@@ -52,8 +52,29 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
 ## The look
 
 - **Paint:** the three colours of the European I scheme in large wrap-around patches, darker than the meadow.
-- **Detail:** panel lines and rivets on every skin surface, and the paint fading on the tops.
-- **Grime:** streaks running aft, soot from the engines over the tail and from the gun over the nose.
+- **Panels:** the panel map is the airframe's own structure, not a grid:
+  - the fuselage's frames and longerons, and the doors a crew opens (gun bay, avionics, ladder, refuelling);
+  - the wings' spars and ribs, and access panels underneath;
+  - the cowls' joints and splits, and the tail's spars and ribs.
+
+  Rivet rows run along them, in the normal map.
+- **Markings,** low visibility in black as the scheme carried them, from a small stencil font of the build's own:
+  - the national insignia in outline on the engines' outer sides, the left upper and right lower wing;
+  - USAF on the right upper and left lower wing;
+  - the wing's code WR, AF81 and 962 on the fins' outer faces;
+  - RESCUE by the canopy, NO STEP on the flaps.
+- **Staining:**
+  - oil streaks under and behind the engines;
+  - the gun's gas over the nose's lower left;
+  - soot from the exhausts over the tail;
+  - scuffed paint along the leading edges and the walkways by the wing roots.
+- **Gear:** circumferential ribs on the tyres, black sidewalls round grey hubs with their bolts, chrome where the main
+  legs' oleos slide.
+- **Canopy:** painted, its panes dark with a soft reflection strip across them.
+
+All of this is worked out per texel at build time: the build bakes each texel's place, normal and part, then lays the
+lines, fasteners, markings, stains and wear over them. The three-view drawing is never traced; the panel layout and
+markings are the build's own.
 
 ## Measures
 

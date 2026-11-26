@@ -739,6 +739,355 @@ for lvl, (e, objs) in LEVELS.items():
     unwrap([o for o in objs if o.type == "MESH" and o not in FLASH], REGIONS[lvl])
 
 
+
+
+# ---------------------------------------------------------------- round 2: the detail computed per texel
+# Each texel's place, normal and part are baked first (a probe material), then the panel map, the fasteners, the
+# markings of 1985, the stains and the wear are worked out for it here and handed to the paint as two images:
+# MAP_H the height (0.5 the skin, lower in the panel lines, higher on the rivets and the tyres' ribs) and MAP_M
+# (R the black markings, G oil and gun gas, B worn paint and bare metal).
+PART = {"fuselage": 1, "aileron": 2, "airbrake": 3, "flap": 4, "elevator": 5, "rudder": 6, "fan": 7, "gear": 8,
+        "door": 9, "gun": 10, "store": 11, "flash": 12}
+for lvl, (e, objs) in LEVELS.items():
+    for o in objs:
+        base = o.name.split("_", 1)[1] if "_" in o.name else o.name
+        key = next((k for k in ("airbrake", "aileron", "flap", "elevator", "rudder", "fan", "door", "gear", "gun",
+                                "agm65", "mk20", "ecm", "flash") if k in base), "fuselage")
+        o.pass_index = {"agm65": 11, "mk20": 11, "ecm": 11}.get(key, PART.get(key, 1))
+        if key == "gear" and "door" in base:
+            o.pass_index = PART["door"]
+
+
+def probe_material(ki):
+    m = bpy.data.materials.new(f"probe_{ki}"); m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links.new
+    em = N.new("ShaderNodeEmission"); em.name = "probe_em"
+    L(em.outputs[0], N["Material Output"].inputs["Surface"])
+    geo = N.new("ShaderNodeNewGeometry"); geo.name = "probe_geo"
+    info = N.new("ShaderNodeObjectInfo"); info.name = "probe_info"
+    comb = N.new("ShaderNodeCombineXYZ"); comb.name = "probe_id"
+    div = N.new("ShaderNodeMath"); div.operation = "DIVIDE"; div.inputs[1].default_value = 32.0
+    L(info.outputs["Object Index"], div.inputs[0]); L(div.outputs[0], comb.inputs[0])
+    comb.inputs[1].default_value = ki / 32.0
+    return m
+
+
+PROBE = [probe_material(i) for i in range(len(KINDS))]
+SAVED = {}
+for lvl, (e, objs) in LEVELS.items():
+    for o in objs:
+        if o.type == "MESH":
+            for m in PROBE:                                           # one slot a kind, the faces' indices kept
+                o.data.materials.append(m)
+
+
+def probe(what):
+    for m in PROBE:
+        N, L = m.node_tree.nodes, m.node_tree.links.new
+        src = {"pos": N["probe_geo"].outputs["Position"], "nrm": N["probe_geo"].outputs["Normal"], "oid": N["probe_id"].outputs[0]}[what]
+        L(src, N["probe_em"].inputs["Color"])
+
+
+MATS = PROBE
+
+
+def target(name, colour):
+    im = bpy.data.images.new(name, SIZE, SIZE, alpha=False, float_buffer=not colour)
+    im.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    for m in MATS:
+        n_ = m.node_tree.nodes.get("bake_target") or m.node_tree.nodes.new("ShaderNodeTexImage")
+        n_.name = "bake_target"; n_.image = im
+        m.node_tree.nodes.active = n_
+    IMGS[name] = im
+
+
+IMGS = {}
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+try:
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for dt in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = dt; prefs.get_devices()
+            for d in prefs.devices:
+                d.use = True
+            sc.cycles.device = "GPU"; break
+        except Exception:
+            pass
+except Exception:
+    pass
+sc.render.bake.margin = 6
+sc.render.bake.margin_type = "EXTEND"
+
+
+def bake(kind, name, colour, samples, **kw):
+    target(name, colour)
+    sc.cycles.samples = samples
+    first = True
+    for lvl, (e, objs) in LEVELS.items():
+        for l2, (e2, o2) in LEVELS.items():
+            for o in o2:
+                o.hide_render = l2 != lvl or o in FLASH
+        bpy.context.view_layer.update()
+        bpy.ops.object.select_all(action="DESELECT")
+        sel = [o for o in objs if o.type == "MESH" and o not in FLASH]
+        for o in sel:
+            o.select_set(True)
+            o.data.uv_layers.active = o.data.uv_layers["UVMap"]; o.data.uv_layers["UVMap"].active_render = True
+        bpy.context.view_layer.objects.active = sel[0]
+        bpy.ops.object.bake(type=kind, margin=6 if name not in ("pos", "nrm", "oid") else 0, use_clear=first, **kw)
+        first = False
+    print("baked", name)
+
+
+def px(im):
+    a_ = np.zeros(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a_)
+    return a_.reshape(SIZE, SIZE, 4)
+
+
+for what in ("pos", "nrm", "oid"):
+    probe(what)
+    bake("EMIT", what, False, 1)
+POS, NRM, OID = px(IMGS["pos"])[..., :3], px(IMGS["nrm"])[..., :3], px(IMGS["oid"])[..., :3]
+PID = np.rint(OID[..., 0] * 32).astype(np.int32)
+KID = np.rint(OID[..., 1] * 32).astype(np.int32)
+VALID = PID > 0
+ST = REF_ST - POS[..., 1]                                             # stations aft of the muzzle
+ZD = POS[..., 2] + REF_Z                                              # heights over the drawing's datum
+XS = POS[..., 0]
+AX = np.abs(XS)
+NX, NY, NZ = NRM[..., 0], NRM[..., 1], NRM[..., 2]
+K = {k: i for i, k in enumerate(KINDS)}
+SKIN = VALID & (KID == K["skin"])
+
+
+def near(v, c, w):
+    return np.abs(v - c) < w
+
+
+def any_near(v, cs, w):
+    out = np.zeros(v.shape, bool)
+    for c in cs:
+        out |= np.abs(v - c) < w
+    return out
+
+
+def rivets_along(along, line_mask, pitch=0.035, dot=0.006):
+    """Fastener heads along a line: every `pitch` metres along it."""
+    f = np.abs(((along / pitch) % 1.0) - 0.5) * pitch
+    return line_mask & (f < dot)
+
+
+W_LINE, W_RIV = 0.0035, 0.012
+LE = np.vectorize(wing_le)(XS); TE = np.vectorize(wing_te)(XS); WZ = np.vectorize(wing_z)(XS)
+CHORD = np.maximum(TE - LE, 0.1); CF = (ST - LE) / CHORD                # the chord fraction on the wing
+NAC_D = np.sqrt((AX - NACELLE[0]) ** 2 + (ZD - NACELLE[1]) ** 2)
+R_NAC = VALID & (NAC_D < 0.9) & (ST > 9.5) & (ST < 13.4)
+R_POD = VALID & (np.abs(AX - POD_Y) < 0.42) & (ZD < 1.05) & (ST > 5.7) & (ST < 9.95)
+R_FIN = VALID & (np.abs(AX - FIN_Y) < 0.16) & (ST > 13.8)
+R_TAIL = VALID & (ST > 13.9) & (np.abs(ZD - TAIL_Z) < 0.16) & (AX < 3.0) & ~R_FIN
+R_WING = VALID & (AX > 0.72) & (np.abs(ZD - WZ) < 0.32) & (ST > LE - 0.05) & (ST < TE + 0.05) & ~R_NAC & ~R_POD & (PID == 1)
+R_FUS = VALID & (PID == 1) & ~R_WING & ~R_NAC & ~R_POD & ~R_FIN & ~R_TAIL & (AX < 0.78)
+
+H = np.full((SIZE, SIZE), 0.5, np.float32)
+lines = np.zeros((SIZE, SIZE), bool); riv = np.zeros((SIZE, SIZE), bool)
+# the fuselage: its frames, its longerons, the panels a crew opens (gun bay, avionics, the ladder, the refuelling door)
+FRAMES = [0.85, 1.6, 2.05, 5.2, 5.95, 6.85, 7.7, 8.6, 9.6, 10.45, 11.3, 12.2, 13.1, 14.0, 14.9, 15.7]
+LONG = [0.66, 1.55, 2.02]
+fl = R_FUS & any_near(ST, FRAMES, W_LINE); ll = R_FUS & any_near(ZD, LONG, W_LINE) & (ST > 1.6)
+lines |= fl | ll
+riv |= rivets_along(ZD + XS, R_FUS & any_near(ST, FRAMES, W_RIV) & ~fl) | rivets_along(ST, R_FUS & any_near(ZD, LONG, W_RIV) & ~ll & (ST > 1.6))
+PANELS = [(3.35, 5.15, 0.55, 1.12), (3.70, 4.55, 1.30, 1.90), (6.00, 6.70, 1.25, 1.95), (10.6, 11.6, 1.05, 1.60),
+          (12.4, 13.0, 0.95, 1.45), (1.05, 1.60, 0.95, 1.40)]
+
+
+def rect_lines(region, a_, b_, r):
+    s0, s1, z0, z1 = r
+    inside = (a_ > s0 - W_LINE) & (a_ < s1 + W_LINE) & (b_ > z0 - W_LINE) & (b_ < z1 + W_LINE)
+    edge = inside & (near(a_, s0, W_LINE) | near(a_, s1, W_LINE) | near(b_, z0, W_LINE) | near(b_, z1, W_LINE))
+    ring = inside & (near(a_, s0 + 0.02, 0.006) | near(a_, s1 - 0.02, 0.006) | near(b_, z0 + 0.02, 0.006) | near(b_, z1 - 0.02, 0.006))
+    return region & edge, region & rivets_along(a_ + b_, ring, 0.05, 0.006)
+
+
+SIDES = R_FUS & (np.abs(NX) > 0.45)
+for r in PANELS:
+    e_, r_ = rect_lines(SIDES, ST, ZD, r); lines |= e_; riv |= r_
+# the wings: the front and rear spars, the ribs between them, access panels underneath
+SPARS = [0.12, 0.70]
+ws = R_WING & np.any([np.abs(CF - c) * CHORD < W_LINE for c in SPARS], axis=0)
+RIBS = list(np.arange(1.0, 8.6, 0.55))
+wr = R_WING & any_near(AX, RIBS, W_LINE) & (CF > 0.12) & (CF < 0.70)
+lines |= ws | wr
+riv |= rivets_along(AX, R_WING & np.any([np.abs(CF - c) * CHORD < W_RIV for c in SPARS], axis=0) & ~ws)
+riv |= rivets_along(ST, R_WING & any_near(AX, RIBS, W_RIV) & ~wr & (CF > 0.12) & (CF < 0.70))
+under = R_WING & (NZ < -0.3)
+for x0 in (1.3, 3.25, 4.35, 5.45, 6.55, 7.65):
+    e_, r_ = rect_lines(under, AX, CF, (x0, x0 + 0.40, 0.25, 0.48)); lines |= e_; riv |= r_
+# the engines: the cowl's joints round, the split along the top and bottom
+nac_ang = np.arctan2(ZD - NACELLE[1], AX - NACELLE[0])
+nl = R_NAC & (any_near(ST, [9.85, 10.9, 12.0, 12.75], W_LINE) | (np.abs(np.abs(nac_ang) - math.pi / 2) * NAC_D < W_LINE))
+lines |= nl
+riv |= rivets_along(nac_ang * NAC_D, R_NAC & any_near(ST, [9.85, 10.9, 12.0], W_RIV) & ~nl)
+# the tail and the fins: spars and ribs
+tl = (R_TAIL & (any_near(ST, [14.3, 15.2], W_LINE) | any_near(AX, [0.9, 1.5, 2.1, 2.7], W_LINE))) | \
+     (R_FIN & (any_near(ST, [14.25, 15.15], W_LINE) | any_near(ZD, [1.2, 1.8, 2.4, 3.0], W_LINE)))
+lines |= tl
+# the moving surfaces: their ribs
+cs = VALID & np.isin(PID, [2, 3, 4, 5]) & any_near(AX, list(np.arange(0.7, 8.6, 0.42)), W_LINE)
+cs |= VALID & (PID == 6) & any_near(ZD, list(np.arange(1.0, 3.3, 0.4)), W_LINE)
+lines |= cs
+H[lines] = 0.18
+H[riv & ~lines] = 0.62
+# the tyres: circumferential ribs; the hubs: their bolt circles; the main legs' chrome where the oleo slides
+TYRE = VALID & (KID == K["rubber"]) & (PID == 8)
+MW = [(m * POD_Y + 0.20, REF_ST - MAIN_PIVOT[0], GROUND_Z + MAIN_WHEEL_R) for m in (-1, 1)]       # x, Blender y, height
+NW = (NOSE_Y, REF_ST - NOSE_PIVOT[0], GROUND_Z + NOSE_WHEEL_R)
+for cx, cy, cz in MW + [NW]:
+    sel = TYRE & (np.abs(XS - cx) < 0.25) & (np.abs(POS[..., 1] - cy) < 0.8)
+    tread = sel & (np.abs(NX) < 0.6)
+    groove = tread & (np.abs(((XS - cx) / 0.045) % 1.0 - 0.5) < 0.12)
+    H[groove] = 0.30
+    H[tread & ~groove] = 0.56
+HUB = VALID & (KID == K["wheelhub"])
+SIDEWALL = []
+for cx, cy, cz in MW + [NW]:
+    rr = np.sqrt((POS[..., 1] - cy) ** 2 + (ZD - cz) ** 2)
+    ang = np.arctan2(ZD - cz, POS[..., 1] - cy)
+    bolts = HUB & (np.abs(XS - cx) < 0.25) & (np.abs(rr - 0.12) < 0.025) & (np.abs(((ang / (2 * math.pi / 10)) % 1.0) - 0.5) < 0.14)
+    H[bolts] = 0.68
+    H[HUB & (np.abs(XS - cx) < 0.25) & near(rr, 0.20, 0.008)] = 0.25
+    rim = 0.24 if cx == NW[0] else 0.29                                # the tyre's sidewall outside the rim: black
+    SIDEWALL.append(HUB & (np.abs(XS - cx) < 0.25) & (rr > rim))
+M = np.zeros((SIZE, SIZE, 3), np.float32)
+CHROME = VALID & (PID == 8) & (KID == K["steel"]) & (ZD > 0.08) & (ZD < 0.42)
+M[..., 2] = np.where(CHROME, 1.0, 0.0)
+
+# ---- the stains: oil from the engines running down and aft; the gun's gas over the nose's lower left
+
+
+def vnoise(a_, b_, sa, sb, seed):
+    """A smooth value noise of two coordinates (sa, sb metres a cell), numpy only."""
+    r_ = np.random.default_rng(seed); G = r_.random((64, 64)).astype(np.float32)
+    u = a_ / sa; v = b_ / sb
+    i0 = np.floor(u).astype(np.int64); j0 = np.floor(v).astype(np.int64); fu = u - i0; fv = v - j0
+    fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv)
+    g = lambda i, j: G[i % 64, j % 64]
+    return (g(i0, j0) * (1 - fu) * (1 - fv) + g(i0 + 1, j0) * fu * (1 - fv) + g(i0, j0 + 1) * (1 - fu) * fv + g(i0 + 1, j0 + 1) * fu * fv)
+
+
+streaks = vnoise(ZD * 10 + XS * 3, ST, 0.35, 2.5, 11)                  # thin, long, running aft
+oil = np.zeros((SIZE, SIZE), np.float32)
+below_nac = VALID & (ST > 10.2) & (ST < 15.5) & (AX < 2.4) & (ZD < NACELLE[1] - 0.2) & (ZD > 0.6)
+oil += np.where(below_nac, np.clip((streaks - 0.55) * 3.0, 0, 1) * np.clip(1.0 - (ST - 10.2) / 5.5, 0.2, 1), 0)
+nac_bottom = R_NAC & (ZD < NACELLE[1] - 0.25)
+oil += np.where(nac_bottom, np.clip((streaks - 0.45) * 2.0, 0, 1), 0)
+gas = VALID & (ST < 3.2) & (ZD < 1.25) & (XS < 0.35) & np.isin(PID, [1])
+gun_d = np.sqrt((XS - GUN[0]) ** 2 + (ZD - GUN[1]) ** 2)
+oil += np.where(gas, np.clip(1.15 - gun_d / 0.8, 0, 1) * np.clip(1.15 - ST / 3.0, 0, 1) * (0.85 + 0.6 * vnoise(ST, ZD, 0.12, 0.08, 5)), 0)
+M[..., 1] = np.clip(oil, 0, 1)
+
+# ---- worn paint: the leading edges of the wings, the tail, the fins and the pylons; walkways by the canopy
+wear = np.zeros((SIZE, SIZE), np.float32)
+le_band = (R_WING & (CF < 0.03)) | (R_TAIL & (ST < TAIL_LE + 0.05)) | (R_FIN & (ST < np.vectorize(lambda z: fin_le_te(z)[0])(ZD) + 0.05))
+wear += np.where(le_band & (CF < 0.03), np.clip((vnoise(AX + ZD, ST, 0.10, 0.03, 3) - 0.50) * 1.4, 0, 0.5), 0)
+walk = R_WING & (NZ > 0.6) & (AX > 0.75) & (AX < 1.9) & (CF > 0.1) & (CF < 0.6)
+wear += np.where(walk, np.clip((vnoise(AX, ST, 0.05, 0.05, 9) - 0.6) * 2.0, 0, 0.6), 0)
+M[..., 2] = np.maximum(M[..., 2], np.clip(wear, 0, 1) * 0.85)
+
+# ---- the markings, low visibility in black as the European I scheme carried them, from a small stencil font
+GLYPHS = {  # segments on a 4 x 6 grid, (x0, y0, x1, y1), y up
+    "W": [(0, 6, 0.8, 0), (0.8, 0, 2, 4), (2, 4, 3.2, 0), (3.2, 0, 4, 6)], "R": [(0, 0, 0, 6), (0, 6, 3, 6), (3, 6, 4, 5), (4, 5, 4, 4), (4, 4, 3, 3), (3, 3, 0, 3), (2, 3, 4, 0)],
+    "U": [(0, 6, 0, 1), (0, 1, 1, 0), (1, 0, 3, 0), (3, 0, 4, 1), (4, 1, 4, 6)], "S": [(4, 6, 1, 6), (1, 6, 0, 5), (0, 5, 0, 4), (0, 4, 1, 3), (1, 3, 3, 3), (3, 3, 4, 2), (4, 2, 4, 1), (4, 1, 3, 0), (3, 0, 0, 0)],
+    "A": [(0, 0, 2, 6), (2, 6, 4, 0), (0.8, 2.4, 3.2, 2.4)], "F": [(0, 0, 0, 6), (0, 6, 4, 6), (0, 3, 3, 3)],
+    "0": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)], "1": [(1, 5, 2, 6), (2, 6, 2, 0), (1, 0, 3, 0)],
+    "2": [(0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3), (0, 3, 0, 0), (0, 0, 4, 0)], "6": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (4, 0, 4, 3), (4, 3, 0, 3)],
+    "8": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (0, 3, 4, 3)], "9": [(4, 3, 0, 3), (0, 3, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
+    "N": [(0, 0, 0, 6), (0, 6, 4, 0), (4, 0, 4, 6)], "O": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
+    "T": [(0, 6, 4, 6), (2, 6, 2, 0)], "E": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (0, 3, 3, 3)], "P": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3)],
+    "C": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0)], "-": [(0.5, 3, 3.5, 3)], " ": []}
+
+
+def text_mask(a_, b_, text, a0, b0, height, stroke=0.16, sign=1.0):
+    """Texels where `text` is written, its baseline at (a0, b0), letters `height` tall, reading along +a (sign -1:
+    along -a, for the left side seen from outside)."""
+    out = np.zeros(a_.shape, bool)
+    s = height / 6.0; adv = 5.2 * s; w = stroke * height / 2
+    pos = a0
+    for ch in text:
+        for x0, y0, x1, y1 in GLYPHS.get(ch, []):
+            p0 = np.array([pos + sign * x0 * s, b0 + y0 * s]); p1 = np.array([pos + sign * x1 * s, b0 + y1 * s])
+            d = p1 - p0; L2 = max(float(d @ d), 1e-9)
+            t = np.clip(((a_ - p0[0]) * d[0] + (b_ - p0[1]) * d[1]) / L2, 0, 1)
+            out |= (a_ - (p0[0] + t * d[0])) ** 2 + (b_ - (p0[1] + t * d[1])) ** 2 < w * w
+        pos += sign * adv
+    return out
+
+
+def outline(a_, b_, poly, w):
+    """Texels within w of a closed polygon's edges."""
+    out = np.zeros(a_.shape, bool)
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = x1 - x0, y1 - y0; L2 = max(dx * dx + dy * dy, 1e-9)
+        t = np.clip(((a_ - x0) * dx + (b_ - y0) * dy) / L2, 0, 1)
+        out |= (a_ - (x0 + t * dx)) ** 2 + (b_ - (y0 + t * dy)) ** 2 < w * w
+    return out
+
+
+def star_bar(a_, b_, ca, cb, r):
+    """The national insignia in outline, as the low-visibility black one: its circle, its five-point star, its bars."""
+    w = 0.035 * r
+    d = np.sqrt((a_ - ca) ** 2 + (b_ - cb) ** 2)
+    star = [(ca + (r if k % 2 == 0 else r * 0.382) * math.cos(math.pi / 2 + k * math.pi / 5),
+             cb + (r if k % 2 == 0 else r * 0.382) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
+    bar = lambda s: [(ca + s * r * 0.93, cb + 0.33 * r), (ca + s * r * 2.0, cb + 0.33 * r), (ca + s * r * 2.0, cb - 0.33 * r), (ca + s * r * 0.93, cb - 0.33 * r)]
+    return (np.abs(d - r) < w) | outline(a_, b_, star, w) | ((d > r) & (outline(a_, b_, bar(1), w) | outline(a_, b_, bar(-1), w)))
+
+
+MARK = np.zeros((SIZE, SIZE), bool)
+right_out = (NX > 0.45); left_out = (NX < -0.45)
+# the insignia on the engines' outer sides
+for m, side in ((1, right_out), (-1, left_out)):
+    sel = R_NAC & side & (m * XS > NACELLE[0])
+    a_ = POS[..., 1] if m > 0 else -POS[..., 1]
+    MARK |= sel & star_bar(a_, ZD, (REF_ST - 11.4) * m, NACELLE[1], 0.30)
+    # the fins' outer faces: the wing's code WR, the serial's year AF81 small above, the last three digits below
+    fsel = R_FIN & side & (m * XS > FIN_Y - 0.02)
+    a0 = (REF_ST - 15.45) * m
+    MARK |= fsel & text_mask(a_, ZD, "AF81", a0, 3.12, 0.13)
+    MARK |= fsel & text_mask(a_, ZD, "WR", a0, 2.45, 0.50, 0.14)
+    MARK |= fsel & text_mask(a_, ZD, "962", a0, 2.08, 0.24)
+    # the rescue stencil by the canopy, and NO STEP on the flaps
+    MARK |= R_FUS & side & text_mask(a_, ZD, "RESCUE", (REF_ST - 4.55) * m, 1.98, 0.07)
+top = NZ > 0.5; bottom = NZ < -0.5
+MARK |= R_WING & top & (XS < -4.5) & star_bar(XS, POS[..., 1], -6.3, REF_ST - 8.35, 0.48)
+MARK |= R_WING & top & (XS > 4.5) & text_mask(XS, POS[..., 1], "USAF", 5.2, REF_ST - 8.70, 0.55)
+MARK |= R_WING & bottom & (XS > 4.5) & star_bar(XS, POS[..., 1], 6.3, REF_ST - 8.35, 0.48)
+MARK |= R_WING & bottom & (XS < -4.5) & text_mask(-XS, POS[..., 1], "USAF", 5.2, REF_ST - 8.70, 0.55)
+for x0 in (-5.4, -3.8, 3.2, 4.8):
+    MARK |= VALID & (PID == 4) & (NZ > 0.4) & text_mask(XS, POS[..., 1], "NO STEP", x0, REF_ST - 10.15, 0.06)
+M[..., 0] = np.where(MARK | np.any(SIDEWALL, axis=0), 1.0, 0.0)
+print("maps: lines", int(lines.sum()), "rivets", int(riv.sum()), "marks", int(MARK.sum()), "oil", float(M[..., 1].sum()))
+
+
+def to_image(name, arr):
+    im = bpy.data.images.new(name, SIZE, SIZE, alpha=True, float_buffer=False)
+    im.colorspace_settings.name = "Non-Color"
+    rgba = np.ones((SIZE, SIZE, 4), np.float32)
+    if arr.ndim == 2:
+        rgba[..., 0] = rgba[..., 1] = rgba[..., 2] = arr
+    else:
+        rgba[..., :3] = arr
+    im.pixels.foreach_set(rgba.ravel())
+    im.pack()
+    return im
+
+
+MAP_H = to_image("map_h", H)
+MAP_M = to_image("map_m", M)
+if os.environ.get("A10_MAPS_DEBUG"):
+    for im in (MAP_H, MAP_M):
+        im.filepath_raw = os.path.join(OUT, im.name + ".png"); im.file_format = "PNG"; im.save()
+
 # ---------------------------------------------------------------- the bake's materials: 1985, the European I scheme
 def lin(c):
     f = lambda v: (v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
@@ -824,15 +1173,18 @@ def material(kind):
         grain = noise(60.0, detail_=6.0)
         col_ = mix(col_, mix(col_, (1, 1, 1, 1), 0.06), mth("MULTIPLY", ramp(nz, 0.5, 0.9), ramp(noise(1.5, detail_=5.0), 0.35, 0.75)))
         col_ = mix(col_, mix(col_, (0, 0, 0, 1), 0.10), ramp(grain, 0.45, 0.7))
-        # the panel lines: frames across the fuselage and ribs across the wings, stringers and spars along them,
-        # some panels' edges left out so the pattern breaks
-        lines = mth("MAXIMUM", grid_line(Y, 0.62, 0.0045), mth("MULTIPLY", grid_line(X, 0.57, 0.0045), ramp(noise(2.0, offset=(3, 3, 3)), 0.35, 0.40)))
-        lines = mth("MAXIMUM", lines, mth("MULTIPLY", grid_line(Z, 0.47, 0.0045), ramp(noise(2.0, offset=(7, 1, 5)), 0.52, 0.57)))
-        col_ = mix(col_, mix(col_, (0, 0, 0, 1), 0.55), mth("MULTIPLY", lines, 0.8))
-        # the rivets along the lines
-        rv = mth("MULTIPLY", mth("MAXIMUM", grid_line(Y, 0.62, 0.012), grid_line(X, 0.57, 0.012)), grid_line(mth("ADD", mth("ADD", X, Y), Z), 0.045, 0.0035))
-        bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.6; bump.inputs["Distance"].default_value = 0.003
-        L(mth("SUBTRACT", mth("ADD", 1.0, mth("MULTIPLY", rv, 0.4)), lines), bump.inputs["Height"]); nrm = bump.outputs[0]
+        # the computed detail: the panel map and its fasteners (height), the markings, oil and gun gas, worn paint
+        uvm = nd("ShaderNodeUVMap", uv_map="UVMap")
+        th = nd("ShaderNodeTexImage"); th.image = MAP_H; L(uvm.outputs[0], th.inputs[0])
+        tm = nd("ShaderNodeTexImage"); tm.image = MAP_M; L(uvm.outputs[0], tm.inputs[0])
+        sm = nd("ShaderNodeSeparateColor"); L(tm.outputs["Color"], sm.inputs[0])
+        hgt = th.outputs["Color"]
+        hsep = nd("ShaderNodeSeparateColor"); L(hgt, hsep.inputs[0]); hv = hsep.outputs[0]
+        col_ = mix(col_, mix(col_, (0, 0, 0, 1), 0.6), ramp(hv, 0.42, 0.22))
+        col_ = mix(col_, mix(col_, (1, 1, 1, 1), 0.10), ramp(hv, 0.55, 0.62))
+        bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.7; bump.inputs["Distance"].default_value = 0.004
+        L(hv, bump.inputs["Height"]); nrm = bump.outputs[0]
+        MK, OIL, WEAR = sm.outputs[0], sm.outputs[1], sm.outputs[2]
         # grime: streaks running aft and down the sides, the exhaust's soot over the tail, the gun's smoke on the nose
         streak = mth("MULTIPLY", ramp(noise(2.5, (1, 0.2, 6)), 0.55, 0.85), 0.35)
         col_ = mix(col_, lin((34, 36, 32)), streak)
@@ -840,13 +1192,19 @@ def material(kind):
             soot = mth("MULTIPLY", mth("MULTIPLY", gauss(X, side * NACELLE[0], 0.55), gauss(Z, NACELLE[1] - REF_Z, 0.5)),
                        ramp(Y, REF_ST - 12.9, REF_ST - 14.5))
             col_ = mix(col_, lin((22, 21, 20)), mth("MULTIPLY", soot, mth("ADD", 0.45, mth("MULTIPLY", noise(5.0), 0.4))))
-        gun_soot = mth("MULTIPLY", mth("MULTIPLY", gauss(X, GUN[0], 0.45), gauss(Z, GUN[1] - REF_Z, 0.40)), ramp(Y, REF_ST - 2.8, REF_ST - 0.3))
-        col_ = mix(col_, lin((24, 23, 22)), mth("MULTIPLY", gun_soot, mth("ADD", 0.5, mth("MULTIPLY", noise(8.0), 0.4))))
-        rough = mth("ADD", 0.62, mth("MULTIPLY", grain, 0.15)); metal = 0.0
+        col_ = mix(col_, lin((20, 19, 17)), mth("MULTIPLY", OIL, 0.80))                        # oil and gun gas
+        col_ = mix(col_, lin((88, 90, 84)), mth("MULTIPLY", ramp(WEAR, 0.05, 0.5), 0.45))     # worn paint, scuffed
+        bare = mth("MULTIPLY", ramp(WEAR, 0.70, 0.90), 0.4)
+        col_ = mix(col_, lin((98, 100, 100)), bare)                                          # and a little bare metal
+        col_ = mix(col_, lin((17, 17, 16)), mth("MULTIPLY", MK, 0.92))                         # the markings
+        rough = mix(mix(mth("ADD", 0.62, mth("MULTIPLY", grain, 0.15)), 0.42, mth("MULTIPLY", OIL, 0.6)), 0.35, bare)
+        metal = mth("MULTIPLY", bare, 0.35)
     elif kind == "canopy":
         # painted panes (no glass material): dark, a cool sheen along the top, the frames in the scheme's grey
         sheen = ramp(nz, 0.3, 1.0)
         col_ = mix(lin((20, 25, 31)), lin((58, 68, 78)), mth("MULTIPLY", sheen, 0.55))
+        strip = mth("MULTIPLY", gauss(mth("ADD", Y, mth("MULTIPLY", Z, 1.3)), REF_ST - 3.25 + 1.3 * (2.45 - REF_Z), 0.16), ramp(nz, 0.0, 0.5))
+        col_ = mix(col_, lin((150, 162, 172)), mth("MULTIPLY", strip, 0.55))
         frame_ = mth("MAXIMUM", gauss(Y, REF_ST - 2.48, 0.025), ramp(Z, 2.12 - REF_Z + 0.07, 2.12 - REF_Z + 0.04))
         frame_ = mth("MAXIMUM", frame_, gauss(Y, REF_ST - 5.05, 0.05))
         col_ = mix(col_, lin(GREY), ramp(frame_, 0.3, 0.6))
@@ -854,6 +1212,22 @@ def material(kind):
     else:
         c, r_, mt = FLAT[kind]
         col_ = lin(c); rough = r_; metal = mt
+        if kind in ("rubber", "wheelhub", "steel"):
+            uvm = nd("ShaderNodeUVMap", uv_map="UVMap")
+            th = nd("ShaderNodeTexImage"); th.image = MAP_H; L(uvm.outputs[0], th.inputs[0])
+            hs = nd("ShaderNodeSeparateColor"); L(th.outputs["Color"], hs.inputs[0])
+            bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.8; bump.inputs["Distance"].default_value = 0.01
+            L(hs.outputs[0], bump.inputs["Height"]); nrm = bump.outputs[0]
+            col_ = mix(col_, mix(col_, (0, 0, 0, 1), 0.5), ramp(hs.outputs[0], 0.42, 0.25))
+            if kind == "wheelhub":                                    # the tyre's sidewall round the rim
+                tm = nd("ShaderNodeTexImage"); tm.image = MAP_M; L(uvm.outputs[0], tm.inputs[0])
+                sm = nd("ShaderNodeSeparateColor"); L(tm.outputs["Color"], sm.inputs[0])
+                col_ = mix(col_, lin((24, 24, 24)), sm.outputs[0]); rough = mix(r_, 0.9, sm.outputs[0])
+            if kind == "steel":
+                tm = nd("ShaderNodeTexImage"); tm.image = MAP_M; L(uvm.outputs[0], tm.inputs[0])
+                sm = nd("ShaderNodeSeparateColor"); L(tm.outputs["Color"], sm.inputs[0])
+                chrome = ramp(sm.outputs[2], 0.9, 1.0)
+                col_ = mix(col_, lin((196, 198, 202)), chrome); rough = mix(r_, 0.15, chrome); metal = mix(mt, 0.95, chrome)
         if kind in ("store_od", "store_grey", "steel", "wheelhub", "well", "exhaust"):
             col_ = mix(col_, lin((28, 28, 26)), mth("MULTIPLY", ramp(noise(3.0, (1, 0.3, 4)), 0.55, 0.85), 0.4))
     # the local occlusion darkens the recesses
@@ -895,8 +1269,8 @@ MATS = [material(k) for k in KINDS]
 for lvl, (e, objs) in LEVELS.items():
     for o in objs:
         if o.type == "MESH":
-            for m in MATS:
-                o.data.materials.append(m)
+            for i, m in enumerate(MATS):                              # in place: clearing would reset the faces' kinds
+                o.data.materials[i] = m
 
 # ---------------------------------------------------------------- the bake: one level at a time, the others out of it
 sc = bpy.context.scene
