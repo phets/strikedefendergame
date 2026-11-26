@@ -1,0 +1,88 @@
+{
+ "id": "m1",
+ "source": "source/low_poly_m1_abrams.glb",
+ "length": 9.83,
+ "nose": "-z",
+ "centre": [
+  0.065,
+  -0.015
+ ],
+ "hide": [
+  "bone25_156"
+ ],
+ "size": {
+  "lengthGunForward": 9.83,
+  "width": 3.66,
+  "height": 2.44
+ },
+ "nodes": {
+  "turret": {
+   "source": "Turret_183",
+   "pivot": "Turret_183"
+  },
+  "gun": {
+   "source": "Barrel_68",
+   "pivot": "Barrel_68",
+   "parent": "turret"
+  }
+ },
+ "empties": {
+  "muzzle": {
+   "node": "gun",
+   "at": [
+    -0.03,
+    5.85,
+    1.445
+   ]
+  }
+ },
+ "levels": {
+  "near": 5000,
+  "middle": 1100,
+  "far": 220
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.3,
+  "far": 0.9
+ },
+ "camo": {
+  "scale": 0.6,
+  "bands": true,
+  "colours": [
+   [
+    56,
+    66,
+    46
+   ],
+   [
+    84,
+    94,
+    62
+   ],
+   [
+    74,
+    68,
+    50
+   ],
+   [
+    26,
+    26,
+    24
+   ]
+  ]
+ },
+ "camoNote": "MERDC four-colour verdant, US Army Europe's pattern of the period: forest green, light green, field drab, black bands",
+ "value": 0.9,
+ "credit": "\"Low poly M1 Abrams\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-m1-abrams-cb822cb1b13043a4b953a87df05b235e; made an M1A1 of the period (the A2's commander's viewer left out), repainted, simplified into levels and its parts merged into the game's nodes",
+ "about": "M1A1 Abrams (1985), a video game asset: the friendly tank. SIpriv's M1A2 adopted untouched (source/), the A2's commander's independent viewer left out, packed in the T-72's format: levels near, middle and far, hull > turret (its ring; turns about +Y) > gun (its trunnions; elevates about +X) > muzzle. A new paint set in the period's MERDC four-colour pattern, baked the T-72's way. size: the real tank in metres.",
+ "kindsBySource": {
+  "bone5_40": "track",
+  "bone3_29": "paint",
+  "bone9_38": "paint"
+ },
+ "kinds": {
+  "material_4": "glass"
+ },
+ "kindsNote": "the tracks share the paint's material (material_0): the track subtree is dark steel, its road wheels painted; material_4 is the sights' glass"
+}

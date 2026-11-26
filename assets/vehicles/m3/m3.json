@@ -1,0 +1,74 @@
+{
+ "about": "m3's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 6.55,
+  "width": 3.2,
+  "height": 2.98
+ },
+ "triangles": {
+  "near": 5997,
+  "middle": 1777,
+  "far": 300
+ },
+ "kinds": {
+  "material_0__track": "track",
+  "material_0": "paint",
+  "material_1": "paint",
+  "material_2": "paint",
+  "material_3": "black",
+  "material_10": "paint",
+  "material_11": "black",
+  "material_12": "paint",
+  "material_5": "paint",
+  "material_13": "black",
+  "material_4": "paint",
+  "material_6": "paint",
+  "material_9": "paint",
+  "material_7": "paint",
+  "material_8": "paint"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ }
+}

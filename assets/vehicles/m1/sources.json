@@ -1,0 +1,19 @@
+{
+ "about": "What the strike game's M1A1 (a video game asset) is made from.",
+ "model": {
+  "title": "low_poly_m1_abrams.glb",
+  "by": "\"Low poly M1 Abrams\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/low-poly-m1-abrams-cb822cb1b13043a4b953a87df05b235e",
+  "file": "source/low_poly_m1_abrams.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/ground/m1a2/)",
+  "changes": "the packed copy leaves out the A2's commander's independent viewer, merges its parts into the game's nodes, makes three levels by simplification and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {"what": "scaled evenly to the real length, 9.83 m with the gun forward; width 3.66 m, height 2.44 m", "from": "the M1A1's published figures"}
+ ],
+ "scheme": {"what": "MERDC four-colour verdant: forest green, light green, field drab, black", "from": "the US Army's published camouflage pattern of the period"},
+ "textures": [
+  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal, as on the T-72"}
+ ]
+}
