@@ -273,6 +273,9 @@ def store_mesh(kind, n):
         L, r = 2.16, 0.204
         lathe(bm, [(-L / 2, 0.10), (-L / 2 + 0.45, r), (L / 2 - 0.55, r), (L / 2 - 0.10, 0.08), (L / 2, 0.0)], n, M["store_od"])
         fins(bm, 4, 0.10, -L / 2 - 0.05, -L / 2 + 0.45, 0.14, M["store_od"])
+    elif kind == "hsab":                                              # the bomber's heavy stores adapter beam under the wing
+        block(bm, (0, 0, 0), (0.42, 6.4, 0.5), M["store_grey"])
+        block(bm, (0, 0, 0.55), (0.3, 3.0, 0.6), M["store_grey"])
     elif kind == "fintip":                                            # the F-4G's fin-tip fairing (its warning receiver's aerials)
         lathe(bm, [(-0.95, 0.04), (-0.75, 0.15), (0.55, 0.17), (0.95, 0.03)], n, M["skin"])
     elif kind == "ecm":                                               # an ECM pod of the period: 2.9 m
@@ -317,6 +320,7 @@ for st in CFG.get("stores", []):                                      # the stor
         pp = [W @ o.matrix_world @ Vector(c) for o in ms_ for c in o.bound_box]
         st["at"] = [(min(q[i] for q in pp) + max(q[i] for q in pp)) / 2 for i in range(3)]
         st["at"][2] += st.get("dz", 0.0)
+        st["at"] = [st["at"][i] + st.get("offset", (0, 0, 0))[i] for i in range(3)]
         par_ = st.get("parent")
         if par_ in NODES and "scale" in NODES[par_]:                  # the store moves with its scaled wing
             c_ = FRAME[par_].translation
@@ -370,8 +374,10 @@ for lvl in ("near", "middle", "far"):
     e = bpy.data.objects.new(lvl, None); col.objects.link(e); e.parent = root
     keep = [n for n in ORDER if lvl in CFG.get("levelsOf", {}).get(n, ["near", "middle", "far"])]
     base = {n: to_mesh(n) for n in keep}
-    for n in keep:
+    for n in keep:                                                    # small parts left out, unless the whole node would go
         drop_small(base[n], CFG.get("minPart", {}).get(lvl, 0.0))
+        if not base[n].polygons:
+            bpy.data.meshes.remove(base[n]); base[n] = to_mesh(n)
     have = sum(sum(len(p.vertices) - 2 for p in base[n].polygons) for n in keep)
     ratio = min(1.0, CFG["levels"][lvl] / max(1, have))
     objs, by = [], {}
@@ -389,7 +395,11 @@ for lvl in ("near", "middle", "far"):
             mod = o.modifiers.new("dec", "DECIMATE"); mod.decimate_type = "COLLAPSE"; mod.ratio = ratio; mod.use_collapse_triangulate = True
             dg = bpy.context.evaluated_depsgraph_get()
             new = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-            o.modifiers.clear(); old = o.data; o.data = new; new.name = f"{lvl}_{nm}"; bpy.data.meshes.remove(old)
+            o.modifiers.clear()
+            if new.polygons:                                          # a small part that would collapse stays as it is
+                old = o.data; o.data = new; new.name = f"{lvl}_{nm}"; bpy.data.meshes.remove(old)
+            else:
+                bpy.data.meshes.remove(new)
         for k_, v in EXTRAS[nm].items():
             o[k_] = v
         o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
@@ -829,9 +839,9 @@ def outline(a_, b_, poly, w):
     return out
 
 
-def star_bar(a_, b_, ca, cb, r):
+def star_bar(a_, b_, ca, cb, r, stroke=0.05):
     """The national insignia in outline, the low-visibility kind: its circle, its five-point star, its bars."""
-    w = 0.05 * r
+    w = stroke * r
     d = np.sqrt((a_ - ca) ** 2 + (b_ - cb) ** 2)
     star = [(ca + (r if k % 2 == 0 else r * 0.382) * math.cos(math.pi / 2 + k * math.pi / 5),
              cb + (r if k % 2 == 0 else r * 0.382) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
@@ -845,9 +855,9 @@ for mk in FIN.get("markings", []):                                    # a, b: th
     a_, b_, facing = FACES[mk["face"]]
     sel = facing & where(mk.get("where", {}))
     if mk["kind"] == "star":
-        MARK |= sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"])
+        MARK |= sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"], mk.get("stroke", 0.05))
     else:
-        MARK |= sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"])
+        MARK |= sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"], mk.get("stroke", 0.16))
 lin_ = np.where(MARK[..., None], srgb2lin(FIN.get("markColour", (48, 52, 56)))[None, None, :], lin_)
 out_ = np.where(lin_ <= 0.0031308, lin_ * 12.92, 1.055 * np.power(np.clip(lin_, 0, None), 1 / 2.4) - 0.055)
 alb[..., :3] = np.clip(out_, 0, 1)
