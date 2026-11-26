@@ -94,8 +94,8 @@ def kind_of(mat):
     """paint, glass (the canopy, painted dark), black, steel, or a generated store's own kind."""
     if mat.name in KIND_OF:
         return KIND_OF[mat.name]
-    if mat.name.startswith("gen_"):
-        KIND_OF[mat.name] = mat.name[4:]; return KIND_OF[mat.name]
+    if mat.name.startswith("gen_"):                                   # a part of the build's own: "skin" is the airframe's paint
+        KIND_OF[mat.name] = "paint" if mat.name == "gen_skin" else mat.name[4:]; return KIND_OF[mat.name]
     if mat.name in CFG.get("kinds", {}):
         KIND_OF[mat.name] = CFG["kinds"][mat.name]; return KIND_OF[mat.name]
     im = next((x.image for x in mat.node_tree.nodes if x.type == "TEX_IMAGE"), None) if mat.use_nodes else None
@@ -239,7 +239,7 @@ def block(bm, c, s, mat):
         bm.faces.new([vs[i] for i in q]).material_index = mat
 
 
-STORE_MATS = ["store_od", "store_white", "store_grey", "seeker", "steel", "band_yellow"]
+STORE_MATS = ["store_od", "store_white", "store_grey", "seeker", "steel", "band_yellow", "skin"]
 
 
 def store_mesh(kind, n):
@@ -273,6 +273,8 @@ def store_mesh(kind, n):
         L, r = 2.16, 0.204
         lathe(bm, [(-L / 2, 0.10), (-L / 2 + 0.45, r), (L / 2 - 0.55, r), (L / 2 - 0.10, 0.08), (L / 2, 0.0)], n, M["store_od"])
         fins(bm, 4, 0.10, -L / 2 - 0.05, -L / 2 + 0.45, 0.14, M["store_od"])
+    elif kind == "fintip":                                            # the F-4G's fin-tip fairing (its warning receiver's aerials)
+        lathe(bm, [(-0.95, 0.04), (-0.75, 0.15), (0.55, 0.17), (0.95, 0.03)], n, M["skin"])
     elif kind == "ecm":                                               # an ECM pod of the period: 2.9 m
         L = 2.9
         block(bm, (0, 0, 0), (0.26, L - 0.5, 0.34), M["store_grey"])
