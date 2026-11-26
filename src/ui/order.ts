@@ -27,6 +27,7 @@ import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import { glyph } from './assets';
+import { screenLine } from './screenLine';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -34,6 +35,8 @@ export interface OrderContext {
   groundAt(px: number, py: number): { x: number; y: number; z: number } | null;
   /** A point of the area on the screen (CSS px). */
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  /** The screen's size, CSS px (open lines are cut to it: src/ui/screenLine.ts). */
+  view(): { w: number; h: number };
   /** The metres a screen pixel covers at a point. */
   metresPerPx(p: { x: number; y: number; z: number }): number;
   /** The ground's height at a point. */
@@ -121,6 +124,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
 
   const at = (p: XY) => ({ ...p, z: c.heightAt(p.x, p.y) });
   const on = (p: XY) => c.project(at(p));
+  /** An open line on the ground through `pts`, as path data: only what is in front of the camera, cut to the screen. */
+  const line = (pts: XY[]) => screenLine(pts.map(at), q => c.project(q), c.view());
   /** A ring of `rPx` screen pixels on the ground round `p`, as screen points (following the terrain). */
   const ring = (p: XY, rPx: number, from = 0, to = 1) => {
     const r = rPx * c.metresPerPx(at(p)), n = 32;
@@ -142,7 +147,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     const p = w.pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
     let svg = '';
     if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
-    else if (laid.length > 0) svg += `<path d="${path([on(laid.start), on(offset(laid.start, laid.heading, laid.length, 0))], false)}" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
+    else if (laid.length > 0) svg += `<path d="${line([laid.start, offset(laid.start, laid.heading, laid.length, 0)])}" fill="none" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
     // Closer marks brighter: the density at a glance.
     const markAlpha = alpha * (0.35 + 0.65 * dense);
     for (const q of aims) { const s = on(q); if (s.isVisible) svg += `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${3 + 2 * dense}" fill="rgba(${GOLD},${markAlpha})" stroke="rgba(0,0,0,${alpha * 0.8})"/>`; }
@@ -156,11 +161,11 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     // A point d m along the pass (its path, every PATH_STEP m), and the points between two distances.
     const along = (d: number) => pass.path[Math.max(0, Math.min(pass.path.length - 1, Math.round(d / PATH_STEP)))]!;
     const span = (a: number, b: number) => pass.path.slice(Math.max(0, Math.round(a / PATH_STEP)), Math.min(pass.path.length, Math.round(b / PATH_STEP) + 1));
-    svg += `<path d="${path(pass.path.map(on), false)}" fill="none" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
+    svg += `<path d="${line(pass.path)}" fill="none" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
     for (const h of pass.hot) {
       const mid = on(along((h.from + h.to) / 2));
       for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
-      svg += `<path d="${path(span(h.from, Math.max(h.to, h.from + 20)).map(on), false)}" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      svg += `<path d="${line(span(h.from, Math.max(h.to, h.from + 20)))}" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     const h = pass.hot[0];
     if (h && pass.loss > 0) {
@@ -202,7 +207,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
         }
         if (taken) svg += targetRing(taken, 1, mmss(pass?.impactIn ?? weapon().toImpact));
         else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, mmss(pass?.impactIn ?? weapon().toImpact));
-        if (laid.isAtMax) svg += `<path d="${path([on(offset(laid.start, laid.heading, laid.length, 0)), on(end)], false)}" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
+        if (laid.isAtMax) svg += `<path d="${line([offset(laid.start, laid.heading, laid.length, 0), end])}" fill="none" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
         svg += `<path d="${path(ring(start, RING_PX), true)}" fill="none" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
         return svg;
       }
