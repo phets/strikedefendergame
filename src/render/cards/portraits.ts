@@ -11,8 +11,7 @@
  * @module
  */
 
-// (The table, not lookAircraft.ts: importing that from the HUD's side brought a first-frame freeze: modelIds.ts.)
-import { MODEL_OF } from '../units/modelIds';
+import { MODEL_OF } from '../units/lookAircraft';
 
 /** Each portrait's file's URL as the build gives it, by model id (a data URL in the plain build; a file beside the
  * page in the look's, held inside it and answered by its fetch: tools/lookGame.mjs). */

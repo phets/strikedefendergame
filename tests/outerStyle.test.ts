@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('the console style of the screens between missions', () => {
   it('scopes every rule to the style', () => {
-    const sheet = readFileSync('src/ui/styles/console.outer.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{[^{}]*\{[^{}]*\}\s*\}/g, '');
+    const sheet = readFileSync('src/ui/styles/console.outer.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
     const selectors = sheet.split('}').map(r => r.split('{')[0]!.trim()).filter(Boolean);
     expect(selectors.length).toBeGreaterThan(50);
     expect(selectors.filter(sel => !sel.split(/,(?![^(]*\))/).every(part => part.trim().startsWith(':root[data-style="console"]')))).toEqual([]);

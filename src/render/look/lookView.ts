@@ -260,7 +260,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     listen(on) { picks = on; },
-    restartTiming() { lastFrameAt = 0; },
     draw(s: Snapshot) {
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
