@@ -84,6 +84,7 @@ const pips = (stars: readonly boolean[]) => stars.map(s => `<i class="${s ? 'on'
 function screenIn(host: HTMLElement, extra: string): HTMLElement {
   host.replaceChildren();
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: `loop ${extra}` }));
+  root.dataset.smoke = extra.split(' ')[0]!; // the check's hook (tools/smokeOwner.mjs): `chapter` or `result`
   useKit(root, { id: 'outer-sheet', sheet });
   usePlates(root, PLATES);
   return root;
@@ -141,7 +142,7 @@ function chapterHtml(m: ChapterModel): string {
     + `<div class="abs funds frame"><div class="glass kit-glass"></div><div class="phos">${glyph('currency')}<span></span></div></div>`
     + `<div class="abs tally paper"><div class="clip"></div><div class="big"><i></i><span></span></div><div class="row"></div></div>`
     + (m.next ? `<div class="abs next"><div class="fold"></div><div class="band paper">${m.next.isOpen ? '' : glyph('lock')}<span>${m.next.need}</span><i></i></div></div>` : '')
-    + `<div class="abs console plate"><button class="cap go">${glyph('play')}<span class="keytag"><b></b></span></button></div>`
+    + `<div class="abs console plate"><button class="cap go" data-smoke="start">${glyph('play')}<span class="keytag"><b></b></span></button></div>`
     + `<div class="abs offers">${m.offers.slice(0, MOST_OFFERS).map(offerCard).join('')}</div></div>`;
 }
 

@@ -1,9 +1,13 @@
 // The owner's path, in the check (a video game): the look's one file (dist/strikedefendergame-look.html, built by
-// tools/lookGame.mjs) opened from disk with no query, as the owner opens it: the chapter screen must show with nothing
-// over it (the loading screen gone), its first mission's tile must start the battle, and the battle's clock must run.
-// Any page error or any request that fails (a file the one-file build left outside, as the HUD's plates once were)
-// fails it. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without the
-// packed assets cannot build the look. Pictures of both screens go to dist/ for whoever wants to look.
+// tools/lookGame.mjs) opened from disk with no query, as the owner opens it, and played through one mission:
+//   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
+//      as the loading screen does, hides nothing from the page's hit tests);
+//   2. its start cap must start the first mission, whose clock must run;
+//   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen.
+// Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
+// pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
+// their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
+// the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,47 +26,61 @@ const browser = await chromium.launch({
   headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
   args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
 });
-const errors = [];
-try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on('pageerror', e => errors.push(`page error: ${String(e)}`));
-  page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
-  page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)}`));
-  await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
-  // The chapter screen, uncovered: the next mission's tile is seen in the picture itself (a cover that lets clicks
-  // through, as the loading screen does, hides it from the page's hit tests but not from the eye): its lit border's
-  // colour, read from a screenshot of the tile, must be there.
-  await page.waitForSelector('.outer .tile.next', { timeout: 180000 });
-  await page.waitForTimeout(500);
-  const box = await (await page.$('.outer .tile.next')).boundingBox();
-  const shot = (await page.screenshot({ clip: box })).toString('base64');
-  const lit = await page.evaluate(async ({ png, colour }) => {
-    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+const errors = [], steps = [];
+
+/** How many distinct colours (in 16 levels a channel) the picture of `selector`'s box holds: a drawn screen holds
+ * hundreds, a flat cover over it a handful. */
+async function coloursOf(page, selector) {
+  const box = await (await page.$(selector)).boundingBox();
+  const png = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(async b64 => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d');
     g.drawImage(bmp, 0, 0);
-    const d = g.getImageData(0, 0, bmp.width, bmp.height).data, [r0, g0, b0] = colour.match(/\w\w/g).map(h => parseInt(h, 16));
-    let n = 0;
-    for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - r0) + Math.abs(d[k + 1] - g0) + Math.abs(d[k + 2] - b0) < 60) n++;
-    return n / (d.length / 4);
-  }, { png: shot, colour: await page.evaluate(() => getComputedStyle(document.querySelector('.outer .tile.next')).borderTopColor.match(/\d+/g).slice(0, 3).map(v => Number(v).toString(16).padStart(2, '0')).join('')) });
-  if (lit < 0.02) errors.push(`the chapter screen is covered: its lit tile is not seen (${(lit * 100).toFixed(1)} % of its pixels in its border's colour)`);
-  await page.screenshot({ path: 'dist/smoke-owner-chapter.png' });
-  await page.click('.outer .tile.next');
+    const d = g.getImageData(0, 0, bmp.width, bmp.height).data, seen = new Set();
+    for (let k = 0; k < d.length; k += 16) seen.add(((d[k] >> 4) << 8) | ((d[k + 1] >> 4) << 4) | (d[k + 2] >> 4));
+    return seen.size;
+  }, png);
+}
+
+/** Screen `name` (its `data-smoke` hook) seen: there, and drawn (its picture full of colour), its picture kept. */
+async function seen(page, name) {
+  const selector = `[data-smoke="${name}"]`;
+  await page.waitForSelector(selector, { timeout: 180000 });
+  await page.waitForTimeout(1500);
+  const n = await coloursOf(page, selector);
+  if (n < 60) errors.push(`the ${name} screen is not seen: its picture holds ${n} colours (covered or blank)`);
+  await page.screenshot({ path: `dist/smoke-owner-${name}.png` });
+  steps.push(`${name} seen (${n} colours)`);
+}
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('pageerror', e => errors.push(`page error: ${e.message || String(e)}`));
+  page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
+  page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
+  await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
+  await seen(page, 'chapter');
+  await page.click('[data-smoke="start"]');
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
   const t1 = await page.evaluate(() => window.__strike.time());
   await page.waitForTimeout(1500);
-  const t2 = await page.evaluate(() => window.__strike.time()), url = page.url();
+  const t2 = await page.evaluate(() => window.__strike.time()), mission = new URL(page.url()).searchParams.get('mission');
   if (!(t2 > t1)) errors.push(`the battle's clock does not run (${t1} -> ${t2})`);
-  if (!/[?&]mission=/.test(url)) errors.push(`the first tile did not start a mission (${url})`);
+  if (!mission) errors.push(`the start cap did not start a mission (${page.url()})`);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
-  console.log(`smoke:owner chapter shown, ${url.replace(/.*\?/, '?')} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s), ${Math.round((Date.now() - started) / 1000)} s with the look's build`);
+  steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
+  // Left to itself at the top speed, the mission is lost: the result screen.
+  for (let k = 0; k < 4; k++) await page.keyboard.press(']');
+  await seen(page, 'result');
 } catch (e) {
-  errors.push(String(e));
+  errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);
 } finally {
   await browser.close();
 }
+const took = `${Math.round((Date.now() - started) / 1000)} s with the look's build`;
 if (errors.length) {
-  console.error(`smoke:owner FAILED:\n  ${errors.join('\n  ')}`);
+  console.error(`smoke:owner FAILED (${took}; got as far as: ${steps.join(', ') || 'nothing'}):\n  ${errors.join('\n  ')}`);
   process.exit(1);
 }
-console.log('smoke:owner ok');
+console.log(`smoke:owner ok: ${steps.join(', ')}; ${took}`);
