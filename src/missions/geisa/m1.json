@@ -1,0 +1,22 @@
+{
+  "id": "geisa-1",
+  "seed": 11,
+  "look": { "hour": 10, "weather": "clear" },
+  "entries": { "south": [603, -5218] },
+  "waves": {
+    "first": 20,
+    "every": 75,
+    "list": [
+      { "entry": "south", "mix": ["t72", "t72"] },
+      { "entry": "south", "mix": ["t72", "t72", "t72"] },
+      { "entry": "south", "mix": ["t72", "t72", "t72", "t72"] },
+      { "entry": "south", "mix": ["t72", "t72", "t72", "t72", "t72"] },
+      { "entry": "south", "mix": ["t72", "t72", "zsu234", "t72", "t72", "t72"] }
+    ]
+  },
+  "economy": { "start": 200 },
+  "fleet": { "start": ["hog", "light"] },
+  "stars": [{ "is": "noLoss", "n": 0 }, { "is": "tempo", "n": 5 }],
+  "pay": { "win": 100, "star": 40 },
+  "thirdStarNeeds": "hog-rounds"
+}
