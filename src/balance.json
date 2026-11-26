@@ -435,9 +435,9 @@
     },
     {
       "id": "s2",
-      "x": 597,
-      "y": -5178,
-      "heading": -1.996,
+      "x": 561,
+      "y": -5039,
+      "heading": -1.34,
       "kind": "field"
     },
     {
@@ -455,5 +455,5 @@
       "kind": "field"
     }
   ],
-  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two on each road in, 70 m off it, their entrance facing it (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. Faked figures, for play."
+  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two on each road in (s2 600 m before its road's end, clear of the entry), 70 m off it, their entrance facing it (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. Faked figures, for play."
 }
