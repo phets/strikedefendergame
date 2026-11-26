@@ -18,7 +18,7 @@ if (!style || !prefix) throw new Error('marksShots: node tools/marksShots.mjs <s
 /** How far ahead of the column the call is drawn, as the seconds it drives there. */
 const AHEAD_S = Number(process.env.MARKS_AHEAD ?? 22);
 /** The camera's distance for the pictures, m: near, far, and close to the post. */
-const NEAR = Number(process.env.MARKS_NEAR ?? 620), FAR = Number(process.env.MARKS_FAR ?? 2200), POST = Number(process.env.MARKS_POST ?? 300);
+const NEAR = Number(process.env.MARKS_NEAR ?? 620), FAR = Number(process.env.MARKS_FAR ?? 1500), POST = Number(process.env.MARKS_POST ?? 300);
 // The camera looks at the middle between the position and the first prepared spot (src/balance.json).
 const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), spot = table.spots[0];
 const mid = { x: (table.position.x + spot.x) / 2, y: (table.position.y + spot.y) / 2 };
