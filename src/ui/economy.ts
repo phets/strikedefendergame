@@ -36,10 +36,10 @@ function typeIcon(type: string): string {
   return `<svg width="14" height="14" viewBox="0 0 14 14">${body}</svg>`;
 }
 
-/** A shop item's drawing: an aircraft's arrowhead, a gun battery's salvo, an upgrade's plus. */
+/** A shop item's drawing: an aircraft's arrowhead, an artillery battery's salvo, an upgrade's plus. */
 function itemIcon(i: ShopItem): string {
   const body = i.upgrade ? '<path d="M7 2V12M2 7H12" stroke="#ffd24a" stroke-width="2.5"/>'
-    : i.asset === 'guns' ? '<circle cx="7" cy="7" r="5" fill="none" stroke="#ffd24a"/><circle cx="5" cy="6" r="1.2" fill="#ffd24a"/><circle cx="9" cy="8" r="1.2" fill="#ffd24a"/>'
+    : i.asset === 'light' || i.asset === 'heavy' ? '<circle cx="7" cy="7" r="5" fill="none" stroke="#ffd24a"/><circle cx="5" cy="6" r="1.2" fill="#ffd24a"/><circle cx="9" cy="8" r="1.2" fill="#ffd24a"/>'
       : '<path d="M7 1L13 12L7 9L1 12Z" fill="#c9d6e6"/>';
   return `<svg width="16" height="16" viewBox="0 0 14 14">${body}</svg>`;
 }
