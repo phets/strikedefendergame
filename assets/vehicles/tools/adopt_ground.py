@@ -112,6 +112,14 @@ def node_mesh(nm):
     for o in ms:
         me = o.data.copy()
         me.transform(W @ o.matrix_world)
+        forced = None                                                 # a kind for a whole subtree (tracks sharing the paint's material)
+        p_ = o
+        while p_ is not None and forced is None:
+            forced = CFG.get("kindsBySource", {}).get(p_.name); p_ = p_.parent
+        if forced:
+            for i_, m_ in enumerate(me.materials):
+                cp = bpy.data.materials.get(f"{m_.name}__{forced}") or m_.copy()
+                cp.name = f"{m_.name}__{forced}"; KIND_OF[cp.name] = forced; me.materials[i_] = cp
         if me.uv_layers:
             me.uv_layers[0].name = "src"
         tmp = bpy.data.objects.new("tmp", me)
@@ -370,8 +378,9 @@ def material(src):
         t = nd("ShaderNodeTexImage", projection="BOX", projection_blend=0.25); t.image = im; L(mp.outputs[0], t.inputs[0])
         return t
 
-    def noise(scale, stretch=(1, 1, 1), detail_=4.0):
+    def noise(scale, stretch=(1, 1, 1), detail_=4.0, offset=(0, 0, 0)):
         mp = nd("ShaderNodeMapping"); L(geo.outputs["Position"], mp.inputs[0]); mp.inputs["Scale"].default_value = stretch
+        mp.inputs["Location"].default_value = offset
         n_ = nd("ShaderNodeTexNoise"); n_.inputs["Scale"].default_value = scale; n_.inputs["Detail"].default_value = detail_
         L(mp.outputs[0], n_.inputs["Vector"])
         return n_.outputs["Fac"]
@@ -391,7 +400,20 @@ def material(src):
     flat = nd("ShaderNodeMix", data_type="RGBA"); flat.inputs[0].default_value = 0.6
     L(hsv.outputs[0], flat.inputs[6]); flat.inputs[7].default_value = (PM_MEAN, PM_MEAN, PM_MEAN, 1)
     paint = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); paint.inputs[0].default_value = 1.0
-    L(flat.outputs[2], paint.inputs[6]); paint.inputs[7].default_value = tuple(v / PM_MEAN for v in lin(GREEN)[:3]) + (1,)
+    L(flat.outputs[2], paint.inputs[6])
+    if "camo" in CFG:                                                 # a pattern of the period: large patches, black bands
+        cm = CFG["camo"]; sc_ = cm.get("scale", 0.35)
+        cols = [tuple(v / PM_MEAN for v in lin(c)[:3]) + (1,) for c in cm["colours"]]
+        base = cols[0]
+        for i, c_ in enumerate(cols[1:-1] if cm.get("bands") else cols[1:]):
+            base = mix(base, c_, ramp(noise(sc_ * (1.0 + 0.27 * i), detail_=1.2, offset=(7.3 * (i + 1), 3.1 * (i + 1), 1.7)), 0.54, 0.56))
+        if cm.get("bands"):                                           # the black: thin bands along another noise's contour
+            nb = noise(sc_ * 0.8, detail_=1.0, offset=(2.2, 9.9, 4.4))
+            band = mth("MULTIPLY", ramp(mth("ABSOLUTE", mth("SUBTRACT", nb, 0.5)), 0.035, 0.02), 1.0)
+            base = mix(base, cols[-1], band)
+        L(base, paint.inputs[7])
+    else:
+        paint.inputs[7].default_value = tuple(v / PM_MEAN for v in lin(GREEN)[:3]) + (1,)
     col_ = paint.outputs[2]
     rough = mth("ADD", 0.55, mth("MULTIPLY", box_img(load("PaintedMetal005_2K-JPG", "_Roughness", False), 0.8).outputs[0], 0.25))
     metal = 0.0

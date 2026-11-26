@@ -1,0 +1,12 @@
+{
+ "about": "What the strike game's prepared position (a video game asset) is made from: the build's own shape, CC0 grain.",
+ "model": "the build's own (tools/build_position.py): no downloaded model, no drawing",
+ "measures": [
+  {"what": "the pad 5.4 x 9.2 m: an M1's hull (3.66 x 7.92 m) with a margin", "from": "the M1A1's published figures"},
+  {"what": "the parapet 1.45 m at the front: about an M1's hull height, so it sits hull-down", "from": "the M1A1's published figures"}
+ ],
+ "textures": [
+  {"name": "Ground048", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/Ground048", "use": "the earth's grain and normal, tinted to the build's own browns"},
+  {"name": "Fabric026", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/Fabric026", "use": "the sandbags' woven grain and normal, tinted hessian tan"}
+ ]
+}

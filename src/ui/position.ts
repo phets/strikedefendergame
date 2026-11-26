@@ -17,8 +17,10 @@ export interface PositionContext {
   heightAt(x: number, y: number): number;
 }
 
-/** The position's state for one frame: centre and radius (m), the hold left (0 to 1), the enemy inside, the time (s). */
-export interface PositionState { x: number; y: number; radius: number; hold: number; inside: number; time: number }
+/** The position's state for one frame: centre and radius (m), the hold left (0 to 1), the enemy inside, the time (s),
+ * and whether the picture draws it in the world itself (the look: src/render/units/commandPost.ts), leaving only the
+ * chip at the screen's edge here. */
+export interface PositionState { x: number; y: number; radius: number; hold: number; inside: number; time: number; isInWorld?: boolean }
 
 /** The position as SVG for this frame. */
 export function positionSvg(c: PositionContext, s: PositionState): string {
@@ -31,6 +33,7 @@ export function positionSvg(c: PositionContext, s: PositionState): string {
   const isLost = s.hold <= 0, { w, h } = c.view(), centre = c.project({ x: s.x, y: s.y, z: c.heightAt(s.x, s.y) });
   const isInView = centre.isVisible && centre.x >= 0 && centre.x <= w && centre.y >= 0 && centre.y <= h;
   if (!isInView) return edgeMarker(centre, w, h, s.hold, isLost);
+  if (s.isInWorld) return '';
   // Under pressure the disc pulses toward red, faster the more are inside.
   const pulse = s.inside > 0 ? 0.5 + 0.5 * Math.sin(s.time * (3 + s.inside)) : 0;
   const fill = isLost ? 'rgba(200,40,30,0.35)' : `rgba(${Math.round(60 + 160 * pulse * 0.6)},${Math.round(130 - 60 * pulse)},${Math.round(230 - 150 * pulse)},0.22)`;

@@ -22,9 +22,12 @@ import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
 import { airSnapshot } from './airSnapshot';
 import { egressTracker, flightPoseOf } from './egress';
-import type { CameraState, View } from '../render/view';
+import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
+
+/** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
+const POSITION_ID = 'p0';
 
 /** The balance table (docs/HOUSE-RULES.md 3). */
 const BALANCE = structuredClone(balanceTable) as unknown as Balance;
@@ -76,6 +79,10 @@ function showNoWebGpu(): void {
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
 
+/** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
+ * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
+type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[] }) => Promise<View>;
+
 /** A pass's forecast as the order draws it (src/ui/order.ts PassView), for weapon `w`. */
 function passView(f: PassForecast, w: WeaponSpec): PassView {
   const fl = f.flight, n = Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP);
@@ -85,13 +92,13 @@ function passView(f: PassForecast, w: WeaponSpec): PassView {
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
-export function startGame(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
+export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
   // The look plays with its own figures laid over the table (src/balance.json look).
   if (mode === 'look') Object.assign(BALANCE.column, BALANCE.look?.column ?? {});
   start(makeView, limits, mode === 'look').catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
 }
 
-async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement) => Promise<View>, limits: CameraLimits, viewDrawsAir: boolean): Promise<void> {
+async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean): Promise<void> {
   // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
@@ -99,6 +106,9 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   const area = await loadArea();
   const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, 1985);
   const pos = BALANCE.position;
+  /** The look draws the position in the world (src/render/units/commandPost.ts): the overlay keeps only the chip at the
+   * screen's edge for it out of view; `?ring=1` brings the old disc and ring back (to compare). */
+  const positionInWorld = viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1';
   /** The asset picked (its card glows; the cursor ring is its): the first at the start. */
   let picked = 0;
   /** The cards: the fleet, then the assets on their way (not to be picked until they arrive). */
@@ -117,7 +127,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     picked = k;
   };
   const canvas = document.body.appendChild(document.createElement('canvas'));
-  const view = await makeView(area, canvas);
+  const view = await makeView(area, canvas, { positions: [{ id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: 1, inside: 0 }] });
   // The camera opens on the first column's entry, close, looking down its road toward the position.
   const entry = battle.routes[0]!.pts[0]!;
   const camera: CameraState = { at: { x: entry[0], y: entry[1] }, az: Math.atan2(pos.x - entry[0], pos.y - entry[1]), el: 0.75, dist: 800 };
@@ -262,8 +272,9 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     });
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
-    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
+    const position = { id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: Math.max(0, battle.hold / pos.hold), inside: battle.inside };
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], hud });
+    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);
