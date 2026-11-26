@@ -16,6 +16,7 @@ import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
 import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../view';
@@ -41,6 +42,8 @@ async function start(): Promise<void> {
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
   const view = await createLookView(area, canvas);
+  /** A view's camera that moves with something each frame (the `pass` view's aircraft), or none. */
+  let follow: (() => void) | null = null;
   const camera: CameraState = { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 };
   const input = listenCamera(canvas, camera), clock = newClock();
   addEventListener('resize', () => view.resize(innerWidth, innerHeight));
@@ -58,10 +61,13 @@ async function start(): Promise<void> {
       orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y });
       nextStrike = battle.time + STRIKE_EVERY;
     }
+    follow?.();
     const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: numberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body }; });
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft: [] });
+    // The aircraft on their passes (as the game hands them, src/game/app.ts).
+    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -90,6 +96,16 @@ async function start(): Promise<void> {
       void before;
       const b = k?.impacts?.[0] ?? battle.bursts.at(-1) ?? { x: 603, y: -5100 };
       Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.55, dist: 360 });
+    },
+    // A pass in flight: a strike ordered on the lead, the camera on the aircraft early in its pass.
+    pass: () => {
+      const asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
+      battle.readyAt[asset.id] = 0;
+      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      const f = battle.flights.at(-1);
+      // (The camera follows the aircraft through the measure's frames, from its left.)
+      if (f) follow = () => { const a = flightAt(f, battle.time); Object.assign(camera, { at: { x: a.x, y: a.y }, az: f.heading - Math.PI / 2, el: 0.5, dist: 900 }); };
     },
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
     // The old town's street on the western route, by the bridge, from the play camera's 300 m (the owner's highlight).
@@ -120,12 +136,12 @@ async function start(): Promise<void> {
   Object.assign(report, {
     // (`?only=a,b` pictures only those views.)
     views: Object.keys(views).filter(v => !new URLSearchParams(location.search).get('only') || new URLSearchParams(location.search).get('only')!.split(',').includes(v)),
-    setView: (v: string) => views[v]!(),
+    setView: (v: string) => { follow = null; views[v]!(); },
     frames: async (count: number) => {
       const t0 = performance.now(), gpu: number[] = [];
       for (let k = 0; k < count; k++) { tick(1 / 60); await new Promise(r => requestAnimationFrame(r)); const g = view.gpuMs(); if (g !== null) gpu.push(g); }
       gpu.sort((a, b) => a - b);
-      return { cpuMs: (performance.now() - t0) / count, gpuMs: gpu[gpu.length >> 1] ?? null, units: battle.vehicles.filter(v => v.along >= 0).length, bursts: battle.bursts.length, kills: battle.kills, strikes: battle.strikes.length, time: battle.time, hold: battle.hold, firstBurst: battle.bursts[0] };
+      return { cpuMs: (performance.now() - t0) / count, gpuMs: gpu[gpu.length >> 1] ?? null, units: battle.vehicles.filter(v => v.along >= 0).length, bursts: battle.bursts.length, kills: battle.kills, strikes: battle.strikes.length, flights: battle.flights.length, time: battle.time, hold: battle.hold, firstBurst: battle.bursts[0] };
     },
     // One small extra view (a picture-in-picture of a vehicle, as the aircraft's will be) drawn `count` times: its GPU
     // time, ms, at `w` × `h` px.
