@@ -83,7 +83,9 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   };
   for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
-  await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
+  // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
+  // 1.3 and 1.6 MB of the one-file build for nothing seen.)
+  await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`), VEHICLE_TEXELS);
   // The column's anti-aircraft vehicles (the wave table's zsu234 and sa9), in the tank's format.
   await model('packed/vehicles/zsu23_4.glb', ['assets/vehicles/zsu23_4/zsu23_4.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/zsu23_4/zsu23_4_${m}.png`), VEHICLE_TEXELS);
@@ -91,7 +93,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
-  await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'uastc', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
+  await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
   rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
   for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
