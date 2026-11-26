@@ -3,17 +3,21 @@
 // heights as contour lines and its built-up cells, the road network's major and minor roads, the rivers and streams.
 // Run by hand when the area or the cut changes; its output is committed:
 //
-//   node src/ui/outer/maps/bakeMap.mjs        writes src/ui/outer/maps/geisa.svg
+//   node src/ui/outer/maps/bakeMap.mjs        writes src/ui/outer/maps/geisa.svg and geisa.json
 //
-// The cut is 6400 m x 3113 m round the Geisa patch's middle, drawn 1172 x 570 units (the situation screen's shape),
-// north up. Coordinates are whole units; a line shorter than a few units is left out.
-import { readFileSync, writeFileSync } from 'node:fs';
+// The cut is 4800 m x 2334 m round the Geisa patch's middle, drawn 1172 x 570 units (the situation screen's shape),
+// north up. Coordinates are whole units; a line shorter than a few units is left out. Beside the drawing, geisa.json
+// says where the cut lies (so a place of the area can be put on the drawing), where the position held is, and for
+// every entry of the chapter's missions the road from it to the position, as the columns drive it (the shortest way
+// over the network).
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
-const AREA = 'areas/pointalpha-1985', OUT = 'src/ui/outer/maps/geisa.svg';
-const W = 1172, H = 570, M_PER_UNIT = 6400 / W;
+const AREA = 'areas/pointalpha-1985', CHAPTER = 'src/missions/geisa', OUT = 'src/ui/outer/maps/geisa.svg', META = 'src/ui/outer/maps/geisa.json';
+const W = 1172, H = 570, M_PER_UNIT = 4800 / W;
 const patch = JSON.parse(readFileSync(`${AREA}/patch-geisa/patch.json`, 'utf8')).box;
-const cx = patch.x0 + patch.size / 2, cy = patch.y0 + patch.size / 2;
+// (A little west and north of the patch's middle, so every entry and the position lie well inside.)
+const cx = patch.x0 + patch.size / 2 - 200, cy = patch.y0 + patch.size / 2 + 46;
 const x0 = cx - (W * M_PER_UNIT) / 2, y1 = cy + (H * M_PER_UNIT) / 2;
 /** A place of the area (m east, m north) on the drawing. */
 const at = (x, y) => [Math.round((x - x0) / M_PER_UNIT), Math.round((y1 - y) / M_PER_UNIT)];
@@ -101,8 +105,43 @@ for (let j = j0; j <= j1; j++) {
   }
 }
 
+// The position held (the table's, src/balance.json) and each entry of the chapter's missions, with its road to the
+// position: the shortest way over the whole network (Dijkstra from the node nearest the entry).
+const balance = JSON.parse(readFileSync('src/balance.json', 'utf8')), chapter = JSON.parse(readFileSync(`${CHAPTER}/chapter.json`, 'utf8'));
+const home = [balance.position.x, balance.position.y], entries = new Map();
+for (const f of readdirSync(CHAPTER).filter(f => /^m\d+\.json$/.test(f))) {
+  const m = JSON.parse(readFileSync(`${CHAPTER}/${f}`, 'utf8'));
+  if (chapter.missions.includes(m.id)) for (const e of Object.values(m.entries ?? {})) entries.set(e.join(), e);
+}
+const nearest = ([x, y]) => { let best = 0, d = Infinity; net.nodes.forEach(([a, b], k) => { const q = (a - x) ** 2 + (b - y) ** 2; if (q < d) { d = q; best = k; } }); return best; };
+const links = net.nodes.map(() => []);
+for (const r of net.roads) {
+  let length = 0;
+  for (let k = 1; k < r.pts.length; k++) length += Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]);
+  links[r.from].push({ to: r.to, length, pts: r.pts });
+  links[r.to].push({ to: r.from, length, pts: [...r.pts].reverse() });
+}
+/** The road from node `a` to node `b`: its points, or none. */
+function wayOf(a, b) {
+  const far = new Float64Array(net.nodes.length).fill(Infinity), by = new Array(net.nodes.length), open = new Set([a]);
+  far[a] = 0;
+  while (open.size) {
+    let at = -1;
+    for (const k of open) if (at < 0 || far[k] < far[at]) at = k;
+    if (at === b) break;
+    open.delete(at);
+    for (const l of links[at]) if (far[at] + l.length < far[l.to]) { far[l.to] = far[at] + l.length; by[l.to] = { from: at, pts: l.pts }; open.add(l.to); }
+  }
+  const pts = [];
+  for (let at = b; by[at]; at = by[at].from) pts.unshift(...by[at].pts);
+  return pts;
+}
+const goal = nearest(home), routes = {};
+for (const [key, e] of entries) routes[key] = pathOf([e, ...wayOf(nearest(e), goal), home], 0);
+writeFileSync(META, `${JSON.stringify({ cut: { x0: +x0.toFixed(1), y1: +y1.toFixed(1), mPerUnit: +M_PER_UNIT.toFixed(4), w: W, h: H }, home, routes }, null, 1)}\n`);
+
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" fill="none" stroke-linecap="round" stroke-linejoin="round">`
   + `<path class="contour" d="${thin}"/><path class="contour index" d="${index}"/><path class="town" stroke-width="${cell.toFixed(1)}" stroke-linecap="butt" d="${town}"/>`
   + `<path class="water stream" d="${streams}"/><path class="water river" d="${rivers}"/><path class="road street" d="${streets}"/><path class="road minor" d="${minor}"/><path class="road major" d="${major}"/></svg>\n`;
 writeFileSync(OUT, svg);
-console.log(`bakeMap: ${OUT}, ${(svg.length / 1024).toFixed(0)} KB; heights ${low.toFixed(0)} to ${high.toFixed(0)} m, ${lines.length} contour lines`);
+console.log(`bakeMap: ${META}, ${Object.keys(routes).length} roads to the position; ${OUT}, ${(svg.length / 1024).toFixed(0)} KB; heights ${low.toFixed(0)} to ${high.toFixed(0)} m, ${lines.length} contour lines`);

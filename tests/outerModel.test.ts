@@ -39,6 +39,14 @@ describe('the chapter screen', () => {
     expect(new Set(turns.map(p => p.join())).size).toBe(4);
     for (const [x, y] of [...turns, pinOf({ pin: [1.4, -0.2] }, 0)]) expect(x >= 0.04 && x <= 0.96 && y >= 0.06 && y <= 0.86).toBe(true);
   });
+
+  it('gives each mission its own place on the ground, the entry it adds, and the chapter its gate', () => {
+    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0), places = v.missions.map(t => t.entry?.join());
+    expect(places.every(Boolean)).toBe(true);
+    expect(new Set(places).size).toBe(c.missions.length);
+    expect(v.missions[0]!.entry).toEqual(Object.values(m1.entries)[0]);
+    expect(v.gate).toBe(OUTER.nextChapterStars);
+  });
 });
 
 describe('the result screen', () => {
