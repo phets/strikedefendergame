@@ -26,13 +26,13 @@
      from below (their places set the eye). */
   --con-slope: 26deg; --con-hang: -22deg;
   --kit-pose-slab: none; --kit-pose-slab-in: none; --kit-pose-slab-lost: none; --kit-pose-slab-picked: translateY(-1.4em) translateZ(1.2em);
-  --kit-pose-tray: perspective(120em) rotateX(4deg); --kit-pose-tray-shut: perspective(120em) rotateX(48deg) translateY(5em);
+  --kit-pose-tray: perspective(120em) rotateX(5deg); --kit-pose-tray-shut: perspective(120em) rotateX(5deg) translateY(9em);
   --kit-pose-money: rotateX(var(--con-hang)); --kit-pose-clock: rotateX(var(--con-hang)); --kit-pose-strip: rotateX(var(--con-hang));
   --kit-pose-panel: perspective(110em) rotateX(12deg); --kit-pose-panel-shut: perspective(110em) rotateX(40deg) translateY(8em);
   --kit-thickness-slab: none; --kit-thickness-card: none; --kit-thickness-money: none; --kit-thickness-clock: none; --kit-thickness-panel: 0 3em 4em rgba(0, 0, 0, .65);
   --kit-rail-edge: none; --kit-lip-edge: none; --kit-clip-edge: none;
   --kit-port-bg: none; --kit-port-bg-card: none; --kit-port-veil: none; --kit-port-veil-card: none; --kit-port-light: none; --kit-port-light-card: none; --kit-port-grey: none;
-  --kit-falloff: linear-gradient(to top, rgba(0, 0, 0, .6) 0%, transparent 100%); --kit-dim: rgba(2, 5, 3, .5);
+  --kit-falloff: linear-gradient(to top, rgba(0, 0, 0, .6) 0%, transparent 100%); --kit-dim: rgba(2, 5, 3, .25);
   --kit-clip-bg: none; --kit-deck-bg: none; --kit-chip-bg: none; --kit-sweep: none; --kit-struck-bg: none;
   --kit-strip-bg: none; --kit-strip-image: var(--con-housing); --kit-red-ink: var(--con-r-core); --kit-price-ink: var(--con-g-core); --kit-lack: var(--con-r); --kit-string: transparent; --kit-tag-bg: none;
 }
@@ -52,11 +52,11 @@
 :root[data-style="console"] :is(.assets .slab:not(.ready), .tray .item:is(.short, .full)) .name { color: var(--con-g-dim); text-shadow: none; }
 
 /* ---- The flights: one sloped desk, one tier, as long as its screens. Its place sets the eye above it. ---- */
-:root[data-style="console"] .assets { left: 9.4em; bottom: 3.6em; perspective: 90em; perspective-origin: 50% -120%; }
+:root[data-style="console"] .assets { left: 1.2em; bottom: 3.6em; perspective: 90em; perspective-origin: 50% -120%; }
 /* (Its place holds what is fixed in it, so the falloff at the screen's foot is laid out from it.) */
-:root[data-style="console"] .assets::before { position: absolute; left: -12em; right: -200em; bottom: -3.6em; }
+:root[data-style="console"] .assets::before { position: absolute; left: -4em; right: -200em; bottom: -3.6em; }
 :root[data-style="console"] .assets::after { content: ""; position: absolute; left: -3%; right: -3%; bottom: -3.9em; height: 4.4em; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(0, 0, 0, .85), transparent); }
-:root[data-style="console"] .assets .rack { padding: 1em .9em .9em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: rotateX(var(--con-slope)); }
+:root[data-style="console"] .assets .rack { padding: 1em .9em .9em 9.8em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: rotateX(var(--con-slope)); }
 /* Its top, behind the screens. */
 :root[data-style="console"] .assets .rack::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - .15em); height: 3.4em; border-radius: .6em .6em 0 0; transform-origin: 50% 100%; transform: rotateX(48deg); background: var(--console-plate-vents) 50% 42% / 1.1em 1.5em repeat-x, linear-gradient(180deg, #0f1012 0%, #33363d 100%); box-shadow: inset 0 -.16em 0 rgba(255, 255, 255, .22); }
 :root[data-style="console"] .assets .slabs { height: auto; gap: .5em; padding: 0; transform-style: preserve-3d; }
@@ -106,35 +106,42 @@
   background: linear-gradient(to top right, transparent calc(50% - .12em), rgba(255, 68, 51, .75) calc(50% - .12em) calc(50% + .12em), transparent calc(50% + .12em)), linear-gradient(to bottom right, transparent calc(50% - .12em), rgba(255, 68, 51, .75) calc(50% - .12em) calc(50% + .12em), transparent calc(50% + .12em)), rgba(255, 68, 51, .16); }
 :root[data-style="console"] .assets .strike::after { content: "LOST"; font: 400 2.2em/1 var(--kit-face); letter-spacing: .2em; padding: .2em .25em .2em .45em; color: #1d0503; background: var(--con-r); }
 /* The desk's front lip, upright: each slot's key, silk-screened; its top edge lit. */
-:root[data-style="console"] .assets .rail { position: absolute; left: 0; right: 0; top: calc(100% - .55em); height: 2.9em; margin: 0; padding: 0 .9em; gap: .5em; border: 0; border-image: none; border-radius: 0 0 .5em .5em; transform-origin: 50% 0; transform: rotateX(calc(-1 * var(--con-slope))); background: linear-gradient(180deg, #3a3d44 0%, #1d1f23 22%, #0c0d0f 100%); box-shadow: inset 0 .18em 0 rgba(255, 255, 255, .34); }
-:root[data-style="console"] .assets .rail::before { content: "FLIGHTS"; position: absolute; left: .25em; top: 50%; translate: 0 -50%; font: 400 1.55em/1 var(--kit-face); letter-spacing: -.03em; color: #747a74; }
+:root[data-style="console"] .assets .rail { position: absolute; left: 0; right: 0; top: calc(100% - .55em); height: 2.9em; margin: 0; padding: 0 .9em 0 9.8em; gap: .5em; border: 0; border-image: none; border-radius: 0 0 .5em .5em; transform-origin: 50% 0; transform: rotateX(calc(-1 * var(--con-slope))); background: linear-gradient(180deg, #3a3d44 0%, #1d1f23 22%, #0c0d0f 100%); box-shadow: inset 0 .18em 0 rgba(255, 255, 255, .34); }
+:root[data-style="console"] .assets .rail::before { content: "FLIGHTS"; position: absolute; left: 1.1em; top: 50%; translate: 0 -50%; font: 400 1.55em/1 var(--kit-face); letter-spacing: .06em; color: #8b918b; }
 :root[data-style="console"] .assets .rail span { flex: 1 1 0; width: auto; font-size: 1.85em; color: #d6dbd6; text-shadow: none; }
 
-/* ---- The STORES key, at the desk's left end: lit while the stores are open. ---- */
-:root[data-style="console"] .request { left: 1.2em; bottom: 1.6em; width: 7.4em; height: 9em; filter: none; background: var(--console-plate-key-up) center / 100% 100% no-repeat; transition: none; }
+/* ---- The STORES key: the desk's left end module, lying on its slope; lit while the stores are open. ---- */
+:root[data-style="console"] .request { left: 2.9em; bottom: 8.4em; width: 7.4em; height: 9em; transform-origin: 50% 100%; transform: perspective(60em) rotateX(24deg); filter: none; background: var(--console-plate-key-up) center / 100% 100% no-repeat; transition: none; }
 :root[data-style="console"] .request::after { content: "STORES"; left: 0; right: 0; top: auto; bottom: 1.3em; text-align: center; font-size: 1.6em; letter-spacing: .04em; color: var(--con-a-core); }
 :root[data-style="console"] .request svg { inset: 1.5em 2.2em auto; width: 3em; height: 3em; color: var(--con-a-core); }
-:root[data-style="console"] .request.open { transform: none; filter: none; background-image: var(--console-plate-key-lit); }
+:root[data-style="console"] .request.open { transform: perspective(60em) rotateX(24deg); filter: none; background-image: var(--console-plate-key-lit); }
 :root[data-style="console"] .request.open svg, :root[data-style="console"] .request.open::after { color: #fff; }
 
-/* ---- The stores: the desk's back tier, standing up behind it: a screen, a name and a price window each. ---- */
-:root[data-style="console"] .tray .shelf { left: 9.4em; bottom: 22.6em; gap: 1.5em; padding: 1em .9em 1.4em; transform-origin: 50% 100%; transform: var(--kit-pose-tray-shut); }
+/* ---- The stores: the desk's back tier, standing up from its far edge behind the modules, of the same housing, its
+   modules as wide as the desk's: a screen, a name and a price window with a lamp each. ---- */
+:root[data-style="console"] .tray .shelf { left: 12.4em; bottom: 22.4em; gap: 1.5em; padding: 1em .9em 1.4em; transform-origin: 50% 100%; transform: var(--kit-pose-tray-shut); }
 :root[data-style="console"] .tray.open .shelf { transform: var(--kit-pose-tray); }
+/* (Paused, the world is already dimmed by the pause: the stores add nothing to it.) */
+:root[data-style="console"]:has(.hud.paused) .tray .dim { background: none; }
 :root[data-style="console"] .tray .group { gap: .5em; padding: 0; }
-:root[data-style="console"] .tray :is(.lip, .string, .row) { display: none; }
-:root[data-style="console"] .tray .item { width: 13.4em; height: 16.6em; }
+:root[data-style="console"] .tray :is(.lip, .row) { display: none; }
+:root[data-style="console"] .tray .item { width: 15.6em; height: 16.6em; }
+:root[data-style="console"] .tray .shelf:has(.item:nth-child(6)) .item { width: 13.4em; }
 :root[data-style="console"] .tray .port { height: 9em; }
 :root[data-style="console"] .tray .item:hover { transform: translateY(-.5em); }
 :root[data-style="console"] .tray .face { border-radius: 0; }
 :root[data-style="console"] .tray .tag { left: .5em; right: .5em; bottom: 0; width: auto; height: 3.9em; margin: 0; padding: 0; transform: none; border: 0 solid transparent; border-image: var(--con-window); }
 :root[data-style="console"] .tray .tag b { font: 400 3.2em/1 var(--con-seg); color: var(--con-g-core); text-shadow: 0 0 .25em var(--con-g); }
-/* Too dear: the picture and the price in red, a red lock on the screen. No room for it: dark. */
+/* What can be bought: a bright green picture and name, the price green, its lamp lit. Too dear: the picture and
+   the name dim green, a small amber padlock on the screen, the price in amber, the lamp dark. No room for it: dim, no
+   padlock. (Red is the enemy's and danger's only.) */
+:root[data-style="console"] .tray .string { left: 1.2em; bottom: 1.35em; z-index: 3; width: 1.2em; height: 1.2em; border-radius: 50%; transform: none; background: #171a18; box-shadow: inset 0 0 0 .12em #050606; transition: background-color var(--kit-t-quick), box-shadow var(--kit-t-quick); }
+:root[data-style="console"] .tray .item:not(.short, .full) .string { background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-g-core) 24%, var(--con-g) 62%, #0d6a3a 100%); box-shadow: 0 0 .6em var(--con-g); }
 :root[data-style="console"] .tray .item:is(.short, .full) .port { filter: none; }
-:root[data-style="console"] .tray .item.short .port::before { background-image: var(--art-console-r); opacity: .55; }
-:root[data-style="console"] .tray .item.short .name { color: var(--con-r); }
-:root[data-style="console"] .tray .item.short .tag b { color: var(--con-r-core); text-shadow: 0 0 .25em var(--con-r); }
-:root[data-style="console"] .tray .lack { left: 50%; bottom: auto; top: 2.4em; width: 4.4em; height: 4.4em; margin-left: -2.2em; font-size: 1em; color: transparent; text-shadow: none; transform: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc9c0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='1.6' fill='%23ff4433' fill-opacity='.4'/%3E%3Cpath d='M8 10.5V7.6a4 4 0 0 1 8 0v2.9'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-style="console"] .tray .item:is(.short, .full) .tag b { color: var(--con-g-dim); text-shadow: none; }
+:root[data-style="console"] .tray .item.short .tag b { color: var(--con-a-core); text-shadow: 0 0 .25em var(--con-a); }
+:root[data-style="console"] .tray .lack { left: 50%; bottom: auto; top: 3em; width: 3.2em; height: 3.2em; margin-left: -1.6em; font-size: 1em; color: transparent; text-shadow: none; transform: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffe6b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='1.6' fill='%23ffab2e' fill-opacity='.45'/%3E%3Cpath d='M8 10.5V7.6a4 4 0 0 1 8 0v2.9'/%3E%3C/svg%3E") center / contain no-repeat; }
 :root[data-style="console"] .tray .item.refused .tag { animation: console-no .22s linear; }
 @keyframes console-no { 0%, 60% { opacity: .2; } 30%, 100% { opacity: 1; } }
 

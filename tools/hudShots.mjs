@@ -57,7 +57,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(() => window.__strike.setMoney(20000));
   await page.waitForTimeout(200);
-  for (const id of ['viper', 'pig', 'buff', 'weasel', 'heavy']) await buy(id);
+  for (const id of process.env.HUD_FINAL ? ['viper', 'pig', 'weasel'] : ['viper', 'pig', 'buff', 'weasel', 'heavy']) await buy(id);
   await page.keyboard.press('Escape');
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
@@ -76,11 +76,34 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(2500);
   }
-  await buy('cobra');
-  await page.keyboard.press('Escape');
+  if (!process.env.HUD_FINAL) { await buy('cobra'); await page.keyboard.press('Escape'); }
   await page.evaluate(() => window.__strike.pick(2));
   await page.mouse.move(900, 300);
   await page.waitForTimeout(1500);
+  // HUD_FINAL: the walk a player takes, at both sizes: the battle live, the stores open, the same paused, the pause
+  // panel. (Money for some of the stores only, so every state of an item shows.)
+  if (process.env.HUD_FINAL) {
+    const shoot = async name => {
+      for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${prefix}-${name}-${w}.png` });
+        console.log(`hudShots: ${prefix}-${name}-${w}.png`);
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    };
+    await page.evaluate(() => window.__strike.setMoney(900));
+    await shoot('live');
+    await page.locator('.request').click();
+    await shoot('stores');
+    await page.keyboard.press('Space');
+    await shoot('stores-paused');
+    await page.keyboard.press('Escape');
+    await page.locator('.hud .menu').click();
+    await shoot('pause');
+    await browser.close();
+    process.exit(0);
+  }
   // Live first (the HUD over the world as it is played), then paused.
   await page.screenshot({ path: `${prefix}-live-1280.png` });
   console.log(`hudShots: ${prefix}-live-1280.png`);

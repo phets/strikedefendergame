@@ -70,8 +70,17 @@ function glyphData(contours) {
 }
 
 const redrawn = new Map([...drawn].map(([ch, contours]) => [glyphOf(ch.codePointAt(0)), glyphData(contours)]).filter(([g]) => g > 0));
-// (A glyph is set by its left side bearing: each redrawn one's is its outline's own left edge.)
-for (const [g, data] of redrawn) if (g < wide) hmtx.writeInt16BE(data.length ? data.readInt16BE(2) : 0, 4 * g + 2);
+// The metrics, one whole entry a glyph (the base font shares its last advance among its later glyphs): every redrawn
+// figure takes the cell's whole advance, so the figures stand on one fixed pitch (a 1 at the right of its cell, as on
+// a display), and is set by its own left edge; the dollar sign takes no room.
+const metrics = Buffer.alloc(4 * count), dollar = glyphOf(0x24);
+for (let g = 0; g < count; g++) {
+  const data = redrawn.get(g);
+  metrics.writeUInt16BE(g === dollar ? 0 : data ? advance : hmtx.readUInt16BE(4 * Math.min(g, wide - 1)), 4 * g);
+  metrics.writeInt16BE(data ? (data.length ? data.readInt16BE(2) : 0) : g < wide ? hmtx.readInt16BE(4 * g + 2) : hmtx.readInt16BE(4 * wide + 2 * (g - wide)), 4 * g + 2);
+}
+tables.set('hmtx', metrics);
+tables.get('hhea').writeUInt16BE(count, 34);
 const outlines = [], places = Buffer.alloc(4 * (count + 1));
 let size = 0;
 for (let g = 0; g < count; g++) {
@@ -86,9 +95,6 @@ head.writeInt16BE(1, 50);
 head.writeUInt32BE(0, 8);
 maxp.writeUInt16BE(Math.max(maxp.readUInt16BE(6), 48), 6);
 maxp.writeUInt16BE(Math.max(maxp.readUInt16BE(8), 8), 8);
-// The dollar sign takes no room.
-const dollar = glyphOf(0x24);
-if (dollar > 0 && dollar < wide) hmtx.writeUInt16BE(0, 4 * dollar);
 
 /** The name table: the copyright, the family and style, the licence. */
 function namesOf(names) {
