@@ -16,6 +16,8 @@ import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, 
 import type { Spot } from './ground';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
+import type { Offer } from './chapter';
+import { withUpgrades } from './upgrade';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent). */
@@ -58,8 +60,9 @@ function wavesOf(b: Balance, m: Mission): WavesSpec {
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
- * fleet and spots; `unlocked`, the types the player has, is what the shop sells (all the table's when absent). */
-export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[]): Balance {
+ * fleet and spots; `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
+ * of `offers` (its chapter's) the upgrades the player has are laid over their rows (src/rules/upgrade.ts). */
+export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): Balance {
   const entries = m.waves.list.map(w => {
     const at = m.entries[w.entry];
     if (!at) throw new Error(`mission ${m.id}: no entry ${w.entry}`);
@@ -72,13 +75,13 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return k + 1;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: m.fleet?.start ?? b.fleet?.start ?? [], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[]): { balance: Balance; battle: Battle } {
-  const balance = missionBalance(b, m, unlocked), routes = routesOf(g, balance);
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): { balance: Balance; battle: Battle } {
+  const balance = missionBalance(b, m, unlocked, offers), routes = routesOf(g, balance);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
   return { balance, battle: newBattle(routes, balance, m.seed) };
 }
