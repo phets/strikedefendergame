@@ -5,7 +5,7 @@ import { routeOf } from '../src/rules/road';
 
 // A video game's rules, tested on a small made-up road: east to west into the position at the origin.
 const BASE: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
-const B = BASE, A = B.assets[0]!, W = A.weapons[0]!;
+const B = BASE, A = B.assets[0]!, W = A.weapon;
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
 const run = (s: ReturnType<typeof newBattle>, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, B); };
 
@@ -49,7 +49,7 @@ describe('the battle', () => {
     // true radius) that touches a vehicle's body must have taken hit points from it.
     // Every weapon that lands on an area (the guided missile's own test is in tests/air.test.ts).
     // With the map's body and the look's (the owner's 1.5x life on the patch).
-    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of a.weapons.filter(q => !q.guided)) for (let seed = 1; seed <= 6; seed++) {
+    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of [a.weapon].filter(q => !q.guided)) for (let seed = 1; seed <= 6; seed++) {
       const s = newBattle([route], B, seed);
       run(s, B.column.firstAt + 25);
       const lead = s.vehicles[0]!, at = lead.along + B.column.speed * w.toImpact - 2 * B.column.gap;

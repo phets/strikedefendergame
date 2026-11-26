@@ -8,16 +8,17 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; }
       canvas { display: block; width: 100vw; height: 100vh; }
-      .assets { position: fixed; left: 12px; bottom: 64px; display: flex; gap: 8px; font: bold 13px monospace; color: #cfd6dc; user-select: none; }
-      .assets .card { width: 150px; padding: 8px 10px 6px; background: rgba(10, 14, 18, 0.72); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 6px; cursor: pointer; opacity: 0.75; }
+      .assets { position: fixed; left: 12px; max-width: calc(100vw - 24px); bottom: 64px; display: flex; gap: 8px; font: bold 13px monospace; color: #cfd6dc; user-select: none; }
+      .assets .card { flex: 0 1 150px; min-width: 0; padding: 8px 10px 6px; background: rgba(10, 14, 18, 0.72); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 6px; cursor: pointer; opacity: 0.75; }
       .assets .card.ready { opacity: 1; color: #f2f2f2; }
       .assets .card.picked { border-color: #ffd24a; box-shadow: 0 0 12px rgba(255, 210, 74, 0.45); opacity: 1; }
-      .assets .top { display: flex; align-items: center; gap: 6px; }
+      .assets .top { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+      .assets .name { overflow: hidden; text-overflow: ellipsis; }
       .assets .key { display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 3px; background: rgba(255, 255, 255, 0.15); font-size: 11px; }
       .assets .card.ready svg { color: #ffd24a; }
       .assets .weapons { display: flex; gap: 4px; margin: 4px 0 2px; }
       .assets .w { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 3px; font-size: 13px; opacity: 0.85; cursor: pointer; }
-      .assets .card { width: 186px; }
+      .assets .card { flex-basis: 186px; }
       .assets .w.on { border-color: #ffd24a; color: #ffd24a; opacity: 1; }
       .assets .w.empty { opacity: 0.3; }
       .assets .w.spending em { color: #ff6a55; animation: drain 0.8s ease-in-out infinite alternate; }

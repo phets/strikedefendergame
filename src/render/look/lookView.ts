@@ -164,8 +164,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     win?.point(toNdc(ev));
     const what = win?.clickTarget(), hud = lastHud;
     if (!what || !hud || winAsset < 0 || !picks) return;
-    if ('weapon' in what) { const j = hud.assets[winAsset]!.spec.weapons.findIndex(w => w.id === what.weapon); if (j >= 0) picks.pickWeapon(winAsset, j); }
-    else picks.pickAsset(winAsset);
+    picks.pickAsset(winAsset);
   });
   let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -271,9 +270,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
       fx.update(postFire.length ? { ...s, aaGuns: [...s.aaGuns, ...postFire] } : s, cam, perPx, extra);
       if (win) {
-        // The attack aircraft: the fleet's asset with a guided weapon (the trial's one window).
+        // The attack aircraft: the fleet's first HOG, the A-10 the window's model is (the trial's one window).
         lastHud = s.hud;
-        winAsset = s.hud?.assets.findIndex(a => a.spec.weapons.some(w => w.guided)) ?? -1;
+        winAsset = s.hud?.assets.findIndex(a => (a.spec.template ?? a.spec.id) === 'hog' && a.state.kind !== 'down') ?? -1;
         if (winAsset >= 0) win.update(s, winAsset, cam.aspect);
         const b = win.box(), r = canvas.getBoundingClientRect();
         if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });

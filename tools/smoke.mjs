@@ -108,7 +108,7 @@ try {
   // Once a running anti-aircraft vehicle is on the map.
   await page.waitForFunction(() => window.__strike.overAa(10) !== null, null, { timeout: 90000, polling: 250 });
   await page.keyboard.press('KeyP');
-  await page.evaluate(() => { window.__strike.pick(0); window.__strike.pickWeapon('mk20'); });
+  await page.evaluate(() => window.__strike.pick(0));
   // Drawn along the road just past a running anti-aircraft vehicle: the pass comes in over it (the camera is put over
   // it first, so the drawing is on screen).
   // A player draws on the ground, not on a panel: the drawing is moved along the road (a little earlier or later) until
@@ -145,7 +145,15 @@ try {
   // No freeze on the look (the owner: "big almost 10s freezes always before explosions"): every frame after the first,
   // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
   const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
+  // A ground unit placed as a player does: the camera over a prepared spot, a press on it, then the shop's anti-tank
+  // team (the money given: the smoke tests the placing, not the economy).
+  await page.evaluate(() => { window.__strike.setMoney(5000); window.__strike.lookAtSpot('s1'); });
+  await page.waitForTimeout(400);
+  const spotPoint = await page.evaluate(() => window.__strike.spotAt('s1'));
+  if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); await page.click('.economy .item[data-id="unit-antitank"]'); }
+  const placed = await page.evaluate(() => window.__strike.unitsPlaced());
   const fails = [];
+  if (placed !== 1) fails.push(`a ground unit could not be placed on a spot (point ${JSON.stringify(spotPoint)}, units ${placed})`);
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   // (About 28 % with the woods drawn, 0.2 % with them missing.)
   if (woods !== null && woods < 0.08) fails.push(`the woods are not drawn: ${(woods * 100).toFixed(1)} % of the opening view's lower half is their green`);
@@ -159,7 +167,7 @@ try {
   if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the plate's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, unit placed ${placed === 1}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

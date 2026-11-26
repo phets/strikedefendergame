@@ -13,6 +13,9 @@ import * as THREE from 'three/webgpu';
 export interface AircraftPose { id: string; x: number; y: number; z: number; ground: number; heading: number; health: number;
   /** The asset it is (Flight.asset), when known: the aircraft's window finds its own by it. */
   asset?: string;
+  /** Its 3D model's id (its roster row's `model`: a10, f16, f111, b52, f4g, ah1), when known; the picture draws its
+   * model by it, the arrowhead while it has none. */
+  model?: string;
   /** Its bank, rad (right wing down positive), as the rules fly it (src/rules/air.ts flightPose): the model rolls into
    * its break. */
   bank?: number;

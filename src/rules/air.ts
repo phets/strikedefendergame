@@ -13,20 +13,24 @@
 import type { Laid, XY } from './pattern';
 
 /** An aircraft asset's pass (src/balance.json `assets[].pass`): its height above the ground, m, its speed, m/s, how long
- * its load falls, s, how far it flies on past the pattern, m, and its hit points. */
-export interface PassSpec { height: number; speed: number; fall: number; runOut: number; hp: number }
+ * its load falls, s, how far it flies on past the pattern, m, its hit points, and the share of the break's climb it
+ * flies (1 when absent; 0 stays at its height, under the missile launchers' floor). */
+export interface PassSpec { height: number; speed: number; fall: number; runOut: number; hp: number; climb?: number }
 
 /** An anti-aircraft weapon (src/balance.json `types[].aa`): a gun (damage each second it has a target) or a missile
- * (one hit each reload); its reach on the ground and its ceiling, m. */
+ * (one hit each reload); its reach on the ground, its ceiling and its floor (the least height it engages, 0 when
+ * absent), m. */
 export type AaSpec =
-  | { kind: 'gun'; range: number; ceiling: number; dps: number }
-  | { kind: 'missile'; range: number; ceiling: number; damage: number; reload: number };
+  | { kind: 'gun'; range: number; ceiling: number; floor?: number; dps: number }
+  | { kind: 'missile'; range: number; ceiling: number; floor?: number; damage: number; reload: number };
 
 /** An aircraft on its pass: which asset, where it came in (m), its heading, speed and height, when it was ordered,
  * when it lets go and when it leaves (game time, s). */
 export interface Flight { id: string; asset: string; from: XY; heading: number; speed: number; height: number; t0: number; releaseAt: number; endAt: number;
   /** Its break after the release: to the right (1) or the left (−1) of its heading. */
-  side: 1 | -1 }
+  side: 1 | -1;
+  /** The share of the break's climb it flies (its pass's `climb`; 1 when absent). */
+  climb?: number }
 
 /** The break after the release: begun `delay` s after it, a turn at `rate` rad/s through `turn` rad, rolled to `bank`
  * rad (in and out over `roll` s), and a climb from the release on, `climb` m/s at first, `gain` m/s more each second. */
@@ -50,7 +54,7 @@ export function flightPose(f: Flight, t: number): { x: number; y: number; height
     bank = f.side * BREAK.bank * Math.min(1, (t - tb) / BREAK.roll, Math.max(0, (tb + T - t) / BREAK.roll));
   }
   const up = Math.max(0, t - f.releaseAt);
-  return { x, y, height: f.height + BREAK.climb * up + 0.5 * BREAK.gain * up * up, heading, bank };
+  return { x, y, height: f.height + (f.climb ?? 1) * (BREAK.climb * up + 0.5 * BREAK.gain * up * up), heading, bank };
 }
 
 /** The flight for asset `asset` ordered at `now` on the pattern `laid`, its hits due at `impactAt`. */
@@ -64,7 +68,7 @@ export function flightOf(id: string, asset: string, p: PassSpec, laid: Laid, now
 export function flightTo(id: string, asset: string, p: PassSpec, at: XY, heading: number, now: number, releaseAt: number, after: number): Flight {
   const back = p.speed * Math.max(0, releaseAt - now);
   const from = { x: at.x - Math.sin(heading) * back, y: at.y - Math.cos(heading) * back };
-  return { id, asset, from, heading, speed: p.speed, height: p.height, t0: now, releaseAt, endAt: releaseAt + after / p.speed, side: 1 };
+  return { id, asset, from, heading, speed: p.speed, height: p.height, t0: now, releaseAt, endAt: releaseAt + after / p.speed, side: 1, ...(p.climb !== undefined ? { climb: p.climb } : {}) };
 }
 
 /** Where a flight is at time `t` (m, the area's frame; its height above the ground there is flightHeight). */
@@ -79,5 +83,9 @@ export const flightHeight = (f: Flight, t: number): number => flightPose(f, t).h
 /** Where a flight leaves the picture (its end), m. */
 export const flightEnd = (f: Flight): XY => flightAt(f, f.endAt);
 
-/** Whether an anti-aircraft weapon at `at` reaches a flight at `p` (the flight's height against its ceiling). */
-export const reaches = (aa: AaSpec, at: XY, p: XY, height: number): boolean => height <= aa.ceiling && Math.hypot(p.x - at.x, p.y - at.y) <= aa.range;
+/** Whether an anti-aircraft weapon at `at` reaches a flight at `p` (the flight's height between its floor and its
+ * ceiling). */
+export const reaches = (aa: AaSpec, at: XY, p: XY, height: number): boolean => isInBand(aa, height) && Math.hypot(p.x - at.x, p.y - at.y) <= aa.range;
+
+/** Whether a height lies between an anti-aircraft weapon's floor and its ceiling. */
+export const isInBand = (aa: AaSpec, height: number): boolean => height <= aa.ceiling && height >= (aa.floor ?? 0);

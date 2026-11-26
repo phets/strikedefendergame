@@ -10,8 +10,8 @@ const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined,
 const withColumn = (types: string[]): Balance => ({ ...SHIPPED, column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 }, position: { x: 5000, y: 5000, radius: 10, hold: 1e9, drain: 0 } });
 const route = routeOf([[300, 0], [0, 0]]);
 const asset = (b: Balance, id: string) => b.assets.find(a => a.id === id)!;
-/** An asset's weapon that lands on an area (HOG's Mk 20 cluster, BUFF's Mk 82 stick). */
-const bomb = (a: AssetSpec) => a.weapons.find(w => !w.guided && w.pattern.shape !== 'strafe')!;
+/** An asset's one weapon (the HOG's gun, the PIG's Snakeyes, the BUFF's Mk 84s). */
+const bomb = (a: AssetSpec) => a.weapon;
 /** A battle whose column has parked at the origin. */
 const parked = (b: Balance) => { const s = newBattle([route], b, 1); for (let k = 0; k < 60 * 50; k++) step(s, b); return s; };
 /** Flies asset `id` east-bound with the anti-aircraft at the origin mid-way along its pass, its bombs falling from
@@ -38,18 +38,18 @@ describe('aircraft on a pass', () => {
     expect(pass(withColumn(['zsu234']), 'buff').loss).toBe(0);
     expect(pass(withColumn(['sa9']), 'buff').loss).toBeGreaterThan(0);
   });
-  it('the lesson: a careless low pass over the gun costs about half the aircraft, over gun and missile all of it', () => {
+  it('the lesson: a careless low pass over the gun costs about half the aircraft, over gun and missile nearly all of it', () => {
     const overGun = pass(withColumn(['zsu234']), 'hog');
     expect(overGun.loss).toBeGreaterThan(35);
     expect(overGun.loss).toBeLessThan(65);
     const overBoth = pass(withColumn(['zsu234', 'sa9']), 'hog');
-    expect(overBoth.s.airHp.hog).toBeLessThanOrEqual(0);
+    expect(overBoth.loss).toBeGreaterThan(90);
   });
   it('the drag’s direction matters: the same pattern drawn so the pass keeps off the gun costs clearly less', () => {
-    // The pattern 900 m north of the gun: drawn northward its pass comes in over the gun; drawn eastward it keeps
-    // 900 m off it, outside the gun's reach.
+    // The PIG's stick 900 m north of the gun (its run-in is 1.5 km): drawn northward its pass comes in over the gun;
+    // drawn eastward it keeps 900 m off it, outside the gun's reach.
     const b = withColumn(['zsu234']);
-    const overIt = pass(b, 'hog', { x: 0, y: 900 }, { x: 0, y: 990 }), offIt = pass(b, 'hog', { x: -45, y: 900 }, { x: 45, y: 900 });
+    const overIt = pass(b, 'pig', { x: 0, y: 900 }, { x: 0, y: 990 }), offIt = pass(b, 'pig', { x: -45, y: 900 }, { x: 45, y: 900 });
     expect(overIt.loss).toBeGreaterThan(20);
     expect(offIt.loss).toBeLessThan(overIt.loss / 4);
   });
@@ -67,8 +67,8 @@ describe('aircraft on a pass', () => {
   });
   it('shot down after it lets go, its strike still lands, and its fall is kept for the picture', () => {
     const b = withColumn(['zsu234']);
-    // A gun that takes the HOG's 100 hit points in 10 s: it lets go at 8 s, falls at about 10.
-    const slow: Balance = { ...b, types: { ...b.types, zsu234: { hp: 60, aa: { kind: 'gun', range: 2500, ceiling: 1500, dps: 10 } } } };
+    // A gun that takes the HOG's 100 hit points in 5 s: it opens fire at 2 s, falls at about 5.
+    const slow: Balance = { ...b, types: { ...b.types, zsu234: { hp: 60, aa: { kind: 'gun', range: 2500, ceiling: 1500, dps: 20 } } } };
     const s = parked(slow), a = asset(slow, 'hog'), bursts = s.bursts.length;
     orderStrike(s, a, bomb(a), { x: 600, y: 0 }, { x: 700, y: 0 });
     for (let k = 0; k < 30 * 50; k++) step(s, slow);
