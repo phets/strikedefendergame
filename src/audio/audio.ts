@@ -35,7 +35,7 @@ export interface GameAudio {
   setGround(heightAt: (x: number, y: number) => number): void;
   /** The screen shown (the outer loop's, src/game/outerModel.ts onScreen): the chapter's theme, the battle's score, a
    * result's stinger. */
-  screen(s: { is: 'chapter' | 'mission' } | { is: 'result'; won: boolean }): void;
+  screen(s: { is: 'chapter' | 'mission' } | { is: 'result'; won: boolean; stars: number }): void;
   /** Plays the cannot-afford buzz (the panels call it). */
   denied(): void;
 }
@@ -63,7 +63,7 @@ export function createAudio(): GameAudio {
   let shown: Parameters<GameAudio['screen']>[0] = { is: 'mission' };
   const kept = loadKept();
   let music: Music | null = null;
-  const applyScreen = () => { if (!music) return; if (shown.is === 'result') music.sting(shown.won); else music.menu(shown.is === 'chapter'); };
+  const applyScreen = () => { if (!music) return; if (shown.is === 'result') music.sting(shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
   let started: { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } | null = null;
   const setMaster = () => { if (started) started.master.gain.setTargetAtTime(kept.isMuted ? 0 : kept.volume, started.ctx.currentTime, 0.05); };
   const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* not kept in this browser */ } };

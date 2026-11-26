@@ -121,8 +121,8 @@ export class Music {
     o.connect(f).connect(g).connect(this.drum); o.start(at); o.stop(at + 0.04);
   }
 
-  /** The stinger of a mission ended: won, a rising major chord; lost, a falling minor one. The score stops under it. */
-  sting(isWon: boolean): void {
+  /** The stinger of a mission ended: won, a rising major chord with a bell for each star; lost, a falling minor one. The score stops under it. */
+  sting(isWon: boolean, stars = 1): void {
     const t = this.ctx.currentTime;
     // Once for an ending (the result screen and the battle's own loss can both ask).
     if (t - this.stungAt < 5) return;
@@ -130,7 +130,8 @@ export class Music {
     this.bass.gain.setTargetAtTime(0, t, 0.1); this.drum.gain.setTargetAtTime(0, t, 0.1);
     const chord = isWon ? [0, 4, 7, 12] : [0, 3, 6, 10];
     chord.forEach((s, k) => this.padNote(hzOf(s + 24), t + (isWon ? k * 0.12 : 0), 4));
-    if (isWon) this.bell(hzOf(36 + 12), t + 0.5);
+    // A bell for each star earned, rising.
+    if (isWon) for (let k = 0; k < Math.max(1, Math.min(3, stars)); k++) this.bell(hzOf(36 + 12 + [0, 7, 12][k]!), t + 0.5 + 0.35 * k);
   }
 }
 

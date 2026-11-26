@@ -119,7 +119,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   /** The game's sound, heard from the camera (src/audio): made before the outer loop, so its screens have their music. */
   const audio = createAudio();
-  onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won } : { is: s.is }));
+  onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   const play = beginPlay(BALANCE);
   if (!play) return;
