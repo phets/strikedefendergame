@@ -31,8 +31,9 @@ export interface Mission {
   name?: string;
   /** The battle's seed: a mission is the same mission every time it is played the same way. */
   seed: number;
-  /** The hour and the weather: the picture only, no rule reads them. */
-  look?: { hour?: number; weather?: string };
+  /** The hour and the weather, and the battle's opening camera (src/game/opening.ts): the picture only, no rule reads
+   * them. */
+  look?: { hour?: number; weather?: string; camera?: 'frame' | { at: [number, number]; dist: number; az?: number } };
   /** The main position's figures it changes (the table's otherwise), and the other positions held, each with its id. */
   position?: Partial<Balance['position']>;
   positions?: (Position & { id: string })[];

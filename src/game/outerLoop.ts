@@ -19,9 +19,10 @@ import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen } from './outerModel';
 import { loadProgress, saveProgress, type Store } from './save';
+import type { OpeningCamera } from './opening';
 
-/** The page's play: its seed, and for a mission what watches its end. */
-export interface Play { seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean } }
+/** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
+export interface Play { seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean }; camera?: OpeningCamera }
 
 /** The browser's storage, or a map for this page only where it is refused. */
 function storeOf(): Store {
@@ -93,5 +94,5 @@ export function beginPlay(table: Balance): Play | undefined {
   if (!m || !c) { showChapter(store, g); return undefined; }
   Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
   showScreen({ is: 'mission', id: m.id });
-  return { seed: m.seed, watch: s => watchMission(store, g, c, m, s) };
+  return { seed: m.seed, watch: s => watchMission(store, g, c, m, s), ...(m.look?.camera ? { camera: m.look.camera } : {}) };
 }
