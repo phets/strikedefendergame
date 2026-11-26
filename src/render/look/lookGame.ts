@@ -41,6 +41,13 @@ const PREPARED = new URLSearchParams(location.search).has('prepared') ? [
 /** Ours in the filled test position, and one on the road by the square (as placed units will be). */
 const OURS = PREPARED.length ? [{ x: 954, y: -3858, heading: 3.5 }, { x: 760, y: -4430, heading: 1.0 }] : [];
 
+/** One of each aircraft type parked in the air (`?fleet=1`, for the pictures): a row over the grass east of the square,
+ * a row over the forest to its south-west, each by its model id. */
+const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16', 'f111', 'f4g', 'b52'] as const).flatMap((model, k) => [
+  { id: `meadow-${model}`, model, x: 1150 + k * 70, y: -4669, heading: 1.2, health: 1 },
+  { id: `woods-${model}`, model, x: 480 + k * 70, y: -4880, heading: 1.2, health: 1 },
+]) : [];
+
 /** A strike on the leading vehicle every this many seconds of game time. */
 const STRIKE_EVERY = 9;
 
@@ -88,7 +95,9 @@ async function start(): Promise<void> {
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
     // (the game's come with the rules' pose).
-    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    const flown = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    // (`?fleet=1`: one of each packed type parked in the air over meadow and over woods, for the pictures.)
+    const aircraft = FLEET.length ? [...flown, ...FLEET.map(f => ({ ...f, z: area.heightAt(f.x, f.y) + 150, ground: area.heightAt(f.x, f.y) }))] : flown;
     const position = { id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: HOLD ?? Math.max(0, battle.hold / balance.position.hold), inside: HOLD === null ? battle.inside : 2 };
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared: PREPARED, hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
@@ -131,6 +140,9 @@ async function start(): Promise<void> {
     // An empty test prepared position close by (`?prepared=1`), and ours in the filled one.
     spot: () => Object.assign(camera, { at: { x: 1213, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
     oursNear: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (20 * Math.PI) / 180, el: 0.8, dist: 120 }),
+    // The parked fleet (`?fleet=1`) over meadow and over woods, from where each is at its least size on the screen.
+    fleetMeadow: () => Object.assign(camera, { at: { x: 1290, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
+    fleetWoods: () => Object.assign(camera, { at: { x: 620, y: -4880 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
     // The position from 1,500 m (the post must read there: commandPost.ts).
     post1500: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
     // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.
