@@ -10,7 +10,7 @@
 import balanceTable from '../balance.json';
 import { frameSteps, newClock } from '../rules/clock';
 import { clockPlate } from '../ui/clockPlate';
-import { isFree, placeUnit, rowOf } from '../rules/ground';
+import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotsSvg } from '../ui/spots';
 import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { assetList } from '../ui/assets';
@@ -201,6 +201,13 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
   });
   const plate = clockPlate(status, clock);
+  /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
+  const unitShotsOf = () => battle.unitShots.flatMap(q => {
+    const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
+    if (!u || !v) return [];
+    const a = unitPlace(BALANCE, u), p = vehiclePlace(battle, v);
+    return [{ from: { x: a.x, y: a.y, z: area.heightAt(a.x, a.y) }, to: { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }, t: q.t, weapon: rowOf(BALANCE, u).shot }];
+  });
   /** The spots as the overlay shows them (src/ui/spots.ts): picked, empty, a unit on its way or standing. */
   const spotViews = () => (BALANCE.spots ?? []).map(sp => {
     const u = battle.units.find(q => q.spot === sp.id && q.hp > 0);
@@ -318,7 +325,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
     const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     const position = { id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: Math.max(0, battle.hold / pos.hold), inside: battle.inside };
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, hud });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, unitShots: unitShotsOf(), hud });
     overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${spotsSvg(ground, spotViews())}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }

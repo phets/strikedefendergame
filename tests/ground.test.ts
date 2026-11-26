@@ -38,7 +38,11 @@ describe('our ground units', () => {
     s.money = 5000;
     placeUnit(s, 'antitank', 'a');
     const money = s.money;
-    run(s, b, 200);
+    // Its shot kept for the picture: the unit, its target, when.
+    let shot = null as (typeof s.unitShots)[number] | null;
+    for (let k = 0; k < 200 * 50 && !shot; k++) { step(s, b); shot = s.unitShots[0] ?? null; }
+    expect(shot).toMatchObject({ unit: s.units[0]!.id, target: s.vehicles[0]!.id });
+    run(s, b, 100);
     const v = s.vehicles[0]!;
     expect(v.hp).toBe(0);
     expect(v.by).toBe(s.units[0]!.id);

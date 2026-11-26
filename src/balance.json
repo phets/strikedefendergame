@@ -404,6 +404,7 @@
       "id": "antitank",
       "name": "ANTI-TANK",
       "model": "m3",
+      "shot": "tow",
       "fits": "field",
       "reach": 900,
       "damage": 150,
@@ -416,6 +417,7 @@
       "id": "tank",
       "name": "TANK",
       "model": "m1",
+      "shot": "gun",
       "fits": "field",
       "reach": 450,
       "damage": 60,
@@ -428,32 +430,32 @@
   "spots": [
     {
       "id": "s1",
-      "x": 615,
-      "y": -4850,
-      "heading": -1.281,
+      "x": 528,
+      "y": -4711,
+      "heading": 2.042,
       "kind": "field"
     },
     {
       "id": "s2",
-      "x": 561,
-      "y": -5039,
-      "heading": -1.34,
+      "x": 540,
+      "y": -5087,
+      "heading": -1.338,
       "kind": "field"
     },
     {
       "id": "s3",
-      "x": 377,
-      "y": -4060,
-      "heading": 1.983,
+      "x": 500,
+      "y": -4178,
+      "heading": -1.172,
       "kind": "field"
     },
     {
       "id": "s4",
-      "x": 128,
-      "y": -3834,
-      "heading": 0.394,
+      "x": 228,
+      "y": -3964,
+      "heading": 0.882,
       "kind": "field"
     }
   ],
-  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two on each road in (s2 600 m before its road's end, clear of the entry), 70 m off it, their entrance facing it (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. Faked figures, for play."
+  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two beside each road in (s1, s2 the southern, through the woods; s3, s4 the western), on open ground (no tree within 8 m, no building within 20 m: patch-geisa trees.bin, buildings.bin), the forward one of each with a clear view up its road toward the entry, their entrance facing the road (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. Faked figures, for play."
 }

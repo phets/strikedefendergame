@@ -12,10 +12,17 @@
 import type { XY } from './pattern';
 import type { Balance, Battle, Vehicle } from './battle';
 
-/** A unit type (src/balance.json `units`, one row by role): its name, its model's id (for the picture), the spot kind it
+/** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
+export interface UnitShot { unit: string; target: string; t: number }
+
+/** How long a unit's shot is kept for the picture, s. */
+export const SHOT_S = 3;
+
+/** A unit type (src/balance.json `units`, one row by role): its name, its model's id and its shot (`tow` or `gun`, for
+ * the picture), the spot kind it
  * fits, its reach, m, its damage a shot and the time between shots, s, its hit points, its price and how long it takes
  * to arrive on its spot, s. */
-export interface UnitRow { id: string; name: string; model: string; fits: 'field' | 'building'; reach: number; damage: number; reload: number; hp: number; price: number; delay: number }
+export interface UnitRow { id: string; name: string; model: string; shot: 'tow' | 'gun'; fits: 'field' | 'building'; reach: number; damage: number; reload: number; hp: number; price: number; delay: number }
 
 /** A prepared spot (the mission's data): its id, its middle (m, the area's frame), the way its entrance faces (rad,
  * clockwise from north) and its kind (a dug-in field position, or a building to hold). */
@@ -70,12 +77,14 @@ export function isFighting(s: Battle, b: Balance, v: Vehicle, at: XY): boolean {
  * battle pays it), with the unit's id. */
 export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, knockOut: (v: Vehicle, by: string) => void): void {
   if (!s.units.length) return;
+  s.unitShots = s.unitShots.filter(q => s.time - q.t < SHOT_S);
   const running = s.vehicles.filter(v => v.hp > 0 && v.along >= 0);
   for (const u of s.units) {
     if (!isActive(s, u) || s.time < u.reloadAt) continue;
     const r = rowOf(b, u), v = nearest(running, place, unitPlace(b, u), r.reach);
     if (!v) continue;
     u.reloadAt = s.time + r.reload;
+    s.unitShots.push({ unit: u.id, target: v.id, t: s.time });
     v.hp -= r.damage;
     if (v.hp <= 0) { v.hp = 0; knockOut(v, u.id); }
   }

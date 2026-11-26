@@ -66,6 +66,9 @@ export interface Snapshot {
   aa?: readonly AaPose[];
   /** The prepared positions, empty or filled. */
   prepared?: readonly PreparedPose[];
+  /** Our ground units' shots of the last few seconds (src/rules/ground.ts): from the unit, to the vehicle it fired at
+   * (z its ground), when (game time, s), and the shot's kind: a TOW's flight or a tank gun's round. */
+  unitShots?: readonly { from: Xyz; to: Xyz; t: number; weapon: 'tow' | 'gun' }[];
   /** The positions the player holds (a mission may have several; the look draws each in the world:
    * src/render/units/commandPost.ts). */
   positions?: readonly PositionPose[];
