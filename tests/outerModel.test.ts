@@ -90,3 +90,15 @@ describe('what the dressed screens read', () => {
     expect(resultModel(OUTER, c, m1, t, p, g, recordPlay(g, OUTER, c, m1.id, p, m1.pay))).toMatchObject({ name: m1.name, time: 412 });
   });
 });
+
+describe('the stars as words and figures on the screens', () => {
+  it('the chapter’s tiles carry each mission’s, the result its run’s', () => {
+    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    expect(v.missions[0]!.starViews.map(s => s.target)[0]).toBe('TO END');
+    expect(v.missions[0]!.starViews).toHaveLength(3);
+    const t = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;
+    const p = { won: true, stars: [true, true, true], kills: 0, unspent: 0, beaten: m1.waves.list.length }, g = newProgress([]);
+    const r = resultModel(OUTER, c, m1, t, p, g, recordPlay(g, OUTER, c, m1.id, p, m1.pay));
+    expect(r.starViews[0]).toMatchObject({ id: 'win', state: 'met', now: `${m1.waves.list.length}/${m1.waves.list.length}` });
+  });
+});

@@ -11,6 +11,7 @@
  */
 import { isFree } from '../rules/ground';
 import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import type { StarView } from './starView';
 
 /** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done);
  * on its way after a purchase (seconds left, share done); shot down; or idle (the battle is lost). */
@@ -30,6 +31,9 @@ export interface AssetView {
 
 /** Everything the panels show for one frame. */
 export interface HudModel {
+  /** The mission's stars, the win first, live (src/game/starView.ts; none outside a mission): set by the game from
+   * the mission's tally. */
+  stars: StarView[];
   /** The fleet, then the assets on their way (not to be picked until they arrive). */
   assets: AssetView[];
   money: number;
@@ -119,6 +123,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     return [{ wave: n, at: { x: p.x, y: p.y }, type: lead.type, left: running.length }];
   });
   return {
+    stars: [],
     assets: [...fleet, ...arriving],
     money: s.money,
     wave: s.sent,
