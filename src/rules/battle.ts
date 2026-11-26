@@ -15,6 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
+import { groundFire, hurtUnits, queueMoves, type GroundFire, type Spot, type Unit, type UnitRow } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -34,9 +35,9 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
  * (not sold when it has no price). */
 export interface AssetSpec { id: string; name: string; model?: string; weapon: WeaponSpec; approach: number; turn: number; rearm: number; pass?: PassSpec; template?: string; price?: number; delay?: number }
 
-/** A vehicle type (src/balance.json `types`): its hit points, the money it pays when knocked out, and its
- * anti-aircraft weapon if it has one. */
-export interface VehicleType { hp: number; reward?: number; aa?: AaSpec }
+/** A vehicle type (src/balance.json `types`): its hit points, the money it pays when knocked out, its anti-aircraft
+ * weapon if it has one, and its fire on our ground units if it has any (src/rules/ground.ts). */
+export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?: GroundFire }
 
 /** The waves (src/balance.json `waves`): when the first comes and the time between waves, s; each wave's vehicles in
  * order (`mixes`, one list a wave); past the last, the last again with `growth` added once more for every wave further;
@@ -88,6 +89,10 @@ export interface Balance {
    * prices (shopOf). */
   economy?: { start: number };
   fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[] };
+  /** Our ground units' types (one row by role) and the prepared spots they are placed on (src/rules/ground.ts; the
+   * spots move to the mission's files with the outer loop). */
+  units?: UnitRow[];
+  spots?: Spot[];
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -100,8 +105,10 @@ export function lookBalance(b: Balance): Balance {
 /** A vehicle: its id, its type, its route, its place in its column (0 the lead), how far along its route, m, its hit
  * points (out of action at 0), and when its missile is ready again (game time, s). */
 export interface Vehicle { id: string; type: string; route: number; slot: number; along: number; hp: number; reloadAt: number; wave: number;
-  /** The order that knocked it out (its strike's or missile's id), once it is. */
-  by?: string }
+  /** The order that knocked it out (its strike's or missile's id, or our unit's), once it is. */
+  by?: string;
+  /** Held this step: fighting one of our units, or queued behind a vehicle that is (src/rules/ground.ts). */
+  isHalted?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
@@ -163,6 +170,8 @@ export interface Battle {
   arriving: { asset: AssetSpec; at: number }[];
   /** The strikes ordered so far (each strike's id, `k` and its number). */
   ordered: number;
+  /** Our ground units placed (src/rules/ground.ts), those destroyed kept at 0 hit points. */
+  units: Unit[];
   /** The money now, and each sum earned (where, how much, when: the picture shows it rising from the wreck). */
   money: number;
   earned: { x: number; y: number; amount: number; t: number }[];
@@ -180,7 +189,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, money: b.economy?.start ?? 0, earned: [], beaten: [] };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], money: b.economy?.start ?? 0, earned: [], beaten: [] };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -313,7 +322,7 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehic
 }
 
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
-export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && v.along >= 0 && v.along < s.routes[v.route]!.length - v.slot * b.column.gap * 0.5 ? driveSpeed(b, v) : 0);
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && !v.isHalted && v.along >= 0 && v.along < s.routes[v.route]!.length - v.slot * b.column.gap * 0.5 ? driveSpeed(b, v) : 0);
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
@@ -349,17 +358,20 @@ export function step(s: Battle, b: Balance): void {
   // The assets bought join the fleet when they arrive.
   for (const r of s.arriving.filter(q => q.at <= s.time)) join(s, r.asset);
   s.arriving = s.arriving.filter(q => q.at > s.time);
+  // Each stops at the road's end behind the one before it in its column, so a column fills the position; one fighting
+  // our units halts, and the column queues behind it (src/rules/ground.ts).
+  for (const v of s.vehicles) v.isHalted = false;
+  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, v.along + driveSpeed(b, v) * STEP), v => vehiclePlace(s, v));
   let inside = 0;
   for (const v of s.vehicles) {
     if (v.hp <= 0) continue;
-    // Each stops at the road's end behind the one before it in its column, so a column fills the position.
-    v.along = Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, v.along + driveSpeed(b, v) * STEP);
     const p = vehiclePlace(s, v);
     if (v.along >= 0 && Math.hypot(p.x - b.position.x, p.y - b.position.y) <= b.position.radius) inside++;
   }
   s.inside = inside;
   if (!isLost(s)) s.hold = Math.max(0, s.hold - inside * b.position.drain * STEP);
   fireAa(s, b);
+  groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; pay(s, v); });
   // A flight shot down is gone, and so is its load if it had not let go yet; a flight done leaves.
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
@@ -458,6 +470,8 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
     v.hp -= damage * (1 - (1 - GRAZE) * (gap / radius));
     if (v.hp <= 0) { v.hp = 0; v.by = by; s.kills++; pay(s, v); }
   }
+  // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
+  hurtUnits(s, s.cfg, p, radius, damage, body, gap => 1 - (1 - GRAZE) * (gap / radius));
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */

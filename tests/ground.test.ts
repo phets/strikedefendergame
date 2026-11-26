@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { isFree, placeUnit } from '../src/rules/ground';
+import { routeOf } from '../src/rules/road';
+
+// A video game's rules: our ground units on prepared spots, fighting by themselves; the enemy halts and fights them,
+// its column queuing behind; our own strikes hurt them. A straight road from the east to the origin; a spot beside it,
+// 1 km in from its end; the position far off, so nothing ends the battle.
+const SHIPPED = balance as unknown as Balance;
+const spot = { id: 'a', x: 1000, y: 70, heading: Math.PI, kind: 'field' as const };
+const table = (types: string[], extra: Partial<Balance> = {}): Balance => ({
+  ...SHIPPED, waves: undefined, fleet: { start: ['light'] },
+  column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 },
+  position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 }, spots: [spot], ...extra,
+});
+const route = routeOf([[3000, 0], [0, 0]]);
+const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
+
+describe('our ground units', () => {
+  it('are placed on a free spot that fits them, for their price, and stand there after their delay', () => {
+    const b = table([]), s = newBattle([route], b, 1), tank = b.units!.find(r => r.id === 'tank')!;
+    s.money = tank.price - 1;
+    expect(placeUnit(s, 'tank', 'a')).toBe(false);
+    s.money = 5000;
+    expect(placeUnit(s, 'tank', 'a')).toBe(true);
+    expect(s.money).toBe(5000 - tank.price);
+    expect(isFree(s, 'a')).toBe(false);
+    expect(placeUnit(s, 'antitank', 'a')).toBe(false);
+    expect(placeUnit(s, 'tank', 'nowhere')).toBe(false);
+    expect(s.units[0]!.readyAt).toBeCloseTo(tank.delay, 6);
+  });
+  it('fire by themselves at the nearest vehicle in reach; a kill pays and names the unit', () => {
+    const b = table(['zsu234']), s = newBattle([route], b, 1);
+    s.money = 5000;
+    placeUnit(s, 'antitank', 'a');
+    const money = s.money;
+    run(s, b, 200);
+    const v = s.vehicles[0]!;
+    expect(v.hp).toBe(0);
+    expect(v.by).toBe(s.units[0]!.id);
+    expect(s.money).toBe(money + b.types.zsu234!.reward!);
+  });
+  it('the enemy halts and fights a unit in its reach, its column queuing behind; the unit gone, they drive on', () => {
+    // Tanks only, with a weak tank of ours that cannot kill them quickly: the lead halts at its reach.
+    const weak = { ...SHIPPED.units!.find(r => r.id === 'tank')!, id: 'weak', damage: 1, hp: 400 };
+    const b = table(['t72', 't72', 't72'], { units: [weak] }), s = newBattle([route], b, 1);
+    s.money = 5000;
+    placeUnit(s, 'weak', 'a');
+    // (The lead reaches 500 m of the spot about 125 s in, and takes about 32 s to destroy the unit.)
+    run(s, b, 140);
+    const [lead, second, third] = s.vehicles, reach = b.types.t72!.ground!.range;
+    const at = vehiclePlace(s, lead!);
+    expect(lead!.isHalted).toBe(true);
+    expect(Math.hypot(at.x - spot.x, at.y - spot.y)).toBeLessThanOrEqual(reach + 1);
+    expect(Math.hypot(at.x - spot.x, at.y - spot.y)).toBeGreaterThan(reach - b.column.speed * 0.1);
+    // Queued: each a gap behind the one ahead, none passing.
+    expect(lead!.along - second!.along).toBeGreaterThanOrEqual(b.column.gap - 1e-6);
+    expect(second!.along - third!.along).toBeGreaterThanOrEqual(b.column.gap - 1e-6);
+    expect(third!.isHalted).toBe(true);
+    // The unit falls to their fire; they drive on.
+    run(s, b, 25);
+    expect(s.units[0]!.hp).toBe(0);
+    expect(isFree(s, 'a')).toBe(true);
+    const before = lead!.along;
+    run(s, b, 5);
+    expect(lead!.along).toBeGreaterThan(before + 30);
+  });
+  it('are hurt by our own strikes landing on them', () => {
+    const b = table([]), s = newBattle([route], b, 1);
+    s.money = 5000;
+    placeUnit(s, 'antitank', 'a');
+    run(s, b, 20);
+    const light = s.fleet.find(a => a.id === 'light')!, hp = s.units[0]!.hp;
+    expect(orderStrike(s, light, light.weapon, spot, spot)).toBe(true);
+    run(s, b, 10);
+    expect(s.units[0]!.hp).toBeLessThan(hp);
+  });
+  it('play the same every time: the same orders, the same battle', () => {
+    const once = () => {
+      const b = table(['t72', 'zsu234', 't72']), s = newBattle([route], b, 7);
+      s.money = 5000;
+      placeUnit(s, 'tank', 'a');
+      run(s, b, 240);
+      return JSON.stringify({ v: s.vehicles.map(v => [v.along, v.hp]), u: s.units, money: s.money });
+    };
+    expect(once()).toBe(once());
+  });
+});

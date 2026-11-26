@@ -20,7 +20,12 @@
   "types": {
     "t72": {
       "hp": 100,
-      "reward": 50
+      "reward": 50,
+      "ground": {
+        "range": 500,
+        "damage": 50,
+        "reload": 4
+      }
     },
     "zsu234": {
       "hp": 60,
@@ -393,5 +398,62 @@
       "body": 5.7
     }
   },
-  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play. model: the id of the aircraft's 3D model (the picture draws a stand-in while it has none)."
+  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play. model: the id of the aircraft's 3D model (the picture draws a stand-in while it has none).",
+  "units": [
+    {
+      "id": "antitank",
+      "name": "ANTI-TANK",
+      "model": "m3",
+      "fits": "field",
+      "reach": 900,
+      "damage": 150,
+      "reload": 8,
+      "hp": 60,
+      "price": 500,
+      "delay": 10
+    },
+    {
+      "id": "tank",
+      "name": "TANK",
+      "model": "m1",
+      "fits": "field",
+      "reach": 450,
+      "damage": 60,
+      "reload": 3,
+      "hp": 300,
+      "price": 900,
+      "delay": 15
+    }
+  ],
+  "spots": [
+    {
+      "id": "s1",
+      "x": 615,
+      "y": -4850,
+      "heading": -1.281,
+      "kind": "field"
+    },
+    {
+      "id": "s2",
+      "x": 597,
+      "y": -5178,
+      "heading": -1.996,
+      "kind": "field"
+    },
+    {
+      "id": "s3",
+      "x": 377,
+      "y": -4060,
+      "heading": 1.983,
+      "kind": "field"
+    },
+    {
+      "id": "s4",
+      "x": 128,
+      "y": -3834,
+      "heading": 0.394,
+      "kind": "field"
+    }
+  ],
+  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two on each road in, 70 m off it, their entrance facing it (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. Faked figures, for play."
 }
