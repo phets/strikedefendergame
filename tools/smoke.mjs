@@ -22,6 +22,8 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
 });
 const errors = [];
+/** The longest frame allowed on the look after its first, ms. */
+const FREEZE_MS = 100;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -191,6 +193,9 @@ try {
   }
   // A picture that is all one colour compresses to almost nothing: the ground must be drawn, not only the sky.
   const shot = await page.screenshot(process.argv[2] ? { path: process.argv[2] } : {});
+  // No freeze on the look (the owner: "big almost 10s freezes always before explosions"): every frame after the first,
+  // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
+  const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
   const fails = [];
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   // (About 28 % with the woods drawn, 0.2 % with them missing.)
@@ -210,8 +215,9 @@ try {
     if (plan.length !== 2) fails.push(`the chain held ${plan.length} drawings, not 2`);
     for (const p of plan) { const l = lost.find(q => q.asset === p.asset); if (!l || Math.abs(l.loss - p.loss) > 1e-6) fails.push(`the combined strike's warning was not what happened: ${p.asset} shown ${p.loss}, lost ${l?.loss}`); }
   }
+  if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${chained ? `, chain ${chained.plan.map(p => `${p.asset} -${p.loss.toFixed(1)}/${chained.lost.find(q => q.asset === p.asset)?.loss.toFixed(1)}`).join(' ')}` : ''}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}`);
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, low pass shown -${shown} lost -${flown}${chained ? `, chain ${chained.plan.map(p => `${p.asset} -${p.loss.toFixed(1)}/${chained.lost.find(q => q.asset === p.asset)?.loss.toFixed(1)}`).join(' ')}` : ''}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {
