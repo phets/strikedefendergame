@@ -1,0 +1,292 @@
+{
+ "id": "ah1",
+ "source": "source/ah1_shape.glb",
+ "length": 14.08,
+ "nose": "-z",
+ "axis": 0.35,
+ "nodes": {
+  "rotor": {
+   "source": "rotor",
+   "pivot": "rotor",
+   "extras": {
+    "spin": "+Y"
+   }
+  },
+  "tail_rotor": {
+   "source": "tail_rotor",
+   "pivot": "tail_rotor",
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  "tow_1": {
+   "source": "tow_1",
+   "pivot": "tow_1",
+   "extras": {
+    "weapon": "tow",
+    "round": 1,
+    "station": "R"
+   }
+  },
+  "tow_5": {
+   "source": "tow_5",
+   "pivot": "tow_5",
+   "extras": {
+    "weapon": "tow",
+    "round": 2,
+    "station": "L"
+   }
+  },
+  "tow_2": {
+   "source": "tow_2",
+   "pivot": "tow_2",
+   "extras": {
+    "weapon": "tow",
+    "round": 3,
+    "station": "R"
+   }
+  },
+  "tow_6": {
+   "source": "tow_6",
+   "pivot": "tow_6",
+   "extras": {
+    "weapon": "tow",
+    "round": 4,
+    "station": "L"
+   }
+  },
+  "tow_3": {
+   "source": "tow_3",
+   "pivot": "tow_3",
+   "extras": {
+    "weapon": "tow",
+    "round": 5,
+    "station": "R"
+   }
+  },
+  "tow_7": {
+   "source": "tow_7",
+   "pivot": "tow_7",
+   "extras": {
+    "weapon": "tow",
+    "round": 6,
+    "station": "L"
+   }
+  },
+  "tow_4": {
+   "source": "tow_4",
+   "pivot": "tow_4",
+   "extras": {
+    "weapon": "tow",
+    "round": 7,
+    "station": "R"
+   }
+  },
+  "tow_8": {
+   "source": "tow_8",
+   "pivot": "tow_8",
+   "extras": {
+    "weapon": "tow",
+    "round": 8,
+    "station": "L"
+   }
+  }
+ },
+ "kinds": {
+  "skin": "paint",
+  "glass": "glass",
+  "black": "black",
+  "steel": "steel"
+ },
+ "levels": {
+  "near": 9000,
+  "middle": 1800,
+  "far": 300
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.25,
+  "far": 0.8
+ },
+ "levelsOf": {
+  "tow_1": [
+   "near",
+   "middle"
+  ],
+  "tow_2": [
+   "near",
+   "middle"
+  ],
+  "tow_3": [
+   "near",
+   "middle"
+  ],
+  "tow_4": [
+   "near",
+   "middle"
+  ],
+  "tow_5": [
+   "near",
+   "middle"
+  ],
+  "tow_6": [
+   "near",
+   "middle"
+  ],
+  "tow_7": [
+   "near",
+   "middle"
+  ],
+  "tow_8": [
+   "near",
+   "middle"
+  ]
+ },
+ "size": {
+  "length": 13.59,
+  "lengthWithGun": 13.94,
+  "rotorDiameter": 13.41,
+  "span": 3.28,
+  "height": 4.09,
+  "lengthOverall": 14.08
+ },
+ "scheme": {
+  "top": [
+   54,
+   60,
+   44
+  ],
+  "side": [
+   54,
+   60,
+   44
+  ],
+  "under": [
+   50,
+   55,
+   41
+  ]
+ },
+ "grain": 0.1,
+ "chips": 0.1,
+ "grime": 0.0,
+ "detail": [
+  1.0,
+  1.0
+ ],
+ "normalStrength": 0.1,
+ "exhaust": [
+  [
+   0,
+   -0.2,
+   0.8,
+   0.9
+  ]
+ ],
+ "finish": {
+  "panelShade": 0.74,
+  "panels": [
+   {
+    "axis": "y",
+    "every": 0.9,
+    "from": 0.2,
+    "where": {
+     "ax": [
+      0,
+      0.55
+     ],
+     "y": [
+      -5.5,
+      6.5
+     ]
+    }
+   }
+  ],
+  "streaks": [
+   {
+    "from": 0.0,
+    "to": -6.8,
+    "strength": 0.4,
+    "where": {
+     "ax": [
+      0,
+      0.5
+     ],
+     "y": [
+      -6.9,
+      0.0
+     ],
+     "nz": [
+      0.2,
+      1
+     ]
+    }
+   }
+  ],
+  "markColour": [
+   22,
+   22,
+   20
+  ],
+  "markings": [
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "ARMY",
+    "at": [
+     -2.9,
+     -0.15
+    ],
+    "height": 0.35,
+    "stroke": 0.2,
+    "where": {
+     "ax": [
+      0,
+      0.45
+     ],
+     "z": [
+      -0.6,
+      0.6
+     ],
+     "y": [
+      -4.6,
+      0.2
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "ARMY",
+    "at": [
+     1.7,
+     -0.15
+    ],
+    "height": 0.35,
+    "stroke": 0.2,
+    "where": {
+     "ax": [
+      0,
+      0.45
+     ],
+     "z": [
+      -0.6,
+      0.6
+     ],
+     "y": [
+      -4.6,
+      0.2
+     ]
+    }
+   }
+  ]
+ },
+ "credit": "the build's own shape (tools/gen_ah1.py), lofted from the measured profile of a public-domain AH-1F three-view on Wikimedia Commons",
+ "about": "AH-1F Cobra (1985), a video game asset: the build's own shape, lofted from a public-domain three-view's measured profile, packed in the A-10's format: levels near, middle and far, the same pivots in each. rotor spins about its own +Y (up), tail_rotor about its own +X (across); their blades rest along the span and along the boom. tow_1..tow_8: the TOW tubes under the stub wings (extras.weapon tow, extras.round 1 to 8 alternating right and left). One paint set in the Army's dark green; the A-10's damage mask. size: the real helicopter in metres.",
+ "nodesAbout": {
+  "fuselage": "everything fixed: the fuselage, the flat-plate canopy, stub wings and rails, skids, turret and gun, fin, stabilizer, mast",
+  "rotor": "the main rotor (hub and two blades), spinning about its own +Y",
+  "tail_rotor": "the tail rotor on the fin's left, spinning about its own +X",
+  "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8"
+ }
+}
