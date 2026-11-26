@@ -72,12 +72,16 @@ function m102(): THREE.Object3D {
 /** The pieces built here, by id. */
 const BUILT: Readonly<Record<string, () => THREE.Object3D>> = { m102 };
 
-/** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept. */
+/** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept, its
+ * gear up (each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the legs up and the doors shut,
+ * as the aircraft flies on the map). */
 function prepared(root: THREE.Object3D): THREE.Object3D {
   for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
   root.traverse(o => {
     if ((o.userData as { hiddenByDefault?: boolean }).hiddenByDefault) o.visible = false;
     if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).name.endsWith('muzzle_flash')) o.visible = false;
+    const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
+    if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
   });
   return root;
 }
