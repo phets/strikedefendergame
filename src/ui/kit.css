@@ -9,7 +9,8 @@
   --kit-ours: #6fb6ff; --kit-cerise: #ff3d8b; --kit-theirs: #e2382b; --kit-aa: #ffaa28; --kit-cash: #7dff7a;
   --kit-pencil: #f4efe2;
   /* The material plates (src/ui/plates, set by src/ui/kit.ts as url(...)); `none` keeps the painted fallback. */
-  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none;
+  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none; --kit-plate-tag: none;
+  --kit-plate-cap-up: none; --kit-plate-cap-down: none;
   --kit-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --kit-scuff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .22' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .85  0 0 0 1.6 -.95'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   font: 700 min(1vh, 0.5625vw) var(--kit-face); font-stretch: 75%; font-variant-numeric: tabular-nums; color: var(--kit-pencil); user-select: none;
@@ -19,12 +20,12 @@
 /* The materials. A thin worn olive-drab metal frame round a recessed opening (a 9-slice plate, 48 px corners); a solid
    plate of the same metal; matte dark display glass. Each falls back to paint where its plate is missing. */
 .kit-frame { border: 1.5em solid var(--kit-drab); border-image: var(--kit-plate-frame) 48 fill / 1.5em stretch; }
-.kit-solid { background: var(--kit-grain), var(--kit-scuff), linear-gradient(168deg, var(--kit-drab-hi) 0%, var(--kit-drab) 28%, #4a5033 72%, var(--kit-drab-lo) 100%); border-image: var(--kit-plate-solid) 48 fill / 1.3em stretch; }
+.kit-solid { border: 0 solid transparent; background: var(--kit-grain), var(--kit-scuff), linear-gradient(168deg, var(--kit-drab-hi) 0%, var(--kit-drab) 28%, #4a5033 72%, var(--kit-drab-lo) 100%); border-image: var(--kit-plate-solid) 48 fill / 1.3em stretch; }
 .kit-glass { background: var(--kit-plate-glass) center / 100% 100%, radial-gradient(130% 100% at 30% 0%, #1e2b25 0%, #0d1512 60%, #050807 100%); }
 
 /* ---- The flights, bottom left: slabs standing on a shelf tilted back, in perspective, on a dark falloff at the
    screen's foot so the row never fights the ground. ---- */
-.assets { position: fixed; left: 2em; bottom: 1.4em; z-index: 1; }
+.assets { position: fixed; left: 11.5em; bottom: 1.4em; z-index: 1; }
 .assets::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 30em; z-index: -1; pointer-events: none; background: linear-gradient(to top, rgba(4, 7, 6, .86) 0%, rgba(4, 7, 6, .62) 38%, rgba(4, 7, 6, .22) 72%, transparent 100%); }
 .assets .rack { position: relative; padding-bottom: 4em; transform-style: preserve-3d; transform-origin: 50% 100%; transform: perspective(72em) rotateX(19deg); }
 .assets .slabs { display: flex; align-items: flex-end; gap: .9em; height: 16.8em; padding: 0 1.2em; transform-style: preserve-3d; }
