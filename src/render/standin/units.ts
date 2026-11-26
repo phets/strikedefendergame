@@ -26,7 +26,8 @@ export interface UnitPose {
   /** Its tactical number, painted on it: its column's digit then its place in the column (e.g. 315). */
   number: number;
   health: number; body: number;
-  /** Whose it is: the enemy's columns, or our ground units (src/rules/ground.ts); the enemy's when absent. */
+  /** Whose it is: the player's (`ours`, marked by its deck's recognition panel: src/render/units/recognitionPanels.ts)
+   * or the enemy's (`theirs`, the same when not given). */
   side?: 'ours' | 'theirs';
 }
 /** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */

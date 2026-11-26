@@ -31,7 +31,7 @@ const LENGTH_PER_BODY = 1.75;
 /** A knocked-out vehicle's tone (burnt), and a hurt one's at no health left (it darkens as it is hurt). */
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
 /** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb); any other type drawn as the tank. */
-export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9' };
+export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', m1: 'm1', m3: 'm3' };
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
@@ -70,7 +70,7 @@ type TreeNode = { parent: number; rest: THREE.Matrix4; motion: ReturnType<typeof
  * runs, the length of track one link covers, and how many vehicles it draws this frame. */
 type Level = { nodes: TreeNode[]; world: THREE.Matrix4[]; hi: THREE.InstancedBufferAttribute; track: THREE.InstancedBufferAttribute; link: number; n: number };
 /** A model: its levels, its real length (m), its tracks' distance from its middle (m, for a turn's runs). */
-type Model = { levels: Level[]; real: number; gauge: number };
+type Model = { levels: Level[]; real: number; gauge: number; panel?: THREE.Vector3 };
 
 /** A level's tree of nodes, its mesh nodes added to `scene`; `shared` the materials made so far (one per source material
  * and track side, and one silhouette for all: each material is a pipeline to compile before the first frame). */
@@ -115,12 +115,14 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
   const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!, shared));
   let gauge = 1.4;
   gltf.scene.getObjectByName('middle')!.traverse(o => { if (/^(tracks|wheels)_L(_[0-9]+)?$/.test(o.name)) gauge = Math.abs(o.position.x) || gauge; });
-  return { levels, real, gauge };
+  // (Where its air-recognition panel lies, in its own frame: our vehicles' models carry it, extras.recognitionPanel.)
+  const centre = (root.userData as { recognitionPanel?: { centre?: number[] } }).recognitionPanel?.centre;
+  return { levels, real, gauge, panel: centre ? new THREE.Vector3(centre[0], centre[1], centre[2]) : undefined };
 }
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
@@ -149,10 +151,21 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
     const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
-    level.hi.setXYZW(k, col.r, col.g, col.b, strength);
+    // (Ours carry no enemy highlight: their mark is the recognition panel, recognitionPanels.ts.)
+    level.hi.setXYZW(k, col.r, col.g, col.b, u.side === 'ours' ? 0 : strength);
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
+  const deck = new THREE.Vector3();
   return {
+    /** Where `u`'s air-recognition panel lies (the rules' frame, z its height), on its model's deck as drawn, or null
+     * for a model without one (recognitionPanels.ts then lays it at a deck's height). */
+    deckOf(u) {
+      const model = modelFor(u.type);
+      if (!model.panel) return null;
+      const len = LENGTH_PER_BODY * u.body, scale = len / model.real;
+      deck.copy(model.panel).applyMatrix4(drape(u, len, scale));
+      return { x: deck.x, y: -deck.z, z: deck.y };
+    },
     update(units, perPx, time = 0) {
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
       for (let k = 0; k < units.length; k++) {

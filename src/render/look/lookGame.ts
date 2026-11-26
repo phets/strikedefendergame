@@ -15,7 +15,7 @@ import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
-import { isDown, isReady, modelOf, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { modelOf, isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
 import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
@@ -29,6 +29,25 @@ import { hudModel } from '../../game/hudModel';
 const POSITION = { x: 705, y: -4459 }, ENTRIES: [number, number][] = [[603, -5218], [86, -3747]];
 /** The hold shown at the position instead of the battle's (`?hold=0.4`: the post's pictures when hurt or nearly lost), or null. */
 const HOLD = new URLSearchParams(location.search).has('hold') ? Number(new URLSearchParams(location.search).get('hold')) : null;
+/** Test prepared positions for the pictures (`?prepared=1`: the Architect's Piece 3 places the real ones): empty ones
+ * on farmland and grass round the joint scope (open ground by the area's land classes), and a filled one with ours in it. */
+const PREPARED = new URLSearchParams(location.search).has('prepared') ? [
+  { id: 'pp1', x: 355, y: -4459, heading: 1.6, isEmpty: true },
+  { id: 'pp2', x: 1213, y: -4669, heading: 4.4, isEmpty: true },
+  { id: 'pp3', x: 104, y: -4708, heading: 1.2, isEmpty: true },
+  { id: 'pp4', x: 197, y: -4249, heading: 2.0, isEmpty: false },
+  { id: 'pp5', x: 954, y: -3858, heading: 3.5, isEmpty: false },
+] : [];
+/** Ours in the filled test positions (as the game places them: on the spot, facing its way): an M1, an M3 Bradley. */
+const OURS = PREPARED.length ? [{ type: 'm1', x: 954, y: -3858, heading: 3.5 }, { type: 'm3', x: 197, y: -4249, heading: 2.0 }] : [];
+
+/** One of each aircraft type parked in the air (`?fleet=1`, for the pictures): a row over the grass east of the square,
+ * a row over the forest to its south-west, each by its model id. */
+const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1'] as const).flatMap((model, k) => [
+  { id: `meadow-${model}`, model, x: 1150 + k * 70, y: -4669, heading: 1.2, health: 1 },
+  { id: `woods-${model}`, model, x: 480 + k * 70, y: -4880, heading: 1.2, health: 1 },
+]) : [];
+
 /** A strike on the leading vehicle every this many seconds of game time. */
 const STRIKE_EVERY = 9;
 
@@ -69,14 +88,18 @@ async function start(): Promise<void> {
       nextStrike = battle.time + STRIKE_EVERY;
     }
     follow?.();
-    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: numberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body }; });
+    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: numberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
+    // (Ours, for the pictures.)
+    OURS.forEach((o, k) => units.push({ id: `ours${k}`, type: o.type, x: o.x, y: o.y, z: area.heightAt(o.x, o.y), heading: o.heading, turret: 0, gun: 0, speed: 0, number: 900 + k, health: 1, body: balance.column.body, side: 'ours' as const }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
     // (the game's come with the rules' pose).
-    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, model: modelOf(battle, f.asset), flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    const flown = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, model: modelOf(battle, f.asset), flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    // (`?fleet=1`: one of each packed type parked in the air over meadow and over woods, for the pictures.)
+    const aircraft = FLEET.length ? [...flown, ...FLEET.map(f => ({ ...f, z: area.heightAt(f.x, f.y) + 150, ground: area.heightAt(f.x, f.y) }))] : flown;
     const position = { id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: HOLD ?? Math.max(0, battle.hold / balance.position.hold), inside: HOLD === null ? battle.inside : 2 };
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], hud: hudModel(battle, balance, { picked: pickedK, isDrawing: false, forecastLoss: null }, clock) });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared: PREPARED, hud: hudModel(battle, balance, { picked: pickedK, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -114,6 +137,17 @@ async function start(): Promise<void> {
     gunFar: () => aaView('zsu234', 0.9, 3200),
     // The position from 3 km (the least sizes stop growing: no blue wall).
     post3000: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.45, dist: 3000 }),
+    // An empty test prepared position close by (`?prepared=1`), and ours in the filled one.
+    spot: () => Object.assign(camera, { at: { x: 1213, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
+    oursNear: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (20 * Math.PI) / 180, el: 0.8, dist: 120 }),
+    // A filled and an empty spot from the play camera and from 1,500 m (the M3's at pp4, the empty pp1 west of it).
+    spots424: () => Object.assign(camera, { at: { x: 270, y: -4350 }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    spots1500: () => Object.assign(camera, { at: { x: 270, y: -4350 }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
+    m3Near: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
+    // The parked fleet (`?fleet=1`) over meadow and over woods, from where each is at its least size on the screen.
+    fleetMeadow: () => Object.assign(camera, { at: { x: 1290, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
+    fleetClose: () => Object.assign(camera, { at: { x: 1500, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.35, dist: 160 }),
+    fleetWoods: () => Object.assign(camera, { at: { x: 620, y: -4880 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
     // The position from 1,500 m (the post must read there: commandPost.ts).
     post1500: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
     // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.
@@ -147,8 +181,6 @@ async function start(): Promise<void> {
       const asset = balance.assets.find(a => a.weapon.guided && !a.weapon.guided.only) ?? striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
       battle.readyAt[asset.id] = 0;
       battle.rounds[asset.id] = { [asset.weapon.id]: 99 };
-      // (The Maverick's aircraft is not in the trial's fleet: its row flown as it is, its hit points given.)
-      if (asset.pass) battle.airHp[asset.id] ??= asset.pass.hp;
       if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
       const f = battle.flights.at(-1);
       follow = () => { const m = battle.missiles.find(q => q.at), a = f ? flightAt(f, battle.time) : null, at = m?.at ?? a; if (at) Object.assign(camera, { at: { x: at.x, y: at.y }, az: (f?.heading ?? 0) - Math.PI / 2, el: Math.PI / 4, dist: 424 }); };
