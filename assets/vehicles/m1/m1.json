@@ -1,0 +1,67 @@
+{
+ "about": "m1's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "lengthGunForward": 9.83,
+  "width": 3.66,
+  "height": 2.44
+ },
+ "triangles": {
+  "near": 4997,
+  "middle": 1186,
+  "far": 300
+ },
+ "kinds": {
+  "material_0__track": "track",
+  "material_0__paint": "paint",
+  "material_1": "paint",
+  "material_2": "black",
+  "material_5": "paint",
+  "material_3": "paint",
+  "material_0": "paint",
+  "material_4": "glass"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ }
+}
