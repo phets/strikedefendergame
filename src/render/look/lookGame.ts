@@ -29,17 +29,16 @@ import { hudModel } from '../../game/hudModel';
 const POSITION = { x: 705, y: -4459 }, ENTRIES: [number, number][] = [[603, -5218], [86, -3747]];
 /** The hold shown at the position instead of the battle's (`?hold=0.4`: the post's pictures when hurt or nearly lost), or null. */
 const HOLD = new URLSearchParams(location.search).has('hold') ? Number(new URLSearchParams(location.search).get('hold')) : null;
-/** Test prepared positions for the pictures (`?prepared=1`: the Architect's Piece 3 places the real ones): empty ones
- * on farmland and grass round the joint scope (open ground by the area's land classes), and a filled one with ours in it. */
+/** Test prepared positions for the pictures (`?prepared=1`): the Architect's four spots (balance.json `spots` in #75),
+ * two filled with ours, two empty. */
 const PREPARED = new URLSearchParams(location.search).has('prepared') ? [
-  { id: 'pp1', x: 355, y: -4459, heading: 1.6, isEmpty: true },
-  { id: 'pp2', x: 1213, y: -4669, heading: 4.4, isEmpty: true },
-  { id: 'pp3', x: 104, y: -4708, heading: 1.2, isEmpty: true },
-  { id: 'pp4', x: 197, y: -4249, heading: 2.0, isEmpty: false },
-  { id: 'pp5', x: 954, y: -3858, heading: 3.5, isEmpty: false },
+  { id: 's1', x: 528, y: -4711, heading: 2.042, isEmpty: false },
+  { id: 's2', x: 540, y: -5087, heading: -1.338, isEmpty: true },
+  { id: 's3', x: 500, y: -4178, heading: -1.172, isEmpty: false },
+  { id: 's4', x: 228, y: -3964, heading: 0.882, isEmpty: true },
 ] : [];
-/** Ours in the filled test positions (as the game places them: on the spot, facing its way): an M1, an M3 Bradley. */
-const OURS = PREPARED.length ? [{ type: 'm1', x: 954, y: -3858, heading: 3.5 }, { type: 'm3', x: 197, y: -4249, heading: 2.0 }] : [];
+/** Ours in the filled test positions, as the game places them (on the spot, its heading): an M1 at s1, an M3 at s3. */
+const OURS = PREPARED.length ? [{ type: 'm1', x: 528, y: -4711, heading: 2.042 }, { type: 'm3', x: 500, y: -4178, heading: -1.172 }] : [];
 
 /** One of each aircraft type parked in the air (`?fleet=1`, for the pictures): a row over the grass east of the square,
  * a row over the forest to its south-west, each by its model id. */
@@ -56,15 +55,15 @@ const SHOT_AGE = new URLSearchParams(location.search).has('shotage') ? Number(ne
 const testShots = (units: readonly UnitPose[], time: number): readonly UnitShot[] => {
   if (!OURS.length) return [];
   // (`?shotage=<s>`: every one of ours caught that long after a shot, for the pictures.)
-  if (SHOT_AGE !== null) return units.filter(u => u.side === 'ours').flatMap(u => { const foe = units.filter(v => v.side !== 'ours' && v.health > 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0]; return foe ? [{ unit: u.id, weapon: u.type === 'm3' ? 'tow' as const : 'gun' as const, from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time - SHOT_AGE }] : []; });
+  if (SHOT_AGE !== null) return units.filter(u => u.side === 'ours').flatMap(u => { const foe = units.filter(v => v.side !== 'ours' && v.health > 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0]; return foe ? [{ weapon: u.type === 'm3' ? 'tow' as const : 'gun' as const, from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time - SHOT_AGE }] : []; });
   while (shotLog.length && time - shotLog[0]!.t > SHOT_KEEP) shotLog.shift();
   for (const u of units) {
     if (u.side !== 'ours' || u.health <= 0) continue;
-    const last = shotLog.filter(sh => sh.unit === u.id).at(-1);
+    const last = shotLog.filter(sh => sh.from.x === u.x && sh.from.y === u.y).at(-1);
     if (last && time - last.t < SHOT_EVERY) continue;
     const foe = units.filter(v => v.side !== 'ours' && v.health > 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
     if (!foe || Math.hypot(foe.x - u.x, foe.y - u.y) > SHOT_REACH) continue;
-    shotLog.push({ unit: u.id, weapon: u.type === 'm3' ? 'tow' : 'gun', from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time });
+    shotLog.push({ weapon: u.type === 'm3' ? 'tow' : 'gun', from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time });
   }
   return shotLog;
 };
@@ -160,16 +159,16 @@ async function start(): Promise<void> {
     post3000: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.45, dist: 3000 }),
     // An empty test prepared position close by (`?prepared=1`), and ours in the filled one.
     spot: () => Object.assign(camera, { at: { x: 1213, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
-    oursNear: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (20 * Math.PI) / 180, el: 0.8, dist: 120 }),
+    oursNear: () => Object.assign(camera, { at: { x: 528, y: -4711 }, az: (20 * Math.PI) / 180, el: 0.8, dist: 120 }),
     // A filled and an empty spot from the play camera and from 1,500 m (the M3's at pp4, the empty pp1 west of it).
-    spots424: () => Object.assign(camera, { at: { x: 270, y: -4350 }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
-    spots1500: () => Object.assign(camera, { at: { x: 270, y: -4350 }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
+    spots424: () => Object.assign(camera, { at: { x: 520, y: -4440 }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    spots1500: () => Object.assign(camera, { at: { x: 520, y: -4440 }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
     // Ours firing (`?prepared=1`): over the M3 and over the M1 from 600 m.
-    m3Fire: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
-    m1Fire: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
-    m1Fire424: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (200 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
-    m3Fire424: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
-    m3Near: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
+    m3Fire: () => Object.assign(camera, { at: { x: 500, y: -4178 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
+    m1Fire: () => Object.assign(camera, { at: { x: 528, y: -4711 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
+    m1Fire424: () => Object.assign(camera, { at: { x: 528, y: -4711 }, az: (200 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    m3Fire424: () => Object.assign(camera, { at: { x: 500, y: -4178 }, az: (200 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    m3Near: () => Object.assign(camera, { at: { x: 500, y: -4178 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
     // The parked fleet (`?fleet=1`) over meadow and over woods, from where each is at its least size on the screen.
     fleetMeadow: () => Object.assign(camera, { at: { x: 1290, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
     fleetClose: () => Object.assign(camera, { at: { x: 1500, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.35, dist: 160 }),
