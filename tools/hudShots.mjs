@@ -3,6 +3,8 @@
 // and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
 // at 1280 × 720 and 1920 × 1080.
 //
+// Last, staged (window.__strike): a flight shot down, and the loss a pass being drawn would cost (<prefix>-lost-…).
+//
 //   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png, <prefix>-1920.png and <prefix>-tray-1280.png, -1920.png
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -23,6 +25,8 @@ try {
   page.on('pageerror', e => console.error(`hudShots: page error: ${e}`));
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
+  // The picture's own debug readout (top left) is not the HUD's: out of the pictures.
+  await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
   /** Buys shop item `id` as a player does (the shop is opened first where it is a tray). */
   const buy = async id => {
     if (!(await page.locator('.tray.open').count())) await page.locator('.request').click();
@@ -71,6 +75,14 @@ try {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${prefix}-${w}.png` });
     console.log(`hudShots: ${prefix}-${w}.png`);
+  }
+  // Staged: a flight shot down, and the loss a pass being drawn would cost the picked one.
+  await page.evaluate(() => { window.__strike.shootDown(4); window.__strike.pick(2); window.__strike.stageForecast(30); });
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${prefix}-lost-${w}.png` });
+    console.log(`hudShots: ${prefix}-lost-${w}.png`);
   }
 } finally {
   await browser.close();

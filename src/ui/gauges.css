@@ -16,10 +16,11 @@
 .economy .sum { position: absolute; right: 1.6em; top: 8.6em; font-size: 3em; line-height: 1; color: var(--kit-cash); text-shadow: 0 0 .3em rgba(125, 255, 122, .8), 0 .06em .1em #000; pointer-events: none; animation: gauge-rise .9s ease-out forwards; }
 @keyframes gauge-rise { 0% { opacity: 0; transform: translateY(1.2em); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1em); } }
 
-/* ---- The wave: a slim strip of acetate, top centre, tilted back, its number and the seconds to the next in red
+/* ---- The wave: a slim strip of acetate, top left (clear of the position's chip at the top centre), turned toward
+   the centre, its number and the seconds to the next in red
    grease pencil (theirs). ---- */
-.wave-strip { position: fixed; left: 50%; top: 1.6em; z-index: 1; transform: translateX(-50%); }
-.wave-strip .acetate { display: flex; align-items: center; gap: 1.4em; height: 5.2em; padding: 0 2.6em; border: 0 solid transparent; border-image: var(--kit-plate-acetate) 40 fill / 1.6em stretch; background: linear-gradient(180deg, rgba(250, 244, 222, .86), rgba(232, 223, 194, .74)); border-radius: .3em; transform-origin: 50% 0; transform: perspective(40em) rotateX(-24deg); box-shadow: 0 1em 1.4em rgba(0, 0, 0, .4); color: #c21a0e; transition: opacity .2s; }
+.wave-strip { position: fixed; left: 2.4em; top: 2em; z-index: 1; }
+.wave-strip .acetate { display: flex; align-items: center; gap: 1.4em; height: 5.2em; padding: 0 2.6em; border: 0 solid transparent; border-image: var(--kit-plate-acetate) 40 fill / 1.6em stretch; background: linear-gradient(180deg, rgba(250, 244, 222, .86), rgba(232, 223, 194, .74)); border-radius: .3em; transform-origin: 0 0; transform: perspective(60em) rotateY(16deg) rotateX(-6deg); box-shadow: 0 1em 1.4em rgba(0, 0, 0, .4); color: #c21a0e; transition: opacity .2s; }
 .wave-strip b { font-size: 3em; line-height: 1; letter-spacing: .06em; font-weight: 400; text-shadow: .03em .03em 0 rgba(120, 14, 8, .6); }
 .wave-strip svg { flex: none; width: 3em; height: 3em; }
 .wave-strip .to { font-size: 3em; line-height: 1; min-width: 2.2em; text-shadow: .03em .03em 0 rgba(120, 14, 8, .6); }
