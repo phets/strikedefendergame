@@ -66,7 +66,10 @@ const CALLS = [['checkIn', { kind: 'pilot', model: 'a10', asset: 'hog' }], ['ack
   ['checkIn', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['takingFire', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['lost', { kind: 'fac' }],
   ['shot', { kind: 'battery', asset: 'heavy' }], ['splash', { kind: 'battery', asset: 'heavy' }], ['wave', { kind: 'fac' }]];
 // Each sound alone, unlimited, for its level (tests/audioLevels.test.ts checks them against src/audio/levels.ts).
-window.measureAll = async () => { RAW = true; const r = {
+window.measureAll = async () => {
+  // Seeded, so the noises start at the same offsets every run and the levels are the same each time.
+  let seed = 7; Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  RAW = true; const r = {
   'impact-small': await oneShots(4, (c, o) => sfx.impact(c, o, 10, 0.1)), 'impact-big': await oneShots(6, (c, o) => sfx.impact(c, o, 80, 0.1)),
   'knockedOut': await oneShots(4, (c, o) => sfx.knockedOut(c, o, 0.1)),
   'battery': await oneShots(4, (c, o) => sfx.battery(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.aaMissile(c, o, 0.1)),
