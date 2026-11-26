@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RadioCalls, RadioQueue, SPLASH_S, type RadioCall } from '../src/audio/radioCalls';
 import { callLength } from '../src/audio/radio';
+import { dangerOf } from '../src/audio/music';
 import type { HudModel } from '../src/game/hudModel';
 
 type St = { kind: string; inS?: number };
@@ -48,5 +49,14 @@ describe('radio: one call on the air at a time', () => {
 
   it('keeps each call short', () => {
     for (const k of ['checkIn', 'ack', 'offTarget', 'takingFire', 'lost', 'shot', 'splash', 'wave'] as const) expect(callLength(call(k))).toBeLessThan(2);
+  });
+});
+
+describe('music: the danger it builds with', () => {
+  it('is calm with nobody running, and rises with the enemy, its nearness and the hold lost', () => {
+    expect(dangerOf({ running: 0, nearestM: Infinity, hold: 1 })).toBe(0);
+    const far = dangerOf({ running: 10, nearestM: 2500, hold: 1 }), near = dangerOf({ running: 10, nearestM: 300, hold: 1 });
+    expect(near).toBeGreaterThan(far);
+    expect(dangerOf({ running: 10, nearestM: 300, hold: 0.3 })).toBeGreaterThan(0.9);
   });
 });

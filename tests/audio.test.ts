@@ -79,3 +79,14 @@ describe('audio: what began this frame', () => {
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound', true), dead: true, hold: 0, paused: true }))).toEqual(['lost', 'positionHit']);
   });
 });
+
+describe('audio: an aircraft shot down, and our missiles', () => {
+  it('hears it hit as it starts to fall, its crash where it falls out of the picture, and each missile away once', () => {
+    const c = new Cues(), plane = (h: number) => ({ id: 'fall0', x: 10, y: 20, z: 300, ground: 5, heading: 0, health: h });
+    const at = (t: number, aircraft: unknown[], missiles: unknown[] = []) => c.next({ ...snap(t), aircraft, missiles } as Snapshot).map(q => q.kind);
+    at(1, []);
+    expect(at(2, [plane(0)], [{ id: 'm1', x: 0, y: 0, z: 50, heading: 0, climb: 0 }])).toEqual(['shotDown', 'ourMissile']);
+    expect(at(3, [plane(0)], [{ id: 'm1', x: 0, y: 0, z: 50, heading: 0, climb: 0 }])).toEqual([]);
+    expect(at(4, [])).toEqual(['crash']);
+  });
+});
