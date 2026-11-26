@@ -15,8 +15,8 @@ import type { Balance, Battle, Vehicle } from './battle';
 /** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
 export interface UnitShot { unit: string; target: string; t: number }
 
-/** How long a unit's shot is kept for the picture, s. */
-export const SHOT_S = 3;
+/** How long a unit's shot is kept for the picture, s (the TOW's flight and its fading trail: src/render/units/unitFire.ts). */
+export const SHOT_S = 8;
 
 /** A unit type (src/balance.json `units`, one row by role): its name, its model's id and its shot (`tow` or `gun`, for
  * the picture), the spot kind it

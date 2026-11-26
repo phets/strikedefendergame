@@ -62,6 +62,8 @@ declare global {
       lookAtSpot(id: string): void;
       spotAt(id: string): { x: number; y: number } | null;
       unitsPlaced(): number;
+      /** Our units' shots in the picture's window now. */
+      unitShots(): number;
       /** Puts the camera over the aircraft in the air, or the last one shot down; false when there is none. */
       lookAtPlane(dist: number): boolean;
       /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
@@ -206,7 +208,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
     if (!u || !v) return [];
     const a = unitPlace(BALANCE, u), p = vehiclePlace(battle, v);
-    return [{ from: { x: a.x, y: a.y, z: area.heightAt(a.x, a.y) }, to: { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }, t: q.t, weapon: rowOf(BALANCE, u).shot }];
+    return [{ unit: u.id, from: { x: a.x, y: a.y, z: area.heightAt(a.x, a.y) }, to: { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }, t: q.t, weapon: rowOf(BALANCE, u).shot }];
   });
   /** The spots as the overlay shows them (src/ui/spots.ts): picked, empty, a unit on its way or standing. */
   const spotViews = () => (BALANCE.spots ?? []).map(sp => {
@@ -297,6 +299,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     lookAtSpot(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; },
     spotAt(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     unitsPlaced: () => battle.units.length,
+    unitShots: () => battle.unitShots.length,
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
