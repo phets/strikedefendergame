@@ -1,0 +1,20 @@
+{
+ "id": "m110",
+ "source": "source/m110_shape.glb",
+ "length": 9.536,
+ "nose": "-z",
+ "centre": [0.0, 0.0],
+ "size": {"hullLength": 5.72, "width": 3.15, "height": 3.14, "lengthInBattery": 9.54},
+ "nodes": {
+  "turret": {"source": "mount", "pivot": "mount"},
+  "gun": {"source": "gun", "pivot": "gun", "parent": "turret"}
+ },
+ "empties": {"muzzle": {"node": "gun", "at": [0.0, 5.493, 5.491]}},
+ "levels": {"near": 6000, "middle": 1300, "far": 260},
+ "minPart": {"near": 0.0, "middle": 0.25, "far": 0.8},
+ "kinds": {"paint": "paint", "steel": "steel", "track": "track", "black": "black"},
+ "camo": {"scale": 0.6, "bands": true, "colours": [[56, 66, 46], [84, 94, 62], [74, 68, 50], [26, 26, 24]]},
+ "camoNote": "MERDC four-colour verdant, as on the M1 and the Bradley",
+ "credit": "the strike game's own build (no downloaded model): simple parts at the M110A2's published dimensions, painted like the M1",
+ "about": "M110A2 (1985), a video game asset: the heavy battery's 203 mm self-propelled howitzer, in firing position (spade down, the gun raised 25 degrees). Built by tools/gen_m110.py, packed in the T-72's format: levels near, middle and far, hull > turret (the open mount; traverses about +Y) > gun (elevates about +X) > muzzle. The period's MERDC four-colour paint. size: the real vehicle in metres."
+}

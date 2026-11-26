@@ -1,0 +1,85 @@
+/**
+ * What is heard this frame that was not last frame (a video game's audio): the snapshot (src/render/view.ts) and its
+ * HUD model (src/game/hudModel.ts) compared with the last frame's, into one-shot cues: a bomb or a shell landing (by its
+ * size), an anti-aircraft missile fired, an enemy vehicle knocked out, our vehicles firing, the money earned, a purchase,
+ * an asset ready again, an artillery battery firing, the position hit, a pause in or out, a wave coming, and the
+ * battle lost. Pure: it reads what the picture is handed, so the audio decides nothing (docs/HOUSE-RULES.md 1).
+ *
+ * @module
+ */
+import type { Snapshot, Xyz } from '../render/view';
+
+/** A one-shot sound and where it is (none for the panels' own sounds). */
+export type Cue =
+  | { kind: 'impact'; at: Xyz; radius: number }
+  | { kind: 'aaMissile'; at: Xyz }
+  | { kind: 'knockedOut'; at: Xyz }
+  | { kind: 'ourShot'; at: Xyz; weapon: 'tow' | 'gun' }
+  | { kind: 'battery'; heavy: boolean }
+  | { kind: 'earned'; amount: number }
+  | { kind: 'bought' }
+  | { kind: 'ready' }
+  | { kind: 'positionHit'; share: number }
+  | { kind: 'pause'; isPaused: boolean }
+  | { kind: 'wave'; wave: number }
+  | { kind: 'lost' };
+
+/** What the cues remember of the last frame. */
+interface Memory {
+  bursts: number; missiles: number; shots: number; money: number; wave: number; hold: number;
+  isPaused: boolean; isLost: boolean; down: Set<string>; states: string[]; artyInbound: Set<string>;
+}
+
+/** The cue finder: hand it each frame's snapshot, it gives what started this frame. The first frame gives nothing. */
+export class Cues {
+  private m: Memory | null = null;
+
+  /** The cues of frame `s`. */
+  next(s: Snapshot): Cue[] {
+    const was = this.m, now = memoryOf(s);
+    this.m = now;
+    if (!was) return [];
+    const out: Cue[] = [];
+    // The bursts and shots are kept for a few seconds: what is new is what is newer than the last frame's newest.
+    for (const b of s.bursts) if (b.t > was.bursts) out.push({ kind: 'impact', at: b, radius: b.radius });
+    for (const m of s.aaMissiles) if (m.t > was.missiles) out.push({ kind: 'aaMissile', at: m.from });
+    for (const q of s.unitShots ?? []) if (q.t > was.shots) out.push({ kind: 'ourShot', at: q.from, weapon: q.weapon });
+    for (const u of s.units) if (u.side !== 'ours' && u.health <= 0 && !was.down.has(u.id)) out.push({ kind: 'knockedOut', at: u });
+    this.panelCues(s, was, now, out);
+    return out;
+  }
+
+  /** The cues the panels and the position give. */
+  private panelCues(s: Snapshot, was: Memory, now: Memory, out: Cue[]): void {
+    const hud = s.hud;
+    if (hud) {
+      if (hud.money > was.money) out.push({ kind: 'earned', amount: hud.money - was.money });
+      if (hud.money < was.money) out.push({ kind: 'bought' });
+      if (hud.wave > was.wave) out.push({ kind: 'wave', wave: hud.wave });
+      if (hud.isLost && !was.isLost) out.push({ kind: 'lost' });
+      hud.assets.forEach((a, k) => {
+        if (a.state.kind === 'ready' && was.states[k] && was.states[k] !== 'ready' && was.states[k] !== 'arriving') out.push({ kind: 'ready' });
+      });
+      for (const id of now.artyInbound) if (!was.artyInbound.has(id)) out.push({ kind: 'battery', heavy: id.includes('heavy') });
+    }
+    if (now.hold < was.hold - 1e-6) out.push({ kind: 'positionHit', share: now.hold });
+    if (s.clock.isPaused !== was.isPaused && !now.isLost) out.push({ kind: 'pause', isPaused: s.clock.isPaused });
+  }
+}
+
+/** The newest `t` of a list, or -Infinity. */
+const newest = (xs: readonly { t: number }[] | undefined) => (xs ?? []).reduce((m, q) => Math.max(m, q.t), -Infinity);
+
+/** What frame `s` leaves for the next. */
+function memoryOf(s: Snapshot): Memory {
+  const hud = s.hud;
+  return {
+    bursts: newest(s.bursts), missiles: newest(s.aaMissiles), shots: newest(s.unitShots),
+    money: hud?.money ?? 0, wave: hud?.wave ?? 0, hold: s.positions?.[0]?.hold ?? 1,
+    isPaused: s.clock.isPaused, isLost: hud?.isLost ?? false,
+    down: new Set(s.units.filter(u => u.health <= 0).map(u => u.id)),
+    states: hud?.assets.map(a => a.state.kind) ?? [],
+    // An artillery battery (an asset with no pass, no hit points) whose strike is now inbound has just fired.
+    artyInbound: new Set(hud?.assets.filter(a => !a.hp && a.state.kind === 'inbound').map(a => a.spec.id) ?? []),
+  };
+}

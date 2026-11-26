@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { dopplerOf, earOf, heardAt } from '../src/audio/hearing';
+import { Cues } from '../src/audio/cues';
+import { ENGINE_SOUNDS } from '../src/audio/engines';
+import type { Snapshot } from '../src/render/view';
+import type { HudModel } from '../src/game/hudModel';
+
+const flat = () => 0;
+/** A camera looking north at the origin from 800 m, tilted 45°. */
+const cam = { at: { x: 0, y: 0 }, az: 0, el: Math.PI / 4, dist: 800 };
+
+describe('audio: heard from the camera', () => {
+  it('places the eye behind and above the point looked at, its right to the east', () => {
+    const e = earOf(cam, flat);
+    expect(e.eye.y).toBeLessThan(0);
+    expect(e.eye.z).toBeGreaterThan(500);
+    expect(e.right.x).toBeCloseTo(1);
+  });
+
+  it('is louder close and centred, quieter far off, and pans east to the right', () => {
+    const e = earOf(cam, flat);
+    const mid = heardAt(e, { x: 0, y: 0, z: 0 }, 500), far = heardAt(e, { x: 0, y: 5000, z: 0 }, 500), east = heardAt(e, { x: 600, y: 0, z: 0 }, 500);
+    expect(mid.gain).toBeGreaterThan(far.gain * 3);
+    expect(far.lowHz).toBeLessThan(mid.lowHz);
+    expect(east.pan).toBeGreaterThan(0.3);
+    expect(heardAt(e, { x: -600, y: 0, z: 0 }, 500).pan).toBeLessThan(-0.3);
+  });
+
+  it('raises the pitch closing and lowers it going away, within bounds', () => {
+    expect(dopplerOf(1000, 900, 0.5)).toBeGreaterThan(1.3);
+    expect(dopplerOf(900, 1000, 0.5)).toBeLessThan(0.8);
+    expect(dopplerOf(1e6, 0, 0.01)).toBeLessThanOrEqual(2);
+    expect(dopplerOf(5, 5, 0)).toBe(1);
+  });
+
+  it('gives every aircraft model of the roster its own engine sound', () => {
+    for (const m of ['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1']) expect(ENGINE_SOUNDS[m]).toBeDefined();
+    const keys = new Set(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1'].map(m => JSON.stringify(ENGINE_SOUNDS[m])));
+    expect(keys.size).toBe(6);
+  });
+});
+
+/** A HUD with `money`, wave `wave`, and the artillery battery `arty` inbound or ready. */
+const hud = (money: number, wave: number, arty: 'ready' | 'inbound', lost = false) => ({
+  assets: [{ spec: { id: 'heavy' }, state: { kind: arty, inS: 5 }, hp: null }], money, wave, isLost: lost,
+}) as unknown as HudModel;
+/** A snapshot at `t` with `bursts`, `hud` and the position's hold. */
+const snap = (t: number, o: { bursts?: { t: number; radius: number }[]; hud?: HudModel; hold?: number; paused?: boolean; dead?: boolean } = {}): Snapshot => ({
+  clock: { time: t, speed: 1, isPaused: !!o.paused }, camera: cam,
+  units: [{ id: 'v1', type: 't72', side: 'theirs', x: 0, y: 0, z: 0, heading: 0, turret: 0, gun: 0, speed: 5, number: 1, health: o.dead ? 0 : 1, body: 4 }],
+  bursts: (o.bursts ?? []).map(b => ({ ...b, x: 0, y: 0, z: 0 })), marks: [], aircraft: [], missiles: [], aaGuns: [], aaMissiles: [],
+  positions: [{ id: 'p0', x: 0, y: 0, radius: 100, hold: o.hold ?? 1, inside: 0 }], hud: o.hud ?? hud(0, 0, 'ready'),
+});
+
+describe('audio: what began this frame', () => {
+  it('gives nothing on the first frame, then each new burst once', () => {
+    const c = new Cues();
+    expect(c.next(snap(1, { bursts: [{ t: 0.5, radius: 30 }] }))).toEqual([]);
+    const k = c.next(snap(1.1, { bursts: [{ t: 0.5, radius: 30 }, { t: 1.05, radius: 60 }] }));
+    expect(k).toEqual([{ kind: 'impact', at: expect.objectContaining({ t: 1.05 }), radius: 60 }]);
+    expect(c.next(snap(1.2, { bursts: [{ t: 0.5, radius: 30 }, { t: 1.05, radius: 60 }] }))).toEqual([]);
+  });
+
+  it('hears the money, a purchase, a wave, the battery firing, a kill, the position hit, the pause and the loss', () => {
+    const c = new Cues();
+    c.next(snap(1));
+    const kinds = (s: Snapshot) => c.next(s).map(q => q.kind);
+    expect(kinds(snap(2, { hud: hud(100, 0, 'ready') }))).toEqual(['earned']);
+    expect(kinds(snap(3, { hud: hud(50, 1, 'inbound') }))).toEqual(['bought', 'wave', 'battery']);
+    expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8 }))).toEqual(['knockedOut', 'positionHit']);
+    expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8, paused: true }))).toEqual(['pause']);
+    expect(kinds(snap(4, { hud: hud(50, 1, 'inbound', true), dead: true, hold: 0, paused: true }))).toEqual(['lost', 'positionHit']);
+  });
+});
