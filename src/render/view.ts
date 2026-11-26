@@ -32,6 +32,11 @@ export interface MissilePose { id: string; x: number; y: number; z: number; head
  * its hold left (0 to 1; lost at 0) and the enemy vehicles inside it now. */
 export interface PositionPose { id: string; x: number; y: number; radius: number; hold: number; inside: number }
 
+/** A prepared position for our ground units (src/balance.json spots, src/rules/ground.ts): its id, its middle (m, the
+ * area's frame), the way its entrance faces (rad, clockwise from north, as UnitPose.heading), and whether it is empty
+ * (no unit of ours standing on it or on its way). */
+export interface PreparedPose { id: string; x: number; y: number; heading: number; isEmpty: boolean }
+
 /** An anti-aircraft vehicle (battle.vehicles with a type's `aa`): its id, where it stands (z its ground), its kind, its
  * reach on the ground and its ceiling, m (src/rules/air.ts AaSpec), and the aircraft it fires at now (battle.gunsOn; none
  * while it searches). */
@@ -62,6 +67,8 @@ export interface Snapshot {
   /** The positions the player holds (a mission may have several; the look draws each in the world:
    * src/render/units/commandPost.ts). */
   positions?: readonly PositionPose[];
+  /** Every prepared position for our ground units on the patch, empty or filled. */
+  prepared?: readonly PreparedPose[];
   /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
   hud?: HudModel;
 }

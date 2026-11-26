@@ -14,6 +14,7 @@
  */
 import { catchBox } from './pane';
 import type { AssetSpec, ShopItem } from '../rules/battle';
+import type { UnitRow } from '../rules/ground';
 import { glyph } from './assets';
 import type { HudModel } from '../game/hudModel';
 
@@ -45,11 +46,19 @@ function itemIcon(a: AssetSpec | undefined): string {
   return `<svg width="16" height="16" viewBox="0 0 14 14">${body}</svg>${a ? `<span class="w">${glyph(a.weapon)}</span>` : ''}`;
 }
 
+/** A ground unit's drawing: a square (ours, on a spot), and its role: a tank's barrel, or an anti-tank team's missile
+ * on its wire. */
+function unitIcon(r: UnitRow): string {
+  const role = r.id === 'tank' ? '<path d="M7 7H13" stroke="#8cc8ff" stroke-width="2"/>' : '<path d="M3 11Q6 8 8 9T12 4" fill="none" stroke="#8cc8ff" stroke-width="1"/><circle cx="12" cy="4" r="1.5" fill="#8cc8ff"/>';
+  return `<svg width="16" height="16" viewBox="0 0 14 14"><rect x="2" y="4" width="8" height="7" rx="1" fill="none" stroke="#8cc8ff" stroke-width="1.5"/>${role}</svg>`;
+}
+
 /** The money, the wave and the shop in `host` (`items`, of the types in `assets`); `buyItem(id)` is called when a shop
  * card is clicked. */
-export function economyPanel(host: HTMLElement, items: readonly ShopItem[], assets: readonly AssetSpec[], names: Record<string, string>, buyItem: (id: string) => void) {
+export function economyPanel(host: HTMLElement, items: readonly ShopItem[], assets: readonly AssetSpec[], names: Record<string, string>, buyItem: (id: string) => void, units: readonly UnitRow[] = []) {
   host.className = 'economy';
-  host.innerHTML = `<div class="money"><b>$</b><span class="cash"></span><span class="wave"></span></div><div class="shop">${items.map(i => `<div class="item" data-id="${i.id}">${itemIcon(assets.find(a => a.id === i.asset))}<span class="label">${names[i.asset] ?? i.asset} +1</span><span class="price">$${i.price}</span></div>`).join('')}</div>`;
+  const unitCards = units.map(r => `<div class="item" data-id="unit-${r.id}">${unitIcon(r)}<span class="label">${r.name.split(' ')[0]}</span><span class="price">$${r.price}</span></div>`).join('');
+  host.innerHTML = `<div class="money"><b>$</b><span class="cash"></span><span class="wave"></span></div><div class="shop">${items.map(i => `<div class="item" data-id="${i.id}">${itemIcon(assets.find(a => a.id === i.asset))}<span class="label">${names[i.asset] ?? i.asset} +1</span><span class="price">$${i.price}</span></div>`).join('')}${unitCards}</div>`;
   host.addEventListener('pointerdown', e => { const it = (e.target as HTMLElement).closest<HTMLElement>('.item'); if (it) { e.stopPropagation(); buyItem(it.dataset.id!); } });
   const cash = host.querySelector<HTMLElement>('.cash')!, wave = host.querySelector<HTMLElement>('.wave')!, cards = [...host.querySelectorAll<HTMLElement>('.item')];
   return {

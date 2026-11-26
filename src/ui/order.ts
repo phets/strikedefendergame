@@ -56,6 +56,9 @@ export interface OrderContext {
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
   forecast(start: XY, end: XY): PassView | null;
+  /** Our own units the drawing's hits would hurt (the rules' forecast, src/rules/battle.ts forecastFriendly): where,
+   * the hit points each would lose, and whether it would be destroyed. */
+  friendly(start: XY, end: XY): { at: XY; loss: number; isDown: boolean }[];
   /** The picked weapon's rounds left. */
   rounds(): number;
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
@@ -172,6 +175,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
         }
         const end = cursor ?? start, laid = layPattern(weapon().pattern, start, end, c.approach());
         const pass = c.forecast(start, end);
+        // Our own units under it: a red ring round each, and what it would lose on a plate (a cross: destroyed).
+        for (const f of c.friendly(start, end)) {
+          const q = on(f.at), text = `${f.isDown ? '✕ ' : ''}−${Math.round(f.loss)}`, w = 10 + 9.5 * text.length;
+          svg += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="16" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="3"/>`
+            + `<rect x="${(q.x + 18).toFixed(1)}" y="${(q.y - 11).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 23).toFixed(1)}" y="${(q.y + 5).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
+        }
         if (pass) svg += passSvg(pass);
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         const taken = weapon().guided ? c.target(start) : null;

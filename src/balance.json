@@ -23,8 +23,8 @@
       "reward": 50,
       "ground": {
         "range": 500,
-        "damage": 50,
-        "reload": 4
+        "damage": 60,
+        "reload": 3
       }
     },
     "zsu234": {
@@ -409,7 +409,7 @@
       "damage": 150,
       "reload": 8,
       "hp": 60,
-      "price": 500,
+      "price": 600,
       "delay": 10
     },
     {
@@ -421,7 +421,7 @@
       "damage": 60,
       "reload": 3,
       "hp": 300,
-      "price": 900,
+      "price": 1200,
       "delay": 15
     }
   ],

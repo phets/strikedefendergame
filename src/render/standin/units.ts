@@ -26,6 +26,8 @@ export interface UnitPose {
   /** Its tactical number, painted on it: its column's digit then its place in the column (e.g. 315). */
   number: number;
   health: number; body: number;
+  /** Whose it is: the enemy's columns, or our ground units (src/rules/ground.ts); the enemy's when absent. */
+  side?: 'ours' | 'theirs';
 }
 /** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */
 export interface BurstPose { x: number; y: number; z: number; t: number; radius: number }

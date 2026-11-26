@@ -118,3 +118,8 @@ export function hurtUnits(s: Battle, b: Balance, p: XY, radius: number, damage: 
     if (gap < radius) u.hp = Math.max(0, u.hp - damage * share(gap));
   }
 }
+
+/** What one order would do to our own units: each unit its hits would hurt (its place, the hit points it would lose,
+ * whether it would be destroyed), by running the rules twice on copies of the battle, with the order and without it, to
+ * the order's last hit. The same rules as the battle (src/rules/battle.ts forecastFriendly). */
+export interface FriendlyHit { id: string; at: XY; loss: number; isDown: boolean }

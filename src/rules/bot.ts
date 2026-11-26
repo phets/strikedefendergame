@@ -13,14 +13,19 @@
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
  *   missile, one of eight directions; for bombs, along the road either way or across it. Buys as `careful` does.
  *
+ * - `defender`: plays as `aaFirst` but fills the prepared spots with ground units first (an anti-tank team, then a
+ *   tank, by turns), then buys as `aaFirst` does;
+ * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win).
+ *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
  * @module
  */
 import { buy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { isFree, placeUnit } from './ground';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -50,8 +55,11 @@ function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Ve
 }
 
 /** One decision, made once a second: strikes with every asset ready, then the shopping. */
-export function play(s: Battle, b: Balance, how: Strategy): void {
-  if (how === 'idle') return;
+export function play(s: Battle, b: Balance, given: Strategy): void {
+  if (given === 'idle') return;
+  if (given === 'unitsOnly') { fillSpots(s, b, 0); return; }
+  if (given === 'defender') fillSpots(s, b, 200);
+  const how = given === 'defender' ? 'aaFirst' : given;
   const enemies = running(s);
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
   for (const a of s.fleet) {
@@ -83,6 +91,18 @@ export function play(s: Battle, b: Balance, how: Strategy): void {
     const want = count('light') < 1 ? 'buy-light' : count('heavy') < 1 ? 'buy-heavy' : launcher && count('weasel') < 1 ? 'buy-weasel' : fewest?.id ?? 'buy-hog';
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
+  }
+}
+
+/** Fills the free field spots with ground units while the money covers one and `reserve` more: an anti-tank team
+ * and a tank by turns, the spots in the table's order. */
+function fillSpots(s: Battle, b: Balance, reserve: number): void {
+  const rows = b.units ?? [];
+  for (const sp of b.spots ?? []) {
+    if (sp.kind !== 'field' || !isFree(s, sp.id)) continue;
+    const r = rows[s.units.length % Math.max(1, rows.length)];
+    if (!r || s.money < r.price + reserve) return;
+    placeUnit(s, r.id, sp.id);
   }
 }
 

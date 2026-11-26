@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { forecastFriendly, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
 import { isFree, placeUnit } from '../src/rules/ground';
+import { play } from '../src/rules/bot';
 import { routeOf } from '../src/rules/road';
+import { roadGraph } from '../src/rules/roadGraph';
 
 // A video game's rules: our ground units on prepared spots, fighting by themselves; the enemy halts and fights them,
 // its column queuing behind; our own strikes hurt them. A straight road from the east to the origin; a spot beside it,
@@ -66,15 +69,22 @@ describe('our ground units', () => {
     run(s, b, 5);
     expect(lead!.along).toBeGreaterThan(before + 30);
   });
-  it('are hurt by our own strikes landing on them', () => {
+  it('are hurt by our own strikes landing on them, as the warning before the order said', () => {
     const b = table([]), s = newBattle([route], b, 1);
     s.money = 5000;
     placeUnit(s, 'antitank', 'a');
     run(s, b, 20);
     const light = s.fleet.find(a => a.id === 'light')!, hp = s.units[0]!.hp;
+    // The warning before the order is what happens: the unit, and what it would lose.
+    const shown = forecastFriendly(s, b, light, light.weapon, spot, spot);
+    expect(shown.map(h => h.id)).toEqual([s.units[0]!.id]);
     expect(orderStrike(s, light, light.weapon, spot, spot)).toBe(true);
     run(s, b, 10);
     expect(s.units[0]!.hp).toBeLessThan(hp);
+    expect(shown[0]!.loss).toBeCloseTo(hp - s.units[0]!.hp, 6);
+    // A strike far off warns of nothing.
+    run(s, b, 30);
+    expect(forecastFriendly(s, b, light, light.weapon, { x: 2500, y: 0 }, { x: 2500, y: 0 })).toEqual([]);
   });
   it('play the same every time: the same orders, the same battle', () => {
     const once = () => {
@@ -85,5 +95,16 @@ describe('our ground units', () => {
       return JSON.stringify({ v: s.vehicles.map(v => [v.along, v.hp]), u: s.units, money: s.money });
     };
     expect(once()).toBe(once());
+  });
+  it('never win alone: spots filled from the start and with every kill’s pay after, the position still falls', () => {
+    const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), SHIPPED);
+    for (const seed of [3, 4]) {
+      const s = newBattle(routes, SHIPPED, seed);
+      // Two anti-tank teams' worth at the start; after that only what their kills pay.
+      s.money = 2 * SHIPPED.units!.find(r => r.id === 'antitank')!.price;
+      for (let k = 0; k < 25 * 60 * 50 && !isLost(s); k++) { step(s, SHIPPED); if (k % 50 === 0) play(s, SHIPPED, 'unitsOnly'); }
+      expect(s.units.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
+      expect(isLost(s), `seed ${seed}`).toBe(true);
+    }
   });
 });

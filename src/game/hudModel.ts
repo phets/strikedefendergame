@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { isFree } from '../rules/ground';
 import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
 
 /** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done);
@@ -48,7 +49,16 @@ export interface HudModel {
 
 /** The player's picks the model reads: the asset picked (an index into the fleet), whether a pass is being drawn, and
  * the hit points it would cost (the rules' forecast), if known. */
-export interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null }
+export interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null;
+  /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any: the shop's units fill it. */
+  spot?: string | null }
+
+/** The shop's ground units (after the aircraft and the artillery, in the table's order): each lit when a free spot it
+ * fits is picked and the money is there. */
+export function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean }[] {
+  const sp = spot ? b.spots?.find(q => q.id === spot) : undefined;
+  return (b.units ?? []).map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s) }));
+}
 
 /** How ready asset `a` is, 0 (just ordered) to 1 (ready). */
 export function readiness(s: Battle, a: AssetSpec): number {
@@ -105,7 +115,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     wave: s.sent,
     inPlay,
     next: b.waves && !isLost(s) && first ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
-    shop: shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i) })),
+    shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i) })), ...unitItems(s, b, p.spot ?? null)],
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
   };
 }

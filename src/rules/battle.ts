@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { groundFire, hurtUnits, queueMoves, type GroundFire, type Spot, type Unit, type UnitRow } from './ground';
+import { groundFire, hurtUnits, queueMoves, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -501,6 +501,22 @@ export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec,
   const c = cloneBattle(s);
   if (!orderStrike(c, a, w, start, end)) return null;
   return flightsOf(c, b, [c.flights[c.flights.length - 1]!])[0]!;
+}
+
+/** What an order drawn now would do to our own units (src/rules/ground.ts FriendlyHit): the battle run on two copies,
+ * with the order and without it, until its hits have landed; each unit that would lose more with it, by how much. Empty
+ * when it hurts none of ours or could not be given. */
+export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): FriendlyHit[] {
+  if (!s.units.some(u => u.hp > 0)) return [];
+  const withIt = cloneBattle(s), without = cloneBattle(s);
+  if (!orderStrike(withIt, a, w, start, end)) return [];
+  const k = withIt.strikes[withIt.strikes.length - 1], m = withIt.missiles[withIt.missiles.length - 1];
+  const isDone = () => !(k && withIt.strikes.includes(k)) && !(w.guided && m && withIt.missiles.includes(m));
+  for (let n = 0; n < 120 / STEP && !isDone(); n++) { step(withIt, b); step(without, b); }
+  return withIt.units.flatMap((u, n) => {
+    const loss = (without.units[n]?.hp ?? 0) - u.hp;
+    return loss > 1e-9 ? [{ id: u.id, at: unitPlace(b, u), loss, isDown: u.hp <= 0 }] : [];
+  });
 }
 
 /** What every pass in the air now will cost its aircraft (forecastPass's warning for the orders already given: while
