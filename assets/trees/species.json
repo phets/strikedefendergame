@@ -1,0 +1,48 @@
+{
+  "about": "The strike game's trees (a video game: 1985, Point Alpha): each species' texture recipe, its variants and its sources. Read by tools/build.mjs; see README.md.",
+  "species": {
+    "spruce": {
+      "name": "Norway spruce (Picea abies)",
+      "height": 28,
+      "textures": "conifer",
+      "leaves": { "id": "LeafSet019", "res": "2K-PNG", "stem": "right", "split": 2, "colour": [46, 66, 32], "tip": [96, 124, 56] },
+      "bark": { "id": "Bark014", "res": "1K-PNG", "colour": [92, 80, 70] },
+      "variants": ["spruce_a", "spruce_b"]
+    },
+    "beech": {
+      "name": "European beech (Fagus sylvatica)",
+      "height": 26,
+      "textures": "broadleaf",
+      "leaves": { "id": "LeafSet024", "res": "2K-PNG", "perTwig": 70, "leafSize": 0.085, "colour": [58, 84, 34], "tip": [104, 132, 52] },
+      "bark": { "id": "Bark005", "res": "1K-PNG", "colour": [116, 116, 108] },
+      "variants": ["beech_a", "beech_b"]
+    },
+    "oak": {
+      "name": "English oak (Quercus robur), the lone field and road tree",
+      "height": 22,
+      "textures": "broadleaf",
+      "leaves": { "id": "LeafSet016", "res": "2K-PNG", "perTwig": 64, "leafSize": 0.09, "colour": [54, 76, 30], "tip": [98, 124, 46] },
+      "bark": { "id": "Bark001", "res": "1K-PNG", "colour": [98, 92, 84] },
+      "variants": ["oak_a", "oak_b"]
+    },
+    "apple": {
+      "name": "Apple (Malus domestica), the garden and orchard tree, about 5.5 m",
+      "height": 5.5,
+      "textures": "broadleaf",
+      "leaves": { "id": "LeafSet024", "res": "2K-PNG", "perTwig": 60, "leafSize": 0.09, "colour": [70, 98, 42], "tip": [124, 150, 64] },
+      "bark": { "id": "Bark001", "res": "1K-PNG", "colour": [106, 98, 88] },
+      "variants": ["apple_a"]
+    }
+  },
+  "sources": [
+    { "what": "Norway spruce needle sprays", "name": "Leaf Set 019", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=LeafSet019" },
+    { "what": "Spruce bark", "name": "Bark 014", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark014" },
+    { "what": "Beech leaves (composed into twig clusters)", "name": "Leaf Set 024", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=LeafSet024" },
+    { "what": "Beech bark", "name": "Bark 005", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark005" },
+    { "what": "Oak leaves (composed into twig clusters)", "name": "Leaf Set 016", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=LeafSet016" },
+    { "what": "Oak bark", "name": "Bark 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark001" },
+    { "what": "Apple leaves (the beech's leaf set, its oval leaves recoloured to an apple's green)", "name": "Leaf Set 024", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=LeafSet024" },
+    { "what": "Apple bark (the oak's bark, greyed)", "name": "Bark 001", "author": "ambientCG (Lennart Demes)", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=Bark001" },
+    { "what": "The trees' skeletons", "name": "ez-tree 1.1.0 (@dgreenheck/ez-tree)", "author": "Daniel Greenheck", "licence": "MIT", "url": "https://github.com/dgreenheck/ez-tree", "note": "A build-time tool only; none of its bundled textures are used (its birch and pine barks come from texturecan.com, outside the owner's approval; its leaves name no source)." }
+  ]
+}
