@@ -107,10 +107,11 @@
         const AT = { payload: 0.08, ground: 0.12, trees: 0.35, far: 0.38, houses: 0.53, scene: 0.55, units: 0.56, aircraft: 0.56, view: 0.57, warm: 0.63, firstDraw: 0.64, firstFrame: 1 };
         const CELLS = 24;
         const el = document.getElementById('loading'), pct = el.querySelector('.pct b');
-        // The style in use, as src/ui/style.ts chooses it (the address's, else the one remembered in this browser).
+        // The style in use, as src/ui/style.ts chooses it (the address's, else the one the player chose in this
+        // browser, else the default, the console).
         let style = new URLSearchParams(location.search).get('style');
-        try { style ??= localStorage.getItem('strike.style'); } catch { /* none remembered */ }
-        if (style === 'console') el.classList.add('console');
+        try { style ??= localStorage.getItem('strike.look'); } catch { /* none remembered */ }
+        if ((style ?? 'console') === 'console') el.classList.add('console');
         el.querySelector('.plate b').textContent = el.dataset.title;
         el.querySelector('.plate span').textContent = el.dataset.year;
         const cells = Array.from({ length: CELLS }, () => el.querySelector('.cells').appendChild(document.createElement('i')));
