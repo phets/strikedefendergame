@@ -286,3 +286,67 @@
 :root[data-style="console"] .loop .offer.dear .tag b { text-shadow: var(--cx-glow-a); opacity: .9; }
 :root[data-style="console"] .loop .offer.dear .tag .led { background: radial-gradient(circle at 36% 30%, #4c4f55, #17181a 70%); box-shadow: 0 0 0 .13em #060607; }
 :root[data-style="console"] .loop .cond .mark.no { color: var(--cx-a); }
+
+/* ---- The gate as two windows, what opens the next place OF all the stars: no slash beside a figure. ---- */
+:root[data-style="console"] .loop .gatewin { border-image: none; gap: .8em; justify-content: flex-end; left: 22.6em; }
+:root[data-style="console"] .loop .gatewin b { display: grid; place-items: center; height: 1.607em; padding: 0 .16em; min-width: 1.5em; border: 0 solid transparent; border-image: var(--console-plate-window) 28 fill / .18em stretch; }
+:root[data-style="console"] .loop .gatewin b.all { min-width: 2.2em; }
+:root[data-style="console"] .loop .gatewin u { text-decoration: none; font: 600 1.3em/1 "Bahnschrift", "DIN Alternate", "Arial Narrow", Arial, sans-serif; letter-spacing: .2em; color: #c9cdc4; opacity: .8; }
+:root[data-style="console"] .loop .gatewin .led { margin-right: .2em; }
+
+/* ---- One more of a unit: its portrait bright, +1 in the screen's corner. ---- */
+:root[data-style="console"] .loop .offer.more .screen::before { opacity: 1; }
+:root[data-style="console"] .loop .offer.more svg.pic { display: none; }
+:root[data-style="console"] .loop .offer.more.dear .screen::before { opacity: .38; }
+:root[data-style="console"] .loop .badge { display: block; position: absolute; left: 1em; bottom: .9em; z-index: 2; font: 400 2.6em/1 var(--cx-face); color: var(--cx-aa); text-shadow: var(--cx-glow-a); }
+:root[data-style="console"] .loop .offer.dear .badge { opacity: .6; text-shadow: none; }
+
+/* ---- The result, of the chapter's parts, over the battle held where it ended (a dark veil): a hanging unit with the
+   wide status screen (the mission and its time in its header) and three lamp windows, a star, its condition's small
+   screen and a lamp each, lit in turn; a desk sloping toward the player with the pay, the funds after it, and the
+   keys, the one most likely wanted lit. Little bare housing anywhere. ---- */
+:root[data-style="console"] .loop.result { --loop-ground: rgba(1, 3, 2, .72); }
+:root[data-style="console"] .loop.result .wood { display: none; }
+:root[data-style="console"] .loop .board { left: 26.9em; top: 3em; width: 124em; height: 63.4em; margin: 0; transform-origin: 50% 0; transform: perspective(170em) rotateX(-5deg); animation: none; }
+:root[data-style="console"] .loop .sheet { inset: 0; padding: 0; }
+:root[data-style="console"] .loop .status { position: absolute; left: 2em; right: 2em; top: 2em; height: 29em; margin: 0; padding-top: 5em; }
+:root[data-style="console"] .loop .status b { font-size: 14em; }
+:root[data-style="console"] .loop .sheet .head { position: absolute; left: 5em; right: 5em; top: 4.2em; height: 4.4em; z-index: 2; padding: 0 .6em; border-image: none; border-bottom: .16em solid rgba(53, 245, 138, .5); background: none; }
+:root[data-style="console"] .loop.lost .sheet .head { border-bottom-color: rgba(255, 68, 51, .5); color: var(--cx-rr); }
+:root[data-style="console"] .loop.lost .sheet .head :is(span, b, em) { text-shadow: var(--cx-glow-r); }
+:root[data-style="console"] .loop .sheet .head :is(span, b, em) { font-size: 2.8em; }
+:root[data-style="console"] .loop .trio { left: 2em; right: 2em; top: 33em; height: 26.4em; gap: 2em; justify-content: space-between; }
+:root[data-style="console"] .loop .trio .slot { position: relative; flex: 1 1 0; width: auto; flex-direction: row; align-items: center; justify-content: center; gap: 3em; border: 0 solid transparent; border-image: var(--con-window); animation: cx-on .15s linear backwards; animation-delay: calc(var(--k) * 60ms); }
+:root[data-style="console"] .loop .trio .slot > i, :root[data-style="console"] .loop .trio .slot:nth-child(2) > i { font-size: 13em; }
+:root[data-style="console"] .loop .cond { width: 13em; height: 11em; }
+:root[data-style="console"] .loop .cond .pic { width: 6.4em; height: 6.4em; }
+:root[data-style="console"] .loop .cond .mark { display: none; }
+:root[data-style="console"] .loop.lost .trio .cond { opacity: .5; }
+:root[data-style="console"] .loop .trio .slot > .led { position: absolute; right: 2em; top: 2em; width: 1.8em; height: 1.8em; }
+:root[data-style="console"] .loop .trio .slot > .led.on { animation: cx-lit var(--kit-t) ease-out backwards; animation-delay: calc(.6s + var(--k) * .35s); }
+:root[data-style="console"] .loop .desk { display: block; left: 26.9em; top: 69.4em; width: 124em; height: 28.8em; transform-origin: 62em 28.8em; transform: perspective(170em) rotateX(24deg); }
+:root[data-style="console"] .loop .desk::after { content: ""; position: absolute; left: .4em; right: .4em; top: 100%; height: 2.2em; border-radius: 0 0 .8em .8em; background: linear-gradient(180deg, #1b1d21, #0b0c0e 70%, #050506); box-shadow: inset 0 .16em 0 rgba(255, 255, 255, .2), 0 1em 2em rgba(0, 0, 0, .7); }
+:root[data-style="console"] .loop .pay { z-index: 1; left: 31em; top: 76.4em; bottom: auto; width: 72em; height: 15em; margin: 0; transform-origin: 57.9em 21.8em; transform: perspective(170em) rotateX(24deg); animation: none; }
+:root[data-style="console"] .loop .pay .lbl { left: .4em; top: -2.6em; }
+:root[data-style="console"] .loop .pay .lbl.total-lbl { left: 39.4em; }
+:root[data-style="console"] .loop .pay .phos { inset: 0 auto 0 0; width: 35em; padding: 0 2em; }
+:root[data-style="console"] .loop .pay .phos span { font-size: 8.4em; }
+:root[data-style="console"] .loop .pay .bar { left: 2em; right: auto; width: 31em; bottom: 1.6em; }
+:root[data-style="console"] .loop .total { display: grid; place-items: center; position: absolute; left: 39em; top: 0; bottom: 0; width: 33em; border: 0 solid transparent; border-image: var(--con-window); animation: cx-on .15s linear backwards; }
+:root[data-style="console"] .loop .total b { font: 400 8.4em/1 var(--cx-seg); letter-spacing: .04em; color: var(--cx-gg); text-shadow: var(--cx-glow-g); }
+:root[data-style="console"] .loop .ctl { z-index: 1; left: 108em; top: 74.4em; bottom: auto; width: 39em; height: 19em; padding: 0 1.4em; gap: 1.4em; justify-content: center; border-image: var(--con-window); transform-origin: -19.1em 23.8em; transform: perspective(170em) rotateX(24deg); animation: none; }
+:root[data-style="console"] .loop .ctl .cap { width: 11em; height: 13em; }
+:root[data-style="console"] .loop .ctl .cap svg { width: 6em; height: 6em; }
+/* The keys are the brightest row; the one most likely wanted is lit green, as the start key is. */
+:root[data-style="console"] .loop .ctl .cap.main, :root[data-style="console"] .loop .ctl .cap.main:not(:disabled):active { background: radial-gradient(90% 120% at 50% 50%, rgba(196, 255, 220, .95), rgba(53, 245, 138, .8) 45%, rgba(53, 245, 138, .25) 100%), var(--console-plate-key-up) center / 100% 100% no-repeat; border-radius: .8em; box-shadow: 0 0 2.4em rgba(53, 245, 138, .75), 0 0 6em rgba(53, 245, 138, .3); }
+:root[data-style="console"] .loop .ctl .cap.main svg { color: #03140b; filter: none; }
+:root[data-style="console"] .loop .ctl .cap.main:not(:disabled):active { transform: translateY(.3em); }
+
+/* ---- The large housings (the wall, the depot, the result's unit and desk): the plate's edges as a frame, its middle
+   painted (the plate's own tones, top to bottom, under fine brushed lines), so nothing is stretched or tiled into
+   bands over a wide surface. ---- */
+:root[data-style="console"] .loop :is(.wall, .depot, .board, .desk) { border: 0 solid transparent; border-image: var(--console-plate-housing) 40 / 1.5em stretch; border-radius: .7em;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .028) 0 .07em, transparent .07em .3em), linear-gradient(180deg, #3d4045 0%, #2c2e33 55%, #1f2025 100%); }
+/* A loss: the status screen's glass is dark red under its red word (the bezel is the same). */
+:root[data-style="console"] .loop.lost .status::before { content: ""; position: absolute; inset: .8em; border-radius: .6em; background: radial-gradient(120% 130% at 50% 46%, #3a0d09 0%, #1a0504 55%, #060101 100%); }
+:root[data-style="console"] .loop .status b { position: relative; }
