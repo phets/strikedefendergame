@@ -21,6 +21,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
+import { uploadUsed } from '../uploadUsed';
 
 /** The most rings, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
@@ -116,7 +117,7 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
         marks.setMatrixAt(j++, m);
       }
       marks.count = j;
-      marks.instanceMatrix.needsUpdate = true;
+      uploadUsed(marks.instanceMatrix, j);
       let k2 = 0;
       for (let k = 0; k < Math.min(MAX_UNITS, units.length); k++) {
         const u = units[k]!, mpp = perPx(u.x, u.y, u.z);
@@ -131,9 +132,9 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
         rings.setColorAt(k2++, c);
       }
       rings.count = k2;
-      (ringGeo.getAttribute('aRingAlpha') as THREE.InstancedBufferAttribute).needsUpdate = true;
-      rings.instanceMatrix.needsUpdate = true;
-      if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+      uploadUsed(ringGeo.getAttribute('aRingAlpha') as THREE.InstancedBufferAttribute, k2);
+      uploadUsed(rings.instanceMatrix, k2);
+      uploadUsed(rings.instanceColor, k2);
       let b = 0;
       for (const h of recent) {
         const age = time - h.t;
@@ -156,10 +157,10 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
         areaFade[a++] = 1 - age / AREA_S;
       }
       areas.count = a;
-      areas.instanceMatrix.needsUpdate = true;
-      (areaGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute).needsUpdate = true;
-      bursts.instanceMatrix.needsUpdate = true;
-      if (bursts.instanceColor) bursts.instanceColor.needsUpdate = true;
+      uploadUsed(areas.instanceMatrix, a);
+      uploadUsed(areaGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, a);
+      uploadUsed(bursts.instanceMatrix, b);
+      uploadUsed(bursts.instanceColor, b);
     },
     dispose() { for (const o of [marks, rings, bursts, areas]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } },
   };

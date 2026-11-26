@@ -22,6 +22,7 @@ import { attribute, cameraFar, cameraNear, float, normalMap, normalView, positio
 import { gltfLoader } from '../look/ktx2';
 import type { UnitPose } from '../view';
 import { linkLength, scrolledUv, trackRuns } from './trackScroll';
+import { uploadUsed } from '../uploadUsed';
 
 /** The most vehicles of one type drawn at once. */
 const MAX_UNITS = 400;
@@ -161,12 +162,13 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
         lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);
       }
       for (const m of models.values()) for (const level of m.levels) {
-        level.hi.needsUpdate = level.track.needsUpdate = true;
+        uploadUsed(level.hi, level.n);
+        uploadUsed(level.track, level.n);
         for (const nd of level.nodes) {
           if (!nd.inst || !nd.ghost) continue;
           nd.inst.count = nd.ghost.count = level.n;
-          nd.inst.instanceMatrix.needsUpdate = true;
-          if (nd.inst.instanceColor) nd.inst.instanceColor.needsUpdate = true;
+          uploadUsed(nd.inst.instanceMatrix, level.n);
+          uploadUsed(nd.inst.instanceColor, level.n);
         }
       }
     },

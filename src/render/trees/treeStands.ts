@@ -20,6 +20,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
+import { uploadUsed } from '../uploadUsed';
 
 /** The chunk's side, m, and the distance inside which a chunk draws its trees at the near level, m. */
 const CHUNK = 100, NEAR = 140;
@@ -133,8 +134,8 @@ export async function treeStands(bin: Float32Array, urls: readonly string[]): Pr
           for (const mesh of target) (mesh.instanceMatrix.array as Float32Array).set(matrices.subarray(16 * k, 16 * k + 16), 16 * slot);
         }
       }
-      for (const mesh of near) { mesh.count = nNear; mesh.instanceMatrix.needsUpdate = true; }
-      for (const mesh of middle) { mesh.count = nMiddle; mesh.instanceMatrix.needsUpdate = true; }
+      for (const mesh of near) { mesh.count = nNear; uploadUsed(mesh.instanceMatrix, nNear); }
+      for (const mesh of middle) { mesh.count = nMiddle; uploadUsed(mesh.instanceMatrix, nMiddle); }
     });
   };
   return { group, count, update };
