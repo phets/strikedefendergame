@@ -13,9 +13,17 @@ import { Cues, type Cue } from './cues';
 import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
-import { RadioCalls, RadioQueue } from './radioCalls';
+import { clickOf, latch } from './clicks';
+import { RadioCalls, RadioQueue, type RadioCall } from './radioCalls';
 import { callLength, speak } from './radio';
 import { dangerOf, Music } from './music';
+
+/** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
+ * `window.__audio.heard`, never by the game. */
+export const HEARD: string[] = [];
+
+/** Notes that sound `name` was played. */
+const note = (name: string) => { HEARD.push(name); if (HEARD.length > 200) HEARD.shift(); };
 
 /** Where the player's volume and mute are kept. */
 const KEPT = 'strike.audio';
@@ -61,7 +69,7 @@ function desk(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNo
   master.connect(limiter).connect(ctx.destination);
   duck.connect(dull).connect(master);
   const bus = (to: AudioNode, level: number) => { const g = ctx.createGain(); g.gain.value = level; g.connect(to); return g; };
-  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.5), voice: bus(duck, 0.8), panel: bus(master, 0.7) }, master, duck, dull };
+  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.8), voice: bus(duck, 0.9), panel: bus(master, 1) }, master, duck, dull };
 }
 
 /** The game's audio. */
@@ -71,7 +79,7 @@ export function createAudio(): GameAudio {
   let shown: Parameters<GameAudio['screen']>[0] = { is: 'mission' };
   const kept = loadKept();
   let music: Music | null = null;
-  const applyScreen = () => { if (!music) return; if (shown.is === 'result') music.sting(shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
+  const applyScreen = () => { if (!music || !started) return; if (shown.is === 'result') resultMoment(started.ctx, started.buses.panel, music, shown.won, shown.stars); else music.menu(shown.is === 'chapter'); };
   let started: { ctx: AudioContext; buses: Buses; master: GainNode; duck: GainNode; dull: BiquadFilterNode } | null = null;
   const setMaster = () => { if (started) started.master.gain.setTargetAtTime(kept.isMuted ? 0 : kept.volume, started.ctx.currentTime, 0.05); };
   const keep = () => { try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* not kept in this browser */ } };
@@ -85,9 +93,23 @@ export function createAudio(): GameAudio {
     }
     if (started.ctx.state === 'suspended') void started.ctx.resume();
   };
-  window.addEventListener('pointerdown', start, { capture: true });
+  // A press starts the audio, and the panels' presses click (src/audio/clicks.ts).
+  // For the headless checks only: what was played, and the context and buses once started (the mix recordings).
+  (window as { __audio?: unknown }).__audio = { heard: HEARD, get started() { return started; } };
+  window.addEventListener('pointerdown', e => {
+    start();
+    const c = clickOf(e.target as Element | null), d = started;
+    if (!c || !d) return;
+    note(`click:${c}`);
+    if (c === 'refused') sfx.denied(d.ctx, d.buses.panel);
+    else latch(d.ctx, d.buses.panel, c === 'tile');
+  }, { capture: true });
   window.addEventListener('keydown', e => {
     start();
+    // A card's number key latches it as its press would.
+    if (/^Digit[1-9]$/.test(e.code) && started) { note('click:card'); latch(started.ctx, started.buses.panel, false); }
+    // R opens and closes the request tray, as its cap does.
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && started) { note('click:tile'); latch(started.ctx, started.buses.panel, true); }
     if (e.code === 'KeyM') kept.isMuted = !kept.isMuted;
     else if (e.code === 'Minus') kept.volume = Math.max(0, Math.round((kept.volume - 0.1) * 10) / 10);
     else if (e.code === 'Equal') kept.volume = Math.min(1, Math.round((kept.volume + 0.1) * 10) / 10);
@@ -95,7 +117,7 @@ export function createAudio(): GameAudio {
     setMaster(); keep();
   }, { capture: true });
 
-  const calls = new RadioCalls(), radio = new RadioQueue();
+  const calls = new RadioCalls(), radio = new RadioQueue(), waiting: RadioCall[] = [];
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
   return {
@@ -110,7 +132,9 @@ export function createAudio(): GameAudio {
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
     hear(s) {
       const found = cues.next(s), said = calls.next(s.hud);
-      if (!started || started.ctx.state !== 'running') return;
+      // The calls made before the first press (the controller's as the mission opens) wait for the audio to start.
+      if (!started || started.ctx.state !== 'running') { waiting.push(...said.filter(c => c.kind === 'onStation')); return; }
+      if (waiting.length) { said.unshift(...waiting); waiting.length = 0; }
       const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
       lastT = s.clock.time;
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
@@ -119,7 +143,13 @@ export function createAudio(): GameAudio {
       // The radio: one call on the air at a time, in the voice bus (ducked by the pause like the world).
       radio.add(said, ctx.currentTime);
       const call = radio.take(ctx.currentTime, callLength);
-      if (call) speak(ctx, buses.voice, call);
+      if (call) {
+        note(`radio:${call.kind}`);
+        const len = speak(ctx, buses.voice, call), t = ctx.currentTime;
+        // The world steps back under a call (6 dB) so the radio is never masked, and comes back after it.
+        buses.world.gain.setTargetAtTime(0.45, t, 0.05);
+        buses.world.gain.setTargetAtTime(0.9, t + len, 0.25);
+      }
       hearPlanes(ctx, buses.world, ear, s, planes, dt);
       column ??= new EngineVoice(ctx, ENGINE_SOUNDS.column!, buses.world);
       guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
@@ -141,6 +171,25 @@ function dangerIn(s: Snapshot): number {
   return dangerOf({ running, nearestM, hold: p?.hold ?? 1 });
 }
 
+/** The money coming in within a 400 ms window, summed, and its tick's timer (the chits merge: pause-README 2.1). */
+let earning: { sum: number; timer: ReturnType<typeof setTimeout> | null } = { sum: 0, timer: null };
+
+/** Money in: its coin tick as the HUD's chit reaches the counter (520 ms), the chits of 400 ms one sum. */
+function earn(ctx: AudioContext, out: AudioNode, amount: number): void {
+  earning.sum += amount;
+  if (earning.timer) return;
+  earning.timer = setTimeout(() => { sfx.coin(ctx, out, earning.sum, ctx.currentTime + 0.12); earning = { sum: 0, timer: null }; }, 400);
+}
+
+/** A result's moment (pause-README 2.7 and 2.8): won, the sting, the WON stamp at 1350 ms and a ping for each star
+ * every 350 ms after; lost, the falling sting and the LOST stamp at 1550 ms, no stars. */
+function resultMoment(ctx: AudioContext, out: AudioNode, music: Music | null, won: boolean, stars: number): void {
+  const t = ctx.currentTime;
+  music?.sting(won, stars);
+  sfx.stamp(ctx, out, t + (won ? 1.35 : 1.55));
+  if (won) for (let k = 0; k < stars; k++) sfx.starPing(ctx, out, k, t + 1.35 + 0.35 * (k + 1));
+}
+
 /** A pause ducks and dulls the world, the music and the voices (the panels' sounds stay clear). */
 function pauseMix(d: { ctx: AudioContext; duck: GainNode; dull: BiquadFilterNode }, isPaused: boolean): void {
   const t = d.ctx.currentTime;
@@ -160,6 +209,7 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
 
 /** Plays cue `c`. */
 function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null): void {
+  note(c.kind);
   // A sound far off arrives late (its distance over the speed of sound): the flash, then the boom.
   const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
   switch (c.kind) {
@@ -171,12 +221,14 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'crash': sfx.impact(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); sfx.knockedOut(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); break;
     case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
     case 'battery': sfx.battery(ctx, b.world, c.heavy); break;
-    case 'earned': sfx.earned(ctx, b.panel, c.amount); break;
-    case 'bought': sfx.bought(ctx, b.panel); break;
-    case 'ready': sfx.ready(ctx, b.panel); break;
-    case 'positionHit': sfx.alarm(ctx, b.panel, c.share); break;
+    // The HUD's moments (the UI expert's table, pause-README.md 2): each its one sound, timed to its motion.
+    case 'earned': earn(ctx, b.panel, c.amount); break;
+    case 'bought': sfx.purchase(ctx, b.panel); break;
+    case 'ready': sfx.relay(ctx, b.panel); break;
+    case 'positionHit': if (c.share <= 0) sfx.alarm(ctx, b.panel, c.share); else sfx.positionHit(ctx, b.panel); break;
+    case 'countdown': sfx.clockTick(ctx, b.panel, c.left <= 3); break;
+    case 'waveBeaten': sfx.waveBeaten(ctx, b.panel); break;
     case 'pause': sfx.pause(ctx, b.panel, c.isPaused); break;
-    case 'wave': sfx.wave(ctx, b.panel); break;
     // The battle lost: the score's stinger (the endless battle has no result screen to give it).
     case 'lost': if (music) music.sting(false); else sfx.lost(ctx, b.panel); break;
   }
@@ -208,7 +260,8 @@ function hearColumns(ear: Ear, s: Snapshot, voice: EngineVoice): void {
     const h = heardAt(ear, u, ENGINE_SOUNDS.column!.refM), e = h.gain * h.gain;
     power += e; pan += h.pan * e; low += h.lowHz * e;
   }
-  voice.set(Math.min(0.8, Math.sqrt(power)), power > 0 ? pan / power : 0, power > 0 ? low / power : 2000, 1, 0.3);
+  // The columns are a bed under everything, not its top: held low (the full mix's measure, 2026-11-26).
+  voice.set(Math.min(0.3, 0.4 * Math.sqrt(power)), power > 0 ? pan / power : 0, power > 0 ? low / power : 2000, 1, 0.3);
 }
 
 /** The anti-aircraft guns firing, heard from the nearest of them. */

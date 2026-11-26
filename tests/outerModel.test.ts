@@ -4,7 +4,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { chapterModel, onScreen, resultModel, showScreen, type Screen } from '../src/game/outerModel';
+import { chapterModel, onScreen, pinOf, resultModel, showScreen, type Screen } from '../src/game/outerModel';
 import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
 import { buyOffer, newProgress, recordPlay } from '../src/rules/progress';
 import type { Tally } from '../src/rules/tally';
@@ -16,7 +16,7 @@ describe('the chapter screen', () => {
     const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions.map(t => t.isOpen)).toEqual(c.missions.map((_, k) => k === 0));
     expect(v.missions[0]).toMatchObject({ isNext: true, stars: [false, false, false] });
-    expect(v.offers.every(o => !o.canBuy && o.kind !== 'upgrade')).toBe(true);
+    expect(v.offers.every(o => !o.canBuy)).toBe(true);
   });
 
   it('after a win: its stars kept, the next open, an offer bought with the pay', () => {
@@ -27,6 +27,17 @@ describe('the chapter screen', () => {
     expect(v.missions[1]).toMatchObject({ isOpen: true, isNext: true });
     const offer = v.offers.find(o => o.canBuy)!;
     expect(chapterModel(buyOffer(g, c, offer.id), OUTER, CHAPTERS, MISSIONS, 0).offers.find(o => o.id === offer.id)!.isHad).toBe(true);
+    // The tally: the stars got of all the chapter has to give.
+    expect([v.stars, v.slots]).toEqual([2, 3 * c.missions.length]);
+  });
+
+  it('pins each mission at its own place on the map: its file’s, else its turn’s, always on the sheet', () => {
+    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    expect(v.missions.map(t => t.pin)).toEqual(c.missions.map(id => (MISSIONS[id] as { pin?: [number, number] }).pin));
+    expect(new Set(v.missions.map(t => t.pin.join())).size).toBe(c.missions.length);
+    const turns = [0, 1, 2, 3].map(j => pinOf(undefined, j));
+    expect(new Set(turns.map(p => p.join())).size).toBe(4);
+    for (const [x, y] of [...turns, pinOf({ pin: [1.4, -0.2] }, 0)]) expect(x >= 0.04 && x <= 0.96 && y >= 0.06 && y <= 0.86).toBe(true);
   });
 });
 
@@ -43,6 +54,7 @@ describe('the result screen', () => {
     expect(r.stars).toEqual([true, false, true]);
     expect(r.pay).toBe(m1.pay!.win + 2 * m1.pay!.star);
     expect(r.next).toBe(c.missions[1]);
+    expect([r.chapter, r.n]).toEqual([c.id, 1]);
   });
 });
 

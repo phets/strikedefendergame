@@ -192,3 +192,60 @@ export function alarm(ctx: BaseAudioContext, to: AudioNode, share: number, t = c
 export function lost(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
   for (const hz of [220, 261.6, 311.1]) tone(ctx, out, { t, type: 'sawtooth', hz0: hz, hz1: hz / 2, peak: 0.06, attackS: 0.2, decayS: 3.5 });
 }
+
+/** Money in (the HUD's chit reaching the counter): a coin tick, pitched higher with a bigger sum. */
+export function coin(ctx: BaseAudioContext, out: AudioNode, amount: number, t = ctx.currentTime): void {
+  const up = Math.min(12, Math.max(0, Math.log2(Math.max(1, amount / 25)) * 2.5)), hz = 1500 * 2 ** (up / 12);
+  tone(ctx, out, { t, type: 'triangle', hz0: hz, hz1: hz * 0.98, peak: 0.12, attackS: 0.002, decayS: 0.08 });
+  tone(ctx, out, { t: t + 0.045, type: 'sine', hz0: hz * 1.5, hz1: hz * 1.5, peak: 0.08, attackS: 0.002, decayS: 0.14 });
+}
+
+/** A card ready (its lamp on): a relay's click, two contacts closing. */
+export function relay(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  const { white } = noiseOf(ctx);
+  for (const [dt, hz] of [[0, 3500], [0.018, 2200]] as const) burstOf(ctx, out, { t: t + dt, buf: white, chain: [filter(ctx, 'bandpass', hz, 4)], peak: 0.35, attackS: 0.0008, decayS: 0.02 });
+  tone(ctx, out, { t, type: 'sine', hz0: 240, hz1: 120, peak: 0.08, attackS: 0.002, decayS: 0.05 });
+}
+
+/** A purchase: the price tag's snip, then the card's thunk into its rack slot (the HUD's landing at 500 ms). */
+export function purchase(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  const { white, brown } = noiseOf(ctx);
+  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 4000)], peak: 0.14, attackS: 0.001, decayS: 0.03 });
+  burstOf(ctx, out, { t: t + 0.03, buf: white, chain: [filter(ctx, 'highpass', 5000)], peak: 0.1, attackS: 0.001, decayS: 0.025 });
+  burstOf(ctx, out, { t: t + 0.5, buf: brown, chain: [filter(ctx, 'lowpass', 500)], peak: 0.3, attackS: 0.003, decayS: 0.12 });
+  tone(ctx, out, { t: t + 0.5, type: 'sine', hz0: 150, hz1: 70, peak: 0.12, attackS: 0.003, decayS: 0.12 });
+}
+
+/** The position hit: a low thud and one alarm blip. */
+export function positionHit(ctx: BaseAudioContext, to: AudioNode, t = ctx.currentTime): void {
+  const out = trimmed(ctx, to, 0.7);
+  tone(ctx, out, { t, type: 'sine', hz0: 70, hz1: 38, peak: 0.6, attackS: 0.004, decayS: 0.3 });
+  tone(ctx, out, { t: t + 0.04, type: 'square', hz0: 880, hz1: 880, peak: 0.08, attackS: 0.003, decayS: 0.14 });
+}
+
+/** A rubber stamp slammed onto paper (a wave beaten, a result's WON or LOST). */
+export function stamp(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  const { white, brown } = noiseOf(ctx);
+  burstOf(ctx, out, { t, buf: brown, chain: [filter(ctx, 'lowpass', 900)], peak: 0.6, attackS: 0.002, decayS: 0.09 });
+  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'bandpass', 1800, 1.2)], peak: 0.2, attackS: 0.001, decayS: 0.04 });
+}
+
+/** A wave beaten: the stamp and a short rising sting (as the HUD's stamp lands, 250 ms after the slip moves). */
+export function waveBeaten(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  stamp(ctx, out, t + 0.25);
+  [0, 4, 7].forEach((s, k) => tone(ctx, out, { t: t + 0.3 + k * 0.08, type: 'triangle', hz0: 523 * 2 ** (s / 12), hz1: 523 * 2 ** (s / 12), peak: 0.07, attackS: 0.005, decayS: 0.3 }));
+}
+
+/** The wave's clock, each second of its last ten: a tick, the last three louder. */
+export function clockTick(ctx: BaseAudioContext, out: AudioNode, isLoud: boolean, t = ctx.currentTime): void {
+  const { white } = noiseOf(ctx);
+  burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'bandpass', isLoud ? 2600 : 3200, 4)], peak: isLoud ? 0.9 : 0.5, attackS: 0.0008, decayS: 0.03 });
+  if (isLoud) tone(ctx, out, { t, type: 'sine', hz0: 1320, hz1: 1320, peak: 0.1, attackS: 0.002, decayS: 0.1 });
+}
+
+/** A star stamped on the result (the `k`th, each higher). */
+export function starPing(ctx: BaseAudioContext, out: AudioNode, k: number, t = ctx.currentTime): void {
+  const hz = 1046.5 * 2 ** ([0, 4, 7][Math.min(2, k)]! / 12);
+  tone(ctx, out, { t, type: 'sine', hz0: hz, hz1: hz, peak: 0.12, attackS: 0.002, decayS: 0.6 });
+  tone(ctx, out, { t, type: 'sine', hz0: hz * 2.01, hz1: hz * 2.01, peak: 0.03, attackS: 0.002, decayS: 0.3 });
+}

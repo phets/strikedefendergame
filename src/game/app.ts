@@ -12,11 +12,15 @@ import { frameSteps, newClock } from '../rules/clock';
 import { clockPlate } from '../ui/clockPlate';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotsSvg } from '../ui/spots';
+import { waveEntrySvg } from '../ui/waveEntry';
 import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
+import { waveStrip } from '../ui/waveStrip';
+import { pausePanel } from '../ui/pausePanel';
+import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel, loadKept } from '../ui/balancePanel';
@@ -47,6 +51,10 @@ declare global {
       pick(k: number): void;
       /** Sets the money (for the screenshots' runs) and reads it. */
       setMoney(n: number): void;
+      /** For the HUD's pictures: shoots the fleet's `k`-th asset down (an aircraft), and shows on the picked asset the
+       * loss a pass being drawn would cost (`null` ends it). */
+      shootDown(k: number): void;
+      stageForecast(loss: number | null): void;
       money(): number;
       /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
       pickType(template: string): boolean;
@@ -206,6 +214,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   const shop = economyPanel(document.body.appendChild(document.createElement('div')));
+  const strip = waveStrip(document.body.appendChild(document.createElement('div')));
   // The request tray: an item bought is on its way (the rules take the purchase).
   const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id));
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
@@ -222,7 +231,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
     pickedAt = performance.now();
   });
-  const plate = clockPlate(status, clock);
+  // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
+  const panel = pausePanel(pauseActionsOf(audio, clock));
+  const plate = clockPlate(status, clock, () => panel.toggle());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -280,11 +291,15 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const egress = egressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
+  /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
+  let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
   window.__strike = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
+    shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    stageForecast: loss => { stagedLoss = loss; },
     money: () => battle.money,
     pickType: (template: string) => { const k = battle.fleet.findIndex(a => (a.template ?? a.id) === template && !isDown(battle, a)); if (k >= 0) picked = k; return k >= 0; },
     forecastLoss: () => forecastCache.value?.loss ?? null,
@@ -355,21 +370,26 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
     });
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
-    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
+    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null }, clock);
     const position = { id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: Math.max(0, battle.hold / pos.hold), inside: battle.inside };
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions: [position], prepared, unitShots: unitShotsOf(), hud };
     view.draw(snapshot);
     // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
     audio.hear(snapshot);
-    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${spotsSvg({ ...ground, az: () => camera.az }, spotViews())}${orders.draw()}</svg>`;
+    // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
+    const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
+    const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
+    overlay.innerHTML = `<svg>${positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })}${threatSvg(ground, threatOf())}${waveEntrySvg({ ...ground, az: () => camera.az }, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotsSvg({ ...ground, az: () => camera.az }, spotViews())}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);
     shop.update(hud);
     tray.update(hud.shop);
+    strip.update(hud);
     keepTrails();
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));
+    panel.update(clock.isPaused);
     frames++;
     requestAnimationFrame(frame);
   };
