@@ -105,7 +105,8 @@ const DEPTH_HAZE = { halfAt: 7000, most: 0.96 } as const, HORIZON = new THREE.Co
 export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight): void {
   for (const o of scene.children) {
     const h = o as THREE.HemisphereLight;
-    if (h.isHemisphereLight) { h.color.set(0xb4cce6); h.intensity = tuned('fill', 1.25); }
+    // (Its ground half warm and brighter: the sunlit ground's bounce, so a wall in shade is warm, not grey.)
+    if (h.isHemisphereLight) { h.color.set(0xb4cce6); h.groundColor.set(0xa58458); h.intensity = tuned('fill', 1.15); }
   }
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 12000 });
@@ -122,7 +123,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const scenePass = pass(scene, camera);
   scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
-  const occlusion = ao(depth, scenePass.getTextureNode('normal'), camera).getTextureNode().r;
+  // (Reaching 2.5 m, not GTAO's 0.25: from the play view that found nothing; this darkens the gaps between houses and
+  // the ground at their walls.)
+  const gtao = ao(depth, scenePass.getTextureNode('normal'), camera);
+  gtao.radius.value = tuned('aoRadius', 2.5);
+  const occlusion = gtao.getTextureNode().r;
   // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
   // its shadow). ?noao: the chain without GTAO (a test switch for the look pages).
   const lit = tuned('noao', 0) ? color.rgb : color.rgb.mul(occlusion.mul(0.6).add(0.4));
