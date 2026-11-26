@@ -14,9 +14,22 @@ import struck from './plates/hud-plate-tag-struck.webp?inline';
 import tag from './plates/hud-plate-tag.webp?inline';
 import capUp from './plates/hud-plate-button-round-up.webp?inline';
 import capDown from './plates/hud-plate-button-round-pressed.webp?inline';
+import keyUp from './plates/hud-plate-button-square-up.webp?inline';
+import keyDown from './plates/hud-plate-button-square-pressed.webp?inline';
+import acetate from './plates/hud-plate-acetate.webp?inline';
+import stencil from './fonts/kit-stencil.ttf?url';
+import digits from './fonts/kit-digits.ttf?url';
 
 /** The material plates (src/ui/plates: generated images), by their variable's name in the sheet. */
-const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, 'cap-up': capUp, 'cap-down': capDown };
+const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, acetate, 'cap-up': capUp, 'cap-down': capDown, 'key-up': keyUp, 'key-down': keyDown };
+
+/** The kit's one family, "Kit", of two bundled faces (src/ui/fonts, each a subset under the SIL Open Font License, its
+ * text beside it): a stencil for names (capitals, the space, the hyphen) and a display mono for numerals and their
+ * signs. Each answers only for its own characters, so the sheet's one variable (--kit-face) names one family. */
+const FACES: readonly { url: string; unicodeRange: string }[] = [
+  { url: stencil, unicodeRange: 'U+20, U+2D, U+41-5A' },
+  { url: digits, unicodeRange: 'U+24-25, U+2B, U+2E-3A, U+78, U+D7, U+2212' },
+];
 
 /** Each picture's URL as the page can load it, by its URL in the build: a data URL as it is; a file the page's own
  * fetch answers (the look's one-file build keeps its files inside the page, tools/lookGame.mjs), fetched once and
@@ -29,7 +42,7 @@ const pictureOf = (url: string): Promise<string> => {
 
 /** Puts the kit's sheet in the page (once) and marks `host` as one of the kit's things; `own` is that thing's own
  * sheet, put in the page once under `own.id`. The plates follow as the sheet's variables once they are loaded (with
- * its plate, the solid metal needs no paint under it). */
+ * its plate, the solid metal needs no paint under it), and the kit's two faces. */
 export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): void {
   const add = (id: string, textContent: string) => document.head.appendChild(Object.assign(document.createElement('style'), { id, textContent }));
   if (own && !document.getElementById(own.id)) add(own.id, own.sheet);
@@ -37,6 +50,7 @@ export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): 
     add('kit-sheet', sheet);
     void Promise.all(Object.entries(PLATES).map(async ([name, url]) => `--kit-plate-${name}: url("${await pictureOf(url)}");`))
       .then(vars => add('kit-plates', `.kit { ${vars.join(' ')} } .kit .kit-solid { background: none; }`), () => { /* The painted fallbacks stay. */ });
+    for (const f of FACES) void pictureOf(f.url).then(src => new FontFace('Kit', `url("${src}")`, { unicodeRange: f.unicodeRange }).load()).then(face => document.fonts.add(face), () => { /* The system face stays. */ });
   }
   host.classList.add('kit');
 }
