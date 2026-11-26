@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { isLost, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
+import { isLost, lookBalance, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules, tested on a small made-up road: east to west into the position at the origin.
-const B: Balance = { ...(balance as unknown as Balance), position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
-const A = B.assets[0]!;
+const BASE: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
+const B = BASE, A = B.assets[0]!, W = A.weapons[0]!;
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
 const run = (s: ReturnType<typeof newBattle>, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, B); };
 
@@ -13,17 +13,17 @@ describe('the battle', () => {
   it('sends a column down the road at its speed', () => {
     const s = newBattle([route], B, 1);
     run(s, B.column.firstAt + 10);
-    expect(s.vehicles.length).toBe(B.column.vehicles);
+    expect(s.vehicles.length).toBe(B.column.types.length);
     expect(s.vehicles[0]!.along).toBeCloseTo(10 * B.column.speed, 0);
   });
   it('knocks out vehicles where a strike drawn over the column lands', () => {
     const s = newBattle([route], B, 1);
     run(s, B.column.firstAt + 20);
-    const lead = s.vehicles[0]!, ahead = lead.along + B.column.speed * A.toImpact - 3 * B.column.gap;
+    const lead = s.vehicles[0]!, ahead = lead.along + B.column.speed * W.toImpact - 3 * B.column.gap;
     const a = vehiclePlace(s, { ...lead, along: ahead - 150 }), z = vehiclePlace(s, { ...lead, along: ahead + 150 });
-    expect(orderStrike(s, A, a, z)).toBe(true);
-    expect(orderStrike(s, A, a, z)).toBe(false);
-    run(s, A.toImpact + 1);
+    expect(orderStrike(s, A, W, a, z)).toBe(true);
+    expect(orderStrike(s, A, W, a, z)).toBe(false);
+    run(s, W.toImpact + 1);
     expect(s.kills).toBeGreaterThan(2);
   });
   it('loses the position when the enemy sits in it long enough, and sends no more columns then', () => {
@@ -34,7 +34,7 @@ describe('the battle', () => {
     const sent = s.sent;
     run(s, B.column.every * 2);
     expect(s.sent).toBe(sent);
-    expect(orderStrike(s, A, { x: 0, y: 0 }, { x: 100, y: 0 })).toBe(false);
+    expect(orderStrike(s, A, W, { x: 0, y: 0 }, { x: 100, y: 0 })).toBe(false);
   });
   it('says where each vehicle will be at impact: ahead of it along its road', () => {
     const s = newBattle([route], B, 1);
@@ -47,18 +47,20 @@ describe('the battle', () => {
   it('hurts every vehicle the mark of a hit touches: what is seen is what happened', () => {
     // Every asset, a strike drawn over the column, many seeds: when the hits land, any mark (the hit's area at its
     // true radius) that touches a vehicle's body must have taken hit points from it.
-    for (const a of B.assets) for (let seed = 1; seed <= 6; seed++) {
+    // Every weapon that lands on an area (the guided missile's own test is in tests/air.test.ts).
+    // With the map's body and the look's (the owner's 1.5x life on the patch).
+    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of a.weapons.filter(q => !q.guided)) for (let seed = 1; seed <= 6; seed++) {
       const s = newBattle([route], B, seed);
       run(s, B.column.firstAt + 25);
-      const lead = s.vehicles[0]!, at = lead.along + B.column.speed * a.toImpact - 2 * B.column.gap;
+      const lead = s.vehicles[0]!, at = lead.along + B.column.speed * w.toImpact - 2 * B.column.gap;
       const p = vehiclePlace(s, { ...lead, along: at - 120 }), q = vehiclePlace(s, { ...lead, along: at + 120 });
-      expect(orderStrike(s, a, p, q)).toBe(true);
+      expect(orderStrike(s, a, w, p, q)).toBe(true);
       // Stepped to the step the hits land on: the vehicles stand where they were when the hits burst.
       while (s.strikes.length) step(s, B);
       expect(s.bursts.length).toBeGreaterThan(0);
       for (const v of s.vehicles.filter(w => w.along >= 0)) {
         const where = vehiclePlace(s, v), isTouched = s.bursts.some(b => Math.hypot(b.x - where.x, b.y - where.y) < b.radius + B.column.body);
-        if (isTouched) expect(v.hp, `${a.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(B.column.hp);
+        if (isTouched) expect(v.hp, `body ${B.column.body} ${a.id} ${w.id} seed ${seed}: ${v.id} under a mark took nothing`).toBeLessThan(typeOf(B, v).hp);
       }
     }
   });
@@ -74,7 +76,7 @@ describe('the battle', () => {
     const play = (seed: number) => {
       const s = newBattle([route], B, seed);
       run(s, 30);
-      orderStrike(s, A, { x: 2800, y: 0 }, { x: 2600, y: 0 });
+      orderStrike(s, A, W, { x: 2800, y: 0 }, { x: 2600, y: 0 });
       run(s, 30);
       return JSON.stringify({ k: s.kills, v: s.vehicles, b: s.bursts, h: s.hold });
     };
