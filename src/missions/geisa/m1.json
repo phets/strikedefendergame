@@ -76,14 +76,15 @@
       "light"
     ]
   },
+  "expects": [],
   "stars": [
     {
-      "is": "noLoss",
-      "n": 0
+      "is": "thrift",
+      "x": 500
     },
     {
-      "is": "tempo",
-      "n": 5
+      "is": "hold",
+      "x": 95
     }
   ],
   "pay": {

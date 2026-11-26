@@ -1,0 +1,44 @@
+// The missions' bot tables (a video game; OL5): each mission of the chapters played by the scripted player
+// (src/rules/bot.ts) over many seeds, without and with the upgrade its third star is balanced against
+// (thirdStarNeeds). Prints, per strategy, the wins, the runs with every star, and each condition's figures on the won
+// runs (quartiles) and how often it is met, so the thresholds can be set where the last star is out of reach without
+// the upgrade and within reach with it (the owner: "Gaining the last star must require an upgrade"). The player has the
+// chapter's start and the types the mission expects (its `expects`). Not part of the check (minutes):
+// npx vite-node tools/missions.ts [runs] [mission ids...]
+import { readFileSync } from 'node:fs';
+import balance from '../src/balance.json';
+import { lookBalance, step, type Balance } from '../src/rules/battle';
+import { play, type Strategy } from '../src/rules/bot';
+import { roadGraph } from '../src/rules/roadGraph';
+import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
+import { figureOf, isMet } from '../src/rules/stars';
+import { newTally, watch } from '../src/rules/tally';
+import type { Chapter } from '../src/rules/chapter';
+import { CHAPTERS, MISSIONS } from '../src/missions';
+
+const B = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
+const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a));
+const graph = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender'];
+
+/** One run of mission `m`: won or not, and each condition's figure and whether it was met. */
+export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, withUpgrade: boolean) {
+  const had = [...(c.start ?? []), ...(m.expects ?? []), ...(withUpgrade && m.thirdStarNeeds ? [m.thirdStarNeeds] : [])];
+  const { balance: b, battle: s } = startMission(graph, B, { ...m, seed }, had, c.offers), t = newTally(s);
+  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0) play(s, b, how); }
+  return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)) };
+}
+
+const q = (xs: number[], f: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(f * s.length))]!) : NaN; };
+
+for (const c of CHAPTERS) for (const id of c.missions) {
+  if (only.length && !only.includes(id)) continue;
+  const m = MISSIONS[id]!;
+  console.log(`\n${id}: ${m.stars.map(s => JSON.stringify(s)).join(' ')}; third star needs ${m.thirdStarNeeds ?? '-'}`);
+  for (const how of STRATEGIES) for (const up of [false, true]) {
+    const runs = Array.from({ length: RUNS }, (_, k) => runMission(m, c, how, m.seed + k, up)), won = runs.filter(r => r.won);
+    const cols = m.stars.map((s, j) => `${s.is} ${q(won.map(r => r.figures[j]!), 0.25)}/${q(won.map(r => r.figures[j]!), 0.5)}/${q(won.map(r => r.figures[j]!), 0.75)} met ${won.filter(r => r.met[j]).length}`);
+    const all = won.filter(r => r.met.every(Boolean)).length;
+    console.log(`  ${how.padEnd(8)} ${up ? 'up' : '--'} won ${String(won.length).padStart(2)}/${RUNS}  all stars ${String(all).padStart(2)}  ${cols.join('   ')}`);
+  }
+}
