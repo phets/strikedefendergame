@@ -142,7 +142,7 @@ async function start(): Promise<void> {
     // The aircraft's window with the pointer over it (the chase camera under the aircraft, a store lit): the pointer
     // held on the pane's middle each frame.
     facing: () => { views.square!(); pickedK = 0; },
-    hover: () => { views.square!(); follow = () => dispatchEvent(new PointerEvent('pointermove', { clientX: innerWidth * 0.76, clientY: innerHeight * 0.82 })); },
+    hover: () => { views.square!(); follow = () => dispatchEvent(new PointerEvent('pointermove', { clientX: innerWidth * 0.16, clientY: innerHeight * 0.62 })); },
     // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
