@@ -1,0 +1,94 @@
+/**
+ * The outer loop on the page (a video game; OL7, bare): what the page plays, chosen by its address. `?mission=<id>`
+ * plays that mission (its file laid over the table, the types the player has unlocked in the shop) and ends it on its
+ * outcome with the result screen; `?mission=free` plays today's endless battle (the tests' and the screenshots'); no
+ * mission shows the chapter screen. Each screen's control loads the page again with the mission it names, so every
+ * mission starts from a fresh page. The progress is saved after every result (src/game/save.ts). Each screen shown is
+ * told to its followers (src/game/outerModel.ts `onScreen`: the sound's hook).
+ *
+ * @module
+ */
+import { CHAPTERS, MISSIONS, OUTER } from '../missions';
+import type { Balance, Battle } from '../rules/battle';
+import type { Chapter } from '../rules/chapter';
+import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
+import { buyOffer, recordPlay, type Progress } from '../rules/progress';
+import { newTally, watch } from '../rules/tally';
+import { isMet } from '../rules/stars';
+import { starsEarned } from '../rules/chapter';
+import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
+import { chapterModel, resultModel, showScreen } from './outerModel';
+import { loadProgress, saveProgress, type Store } from './save';
+
+/** The page's play: its seed, and for a mission what watches its end. */
+export interface Play { seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean } }
+
+/** The browser's storage, or a map for this page only where it is refused. */
+function storeOf(): Store {
+  try { localStorage.getItem('x'); return localStorage; } catch {
+    const m = new Map<string, string>();
+    return { getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
+  }
+}
+
+/** Loads the page again playing mission `id` (none: the chapter screen), its other parameters kept. */
+function go(id?: string): void {
+  const u = new URL(location.href);
+  if (id) u.searchParams.set('mission', id); else u.searchParams.delete('mission');
+  location.href = u.href;
+}
+
+/** A screen's host over the whole page. */
+const host = () => document.body.appendChild(document.createElement('div'));
+
+/** The chapter screen (the first chapter for now), drawn again after each purchase. */
+function showChapter(store: Store, g: Progress): void {
+  const at = host();
+  const draw = (p: Progress) => chapterScreen(at, chapterModel(p, OUTER, CHAPTERS, MISSIONS, 0), go, id => {
+    const after = buyOffer(p, CHAPTERS[0]!, id);
+    saveProgress(store, after);
+    draw(after);
+  });
+  draw(g);
+  showScreen({ is: 'chapter' });
+}
+
+/** The chapter that holds mission `id`. */
+const chapterOf = (id: string): Chapter | undefined => CHAPTERS.find(c => c.missions.includes(id));
+
+/** The watch over mission `m`'s battle: its tally kept each step; at its outcome, the play recorded and saved and
+ * the result screen shown, once; true from then on. */
+function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Battle) {
+  const t = newTally(s);
+  let isOver = false;
+  return {
+    afterStep(b: Balance): boolean {
+      if (isOver) return true;
+      watch(t, s, b);
+      const o = outcomeOf(s, m);
+      if (!o) return false;
+      isOver = true;
+      const won = o === 'won', stars = starsEarned(OUTER, won, m.stars.map(q => isMet(t, q)));
+      const played = { won, stars, kills: s.earned.reduce((a, e) => a + e.amount, 0), unspent: s.money };
+      const after = recordPlay(g, OUTER, c, m.id, played, m.pay);
+      saveProgress(store, after);
+      const r = resultModel(OUTER, c, m, t, played, g, after);
+      showScreen({ is: 'result', id: m.id, won, stars: r.stars });
+      resultScreen(host(), r, () => go(m.id), r.next ? () => go(r.next!) : undefined, () => go());
+      return true;
+    },
+  };
+}
+
+/** What the page plays, from its address: a mission laid over `table` (changed in place, so the game reads it), the
+ * endless battle, or the chapter screen shown (undefined: nothing to play). */
+export function beginPlay(table: Balance): Play | undefined {
+  const id = new URLSearchParams(location.search).get('mission');
+  if (id === 'free') return { seed: 1985 };
+  const store = storeOf(), g = loadProgress(store, CHAPTERS[0]?.start ?? []);
+  const m = id ? MISSIONS[id] : undefined, c = id ? chapterOf(id) : undefined;
+  if (!m || !c) { showChapter(store, g); return undefined; }
+  Object.assign(table, missionBalance(table, m, g.unlocked));
+  showScreen({ is: 'mission', id: m.id });
+  return { seed: m.seed, watch: s => watchMission(store, g, c, m, s) };
+}
