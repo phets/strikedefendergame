@@ -4,7 +4,8 @@
  * what fired, at what, when; the picture decides nothing):
  *
  * - **a TOW** (the Bradley's): a flash and a puff of back-blast at its launcher, the missile flying slow and low to its
- *   target with a bright head and a white trail that hangs and thins, a flash where it hits; the launcher is raised
+ *   target, wobbling a little on its wire, with a small bright head and a trail of smoke puffs (sized in metres, so it
+ *   never balloons near the camera) that thicken, drift downwind and fade, a flash where it hits; the launcher is raised
  *   while a shot of its is in the air or its trail still hangs (`raised`, lookUnits.ts);
  * - **a gun** (the tank's): a muzzle flash and a burst of dust in front of the muzzle, a tracer streaking to the target,
  *   a spark where it strikes.
@@ -16,18 +17,24 @@
 
 import type { UnitShot, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
-import type { LoosePuff } from './smoke';
+import { WIND, type LoosePuff } from './smoke';
 
 /** A TOW: its speed, m/s (slower than a real one, ~280, to be seen); its height over the ground in flight, m; its trail's
  * life, s, stretches and width, px; the launcher's height over the ground, m. */
-const TOW = { speed: 170, height: 3.5, trail: 7, steps: 18, px: 4, launcher: 3.2 } as const;
-/** A gun: its tracer's speed, m/s, streak (a share of its path) and width, px; the muzzle's height over the ground, m. */
-const GUN = { speed: 1400, streak: 0.12, px: 5, muzzle: 2.6 } as const;
+const TOW = { speed: 170, height: 3.5, trail: 7, launcher: 3.2 } as const;
+/** A TOW's smoke: a puff every this many metres of its path, each's size (m, birth and end), density and colour
+ * (linear); its wobble on the wire, m, and how many swings over its flight. */
+const TRAIL = { every: 2.5, from: 1.5, to: 5.5, density: 0.6, colour: [0.86, 0.86, 0.84], wobble: 1.6, swings: 3.5 } as const;
+/** A gun: its tracer's speed, m/s, streak's length, m (short: a long one read as a white stick) and width, px; the
+ * muzzle's height over the ground, m. */
+const GUN = { speed: 1400, streak: 15, px: 3, muzzle: 2.6 } as const;
 /** A flash's life, s, and size on the screen, px (the muzzle's, a launch's, a hit's). */
-const FLASH = { life: 0.3, muzzle: 26, launch: 22, hit: 30 } as const;
+const FLASH = { life: 0.3, muzzle: 48, launch: 30, hit: 34 } as const;
 /** The smoke at a shot (a TOW's back-blast, the gun's muzzle dust): its life, s, size (m, birth and end), colour (linear)
  * and puffs. */
-const BLAST = { life: 2.5, from: 2, to: 7, colour: [0.55, 0.52, 0.47], puffs: 3 } as const;
+const BLAST = { life: 2.5, from: 3, to: 10, colour: [0.6, 0.56, 0.48], puffs: 3 } as const;
+/** How far in front of the gun its muzzle dust rises, m (clear of the scrape's parapet). */
+const DUST_AHEAD = 10;
 /** How long after its shot a unit's launcher stays raised, s (its missile's flight and the trail hanging). */
 const RAISED_S = 8;
 
@@ -49,18 +56,26 @@ export function unitFire() {
   };
   const tow = (sh: UnitShot, age: number) => {
     const from = xyz(sh.from, TOW.launcher), to = xyz(sh.to, 1.5), run = Math.hypot(to.x - from.x, to.y - from.y);
-    const flight = run / TOW.speed, head = Math.min(1, age / flight);
-    // (Flying low: a little above the line between launcher and target.)
-    const path = (s: number) => { const p = along(from, to, s); p.z += Math.sin(Math.PI * s) * TOW.height; return p; };
+    const flight = run / TOW.speed, head = Math.min(1, age / flight), side = { x: -(to.y - from.y) / Math.max(1, run), y: (to.x - from.x) / Math.max(1, run) };
+    // (Flying low, a little above the line between launcher and target, swinging gently on its wire, the swing
+    // fading as it nears the target.)
+    const path = (s: number) => {
+      const p = along(from, to, s), w = Math.sin(s * TRAIL.swings * 2 * Math.PI + sh.t) * TRAIL.wobble * Math.sin(Math.PI * Math.min(1, s * 1.2));
+      p.x += side.x * w; p.y += side.y * w; p.z += Math.sin(Math.PI * s) * TOW.height + 0.4 * w;
+      return p;
+    };
     if (age < RAISED_S) raised.add(sh.unit);
     if (age < FLASH.life) flashes.push({ at: from, age: age / FLASH.life, px: FLASH.launch });
     blast(from, age, sh.t % 1);
-    for (let j = 0; j < TOW.steps; j++) {
-      const s0 = j / TOW.steps, s1 = Math.min(head, (j + 1) / TOW.steps);
-      if (s0 >= head) break;
-      const a = age - s1 * flight;
+    // Its smoke: a puff every TRAIL.every metres it has flown, born as it passed, thickening, drifting, fading.
+    const steps = Math.max(2, Math.ceil(run / TRAIL.every));
+    for (let j = 0; j <= steps; j++) {
+      const s = j / steps;
+      if (s > head) break;
+      const a = age - s * flight;
       if (a > TOW.trail) continue;
-      trails.push({ from: path(s0), to: path(s1), age: Math.max(0, a) / TOW.trail, px: TOW.px });
+      const f = Math.max(0, a) / TOW.trail, p = path(s);
+      puffs.push({ x: p.x + WIND[0] * a * 0.6, y: p.y + WIND[1] * a * 0.6, z: p.z + a * 0.25, size: TRAIL.from + (TRAIL.to - TRAIL.from) * Math.sqrt(f), f, colour: TRAIL.colour, density: TRAIL.density, seed: (j * 0.137 + sh.t) % 1 });
     }
     if (head < 1) sparks.push({ at: path(head) });
     else if (age - flight < FLASH.life) flashes.push({ at: to, age: (age - flight) / FLASH.life, px: FLASH.hit });
@@ -69,8 +84,10 @@ export function unitFire() {
     const from = xyz(sh.from, GUN.muzzle), to = xyz(sh.to, 1.5), run = Math.hypot(to.x - from.x, to.y - from.y);
     const flight = Math.max(0.05, run / GUN.speed), s = age / flight;
     if (age < FLASH.life) flashes.push({ at: from, age: age / FLASH.life, px: FLASH.muzzle });
-    blast({ x: from.x, y: from.y, z: sh.from.z }, age, sh.t % 1);
-    if (s < 1) rounds.push({ from: along(from, to, Math.max(0, s - GUN.streak)), to: along(from, to, s), alpha: 1, px: GUN.px });
+    // (Its dust out in front, beyond the parapet the vehicle sits behind.)
+    const ahead = along(from, to, Math.min(0.5, DUST_AHEAD / Math.max(1, run)));
+    blast({ x: ahead.x, y: ahead.y, z: sh.from.z }, age, sh.t % 1);
+    if (s < 1) { rounds.push({ from: along(from, to, Math.max(0, s - GUN.streak / Math.max(1, run))), to: along(from, to, s), alpha: 1, px: GUN.px }); sparks.push({ at: along(from, to, s) }); }
     else if (age - flight < FLASH.life) flashes.push({ at: to, age: (age - flight) / FLASH.life, px: FLASH.hit * 0.7 });
   };
   return {

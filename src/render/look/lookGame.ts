@@ -52,8 +52,11 @@ const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16'
  * at the nearest enemy within its reach, the M3 a TOW, the M1 its gun; each kept SHOT_KEEP s for the picture. */
 const SHOT_EVERY = 6, SHOT_KEEP = 8, SHOT_REACH = 2000;
 const shotLog: UnitShot[] = [];
+const SHOT_AGE = new URLSearchParams(location.search).has('shotage') ? Number(new URLSearchParams(location.search).get('shotage')) : null;
 const testShots = (units: readonly UnitPose[], time: number): readonly UnitShot[] => {
   if (!OURS.length) return [];
+  // (`?shotage=<s>`: every one of ours caught that long after a shot, for the pictures.)
+  if (SHOT_AGE !== null) return units.filter(u => u.side === 'ours').flatMap(u => { const foe = units.filter(v => v.side !== 'ours' && v.health > 0).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0]; return foe ? [{ unit: u.id, weapon: u.type === 'm3' ? 'tow' as const : 'gun' as const, from: { x: u.x, y: u.y, z: u.z }, to: { x: foe.x, y: foe.y, z: foe.z }, t: time - SHOT_AGE }] : []; });
   while (shotLog.length && time - shotLog[0]!.t > SHOT_KEEP) shotLog.shift();
   for (const u of units) {
     if (u.side !== 'ours' || u.health <= 0) continue;
@@ -164,6 +167,8 @@ async function start(): Promise<void> {
     // Ours firing (`?prepared=1`): over the M3 and over the M1 from 600 m.
     m3Fire: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
     m1Fire: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 600 }),
+    m1Fire424: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (200 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    m3Fire424: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
     m3Near: () => Object.assign(camera, { at: { x: 197, y: -4249 }, az: (200 * Math.PI) / 180, el: 0.7, dist: 90 }),
     // The parked fleet (`?fleet=1`) over meadow and over woods, from where each is at its least size on the screen.
     fleetMeadow: () => Object.assign(camera, { at: { x: 1290, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
