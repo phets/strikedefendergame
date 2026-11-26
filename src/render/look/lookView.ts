@@ -9,7 +9,7 @@
  * - **What flies** (src/render/units/flightFx.ts): missiles and their trails, contrails, tracks, tracer, flashes.
  * - **Picking** (`groundAt`): the camera's ray marched over the drawn ground (the patch's heights; the area's grid
  *   outside it), so an order lands where the ground is drawn, not on the stand-in's.
- * - **`project`, `metresPerPx`** as the stand-in view's, with this view's camera.
+ * - **`project`, `metresPerPx`, `groundAt`** as the stand-in view's, with the camera of the frame on the screen.
  *
  * Rendering decides nothing: the rules' x and y are drawn as they are; only heights come from the drawn ground.
  *
@@ -127,6 +127,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
+  /** The camera of the frame on the screen, and of the frame being drawn: the page's marks (the SVG overlay, the clicks)
+   * follow the picture shown, not the camera already moved for the next frame. */
+  const shown = cam.clone(), drawing = cam.clone();
+  const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
   let inFlight = false, lastGpu: number | null = null;
 
   /** The camera placed where the state says, kept above the drawn ground. */
@@ -142,7 +146,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const pick = (px: number, py: number) => {
     const r = canvas.getBoundingClientRect();
     ndc.set(((px - r.left) / r.width) * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, cam);
+    ray.setFromCamera(ndc, shown);
     const o = ray.ray.origin, d = ray.ray.direction, at = (t: number) => ({ x: o.x + d.x * t, y: -(o.z + d.z * t), z: o.y + d.y * t });
     const above = (t: number) => { const p = at(t); return p.z - heightAt(p.x, p.y); };
     let t0 = 0, t1 = PICK.step;
@@ -180,6 +184,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     listen(on) { picks = on; },
     draw(s: Snapshot) {
       if (stages.firstDraw === undefined) { stages.firstDraw = Math.round(performance.now() - t0); progress(SHARE.firstDraw!); }
+      // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
+      // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
+      // owner at 3 fps: "the symbology lags the 3d view").
+      if (inFlight) return;
       const now = performance.now();
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
@@ -199,15 +207,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
         if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
       }
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
-      // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
-      if (inFlight) return;
       inFlight = true;
+      // The camera this frame is drawn with: the one on the screen once it is shown (project, groundAt, metresPerPx).
+      drawing.copy(cam);
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { if (stages.firstFrame === undefined) { stages.firstFrame = Math.round(performance.now() - t0); progress(1, 'playing'); } }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); if (lastFrameAt) ladder.frame(done - lastFrameAt); lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { if (stages.firstFrame === undefined) { stages.firstFrame = Math.round(performance.now() - t0); progress(1, 'playing'); } }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       renderer.setSize(width, height, false);
@@ -219,10 +227,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
     groundAt: pick,
     project(p) {
       const r = canvas.getBoundingClientRect();
-      v.set(p.x, p.z, -p.y).project(cam);
+      v.set(p.x, p.z, -p.y).project(shown);
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
-    metresPerPx: p => perPx(p.x, p.y, p.z),
+    metresPerPx: p => shownPerPx(p.x, p.y, p.z),
     async inset(from, target) {
       await look.inset(from, target);
       const ms = await renderer.resolveTimestampsAsync('render');
