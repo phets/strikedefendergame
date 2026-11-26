@@ -6,6 +6,7 @@
  * - **Vehicles** (src/render/units/lookUnits.ts): the T-72 by each UnitPose, draped on the drawn ground.
  * - **Rings, scorch marks, bursts** (src/render/units/groundMarks.ts): in the world, on the ground, soft-edged.
  * - **Aircraft** (src/render/standin/aircraft.ts, until the A-10's model): an arrowhead, its drop line and shadow.
+ * - **What flies** (src/render/units/flightFx.ts): missiles and their trails, contrails, tracks, tracer, flashes.
  * - **Picking** (`groundAt`): the camera's ray marched over the drawn ground (the patch's heights; the area's grid
  *   outside it), so an order lands where the ground is drawn, not on the stand-in's.
  * - **`project`, `metresPerPx`** as the stand-in view's, with this view's camera.
@@ -25,6 +26,7 @@ import { groundMarks } from '../units/groundMarks';
 import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
+import { flightFx } from '../units/flightFx';
 import balance from '../../balance.json';
 
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
@@ -58,7 +60,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
   const units = await lookUnits(scene, new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, heightAt, isAntiAir);
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt);
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10.
-  const planes = aircraftLayer(scene);
+  const planes = aircraftLayer(scene), fx = flightFx(scene, heightAt);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
   let inFlight = false, lastGpu: number | null = null;
@@ -97,6 +99,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       markers.update(s.units, cam, perPx);
       smokes.update(s.marks, s.clock.time, cam);
       planes.update(s.aircraft, perPx, heightAt);
+      fx.update(s, cam, perPx);
       marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       // One frame in flight at a time (the post chain renders asynchronously); a frame asked for meanwhile is skipped.
       if (inFlight) return;
@@ -126,6 +129,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement): Pro
       markers.dispose();
       smokes.dispose();
       planes.dispose();
+      fx.dispose();
       renderer.dispose();
     },
   };

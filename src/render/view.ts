@@ -20,6 +20,13 @@ export type { AircraftPose, BurstPose, UnitPose };
  * its limits. */
 export interface CameraState { at: { x: number; y: number }; az: number; el: number; dist: number }
 
+/** A point of the rules' frame with its height, m (z above sea level). */
+export interface Xyz { x: number; y: number; z: number }
+/** One of the player's guided missiles in the air (battle.missiles with `at`): where (z its height ABOVE THE GROUND,
+ * as the rules hold it), its heading (rad, clockwise from north) and climb (rad, up positive), from its motion between
+ * frames. */
+export interface MissilePose { id: string; x: number; y: number; z: number; heading: number; climb: number }
+
 /** What the game hands the picture each frame. Positions carry their height (z, m): the rules place them. */
 export interface Snapshot {
   /** The game time, s, and the speed (for effects drawn by time). */
@@ -31,8 +38,15 @@ export interface Snapshot {
   bursts: readonly BurstPose[];
   /** Every hit that has landed (a lasting scorch mark each). */
   marks: readonly BurstPose[];
-  /** The aircraft on their passes. */
+  /** The aircraft on their passes (one shot down with its health 0, falling). */
   aircraft: readonly AircraftPose[];
+  /** The player's guided missiles in the air. */
+  missiles: readonly MissilePose[];
+  /** Each anti-aircraft gun firing this frame: from the vehicle to the aircraft it fires at (battle.gunsOn). */
+  aaGuns: readonly { from: Xyz; to: Xyz }[];
+  /** Each anti-aircraft missile fired (battle.shots): from where, at which aircraft (its id in `aircraft`), when, s. The
+   * rules' hit is at once; the picture draws its trail by time. */
+  aaMissiles: readonly { from: Xyz; flight: string; t: number }[];
 }
 
 /** The picture: draws a snapshot, follows the window's size, frees what it holds. */
