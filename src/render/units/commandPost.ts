@@ -51,8 +51,10 @@ const PENNANT = { pole: 14, size: 0.42 } as const;
 /** The camouflage nets over the post's vehicles: their size over the net's (bigger than life: the near view's place to
  * look at). */
 const NET_SCALE = 2;
-/** The least width on the screen, px, of the flag and of a pennant; the metres a pixel beyond which the smoke grows. */
-const FLAG_PX = 90, PENNANT_PX = 44, SMOKE_M_PX = 1.2;
+/** The least width on the screen, px, of the flag and of a pennant; the most either grows over its life size (the lead,
+ * 2026-11-26: at 90 px the masts stood as tall as the church from the far play camera, and several positions are
+ * coming); the metres a pixel beyond which the smoke grows. */
+const FLAG_PX = 56, PENNANT_PX = 30, MOST_GROWN = 2.2, SMOKE_M_PX = 1.2;
 /** The metres a pixel covers beyond which nothing grows more (about 1,600 m from the play camera): the least sizes
  * help the near and 1,500 m views, and farther the kit shrinks with the distance like the village under it (the lead:
  * from 3 km the pennants and flags stacked into a blue wall). */
@@ -321,10 +323,10 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
       if (isLost && lostAt === null) lostAt = t;
       // The flag's height on the mast is the hold left; once lost it comes down and is gone. Both keep their least size.
       const down = lostAt === null ? 0 : Math.min(1, (t - lostAt) / LOWER_S), g = surfaceAt(pos.x, pos.y), atPost = capped(perPx(pos.x, pos.y, g));
-      pole.scale.setScalar(Math.max(1, (FLAG_PX * atPost) / FLAG.w));
+      pole.scale.setScalar(THREE.MathUtils.clamp((FLAG_PX * atPost) / FLAG.w, 1, MOST_GROWN));
       flag.position.set(0, flagHeight(pos.hold) * (1 - down) + (FLAG.h / 2) * down, 0);
       flag.visible = down < 1;
-      for (const b of blocks) layPennant(b, Math.max(1, (PENNANT_PX * capped(perPx(b.nest.x, b.nest.y, g))) / (FLAG.w * PENNANT.size)));
+      for (const b of blocks) layPennant(b, THREE.MathUtils.clamp((PENNANT_PX * capped(perPx(b.nest.x, b.nest.y, g))) / (FLAG.w * PENNANT.size), 1, MOST_GROWN));
       staffs.instanceMatrix.needsUpdate = true;
       // The smoke's colour the hold left: blue, grey, black (a column like the roadblocks' once lost); larger from afar.
       smokeColour(pos.hold, smokeNow);
