@@ -232,7 +232,7 @@ export function stamp(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime
 
 /** A wave beaten: the stamp and a short rising sting (as the HUD's stamp lands, 250 ms after the slip moves). */
 export function waveBeaten(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
-  stamp(ctx, out, t + 0.25);
+  stamp(ctx, trimmed(ctx, out, 0.5), t + 0.25);
   [0, 4, 7].forEach((s, k) => tone(ctx, out, { t: t + 0.3 + k * 0.08, type: 'triangle', hz0: 523 * 2 ** (s / 12), hz1: 523 * 2 ** (s / 12), peak: 0.07, attackS: 0.005, decayS: 0.3 }));
 }
 

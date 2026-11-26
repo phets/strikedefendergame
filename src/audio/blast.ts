@@ -1,0 +1,118 @@
+/**
+ * The explosions (a video game's audio), built to hit hard rather than to be real: each is layered from a sharp crack,
+ * a heavy body, a sub-bass thump you feel (40 to 80 Hz, with harmonics so a laptop's speakers still carry it), a
+ * debris rattle, and a long rolling tail echoing back off the valley's sides. The size sets every layer: a gun burst's
+ * hits are short and dry, a bomb or missile is the full stack, and the heaviest roll on for seconds. A vehicle knocked
+ * out adds a cook-off's pops and its fire's crackle.
+ *
+ * @module
+ */
+import { filter, noise, noiseOf } from './sfx';
+
+/** An explosion's size class, from its blast radius, m: a gun's hit, a bomb or missile, the heaviest. */
+export function sizeOf(radius: number): 'small' | 'medium' | 'large' {
+  return radius < 15 ? 'small' : radius < 50 ? 'medium' : 'large';
+}
+
+/** How much of a size class's stack plays: 0.35 a gun's hit to 1.6 the heaviest. */
+function scaleOf(radius: number): number {
+  return Math.max(0.35, Math.min(1.6, radius / 35));
+}
+
+/** A shaper that adds odd harmonics to a low tone (the thump heard on small speakers). */
+function harmonics(ctx: BaseAudioContext): WaveShaperNode {
+  const w = ctx.createWaveShaper(), n = 1024, curve = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const x = (k / (n - 1)) * 2 - 1; curve[k] = Math.tanh(3 * x) / Math.tanh(3); }
+  w.curve = curve;
+  return w;
+}
+
+/** A gain enveloped: up to `peak` in `attackS`, down to silence over `decayS`. */
+function env(ctx: BaseAudioContext, t: number, peak: number, attackS: number, decayS: number): GainNode {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attackS);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attackS + decayS);
+  return g;
+}
+
+/** A noise layer: `buf` at `rate` through `chain`, enveloped, into `out`. */
+function layer(ctx: BaseAudioContext, out: AudioNode, o: { t: number; buf: AudioBuffer; rate?: number; chain: AudioNode[]; peak: number; attackS: number; decayS: number }): void {
+  const src = noise(ctx, o.buf, o.rate ?? 1), e = env(ctx, o.t, o.peak, o.attackS, o.decayS);
+  let at: AudioNode = src;
+  for (const n of o.chain) { at.connect(n); at = n; }
+  at.connect(e).connect(out);
+  src.start(o.t, Math.random() * 1.5); src.stop(o.t + o.attackS + o.decayS + 0.05);
+  src.onended = () => e.disconnect();
+}
+
+/** The sub-bass thump: a sine falling from `hz0` to 38 Hz, driven into harmonics. */
+function thump(ctx: BaseAudioContext, out: AudioNode, t: number, hz0: number, peak: number, decayS: number): void {
+  const o = ctx.createOscillator(), drive = ctx.createGain(), shaper = harmonics(ctx), e = env(ctx, t, peak, 0.004, decayS);
+  o.frequency.setValueAtTime(hz0, t); o.frequency.exponentialRampToValueAtTime(38, t + decayS);
+  drive.gain.value = 2.2;
+  o.connect(drive).connect(shaper).connect(filter(ctx, 'lowpass', 260)).connect(e).connect(out);
+  o.start(t); o.stop(t + decayS + 0.1);
+  o.onended = () => e.disconnect();
+}
+
+/** The valley's echoes: the tail sent back late, darker each time (three walls at 0.35, 0.8 and 1.5 s). */
+function valley(ctx: BaseAudioContext, out: AudioNode, level: number): AudioNode {
+  const send = ctx.createGain();
+  for (const [s, g, hz] of [[0.35, 0.45, 1400], [0.8, 0.3, 900], [1.5, 0.2, 600]] as const) {
+    const d = ctx.createDelay(2), lp = filter(ctx, 'lowpass', hz), gain = ctx.createGain();
+    d.delayTime.value = s; gain.gain.value = g * level;
+    send.connect(d).connect(lp).connect(gain).connect(out);
+  }
+  return send;
+}
+
+/** A blast's own output: driven into a soft clip, so it is as loud as it can be and its peaks stay under -1 dBFS. */
+function saturated(ctx: BaseAudioContext, to: AudioNode): AudioNode {
+  const drive = ctx.createGain(), clip = harmonics(ctx), trim = ctx.createGain();
+  drive.gain.value = 0.45; trim.gain.value = 0.85;
+  drive.connect(clip).connect(trim).connect(to);
+  // Freed once its longest tail (the valley's last echo of the heaviest) has surely ended.
+  setTimeout(() => trim.disconnect(), 12000);
+  return drive;
+}
+
+/** An explosion of blast radius `radius`, m, into `out` at `t`. */
+export function blast(ctx: BaseAudioContext, to: AudioNode, radius: number, t = ctx.currentTime): void {
+  const { white, brown } = noiseOf(ctx), k = scaleOf(radius), size = sizeOf(radius), out = saturated(ctx, to);
+  const echo = size === 'small' ? null : valley(ctx, out, size === 'large' ? 1 : 0.7);
+  const wet = (n: AudioNode) => { if (echo) n.connect(echo); return n; };
+  const body = wet(ctx.createGain()); body.connect(out);
+  // The crack: a hard, bright transient.
+  layer(ctx, out, { t, buf: white, chain: [filter(ctx, 'highpass', 1800)], peak: 0.9, attackS: 0.001, decayS: 0.05 + 0.03 * k });
+  layer(ctx, body, { t, buf: white, chain: [filter(ctx, 'bandpass', 1400 / Math.sqrt(k), 0.7)], peak: 0.7, attackS: 0.002, decayS: 0.18 * k + 0.06 });
+  // The body: the heavy mid-low roar, pitched down with the size.
+  layer(ctx, body, { t, buf: brown, rate: 1 / Math.sqrt(k), chain: [filter(ctx, 'lowpass', 1500 / k)], peak: 1.4, attackS: 0.006, decayS: 0.5 * k + 0.25 });
+  // The thump you feel.
+  thump(ctx, out, t, size === 'small' ? 95 : 80, 0.9 * Math.min(1.2, k + 0.3), 0.3 + 0.45 * k);
+  if (size === 'small') return;
+  // The debris: earth and metal raining back, a rattle that thins.
+  layer(ctx, out, { t: t + 0.12, buf: white, rate: 0.6, chain: [filter(ctx, 'bandpass', 3000, 2), filter(ctx, 'highpass', 1200)], peak: 0.18 * k, attackS: 0.08, decayS: 1.2 * k });
+  // The rolling tail: low thunder swelling and dying away.
+  layer(ctx, body, { t: t + 0.08, buf: brown, rate: 0.4, chain: [filter(ctx, 'lowpass', 300)], peak: 0.9 * k, attackS: 0.25, decayS: 2.2 * k + 0.8 });
+  if (size === 'large') {
+    // The heaviest roll on: two more swells of thunder, the blast's own reports off the hills.
+    for (const [dt, g] of [[0.6, 0.6], [1.4, 0.4]] as const) layer(ctx, body, { t: t + dt, buf: brown, rate: 0.35, chain: [filter(ctx, 'lowpass', 220)], peak: g * k, attackS: 0.3, decayS: 2.4 });
+  }
+}
+
+/** A vehicle knocked out: its blast, then a cook-off's pops and its fire's crackle. */
+export function cookOff(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  const { white } = noiseOf(ctx);
+  blast(ctx, out, 25, t);
+  // The ammunition cooking off: sharp pops, irregular, for about two seconds.
+  for (let n = 0; n < 7; n++) {
+    const at = t + 0.5 + n * 0.22 + Math.random() * 0.18;
+    layer(ctx, out, { t: at, buf: white, chain: [filter(ctx, 'bandpass', 900 + Math.random() * 1600, 1.2)], peak: 0.35 + Math.random() * 0.3, attackS: 0.001, decayS: 0.06 + Math.random() * 0.05 });
+  }
+  // The fire: a soft crackle that burns for four seconds.
+  for (let n = 0; n < 30; n++) {
+    const at = t + 0.4 + Math.random() * 4;
+    layer(ctx, out, { t: at, buf: white, chain: [filter(ctx, 'highpass', 2500)], peak: 0.05 + Math.random() * 0.06, attackS: 0.0008, decayS: 0.012 });
+  }
+}
