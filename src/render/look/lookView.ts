@@ -101,15 +101,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const posts = new Map<string, ReturnType<typeof commandPost>>();
   const postOf = (id: string) => { let p = posts.get(id); if (!p) posts.set(id, p = commandPost(scene, heightAt, area.roads)); return p; };
   for (const p of options.positions ?? []) postOf(p.id);
-  /** The posts' tracer, fires and smoke this frame (gathered from each). */
-  const postFire: { from: Xyz; to: Xyz }[] = [], postWrecks: UnitPose[] = [], postSignals: Signal[] = [];
+  /** The posts' tracer and smoke this frame (gathered from each). */
+  const postFire: { from: Xyz; to: Xyz }[] = [], postSignals: Signal[] = [];
   const updatePosts = (positions: readonly PositionPose[], units: readonly UnitPose[], t: number) => {
-    postFire.length = postWrecks.length = postSignals.length = 0;
+    postFire.length = postSignals.length = 0;
     for (const p of positions) postOf(p.id);
     for (const [id, post] of posts) {
       post.update(SHOW_POST ? positions.find(p => p.id === id) : undefined, units, t, perPx);
       postFire.push(...post.fire);
-      postWrecks.push(...post.wrecks);
       postSignals.push(...post.signals);
     }
   };
@@ -237,7 +236,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       blobs.update(s.units);
       markers.update(s.units, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
-      smokes.update(s.marks, s.clock.time, cam, postWrecks.length ? [...s.units, ...postWrecks] : s.units, postSignals);
+      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals);
       planes.update(s.aircraft, perPx, heightAt);
       aircraft3d.update(s, perPx);
       // (The roadblocks' tracer drawn as the guns' fire.)

@@ -93,6 +93,8 @@ async function start(): Promise<void> {
     square: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
     // A roadblock from close by (the south-east one, where the road crosses the position's edge).
     block: () => Object.assign(camera, { at: { x: 776, y: -4591 }, az: (200 * Math.PI) / 180, el: 0.5, dist: 120 }),
+    // The position from steeply above (the play camera tilted down).
+    postDown: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 1.25, dist: 600 }),
     // The position from 1,500 m (the post must read there: commandPost.ts).
     post1500: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),
     // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.

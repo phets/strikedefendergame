@@ -41,13 +41,17 @@ const BAG = { w: 0.75 * SCALE, h: 0.3 * SCALE, d: 0.45 * SCALE } as const;
 /** A roadblock's horseshoe: its radius, m, its bags a layer and its layers; and its barrier's height over the road, m. */
 const NEST = { radius: 2.6 * SCALE, bags: 9, layers: 2, pole: 1.1 * SCALE } as const;
 /** The ring round the mast's foot: radius, m, bags a layer, layers. */
-const RING = { radius: 8, bags: 22, layers: 2 } as const;
-/** The mast's height and the flag's size, m; the flag's middle at the hold's end, m over the ground (above the roofs). */
-const MAST = 36, FLAG = { w: 15, h: 9.5 } as const, FLAG_LOW = 16;
+const RING = { radius: 11, bags: 30, layers: 2 } as const;
+/** The mast's height and the flag's size, m; the flag's middle at the hold's end, m over the ground: half-mast, still
+ * flying above the roofs (a position nearly lost is still the player's). */
+const MAST = 36, FLAG = { w: 15, h: 9.5 } as const, FLAG_LOW = 18;
 /** A roadblock's pennant pole's height, m, and its pennant's size over the flag's. */
 const PENNANT = { pole: 14, size: 0.42 } as const;
+/** The camouflage nets over the post's vehicles: their size over the net's (bigger than life: the near view's place to
+ * look at). */
+const NET_SCALE = 2;
 /** The least width on the screen, px, of the flag and of a pennant; the metres a pixel beyond which the smoke grows. */
-const FLAG_PX = 64, PENNANT_PX = 36, SMOKE_M_PX = 1.2;
+const FLAG_PX = 90, PENNANT_PX = 44, SMOKE_M_PX = 1.2;
 /** Road crossings closer than this, m, make one roadblock. */
 const MERGE_M = 25;
 /** The most sandbags. */
@@ -58,8 +62,9 @@ const BLUE = 0x3a7ad0;
 const GLOW = 0.3;
 /** The signal smoke's colour (linear) with the hold full, half and gone. */
 const SMOKE = { full: [0.07, 0.16, 0.5], half: [0.24, 0.25, 0.28], gone: [0.035, 0.03, 0.028] } as const;
-/** A black column's (an overrun roadblock's, the lost post's) density and size over the signal smoke's. */
-const COLUMN = { density: 1.3, size: 1.15 } as const;
+/** A black column's (an overrun roadblock's, the lost post's, a fire at its foot) density and size over the signal
+ * smoke's. */
+const COLUMN = { density: 1.6, size: 1.5 } as const;
 /** A roadblock fires at an enemy inside the position no farther than this, m; at most this many fire at once. */
 const FIRE_REACH = 260, FIRING = 4;
 /** The flag comes down over this long, s, once the position is lost. */
@@ -119,7 +124,7 @@ function flagMaterial(): THREE.MeshStandardNodeMaterial {
   const along = positionLocal.x.div(FLAG.w), phase = positionLocal.x.mul(0.45).sub(time.mul(3.6));
   const wave = sin(phase).add(sin(phase.mul(2.3).add(1.7)).mul(0.3)).mul(along);
   mat.positionNode = positionLocal.add(vec3(along.mul(along).mul(-1.2), wave.mul(0.12), wave));
-  mat.colorNode = mix(color(BLUE), vec3(0.85, 0.86, 0.88), step(uv().x, float(0.1))).mul(cos(phase).mul(0.16).add(0.86));
+  mat.colorNode = mix(color(BLUE), vec3(0.85, 0.86, 0.88), step(uv().x, float(0.1))).mul(cos(phase).mul(0.32).add(0.78));
   // (A little of its own light, so its blue holds in the shade and the haze.)
   mat.emissiveNode = mat.colorNode.mul(GLOW);
   return mat;
@@ -160,19 +165,19 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
   // (The mast and flag together, grown from the mast's foot when the camera is far.)
   const pole = new THREE.Group();
   pole.add(mast, flag);
-  const staffGeo = new THREE.CylinderGeometry(0.15, 0.22, PENNANT.pole, 6).translate(0, PENNANT.pole / 2, 0);
-  // (Their own materials: one shared with a plain mesh is built without the instances' placement; and the pennants'
-  // cloth is still, as a moved cloth (positionNode) loses the instances' placement too.)
-  const staffMat = mastMat.clone(), pennantMat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
-  pennantMat.colorNode = mix(color(BLUE), vec3(0.85, 0.86, 0.88), step(uv().x, float(0.12)));
-  pennantMat.emissiveNode = pennantMat.colorNode.mul(GLOW);
-  const staffs = instanced(staffGeo, staffMat, 64, true), pennants = instanced(flagGeo, pennantMat, 64, false);
-  const netGeo = new THREE.ConeGeometry(5.5, 2.8, 5).translate(0, 1.4, 0), netMat = new THREE.MeshStandardNodeMaterial({ color: 0x3d4a2a, roughness: 1, flatShading: true });
+  const staffGeo = new THREE.CylinderGeometry(0.3, 0.42, PENNANT.pole, 8).translate(0, PENNANT.pole / 2, 0);
+  // (The staffs' own material: one shared with a plain mesh is built without the instances' placement. The pennants are
+  // plain meshes, one each, so their cloth waves as the flag's: a moved cloth, positionNode, loses the instances'
+  // placement too.)
+  const staffMat = mastMat.clone(), pennantMat = flagMaterial();
+  const staffs = instanced(staffGeo, staffMat, 64, true), pennantGroup = new THREE.Group();
+  let pennants: THREE.Mesh[] = [];
+  const netGeo = new THREE.ConeGeometry(5.5 * NET_SCALE, 2.8 * NET_SCALE, 6).translate(0, 1.4 * NET_SCALE, 0), netMat = new THREE.MeshStandardNodeMaterial({ color: 0x3d4a2a, roughness: 1, flatShading: true });
   const nets = instanced(netGeo, netMat, 2, true);
-  group.add(bags, poles, pole, staffs, pennants, nets);
+  group.add(bags, poles, pole, staffs, pennantGroup, nets);
 
   let built: PositionPose | null = null, blocks: Block[] = [], lostAt: number | null = null, nBags = 0;
-  const wrecks: UnitPose[] = [], fire: { from: Xyz; to: Xyz }[] = [], signals: Signal[] = [], smokeNow: number[] = [...SMOKE.full];
+  const fire: { from: Xyz; to: Xyz }[] = [], signals: Signal[] = [], smokeNow: number[] = [...SMOKE.full];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), colour = new THREE.Color();
   const pool = Array.from({ length: FIRING }, () => ({ from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 } }));
 
@@ -202,8 +207,10 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
   const layPennant = (b: Block, k: number) => {
     const gn = surfaceAt(b.nest.x, b.nest.y), keep = b.isFallen ? 0 : k;
     staffs.setMatrixAt(b.index, m.compose(p.set(b.nest.x, gn, -b.nest.y), q.identity(), s.setScalar(keep)));
-    q.setFromAxisAngle(up, downwind);
-    pennants.setMatrixAt(b.index, m.compose(p.set(b.nest.x, gn + (PENNANT.pole - (FLAG.h * PENNANT.size) / 2 - 0.2) * keep, -b.nest.y), q, s.setScalar(PENNANT.size * keep)));
+    const cloth = pennants[b.index]!;
+    cloth.visible = keep > 0;
+    cloth.position.set(b.nest.x, gn + (PENNANT.pole - (FLAG.h * PENNANT.size) / 2 - 0.2) * keep, -b.nest.y);
+    cloth.scale.setScalar(PENNANT.size * Math.max(keep, 1e-3));
   };
   /** The roadblock at crossing `c` of the position `pos`, its bags from index nBags on. */
   const block = (pos: PositionPose, c: { x: number; y: number; along: number; width: number }, index: number): Block => {
@@ -224,6 +231,8 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
     built = { ...pos };
     nBags = 0;
     blocks = roadCrossings(roads, pos, pos.radius).map((c, k) => block(pos, c, k));
+    pennantGroup.clear();
+    pennants = blocks.map(() => { const cloth = new THREE.Mesh(flagGeo, pennantMat); cloth.rotation.y = downwind; pennantGroup.add(cloth); return cloth; });
     // The ring round the mast's foot, with a gap to walk in.
     for (let l = 0; l < RING.layers; l++) {
       for (let i = 0; i < RING.bags; i++) {
@@ -232,24 +241,23 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
       }
     }
     pole.position.set(pos.x, surfaceAt(pos.x, pos.y), -pos.y);
-    for (const [k, dx, dy, yaw] of [[0, 15, -8, 0.4], [1, -13, 11, 1.2]] as const) {
+    for (const [k, dx, dy, yaw] of [[0, 22, -12, 0.4], [1, -20, 16, 1.2]] as const) {
       const x = pos.x + dx, y = pos.y + dy;
-      nets.setMatrixAt(k, m.compose(p.set(x, surfaceAt(x, y), -y), q.setFromAxisAngle(up, yaw), s.set(1, 1, 0.7)));
+      nets.setMatrixAt(k, m.compose(p.set(x, surfaceAt(x, y), -y), q.setFromAxisAngle(up, yaw), s.set(1, 1, 0.75)));
     }
     bags.count = nBags;
-    poles.count = staffs.count = pennants.count = blocks.length;
+    poles.count = staffs.count = blocks.length;
     nets.count = 2;
-    for (const o of [bags, poles, nets, staffs, pennants]) o.instanceMatrix.needsUpdate = true;
+    for (const o of [bags, poles, nets, staffs]) o.instanceMatrix.needsUpdate = true;
     bags.instanceColor!.needsUpdate = true;
     lostAt = null;
-    wrecks.length = 0;
     signals.length = 0;
     signals.push({ x: pos.x + 3, y: pos.y + 2, colour: smokeNow });
     group.visible = true;
   };
   /** Overruns the standing roadblock nearest an enemy vehicle in or near the position (else the first standing): it is
-   * thrown down, burns, and a black column stands over it. */
-  const overrun = (pos: PositionPose, units: readonly UnitPose[], t: number) => {
+   * thrown down, and a black column stands over it with a fire at its foot. */
+  const overrun = (pos: PositionPose, units: readonly UnitPose[]) => {
     let best: Block | null = null, bestD = Infinity;
     for (const b of blocks) {
       if (b.isFallen) continue;
@@ -263,9 +271,8 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
     if (!best) return;
     best.isFallen = true;
     layBlock(best);
-    wrecks.push({ id: `post-block-${best.index}-${t.toFixed(1)}`, type: 'post', x: best.nest.x, y: best.nest.y, z: surfaceAt(best.nest.x, best.nest.y), heading: 0, turret: 0, gun: 0, speed: 0, number: 0, health: 0, body: 2 });
-    signals.push({ x: best.nest.x, y: best.nest.y, colour: SMOKE.gone, ...COLUMN });
-    for (const o of [bags, poles, staffs, pennants]) o.instanceMatrix.needsUpdate = true;
+    signals.push({ x: best.nest.x, y: best.nest.y, colour: SMOKE.gone, ...COLUMN, isBurning: true });
+    for (const o of [bags, poles, staffs]) o.instanceMatrix.needsUpdate = true;
     bags.instanceColor!.needsUpdate = true;
   };
   /** The standing roadblocks' fire at the enemy inside, into `fire`. */
@@ -291,9 +298,7 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
   return {
     /** The roadblocks' tracer this frame (flightFx.ts draws them as the guns' fire). */
     fire: fire as readonly { from: Xyz; to: Xyz }[],
-    /** The overrun roadblocks and, once lost, the command post: burning (smoke.ts draws a wreck's fire). */
-    wrecks: wrecks as readonly UnitPose[],
-    /** The signal smoke (its colour the hold) and the overrun roadblocks' black columns (smoke.ts). */
+    /** The signal smoke (its colour the hold) and the overrun roadblocks' black columns, burning at their feet (smoke.ts). */
     signals: signals as readonly Signal[],
     /** The roadblocks: how many, how many overrun, and the bags (for the measure). */
     stats: () => ({ blocks: blocks.length, fallen: blocks.filter(b => b.isFallen).length, bags: nBags }),
@@ -303,24 +308,22 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
       if (!pos) { group.visible = false; fire.length = 0; signals.length = 0; return; }
       if (!built || built.x !== pos.x || built.y !== pos.y || built.radius !== pos.radius) build(pos);
       const want = fallenCount(blocks.length, pos.hold);
-      for (let k = blocks.filter(b => b.isFallen).length; k < want; k++) overrun(pos, units, t);
+      for (let k = blocks.filter(b => b.isFallen).length; k < want; k++) overrun(pos, units);
       aim(pos, units);
       const isLost = pos.hold <= 0;
-      if (isLost && lostAt === null) {
-        lostAt = t;
-        wrecks.push({ id: `post-command-${t.toFixed(1)}`, type: 'post', x: pos.x + 4, y: pos.y - 3, z: surfaceAt(pos.x, pos.y), heading: 0, turret: 0, gun: 0, speed: 0, number: 0, health: 0, body: 3 });
-      }
+      if (isLost && lostAt === null) lostAt = t;
       // The flag's height on the mast is the hold left; once lost it comes down and is gone. Both keep their least size.
       const down = lostAt === null ? 0 : Math.min(1, (t - lostAt) / LOWER_S), g = surfaceAt(pos.x, pos.y), atPost = perPx(pos.x, pos.y, g);
       pole.scale.setScalar(Math.max(1, (FLAG_PX * atPost) / FLAG.w));
       flag.position.set(0, flagHeight(pos.hold) * (1 - down) + (FLAG.h / 2) * down, 0);
       flag.visible = down < 1;
       for (const b of blocks) layPennant(b, Math.max(1, (PENNANT_PX * perPx(b.nest.x, b.nest.y, g)) / (FLAG.w * PENNANT.size)));
-      staffs.instanceMatrix.needsUpdate = pennants.instanceMatrix.needsUpdate = true;
+      staffs.instanceMatrix.needsUpdate = true;
       // The smoke's colour the hold left: blue, grey, black (a column like the roadblocks' once lost); larger from afar.
       smokeColour(pos.hold, smokeNow);
       const post = signals[0]!;
       post.density = isLost ? COLUMN.density : 1;
+      post.isBurning = isLost;
       post.size = (isLost ? COLUMN.size : 1) * Math.max(1, atPost / SMOKE_M_PX);
       for (let k = 1; k < signals.length; k++) signals[k]!.size = COLUMN.size * Math.max(1, perPx(signals[k]!.x, signals[k]!.y, g) / SMOKE_M_PX);
     },
@@ -328,7 +331,7 @@ export function commandPost(scene: THREE.Scene, surfaceAt: (x: number, y: number
       scene.remove(group);
       for (const o of [bagGeo, poleGeo, mastGeo, flagGeo, staffGeo, netGeo]) o.dispose();
       for (const o of [bagMat, poleMat, mastMat, flagMat, staffMat, pennantMat, netMat]) o.dispose();
-      for (const o of [bags, poles, staffs, pennants, nets]) o.dispose();
+      for (const o of [bags, poles, staffs, nets]) o.dispose();
     },
   };
 }

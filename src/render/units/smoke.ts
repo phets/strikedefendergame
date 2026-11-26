@@ -34,12 +34,12 @@ const DUST = { s: 6, puffs: 7, rise: 4, decay: 0.5, from: 0.15, to: 0.5, density
  * point lights' count, colour, strength and reach (m). */
 /** A smoke pot's stream: puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its
  * density. */
-const SIGNAL = { puffs: 20, life: 16, rise: 3.6, from: 4, to: 24, density: 0.7 } as const;
+const SIGNAL = { puffs: 30, life: 18, rise: 4.5, from: 5, to: 30, density: 1.1 } as const;
 const FIRE = { s: 50, fade: 40, puffs: 18, life: 10, rise: 7, from: 2, to: 15, density: 0.9, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
 
-/** A smoke pot: where (the area's frame, m), its smoke's colour (linear), and its density and size over SIGNAL's (1 when
- * not given). */
-export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number }
+/** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
+ * not given), and whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's). */
+export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean }
 
 /** A seeded number in 0 … 1 from a source and a puff. */
 const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -155,6 +155,15 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
           glowAmt[g++] = flick;
           fires.push({ x: u.x, y: u.y, z: ground + 2.5, heat: flick, dist: camera.position.distanceTo(p.set(u.x, ground, -u.y)) });
         }
+      }
+      // The fires at the burning smoke pots' feet, for as long as they stand.
+      for (const sg of signals) {
+        if (!sg.isBurning || g >= 64) continue;
+        const ground = heightAt(sg.x, sg.y), key = sg.x * 0.37 + sg.y * 0.71, flick = 0.75 + 0.25 * Math.sin(time * 17 + key) * Math.sin(time * 7.3 + key * 2);
+        m.compose(p.set(sg.x, ground + 2, -sg.y), camera.quaternion, s.setScalar((7 + 2 * flick) * (sg.size ?? 1)));
+        glows.setMatrixAt(g, m);
+        glowAmt[g++] = flick;
+        fires.push({ x: sg.x, y: sg.y, z: ground + 3, heat: flick, dist: camera.position.distanceTo(p.set(sg.x, ground, -sg.y)) });
       }
       fires.sort((a, b) => a.dist - b.dist);
       // (A light without a fire is dark, not hidden: the scene's set of lights never changes in play, since a change
