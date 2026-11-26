@@ -1,5 +1,10 @@
 {
   "id": "geisa-4",
+  "name": "NIGHTFALL",
+  "pin": [
+    0.62,
+    0.12
+  ],
   "seed": 41,
   "look": {
     "hour": 19,
@@ -157,16 +162,33 @@
   "stars": [
     {
       "is": "hold",
-      "x": 90
+      "x": 95
     },
     {
-      "is": "keepOut",
-      "n": 1
+      "is": "multiKill",
+      "n": 7,
+      "k": 3
     }
   ],
   "pay": {
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "light-rate"
+  "thirdStarNeeds": "light-rate",
+  "spots": [
+    {
+      "id": "e1",
+      "x": 1334,
+      "y": -4876,
+      "heading": 0.204,
+      "kind": "field"
+    },
+    {
+      "id": "e2",
+      "x": 1252,
+      "y": -3810,
+      "heading": 1.729,
+      "kind": "field"
+    }
+  ]
 }

@@ -2,6 +2,7 @@
   "id": "geisa",
   "area": "pointalpha-1985",
   "patch": "patch-geisa",
+  "year": 1985,
   "start": [
     "hog",
     "light"
@@ -50,7 +51,8 @@
       "asset": "hog",
       "set": {
         "weapon.rounds": 3
-      }
+      },
+      "picto": "ammo"
     },
     {
       "id": "light-shells",
@@ -59,16 +61,18 @@
       "asset": "light",
       "set": {
         "weapon.radius": 40
-      }
+      },
+      "picto": "blast"
     },
     {
-      "id": "hog-gun",
+      "id": "heavy-shells",
       "kind": "upgrade",
-      "price": 500,
-      "asset": "hog",
+      "price": 550,
+      "asset": "heavy",
       "set": {
-        "weapon.damage": 40
-      }
+        "weapon.radius": 80
+      },
+      "picto": "blast"
     },
     {
       "id": "light-rate",
@@ -77,7 +81,8 @@
       "asset": "light",
       "set": {
         "rearm": 10
-      }
+      },
+      "picto": "clock"
     }
   ],
   "pay": {

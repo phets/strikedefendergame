@@ -17,11 +17,14 @@ const SIZE = { w: 512, h: 320, over: 2 } as const;
 /** The view: its turn from straight ahead (rad, toward the model's right), its height (rad over the horizon), its
  * field of view (deg) and the share of the picture the model fills. */
 const VIEW = { az: 0.85, el: 0.3, fov: 22, fill: 0.9 } as const;
+/** The enemy's vehicles, drawn from the side for their silhouettes (the next wave's marker, src/ui/waveEntry.ts):
+ * their view's turn and height, rad. */
+const SIDE = { ids: ['t72', 'zsu23_4', 'sa9'], az: Math.PI / 2, el: 0.04 } as const;
 /** The sun as the play camera sees it (behind it and above, daylight.ts's 38°), turned this far to the camera's left
  * (rad), and its colour and strength; the sky's fill; the exposure. */
 const LIGHT = { turn: 0.6, el: (38 * Math.PI) / 180, colour: 0xfff0dc, sun: 5.2, sky: 0x9ec4f0, ground: 0x6b5a3e, fill: 0.85, exposure: 1.15 } as const;
 /** The models drawn: each portrait's id and its file (packed/...). */
-const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/m110.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/t72.glb', '../../../packed/vehicles/zsu23_4.glb', '../../../packed/vehicles/sa9.glb', '../../../packed/vehicles/m110.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
 /** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept, its
  * gear up (each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the legs up and the doors shut,
@@ -51,13 +54,13 @@ function shownPoints(root: THREE.Object3D): THREE.Vector3[] {
   return points;
 }
 
-/** `camera` aimed at `points` from the portrait's view, zoomed and shifted so they fill VIEW.fill of the picture,
- * centred. */
-function frame(camera: THREE.PerspectiveCamera, points: readonly THREE.Vector3[]): void {
+/** `camera` aimed at `points` from a turn `az` (rad, toward the model's right) and height `el` (rad), zoomed and
+ * shifted so they fill VIEW.fill of the picture, centred. */
+function frame(camera: THREE.PerspectiveCamera, points: readonly THREE.Vector3[], az: number = VIEW.az, el: number = VIEW.el): void {
   const b = new THREE.Box3().setFromPoints(points as THREE.Vector3[]);
   const centre = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
   // In front (-z) and to the model's right, a little above.
-  const dir = new THREE.Vector3(Math.sin(VIEW.az) * Math.cos(VIEW.el), Math.sin(VIEW.el), -Math.cos(VIEW.az) * Math.cos(VIEW.el));
+  const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   camera.clearViewOffset();
   camera.position.copy(centre).addScaledVector(dir, (r / Math.sin(((VIEW.fov / 2) * Math.PI) / 180)) * 1.1);
   camera.lookAt(centre);
@@ -103,7 +106,8 @@ async function draw(): Promise<Record<string, string>> {
     const root = prepared((await gltfLoader().loadAsync(FILES[id]!)).scene);
     scene.add(root);
     const points = shownPoints(root);
-    frame(camera, points);
+    if ((SIDE.ids as readonly string[]).includes(id)) frame(camera, points, SIDE.az, SIDE.el);
+    else frame(camera, points);
     // The sun behind the camera and above it, turned to its left; the sky's fill.
     const back = new THREE.Vector3().subVectors(camera.position, new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3())).setY(0).normalize();
     back.applyAxisAngle(new THREE.Vector3(0, 1, 0), LIGHT.turn);

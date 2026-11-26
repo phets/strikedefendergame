@@ -20,7 +20,9 @@ export const LEVELS: Record<string, Level> = {
   'impact-small': { loud: [-26, -18], peakMax: -3 }, 'impact-big': { loud: [-19, -12], peakMax: -3 },
   knockedOut: { loud: [-24, -15], peakMax: -3 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -15], peakMax: -3 },
   aaMissile: { loud: [-30, -20], peakMax: -3 }, tankGun: { loud: [-30, -20], peakMax: -3 }, tow: { loud: [-34, -24], peakMax: -3 },
-  earned: panel, bought: panel, ready: panel, denied: panel, pause: panel, wave: panel,
+  earned: panel, bought: panel, latch: panel,
+  coin: panel, relay: panel, purchase: panel, stamp: panel, waveBeaten: panel, clockTick: panel, starPing: panel,
+  positionHit: { loud: [-29, -21], peakMax: -6 }, ready: panel, denied: panel, pause: panel, wave: panel,
   // The battle lost: a stinger, a little over the panels' ticks.
   lost: { loud: [-32, -26], peakMax: -12 },
   // The alarm is felt: the loudest of the panels', still under the world.

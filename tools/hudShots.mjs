@@ -1,9 +1,11 @@
 // The HUD's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs), opened
-// from disk in headless Chrome on the GPU as the smoke does, played into the HUD's worst case (a full rack: six flights
+// from disk in headless Chrome on the GPU as the smoke does, pictured with the request tray open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
 // and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
 // at 1280 × 720 and 1920 × 1080.
 //
-//   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png and <prefix>-1920.png
+// Last, staged (window.__strike): a flight shot down, and the loss a pass being drawn would cost (<prefix>-lost-…).
+//
+//   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png, <prefix>-1920.png and <prefix>-tray-1280.png, -1920.png
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,7 +13,8 @@ import { chromium } from 'playwright';
 
 const prefix = process.argv[2];
 if (!prefix) throw new Error('hudShots: node tools/hudShots.mjs <prefix>');
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?cash=20000`;
+// The endless battle (`?mission=free`), with money for the whole roster.
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=free&cash=20000`;
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
   headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
@@ -22,13 +25,28 @@ try {
   page.on('pageerror', e => console.error(`hudShots: page error: ${e}`));
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
+  // The picture's own debug readout (top left) is not the HUD's: out of the pictures.
+  await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
   /** Buys shop item `id` as a player does (the shop is opened first where it is a tray). */
   const buy = async id => {
-    const item = page.locator(`.economy [data-id="buy-${id}"]`);
-    if (!(await item.isVisible())) await page.locator('.economy .request').click();
-    await item.click();
+    if (!(await page.locator('.tray.open').count())) await page.locator('.request').click();
+    await page.waitForTimeout(300);
+    await page.locator(`.tray [data-id="buy-${id}"]`).click();
   };
+  // First the tray's worst case: money for some items only (the rest struck, their shortfall shown).
+  await page.evaluate(() => window.__strike.setMoney(900));
+  await page.locator('.request').click();
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${prefix}-tray-${w}.png` });
+    console.log(`hudShots: ${prefix}-tray-${w}.png`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => window.__strike.setMoney(20000));
+  await page.waitForTimeout(200);
   for (const id of ['viper', 'pig', 'buff', 'weasel', 'heavy']) await buy(id);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
   // Until the column is on the road and everything bought has arrived.
@@ -47,6 +65,7 @@ try {
     await page.waitForTimeout(2500);
   }
   await buy('cobra');
+  await page.keyboard.press('Escape');
   await page.evaluate(() => window.__strike.pick(2));
   await page.mouse.move(900, 300);
   await page.waitForTimeout(1500);
@@ -56,6 +75,24 @@ try {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${prefix}-${w}.png` });
     console.log(`hudShots: ${prefix}-${w}.png`);
+  }
+  // The pause panel, opened by the clock's menu cap.
+  await page.locator('.hud .menu').click();
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${prefix}-pause-${w}.png` });
+    console.log(`hudShots: ${prefix}-pause-${w}.png`);
+  }
+  await page.locator('.hud .menu').click();
+  await page.keyboard.press('Space');
+  // Staged: a flight shot down, and the loss a pass being drawn would cost the picked one.
+  await page.evaluate(() => { window.__strike.shootDown(4); window.__strike.pick(2); window.__strike.stageForecast(30); });
+  for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${prefix}-lost-${w}.png` });
+    console.log(`hudShots: ${prefix}-lost-${w}.png`);
   }
 } finally {
   await browser.close();

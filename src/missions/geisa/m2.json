@@ -1,6 +1,11 @@
 {
   "id": "geisa-2",
+  "name": "CROSSROADS",
   "seed": 21,
+  "pin": [
+    0.5,
+    0.3
+  ],
   "look": {
     "hour": 15,
     "weather": "clear"

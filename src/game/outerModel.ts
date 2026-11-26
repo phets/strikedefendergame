@@ -14,38 +14,57 @@ import { figureOf, isMet, targetOf, type Condition } from '../rules/stars';
 import type { Tally } from '../rules/tally';
 
 /** A mission's tile on the chapter screen: its number in the chapter (from 1), whether it can be played, its star
- * pips (the win first), and whether it is the next one to play. */
-export interface MissionTile { id: string; n: number; isOpen: boolean; stars: boolean[]; isNext: boolean }
+ * pips (the win first), whether it is the next one to play, its short name (its file's, else its number), and its pin's place on the chapter's map (`pinOf`). */
+export interface MissionTile { id: string; n: number; name: string; isOpen: boolean; stars: boolean[]; isNext: boolean; pin: [number, number] }
+
+/** What a mission's file may add for the chapter screen: its pin's place on the chapter's map, as shares of the
+ * map's width and height from its top left corner (the picture only: no rule reads it). */
+export interface Pinned { pin?: [number, number] }
+
+/** Where a mission's pin goes when its file gives no place: a road across the map, by its turn in the chapter. */
+const PINS: readonly [number, number][] = [[0.09, 0.6], [0.31, 0.33], [0.53, 0.6], [0.73, 0.22]];
+
+/** The pin's place of the chapter's mission `j` (from 0): its file's `pin`, held on the map, else its turn's. */
+export function pinOf(m: Pinned | undefined, j: number): [number, number] {
+  const [x, y] = m?.pin ?? PINS[j % PINS.length]!;
+  return [Math.min(0.96, Math.max(0.04, x)), Math.min(0.86, Math.max(0.06, y))];
+}
 
 /** An offer on the chapter screen: its id, kind and price, whether it is had and whether it can be bought now, and
- * for an upgrade the asset it changes. */
-export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean; asset?: string }
+ * for an upgrade the asset it changes and its pictogram's id. */
+export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean; asset?: string; picto?: string }
 
 /** The chapter screen. */
 export interface ChapterModel {
   id: string; currency: number; missions: MissionTile[]; offers: OfferTile[];
+  /** The chapter's year (its file's; none when it gives none). */
+  year: number | null;
+  /** The stars got in this chapter, and all it has to give (every mission's pips). */
+  stars: number; slots: number;
   /** The stars got in this chapter, those the next one needs, and whether it is open (none: no next chapter). */
   next: { stars: number; need: number; isOpen: boolean } | null;
 }
 
 /** The chapter screen of chapter `k`. */
-export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission>, k: number): ChapterModel {
+export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission & Pinned>, k: number): ChapterModel {
   const c = chapters[k]!, pips = (id: string) => g.missions[id]?.stars ?? (missions[id] ? [false, ...missions[id].stars.map(() => false)] : []);
-  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, isOpen: isMissionOpen(g, r, c, j), stars: pips(id), isNext: false }));
+  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), isNext: false, pin: pinOf(missions[id], j) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
-  const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}) }));
+  const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}), ...(o.picto ? { picto: o.picto } : {}) }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
-  return { id: c.id, currency: g.currency, missions: tiles, offers, next: after };
+  return { id: c.id, year: c.year ?? null, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after };
 }
 
 /** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and
  * whether it earned its star (met on a win; src/rules/chapter.ts `starsEarned`). */
 export interface ConditionLine { is: Condition['is']; figure: number; target: number; isMet: boolean; isStar: boolean }
 
-/** The result screen: won or lost, each condition, the stars earned this run (the win first), the pay, the
- * currency after it, and the next mission's id when there is one open. */
-export interface ResultModel { won: boolean; conditions: ConditionLine[]; stars: boolean[]; pay: number; currency: number; next: string | null }
+/** The result screen: the chapter's id, the mission's number in it (from 1), its short name and how long it lasted
+ * (game time, s), won or lost, each condition, the
+ * stars earned this run (the win first), the pay, the currency after it, and the next mission's id when there is one
+ * open. */
+export interface ResultModel { chapter: string; n: number; name: string; time: number; won: boolean; conditions: ConditionLine[]; stars: boolean[]; pay: number; currency: number; next: string | null }
 
 /** The result of mission `m` (of chapter `c`) as played: `t` its tally at the end, `p` the play, `before` the
  * progress before it was recorded and `after` the progress after. */
@@ -54,7 +73,7 @@ export function resultModel(r: OuterRules, c: Chapter, m: Mission, t: Tally, p: 
   const stars = starsEarned(r, p.won, lines.map(q => q.isMet)), skip = stars.length - lines.length;
   const conditions = lines.map((q, j) => ({ ...q, isStar: !!stars[skip + j] }));
   const k = c.missions.indexOf(m.id), next = c.missions[k + 1];
-  return { won: p.won, conditions, stars, pay: payOf(r, c, before.missions[m.id], p, m.pay),
+  return { chapter: c.id, n: k + 1, name: m.name ?? String(k + 1), time: Math.round(p.time ?? 0), won: p.won, conditions, stars, pay: payOf(r, c, before.missions[m.id], p, m.pay),
     currency: after.currency, next: next && isMissionOpen(after, r, c, k + 1) ? next : null };
 }
 

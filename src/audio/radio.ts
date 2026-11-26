@@ -15,6 +15,7 @@ const VOWELS: readonly (readonly [number, number, number])[] = [[730, 1090, 2440
 
 /** Each call's shape: its syllables, the stressed one, and its pace (syllables a second) and pitch lift. */
 const SHAPES: Record<CallKind, { syl: number; stress: number; pace: number; lift: number }> = {
+  onStation: { syl: 8, stress: 2, pace: 6, lift: 1 },
   checkIn: { syl: 7, stress: 1, pace: 6.5, lift: 1 }, ack: { syl: 4, stress: 2, pace: 6, lift: 1 },
   offTarget: { syl: 5, stress: 3, pace: 6.5, lift: 1.02 }, takingFire: { syl: 4, stress: 0, pace: 8, lift: 1.25 },
   lost: { syl: 5, stress: 1, pace: 7.5, lift: 1.2 }, shot: { syl: 2, stress: 0, pace: 5, lift: 1 },

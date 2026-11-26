@@ -40,7 +40,9 @@ export interface HudModel {
   /** Each wave in play (sent, not yet beaten): where its foremost running vehicle is (its entry before any has come
    * in), that vehicle's type and how many of the wave still run. Its chip holds on it until it is beaten. */
   inPlay: { wave: number; at: { x: number; y: number }; type: string; left: number }[];
-  shop: { id: string; price: number; isAffordable: boolean }[];
+  /** The shop's items: each one's price, whether it can be bought now, and the money missing for it (0 when the money
+   * covers it: then what stops it, if anything, is that no slot is free). */
+  shop: { id: string; price: number; isAffordable: boolean; short: number }[];
   time: number;
   speed: number;
   isPaused: boolean;
@@ -55,9 +57,9 @@ export interface Picks { picked: number; isDrawing: boolean; forecastLoss: numbe
 
 /** The shop's ground units (after the aircraft and the artillery, in the table's order): each lit when a free spot it
  * fits is picked and the money is there. */
-export function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean }[] {
+export function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean; short: number }[] {
   const sp = spot ? b.spots?.find(q => q.id === spot) : undefined;
-  return (b.units ?? []).map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s) }));
+  return (b.units ?? []).map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s), short: Math.max(0, r.price - s.money) }));
 }
 
 /** How ready asset `a` is, 0 (just ordered) to 1 (ready). */
@@ -115,7 +117,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     wave: s.sent,
     inPlay,
     next: b.waves && !isLost(s) && first ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
-    shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i) })), ...unitItems(s, b, p.spot ?? null)],
+    shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i), short: Math.max(0, i.price - s.money) })), ...unitItems(s, b, p.spot ?? null)],
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
   };
 }
