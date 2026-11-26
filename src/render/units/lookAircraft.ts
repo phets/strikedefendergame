@@ -18,6 +18,9 @@ import * as THREE from 'three/webgpu';
 import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
+import { modelOf } from './modelIds';
+
+export { MODEL_OF, modelOf } from './modelIds';
 
 /** The drawn size over the real aircraft's; the least and most length on the screen, px; the most while shown off (the
  * lead: "cap up to about 90 px on its pass from the play view with the sun glint, on rungs 0 to 2"). */
@@ -30,19 +33,8 @@ const GLINT = { power: 220, strength: 5 } as const;
 const LEVEL_PX = { near: 140, far: 40 } as const;
 /** The most aircraft of one type drawn at once. */
 const PER_TYPE = 4;
-/** The model each aircraft type flies (src/balance.json assets' ids; a copy's id is its template's and a number), for
- * poses without the roster's `model`. */
-export const MODEL_OF: Readonly<Record<string, string>> = { hog: 'a10', viper: 'f16', pig: 'f111', weasel: 'f4g', buff: 'b52', cobra: 'ah1' };
 /** A rotor's turns a second (extras.spin's nodes: the Cobra's). */
 const SPIN_HZ = 5;
-
-/** The model id an aircraft pose is drawn by: its own `model`, else its asset's type's (MODEL_OF), else none. */
-export function modelOf(a: AircraftPose): string | undefined {
-  const given = (a as AircraftPose & { model?: string }).model;
-  if (given) return given;
-  const type = a.asset?.replace(/-\d+$/, '');
-  return type ? MODEL_OF[type] : undefined;
-}
 
 /** One model's aircraft: its source prepared once (its materials rimmed), its real length, its pool of clones. */
 interface Kind { real: number; pool: { root: THREE.Object3D; levels: THREE.Object3D[]; stores: { node: THREE.Object3D; weapon: string; round: number }[]; spins: THREE.Object3D[]; heading: number }[] }

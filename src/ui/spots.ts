@@ -13,6 +13,7 @@
  */
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
+import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
 
 /** What drawing the spots needs of the page: the camera's heading (rad, clockwise from north) and the view's size
  * among it. */
@@ -94,12 +95,13 @@ function choicesSvg(c: SpotsContext, sp: SpotView): string {
     svg += boardSvg(ch, m);
   });
   // The grey of a board that cannot be bought; the shadows' softness.
-  return `<defs><filter id="spot-dim"><feColorMatrix type="saturate" values="0.1"/></filter><filter id="spot-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>${svg}`;
+  return `<defs><filter id="spot-dim"><feColorMatrix type="saturate" values="0.1"/></filter><filter id="spot-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>${isConsole() ? consoleDefs() : ''}${svg}`;
 }
 
 /** One choice's board, drawn in its own frame and laid onto the screen by `matrix`. */
 function boardSvg(ch: SpotChoice, matrix: string): string {
   const url = portraitOf(ch.model), isLit = ch.isAffordable;
+  if (isConsole()) return consoleBoardSvg(ch, matrix, url);
   return `<g class="pane spot-choice" data-buy="${ch.row}" transform="matrix(${matrix})"${isLit ? '' : ' filter="url(#spot-dim)" opacity="0.72"'}>`
     // Its thickness (a darker slab behind it, down and to the side), its worn olive plate with a rim lit when it can be
     // bought, the portrait's darker field.
@@ -110,5 +112,18 @@ function boardSvg(ch: SpotChoice, matrix: string): string {
     // The price stamped on a paper strip.
     + `<rect x="16" y="${BOARD.portrait + 8}" width="${BOARD.w - 32}" height="${BOARD.h - BOARD.portrait - 24}" rx="6" fill="${isLit ? '#e8dcb8' : '#8f8a7a'}"/>`
     + `<text x="${BOARD.w / 2}" y="${BOARD.portrait + (BOARD.h - BOARD.portrait) / 2 + 22}" text-anchor="middle" fill="${isLit ? '#1d1f16' : '#5a1a14'}" style="font:bold 64px monospace">$${ch.price}</text>`
+    + '</g>';
+}
+
+/** One choice's board as a console module (the `console` style, src/ui/consoleBoard.ts): a dark bezel, the unit a
+ * phosphor green picture on dark glass, its price amber in a seven-segment window; too dear, the price red and the
+ * glass dark. */
+function consoleBoardSvg(ch: SpotChoice, matrix: string, url: string | undefined): string {
+  const isLit = ch.isAffordable, inset = 20, glassH = BOARD.portrait - inset;
+  return `<g class="pane spot-choice" data-buy="${ch.row}" transform="matrix(${matrix})">${bezel(BOARD.w, BOARD.h, inset, isLit ? CONSOLE.green : undefined)}`
+    + (url ? `<image href="${url}" x="${inset + 6}" y="${inset + 6}" width="${BOARD.w - 2 * inset - 12}" height="${glassH - 12}" preserveAspectRatio="xMidYMid meet" filter="url(#con-phos)" opacity="${isLit ? 1 : 0.35}"/>` : '')
+    + scanLines(inset, inset, BOARD.w - 2 * inset, glassH)
+    + segments(inset + 40, BOARD.portrait + 10, BOARD.w - 2 * inset - 80, BOARD.h - BOARD.portrait - 30, String(ch.price), isLit ? CONSOLE.amber : CONSOLE.red)
+    + `<circle cx="${BOARD.w - inset - 14}" cy="${inset + 14}" r="9" fill="${isLit ? CONSOLE.green : CONSOLE.red}"/>`
     + '</g>';
 }

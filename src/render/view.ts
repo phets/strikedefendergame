@@ -91,6 +91,9 @@ export interface View {
   draw(s: Snapshot): void;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
+  /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:
+   * src/game/app.ts prepaint) is not counted as a slow frame. */
+  restartTiming?(): void;
   resize(w: number, h: number): void;
   /** The ground under a screen point (CSS px), the rules' frame, or null. */
   groundAt(px: number, py: number): { x: number; y: number; z: number } | null;
