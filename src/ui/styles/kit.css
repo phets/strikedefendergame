@@ -1,0 +1,85 @@
+/* The style "kit" (a video game's HUD): the forward air controller's field kit, 1985: worn olive-drab metal, matte
+   display glass, grease pencil on acetate, paper tags, rubber caps; a stencil face for names and a display mono for
+   numerals. It is also every token's first value: another style (src/ui/styles/<name>.css, chosen by src/ui/style.ts)
+   sets only what it changes, under :root[data-style="<name>"]. Lengths in em (src/ui/kit.css). */
+.kit {
+
+  /* The face, its weight and its width. The kit's own family (a stencil for names, a display mono for numerals: src/ui/kit.ts), then system
+     faces while it loads. */
+  --kit-face: "Kit", "Bahnschrift", "DIN Alternate", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --kit-drab: #5d6440; --kit-drab-hi: #7d8459; --kit-drab-lo: #34391f;
+  --kit-ours: #6fb6ff; --kit-cerise: #ff3d8b; --kit-theirs: #e2382b; --kit-aa: #ffaa28; --kit-cash: #7dff7a;
+  --kit-pencil: #f4efe2;
+  /* The material plates (src/ui/plates, set by src/ui/kit.ts as url(...)); `none` keeps the painted fallback. */
+  --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none; --kit-plate-tag: none;
+  --kit-plate-cap-up: none; --kit-plate-cap-down: none; --kit-plate-key-up: none; --kit-plate-key-down: none; --kit-plate-acetate: none; --kit-plate-lever: none;
+  --kit-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --kit-scuff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .22' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .85  0 0 0 1.6 -.95'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --kit-weight: 700; --kit-stretch: 75%;
+  /* Inks and lights, each also as its red, green, blue (for a share of it). */
+  --kit-ink: #f6f1dc; --kit-ink-rgb: 246, 241, 220; --kit-soft: #f1ead0; --kit-soft-rgb: 241, 234, 208; --kit-cap-ink: #e9e4cf;
+  --kit-cerise-rgb: 255, 61, 139; --kit-cash-rgb: 125, 255, 122; --kit-ours-rgb: 111, 182, 255;
+  --kit-black: #000; --kit-shadow-rgb: 0, 0, 0; --kit-dark-rgb: 4, 7, 6; --kit-veil-rgb: 4, 8, 8; --kit-shade-rgb: 3, 6, 6; --kit-lit-rgb: 255, 255, 225; --kit-white-rgb: 255, 255, 255;
+  /* A thing's thickness: its lit edge, its sides and foot; a pit's dark. */
+  --kit-edge-lit: #aab182; --kit-thick-side: #2a2f1c; --kit-thick-a: #1d2114; --kit-thick-b: #0b0d08; --kit-thick-c: #14170e; --kit-thick-d: #23271a; --kit-pit: #05080a;
+  /* Corners. */
+  --kit-radius: .5em; --kit-radius-s: .3em; --kit-radius-xs: .2em;
+  /* Timings and their eases: a press, a quick change, a change, a thing coming in, a flare; the blinks, the rising sum,
+     the hold of a cap that throws the mission away (src/ui/pausePanel.ts HOLD_MS is the same 600 ms). */
+  --kit-t-snap: .12s; --kit-t-quick: .15s; --kit-t: .2s; --kit-t-in: .22s; --kit-t-flare: .25s; --kit-t-blink: .8s; --kit-t-blink-fast: .5s; --kit-t-pulse: 1s; --kit-t-rise: .9s; --kit-t-hold: .6s;
+  --kit-ease-pop: cubic-bezier(.2, .9, .3, 1.25); --kit-ease-soft: cubic-bezier(.2, .9, .3, 1.15); --kit-ease-hard: cubic-bezier(.2, .9, .3, 1.3); --kit-ease-snap: cubic-bezier(.2, .9, .3, 1.4);
+  /* The materials: the frame's border and its plate, the solid plate's paint and plate, the display glass. */
+  --kit-frame-border: 1.5em solid var(--kit-drab); --kit-frame-image: var(--kit-plate-frame) 48 fill / 1.5em stretch;
+  --kit-solid-bg: var(--kit-grain), var(--kit-scuff), linear-gradient(168deg, var(--kit-drab-hi) 0%, var(--kit-drab) 28%, #4a5033 72%, var(--kit-drab-lo) 100%); --kit-solid-image: var(--kit-plate-solid) 48 fill / 1.3em stretch;
+  --kit-glass-bg: var(--kit-plate-glass) center / 100% 100%, radial-gradient(130% 100% at 30% 0%, #1e2b25 0%, #0d1512 60%, #050807 100%);
+  /* The poses: each thing's tilt in perspective, at rest and as it moves. */
+  --kit-pose-slab-in: perspective(40em) rotateX(23deg) translateY(8em);
+  --kit-pose-slab-lost: perspective(40em) rotateX(23deg) rotateZ(-2deg);
+  --kit-pose-slab-picked: perspective(40em) translateY(-3em) rotateX(0deg) scale(1.05);
+  --kit-pose-slab: perspective(40em) rotateX(23deg);
+  --kit-pose-tray-shut: perspective(110em) rotateX(42deg) translateY(10em);
+  --kit-pose-tray: perspective(110em) rotateX(13deg);
+  --kit-pose-strip: perspective(60em) rotateY(16deg) rotateX(-6deg);
+  --kit-pose-money: perspective(60em) rotateY(-17deg) rotateX(-6deg);
+  --kit-pose-clock: perspective(60em) rotateY(-15deg) rotateX(7deg);
+  --kit-pose-panel-shut: perspective(120em) rotateX(38deg) translateY(8em);
+  --kit-pose-panel: perspective(120em) rotateX(9deg);
+  /* The thicknesses and edges: each thing's shadow stack. */
+  --kit-thickness-slab: 0 -.3em 0 var(--kit-edge-lit), .45em -.15em 0 var(--kit-thick-side), .45em .5em 0 var(--kit-thick-c), 0 .5em 0 var(--kit-thick-a);
+  --kit-thickness-card: 0 .6em 0 var(--kit-thick-a), 0 .8em 0 var(--kit-thick-b), 0 1.6em 1.4em rgba(var(--kit-shadow-rgb), .6);
+  --kit-thickness-money: .5em .5em 0 var(--kit-thick-a), .7em .7em 0 var(--kit-thick-b), -1em 2.2em 2em rgba(var(--kit-shadow-rgb), .6);
+  --kit-thickness-clock: .5em .5em 0 var(--kit-thick-a), .7em .7em 0 var(--kit-thick-b), -.8em 1.6em 1.6em rgba(var(--kit-shadow-rgb), .6);
+  --kit-thickness-panel: .7em .8em 0 var(--kit-thick-d), .9em 1.1em 0 var(--kit-thick-b), 0 4em 5em rgba(var(--kit-shadow-rgb), .7);
+  --kit-rail-edge: inset 0 .22em 0 rgba(var(--kit-lit-rgb), .7), inset 0 -.2em 0 rgba(var(--kit-shadow-rgb), .45), 0 1em 1.4em rgba(var(--kit-shadow-rgb), .75);
+  --kit-lip-edge: inset 0 .22em 0 rgba(var(--kit-lit-rgb), .6), 0 1.6em 2em rgba(var(--kit-shadow-rgb), .75);
+  --kit-clip-edge: inset 0 .15em 0 rgba(var(--kit-white-rgb), .5), inset 0 -.2em 0 rgba(var(--kit-shadow-rgb), .35), 0 .35em .3em rgba(var(--kit-shadow-rgb), .6);
+  /* The portraits: the light behind, the veil over, the picture's own light, and its grey while not ready. */
+  --kit-port-bg: radial-gradient(90% 85% at 50% 48%, #e3eef0 0%, #a9c2c9 38%, #4d6670 78%, #1c282d 100%);
+  --kit-port-veil: linear-gradient(to top, rgba(var(--kit-veil-rgb), .92) 0%, rgba(var(--kit-veil-rgb), .55) 22%, transparent 42%), linear-gradient(115deg, rgba(var(--kit-white-rgb), .22) 0%, rgba(var(--kit-white-rgb), .04) 24%, transparent 25%), repeating-linear-gradient(0deg, rgba(var(--kit-shadow-rgb), .1) 0 1px, transparent 1px 3px);
+  --kit-port-bg-card: radial-gradient(90% 85% at 50% 46%, #e3eef0 0%, #a9c2c9 38%, #4d6670 78%, #1c282d 100%);
+  --kit-port-veil-card: linear-gradient(to top, rgba(var(--kit-veil-rgb), .92) 0%, rgba(var(--kit-veil-rgb), .5) 20%, transparent 38%), linear-gradient(115deg, rgba(var(--kit-white-rgb), .22) 0%, rgba(var(--kit-white-rgb), .04) 24%, transparent 25%), repeating-linear-gradient(0deg, rgba(var(--kit-shadow-rgb), .1) 0 1px, transparent 1px 3px);
+  --kit-port-light: brightness(1.12) contrast(1.12) saturate(1.15) drop-shadow(0 .5em .4em rgba(var(--kit-shadow-rgb), .5));
+  --kit-port-light-card: brightness(1.12) contrast(1.12) saturate(1.15) drop-shadow(0 .6em .5em rgba(var(--kit-shadow-rgb), .5));
+  --kit-port-grey: grayscale(.9) brightness(.82) contrast(1.05);
+  /* The other paints. */
+  --kit-falloff: linear-gradient(to top, rgba(var(--kit-dark-rgb), .86) 0%, rgba(var(--kit-dark-rgb), .62) 38%, rgba(var(--kit-dark-rgb), .22) 72%, transparent 100%);
+  --kit-lamp-bg: radial-gradient(circle at 38% 32%, #eaf6ff, var(--kit-ours) 55%, #1f6fc0);
+  --kit-lamp-glow: inset 0 0 0 .14em #062a4d, 0 0 1em var(--kit-ours), 0 0 2.2em rgba(var(--kit-ours-rgb), .6);
+  --kit-clip-bg: linear-gradient(180deg, #ff86b6 0%, var(--kit-cerise) 22%, #c61f62 78%, #8d1243 100%);
+  --kit-deck-bg: linear-gradient(180deg, #3b4027 0%, #6a7150 70%, #8b926b 100%);
+  --kit-chip-bg: rgba(var(--kit-veil-rgb), .82);
+  --kit-sweep: conic-gradient(from calc(var(--done, 0) * 1turn - 1deg), rgba(255, 252, 235, .95) 0 2deg, transparent 0), conic-gradient(transparent calc(var(--done, 0) * 1turn), rgba(var(--kit-shade-rgb), .35) 0);
+  --kit-dim: radial-gradient(120% 90% at 50% 58%, rgba(var(--kit-dark-rgb), .5) 0%, rgba(var(--kit-dark-rgb), .68) 100%);
+  --kit-strip-bg: linear-gradient(180deg, rgba(250, 244, 222, .86), rgba(232, 223, 194, .74));
+  --kit-strip-image: var(--kit-plate-acetate) 40 fill / 1.6em stretch;
+  --kit-red-ink: #c21a0e;
+  --kit-price-ink: #1c1810;
+  --kit-lack: #ff5a48;
+  --kit-string: #e8e0c8;
+  --kit-tag-bg: var(--kit-plate-tag) center / 100% 100% no-repeat;
+  --kit-struck-bg: var(--kit-plate-struck) center / 100% 100% no-repeat;
+  --kit-cap-up-bg: var(--kit-plate-cap-up) center / contain no-repeat;
+  --kit-key-up-bg: var(--kit-plate-key-up) center / 100% 100% no-repeat;
+  --kit-lever-bg: var(--kit-plate-lever) center / 100% 100% no-repeat;
+  --kit-slot-bg: var(--kit-thick-b);
+}

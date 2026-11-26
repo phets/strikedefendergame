@@ -7,6 +7,7 @@
  * @module
  */
 import sheet from './kit.css?inline';
+import { useStyles } from './style';
 import frame from './plates/hud-plate-metal-frame.webp?inline';
 import solid from './plates/hud-plate-metal-solid.webp?inline';
 import glass from './plates/hud-plate-glass.webp?inline';
@@ -21,7 +22,8 @@ import lever from './plates/hud-plate-lever.webp?inline';
 import stencil from './fonts/kit-stencil.ttf?url';
 import digits from './fonts/kit-digits.ttf?url';
 
-/** The material plates (src/ui/plates: generated images), by their variable's name in the sheet. */
+/** The style "kit"'s material plates (src/ui/plates: generated images), by their token's name (src/ui/styles/kit.css);
+ * another style sets those tokens itself, or leaves them `none`. */
 const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, acetate, lever, 'cap-up': capUp, 'cap-down': capDown, 'key-up': keyUp, 'key-down': keyDown };
 
 /** The kit's one family, "Kit", of two bundled faces (src/ui/fonts, each a subset under the SIL Open Font License, its
@@ -42,15 +44,16 @@ const pictureOf = (url: string): Promise<string> => {
 };
 
 /** Puts the kit's sheet in the page (once) and marks `host` as one of the kit's things; `own` is that thing's own
- * sheet, put in the page once under `own.id`. The plates follow as the sheet's variables once they are loaded (with
- * its plate, the solid metal needs no paint under it), and the kit's two faces. */
+ * sheet, put in the page once under `own.id`. The styles' sheets go in first (src/ui/style.ts). The style "kit"'s plates follow as its
+ * tokens once they are loaded (with its plate, the solid metal needs no paint under it), and the kit's two faces. */
 export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): void {
   const add = (id: string, textContent: string) => document.head.appendChild(Object.assign(document.createElement('style'), { id, textContent }));
   if (own && !document.getElementById(own.id)) add(own.id, own.sheet);
   if (!document.getElementById('kit-sheet')) {
+    useStyles();
     add('kit-sheet', sheet);
     void Promise.all(Object.entries(PLATES).map(async ([name, url]) => `--kit-plate-${name}: url("${await pictureOf(url)}");`))
-      .then(vars => add('kit-plates', `.kit { ${vars.join(' ')} } .kit .kit-solid { background: none; }`), () => { /* The painted fallbacks stay. */ });
+      .then(vars => add('kit-plates', `:root[data-style="kit"] .kit { ${vars.join(' ')} --kit-solid-bg: none; }`), () => { /* The painted fallbacks stay. */ });
     for (const f of FACES) void pictureOf(f.url).then(src => new FontFace('Kit', `url("${src}")`, { unicodeRange: f.unicodeRange }).load()).then(face => document.fonts.add(face), () => { /* The system face stays. */ });
   }
   host.classList.add('kit');
