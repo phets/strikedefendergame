@@ -11,7 +11,8 @@
  * @module
  */
 
-import { MODEL_OF } from '../units/lookAircraft';
+// (The table, not lookAircraft.ts: importing that from the HUD's side brought a first-frame freeze: modelIds.ts.)
+import { MODEL_OF } from '../units/modelIds';
 
 /** Each portrait's URL (a data URL in the build), by model id. */
 export const PORTRAITS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('./portraits/*.webp', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.webp$/g, ''), url]));
