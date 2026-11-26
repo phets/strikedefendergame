@@ -16,6 +16,7 @@ import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, fore
 import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
+import { requestTray } from '../ui/tray';
 import { threatSvg, TRAIL_S } from '../ui/threat';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel, loadKept } from '../ui/balancePanel';
@@ -29,6 +30,7 @@ import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
+import { onScreen } from './outerModel';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
@@ -116,6 +118,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
+  /** The game's sound, heard from the camera (src/audio): made before the outer loop, so its screens have their music. */
+  const audio = createAudio();
+  onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   const play = beginPlay(BALANCE);
   if (!play) return;
@@ -143,8 +148,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     if (!a || isDown(battle, a)) return;
     picked = k;
   };
-  /** The game's sound, heard from the camera (src/audio). */
-  const audio = createAudio((x, y) => area.heightAt(x, y));
+  audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = document.body.appendChild(document.createElement('canvas'));
   const view = await makeView(area, canvas, { positions: [{ id: POSITION_ID, x: pos.x, y: pos.y, radius: pos.radius, hold: 1, inside: 0 }] });
   // The camera opens on the first column's entry, close, looking down its road toward the position.
@@ -198,11 +202,12 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
   let cardsKey = '';
-  const names = Object.fromEntries(BALANCE.assets.map(a => [a.id, a.name.split(' ')[0]!]));
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
-  const shop = economyPanel(document.body.appendChild(document.createElement('div')), shopOf(BALANCE), BALANCE.assets, names, id => { buy(battle, id); }, []);
+  const shop = economyPanel(document.body.appendChild(document.createElement('div')));
+  // The request tray: an item bought is on its way (the rules take the purchase).
+  const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id));
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
   overlay.addEventListener('pointerdown', e => {
     const board = (e.target as Element).closest<SVGElement>('[data-buy]');
@@ -361,6 +366,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);
     shop.update(hud);
+    tray.update(hud.shop);
     keepTrails();
     // No words: the time, a pause sign, the speed.
     plate.update(battle.time, isLost(battle));

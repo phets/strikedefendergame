@@ -1,0 +1,31 @@
+/**
+ * The loudness targets of the game's sounds (a video game's audio), each sound alone before the buses and the limiter
+ * (dBFS: its loudest 0.4 s, and its peak), checked by tests/audioLevels.test.ts through tools/audioRender.mjs --levels.
+ * The passes sit within 3 dB of each other, the big bomber and the low fast jet the loudest by design; impacts keep
+ * 3 dB of headroom; the panels' sounds sit clearly under the world's; the radio under the world but clear.
+ *
+ * @module
+ */
+
+/** A sound's target: its loudest 0.4 s within `loud` (dBFS, low and high), its peak at most `peakMax`. */
+export interface Level { loud: readonly [number, number]; peakMax: number }
+
+const pass: Level = { loud: [-21.5, -18.5], peakMax: -3 };
+const loudPass: Level = { loud: [-19, -16], peakMax: -3 };
+const panel: Level = { loud: [-45, -29], peakMax: -12 };
+
+/** Each sound's target, by its name in the render's --levels report. */
+export const LEVELS: Record<string, Level> = {
+  'pass-a10': pass, 'pass-f16': pass, 'pass-f4g': pass, 'pass-ah1': pass, 'pass-b52': loudPass, 'pass-f111': loudPass,
+  'impact-small': { loud: [-26, -18], peakMax: -3 }, 'impact-big': { loud: [-19, -12], peakMax: -3 },
+  knockedOut: { loud: [-24, -15], peakMax: -3 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -15], peakMax: -3 },
+  aaMissile: { loud: [-30, -20], peakMax: -3 }, tankGun: { loud: [-30, -20], peakMax: -3 }, tow: { loud: [-34, -24], peakMax: -3 },
+  earned: panel, bought: panel, ready: panel, denied: panel, pause: panel, wave: panel,
+  // The battle lost: a stinger, a little over the panels' ticks.
+  lost: { loud: [-32, -26], peakMax: -12 },
+  // The alarm is felt: the loudest of the panels', still under the world.
+  alarm: { loud: [-29, -23], peakMax: -6 },
+  radio: { loud: [-27, -21], peakMax: -6 },
+  // The score at its worst: under the passes and the impacts.
+  'music-top': { loud: [-27, -22], peakMax: -6 },
+};

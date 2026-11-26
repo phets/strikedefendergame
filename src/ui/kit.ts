@@ -11,27 +11,37 @@ import frame from './plates/hud-plate-metal-frame.webp?inline';
 import solid from './plates/hud-plate-metal-solid.webp?inline';
 import glass from './plates/hud-plate-glass.webp?inline';
 import struck from './plates/hud-plate-tag-struck.webp?inline';
+import tag from './plates/hud-plate-tag.webp?inline';
+import capUp from './plates/hud-plate-button-round-up.webp?inline';
+import capDown from './plates/hud-plate-button-round-pressed.webp?inline';
 
-/** The material plates (src/ui/plates: generated images, inside the script as data URLs in every build), as the
- * sheet's variables; with its plate, the solid metal needs no paint under it. */
-const PLATES = `.kit { --kit-plate-frame: url("${frame}"); --kit-plate-solid: url("${solid}"); --kit-plate-glass: url("${glass}"); --kit-plate-struck: url("${struck}"); } .kit .kit-solid { background: none; }`;
+/** The material plates (src/ui/plates: generated images), by their variable's name in the sheet. */
+const PLATES: Readonly<Record<string, string>> = { frame, solid, glass, struck, tag, 'cap-up': capUp, 'cap-down': capDown };
 
-/** Puts the kit's sheet in the page (once), and marks `host` as one of the kit's things. */
-export function useKit(host: HTMLElement): void {
-  if (!document.getElementById('kit-sheet')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'kit-sheet', textContent: sheet + PLATES }));
+/** Each picture's URL as the page can load it, by its URL in the build: a data URL as it is; a file the page's own
+ * fetch answers (the look's one-file build keeps its files inside the page, tools/lookGame.mjs), fetched once and
+ * handed on as a blob's URL. */
+const pictures = new Map<string, Promise<string>>();
+const pictureOf = (url: string): Promise<string> => {
+  if (!pictures.has(url)) pictures.set(url, url.startsWith('data:') ? Promise.resolve(url) : fetch(url).then(r => r.blob()).then(b => URL.createObjectURL(b)));
+  return pictures.get(url)!;
+};
+
+/** Puts the kit's sheet in the page (once) and marks `host` as one of the kit's things; `own` is that thing's own
+ * sheet, put in the page once under `own.id`. The plates follow as the sheet's variables once they are loaded (with
+ * its plate, the solid metal needs no paint under it). */
+export function useKit(host: HTMLElement, own?: { id: string; sheet: string }): void {
+  const add = (id: string, textContent: string) => document.head.appendChild(Object.assign(document.createElement('style'), { id, textContent }));
+  if (own && !document.getElementById(own.id)) add(own.id, own.sheet);
+  if (!document.getElementById('kit-sheet')) {
+    add('kit-sheet', sheet);
+    void Promise.all(Object.entries(PLATES).map(async ([name, url]) => `--kit-plate-${name}: url("${await pictureOf(url)}");`))
+      .then(vars => add('kit-plates', `.kit { ${vars.join(' ')} } .kit .kit-solid { background: none; }`), () => { /* The painted fallbacks stay. */ });
+  }
   host.classList.add('kit');
 }
 
-/** Each picture's URL as an image can load it, by its URL in the build. */
-const pictures = new Map<string, Promise<string>>();
-
-/** Loads the pictures of `root`'s images named by `data-src`. A picture's URL in the build is a data URL, or a file the
- * page's own fetch answers (the look's one-file build keeps its files inside the page, tools/lookGame.mjs): that one
- * is fetched once and handed to its images as a blob's URL. */
+/** Loads the pictures of `root`'s images named by `data-src` (pictureOf). */
 export function loadPictures(root: HTMLElement): void {
-  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
-    const url = img.dataset.src!;
-    if (!pictures.has(url)) pictures.set(url, url.startsWith('data:') ? Promise.resolve(url) : fetch(url).then(r => r.blob()).then(b => URL.createObjectURL(b)));
-    void pictures.get(url)!.then(src => { img.src = src; }, () => { img.remove(); });
-  }
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) void pictureOf(img.dataset.src!).then(src => { img.src = src; }, () => { img.remove(); });
 }
