@@ -1,0 +1,51 @@
+/**
+ * The shop under a mission and the upgrades between missions (a video game; OL3): a locked type is never sold, a full
+ * fleet buys no more, and an upgrade the player has changes its row for the mission and nothing else.
+ *
+ * @module
+ */
+import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { buy, newBattle, shopOf, type Balance } from '../src/rules/battle';
+import { missionBalance } from '../src/rules/mission';
+import { withUpgrades } from '../src/rules/upgrade';
+import { CHAPTERS, MISSIONS } from '../src/missions';
+
+const B = balance as unknown as Balance, c = CHAPTERS[0]!, m = MISSIONS['geisa-1']!;
+const route = { pts: [[0, -200], [0, 0]] as [number, number][], length: 200 } as never;
+
+describe('the shop in a mission', () => {
+  it('refuses a type the player has not unlocked', () => {
+    const b = missionBalance(B, m, ['hog', 'light']), s = newBattle([route], b, 1);
+    s.money = 1e6;
+    expect(buy(s, 'buy-viper')).toBe(false);
+    expect(buy(s, 'buy-hog')).toBe(true);
+  });
+
+  it('refuses an aircraft when the flight slots are full', () => {
+    const b = missionBalance(B, m, ['hog', 'light']), s = newBattle([route], b, 1);
+    s.money = 1e6;
+    let bought = 0;
+    while (buy(s, 'buy-hog')) bought++;
+    expect(bought + 1).toBe(b.fleet!.slots);
+    expect(shopOf(b).map(i => i.asset)).toEqual(['hog', 'light']);
+  });
+});
+
+describe('the upgrades', () => {
+  const rounds = (b: Balance) => b.assets.find(a => a.id === 'hog')!.weapon.rounds;
+
+  it('change their row only when the player has them, and never the table', () => {
+    const before = JSON.stringify(B);
+    expect(rounds(missionBalance(B, m, ['hog', 'light'], c.offers))).toBe(rounds(B));
+    const up = missionBalance(B, m, ['hog', 'light', 'hog-rounds'], c.offers);
+    expect(rounds(up)).toBe(c.offers.find(o => o.id === 'hog-rounds')!.set!['weapon.rounds']);
+    expect(up.assets.find(a => a.id === 'viper')).toEqual(B.assets.find(a => a.id === 'viper'));
+    expect(JSON.stringify(B)).toBe(before);
+  });
+
+  it('every upgrade offered names a figure its row has', () => {
+    for (const o of c.offers.filter(q => q.kind === 'upgrade')) expect(() => withUpgrades(B, [o], [o.id]), o.id).not.toThrow();
+    expect(() => withUpgrades(B, [{ id: 'x', kind: 'upgrade', price: 1, asset: 'hog', set: { 'weapon.nope': 1 } }], ['x'])).toThrow(/nope/);
+  });
+});
