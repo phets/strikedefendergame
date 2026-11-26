@@ -1,0 +1,27 @@
+{
+ "about": "What the strike game's 2K22 Tunguska (a video game asset) is made from.",
+ "model": {
+  "title": "low_poly_2k22_tunguska.glb",
+  "by": "\"Low poly 2k22 Tunguska\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/low-poly-2k22-tunguska-0bea108df2434f779418e51af9597f5b",
+  "file": "source/low_poly_2k22_tunguska.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/ground/, main at c0918793)",
+  "changes": "the packed copy merges its parts into the game's nodes, makes three levels by simplification (small loose parts left out at middle and far, boxes where the far level would not simplify) and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {
+   "what": "scaled evenly to the real length, 7.93 m",
+   "from": "phets/merge's unit.json for the type (its published figures)"
+  }
+ ],
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, as on the T-72"
+  }
+ ]
+}

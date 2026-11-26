@@ -1,0 +1,57 @@
+{
+ "id": "t80u",
+ "source": "source/low-poly_t-80.glb",
+ "length": 9.654,
+ "nose": "-z",
+ "centre": [
+  -0.385,
+  0.12
+ ],
+ "size": {
+  "lengthGunForward": 9.654,
+  "width": 3.603,
+  "height": 2.202
+ },
+ "nodes": {
+  "turret": {
+   "source": "bone6_148",
+   "pivot": "bone6_148"
+  },
+  "gun": {
+   "source": "bone7_125",
+   "pivot": "bone7_125",
+   "parent": "turret"
+  }
+ },
+ "empties": {
+  "muzzle": {
+   "node": "gun",
+   "at": [
+    -0.365,
+    7.59,
+    1.95
+   ]
+  }
+ },
+ "levels": {
+  "near": 5000,
+  "middle": 1100,
+  "far": 200
+ },
+ "credit": "\"Low-poly T-80\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-t-80-d66cc0e5c7684e728f04b60442e8ca76; repainted, simplified into levels and its parts merged into the game's nodes",
+ "about": "T-80U, a video game asset: SIpriv's model adopted untouched (source/), packed in the T-72's format: levels near, middle and far, hull > turret (its ring; turns about +Y) > gun (its trunnions; elevates about +X) > muzzle. A new paint set baked the T-72's way. size: the real tank in metres.",
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.3,
+  "far": 0.9
+ },
+ "kinds": {
+  "material_0": "track",
+  "material_2": "paint",
+  "material_1": "paint",
+  "material_4": "paint"
+ },
+ "kindsNote": "where the source material's mean colour misleads: checked against the parts each material covers",
+ "value": 0.9,
+ "valueNote": "the paint's value scaled so from above it sits at the T-72's, about 0.73 of the meadow"
+}
