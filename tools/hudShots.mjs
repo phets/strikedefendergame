@@ -81,6 +81,9 @@ try {
   await page.evaluate(() => window.__strike.pick(2));
   await page.mouse.move(900, 300);
   await page.waitForTimeout(1500);
+  // Live first (the HUD over the world as it is played), then paused.
+  await page.screenshot({ path: `${prefix}-live-1280.png` });
+  console.log(`hudShots: ${prefix}-live-1280.png`);
   await page.keyboard.press('Space');
   for (const [w, h] of [[1280, 720], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
