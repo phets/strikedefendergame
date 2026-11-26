@@ -16,6 +16,7 @@
  * @module
  */
 import type { HudModel } from './hudModel';
+import type { StarView } from './starView';
 
 /** One cue. */
 export type Cue =
@@ -29,13 +30,10 @@ export type Cue =
   | { is: 'starFailed'; id: string }
   | { is: 'over' };
 
-/** One of the mission's stars as the HUD shows it live (the model's `stars`: three, the win first): its id, its
- * pictogram's name (src/ui/glyphs), its label, its target and its figure now as written, and whether it is still open,
- * met for certain, or failed. */
-export interface StarView { id: string; picto: string; label: string; target: string; now: string; state: 'open' | 'met' | 'failed' }
+export type { StarView };
 
-/** The stars of model `m`: none where the battle has none (the endless one), or while the model does not carry them. */
-export const starsOf = (m: HudModel | null): readonly StarView[] => (m as (HudModel & { stars?: readonly StarView[] }) | null)?.stars ?? [];
+/** The stars of model `m` (the mission's three, the win first, src/game/starView.ts): none where the battle has none. */
+export const starsOf = (m: HudModel | null): readonly StarView[] => m?.stars ?? [];
 
 /** The pips the position's hold is shown in: losing one is a hit. */
 export const HOLD_PIPS = 5;

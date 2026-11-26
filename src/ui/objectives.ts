@@ -4,7 +4,7 @@
  * first): a star lamp (dark while open, lit when met, dark with a red bar when failed), the condition's pictogram, its
  * one- or two-word label, its target in a small window, and the live figure beside it. A row that has just failed
  * flashes once and dims; one that has just been met lights once (the cues `starMet` and `starFailed`,
- * src/game/cues.ts, played by src/ui/feedback.ts). It is small (at most 17 % of the screen's width and 15 % of its
+ * src/game/cues.ts, played by src/ui/feedback.ts). It is small (at most 20 % of the screen's width and 17 % of its
  * height) and, while a call is being drawn near it, it shrinks to its lamps and figures, out of the drawing's way. A
  * battle with no stars (the endless one) shows no unit. No sentence (docs/HOUSE-RULES.md 0b).
  *
@@ -28,8 +28,8 @@ export function isNear(r: { left: number; top: number; right: number; bottom: nu
 }
 
 /** Whether a figure is a plain number (set in the seven-segment face by a style that has one): digits, with a point,
- * a colon or a sign. */
-export const isPlain = (text: string): boolean => /^[-+−]?[\d.:]+$/.test(text.trim());
+ * a colon, a stroke ("2/5") or a sign. */
+export const isPlain = (text: string): boolean => /^[-+−]?[\d.:/]+$/.test(text.trim());
 
 /** One row's markup for star `s`. */
 function row(s: StarView): string {
