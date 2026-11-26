@@ -32,8 +32,10 @@ export function clockPlate(host: HTMLElement, clock: Clock): { update(time: numb
   });
   return {
     update(t, isLost) {
-      time.textContent = `${mmss(t)}  ×${clock.speed}`;
-      play.textContent = clock.isPaused && !isLost ? '▶' : '❚❚';
+      // Written only when it changes (a second, a speed, a pause): no style or layout work on the other frames.
+      const shown = `${mmss(t)}  ×${clock.speed}`, symbol = clock.isPaused && !isLost ? '▶' : '❚❚';
+      if (time.textContent !== shown) time.textContent = shown;
+      if (play.textContent !== symbol) play.textContent = symbol;
     },
   };
 }

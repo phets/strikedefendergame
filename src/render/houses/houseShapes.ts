@@ -58,7 +58,9 @@ export interface Built { look: string; storeys: number; edge: number; roofOverWa
  * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn). */
 export interface Shapes {
   position: Float32Array; normal: Float32Array; tangent: Float32Array; rect: Float32Array; tile: Float32Array;
-  tint: Float32Array; info: Float32Array; index: Uint32Array; chimneys: number[]; counts: Record<string, number>; built: Built[];
+  tint: Float32Array; info: Float32Array;
+  /** Per vertex, an opening's width and height, m (0, 0 off the openings). */
+  size: Float32Array; index: Uint32Array; chimneys: number[]; counts: Record<string, number>; built: Built[];
   /** Every wall's foot, for the wall-foot layer (wallFoot.ts). */
   feet: WallFoot[];
 }
@@ -142,7 +144,7 @@ const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.
 
 /** The growing vertex lists. */
 class Builder {
-  pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; idx: number[] = [];
+  pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; size: number[] = []; idx: number[] = [];
   /** The house being built: its tint for the strip, wear, the ground under it and its walls' top. */
   house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0 };
   feet: WallFoot[] = [];
@@ -161,6 +163,8 @@ class Builder {
       this.tile.push(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
       this.tint.push(tint[0]!, tint[1]!, tint[2]!);
       this.info.push(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
+      // An opening's size, m (its room behind the glass, windowRooms.ts); none for a strip.
+      this.size.push(isOpening ? tw : 0, isOpening ? hm : 0);
     });
     for (let k = 1; k < points.length - 1; k++) this.idx.push(base, base + k, base + k + 1);
   }
@@ -220,7 +224,7 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
   });
   return {
     position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
-    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), index: new Uint32Array(B.idx), chimneys, counts, built, feet: B.feet,
+    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), size: new Float32Array(B.size), index: new Uint32Array(B.idx), chimneys, counts, built, feet: B.feet,
   };
 }
 

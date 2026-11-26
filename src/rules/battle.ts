@@ -91,7 +91,9 @@ export interface Missile { id: string; asset: string; weapon: string; target: st
 
 /** An aircraft shot down: where it was hit, its heading, height and speed, and when (s) (the picture draws it
  * falling). */
-export interface Fall { x: number; y: number; heading: number; height: number; speed: number; t: number }
+export interface Fall { x: number; y: number; heading: number; height: number; speed: number; t: number;
+  /** The asset it was (Flight.asset): the picture's aircraft window finds its own falling by it. */
+  asset: string }
 /** A missile fired: from where, at which flight, when (s) (the picture draws its trail by time). */
 export interface Shot { from: XY; flight: string; t: number }
 
@@ -326,7 +328,7 @@ export function step(s: Battle, b: Balance): void {
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
   s.lost += downed.size;
-  for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightAt(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: f.heading, height: f.height, speed: f.speed, t: s.time }); }
+  for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightAt(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: f.heading, height: f.height, speed: f.speed, t: s.time, asset: f.asset }); }
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   // An aircraft shot down leaves the fleet (it can be bought again).
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);

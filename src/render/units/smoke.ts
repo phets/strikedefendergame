@@ -1,0 +1,155 @@
+/**
+ * Smoke and fire (the AAA list's smoke, and the lead's effects pass after it: "dust from a hit should be pale and
+ * short-lived, a burning vehicle a dark oily column with a fire glow at its foot that lights the walls near it, ... the
+ * puffs have no light side and shadow side, and they cast nothing on the ground"):
+ *
+ * - **dust** over each hit: pale earth thrown up, a few puffs low and short-lived (DUST);
+ * - **a burning wreck**: from the moment a vehicle is seen knocked out, a dark oily column rising and leaning
+ *   downwind (FIRE.s), then thinning (FIRE.fade); a flickering glow at its foot, and, for the wrecks nearest the
+ *   camera, a real point light, so the walls and ground near it are lit orange;
+ * - each puff lit on the sun's side and shaded on the other (the sun's direction on the screen), lighter on top;
+ * - each puff's soft shadow on the ground, cast away from the sun.
+ *
+ * Puffs are quads turned to the camera, a soft round with a ragged edge from noise; placed by a hash of their source so
+ * the same smoke is the same every frame.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import type { BurstPose, UnitPose } from '../view';
+
+/** The most puffs drawn at once; the wind (east, north), m/s. */
+const MAX = 4000, WIND = [2.2, 1.1] as const;
+/** A hit's dust: how long, its puffs, how fast they rise and how that slows, their size over the hit's radius (birth,
+ * end), its density, its colour (linear). */
+const DUST = { s: 6, puffs: 7, rise: 4, decay: 0.5, from: 0.15, to: 0.5, density: 0.55, colour: [0.42, 0.36, 0.28] } as const;
+/** A wreck's fire: how long it burns from when it is first seen knocked out, s, and how long its smoke thins after;
+ * puffs alive at once, each puff's life, s, its rise (m/s), its size (m, birth and end), its density, its colour; the
+ * point lights' count, colour, strength and reach (m). */
+const FIRE = { s: 50, fade: 40, puffs: 18, life: 10, rise: 7, from: 2, to: 15, density: 0.9, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
+
+/** A seeded number in 0 … 1 from a source and a puff. */
+const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+/** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs). */
+export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sun?: THREE.DirectionalLight) {
+  const geo = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
+  geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
+  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
+  // The sun's direction on the screen (its right and up), set each frame.
+  const sunScreen = uniform(new THREE.Vector2(0.3, 0.9));
+  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const t = attribute<'float'>('aLife', 'float'), sd = attribute<'float'>('aSeed', 'float'), tn = attribute<'vec4'>('aTint', 'vec4');
+  const d = uv().sub(0.5).mul(2), r = d.length().add(mx_noise_float(vec3(d.mul(2.2), sd.mul(31))).mul(0.28));
+  // Lit on the sun's side, shaded on the other; a little lighter on top (the sky's light).
+  const lit = d.dot(vec2(sunScreen.x, sunScreen.y)).mul(0.45).add(1).mul(d.y.mul(0.15).add(1));
+  mat.colorNode = vec3(tn.x, tn.y, tn.z).mul(lit).mul(t.mul(0.5).add(0.8));
+  // Thick while fresh, thinning to nothing; soft and ragged at its edge.
+  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w);
+  const mesh = new THREE.InstancedMesh(geo, mat, MAX);
+  // Their shadows: the same puffs laid flat on the ground, soft and faint, cast away from the sun.
+  const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade = new Float32Array(MAX);
+  flat.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 1));
+  const shadowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  shadowMat.opacityNode = float(1).sub(smoothstep(0.2, 1, uv().sub(0.5).mul(2).length())).mul(attribute<'float'>('aShade', 'float'));
+  const shadows = new THREE.InstancedMesh(flat, shadowMat, MAX);
+  // The fire's glow at a wreck's foot: added light, flickering.
+  const glowGeo = new THREE.PlaneGeometry(1, 1), glowAmt = new Float32Array(64);
+  glowGeo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(glowAmt, 1));
+  const glowMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  glowMat.colorNode = vec3(1, 0.45, 0.12).mul(float(1).sub(smoothstep(0, 1, uv().sub(0.5).mul(2).length())).pow(1.6)).mul(attribute<'float'>('aGlow', 'float').mul(2.2));
+  const glows = new THREE.InstancedMesh(glowGeo, glowMat, 64);
+  for (const o of [mesh, shadows, glows]) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.count = 0; }
+  mesh.renderOrder = 5;
+  glows.renderOrder = 6;
+  const lights = Array.from({ length: FIRE.lights }, () => { const l = new THREE.PointLight(FIRE.light, 0, FIRE.reach, 2); l.castShadow = false; return l; });
+  scene.add(mesh, shadows, glows, ...lights);
+  let lightCount: number = FIRE.lights;
+  /** When each wreck was first seen knocked out (its fire's start), s. */
+  const burning = new Map<string, number>();
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  let n = 0;
+  /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed. */
+  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, sdv: number, camera: THREE.Camera, ground: number) => {
+    if (n >= MAX) return;
+    m.compose(p.set(x, z, -y), camera.quaternion, s.set(size, size, size));
+    mesh.setMatrixAt(n, m);
+    life[n] = f;
+    seed[n] = sdv;
+    tint.set([c[0]!, c[1]!, c[2]!, density], n * 4);
+    // Its shadow: on the ground under it, moved away from the sun by its height.
+    const h = Math.max(0, z - ground), k = sunDir.y > 0.1 ? h / sunDir.y : 0;
+    const gx = x - sunDir.x * k, gy = y + sunDir.z * k;
+    m.compose(p.set(gx, heightAt(gx, gy) + 0.3, -gy), q.identity(), s.set(size * 1.2, 1, size * 1.2));
+    shadows.setMatrixAt(n, m);
+    shade[n] = density * 0.22 * (1 - f) * Math.min(1, 40 / (h + 20));
+    n++;
+  };
+  return {
+    /** The dust of every hit in `landed` younger than DUST.s at `time`, and the fire and smoke of every wreck in
+     * `units`, turned to `camera`. */
+    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = []) {
+      n = 0;
+      if (sun) sunDir.subVectors(sun.position, sun.target.position).normalize();
+      else sunDir.set(-0.5, 0.75, 0.3).normalize();
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
+      up.setFromMatrixColumn(camera.matrixWorld, 1);
+      sunScreen.value.set(sunDir.dot(right), sunDir.dot(up)).normalize();
+      // Dust over each hit.
+      for (let i = landed.length - 1; i >= 0; i--) {
+        const hit = landed[i]!, age = time - hit.t;
+        if (age < 0) continue;
+        if (age > DUST.s) break;
+        const ground = heightAt(hit.x, hit.y), key = hit.x * 0.37 + hit.y * 0.71 + hit.t;
+        for (let k = 0; k < DUST.puffs; k++) {
+          const a = age - hash(key, k) * 0.5;
+          if (a < 0) continue;
+          const f = Math.min(1, a / DUST.s), ox = (hash(key, k + 10) - 0.5) * hit.radius * 0.8, oy = (hash(key, k + 20) - 0.5) * hit.radius * 0.8;
+          const rise = (DUST.rise / DUST.decay) * (1 - Math.exp(-DUST.decay * a));
+          const size = hit.radius * (DUST.from + (DUST.to - DUST.from) * Math.sqrt(f)) * (0.8 + hash(key, k + 40) * 0.4);
+          puff(hit.x + ox + WIND[0] * a * 0.5, hit.y + oy + WIND[1] * a * 0.5, ground + size * 0.35 + rise, size, f, DUST.colour, DUST.density, hash(key, k + 50), camera, ground);
+        }
+      }
+      // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
+      const fires: { x: number; y: number; z: number; heat: number; dist: number }[] = [];
+      let g = 0;
+      for (const u of units) {
+        if (u.health > 0) continue;
+        if (!burning.has(u.id)) burning.set(u.id, time);
+        const age = time - burning.get(u.id)!, heat = age < FIRE.s ? 1 : Math.max(0, 1 - (age - FIRE.s) / FIRE.fade);
+        if (heat <= 0) continue;
+        const ground = heightAt(u.x, u.y), key = u.x * 0.37 + u.y * 0.71;
+        // A stream of puffs, each born in turn and rising for its life, the column leaning downwind.
+        for (let k = 0; k < FIRE.puffs; k++) {
+          const phase = (age / FIRE.life + k / FIRE.puffs + hash(key, k) * 0.05) % 1, a = phase * FIRE.life;
+          const size = FIRE.from + (FIRE.to - FIRE.from) * Math.sqrt(phase), rise = FIRE.rise * a * (1 - phase * 0.35);
+          puff(u.x + WIND[0] * a, u.y + WIND[1] * a, ground + 1.5 + rise, size, phase, FIRE.colour, FIRE.density * heat, hash(key, k + 50), camera, ground);
+        }
+        if (age < FIRE.s && g < 64) {
+          const flick = 0.75 + 0.25 * Math.sin(time * 17 + key) * Math.sin(time * 7.3 + key * 2);
+          m.compose(p.set(u.x, ground + 1.6, -u.y), camera.quaternion, s.setScalar(5 + 1.5 * flick));
+          glows.setMatrixAt(g, m);
+          glowAmt[g++] = flick;
+          fires.push({ x: u.x, y: u.y, z: ground + 2.5, heat: flick, dist: camera.position.distanceTo(p.set(u.x, ground, -u.y)) });
+        }
+      }
+      fires.sort((a, b) => a.dist - b.dist);
+      // (A light without a fire is dark, not hidden: the scene's set of lights never changes in play, since a change
+      // rebuilds every lit material's shader, a freeze of seconds; only the quality ladder's rung sets how many there are.)
+      lights.forEach((l, k) => { const f = k < lightCount ? fires[k] : undefined; l.intensity = f ? FIRE.strength * f.heat : 0; if (f) l.position.set(f.x, f.z, -f.y); });
+      mesh.count = shadows.count = n;
+      glows.count = g;
+      for (const o of [mesh, shadows, glows]) o.instanceMatrix.needsUpdate = true;
+      for (const name of ['aLife', 'aSeed', 'aTint']) (geo.getAttribute(name) as THREE.InstancedBufferAttribute).needsUpdate = true;
+      (flat.getAttribute('aShade') as THREE.InstancedBufferAttribute).needsUpdate = true;
+      (glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute).needsUpdate = true;
+    },
+    /** The quality ladder's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
+     * the puffs cast shadows on the ground. */
+    setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach((l, k) => { l.visible = k < lightCount; }); shadows.visible = q.shadows; },
+    dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geo, flat, glowGeo]) o.dispose(); for (const o of [mat, shadowMat, glowMat]) o.dispose(); },
+  };
+}

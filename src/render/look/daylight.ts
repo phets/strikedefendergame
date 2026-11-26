@@ -16,10 +16,11 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, vec3, velocity } from 'three/tsl';
+import { densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 
 /** The grade's saturation (1.25 in step 4; the lead on step 6: "rich but natural", not acid meadows and orange
@@ -105,7 +106,8 @@ const DEPTH_HAZE = { halfAt: 7000, most: 0.96 } as const, HORIZON = new THREE.Co
 export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight): void {
   for (const o of scene.children) {
     const h = o as THREE.HemisphereLight;
-    if (h.isHemisphereLight) { h.color.set(0xb4cce6); h.intensity = tuned('fill', 1.25); }
+    // (Its ground half warm and brighter: the sunlit ground's bounce, so a wall in shade is warm, not grey.)
+    if (h.isHemisphereLight) { h.color.set(0xb4cce6); h.groundColor.set(0xa58458); h.intensity = tuned('fill', 1.15); }
   }
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 12000 });
@@ -117,21 +119,43 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
 }
 
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
- * TRAA; AgX by the renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): { render(): Promise<void> } {
+ * TRAA; then `overlay` (the panes standing over the world, src/render/cards) laid over it by its alpha, untouched by
+ * the haze, the occlusion and TRAA; AgX by the renderer at the end. */
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void } {
+  const pipeline = new THREE.RenderPipeline(renderer);
+  // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
+  const ui = overlay ? pass(overlay.scene, overlay.camera).getTextureNode('output') : null;
+  /** The grade: richer colour, and contrast round mid-grey (0.18 linear). The contrast is a power round mid-grey, so it
+   * steepens the middle without crushing the shade to black (a straight line round 0.18 took 0.05 to 0.02: step 5's
+   * black shade under the woods). */
+  const grade = (lit: THREE.Node<'vec3'>) => saturation(lit, float(tuned('sat', SATURATION))).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
+  // The full chain: the scene with its normals and motion, GTAO, the grade, TRAA.
   const scenePass = pass(scene, camera);
   scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
-  const occlusion = ao(depth, scenePass.getTextureNode('normal'), camera).getTextureNode().r;
+  // (Reaching 2.5 m, not GTAO's 0.25: from the play view that found nothing; this darkens the gaps between houses and
+  // the ground at their walls.)
+  const gtao = ao(depth, scenePass.getTextureNode('normal'), camera);
+  gtao.radius.value = tuned('aoRadius', 2.5);
   // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
-  // its shadow). ?noao: the chain without GTAO (a test switch for the look pages).
-  const lit = tuned('noao', 0) ? color.rgb : color.rgb.mul(occlusion.mul(0.6).add(0.4));
-  // The grade: richer colour, and contrast round mid-grey (0.18 linear).
-  // The contrast is a power round mid-grey, so it steepens the middle without crushing the shade to black (a straight
-  // line round 0.18 took 0.05 to 0.02: step 5's black shade under the woods).
-  const graded = saturation(lit, float(tuned('sat', SATURATION))).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
-  const pipeline = new THREE.RenderPipeline(renderer);
-  // ?notraa: the chain without TRAA (a test switch for the look pages).
-  pipeline.outputNode = tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa') ? graded : traa(graded, depth, scenePass.getTextureNode('velocity'), camera);
-  return { render: async () => pipeline.render() };
+  // its shadow).
+  const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)));
+  // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
+  // written, no occlusion, no TRAA.
+  const plain = pass(scene, camera).getTextureNode('output');
+  const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
+  // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
+  // picture less a quarter of its four neighbours, each a pixel away.
+  const texel = vec2(1, 1).div(screenSize), at = (dx: number, dy: number) => plain.sample(screenUV.add(texel.mul(vec2(dx, dy)))).rgb;
+  const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
+  const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
+    const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
+    // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
+    // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
+    pipeline.outputNode = over(o.traa ? traa(graded, depth, scenePass.getTextureNode('velocity'), camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded) as THREE.Node;
+    pipeline.needsUpdate = true;
+  };
+  // ?noao, ?notraa: test switches for the look pages.
+  configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
+  return { render: async () => pipeline.render(), configure };
 }

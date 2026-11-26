@@ -15,12 +15,15 @@ import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
-import { isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../view';
 import { startReport } from './report';
 import { createLookView } from './lookView';
+import { airSnapshot } from '../../game/airSnapshot';
+import { hudModel } from '../../game/hudModel';
 
 /** The joint scope's position and entries (the area's frame, m). */
 const POSITION = { x: 705, y: -4459 }, ENTRIES: [number, number][] = [[603, -5218], [86, -3747]];
@@ -33,33 +36,44 @@ async function start(): Promise<void> {
   Object.assign(balance.position, POSITION, { radius: 150 });
   balance.entries = ENTRIES;
   // The trial's bomber rearms quickly, so the pictures have hits to show.
-  balance.assets[0]!.rearm = 20;
+  for (const a of balance.assets) a.rearm = Math.min(a.rearm, 20);
   // The owner's size for the patch: about 1.5 × life (a T-72 some 10.4 m long; the Architect's patch balance sets it).
   balance.column.body = 5.7;
   balance.column.gap = 45;
   const area = await loadArea(), battle = newBattle(routesOf(roadGraph(area.roads), balance), balance, 1985);
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  const view = await createLookView(area, canvas);
+  const view = await createLookView(area, canvas, { timestamps: true });
+  const air = airSnapshot(area.heightAt);
+  /** A view's camera that moves with something each frame (the `pass` view's aircraft), or none. */
+  let follow: (() => void) | null = null;
+  /** The asset picked (none: the aircraft's window stands slanted; the `facing` view picks it). */
+  let pickedK = -1;
   const camera: CameraState = { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 };
   const input = listenCamera(canvas, camera), clock = newClock();
   addEventListener('resize', () => view.resize(innerWidth, innerHeight));
   addEventListener('keydown', e => { if (e.code === 'KeyP') clock.isPaused = !clock.isPaused; });
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   let nextStrike = STRIKE_EVERY;
+  /** The trial's striker: the first asset in the player's fleet (the money rules buy it; the rest are down). */
+  const striker = () => balance.assets.find(a => battle.rounds[a.id] && !isDown(battle, a)) ?? balance.assets[0]!;
   const tick = (dt: number) => {
     for (let k = frameSteps(clock, dt); k > 0; k--) step(battle, balance);
     const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
-    const asset = balance.assets[0]!;
+    const asset = striker();
     if (lead && battle.time > nextStrike && isReady(battle, asset)) {
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 });
       orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y });
       nextStrike = battle.time + STRIKE_EVERY;
     }
+    follow?.();
     const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: numberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body }; });
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft: [] });
+    // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
+    // (the game's come with the rules' pose).
+    const aircraft = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud: hudModel(battle, balance, { picked: pickedK, weapon: {}, isDrawing: false, forecastLoss: null }, clock) });
     return units.length;
   };
   // While the extra view is timed, the page draws nothing else (the timestamps would mix the two).
@@ -74,6 +88,41 @@ async function start(): Promise<void> {
   // The measure's views: over the square from the play camera's 300 m; over the southern column as it comes in.
   const views: Record<string, () => void> = {
     square: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
+    // A fresh hit for the smoke: a strike on the leading vehicle, the battle run until it lands and 2.5 s more.
+    freshHit: () => {
+      const before = battle.bursts.length, asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
+      // (The trial's bomber is always ready, its rounds topped up: the rules count them.)
+      battle.readyAt[asset.id] = 0;
+      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      // Run to 3 s before it lands: the measure's 4 s of frames then catch it a second old (its flash, its ring, young
+      // smoke).
+      const k = battle.strikes.at(-1);
+      if (k) for (let t = 0; t < 60 && battle.time < k.at - 3; t += 0.25) tick(0.25);
+      void before;
+      const b = k?.impacts?.[0] ?? battle.bursts.at(-1) ?? { x: 603, y: -5100 };
+      Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.55, dist: 360 });
+    },
+    // A pass in flight: a strike ordered on the lead, the camera on the aircraft early in its pass.
+    pass: () => {
+      const asset = striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
+      battle.readyAt[asset.id] = 0;
+      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => !w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      const f = battle.flights.at(-1);
+      // (The camera follows the aircraft through the measure's frames, from its left.)
+      if (f) follow = () => { const a = flightAt(f, battle.time); Object.assign(camera, { at: { x: a.x, y: a.y }, az: f.heading - Math.PI / 2, el: Math.PI / 4, dist: 600 }); };
+    },
+    // A guided missile from the play view (300 m up, 45°): a strike with a guided weapon on the lead, the camera on the
+    // missile while it flies (on the aircraft before), as a player would see it.
+    missile: () => {
+      const asset = battle.fleet.find(a => !isDown(battle, a) && a.weapons.some(w => w.guided)) ?? striker(), lead = battle.vehicles.find(v => v.hp > 0 && v.along > 30);
+      battle.readyAt[asset.id] = 0;
+      battle.rounds[asset.id] = Object.fromEntries(asset.weapons.map(w => [w.id, 99]));
+      if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 120 }); orderStrike(battle, asset, asset.weapons.find(w => w.guided) ?? asset.weapons[0]!, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
+      const f = battle.flights.at(-1);
+      follow = () => { const m = battle.missiles.find(q => q.at), a = f ? flightAt(f, battle.time) : null, at = m?.at ?? a; if (at) Object.assign(camera, { at: { x: at.x, y: at.y }, az: (f?.heading ?? 0) - Math.PI / 2, el: Math.PI / 4, dist: 424 }); };
+    },
     hits: () => { const b = battle.bursts.at(-1) ?? { x: 603, y: -5100 }; Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.7, dist: 260 }); },
     // The old town's street on the western route, by the bridge, from the play camera's 300 m (the owner's highlight).
     street300: () => Object.assign(camera, { at: { x: 690, y: -4300 }, az: (60 * Math.PI) / 180, el: Math.PI / 4, dist: 424 }),
@@ -88,17 +137,42 @@ async function start(): Promise<void> {
     // The lead's two edge views: the 1,500 m one over a column, and one looking straight out from 300 m over the south entry.
     south300: () => Object.assign(camera, { at: { x: 603, y: -5200 }, az: Math.PI, el: 0.35, dist: 424 }),
     column: () => { const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (10 * Math.PI) / 180, el: 0.6, dist: 300 }); },
+    // The far ground's blend band: across the patch's west edge from 1,500 m (the patch's own ground on the right, the
+    // far ground's on the left).
+    band: () => Object.assign(camera, { at: { x: -100, y: -4400 }, az: 0, el: 0.55, dist: 1500 }),
+    // The aircraft's window with the pointer over it (the chase camera under the aircraft, a store lit): the pointer
+    // held on the pane's middle each frame.
+    facing: () => { views.square!(); pickedK = 0; },
+    hover: () => { views.square!(); follow = () => dispatchEvent(new PointerEvent('pointermove', { clientX: innerWidth * 0.16, clientY: innerHeight * 0.62 })); },
+    // The column's anti-aircraft vehicles close (their own models: the ZSU's guns and turning dish, the SA-9's launcher):
+    // the camera on the first running one, then the second kind.
+    aa: () => { while (battle.time < 200) tick(0.25); const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type === 'zsu234') ?? battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type !== 't72'); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (40 * Math.PI) / 180, el: 0.9, dist: 110 }); },
+    aa2: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && w.type === 'sa9'); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (40 * Math.PI) / 180, el: 0.9, dist: 110 }); },
+    // A burning wreck close (the smoke effects pass: its oily column, its glow lighting what is near): the camera on the
+    // vehicle knocked out last.
+    wreck: () => { const v = [...battle.vehicles].reverse().find(w => w.hp <= 0 && w.along >= 0); const p = v ? vehiclePlace(battle, v) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: (200 * Math.PI) / 180, el: 0.5, dist: 160 }); },
+    // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
+    // Zoomed well out over the town, still (the owner's laptop readings were taken so): the rungs compared.
+    wide: () => Object.assign(camera, { at: { x: 600, y: -4300 }, az: (60 * Math.PI) / 180, el: 0.7, dist: 1500 }),
+    // Straight down from 700 m east of the town (the baked ground against the full one).
+    down: () => Object.assign(camera, { at: { x: 1250, y: -4250 }, az: 0, el: 1.45, dist: 700 }),
+    lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
+    verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
+    // The tank levels: low along the southern column at the battle's 230 s (the near, middle and far levels down it).
+    levels: () => { while (battle.time < 230) tick(0.25);
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0 && v.route === 0); const p = lead ? vehiclePlace(battle, lead) : { x: 603, y: -5000 }; Object.assign(camera, { at: { x: p.x, y: p.y }, az: Math.PI, el: 0.22, dist: 120 }); },
   };
   // Two minutes of the battle before the pictures, so both columns are in and strikes have landed.
   for (let t = 0; t < 120; t += 0.25) tick(0.25);
   Object.assign(report, {
-    views: Object.keys(views),
-    setView: (v: string) => views[v]!(),
+    // (`?only=a,b` pictures only those views.)
+    views: Object.keys(views).filter(v => !new URLSearchParams(location.search).get('only') || new URLSearchParams(location.search).get('only')!.split(',').includes(v)),
+    setView: (v: string) => { follow = null; pickedK = -1; views[v]!(); },
     frames: async (count: number) => {
       const t0 = performance.now(), gpu: number[] = [];
       for (let k = 0; k < count; k++) { tick(1 / 60); await new Promise(r => requestAnimationFrame(r)); const g = view.gpuMs(); if (g !== null) gpu.push(g); }
       gpu.sort((a, b) => a - b);
-      return { cpuMs: (performance.now() - t0) / count, gpuMs: gpu[gpu.length >> 1] ?? null, units: battle.vehicles.filter(v => v.along >= 0).length, bursts: battle.bursts.length, kills: battle.kills, strikes: battle.strikes.length, time: battle.time, hold: battle.hold, firstBurst: battle.bursts[0] };
+      return { cpuMs: (performance.now() - t0) / count, gpuMs: gpu[gpu.length >> 1] ?? null, units: battle.vehicles.filter(v => v.along >= 0).length, bursts: battle.bursts.length, kills: battle.kills, strikes: battle.strikes.length, flights: battle.flights.length, missiles: battle.missiles.filter(m => m.at).length, guns: Object.keys(battle.gunsOn).length, time: battle.time, hold: battle.hold, firstBurst: battle.bursts[0] };
     },
     // One small extra view (a picture-in-picture of a vehicle, as the aircraft's will be) drawn `count` times: its GPU
     // time, ms, at `w` × `h` px.
