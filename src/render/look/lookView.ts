@@ -30,6 +30,7 @@ import { aaReach } from '../units/aaReach';
 import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
+import { booms } from '../units/booms';
 import { recognitionPanels } from '../units/recognitionPanels';
 import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
@@ -153,6 +154,18 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
+  // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
+  const boom = booms(scene, heightAt);
+  const right = new THREE.Vector3(), up = new THREE.Vector3();
+  /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
+  const shakeCamera = (px: number, s: CameraState) => {
+    if (px <= 0.05) return;
+    const mpp = perPx(s.at.x, s.at.y, heightAt(s.at.x, s.at.y)), t = performance.now() / 1000;
+    right.setFromMatrixColumn(cam.matrixWorld, 0);
+    up.setFromMatrixColumn(cam.matrixWorld, 1);
+    cam.position.addScaledVector(right, (Math.sin(t * 83.1) + Math.sin(t * 47.3)) * 0.5 * px * mpp).addScaledVector(up, (Math.sin(t * 71.7) + Math.sin(t * 39.9)) * 0.5 * px * mpp);
+    cam.updateMatrixWorld();
+  };
   // The attack aircraft itself in the world, 3D MODELS' A-10, in place of the arrowhead (main camera only: the window's
   // camera draws its own).
   // Every packed aircraft model, by its id (packed/aircraft/<id>.glb): a type without one keeps the arrowhead.
@@ -241,6 +254,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
     smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
+    boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full');
     ROOMS_ON.value = r.rooms ? 1 : 0;
     aircraft3d.setShowOff(r.showOff);
     look.setGroundLite(r.liteGround, r.liteHouses);
@@ -271,6 +285,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
+      boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
+      shakeCamera(boom.shake(), s.camera);
       drawnAt = s.clock.time;
       fire.update(s.unitShots ?? [], s.clock.time);
       units.update(s.units, perPx, s.clock.time, fire.isRaised);
@@ -283,9 +299,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       setMood(s, now);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
-      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k]); }
+      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k]); }
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs);
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
@@ -299,7 +315,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         const b = win.box(), r = canvas.getBoundingClientRect();
         if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
       }
-      marks.update(theirs, s.bursts, s.marks, s.clock.time, perPx);
+      // (No sphere of a flash: the explosions draw theirs.)
+      marks.update(theirs, [], s.marks, s.clock.time, perPx);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);
