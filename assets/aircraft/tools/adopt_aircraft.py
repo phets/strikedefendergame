@@ -33,7 +33,13 @@ SCHEME = CFG["scheme"]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
 bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(CFG_PATH), CFG["source"]))
-if "frame" in CFG:                                                    # the source's animation at a frame (gear up, wings spread)
+for act_name in CFG.get("actions", []):                               # a clip held in the source's NLA, made active to pose it
+    act = bpy.data.actions[act_name]
+    for o in bpy.context.scene.objects:
+        ad = o.animation_data
+        if ad and any(st.action == act for t in ad.nla_tracks for st in t.strips):
+            ad.action = act
+if "frame" in CFG:                                                    # the source's animation at a frame (gear up, wings swept)
     bpy.context.scene.frame_set(CFG["frame"])
 SRC = list(bpy.context.scene.objects)
 BY_NAME = {o.name: o for o in SRC}
@@ -88,8 +94,8 @@ def kind_of(mat):
     """paint, glass (the canopy, painted dark), black, steel, or a generated store's own kind."""
     if mat.name in KIND_OF:
         return KIND_OF[mat.name]
-    if mat.name.startswith("gen_"):
-        KIND_OF[mat.name] = mat.name[4:]; return KIND_OF[mat.name]
+    if mat.name.startswith("gen_"):                                   # a part of the build's own: "skin" is the airframe's paint
+        KIND_OF[mat.name] = "paint" if mat.name == "gen_skin" else mat.name[4:]; return KIND_OF[mat.name]
     if mat.name in CFG.get("kinds", {}):
         KIND_OF[mat.name] = CFG["kinds"][mat.name]; return KIND_OF[mat.name]
     im = next((x.image for x in mat.node_tree.nodes if x.type == "TEX_IMAGE"), None) if mat.use_nodes else None
@@ -233,7 +239,7 @@ def block(bm, c, s, mat):
         bm.faces.new([vs[i] for i in q]).material_index = mat
 
 
-STORE_MATS = ["store_od", "store_white", "store_grey", "seeker", "steel", "band_yellow"]
+STORE_MATS = ["store_od", "store_white", "store_grey", "seeker", "steel", "band_yellow", "skin"]
 
 
 def store_mesh(kind, n):
@@ -267,6 +273,11 @@ def store_mesh(kind, n):
         L, r = 2.16, 0.204
         lathe(bm, [(-L / 2, 0.10), (-L / 2 + 0.45, r), (L / 2 - 0.55, r), (L / 2 - 0.10, 0.08), (L / 2, 0.0)], n, M["store_od"])
         fins(bm, 4, 0.10, -L / 2 - 0.05, -L / 2 + 0.45, 0.14, M["store_od"])
+    elif kind == "hsab":                                              # the bomber's heavy stores adapter beam under the wing
+        block(bm, (0, 0, 0), (0.42, 6.4, 0.5), M["store_grey"])
+        block(bm, (0, 0, 0.55), (0.3, 3.0, 0.6), M["store_grey"])
+    elif kind == "fintip":                                            # the F-4G's fin-tip fairing (its warning receiver's aerials)
+        lathe(bm, [(-0.95, 0.04), (-0.75, 0.15), (0.55, 0.17), (0.95, 0.03)], n, M["skin"])
     elif kind == "ecm":                                               # an ECM pod of the period: 2.9 m
         L = 2.9
         block(bm, (0, 0, 0), (0.26, L - 0.5, 0.34), M["store_grey"])
@@ -282,7 +293,15 @@ BM, MATS_OF, FRAME, PARENT, EXTRAS = {}, {}, {}, {}, {}
 for nm in ["fuselage"] + list(NODES):
     BM[nm], MATS_OF[nm] = node_mesh(nm)
     PARENT[nm] = NODES.get(nm, {}).get("parent", "fuselage") if nm != "fuselage" else None
-    FRAME[nm] = frame(NODES[nm].get("at", (0, 0, 0))) if nm in NODES else Matrix.Identity(4)
+    if nm in NODES:                                                   # its pivot: a place in the game's frame, a source node's
+        pv = NODES[nm].get("pivot")                                   # origin, or a place in the source's frame
+        at = (W @ BY_NAME[pv].matrix_world.translation) if isinstance(pv, str) else (W @ Vector(pv)) if pv else Vector(NODES[nm].get("at", (0, 0, 0)))
+        FRAME[nm] = frame(at, NODES[nm].get("xAxis", (1, 0, 0)), NODES[nm].get("fwd", (0, 1, 0)))
+        if "scale" in NODES[nm]:                                      # a part drawn too large (the wings), scaled about its pivot
+            c_ = FRAME[nm].translation
+            bmesh.ops.scale(BM[nm], vec=(NODES[nm]["scale"],) * 3, space=Matrix.Translation(-c_), verts=BM[nm].verts)
+    else:
+        FRAME[nm] = Matrix.Identity(4)
     EXTRAS[nm] = NODES.get(nm, {}).get("extras", {})
 for c in CFG.get("cuts", []):                                         # each surface out of its node, about its hinge
     nm = c["name"]; src = c.get("from", "fuselage")
@@ -296,6 +315,16 @@ for st in CFG.get("stores", []):                                      # the stor
     nm = st["name"]
     BM[nm] = store_mesh(st["kind"], 12)
     MATS_OF[nm] = [GEN[k] for k in STORE_MATS]
+    if "atSource" in st:                                              # where a hidden source store hung: its box's middle
+        ms_ = [o for o in [BY_NAME[st["atSource"]]] + list(BY_NAME[st["atSource"]].children_recursive) if o.type == "MESH"]
+        pp = [W @ o.matrix_world @ Vector(c) for o in ms_ for c in o.bound_box]
+        st["at"] = [(min(q[i] for q in pp) + max(q[i] for q in pp)) / 2 for i in range(3)]
+        st["at"][2] += st.get("dz", 0.0)
+        st["at"] = [st["at"][i] + st.get("offset", (0, 0, 0))[i] for i in range(3)]
+        par_ = st.get("parent")
+        if par_ in NODES and "scale" in NODES[par_]:                  # the store moves with its scaled wing
+            c_ = FRAME[par_].translation
+            st["at"] = list(c_ + (Vector(st["at"]) - c_) * NODES[par_]["scale"])
     FRAME[nm] = Matrix.Translation(st["at"]) @ Matrix.Rotation(math.radians(st.get("roll", 0.0)), 4, "Y")
     BM[nm].transform(FRAME[nm])                                       # held in the game's frame like the others
     PARENT[nm] = st.get("parent", "fuselage")
@@ -345,8 +374,10 @@ for lvl in ("near", "middle", "far"):
     e = bpy.data.objects.new(lvl, None); col.objects.link(e); e.parent = root
     keep = [n for n in ORDER if lvl in CFG.get("levelsOf", {}).get(n, ["near", "middle", "far"])]
     base = {n: to_mesh(n) for n in keep}
-    for n in keep:
+    for n in keep:                                                    # small parts left out, unless the whole node would go
         drop_small(base[n], CFG.get("minPart", {}).get(lvl, 0.0))
+        if not base[n].polygons:
+            bpy.data.meshes.remove(base[n]); base[n] = to_mesh(n)
     have = sum(sum(len(p.vertices) - 2 for p in base[n].polygons) for n in keep)
     ratio = min(1.0, CFG["levels"][lvl] / max(1, have))
     objs, by = [], {}
@@ -364,7 +395,11 @@ for lvl in ("near", "middle", "far"):
             mod = o.modifiers.new("dec", "DECIMATE"); mod.decimate_type = "COLLAPSE"; mod.ratio = ratio; mod.use_collapse_triangulate = True
             dg = bpy.context.evaluated_depsgraph_get()
             new = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-            o.modifiers.clear(); old = o.data; o.data = new; new.name = f"{lvl}_{nm}"; bpy.data.meshes.remove(old)
+            o.modifiers.clear()
+            if new.polygons:                                          # a small part that would collapse stays as it is
+                old = o.data; o.data = new; new.name = f"{lvl}_{nm}"; bpy.data.meshes.remove(old)
+            else:
+                bpy.data.meshes.remove(new)
         for k_, v in EXTRAS[nm].items():
             o[k_] = v
         o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
@@ -804,9 +839,9 @@ def outline(a_, b_, poly, w):
     return out
 
 
-def star_bar(a_, b_, ca, cb, r):
+def star_bar(a_, b_, ca, cb, r, stroke=0.05):
     """The national insignia in outline, the low-visibility kind: its circle, its five-point star, its bars."""
-    w = 0.05 * r
+    w = stroke * r
     d = np.sqrt((a_ - ca) ** 2 + (b_ - cb) ** 2)
     star = [(ca + (r if k % 2 == 0 else r * 0.382) * math.cos(math.pi / 2 + k * math.pi / 5),
              cb + (r if k % 2 == 0 else r * 0.382) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
@@ -820,9 +855,9 @@ for mk in FIN.get("markings", []):                                    # a, b: th
     a_, b_, facing = FACES[mk["face"]]
     sel = facing & where(mk.get("where", {}))
     if mk["kind"] == "star":
-        MARK |= sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"])
+        MARK |= sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"], mk.get("stroke", 0.05))
     else:
-        MARK |= sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"])
+        MARK |= sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"], mk.get("stroke", 0.16))
 lin_ = np.where(MARK[..., None], srgb2lin(FIN.get("markColour", (48, 52, 56)))[None, None, :], lin_)
 out_ = np.where(lin_ <= 0.0031308, lin_ * 12.92, 1.055 * np.power(np.clip(lin_, 0, None), 1 / 2.4) - 0.055)
 alb[..., :3] = np.clip(out_, 0, 1)
