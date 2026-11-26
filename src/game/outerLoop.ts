@@ -72,7 +72,7 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       if (!o) return false;
       isOver = true;
       const won = o === 'won', stars = starsEarned(OUTER, won, m.stars.map(q => isMet(t, q)));
-      const played = { won, stars, kills: s.earned.reduce((a, e) => a + e.amount, 0), unspent: s.money };
+      const played = { won, stars, kills: s.earned.reduce((a, e) => a + e.amount, 0), unspent: s.money, time: s.time };
       const after = recordPlay(g, OUTER, c, m.id, played, m.pay);
       saveProgress(store, after);
       const r = resultModel(OUTER, c, m, t, played, g, after);

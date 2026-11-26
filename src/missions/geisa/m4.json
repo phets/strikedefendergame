@@ -1,5 +1,10 @@
 {
   "id": "geisa-4",
+  "name": "NIGHTFALL",
+  "pin": [
+    0.84,
+    0.3
+  ],
   "seed": 41,
   "look": {
     "hour": 19,
@@ -161,5 +166,21 @@
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "pig-load"
+  "thirdStarNeeds": "pig-load",
+  "spots": [
+    {
+      "id": "e1",
+      "x": 1334,
+      "y": -4876,
+      "heading": 0.204,
+      "kind": "field"
+    },
+    {
+      "id": "e2",
+      "x": 1252,
+      "y": -3810,
+      "heading": 1.729,
+      "kind": "field"
+    }
+  ]
 }

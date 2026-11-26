@@ -26,6 +26,8 @@ export interface MissionWave { entry: string; mix: string[]; to?: string }
 /** A mission's file. */
 export interface Mission {
   id: string;
+  /** Its short name, one word in capitals (the screens' title: GATE, FARM). */
+  name?: string;
   /** The battle's seed: a mission is the same mission every time it is played the same way. */
   seed: number;
   /** The hour and the weather: the picture only, no rule reads them. */
@@ -40,7 +42,7 @@ export interface Mission {
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number };
-  /** The prepared spots for our ground units (the table's when absent). */
+  /** Prepared spots for our ground units of its own, added to the table's. */
   spots?: Spot[];
   /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
    * the first star, these the second and third). */
@@ -75,7 +77,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return k + 1;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: m.fleet?.start ?? b.fleet?.start ?? [], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [...(b.spots ?? []), ...(m.spots ?? [])] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

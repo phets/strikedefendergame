@@ -1,5 +1,10 @@
 {
   "id": "geisa-3",
+  "name": "FARM",
+  "pin": [
+    0.72,
+    0.55
+  ],
   "seed": 31,
   "look": {
     "hour": 7,
@@ -139,5 +144,21 @@
     "win": 140,
     "star": 50
   },
-  "thirdStarNeeds": "viper-rounds"
+  "thirdStarNeeds": "viper-rounds",
+  "spots": [
+    {
+      "id": "e1",
+      "x": 1334,
+      "y": -4876,
+      "heading": 0.204,
+      "kind": "field"
+    },
+    {
+      "id": "e2",
+      "x": 1252,
+      "y": -3810,
+      "heading": 1.729,
+      "kind": "field"
+    }
+  ]
 }

@@ -39,15 +39,15 @@ export interface OuterRules {
 
 /** Something a chapter offers for the currency: an aircraft or battery type (by its row's id in src/balance.json
  * `assets`), or an upgrade between missions (its own id, the asset row it changes and the figures it sets there by
- * their path, src/rules/upgrade.ts), and its price. */
-export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number> }
+ * their path, src/rules/upgrade.ts, and its pictogram's id for the screens, `picto`), and its price. */
+export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; picto?: string }
 
-/** A chapter's file: its area and patch, the types a new game starts with (`start`, the first chapter's), its
+/** A chapter's file: its area and patch, its year (for the screens), the types a new game starts with (`start`, the first chapter's), its
  * missions in order (by id), its offers, and its pay: for a first win, for
  * each first star (or every run's, `everyRun`, unless the mission sets its own), the share of the kills above a
  * mission's best (`AB`), the share of the kill money unspent (`C`). */
 export interface Chapter {
-  id: string; area: string; patch: string; start?: string[]; missions: string[]; offers: Offer[];
+  id: string; area: string; patch: string; year?: number; start?: string[]; missions: string[]; offers: Offer[];
   pay: { win: number; star: number; killShare: number; unspentShare: number };
 }
 
