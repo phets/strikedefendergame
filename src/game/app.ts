@@ -8,7 +8,8 @@
  * @module
  */
 import balanceTable from '../balance.json';
-import { frameSteps, newClock, nextSpeed } from '../rules/clock';
+import { frameSteps, newClock } from '../rules/clock';
+import { clockPlate } from '../ui/clockPlate';
 import { approachOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, isDown, weaponOf, buy, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance } from '../rules/battle';
 import { assetList } from '../ui/assets';
 import { hudModel, readiness } from './hudModel';
@@ -74,9 +75,6 @@ function showNoWebGpu(): void {
 
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
-
-/** Minutes and seconds. */
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
@@ -153,11 +151,7 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
   const shop = economyPanel(document.body.appendChild(document.createElement('div')), BALANCE.shop ?? [], names, id => buy(battle, id));
   /** After an order: a weapon now empty gives way to the next that has rounds. */
   const afterOrder = () => { const a = asset(); if ((battle.rounds[a.id]?.[weapon().id] ?? 0) <= 0) { const j = a.weapons.findIndex(w => (battle.rounds[a.id]?.[w.id] ?? 0) > 0); if (j >= 0) weaponPick[a.id] = j; } };
-  window.addEventListener('keydown', e => {
-    if (e.code === 'KeyP') clock.isPaused = !clock.isPaused;
-    if (e.code === 'BracketRight') clock.speed = nextSpeed(clock.speed, 1);
-    if (e.code === 'BracketLeft') clock.speed = nextSpeed(clock.speed, -1);
-  });
+  const plate = clockPlate(status, clock);
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
 
   /** Each missile's track as it flew (for its lingering smoke), and when it hit (for its flash), by its id. */
@@ -262,14 +256,14 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
     const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: (battle.airHp[f.asset] ?? 0) / (battle.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1) }; })];
     const hud = hudModel(battle, BALANCE, { picked, weapon: weaponPick, isDrawing: orders.isDrawing(), forecastLoss: forecastCache.value?.loss ?? null }, clock);
     view.draw({ clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), hud });
-    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next })}${orders.draw()}</svg>`;
+    overlay.innerHTML = `<svg>${positionSvg(ground, { x: pos.x, y: pos.y, radius: pos.radius, hold: battle.hold / pos.hold, inside: battle.inside, time: battle.time })}${threatSvg(ground, threatOf())}${economySvg(ground, { time: battle.time, earned: battle.earned, next: hud.next, inPlay: hud.inPlay })}${orders.draw()}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);
     shop.update(hud);
     keepTrails();
     // No words: the time, a pause sign, the speed.
-    status.textContent = `${mmss(battle.time)}${clock.isPaused && !isLost(battle) ? '  ❚❚' : ''}  ×${clock.speed}`;
+    plate.update(battle.time, isLost(battle));
     frames++;
     requestAnimationFrame(frame);
   };

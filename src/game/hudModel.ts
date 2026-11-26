@@ -36,6 +36,9 @@ export interface HudModel {
   wave: number;
   /** The next wave: where it comes in, its seconds to come, its vehicles; none once the battle is lost. */
   next: { at: { x: number; y: number }; inS: number; mix: string[] } | null;
+  /** Each wave in play (sent, not yet beaten): where its foremost running vehicle is (its entry before any has come
+   * in), that vehicle's type and how many of the wave still run. Its chip holds on it until it is beaten. */
+  inPlay: { wave: number; at: { x: number; y: number }; type: string; left: number }[];
   shop: { id: string; price: number; isAffordable: boolean }[];
   time: number;
   speed: number;
@@ -89,10 +92,18 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     };
   });
   const route = s.routes[s.sent % s.routes.length], first = route?.pts[0];
+  const inPlay = Array.from({ length: s.sent }, (_, n) => n).filter(n => !s.beaten.includes(n)).flatMap(n => {
+    const running = s.vehicles.filter(v => v.wave === n && v.hp > 0);
+    const lead = running.reduce<typeof running[number] | null>((m, v) => (!m || v.along > m.along ? v : m), null);
+    if (!lead) return [];
+    const p = vehiclePlace(s, { ...lead, along: Math.max(0, lead.along) });
+    return [{ wave: n, at: { x: p.x, y: p.y }, type: lead.type, left: running.length }];
+  });
   return {
     assets: [...fleet, ...arriving],
     money: s.money,
     wave: s.sent,
+    inPlay,
     next: b.waves && !isLost(s) && first ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
     shop: (b.shop ?? []).map(i => ({ id: i.id, price: i.price, isAffordable: s.money >= i.price })),
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
