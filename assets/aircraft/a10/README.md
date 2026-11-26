@@ -11,7 +11,7 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
 |---|---|---|
 | `near` | 12,080 | every node below; the panel lines and rivets in its textures; the gear wells |
 | `middle` | 2,656 | the same nodes, simpler shapes, no wells |
-| `far` | 486 | one mesh, `fuselage`, with the stores merged in and no gear; `gun` › `muzzle` › `muzzle_flash` kept |
+| `far` | 324 | one mesh, `fuselage`, with the stores merged in and no gear; `gun` › `muzzle` › `muzzle_flash` kept |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at about the centre of gravity on the
   fuselage's axis. `groundY` on the root, −2.39, is where the wheels stand with the gear down.

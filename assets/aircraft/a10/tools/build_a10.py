@@ -355,13 +355,13 @@ def fin(b, m, n, x0, x1, zs):
     loft(b, rings, "skin", away=cen)
 
 
-def pod(b, side, n, detail):
+def pod(b, side, n, detail, keep=None):
     """A main gear pod under the wing: an elliptic body from its round nose back into the wing's trailing edge; the
     retracted wheel stays half out of it, as on the real aircraft; its well a dark slot along the bottom."""
     prof = [(5.83, 0.02, 0.64, 0.04), (5.95, 0.20, 0.61, 0.24), (6.2, 0.31, 0.61, 0.33), (6.6, 0.34, 0.62, 0.33),
             (7.6, 0.34, 0.65, 0.33), (8.8, 0.32, 0.72, 0.26), (9.4, 0.27, 0.74, 0.20), (9.9, 0.16, 0.76, 0.12)]
     rings = [[P(side * POD_Y + hw * math.cos(2 * math.pi * k / n), st, zc + hh * math.sin(2 * math.pi * k / n)) for k in range(n)]
-             for st, hw, zc, hh in prof]
+             for st, hw, zc, hh in ([prof[i] for i in keep] if keep else prof)]
     loft(b, rings, "skin", caps=True)
     if detail:                                                        # the well's slot, a little proud of the skin
         b.box(P(side * POD_Y, 7.30, 0.30), (0.30, 1.6, 0.04), "well", faces=("bottom", "front", "back", "left", "right"))
@@ -584,19 +584,19 @@ for lvl in ("near", "middle", "far"):
     objs = []
     b = Part()
     if far:
-        fuselage(b, 6, [FUS[i] for i in (0, 3, 7, 13, 19, 23, 25)])
+        fuselage(b, 6, [FUS[i] for i in (1, 5, 13, 20, 26)])
         canopy(b, 3, [CANOPY[i] for i in (0, 4, 9)])
         for m in (-1, 1):
             surface_loft(b, [0.0, 2.6, 8.7], 0, 1, "skin", 2, mirror=m)
-            nacelle(b, m, 5, inner=False, profile=[NAC_PROFILE[i] for i in (0, 3, 5, 9)])
-            pod(b, m, 4, False)
+            nacelle(b, m, 5, inner=False, profile=[NAC_PROFILE[i] for i in (0, 4, 9)])
+            pod(b, m, 4, False, keep=(1, 4, 7))
         tc = lambda y: 0.11
         for m in (-1, 1):
             surface_loft(b, [0.0, 2.95], 0, 1, "skin", 2, mirror=m, tc_of=tc, le_of=lambda y: TAIL_LE, te_of=lambda y: TAIL_TE, z_of=lambda y: TAIL_Z, camber=0.0)
             fin(b, m, 2, 0.0, 1.0, [0.45, 0.95, 3.48])
-        for nm, kind, st_, wpn, rnd in STORES:                       # the stores merged in, as blocks
-            zb, stc = pylon_bottom(st_)
-            b.box(P(STATIONS[st_], stc, zb - 0.17), (0.32, 2.4, 0.32), "store_od", faces=("bottom", "left", "right", "front", "back"))
+        for group in ((1, 3), (4, 5), (7, 8), (9,)):                  # the stores merged in, a block a group
+            ys = [STATIONS[k] for k in group]; zb, stc = pylon_bottom(group[-1])
+            b.box(P(sum(ys) / len(ys), stc, zb - 0.17), (abs(ys[-1] - ys[0]) + 0.32, 2.4, 0.32), "store_od", faces=("bottom", "left", "right", "front"))
         f = node(lvl + "_fuselage", b, e)
         objs.append(f)
         g = empty(lvl + "_gun", f, Matrix.Translation(P(GUN[0], 0.62, GUN[1])))
