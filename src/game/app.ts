@@ -85,6 +85,9 @@ declare global {
        * screen; our units placed. */
       lookAtSpot(id: string, dist?: number): void;
       spotAt(id: string): { x: number; y: number } | null;
+      /** The screen point of the next wave's entry and of position `k` (the main one at 0), or null off screen. */
+      entryAt(): { x: number; y: number } | null;
+      positionAt(k: number): { x: number; y: number } | null;
       unitsPlaced(): number;
       /** Our units' shots in the picture's window now; the newest one's kind and age, s; the enemy vehicles halted. */
       unitShots(): number;
@@ -395,6 +398,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
+    entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     spotAt(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     unitsPlaced: () => battle.units.length,
     unitShots: () => battle.unitShots.length,
