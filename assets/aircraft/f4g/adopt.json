@@ -1,0 +1,448 @@
+{
+ "id": "f4g",
+ "source": "source/low_poly_f-4_phantom.glb",
+ "length": 19.2,
+ "xScale": 0.84,
+ "nose": "-z",
+ "axis": 0.4,
+ "hide": [
+  "bone8_40",
+  "bone13_56",
+  "bone14_60"
+ ],
+ "nodes": {
+  "stabilator_R": {
+   "source": "cuboid_18",
+   "pivot": [
+    0,
+    -3.65,
+    0.82
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     25
+    ]
+   }
+  },
+  "stabilator_L": {
+   "source": "cuboid_19",
+   "pivot": [
+    0,
+    -3.65,
+    0.82
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     25
+    ]
+   }
+  }
+ },
+ "levels": {
+  "near": 9000,
+  "middle": 1500,
+  "far": 300
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.3,
+  "far": 0.9
+ },
+ "size": {
+  "length": 19.2,
+  "span": 11.7,
+  "height": 5.0
+ },
+ "scheme": {
+  "camo": [
+   [
+    54,
+    62,
+    50
+   ],
+   [
+    82,
+    90,
+    64
+   ],
+   [
+    58,
+    60,
+    62
+   ]
+  ],
+  "camoScale": 0.18
+ },
+ "credit": "\"Low poly F-4 Phantom\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-f-4-phantom-f69f4280748847e3bb1d1118ec7697ef; made a 1985 F-4G: gear and stores left out, the span corrected, a fin-tip fairing and HARMs of the build's own, repainted",
+ "about": "F-4G Wild Weasel (1985), a video game asset: SIpriv's F-4 Phantom adopted untouched (source/), its gear and stores left out, its span corrected (xScale), the F-4G's fin-tip fairing added, packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. Stores: two AGM-88 HARM on the inboard pylons (extras.weapon agm88, extras.round 1 and 2). One paint set in the European One scheme; the A-10's damage mask. size: the real aircraft in metres.",
+ "cuts": [
+  {
+   "name": "rudder",
+   "view": "side",
+   "poly": [
+    [
+     -7.78,
+     0.5
+    ],
+    [
+     -8.9,
+     0.5
+    ],
+    [
+     -8.9,
+     1.9
+    ],
+    [
+     -7.78,
+     1.9
+    ]
+   ],
+   "range": [
+    -0.3,
+    0.3
+   ],
+   "hinge": [
+    [
+     0,
+     -7.78,
+     1.9
+    ],
+    [
+     0,
+     -7.78,
+     0.5
+    ]
+   ],
+   "limits": [
+    -30,
+    30
+   ]
+  }
+ ],
+ "stores": [
+  {
+   "name": "fin_pod",
+   "kind": "fintip",
+   "at": [
+    0,
+    -7.85,
+    2.32
+   ]
+  },
+  {
+   "name": "pylon_R",
+   "kind": "pylon",
+   "at": [
+    2.9,
+    -1.0,
+    -1.06
+   ],
+   "station": 8
+  },
+  {
+   "name": "pylon_L",
+   "kind": "pylon",
+   "at": [
+    -2.9,
+    -1.0,
+    -1.06
+   ],
+   "station": 2
+  },
+  {
+   "name": "agm88_1",
+   "kind": "agm88",
+   "at": [
+    2.9,
+    -0.7,
+    -1.39
+   ],
+   "station": 8,
+   "weapon": "agm88",
+   "round": 1,
+   "parent": "pylon_R"
+  },
+  {
+   "name": "agm88_2",
+   "kind": "agm88",
+   "at": [
+    -2.9,
+    -0.7,
+    -1.39
+   ],
+   "station": 2,
+   "weapon": "agm88",
+   "round": 2,
+   "parent": "pylon_L"
+  }
+ ],
+ "levelsOf": {
+  "pylon_R": [
+   "near",
+   "middle"
+  ],
+  "pylon_L": [
+   "near",
+   "middle"
+  ],
+  "agm88_1": [
+   "near",
+   "middle"
+  ],
+  "agm88_2": [
+   "near",
+   "middle"
+  ]
+ },
+ "exhaust": [
+  [
+   0.5,
+   -6.7,
+   -0.4,
+   1.2
+  ],
+  [
+   -0.5,
+   -6.7,
+   -0.4,
+   1.2
+  ]
+ ],
+ "kinds": {
+  "material_1": "glass"
+ },
+ "grain": 0.1,
+ "chips": 0.1,
+ "grime": 0.0,
+ "detail": [
+  1.0,
+  1.0
+ ],
+ "normalStrength": 0.1,
+ "finish": {
+  "panelShade": 0.72,
+  "panels": [
+   {
+    "axis": "y",
+    "every": 1.1,
+    "from": 0.3,
+    "where": {
+     "ax": [
+      0,
+      1.4
+     ],
+     "y": [
+      -8.5,
+      8.0
+     ]
+    }
+   },
+   {
+    "axis": "x",
+    "every": 0.8,
+    "from": 1.2,
+    "where": {
+     "ax": [
+      1.2,
+      5.8
+     ],
+     "z": [
+      -1.2,
+      -0.2
+     ],
+     "nz": [
+      0.5,
+      1
+     ]
+    }
+   },
+   {
+    "axis": "z",
+    "every": 0.45,
+    "from": 0.3,
+    "where": {
+     "ax": [
+      0,
+      0.3
+     ],
+     "z": [
+      0.3,
+      2.3
+     ],
+     "y": [
+      -8.9,
+      -6.0
+     ]
+    }
+   }
+  ],
+  "streaks": [
+   {
+    "from": -5.0,
+    "to": -8.6,
+    "strength": 0.45,
+    "where": {
+     "ax": [
+      0,
+      1.3
+     ],
+     "y": [
+      -8.7,
+      -5.0
+     ]
+    }
+   },
+   {
+    "from": 3.0,
+    "to": -8.6,
+    "strength": 0.3,
+    "where": {
+     "nz": [
+      -1,
+      -0.3
+     ],
+     "y": [
+      -8.7,
+      3.0
+     ]
+    }
+   }
+  ],
+  "markColour": [
+   34,
+   34,
+   32
+  ],
+  "markings": [
+   {
+    "kind": "star",
+    "face": "top",
+    "at": [
+     -4.4,
+     -1.8
+    ],
+    "r": 0.35,
+    "where": {
+     "ax": [
+      3.4,
+      5.9
+     ],
+     "z": [
+      -1.2,
+      -0.2
+     ]
+    }
+   },
+   {
+    "kind": "star",
+    "face": "bottom",
+    "at": [
+     -4.4,
+     -1.8
+    ],
+    "r": 0.35,
+    "where": {
+     "ax": [
+      3.4,
+      5.9
+     ],
+     "z": [
+      -1.2,
+      -0.2
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "SP",
+    "at": [
+     -7.63,
+     1.2
+    ],
+    "height": 0.5,
+    "where": {
+     "ax": [
+      0,
+      0.3
+     ],
+     "z": [
+      0.3,
+      2.3
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "SP",
+    "at": [
+     6.78,
+     1.2
+    ],
+    "height": 0.5,
+    "where": {
+     "ax": [
+      0,
+      0.3
+     ],
+     "z": [
+      0.3,
+      2.3
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "AF69 263",
+    "at": [
+     -7.75,
+     0.85
+    ],
+    "height": 0.13,
+    "where": {
+     "ax": [
+      0,
+      0.3
+     ],
+     "z": [
+      0.3,
+      2.3
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "AF69 263",
+    "at": [
+     6.85,
+     0.85
+    ],
+    "height": 0.13,
+    "where": {
+     "ax": [
+      0,
+      0.3
+     ],
+     "z": [
+      0.3,
+      2.3
+     ]
+    }
+   }
+  ]
+ },
+ "nodesAbout": {
+  "fuselage": "everything fixed: the fuselage, wings, fin ahead of the rudder",
+  "fin_pod": "the fin-tip fairing of the F-4G's warning receiver (not a weapon)",
+  "stabilator_L/R": "the anhedral all-moving tailplanes",
+  "rudder": "positive: trailing edge left",
+  "pylon_L/R": "the inboard pylons, stations 2 and 8",
+  "agm88_1, agm88_2": "AGM-88 HARM, extras.round 1 (right) and 2 (left)"
+ },
+ "kindsNote": "material_1 is the canopy, painted dark"
+}

@@ -32,6 +32,16 @@ export interface MissilePose { id: string; x: number; y: number; z: number; head
  * its hold left (0 to 1; lost at 0) and the enemy vehicles inside it now. */
 export interface PositionPose { id: string; x: number; y: number; radius: number; hold: number; inside: number }
 
+/** An anti-aircraft vehicle (battle.vehicles with a type's `aa`): its id, where it stands (z its ground), its kind, its
+ * reach on the ground and its ceiling, m (src/rules/air.ts AaSpec), and the aircraft it fires at now (battle.gunsOn; none
+ * while it searches). */
+export interface AaPose { id: string; x: number; y: number; z: number; kind: 'gun' | 'missile'; reach: number; ceiling: number; firingAt?: string }
+
+/** A prepared position where the player may place a vehicle (the Architect's Piece 3): its id, its slot's middle (m,
+ * the area's frame), the way its parapet's front faces (rad, clockwise from north: its entrance is behind), and whether
+ * it is empty (an empty one is marked by a recognition panel across its entrance: src/render/units/recognitionPanels.ts). */
+export interface PreparedPose { id: string; x: number; y: number; heading: number; isEmpty: boolean }
+
 /** What the game hands the picture each frame. Positions carry their height (z, m): the rules place them. */
 export interface Snapshot {
   /** The game time, s, and the speed (for effects drawn by time). */
@@ -52,6 +62,10 @@ export interface Snapshot {
   /** Each anti-aircraft missile fired (battle.shots): from where, at which aircraft (its id in `aircraft`), when, s. The
    * rules' hit is at once; the picture draws its trail by time. */
   aaMissiles: readonly { from: Xyz; flight: string; t: number }[];
+  /** The anti-aircraft vehicles running (the look shows their reach by their fire: src/render/units/aaReach.ts). */
+  aa?: readonly AaPose[];
+  /** The prepared positions, empty or filled. */
+  prepared?: readonly PreparedPose[];
   /** The positions the player holds (a mission may have several; the look draws each in the world:
    * src/render/units/commandPost.ts). */
   positions?: readonly PositionPose[];
