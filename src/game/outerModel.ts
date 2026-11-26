@@ -12,11 +12,13 @@ import type { Mission } from '../rules/mission';
 import { chapterStars, isChapterOpen, isMissionOpen, payOf, type Played, type Progress } from '../rules/progress';
 import { figureOf, isMet, targetOf, type Condition } from '../rules/stars';
 import type { Tally } from '../rules/tally';
+import { liveStars, plannedStars, type StarView } from './starView';
 
 /** A mission's tile on the chapter screen: its number in the chapter (from 1), whether it can be played, its star
  * pips (the win first), whether it is the next one to play, its short name (its file's, else its number), its pin's place on the chapter's map (`pinOf`), and its own place on
- * the ground (`entryOf`; none when its file has no entry). */
-export interface MissionTile { id: string; n: number; name: string; isOpen: boolean; stars: boolean[]; isNext: boolean; pin: [number, number]; entry: [number, number] | null }
+ * the ground (`entryOf`; none when its file has no entry); and its stars as words and figures (`starViews`,
+ * src/game/starView.ts: each one's name and target, those got met). */
+export interface MissionTile { id: string; n: number; name: string; isOpen: boolean; stars: boolean[]; starViews: StarView[]; isNext: boolean; pin: [number, number]; entry: [number, number] | null }
 
 /** A mission's own place on the ground (m, the area's frame): the entry it adds to those of the mission before it in
  * the chapter (its first new one), else its last. A map of the real place puts the mission there. */
@@ -59,7 +61,7 @@ export interface ChapterModel {
 /** The chapter screen of chapter `k`. */
 export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission & Pinned>, k: number): ChapterModel {
   const c = chapters[k]!, pips = (id: string) => g.missions[id]?.stars ?? (missions[id] ? [false, ...missions[id].stars.map(() => false)] : []);
-  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
+  const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
   const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}), ...(o.picto ? { picto: o.picto } : {}) }));
@@ -73,9 +75,9 @@ export interface ConditionLine { is: Condition['is']; figure: number; target: nu
 
 /** The result screen: the chapter's id, the mission's number in it (from 1), its short name and how long it lasted
  * (game time, s), won or lost, each condition, the
- * stars earned this run (the win first), the pay, the currency after it, and the next mission's id when there is one
- * open. */
-export interface ResultModel { chapter: string; n: number; name: string; time: number; won: boolean; conditions: ConditionLine[]; stars: boolean[]; pay: number; currency: number; next: string | null }
+ * stars earned this run (the win first) and as words and figures (`starViews`: each one's name, target, figure and
+ * whether it was met), the pay, the currency after it, and the next mission's id when there is one open. */
+export interface ResultModel { chapter: string; n: number; name: string; time: number; won: boolean; conditions: ConditionLine[]; stars: boolean[]; starViews: StarView[]; pay: number; currency: number; next: string | null }
 
 /** The result of mission `m` (of chapter `c`) as played: `t` its tally at the end, `p` the play, `before` the
  * progress before it was recorded and `after` the progress after. */
@@ -84,7 +86,7 @@ export function resultModel(r: OuterRules, c: Chapter, m: Mission, t: Tally, p: 
   const stars = starsEarned(r, p.won, lines.map(q => q.isMet)), skip = stars.length - lines.length;
   const conditions = lines.map((q, j) => ({ ...q, isStar: !!stars[skip + j] }));
   const k = c.missions.indexOf(m.id), next = c.missions[k + 1];
-  return { chapter: c.id, n: k + 1, name: m.name ?? String(k + 1), time: Math.round(p.time ?? 0), won: p.won, conditions, stars, pay: payOf(r, c, before.missions[m.id], p, m.pay),
+  return { chapter: c.id, n: k + 1, name: m.name ?? String(k + 1), time: Math.round(p.time ?? 0), won: p.won, conditions, stars, starViews: liveStars(m, t, p.beaten ?? (p.won ? m.waves.list.length : 0), p.won ? 'won' : 'lost'), pay: payOf(r, c, before.missions[m.id], p, m.pay),
     currency: after.currency, next: next && isMissionOpen(after, r, c, k + 1) ? next : null };
 }
 

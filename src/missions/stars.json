@@ -1,0 +1,10 @@
+{
+  "win": { "label": "HOLD", "picto": "cond-position" },
+  "hold": { "label": "HOLD", "picto": "cond-position" },
+  "keepOut": { "label": "KEEP OUT", "picto": "cond-line" },
+  "noLoss": { "label": "NO LOSS", "picto": "cond-aircraft" },
+  "aaQuick": { "label": "AA DOWN", "picto": "cond-airdefence" },
+  "tempo": { "label": "TEMPO", "picto": "cond-time" },
+  "thrift": { "label": "SPEND", "picto": "cond-thrift" },
+  "multiKill": { "label": "MULTI", "picto": "cond-multi" }
+}
