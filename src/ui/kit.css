@@ -9,6 +9,10 @@
   --kit-drab: #5d6440; --kit-drab-hi: #7d8459; --kit-drab-lo: #34391f;
   --kit-ours: #6fb6ff; --kit-cerise: #ff3d8b; --kit-theirs: #e2382b; --kit-aa: #ffaa28; --kit-cash: #7dff7a;
   --kit-pencil: #f4efe2;
+  /* Names and numerals as paper and glass show them (the kit's family at its drawn weight), and the inks on paper:
+     writing, not met or too dear, met or bought. */
+  --kit-name: var(--kit-face); --kit-name-weight: 400; --kit-num: var(--kit-face); --kit-num-weight: 400;
+  --kit-ink: #23201a; --kit-red: #c8302a; --kit-green: #2f8a3c;
   /* The material plates (src/ui/plates, set by src/ui/kit.ts as url(...)); `none` keeps the painted fallback. */
   --kit-plate-frame: none; --kit-plate-solid: none; --kit-plate-glass: none; --kit-plate-struck: none; --kit-plate-tag: none;
   --kit-plate-cap-up: none; --kit-plate-cap-down: none; --kit-plate-key-up: none; --kit-plate-key-down: none; --kit-plate-acetate: none;
