@@ -154,6 +154,8 @@ async function start(): Promise<void> {
     // The near grass: low over the old town's gardens by the bridge (lawns short, the meadow beyond long).
     // Zoomed well out over the town, still (the owner's laptop readings were taken so): the rungs compared.
     wide: () => Object.assign(camera, { at: { x: 600, y: -4300 }, az: (60 * Math.PI) / 180, el: 0.7, dist: 1500 }),
+    // Straight down from 700 m east of the town (the baked ground against the full one).
+    down: () => Object.assign(camera, { at: { x: 1250, y: -4250 }, az: 0, el: 1.45, dist: 700 }),
     lawns: () => Object.assign(camera, { at: { x: 700, y: -4290 }, az: (60 * Math.PI) / 180, el: 0.28, dist: 14 }),
     verge: () => Object.assign(camera, { at: { x: 300, y: -3900 }, az: (60 * Math.PI) / 180, el: 0.25, dist: 14 }),
     // The tank levels: low along the southern column at the battle's 230 s (the near, middle and far levels down it).
