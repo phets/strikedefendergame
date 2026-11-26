@@ -144,6 +144,11 @@ export interface PatchStep {
   /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
    * (daylight.ts depthHaze), so the patch has no outline. */
   far?: boolean;
+  /** Called as the scene is built, after each stage ('ground', 'trees', 'far', 'houses'), with its camera and a call that
+   * draws a plain picture of what is built (the trees' lists made for the camera first): the game's look view draws one
+   * at each, so the world shows
+   * while the rest loads (the lead: "show something in the world while it loads rather than a blank page"). */
+  stage?(name: string, scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>): Promise<void>;
 }
 
 /** The look's scene over the patch: the ground made, lit and dressed with what `s` has (the look pages' steps, the
@@ -194,6 +199,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   let stands: TreeStands | undefined, woods: Forest | undefined;
   const hullFrom = uniform(BANDS.standIn);
   const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
+  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
+  const drawn = s.day ? dayPost(renderer, scene, camera, overlay) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  // (Plain, not through the post chain: drawn through it they cost about a second more and did not shorten the first
+  // frame of the game.)
+  const follow = async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } renderer.render(scene, camera); };
+  await s.stage?.('ground', scene, camera, follow);
   if (s.area) {
     const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
     const t = areaTrees(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5);
@@ -223,10 +234,13 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const i = Math.floor(gx), j = Math.floor(gy), u = gx - i, v = gy - j, k = j * n + i;
     return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + n]! * (1 - u) + heights[k + n + 1]! * u) * v;
   };
+  // (After the ground's heights above: the trees' lists read them.)
+  if (s.area || s.trees) await s.stage?.('trees', scene, camera, follow);
   // The area's ground round the patch, in the patch's materials (farGround.ts).
   if (s.far) {
     const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoads>[0] };
     scene.add(farGround(grid, p, bilinear, color), farRoads(net.roads, grid, p, bilinear));
+    await s.stage?.('far', scene, camera, follow);
   }
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
@@ -242,6 +256,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond);
     scene.add(v.group, hedges(new Float32Array((await bytesOf(patchHedges)).buffer)));
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
+    await s.stage?.('houses', scene, camera, follow);
   }
   if (s.tanks) {
     // The primary road into Geisa from the south (network.json r5316), from its end at the village backwards.
@@ -262,8 +277,6 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     near = nearGround({ p, heights, weights, colors: color, fields, edges, plots });
     scene.add(near.mesh);
   }
-  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
-  const drawn = s.day ? dayPost(renderer, scene, camera, overlay) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   const draw = { render: async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } near?.update(camera); await drawn.render(); } };
   const inset = async (from: THREE.Camera, target: THREE.RenderTarget) => {
     // No shadow pass of its own (the cascades follow the main camera; a second set doubled the frame): the subject is

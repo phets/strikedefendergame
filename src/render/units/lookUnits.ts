@@ -71,8 +71,9 @@ type Level = { nodes: TreeNode[]; world: THREE.Matrix4[]; hi: THREE.InstancedBuf
 /** A model: its levels, its real length (m), its tracks' distance from its middle (m, for a turn's runs). */
 type Model = { levels: Level[]; real: number; gauge: number };
 
-/** A level's tree of nodes, its mesh nodes added to `scene`. */
-function levelOf(scene: THREE.Scene, level: THREE.Object3D): Level {
+/** A level's tree of nodes, its mesh nodes added to `scene`; `shared` the materials made so far (one per source material
+ * and track side, and one silhouette for all: each material is a pipeline to compile before the first frame). */
+function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, THREE.Material>): Level {
   const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * size), size).setUsage(THREE.DynamicDrawUsage);
   const hi = dynamic(4), track = dynamic(2), nodes: TreeNode[] = [], index = new Map<THREE.Object3D, number>();
   let link = 1;
@@ -87,11 +88,14 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D): Level {
     const geo = m.geometry.clone();
     geo.setAttribute('aHighlight', hi);
     if (side) { geo.setAttribute('aTrack', track); link = linkLength(geo); }
-    const inst = new THREE.InstancedMesh(geo, rimmed(m.material as THREE.MeshStandardMaterial, side), MAX_UNITS);
+    const src = m.material as THREE.MeshStandardMaterial, key = `${src.uuid}:${side ?? ''}`;
+    if (!shared.has(key)) shared.set(key, rimmed(src, side));
+    if (!shared.has('through')) shared.set('through', throughCover());
+    const inst = new THREE.InstancedMesh(geo, shared.get(key)!, MAX_UNITS);
     inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * 3).fill(1), 3);
     inst.castShadow = inst.receiveShadow = true;
     // Its silhouette through what covers it: the same instances, drawn only where something nearer hides them.
-    const ghost = new THREE.InstancedMesh(geo, throughCover(), MAX_UNITS);
+    const ghost = new THREE.InstancedMesh(geo, shared.get('through')!, MAX_UNITS);
     ghost.instanceMatrix = inst.instanceMatrix;
     ghost.renderOrder = 10;
     for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; }
@@ -103,11 +107,11 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D): Level {
 }
 
 /** A model loaded from `url`: its three levels, added to `scene`. */
-async function modelOf(scene: THREE.Scene, url: string): Promise<Model> {
+async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THREE.Material>): Promise<Model> {
   const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
   gltf.scene.updateMatrixWorld(true);
   const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
-  const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!));
+  const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!, shared));
   let gauge = 1.4;
   gltf.scene.getObjectByName('middle')!.traverse(o => { if (/^(tracks|wheels)_L(_[0-9]+)?$/.test(o.name)) gauge = Math.abs(o.position.x) || gauge; });
   return { levels, real, gauge };
@@ -116,7 +120,7 @@ async function modelOf(scene: THREE.Scene, url: string): Promise<Model> {
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
 export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number): void; dispose(): void }> {
-  const files = [...new Set(Object.values(MODELS))], loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f))));
+  const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
   const runs = trackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
@@ -166,7 +170,7 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
         }
       }
     },
-    dispose() { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) for (const o of [nd.inst, nd.ghost]) if (o) { scene.remove(o); o.dispose(); } },
+    dispose() { for (const m of models.values()) for (const level of m.levels) for (const nd of level.nodes) for (const o of [nd.inst, nd.ghost]) if (o) { scene.remove(o); o.dispose(); } for (const mt of shared.values()) mt.dispose(); },
   };
 }
 
