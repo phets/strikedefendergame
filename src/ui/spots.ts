@@ -1,6 +1,7 @@
 /**
  * The prepared spots for our ground units on the overlay (a video game's HUD; src/rules/ground.ts), with no words
- * (docs/HOUSE-RULES.md 0b): an empty spot a hollow square on the ground that takes a press (a pane). Pressed, it is
+ * (docs/HOUSE-RULES.md 0b): an empty spot a hollow square on the ground that takes a press (a pane; in the console's
+ * style a dashed diamond on the ground with a drop line to a caret, src/ui/marks.ts). Pressed, it is
  * picked, lit, and its choices stand up on the ground either side of it (the lead, 2026-11-26: "pressing an empty
  * prepared spot shows its two choices AT the spot in the scene"): a board for each unit that fits it, in the scene's
  * perspective, leaning back with its face turned up to the camera, with the unit's portrait (src/render/cards/portraits.ts) and its price
@@ -13,6 +14,7 @@
  */
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
+import { appear, ink, label, line, marksNow, stroke, type MarkStyle } from './marks';
 
 /** What drawing the spots needs of the page: the camera's heading (rad, clockwise from north) and the view's size
  * among it. */
@@ -30,8 +32,8 @@ export interface SpotChoice { row: string; model: string; price: number; isAffor
  * with its choices, and its unit, if any (its health as a share, and its seconds to arrive while on its way). */
 export interface SpotView { id: string; at: XY; isPicked: boolean; pickedFor?: number; choices?: readonly SpotChoice[]; unit: { health: number; inS: number } | null }
 
-/** The half-size of a spot's square on the screen, px. */
-const HALF = 11;
+/** The half-size of a spot's square on the screen, px (its press, in every style), and a diamond's reach from its centre. */
+const HALF = 11, DIAMOND = 21;
 /** A choice's board: its width on the screen at 1080 px high (px; in the scene's perspective, so a little more or
  * less), how far it leans back from the upright, away from the camera (rad), the gap between two boards over a board's width, the time it
  * takes to rise out of the ground (s). */
@@ -40,28 +42,57 @@ const CHOICE = { px: 150, lean: 0.55, gap: 0.7, rise: 0.22 } as const;
  * price strip. */
 const BOARD = { w: 512, h: 420, portrait: 320 } as const;
 
-/** The spots as SVG for this frame. */
+/** The spots as SVG for this frame: each spot's mark in the look of the style in use (src/ui/marks.ts); the boards as
+ * they are in every style. */
 export function spotsSvg(c: SpotsContext, spots: readonly SpotView[]): string {
+  const m = marksNow(), t = m.spot;
   let svg = '';
   for (const sp of spots) {
     const q = c.project({ x: sp.at.x, y: sp.at.y, z: c.heightAt(sp.at.x, sp.at.y) });
     if (!q.isVisible) continue;
     if (!sp.unit && sp.isPicked && sp.choices?.length) svg += choicesSvg(c, sp);
-    const x = q.x.toFixed(1), y = q.y.toFixed(1), box = `x="${(q.x - HALF).toFixed(1)}" y="${(q.y - HALF).toFixed(1)}" width="${2 * HALF}" height="${2 * HALF}"`;
+    const box = `x="${(q.x - HALF).toFixed(1)}" y="${(q.y - HALF).toFixed(1)}" width="${2 * HALF}" height="${2 * HALF}"`;
     if (!sp.unit) {
-      // Empty: a hollow square to press (lit when picked).
-      svg += `<g class="pane" data-spot="${sp.id}"><rect ${box} rx="2" fill="rgba(255,210,74,${sp.isPicked ? 0.35 : 0.06})" stroke="rgba(255,210,74,${sp.isPicked ? 1 : 0.7})" stroke-width="2"/><path d="M${x} ${(q.y - 5).toFixed(1)}V${(q.y + 5).toFixed(1)}M${(q.x - 5).toFixed(1)} ${y}H${(q.x + 5).toFixed(1)}" stroke="rgba(255,210,74,0.8)" stroke-width="1.5"/></g>`;
+      // Empty: a mark to press (lit when picked). The press is the square's in every style; a diamond is drawn beside
+      // it, not in it, so it takes none.
+      const plus = `path d="M${q.x.toFixed(1)} ${(q.y - 5).toFixed(1)}V${(q.y + 5).toFixed(1)}M${(q.x - 5).toFixed(1)} ${q.y.toFixed(1)}H${(q.x + 5).toFixed(1)}"`;
+      if (t.shape === 'diamond') svg += `<g class="pane" data-spot="${sp.id}"><rect ${box} fill="none"/></g>` + diamondSvg(m, c, sp, q, plus);
+      else svg += `<g class="pane" data-spot="${sp.id}">${stroke(m, `rect ${box} rx="2"`, { rgb: t.empty, alpha: sp.isPicked ? 1 : 0.7, width: t.edge, fill: ink(t.empty, sp.isPicked ? t.fillPicked : t.fill) })}${stroke(m, plus, { rgb: t.empty, alpha: 0.8, width: 1.5 })}</g>`;
     } else if (sp.unit.inS > 0) {
       // On its way: dashed, its seconds.
       const s = Math.ceil(sp.unit.inS);
-      svg += `<rect ${box} rx="2" fill="none" stroke="rgba(140,200,255,0.9)" stroke-width="2" stroke-dasharray="4 3"/><text x="${(q.x + HALF + 4).toFixed(1)}" y="${(q.y + 5).toFixed(1)}" fill="#8cc8ff" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" style="font:bold 12px monospace">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</text>`;
+      svg += stroke(m, `rect ${box} rx="2"`, { rgb: t.coming, alpha: 0.9, width: t.edge, dash: '4 3' }) + label(m, q.x + HALF + 4, q.y + 5, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, { rgb: t.coming, size: 12, under: 0.6 });
     } else {
       // Standing: its health as a bar under it.
       const w = 2 * HALF, h = Math.max(0, Math.min(1, sp.unit.health));
-      svg += `<rect x="${(q.x - HALF).toFixed(1)}" y="${(q.y + HALF + 3).toFixed(1)}" width="${w}" height="4" fill="rgba(10,12,16,0.8)"/><rect x="${(q.x - HALF).toFixed(1)}" y="${(q.y + HALF + 3).toFixed(1)}" width="${(w * h).toFixed(1)}" height="4" fill="${h > 0.5 ? '#6fd36f' : h > 0.25 ? '#ffd24a' : '#ff5a45'}"/>`;
+      svg += `<rect x="${(q.x - HALF).toFixed(1)}" y="${(q.y + HALF + 3).toFixed(1)}" width="${w}" height="4" fill="${ink(m.plate, 0.8)}"/><rect x="${(q.x - HALF).toFixed(1)}" y="${(q.y + HALF + 3).toFixed(1)}" width="${(w * h).toFixed(1)}" height="4" fill="${ink(h > 0.5 ? t.good : h > 0.25 ? t.low : t.bad)}"/>`;
     }
   }
   return svg;
+}
+
+/** An empty spot as a diamond on the ground (a square seen corner-on, a fixed size on the screen): its corners solid,
+ * its sides dashed, the plus at its centre, and a dashed drop line up to a caret, so it is found from far. Picked, it
+ * is lit. It appears, and lights, over the style's time. */
+function diamondSvg(m: MarkStyle, c: SpotsContext, sp: SpotView, q: { x: number; y: number }, plus: string): string {
+  const t = m.spot, z = c.heightAt(sp.at.x, sp.at.y), az = c.az(), a = appear(m, `spot ${sp.id}`), lit = appear(m, `spot ${sp.id} ${sp.isPicked}`);
+  const right = { x: Math.cos(az), y: -Math.sin(az) }, away = { x: Math.sin(az), y: Math.cos(az) };
+  const ten = c.project({ x: sp.at.x + right.x * 10, y: sp.at.y + right.y * 10, z }), mpp = 10 / Math.max(1, Math.hypot(ten.x - q.x, ten.y - q.y));
+  // Its corners: right, away, left, toward the camera; DIAMOND px from the centre across the view.
+  const r = DIAMOND * mpp * (1.3 - 0.3 * a);
+  const corner = (k: number) => { const u = [1, 0, -1, 0][k % 4]!, v = [0, 1, 0, -1][k % 4]!, x = sp.at.x + (right.x * u + away.x * v) * r, y = sp.at.y + (right.y * u + away.y * v) * r; return c.project({ x, y, z: c.heightAt(x, y) }); };
+  const pts = [0, 1, 2, 3].map(corner), f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  // A corner bracket: a third of the way along each side from the corner.
+  const toward = (p: { x: number; y: number }, o: { x: number; y: number }) => ({ x: p.x + (o.x - p.x) * 0.3, y: p.y + (o.y - p.y) * 0.3 });
+  const brackets = pts.map((p, k) => `M${f(toward(p, pts[(k + 3) % 4]!))}L${f(p)}L${f(toward(p, pts[(k + 1) % 4]!))}`).join('');
+  const picked = sp.isPicked ? lit : 0, top = q.y - 46;
+  return `<g opacity="${a.toFixed(2)}">`
+    + stroke(m, `path d="M${pts.map(f).join('L')}Z"`, { rgb: t.empty, alpha: 0.75 + 0.25 * picked, width: 1.1, dash: sp.isPicked ? undefined : t.dash, fill: ink(sp.isPicked ? t.empty : '0,30,12', t.fill + (t.fillPicked - t.fill) * picked) })
+    + stroke(m, `path d="${brackets}"`, { rgb: t.empty, width: t.edge })
+    + stroke(m, plus, { rgb: t.empty, width: t.edge })
+    + line(m, { x: q.x, y: q.y - 9 }, { x: q.x, y: top + 14 }, { rgb: t.empty, width: 1.4, dash: '4 4' })
+    + stroke(m, `path d="M${q.x - 8},${top}h16l-8,12z"`, { rgb: t.empty, width: 1.6, fill: ink(t.empty, 0.85), join: true })
+    + '</g>';
 }
 
 /** The picked spot `sp`'s choices: a board for each, standing on the ground either side of it. */

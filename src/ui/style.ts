@@ -10,8 +10,9 @@
 import glass from './styles/glass.css?inline';
 import kit from './styles/kit.css?inline';
 
-/** Each style's sheet, by its name: the first is the one every token starts from. */
-export const STYLES: Readonly<Record<string, string>> = { kit, glass };
+/** Each style's sheet, by its name: the first is the one every token starts from. ("console" has the marks over the
+ * scene so far, src/ui/marks.ts; its HUD sheet is to come, and until then its HUD is the kit's.) */
+export const STYLES: Readonly<Record<string, string>> = { kit, glass, console: '' };
 
 /** Where the style chosen is kept in this browser. */
 const KEPT = 'strike.style';

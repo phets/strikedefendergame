@@ -19,6 +19,9 @@
  *   which rings it crosses on the way in and out.
  * - A right-click or Escape during the drag cancels it.
  *
+ * How each mark looks (its colours, widths, dashes, and in the console's style the call as a lane from A to B with range
+ * ticks, its area hatched, its countdown in an amber window) is the style's: src/ui/marks.ts.
+ *
  * Drawing and input only: the rules take the order (src/rules/battle.ts orderStrike).
  *
  * @module
@@ -27,6 +30,7 @@ import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import { glyph } from './assets';
+import { appear, ink, label, line as seg, marksNow, plate, stroke, type MarkStyle } from './marks';
 import { screenLine } from './screenLine';
 
 /** What ordering needs of the page. */
@@ -61,8 +65,11 @@ export interface OrderContext {
   friendly(start: XY, end: XY): { at: XY; loss: number; isDown: boolean }[];
   /** The picked weapon's rounds left. */
   rounds(): number;
-  /** The strikes ordered and not yet landed: as laid, where each hit is aimed, and the seconds to impact. */
-  pending(): { laid: Laid; aims: XY[]; inS: number }[];
+  /** The picked asset's callsign (one word and its number), for the style that writes it by the countdown. */
+  callsign?(): string;
+  /** The strikes ordered and not yet landed: as laid, where each hit is aimed, the seconds to impact, and its asset's
+   * callsign. */
+  pending(): { laid: Laid; aims: XY[]; inS: number; name?: string }[];
   /** The passes ordered and still in the air, each with what it will cost (the rules' forecast), to draw as a pass being
    * drawn is: while the clock is paused, so several orders queued in one pause can each be read; none otherwise. */
   inFlight(): PassView[];
@@ -79,13 +86,17 @@ export interface PassView { from: XY; to: XY; heading: number;
 export const PATH_STEP = 20;
 /** The cursor ring's radius on screen, px. */
 const RING_PX = 13;
-/** The colours: ready, the pattern being drawn, an ordered pattern waiting, the not-ready ring. */
-const GOLD = '255,210,74', DIM = '200,200,200';
+/** The space between a pass's chevrons, where the style draws them, m. */
+const CHEVRON_EVERY = 120;
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
-/** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame. */
+/** A screen point. */
+type Px = { x: number; y: number };
+
+/** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame, in the look of the style in use
+ * (src/ui/marks.ts). */
 export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec): { draw(): string; isDrawing(): boolean } {
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
@@ -107,6 +118,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   });
   window.addEventListener('keydown', e => { if (e.code === 'Escape') cancel(); });
 
+  /** The marks of the style in use, taken at each drawing. */
+  let m: MarkStyle = marksNow();
   const at = (p: XY) => ({ ...p, z: c.heightAt(p.x, p.y) });
   const on = (p: XY) => c.project(at(p));
   /** An open line on the ground through `pts`, as path data: only what is in front of the camera, cut to the screen. */
@@ -116,103 +129,181 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     const r = rPx * c.metresPerPx(at(p)), n = 32;
     return Array.from({ length: Math.round(n * (to - from)) + 1 }, (_, k) => { const a = 2 * Math.PI * (from + k / n); return on({ x: p.x + Math.sin(a) * r, y: p.y + Math.cos(a) * r }); });
   };
-  const path = (pts: { x: number; y: number }[], close: boolean) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
-  const small = (p: { x: number; y: number }, text: string, alpha: number) => `<text x="${p.x + 12}" y="${p.y - 10}" fill="rgba(${GOLD},${alpha})" stroke="rgba(0,0,0,${alpha})" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${text}</text>`;
+  const path = (pts: Px[], close: boolean) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
+  /** The countdown as the style writes it: m:ss, or whole seconds. */
+  const time = (s: number) => (m.count.format === 'clock' || s >= 100 ? mmss(s) : `${Math.max(0, Math.ceil(s))} s`);
+
+  /** The countdown `inS` of a call at screen point `p`, at strength `alpha`: small by it, or (the console) in a window
+   * on a leader line with the callsign `name` over it, sliding out as it appears (`key`): out to the side of the call,
+   * which runs along `dir` on the screen (a unit vector), from `clear` px off `p`. */
+  const count = (p: Px, inS: number, alpha: number, name: string, key: string, dir: Px = { x: 0, y: 1 }, clear = 0) => {
+    const k = m.count, text = time(inS);
+    if (k.shape === 'text') return label(m, p.x + 12, p.y - 10, text, { rgb: k.rgb, alpha, size: k.size });
+    const a = appear(m, `count ${key}`), big = alpha >= 1, size = big ? k.size : Math.round(k.size * 0.6), w = Math.round(text.length * size * 0.56 + (big ? 20 : 12)), h = Math.round(size * 1.3);
+    // The side: to the right of the call, or over it where it runs across the screen.
+    const side = Math.abs(dir.y) < 0.35 ? { x: 0, y: -1 } : dir.y > 0 ? { x: dir.y, y: -dir.x } : { x: -dir.y, y: dir.x };
+    const reach = clear + (big ? 46 : 28) * a, e = { x: p.x + side.x * reach, y: p.y + side.y * reach }, x = side.y < -0.99 ? e.x - w / 2 : e.x, y = side.y < -0.99 ? e.y - h : e.y - h / 2;
+    return `<g opacity="${(a * Math.min(1, alpha + 0.25)).toFixed(2)}">`
+      + seg(m, { x: p.x + side.x * clear, y: p.y + side.y * clear }, e, { rgb: m.call.rgb, width: 1.6 })
+      + stroke(m, `rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w}" height="${h}" rx="3"`, { rgb: k.rgb, width: 1.6, fill: ink('20,10,0', 0.66) })
+      // Its lit corners, the seconds, and the callsign over it.
+      + stroke(m, `path d="M${x.toFixed(1)},${(y + h * 0.36).toFixed(1)}V${y.toFixed(1)}h${(h * 0.36).toFixed(1)}M${(x + w).toFixed(1)},${(y + h * 0.64).toFixed(1)}V${(y + h).toFixed(1)}h${(-h * 0.36).toFixed(1)}"`, { rgb: k.core, width: 2.4 })
+      + `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + size * 0.35).toFixed(1)}" text-anchor="middle" fill="${ink(k.core)}" style="font:${m.weight} ${size}px ${m.face}">${text}</text>`
+      + (name && big ? label(m, x + 1, y - 7, name, { rgb: m.call.core, size: 14, under: 0.7 }) : '') + '</g>';
+  };
 
   /** A guided weapon's target: a ring round the vehicle with four ticks, and its number (the time to impact). */
-  const targetRing = (p: XY, alpha: number, label: string) => {
-    const q = on(p), r = 16;
-    return `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}" fill="none" stroke="rgba(${GOLD},${alpha})" stroke-width="2.5"/>`
-      + [0, 1, 2, 3].map(k => { const a = (k * Math.PI) / 2; return `<line x1="${(q.x + Math.cos(a) * (r - 6)).toFixed(1)}" y1="${(q.y + Math.sin(a) * (r - 6)).toFixed(1)}" x2="${(q.x + Math.cos(a) * (r + 6)).toFixed(1)}" y2="${(q.y + Math.sin(a) * (r + 6)).toFixed(1)}" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`; }).join('')
-      + (label ? small(q, label, alpha) : '');
+  const targetRing = (p: XY, alpha: number, inS: number | null, name: string) => {
+    const q = on(p), r = 16, k = m.call;
+    return stroke(m, `circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}"`, { rgb: k.rgb, alpha, width: 2.5 })
+      + stroke(m, `path d="${[0, 1, 2, 3].map(j => { const a = (j * Math.PI) / 2; return `M${(q.x + Math.cos(a) * (r - 6)).toFixed(1)},${(q.y + Math.sin(a) * (r - 6)).toFixed(1)}L${(q.x + Math.cos(a) * (r + 6)).toFixed(1)},${(q.y + Math.sin(a) * (r + 6)).toFixed(1)}`; }).join('')}"`, { rgb: k.rgb, alpha, width: 2 })
+      + (inS === null ? '' : count(q, inS, alpha, name, 'target', { x: 0, y: 1 }, r + 8));
+  };
+
+  /** The impact marks of a pattern: closer marks brighter and bigger (the density at a glance). */
+  const aimMarks = (aims: XY[], dense: number, alpha: number) => {
+    const k = m.call, markAlpha = alpha * (0.35 + 0.65 * dense);
+    let svg = '';
+    for (const q of aims) { const s = on(q); if (s.isVisible) svg += `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${k.aim + k.aimDense * dense}" fill="${ink(k.core, markAlpha)}" stroke="${ink('0,0,0', alpha * 0.8)}"/>`; }
+    return svg;
   };
 
   /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
-  const pattern = (laid: Laid, aims: XY[], alpha: number, label: string) => {
-    const p = weapon().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid);
+  const pattern = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string) => {
+    if (m.call.shape === 'lane') return lane(laid, aims, alpha, inS, name, key);
+    const p = weapon().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid), k = m.call;
     let svg = '';
-    if (outline) svg += `<path d="${path(outline.map(on), true)}" fill="rgba(${GOLD},${0.08 + 0.22 * dense * alpha})" stroke="rgba(${GOLD},${alpha})" stroke-width="2"/>`;
-    else if (laid.length > 0) svg += `<path d="${line([laid.start, offset(laid.start, laid.heading, laid.length, 0)])}" fill="none" stroke="rgba(${GOLD},${0.5 * alpha})" stroke-width="2"/>`;
-    // Closer marks brighter: the density at a glance.
-    const markAlpha = alpha * (0.35 + 0.65 * dense);
-    for (const q of aims) { const s = on(q); if (s.isVisible) svg += `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${3 + 2 * dense}" fill="rgba(${GOLD},${markAlpha})" stroke="rgba(0,0,0,${alpha * 0.8})"/>`; }
-    return svg + small(on(laid.start), label, alpha);
+    if (outline) svg += stroke(m, `path d="${path(outline.map(on), true)}"`, { rgb: k.rgb, alpha, width: k.edge, fill: ink(k.rgb, k.fill + k.fillDense * dense * alpha) });
+    else if (laid.length > 0) svg += stroke(m, `path d="${line([laid.start, offset(laid.start, laid.heading, laid.length, 0)])}"`, { rgb: k.rgb, alpha: 0.5 * alpha, width: k.line });
+    return svg + aimMarks(aims, dense, alpha) + count(on(laid.start), inS, alpha, name, key);
   };
+
+  /** A laid pattern as a lane (the console): the area it lands in softly filled and hatched, a bright line from A to B
+   * with range ticks across it, the letters, a ring-and-cross at the aim point, its countdown in its window. */
+  const lane = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string) => {
+    const p = weapon().pattern, k = m.call, dense = densityOf(p, laid), a = appear(m, `lane ${key}`), mpp = c.metresPerPx(at(laid.start));
+    const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
+    // The area: the pattern's own outline, else a band as wide as a hit's reach (never thinner than it reads).
+    const half = Math.max(weapon().radius, 11 * mpp);
+    const band = () => [...Array.from({ length: 9 }, (_, j) => { const t = (-90 + j * 22.5) * (Math.PI / 180); return offset(end, laid.heading, Math.cos(t) * half, Math.sin(t) * half); }), ...Array.from({ length: 9 }, (_, j) => { const t = (90 + j * 22.5) * (Math.PI / 180); return offset(laid.start, laid.heading, Math.cos(t) * half, Math.sin(t) * half); })];
+    const area = path((outlineOf(p, laid) ?? band()).map(on), true);
+    let svg = `<path d="${area}" fill="${ink('0,26,10', 0.34 * alpha)}"/><path d="${area}" fill="url(#marks-hatch)" fill-opacity="${((k.fill + k.fillDense * dense) * alpha * a).toFixed(2)}"/>`
+      + stroke(m, `path d="${area}"`, { rgb: k.rgb, alpha, width: k.edge });
+    if (isDrawn) {
+      // The range ticks: one every `ticks` m (fewer on a long call or from far), every other one long.
+      const step = k.ticks * Math.max(1, Math.ceil(laid.length / k.ticks / 14), Math.ceil((14 * mpp) / k.ticks)), across = (d: number, px: number) => `M${fx(on(offset(laid.start, laid.heading, d, -px * mpp)))}L${fx(on(offset(laid.start, laid.heading, d, px * mpp)))}`;
+      const ticks = Array.from({ length: Math.max(0, Math.ceil(laid.length / step) - 1) }, (_, j) => across((j + 1) * step, j % 2 ? 8 : 4)).join('');
+      svg += stroke(m, `path d="${line([laid.start, end])}"`, { rgb: k.core, alpha, width: k.line }) + (ticks ? stroke(m, `path d="${ticks}"`, { rgb: k.rgb, alpha, width: 1.6 }) : '');
+    }
+    svg += aimMarks(aims, dense, alpha * 0.9);
+    const from = on(laid.start), to = on(end);
+    if (isDrawn) {
+      // A and B, each on the far side of its end from the other.
+      const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
+      svg += stroke(m, `circle cx="${from.x.toFixed(1)}" cy="${from.y.toFixed(1)}" r="5"`, { rgb: k.core, alpha, width: 2.4, fill: ink('4,20,10', alpha) })
+        + label(m, from.x - ux * 18, from.y - uy * 18 + 5, 'A', { rgb: k.core, alpha, size: 16, anchor: 'middle', under: 0.8 * alpha })
+        + label(m, to.x + ux * 22, to.y + uy * 22 + 5, 'B', { rgb: k.core, alpha, size: 16, anchor: 'middle', under: 0.8 * alpha });
+    }
+    // The aim point: a ring-and-cross, closing in as it appears.
+    const r = 9 + 12 * (1 - a);
+    svg += stroke(m, `circle cx="${to.x.toFixed(1)}" cy="${to.y.toFixed(1)}" r="${r.toFixed(1)}"`, { rgb: k.core, alpha, width: 1.8 })
+      + stroke(m, `path d="M${(to.x - 7).toFixed(1)},${to.y.toFixed(1)}h14M${to.x.toFixed(1)},${(to.y - 7).toFixed(1)}v14"`, { rgb: k.core, alpha, width: 2.4 });
+    const mid = on(offset(laid.start, laid.heading, isDrawn ? laid.length / 2 : 0, 0));
+    const run = Math.hypot(to.x - from.x, to.y - from.y);
+    return svg + count(mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14);
+  };
+  const fx = (q: Px) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
 
   /** A pass on the ground: thin and cool where safe, thick and red under fire, a line from each vehicle that reaches it
    * to its stretch, and the hit points it would lose on a dark plate by its first red stretch (a cross: shot down). */
   const passSvg = (pass: PassView) => {
+    const k = m.pass;
     let svg = '';
     // A point d m along the pass (its path, every PATH_STEP m), and the points between two distances.
     const along = (d: number) => pass.path[Math.max(0, Math.min(pass.path.length - 1, Math.round(d / PATH_STEP)))]!;
     const span = (a: number, b: number) => pass.path.slice(Math.max(0, Math.round(a / PATH_STEP)), Math.min(pass.path.length, Math.round(b / PATH_STEP) + 1));
-    svg += `<path d="${line(pass.path)}" fill="none" stroke="rgba(150,205,255,0.8)" stroke-width="1.5" stroke-dasharray="10 6"/>`;
+    svg += stroke(m, `path d="${line(pass.path)}"`, { rgb: k.rgb, alpha: 0.8, width: k.width, dash: k.dash });
+    if (k.chevrons) {
+      // The way it flies: a chevron every CHEVRON_EVERY m of its path (as many as fit the eye).
+      const every = Math.max(1, Math.round(CHEVRON_EVERY / PATH_STEP)) * Math.max(1, Math.ceil(pass.path.length / (CHEVRON_EVERY / PATH_STEP) / 16));
+      let d = '';
+      for (let j = every; j < pass.path.length; j += every) {
+        const p = pass.path[j]!, q = pass.path[j - 1]!, s = on(p), len = Math.hypot(p.x - q.x, p.y - q.y) || 1, u = { x: (p.x - q.x) / len, y: (p.y - q.y) / len }, r = 6 * c.metresPerPx(at(p));
+        if (s.isVisible && s.x > -40 && s.y > -40 && s.x < c.view().w + 40 && s.y < c.view().h + 40) d += `M${fx(on({ x: p.x - u.x * r + u.y * r, y: p.y - u.y * r - u.x * r }))}L${fx(s)}L${fx(on({ x: p.x - u.x * r - u.y * r, y: p.y - u.y * r + u.x * r }))}`;
+      }
+      if (d) svg += stroke(m, `path d="${d}"`, { rgb: k.rgb, alpha: 0.9, width: 1.8 });
+    }
     for (const h of pass.hot) {
       const mid = on(along((h.from + h.to) / 2));
-      for (const v of h.by) { const q = on(v.at); svg += `<line x1="${q.x.toFixed(1)}" y1="${q.y.toFixed(1)}" x2="${mid.x.toFixed(1)}" y2="${mid.y.toFixed(1)}" stroke="rgba(240,70,50,0.55)" stroke-width="1" stroke-dasharray="3 3"/>`; }
-      svg += `<path d="${line(span(h.from, Math.max(h.to, h.from + 20)))}" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      for (const v of h.by) svg += seg(m, on(v.at), mid, { rgb: k.link, alpha: 0.55, width: 1, dash: '3 3' });
+      svg += stroke(m, `path d="${line(span(h.from, Math.max(h.to, h.from + 20)))}"`, { rgb: k.hot, alpha: 0.95, width: k.hotWidth, cap: 'round', join: true });
     }
     const h = pass.hot[0];
-    if (h && pass.loss > 0) {
-      const q = on(along((h.from + h.to) / 2)), text = `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, w = 10 + 9.5 * text.length;
-      svg += `<rect x="${(q.x + 14).toFixed(1)}" y="${(q.y + 8).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 19).toFixed(1)}" y="${(q.y + 24).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
-    }
+    if (h && pass.loss > 0) { const q = on(along((h.from + h.to) / 2)); svg += plate(m, q.x + 14, q.y + 19, `${pass.isDown ? '✕ ' : ''}−${Math.round(pass.loss)}`, k.lossEdge, k.loss); }
     return svg;
+  };
+
+  /** Our own unit at `q` under the call: a ring round it (the console: amber, with a hazard edge of stripes, closing
+   * in as it appears), and what it would lose on a plate (a cross: destroyed). */
+  const warning = (q: Px, text: string, key: string) => {
+    const k = m.warn, a = appear(m, `warn ${key}`), r = 16 + 14 * (1 - a), circle = (grow: number) => `circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${(r + grow).toFixed(1)}"`;
+    return stroke(m, circle(0), { rgb: k.rgb, alpha: 0.95, width: k.width })
+      + (k.shape === 'hazard' ? `<${circle(6.5)} fill="none" stroke="${ink('0,0,0', 0.75)}" stroke-width="6"/><${circle(6.5)} fill="none" stroke="${ink(k.rgb)}" stroke-width="4.5" stroke-dasharray="5 5"/>` : '')
+      + plate(m, q.x + (k.shape === 'hazard' ? 28 : 18), q.y, text, k.edge, k.ink);
   };
 
   return {
     isDrawing: () => !!start,
     draw() {
+      m = marksNow();
+      const k = m.call, e = m.enemy;
       let svg = '';
       for (const q of c.inFlight()) svg += passSvg(q);
-      for (const q of c.pending()) svg += pattern(q.laid, q.aims, 0.45, mmss(q.inS));
+      for (const q of c.pending()) svg += pattern(q.laid, q.aims, k.pending, q.inS, q.name ?? '', `${q.laid.start.x} ${q.laid.start.y}`);
       if (start) {
         for (const v of c.vehiclesIn(weapon().toImpact)) {
           const a = on(v.now), z = on(v.then);
           if (!z.isVisible) continue;
-          svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${z.x.toFixed(1)}" y2="${z.y.toFixed(1)}" stroke="rgba(240,80,60,0.25)" stroke-width="1"/>`
-            + `<circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="6" fill="none" stroke="rgba(245,85,60,0.95)" stroke-width="2"/>`;
+          svg += seg(m, a, z, { rgb: e.leadLine, alpha: 0.25, width: 1 }) + stroke(m, `circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="6"`, { rgb: e.lead, alpha: 0.95, width: 2 });
         }
         const end = cursor ?? start, laid = layPattern(weapon().pattern, start, end, c.approach());
         const pass = c.forecast(start, end);
-        // Our own units under it: a red ring round each, and what it would lose on a plate (a cross: destroyed).
-        for (const f of c.friendly(start, end)) {
-          const q = on(f.at), text = `${f.isDown ? '✕ ' : ''}−${Math.round(f.loss)}`, w = 10 + 9.5 * text.length;
-          svg += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="16" fill="none" stroke="rgba(240,45,35,0.95)" stroke-width="3"/>`
-            + `<rect x="${(q.x + 18).toFixed(1)}" y="${(q.y - 11).toFixed(1)}" width="${w}" height="22" rx="3" fill="rgba(10,12,16,0.85)" stroke="rgba(240,60,45,0.9)"/><text x="${(q.x + 23).toFixed(1)}" y="${(q.y + 5).toFixed(1)}" fill="#ff6a55" style="font:bold 15px monospace">${text}</text>`;
-        }
+        // Our own units under it: a warning ring round each, and what it would lose on a plate (a cross: destroyed).
+        for (const f of c.friendly(start, end)) svg += warning(on(f.at), `${f.isDown ? '✕ ' : ''}−${Math.round(f.loss)}`, `${f.at.x} ${f.at.y}`);
         if (pass) svg += passSvg(pass);
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
-        const taken = weapon().guided ? c.target(start) : null;
+        const taken = weapon().guided ? c.target(start) : null, inS = pass?.impactIn ?? weapon().toImpact, name = c.callsign?.() ?? '';
         // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
         // is its pass's own path).
         if (taken && pass?.launch) {
           const l = on(pass.launch), t = on(taken);
-          svg += `<line x1="${l.x.toFixed(1)}" y1="${l.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="rgba(${GOLD},0.85)" stroke-width="1.5" stroke-dasharray="6 4"/>`
-            + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="#fffbe0" stroke="#000"/>`;
+          svg += seg(m, l, t, { rgb: k.rgb, alpha: 0.85, width: 1.5, dash: '6 4' })
+            + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="${ink(k.launch)}" stroke="#000"/>`;
         }
-        if (taken) svg += targetRing(taken, 1, mmss(pass?.impactIn ?? weapon().toImpact));
-        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, mmss(pass?.impactIn ?? weapon().toImpact));
-        if (laid.isAtMax) svg += `<path d="${line([offset(laid.start, laid.heading, laid.length, 0), end])}" fill="none" stroke="rgba(${GOLD},0.35)" stroke-width="1" stroke-dasharray="3 4"/>`;
-        svg += `<path d="${path(ring(start, RING_PX), true)}" fill="none" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+        if (taken) svg += targetRing(taken, 1, inS, name);
+        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, inS, name, 'drawn');
+        if (laid.isAtMax) svg += stroke(m, `path d="${line([offset(laid.start, laid.heading, laid.length, 0), end])}"`, { rgb: k.rgb, alpha: 0.35, width: 1, dash: k.tether });
+        // The press, locked as the pattern's start (the lane has its own A there).
+        if (k.shape !== 'lane') svg += stroke(m, `path d="${path(ring(start, RING_PX), true)}"`, { rgb: k.rgb, width: k.ring });
         return svg;
       }
       if (!cursor) return svg;
       const ready = c.readiness();
       // The cursor carries the picked weapon and its rounds: what a click will spend, without looking at the card.
-      { const q = on(cursor); svg += `<g transform="translate(${(q.x + 18).toFixed(1)},${(q.y + 10).toFixed(1)})" style="color:${ready >= 1 ? '#ffd24a' : '#bbbbbb'}"><rect x="-3" y="-2" width="56" height="22" rx="3" fill="rgba(10,12,16,0.7)"/>${glyph(weapon())}<text x="34" y="14" fill="currentColor" style="font:bold 13px monospace">${c.rounds()}</text></g>`; }
+      { const q = on(cursor); svg += `<g transform="translate(${(q.x + 18).toFixed(1)},${(q.y + 10).toFixed(1)})" style="color:${ink(ready >= 1 ? k.rgb : k.chipIdle)}"><rect x="-3" y="-2" width="56" height="22" rx="3" fill="${ink(m.plate, 0.7)}"/>${glyph(weapon())}<text x="34" y="14" fill="currentColor" style="font:${m.weight} 13px ${m.face}">${c.rounds()}</text></g>`; }
       if (ready >= 1) {
         // A guided weapon's cursor snaps to the vehicle a press would take: rung, with a thin line from the pointer.
         const taken = weapon().guided ? c.target(cursor) : null;
-        if (taken) { const a = on(cursor), b = on(taken); svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="rgba(${GOLD},0.6)" stroke-width="1" stroke-dasharray="3 3"/>` + targetRing(taken, 0.85, ''); }
-        return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="rgba(${GOLD},0.15)" stroke="rgba(${GOLD},1)" stroke-width="2.5"/>`;
+        if (taken) svg += seg(m, on(cursor), on(taken), { rgb: k.rgb, alpha: 0.6, width: 1, dash: '3 3' }) + targetRing(taken, 0.85, null, '');
+        // (The ring eases in as the asset comes ready.)
+        return svg + stroke(m, `path d="${path(ring(cursor, RING_PX + 8 * (1 - appear(m, 'cursor ready'))), true)}"`, { rgb: k.rgb, width: k.ring, fill: ink(k.rgb, 0.15) });
       }
       // Not ready: hollow and dim, a thin arc filling as it rearms.
       // The seconds left, small, by the ring: the asset's state where the eye is (a number, never a sentence).
       const mid = on(cursor);
-      return svg + `<path d="${path(ring(cursor, RING_PX), true)}" fill="none" stroke="rgba(${DIM},0.4)" stroke-width="1.5"/>`
-        + `<path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}" fill="none" stroke="rgba(${DIM},0.85)" stroke-width="2"/>`
-        + `<text x="${mid.x + 20}" y="${mid.y + 5}" fill="rgba(${DIM},0.85)" stroke="rgba(0,0,0,0.6)" stroke-width="3" paint-order="stroke" style="font:bold 13px monospace">${mmss(c.readyIn())}</text>`;
+      return svg + stroke(m, `path d="${path(ring(cursor, RING_PX), true)}"`, { rgb: k.idle, alpha: 0.4, width: 1.5 })
+        + stroke(m, `path d="${path(ring(cursor, RING_PX + 4, 0, ready), false)}"`, { rgb: k.wait, alpha: 0.85, width: 2 })
+        + label(m, mid.x + 20, mid.y + 5, time(c.readyIn()), { rgb: k.wait, alpha: 0.85, size: 13, under: 0.6 });
     },
   };
 }
