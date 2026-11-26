@@ -43,7 +43,7 @@ const OURS = PREPARED.length ? [{ x: 954, y: -3858, heading: 3.5 }, { x: 760, y:
 
 /** One of each aircraft type parked in the air (`?fleet=1`, for the pictures): a row over the grass east of the square,
  * a row over the forest to its south-west, each by its model id. */
-const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16', 'f111', 'f4g', 'b52'] as const).flatMap((model, k) => [
+const FLEET = new URLSearchParams(location.search).has('fleet') ? (['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1'] as const).flatMap((model, k) => [
   { id: `meadow-${model}`, model, x: 1150 + k * 70, y: -4669, heading: 1.2, health: 1 },
   { id: `woods-${model}`, model, x: 480 + k * 70, y: -4880, heading: 1.2, health: 1 },
 ]) : [];
@@ -142,6 +142,7 @@ async function start(): Promise<void> {
     oursNear: () => Object.assign(camera, { at: { x: 954, y: -3858 }, az: (20 * Math.PI) / 180, el: 0.8, dist: 120 }),
     // The parked fleet (`?fleet=1`) over meadow and over woods, from where each is at its least size on the screen.
     fleetMeadow: () => Object.assign(camera, { at: { x: 1290, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
+    fleetClose: () => Object.assign(camera, { at: { x: 1500, y: -4669 }, az: (200 * Math.PI) / 180, el: 0.35, dist: 160 }),
     fleetWoods: () => Object.assign(camera, { at: { x: 620, y: -4880 }, az: (200 * Math.PI) / 180, el: 0.6, dist: 900 }),
     // The position from 1,500 m (the post must read there: commandPost.ts).
     post1500: () => Object.assign(camera, { at: { ...POSITION }, az: (20 * Math.PI) / 180, el: 0.5, dist: 1500 }),

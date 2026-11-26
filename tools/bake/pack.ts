@@ -102,9 +102,9 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/vehicles/m3.glb', ['assets/vehicles/m3/m3.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m3/m3_${m}.png`), VEHICLE_TEXELS);
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
   // The roster's other aircraft, in the A-10's format, each with its damage mask (no muzzle flash but the A-10's); the
-  // look draws each type by its own (src/render/units/lookAircraft.ts). The Cobra (ah1) joins once it is on main.
-  for (const id of ['f16', 'f111', 'f4g', 'b52']) {
-    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
+  // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra with its rotor discs' image too.
+  for (const id of ['f16', 'f111', 'f4g', 'b52', 'ah1']) {
+    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
     packImage(`assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
     rows.push({ out: `packed/aircraft/${id}_damage.ktx2`, from: [`assets/aircraft/${id}/${id}_damage.png`], before: size(`assets/aircraft/${id}/${id}_damage.png`), after: size(`packed/aircraft/${id}_damage.ktx2`) });
   }

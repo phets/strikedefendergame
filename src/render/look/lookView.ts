@@ -245,7 +245,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       units.update(s.units, perPx, s.clock.time);
       panels.update(s.prepared ?? [], s.units, perPx);
       blobs.update(s.units);
-      markers.update(s.units, cam, perPx);
+      // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
+      const theirs = s.units.some(u => u.side === 'ours') ? s.units.filter(u => u.side !== 'ours') : s.units;
+      markers.update(theirs, cam, perPx);
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, reach.puffs);
@@ -261,7 +263,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         const b = win.box(), r = canvas.getBoundingClientRect();
         if (hit) Object.assign(hit.style, { left: `${r.left + ((b.x0 + 1) / 2) * r.width}px`, top: `${r.top + ((1 - b.y1) / 2) * r.height}px`, width: `${((b.x1 - b.x0) / 2) * r.width}px`, height: `${((b.y1 - b.y0) / 2) * r.height}px` });
       }
-      marks.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
+      marks.update(theirs, s.bursts, s.marks, s.clock.time, perPx);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);

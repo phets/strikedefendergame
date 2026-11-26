@@ -149,7 +149,8 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
     const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
-    level.hi.setXYZW(k, col.r, col.g, col.b, strength);
+    // (Ours carry no enemy highlight: their mark is the recognition panel, recognitionPanels.ts.)
+    level.hi.setXYZW(k, col.r, col.g, col.b, u.side === 'ours' ? 0 : strength);
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   return {
