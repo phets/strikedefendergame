@@ -2,8 +2,8 @@
  * The game's audio (a video game): one Web Audio context, started on the player's first press or key (browsers allow
  * sound only then), with its buses: the world's effects, the music, the radio voices and the panels' sounds, mixed into
  * the master and through a limiter. Each frame it is handed the snapshot the picture draws (src/render/view.ts) and
- * hears it from the camera (src/audio/hearing.ts): the aircraft's engines, the columns, the guns, and the one-shots of
- * what began this frame (src/audio/cues.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
+ * hears it from the camera (src/audio/hearing.ts): the aircraft's engines, the columns, the guns, the one-shots of
+ * what began this frame (src/audio/cues.ts), and the radio's calls (src/audio/radioCalls.ts, spoken by src/audio/radio.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
  * speed never pitches a voice. M mutes; - and = set the volume; both are kept in this browser. It decides nothing.
  *
  * @module
@@ -13,6 +13,8 @@ import { Cues, type Cue } from './cues';
 import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
+import { RadioCalls, RadioQueue } from './radioCalls';
+import { callLength, speak } from './radio';
 
 /** Where the player's volume and mute are kept. */
 const KEPT = 'strike.audio';
@@ -66,18 +68,23 @@ export function createAudio(heightAt: (x: number, y: number) => number): GameAud
     setMaster(); keep();
   }, { capture: true });
 
+  const calls = new RadioCalls(), radio = new RadioQueue();
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
   return {
     get started() { return started; },
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
     hear(s) {
-      const found = cues.next(s);
+      const found = cues.next(s), said = calls.next(s.hud);
       if (!started || started.ctx.state !== 'running') return;
       const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
       lastT = s.clock.time;
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
       for (const c of found) play(ctx, buses, ear, c);
+      // The radio: one call on the air at a time, in the voice bus (ducked by the pause like the world).
+      radio.add(said, ctx.currentTime);
+      const call = radio.take(ctx.currentTime, callLength);
+      if (call) speak(ctx, buses.voice, call);
       hearPlanes(ctx, buses.world, ear, s, planes, dt);
       column ??= new EngineVoice(ctx, ENGINE_SOUNDS.column!, buses.world);
       guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
