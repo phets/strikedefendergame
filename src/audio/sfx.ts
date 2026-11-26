@@ -84,7 +84,7 @@ function trimmed(ctx: BaseAudioContext, out: AudioNode, level: number): GainNode
 
 /** A bomb or shell landing, `radius` its area, m: a crack, a body and a long rolling tail, bigger and lower with size. */
 export function impact(ctx: BaseAudioContext, to: AudioNode, radius: number, t = ctx.currentTime): void {
-  const out = trimmed(ctx, to, 0.6);
+  const out = trimmed(ctx, to, 0.5);
   const { white, brown } = noiseOf(ctx), size = Math.max(0.3, Math.min(3, radius / 30));
   burstOf(ctx, out, { t, buf: white, chain: [filter(ctx, 'bandpass', 2500 / Math.sqrt(size), 0.6)], peak: 0.5, attackS: 0.003, decayS: 0.12 });
   burstOf(ctx, out, { t, buf: brown, rate: 1 / Math.sqrt(size), chain: [filter(ctx, 'lowpass', 900 / size)], peak: 1.1, attackS: 0.01, decayS: 0.6 * size + 0.4 });
@@ -115,7 +115,7 @@ export function aaMissile(ctx: BaseAudioContext, out: AudioNode, t = ctx.current
 export function knockedOut(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
   impact(ctx, out, 20, t);
   const { white } = noiseOf(ctx);
-  for (let k = 0; k < 7; k++) burstOf(ctx, out, { t: t + 0.4 + k * 0.17 + 0.1 * Math.sin(k * 7), buf: white, chain: [filter(ctx, 'bandpass', 1500 + 400 * (k % 3), 1.5)], peak: 0.25, attackS: 0.002, decayS: 0.06 });
+  for (let k = 0; k < 7; k++) burstOf(ctx, out, { t: t + 0.4 + k * 0.17 + 0.1 * Math.sin(k * 7), buf: white, chain: [filter(ctx, 'bandpass', 1500 + 400 * (k % 3), 1.5)], peak: 0.15, attackS: 0.002, decayS: 0.06 });
 }
 
 /** One of ours firing: the tank's gun (a hard, short blast) or the Bradley's TOW (a pop and a hiss going away). */

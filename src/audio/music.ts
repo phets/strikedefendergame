@@ -30,12 +30,15 @@ export interface Mood { danger: number }
 export class Music {
   private readonly drone: GainNode; private readonly bass: GainNode; private readonly bassF: BiquadFilterNode;
   private readonly pad: GainNode; private readonly drum: GainNode;
+  private stungAt = -Infinity;
   private step = 0; private nextAt = 0; private danger = 0; private isMenu = false;
   private readonly droneOscs: OscillatorNode[] = [];
 
   /** The score into `out` (the music bus). */
   constructor(private readonly ctx: BaseAudioContext, out: AudioNode) {
-    const lvl = (g: number) => { const n = ctx.createGain(); n.gain.value = g; n.connect(out); return n; };
+    // The score's trim, so it sits under the world at its worst (src/audio/levels.ts music-top).
+    const trim = ctx.createGain(); trim.gain.value = 0.3; trim.connect(out);
+    const lvl = (g: number) => { const n = ctx.createGain(); n.gain.value = g; n.connect(trim); return n; };
     this.drone = lvl(0.07); this.pad = lvl(0.12); this.drum = lvl(0); this.bass = lvl(0);
     this.bassF = filter(ctx, 'lowpass', 400, 6); this.bassF.connect(this.bass);
     // The drone: D1 and A1 as detuned saws, low-passed, slowly breathing.
@@ -121,6 +124,9 @@ export class Music {
   /** The stinger of a mission ended: won, a rising major chord; lost, a falling minor one. The score stops under it. */
   sting(isWon: boolean): void {
     const t = this.ctx.currentTime;
+    // Once for an ending (the result screen and the battle's own loss can both ask).
+    if (t - this.stungAt < 5) return;
+    this.stungAt = t;
     this.bass.gain.setTargetAtTime(0, t, 0.1); this.drum.gain.setTargetAtTime(0, t, 0.1);
     const chord = isWon ? [0, 4, 7, 12] : [0, 3, 6, 10];
     chord.forEach((s, k) => this.padNote(hzOf(s + 24), t + (isWon ? k * 0.12 : 0), 4));

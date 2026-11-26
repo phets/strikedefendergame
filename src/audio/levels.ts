@@ -26,4 +26,6 @@ export const LEVELS: Record<string, Level> = {
   // The alarm is felt: the loudest of the panels', still under the world.
   alarm: { loud: [-29, -23], peakMax: -6 },
   radio: { loud: [-27, -21], peakMax: -6 },
+  // The score at its worst: under the passes and the impacts.
+  'music-top': { loud: [-27, -22], peakMax: -6 },
 };
