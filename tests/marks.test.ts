@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/battle';
-import { appear, asksLowGfx, MARKS, marksDefs, marksGroup, marksNow, mix, stroke } from '../src/ui/marks';
+import { appear, MARKS, marksDefs, marksGroup, marksNow, mix, PHOSPHOR, stroke, wantsGlow } from '../src/ui/marks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
-import { spotsSvg } from '../src/ui/spots';
+import { spotBoardsSvg, spotsSvg } from '../src/ui/spots';
 import { STYLES } from '../src/ui/style';
 import { threatSvg } from '../src/ui/threat';
 
@@ -57,7 +58,71 @@ describe('the marks over the scene', () => {
     expect(marksGroup('<path/>')).toBe('<path/>');
     wear('kit');
     expect(marksDefs() + marksGroup('<path/>')).toBe('<path/>');
-    expect([asksLowGfx('?lowgfx=1'), asksLowGfx('?rung=5'), asksLowGfx('?rung=0'), asksLowGfx('?mission=free')]).toEqual([true, true, false, false]);
+  });
+  it('glow only where the address asks for it or the look’s rung is a strong machine’s; not known, no glow', () => {
+    expect([wantsGlow('?glow=1', undefined), wantsGlow('?glow=1', 5), wantsGlow('', 0), wantsGlow('?mission=free', 2)]).toEqual([true, true, true, true]);
+    expect([wantsGlow('', undefined), wantsGlow('?mission=free', 3), wantsGlow('', 5), wantsGlow('?glow=0', 0), wantsGlow('', Number.NaN)]).toEqual([false, false, false, false, false]);
+  });
+  it('wear the console HUD’s own green, amber and red', () => {
+    const sheet = readFileSync('src/ui/styles/console.css', 'utf8');
+    const token = (name: string) => { const hex = sheet.match(new RegExp(`--con-${name}:\\s*#([0-9a-f]{6})`))![1]!; return [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)).join(','); };
+    expect(PHOSPHOR).toEqual({ green: token('g'), greenCore: token('g-core'), amber: token('a'), amberCore: token('a-core'), red: token('r'), redCore: token('r-core') });
+    const c = MARKS.console!;
+    expect([c.call.rgb, c.position.calm, c.spot.empty, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
+  });
+  it('draw the console position with no fill, and from near as its tag and four corner ticks alone', () => {
+    wear('console');
+    const far = positionSvg(ground, { x: 0, y: 0, radius: 30, hold: 0.6, inside: 0, time: 3 }), near = positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0.6, inside: 0, time: 3 });
+    // (A metre is two pixels: a 30 m ring is 120 px wide, a 60 m ring 240 px, over 22 % of 720.)
+    expect(far).toContain('stroke-dasharray="2 7"');
+    expect(near).not.toContain('stroke-dasharray="2 7"');
+    for (const svg of [far, near]) { expect(svg).not.toContain('0,30,12'); expect(svg).toContain('<rect x="618"'); }
+    // The ring's own strokes are never filled: the tag's plate and its flag are the only fills.
+    expect((far.match(/fill="rgba/g) ?? []).length).toBe(2);
+    expect((near.match(/H\d/g) ?? []).length).toBe(8);
+  });
+  it('show one countdown window among several ordered calls, the newest’s or the one’s under the pointer, the others a tag', () => {
+    wear('console');
+    const windows = (svg: string) => (svg.match(/fill="rgba\(20,10,0,0\.66\)"/g) ?? []).length, tags = (svg: string) => [...svg.matchAll(/>(\d+) s<\/text>/g)].map(t => t[1]);
+    const rig = orderRig(3);
+    // No pointer: the newest (3 s, 6 s, 9 s to go: the last ordered is the 9 s one).
+    const newest = rig.orders.draw();
+    expect(windows(newest)).toBe(1);
+    expect(tags(newest)).toEqual(['3', '6', '9']);
+    expect(newest).toMatch(/font:bold 18px[^>]*>9 s</);
+    // The pointer on the first call: its window.
+    rig.listeners.pointermove!({ clientX: 640 + 2 * -150, clientY: 360 - 2 * -100 });
+    const pointed = rig.orders.draw();
+    expect(windows(pointed)).toBe(1);
+    expect(pointed).toMatch(/font:bold 18px[^>]*>3 s</);
+    // While another call is drawn: the drawn one's window alone.
+    rig.listeners.pointerdown!({ button: 0, clientX: 500, clientY: 300, pointerId: 1 });
+    rig.listeners.pointermove!({ clientX: 900, clientY: 300 });
+    const drawing = rig.orders.draw();
+    expect(windows(drawing)).toBe(1);
+    expect(drawing).toMatch(/font:bold 30px[^>]*>5 s</);
+  });
+  it('keep the countdown window on the side of the call away from another mark', () => {
+    wear('console');
+    const boxX = (svg: string) => Number(svg.match(/<rect x="([\d.]+)"[^>]*fill="rgba\(20,10,0,0\.66\)"/)![1]);
+    // A call running up the screen at x = 640: a mark to its right sends the window left, one to its left, right.
+    const laid = { start: { x: 0, y: -50 }, heading: 0, length: 100, isAtMax: false };
+    const left = orderRig(0, [{ x: 60, y: 0 }], laid).orders.draw(), right = orderRig(0, [{ x: -60, y: 0 }], laid).orders.draw();
+    expect(boxX(left)).toBeLessThan(600);
+    expect(boxX(right)).toBeGreaterThanOrEqual(640);
+  });
+  it('draw a group’s band along its road, its chevrons standing still on low graphics', () => {
+    const group = { id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -130, y: -90 }, { x: -110, y: -70 }, { x: -100, y: -50 }, { x: -100, y: -20 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) };
+    const draw = () => threatSvg(ground, { aa: [], tracers: [], missiles: [], smoke: [], drawingHeight: null, time: 3, planes: [], view: ground.view(), outgoing: [], groups: [group] });
+    wear('console', true);
+    const chevrons = (svg: string) => svg.match(/<path d="M[\d.,-]+L[\d.,-]+L[\d.,-]+" /g) ?? [], still = draw();
+    expect(chevrons(still).length).toBeGreaterThan(2);
+    expect(chevrons(draw())).toEqual(chevrons(still));
+    // The band follows the road's bend: its outline starts beside the tail, west of the middle's line.
+    expect(Number(still.match(/<path d="M([\d.]+),/)![1])).toBeLessThan(420);
+    expect(still).toMatch(/font:normal 23px Kit Segments[^>]*>4<\/text>/);
+    wear('kit');
+    expect(draw()).toBe('');
   });
   it('appear over 120 to 250 ms in the console, at once in the kit', () => {
     const ms = MARKS.console!.appearMs;
@@ -78,9 +143,9 @@ describe('the marks over the scene', () => {
     for (const style of Object.keys(MARKS)) {
       wear(style);
       const position = positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0.6, inside: 2, time: 3 }) + positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0, inside: 0, time: 3 }) + positionSvg(ground, { x: 9000, y: 0, radius: 60, hold: 0.5, inside: 0, time: 3 });
-      const spots = spotsSvg(ground, [{ id: 's1', at: { x: 50, y: 50 }, isPicked: false, unit: null }, { id: 's2', at: { x: 80, y: 50 }, isPicked: true, unit: null }, { id: 's3', at: { x: 110, y: 50 }, isPicked: false, unit: { health: 0.4, inS: 12 } }, { id: 's4', at: { x: 140, y: 50 }, isPicked: false, unit: { health: 0.4, inS: 0 } }]);
+      const spots = spotBoardsSvg(ground, [{ id: 's0', at: { x: 0, y: 0 }, isPicked: false, unit: null }]) + spotsSvg(ground, [{ id: 's1', at: { x: 50, y: 50 }, isPicked: false, unit: null }, { id: 's2', at: { x: 80, y: 50 }, isPicked: true, unit: null }, { id: 's3', at: { x: 110, y: 50 }, isPicked: false, unit: { health: 0.4, inS: 12 } }, { id: 's4', at: { x: 140, y: 50 }, isPicked: false, unit: { health: 0.4, inS: 0 } }]);
       const threat = threatSvg(ground, { aa: [{ at: { x: -50, y: 20 }, aa: { kind: 'gun', range: 80, ceiling: 500 } as never }], tracers: [], missiles: [], smoke: [], drawingHeight: 100, time: 3, planes: [{ x: 9000, y: 0, z: 300 }], view: ground.view(), outgoing: [],
-        groups: [{ id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, half: 40, count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) }] });
+        groups: [{ id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -100, y: -90 }, { x: -100, y: -50 }, { x: -100, y: -10 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) }] });
       drawn[style] = position + spots + threat + callSvg();
       expect(drawn[style], style).not.toMatch(/undefined|NaN|null/);
       // The press on an empty spot: the same 22 px square in every style.
@@ -97,19 +162,26 @@ describe('the marks over the scene', () => {
   });
 });
 
-/** A call being drawn (a strafe, press and drag) over one of our units, with a pass under fire, and one ordered. */
-function callSvg(): string {
+/** A page for the orders: `queued` calls ordered (3 s, 6 s, 9 s to go, side by side; or the one `laid`), the other
+ * marks at `others`, a strafe picked, one of our units and a pass under fire for a call being drawn. */
+function orderRig(queued: number, others: { x: number; y: number }[] = [], laid?: { start: { x: number; y: number }; heading: number; length: number; isAtMax: boolean }) {
   const listeners: Record<string, (e: unknown) => void> = {};
   const el = { addEventListener: (type: string, f: (e: unknown) => void) => { listeners[type] = f; }, setPointerCapture: () => {} };
   page.window = { addEventListener: () => {} };
   const weapon = balance.assets[0]!.weapon as unknown as WeaponSpec;
   const pass = { from: { x: -300, y: 0 }, to: { x: 300, y: 0 }, heading: Math.PI / 2, path: Array.from({ length: 31 }, (_, k) => ({ x: -300 + 20 * k, y: 0 })), hot: [{ from: 100, to: 200, by: [{ id: 'v1', at: { x: -150, y: 60 } }] }], loss: 30, isDown: false, impactIn: 5 };
+  const pending = laid ? [{ laid, aims: [], inS: 4, name: 'HOG 11' }] : Array.from({ length: queued }, (_, k) => ({ laid: { start: { x: -200 + 100 * k, y: -100 }, heading: Math.PI / 2, length: 80, isAtMax: false }, aims: [{ x: -190 + 100 * k, y: -100 }], inS: 2.5 + 3 * k, name: 'HOG 11' }));
   const context: OrderContext = {
     ...ground, groundAt: (px, py) => ({ x: (px - 640) / 2, y: (360 - py) / 2, z: 0 }), metresPerPx: () => 0.5, readiness: () => 1, readyIn: () => 0, approach: () => 0, order: () => {}, target: () => null,
-    vehiclesIn: () => [{ now: { x: 0, y: 0 }, then: { x: 30, y: 0 } }], forecast: () => pass, friendly: () => [{ at: { x: 60, y: 10 }, loss: 20, isDown: true }], rounds: () => 2, callsign: () => 'HOG 11',
-    pending: () => [{ laid: { start: { x: -200, y: -100 }, heading: 1, length: 200, isAtMax: false }, aims: [{ x: -190, y: -95 }], inS: 3.2, name: 'HOG 11' }], inFlight: () => [pass],
+    vehiclesIn: () => [{ now: { x: 0, y: 0 }, then: { x: 30, y: 0 } }], forecast: () => pass, friendly: () => [{ at: { x: 60, y: 10 }, loss: 20, isDown: true }], rounds: () => 2, callsign: () => 'HOG 11', others: () => others,
+    pending: () => pending, inFlight: () => [pass],
   };
-  const orders = listenOrders(el as unknown as HTMLElement, context, () => weapon);
+  return { listeners, orders: listenOrders(el as unknown as HTMLElement, context, () => weapon) };
+}
+
+/** A call being drawn (a strafe, press and drag) over one of our units, with a pass under fire, and one ordered. */
+function callSvg(): string {
+  const { listeners, orders } = orderRig(1);
   listeners.pointermove!({ clientX: 500, clientY: 300 });
   const cursor = orders.draw();
   listeners.pointerdown!({ button: 0, clientX: 500, clientY: 300, pointerId: 1 });

@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { appear, ink, label, line, marksNow, stroke, type MarkStyle } from './marks';
+import { appear, ink, isLowGfx, label, line, marksNow, stroke, type MarkStyle } from './marks';
 import { catchBox } from './pane';
 import type { AaSpec } from '../rules/air';
 import type { XY } from '../rules/pattern';
@@ -93,9 +93,9 @@ export function clipToBox(poly: { x: number; y: number }[], box: { x0: number; y
 }
 
 /** A group of enemy vehicles on a road, for the style that marks it (src/ui/marks.ts enemy.group): its id, its middle
- * and the way it drives (a unit vector), half its length (m), how many still run, and points along its route ahead of
- * its lead, nearest first. */
-export interface EnemyGroup { id: string; at: XY; along: XY; half: number; count: number; ahead: XY[] }
+ * and the way it drives there (a unit vector), its road's points from just behind its last vehicle to just ahead of
+ * its first, how many still run, and points along its route ahead of its lead, nearest first. */
+export interface EnemyGroup { id: string; at: XY; along: XY; path: XY[]; count: number; ahead: XY[] }
 
 /** The threat as SVG for this frame, in the look of the style in use (src/ui/marks.ts). */
 export function threatSvg(c: ThreatContext, s: ThreatState): string {
@@ -112,7 +112,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const isThreat = s.drawingHeight !== null && !isOut;
     svg += stroke(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: ink(colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
   }
-  if (e.group) for (const g of s.groups ?? []) svg += groupSvg(m, c, g);
+  if (e.group) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now); }
   // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
   // ring is bigger than the view.
   for (const { at, aa } of s.aa) {
@@ -164,38 +164,42 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   return svg;
 }
 
-/** A group's diamond over it (a fixed size on the screen: its half-width and its height over its ellipse, px), and the
- * chevrons on its route (their size and the least space between two, px; how many). */
-const GROUP = { half: 20, lift: 14, chevron: 7, spacing: 17, chevrons: 3 } as const;
+/** A group's diamond over it (a fixed size on the screen: its half-width and its height over its band, px), the band's
+ * least half-width on the screen, px, and on the ground, m, and the chevrons on its route (their size and the space
+ * between two, px; how many at most). */
+const GROUP = { half: 20, lift: 14, bandPx: 10, bandM: 14, chevron: 7, spacing: 22, chevrons: 4 } as const;
 
-/** An enemy group: an ellipse on the ground under it with ticks round it, a diamond over it on a dashed drop line with
- * its count inside, and chevrons on its route ahead of its lead, pointing the way it drives. */
-function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup): string {
+/** An enemy group: a band on the ground along its road from its last vehicle to its first, a diamond over it on a
+ * dashed drop line with its count inside (the style's numerals), and chevrons on its route ahead of its lead, marching
+ * the way it drives (standing still on low graphics). `now` the page's clock, ms. */
+function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number): string {
   const e = m.enemy, ground = (p: XY) => c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) + 1 }), q = ground(g.at);
-  if (!q.isVisible) return '';
-  const a = appear(m, `group ${g.id}`), side = { x: g.along.y, y: -g.along.x };
+  if (!q.isVisible || g.path.length < 2) return '';
+  const a = appear(m, `group ${g.id}`), f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
   // The metres a pixel covers at the group (for what keeps its size on the screen).
-  const ten = ground({ x: g.at.x + side.x * 10, y: g.at.y + side.y * 10 }), mpp = 10 / Math.max(1, Math.hypot(ten.x - q.x, ten.y - q.y));
-  const minor = Math.max(16, 12 * mpp), major = Math.max(g.half + 18, minor * 1.5);
-  const round = (t: number, grow: number) => ground({ x: g.at.x + g.along.x * Math.cos(t) * (major + grow) + side.x * Math.sin(t) * (minor + grow), y: g.at.y + g.along.y * Math.cos(t) * (major + grow) + side.y * Math.sin(t) * (minor + grow) });
-  const f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-  const edge = Array.from({ length: 40 }, (_, k) => round((k / 40) * 2 * Math.PI, 0));
-  let svg = stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { rgb: e.rgb, width: 2.2, fill: ink('46,0,0', 0.42) })
-    + stroke(m, `path d="${Array.from({ length: 12 }, (_, k) => { const t = (k / 12) * 2 * Math.PI; return `M${f(round(t, 0))}L${f(round(t, (k % 3 === 0 ? 8 : 3.5) * mpp))}`; }).join('')}"`, { rgb: e.rgb, width: 1.4 });
-  // The chevrons: on the route's points ahead, no closer than their spacing on the screen.
-  let last = ground(g.ahead[0] ?? g.at), drawn = 0;
-  for (let k = 1; k + 1 < g.ahead.length && drawn < GROUP.chevrons; k++) {
-    const p = g.ahead[k]!, next = g.ahead[k + 1]!, s = ground(p);
-    if (!s.isVisible || Math.hypot(s.x - last.x, s.y - last.y) < GROUP.spacing) continue;
-    const len = Math.hypot(next.x - p.x, next.y - p.y) || 1, d = { x: (next.x - p.x) / len, y: (next.y - p.y) / len }, r = GROUP.chevron * mpp;
-    const arm = (v: number) => ground({ x: p.x - d.x * r + d.y * v * r, y: p.y - d.y * r - d.x * v * r });
-    svg += stroke(m, `path d="M${f(arm(1))}L${f(s)}L${f(arm(-1))}"`, { rgb: e.rgb, alpha: 1 - 0.22 * drawn, width: 2.2 });
-    last = s; drawn++;
+  const ten = ground({ x: g.at.x + g.along.y * 10, y: g.at.y - g.along.x * 10 }), mpp = 10 / Math.max(1, Math.hypot(ten.x - q.x, ten.y - q.y));
+  // The band: the road's points pushed out to either side, a round end at its head and at its tail.
+  const half = Math.max(GROUP.bandM, GROUP.bandPx * mpp), last = g.path.length - 1;
+  const way = (k: number) => { const p = g.path[Math.max(0, k - 1)]!, n = g.path[Math.min(last, k + 1)]!, len = Math.hypot(n.x - p.x, n.y - p.y) || 1; return { x: (n.x - p.x) / len, y: (n.y - p.y) / len }; };
+  const out = (k: number, turn: number) => { const d = way(k), p = g.path[k]!, cos = Math.cos(turn), sin = Math.sin(turn); return ground({ x: p.x + (d.x * cos + d.y * sin) * half, y: p.y + (d.y * cos - d.x * sin) * half }); };
+  const sides = g.path.map((_, k) => k), quarter = Math.PI / 2;
+  const edge = [...sides.map(k => out(k, quarter)), out(last, quarter / 2), out(last, 0), out(last, -quarter / 2), ...sides.reverse().map(k => out(k, -quarter)), out(0, -1.5 * quarter), out(0, 2 * quarter), out(0, 1.5 * quarter)];
+  let svg = stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { rgb: e.rgb, width: 2.2, fill: ink('46,0,0', 0.42), join: true });
+  // The chevrons: along the route ahead on the screen, a spacing apart, each pointing the way the route runs there;
+  // they march a spacing in 1 / `march` s, fading in at the lead and out at the far end.
+  const route = g.ahead.map(ground).filter(p => p.isVisible), lengths = route.map((p, k) => (k ? Math.hypot(p.x - route[k - 1]!.x, p.y - route[k - 1]!.y) : 0));
+  const total = lengths.reduce((s, l) => s + l, 0), n = Math.min(GROUP.chevrons, Math.floor(total / GROUP.spacing));
+  const phase = e.march > 0 && !isLowGfx() ? ((now / 1000) * e.march) % 1 : 0.5;
+  for (let k = 0; k < n; k++) {
+    let s = (k + phase) * GROUP.spacing, j = 1;
+    while (j < route.length - 1 && s > lengths[j]!) s -= lengths[j++]!;
+    const p0 = route[j - 1]!, p1 = route[j]!, len = lengths[j] || 1, ux = (p1.x - p0.x) / len, uy = (p1.y - p0.y) / len, x = p0.x + ux * s, y = p0.y + uy * s, r = GROUP.chevron;
+    svg += stroke(m, `path d="M${(x - ux * r - uy * r).toFixed(1)},${(y - uy * r + ux * r).toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}L${(x - ux * r + uy * r).toFixed(1)},${(y - uy * r - ux * r).toFixed(1)}"`, { rgb: e.rgb, alpha: Math.min(1, (k + phase) * 1.5, n - k - phase), width: 2.2 });
   }
-  // The diamond: it drops onto its line as it appears.
-  const x = q.x, y = Math.min(q.y, ...edge.map(p => p.y)) - GROUP.lift - 10 * (1 - a), h = GROUP.half;
+  // The diamond: over the band at the group's middle, dropping onto its line as it appears.
+  const x = q.x, y = q.y - half / mpp - GROUP.lift - 10 * (1 - a), h = GROUP.half;
   svg += line(m, q, { x, y }, { rgb: e.rgb, width: 1.6, dash: '5 4' })
-    + stroke(m, `path d="M${x},${y - 2 * h}l${h},${h}l${-h},${h}l${-h},${-h}z"`, { rgb: e.rgb, width: 2.8, fill: ink('46,0,0', 0.72) })
-    + label(m, x, y - h + 7, String(g.count), { rgb: e.core, size: 20, anchor: 'middle', under: 0.8 });
+    + stroke(m, `path d="M${x.toFixed(1)},${(y - 2 * h).toFixed(1)}l${h},${h}l${-h},${h}l${-h},${-h}z"`, { rgb: e.rgb, width: 2.8, fill: ink('46,0,0', 0.72) })
+    + label(m, x, y - h + 8, String(g.count), { rgb: e.core, size: 23, anchor: 'middle', under: 0.8, digits: true });
   return `<g opacity="${a.toFixed(2)}">${svg}</g>`;
 }

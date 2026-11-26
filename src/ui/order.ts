@@ -20,7 +20,8 @@
  * - A right-click or Escape during the drag cancels it.
  *
  * How each mark looks (its colours, widths, dashes, and in the console's style the call as a lane from A to B with range
- * ticks, its area hatched, its countdown in an amber window) is the style's: src/ui/marks.ts.
+ * ticks, its area hatched, its countdown in an amber window on the side with room; of several ordered calls one shows
+ * its window, the others their seconds alone) is the style's: src/ui/marks.ts.
  *
  * Drawing and input only: the rules take the order (src/rules/battle.ts orderStrike).
  *
@@ -67,9 +68,12 @@ export interface OrderContext {
   rounds(): number;
   /** The picked asset's callsign (one word and its number), for the style that writes it by the countdown. */
   callsign?(): string;
-  /** The strikes ordered and not yet landed: as laid, where each hit is aimed, the seconds to impact, and its asset's
-   * callsign. */
-  pending(): { laid: Laid; aims: XY[]; inS: number; name?: string }[];
+  /** Where the other marks stand on the ground (the positions, the spots, the enemy's groups), for the style whose
+   * countdown window keeps clear of them. */
+  others?(): XY[];
+  /** The strikes ordered and not yet landed: as laid, where each hit is aimed, the seconds to impact, its asset's
+   * callsign, and its own weapon (its pattern's shape is drawn by it, not by the weapon picked now). */
+  pending(): { laid: Laid; aims: XY[]; inS: number; name?: string; weapon?: WeaponSpec }[];
   /** The passes ordered and still in the air, each with what it will cost (the rules' forecast), to draw as a pass being
    * drawn is: while the clock is paused, so several orders queued in one pause can each be read; none otherwise. */
   inFlight(): PassView[];
@@ -88,6 +92,16 @@ export const PATH_STEP = 20;
 const RING_PX = 13;
 /** The space between a pass's chevrons, where the style draws them, m. */
 const CHEVRON_EVERY = 120;
+/** What a countdown window keeps clear of at the screen's edge: the consoles along the top and the rack along the
+ * bottom, px; how much more room the other side must have before a window changes sides, px; and how near the pointer
+ * an ordered call is under it, px. */
+const EDGE = { top: 100, bottom: 150 } as const, SWAP_PX = 30, TOUCH_PX = 18;
+
+/** The distance from `p` to the segment from `a` to `b` (screen px). */
+function toSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+}
 
 /** Seconds as m:ss. */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -133,23 +147,40 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   /** The countdown as the style writes it: m:ss, or whole seconds. */
   const time = (s: number) => (m.count.format === 'clock' || s >= 100 ? mmss(s) : `${Math.max(0, Math.ceil(s))} s`);
 
+  /** Which side of its call each countdown window stands on (by its key), kept from frame to frame so it does not flit. */
+  const sides = new Map<string, number>();
+  /** The screen points of the other marks a window should keep clear of (the page's, and the other calls' middles). */
+  let crowd: Px[] = [];
+
   /** The countdown `inS` of a call at screen point `p`, at strength `alpha`: small by it, or (the console) in a window
-   * on a leader line with the callsign `name` over it, sliding out as it appears (`key`): out to the side of the call,
-   * which runs along `dir` on the screen (a unit vector), from `clear` px off `p`. */
-  const count = (p: Px, inS: number, alpha: number, name: string, key: string, dir: Px = { x: 0, y: 1 }, clear = 0) => {
+   * on a leader line with the callsign `name` over it, sliding out as it appears (`key`). The window stands to the side
+   * of the call, which runs along `dir` on the screen (a unit vector), `clear` px off `p`: the side away from the nearest
+   * other mark and from the screen's edge. As a `tag` (another ordered call's): its seconds alone, small, in amber. */
+  const count = (p: Px, inS: number, alpha: number, name: string, key: string, dir: Px = { x: 0, y: 1 }, clear = 0, tag = false) => {
     const k = m.count, text = time(inS);
     if (k.shape === 'text') return label(m, p.x + 12, p.y - 10, text, { rgb: k.rgb, alpha, size: k.size });
+    if (tag) return label(m, p.x + dir.y * 16, p.y - dir.x * 16 + 5, text, { rgb: k.rgb, size: k.tag, anchor: 'middle', under: 0.8 });
     const a = appear(m, `count ${key}`), big = alpha >= 1, size = big ? k.size : Math.round(k.size * 0.6), w = Math.round(text.length * size * 0.56 + (big ? 20 : 12)), h = Math.round(size * 1.3);
-    // The side: to the right of the call, or over it where it runs across the screen.
-    const side = Math.abs(dir.y) < 0.35 ? { x: 0, y: -1 } : dir.y > 0 ? { x: dir.y, y: -dir.x } : { x: -dir.y, y: dir.x };
-    const reach = clear + (big ? 46 : 28) * a, e = { x: p.x + side.x * reach, y: p.y + side.y * reach }, x = side.y < -0.99 ? e.x - w / 2 : e.x, y = side.y < -0.99 ? e.y - h : e.y - h / 2;
+    // The two sides: either side of the call, or over and under it where it runs across the screen.
+    const across = Math.abs(dir.y) < 0.35, one = across ? { x: 0, y: -1 } : dir.y > 0 ? { x: dir.y, y: -dir.x } : { x: -dir.y, y: dir.x };
+    const reach = clear + (big ? 46 : 28), view = c.view();
+    // The window's middle on side `sign`, its near edge `far` px off the call.
+    const middle = (sign: number, far: number) => ({ x: p.x + sign * one.x * (far + (Math.abs(one.x) * w) / 2), y: p.y + sign * one.y * (far + (Math.abs(one.y) * h) / 2) });
+    // A side's room: how far its window's middle is from the nearest other mark, and from the screen's edge (the
+    // consoles along the top and the rack along the bottom counted in).
+    const room = (sign: number) => { const q = middle(sign, reach); return Math.min(...crowd.filter(o => Math.hypot(o.x - p.x, o.y - p.y) > 4).map(o => Math.hypot(o.x - q.x, o.y - q.y)), 2 * Math.min(q.x - w / 2, view.w - q.x - w / 2, q.y - h / 2 - EDGE.top, view.h - q.y - h / 2 - EDGE.bottom)); };
+    const kept = sides.get(key) ?? 1, sign = room(-kept) > room(kept) + SWAP_PX ? -kept : kept;
+    sides.set(key, sign);
+    if (sides.size > 64) sides.delete(sides.keys().next().value!);
+    const side = { x: sign * one.x, y: sign * one.y }, out = clear + (reach - clear) * a, e = { x: p.x + side.x * out, y: p.y + side.y * out };
+    const mid = middle(sign, out), x = mid.x - w / 2, y = mid.y - h / 2;
     return `<g opacity="${(a * Math.min(1, alpha + 0.25)).toFixed(2)}">`
       + seg(m, { x: p.x + side.x * clear, y: p.y + side.y * clear }, e, { rgb: m.call.rgb, width: 1.6 })
       + stroke(m, `rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w}" height="${h}" rx="3"`, { rgb: k.rgb, width: 1.6, fill: ink('20,10,0', 0.66) })
       // Its lit corners, the seconds, and the callsign over it.
       + stroke(m, `path d="M${x.toFixed(1)},${(y + h * 0.36).toFixed(1)}V${y.toFixed(1)}h${(h * 0.36).toFixed(1)}M${(x + w).toFixed(1)},${(y + h * 0.64).toFixed(1)}V${(y + h).toFixed(1)}h${(-h * 0.36).toFixed(1)}"`, { rgb: k.core, width: 2.4 })
       + `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + size * 0.35).toFixed(1)}" text-anchor="middle" fill="${ink(k.core)}" style="font:${m.weight} ${size}px ${m.face}">${text}</text>`
-      + (name && big ? label(m, x + 1, y - 7, name, { rgb: m.call.core, size: 14, under: 0.7 }) : '') + '</g>';
+      + (name ? label(m, x + 1, y - 7, name, { rgb: m.call.core, size: big ? 14 : 12, under: 0.7 }) : '') + '</g>';
   };
 
   /** A guided weapon's target: a ring round the vehicle with four ticks, and its number (the time to impact). */
@@ -168,10 +199,10 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     return svg;
   };
 
-  /** A laid pattern on the ground: its outline or its line, its impact marks, its number. */
-  const pattern = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string) => {
-    if (m.call.shape === 'lane') return lane(laid, aims, alpha, inS, name, key);
-    const p = weapon().pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid), k = m.call;
+  /** A laid pattern of weapon `w` on the ground: its outline or its line, its impact marks, its number. */
+  const pattern = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string, tag = false, w: WeaponSpec = weapon()) => {
+    if (m.call.shape === 'lane') return lane(laid, aims, alpha, inS, name, key, tag, w);
+    const p = w.pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid), k = m.call;
     let svg = '';
     if (outline) svg += stroke(m, `path d="${path(outline.map(on), true)}"`, { rgb: k.rgb, alpha, width: k.edge, fill: ink(k.rgb, k.fill + k.fillDense * dense * alpha) });
     else if (laid.length > 0) svg += stroke(m, `path d="${line([laid.start, offset(laid.start, laid.heading, laid.length, 0)])}"`, { rgb: k.rgb, alpha: 0.5 * alpha, width: k.line });
@@ -179,12 +210,13 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   };
 
   /** A laid pattern as a lane (the console): the area it lands in softly filled and hatched, a bright line from A to B
-   * with range ticks across it, the letters, a ring-and-cross at the aim point, its countdown in its window. */
-  const lane = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string) => {
-    const p = weapon().pattern, k = m.call, dense = densityOf(p, laid), a = appear(m, `lane ${key}`), mpp = c.metresPerPx(at(laid.start));
+   * with range ticks across it, the letters, a ring-and-cross at the aim point, its countdown in its window (or as a
+   * `tag`). */
+  const lane = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string, tag: boolean, w: WeaponSpec) => {
+    const p = w.pattern, k = m.call, dense = densityOf(p, laid), a = appear(m, `lane ${key}`), mpp = c.metresPerPx(at(laid.start));
     const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
     // The area: the pattern's own outline, else a band as wide as a hit's reach (never thinner than it reads).
-    const half = Math.max(weapon().radius, 11 * mpp);
+    const half = Math.max(w.radius, 11 * mpp);
     const band = () => [...Array.from({ length: 9 }, (_, j) => { const t = (-90 + j * 22.5) * (Math.PI / 180); return offset(end, laid.heading, Math.cos(t) * half, Math.sin(t) * half); }), ...Array.from({ length: 9 }, (_, j) => { const t = (90 + j * 22.5) * (Math.PI / 180); return offset(laid.start, laid.heading, Math.cos(t) * half, Math.sin(t) * half); })];
     const area = path((outlineOf(p, laid) ?? band()).map(on), true);
     let svg = `<path d="${area}" fill="${ink('0,26,10', 0.34 * alpha)}"/><path d="${area}" fill="url(#marks-hatch)" fill-opacity="${((k.fill + k.fillDense * dense) * alpha * a).toFixed(2)}"/>`
@@ -210,7 +242,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       + stroke(m, `path d="M${(to.x - 7).toFixed(1)},${to.y.toFixed(1)}h14M${to.x.toFixed(1)},${(to.y - 7).toFixed(1)}v14"`, { rgb: k.core, alpha, width: 2.4 });
     const mid = on(offset(laid.start, laid.heading, isDrawn ? laid.length / 2 : 0, 0));
     const run = Math.hypot(to.x - from.x, to.y - from.y);
-    return svg + count(mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14);
+    return svg + count(mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14, tag);
   };
   const fx = (q: Px) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
 
@@ -259,7 +291,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       const k = m.call, e = m.enemy;
       let svg = '';
       for (const q of c.inFlight()) svg += passSvg(q);
-      for (const q of c.pending()) svg += pattern(q.laid, q.aims, k.pending, q.inS, q.name ?? '', `${q.laid.start.x} ${q.laid.start.y}`);
+      // The ordered calls: one shows its countdown's window (the one under the pointer, else the newest; none while
+      // another call is drawn), the others a tag. The windows keep clear of the other marks and of each other's calls.
+      const pending = c.pending(), ends = pending.map(q => [on(q.laid.start), on(offset(q.laid.start, q.laid.heading, q.laid.length, 0))] as const), pointer = cursor ? on(cursor) : null;
+      crowd = [...(c.others?.() ?? []).map(on), ...ends.map(([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))];
+      const touched = pointer ? ends.findIndex(([a, b]) => toSegment(pointer, a, b) < TOUCH_PX) : -1, shown = start ? -1 : touched >= 0 ? touched : pending.length - 1;
+      pending.forEach((q, j) => { svg += pattern(q.laid, q.aims, k.pending, q.inS, q.name ?? '', `${q.laid.start.x} ${q.laid.start.y}`, j !== shown, q.weapon); });
       if (start) {
         for (const v of c.vehiclesIn(weapon().toImpact)) {
           const a = on(v.now), z = on(v.then);
