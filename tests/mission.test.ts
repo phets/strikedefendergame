@@ -1,0 +1,104 @@
+/**
+ * The outer loop's first step (a video game; OL1): the mission files laid over the table, the waves on their own
+ * entries, the win, and the data's consistency.
+ *
+ * @module
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { shopOf, step, type Balance } from '../src/rules/battle';
+import { play, type Strategy } from '../src/rules/bot';
+import { roadGraph } from '../src/rules/roadGraph';
+import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
+import { CONDITIONS } from '../src/rules/stars';
+import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+
+const B = balance as unknown as Balance;
+const graph = () => roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+
+/** Mission `m` played by strategy `how` to its end (or 30 minutes): its outcome. */
+function playOut(m: Mission, how: Strategy) {
+  const { balance: b, battle: s } = startMission(graph(), B, m);
+  for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
+    step(s, b);
+    if (k % 50 === 0) play(s, b, how);
+  }
+  return { outcome: outcomeOf(s, m), s };
+}
+
+describe('a mission laid over the table', () => {
+  const m = MISSIONS['geisa-2']!;
+
+  it('lists one entry a wave, each wave’s own, and leaves the table untouched', () => {
+    const before = JSON.stringify(B), b = missionBalance(B, m);
+    expect(b.entries).toEqual(m.waves.list.map(w => m.entries[w.entry]));
+    expect(b.waves!.mixes).toEqual(m.waves.list.map(w => w.mix));
+    expect(JSON.stringify(B)).toBe(before);
+  });
+
+  it('sells only what the player has unlocked', () => {
+    expect(shopOf(missionBalance(B, m, ['hog', 'light'])).map(i => i.asset)).toEqual(['hog', 'light']);
+  });
+
+  it('refuses an entry it does not name', () => {
+    const bad = { ...m, waves: { ...m.waves, list: [{ entry: 'east', mix: ['t72'] }] } };
+    expect(() => missionBalance(B, bad)).toThrow(/east/);
+  });
+
+  it('sends each wave in at its own entry, on the real roads', () => {
+    const { battle: s } = startMission(graph(), B, m);
+    m.waves.list.forEach((w, n) => {
+      const [x, y] = m.entries[w.entry]!, start = s.routes[n]!.pts[0]!;
+      expect(Math.hypot(start[0] - x, start[1] - y)).toBeLessThan(250);
+    });
+  });
+});
+
+describe('the win', () => {
+  it('is lost when nobody fights, won by a player who strikes the anti-aircraft first', () => {
+    const m = MISSIONS['geisa-1']!;
+    expect(playOut(m, 'idle').outcome).toBe('lost');
+    const won = playOut(m, 'aaFirst');
+    expect(won.outcome).toBe('won');
+    expect(won.s.beaten.length).toBeGreaterThanOrEqual(m.waves.list.length);
+  });
+
+  it('is not given before the last wave is beaten', () => {
+    const m = MISSIONS['geisa-1']!, { balance: b, battle: s } = startMission(graph(), B, m);
+    let first: number | undefined;
+    for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
+      step(s, b);
+      if (k % 50 === 0) play(s, b, 'aaFirst');
+      if (first === undefined && s.beaten.length) first = s.time;
+    }
+    expect(outcomeOf(s, m)).toBe('won');
+    expect(s.time).toBeGreaterThan((first ?? 0) + m.waves.every);
+  });
+});
+
+describe('the data', () => {
+  it('names only chapters, missions, offers and conditions that exist', () => {
+    const types = new Set(B.assets.map(a => a.id));
+    expect(CHAPTERS.map(c => c.id)).toEqual(OUTER.chapters);
+    for (const c of CHAPTERS) {
+      for (const id of c.missions) expect(MISSIONS[id], id).toBeDefined();
+      for (const o of c.offers) if (o.kind !== 'upgrade') expect(types.has(o.id), o.id).toBe(true);
+      // Each mission's third star is balanced against an upgrade its chapter sells.
+      for (const id of c.missions) {
+        const up = MISSIONS[id]?.thirdStarNeeds;
+        if (up) expect(c.offers.find(o => o.id === up)?.kind, `${id} ${up}`).toBe('upgrade');
+      }
+    }
+    for (const m of Object.values(MISSIONS)) {
+      expect(m.stars.length, m.id).toBe(OUTER.stars === 'winIsFirst' ? 2 : 3);
+      for (const c of m.stars) expect(CONDITIONS as readonly string[]).toContain(c.is);
+      for (const w of m.waves.list) for (const t of w.mix) expect(B.types[t], `${m.id} ${t}`).toBeDefined();
+      for (const id of m.fleet?.start ?? []) expect(types.has(id), id).toBe(true);
+    }
+  });
+
+  it('every mission’s entries reach its position by road', () => {
+    for (const m of Object.values(MISSIONS)) expect(() => startMission(graph(), B, m), m.id).not.toThrow();
+  });
+});
