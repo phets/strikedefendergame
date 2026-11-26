@@ -55,6 +55,18 @@ describe('a mission laid over the table', () => {
   });
 });
 
+describe('a wave’s own time', () => {
+  it('comes after the wave before by its own before, else every', () => {
+    const m = MISSIONS['geisa-1']!, { balance: b, battle: s } = startMission(graph(), B, m), at: number[] = [];
+    for (let k = 0; k < 10 * 60 * 50 && at.length < m.waves.list.length; k++) { step(s, b); if (s.sent > at.length) at.push(s.time); }
+    let due = m.waves.first;
+    m.waves.list.forEach((w, n) => {
+      if (n) due += w.before ?? m.waves.every;
+      expect(at[n], `wave ${n}`).toBeCloseTo(due, 1);
+    });
+  });
+});
+
 describe('the win', () => {
   it('is lost when nobody fights, won by a player who strikes the anti-aircraft first', () => {
     const m = MISSIONS['geisa-1']!;
