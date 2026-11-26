@@ -1,21 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { nextStyle, styleFrom, STYLES } from '../src/ui/style';
+import { DEFAULT_STYLE, nextStyle, styleFrom, STYLES } from '../src/ui/style';
 
 // A video game's interface: which named style the HUD wears, and that a style is tokens over the first one's.
 const names = Object.keys(STYLES);
 
 describe('the HUD’s styles', () => {
-  it('starts from the kit, the first style', () => {
+  it('gives a new player the console, over the kit, the first style', () => {
     expect(names[0]).toBe('kit');
-    expect(styleFrom('?mission=free', null)).toBe('kit');
+    expect(DEFAULT_STYLE).toBe('console');
+    expect(styleFrom('?mission=free', null)).toBe('console');
+    expect(styleFrom('?mission=free', null, ['kit', 'glass'])).toBe('kit');
   });
   it('takes the address’s style over the one remembered, and the one remembered over the first', () => {
     expect(styleFrom('?style=glass', 'kit')).toBe('glass');
     expect(styleFrom('?mission=free', 'glass')).toBe('glass');
   });
   it('keeps to the styles there are', () => {
-    expect(styleFrom('?style=chrome', 'neon')).toBe('kit');
+    expect(styleFrom('?style=chrome', 'neon')).toBe('console');
     expect(styleFrom('?style=chrome', 'glass')).toBe('glass');
   });
   it('finds each style by its sheets’ names, the kit first', () => {
