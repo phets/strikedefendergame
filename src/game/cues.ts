@@ -10,11 +10,13 @@
  * - `hit`: the position lost one of its `HOLD_PIPS` pips of hold;
  * - `waveBeaten`: a wave was beaten;
  * - `waveTick`: a second of the next wave's last ten went by;
+ * - `starMet`, `starFailed`: one of the mission's stars became certain, or was lost (its id);
  * - `over`: the battle ended (the model stopped for good).
  *
  * @module
  */
 import type { HudModel } from './hudModel';
+import type { StarView } from './starView';
 
 /** One cue. */
 export type Cue =
@@ -24,7 +26,14 @@ export type Cue =
   | { is: 'hit' }
   | { is: 'waveBeaten'; wave: number }
   | { is: 'waveTick'; inS: number }
+  | { is: 'starMet'; id: string }
+  | { is: 'starFailed'; id: string }
   | { is: 'over' };
+
+export type { StarView };
+
+/** The stars of model `m` (the mission's three, the win first, src/game/starView.ts): none where the battle has none. */
+export const starsOf = (m: HudModel | null): readonly StarView[] => m?.stars ?? [];
 
 /** The pips the position's hold is shown in: losing one is a hit. */
 export const HOLD_PIPS = 5;
@@ -55,6 +64,11 @@ export function cuesOf(prev: HudModel | null, next: HudModel, met: Set<string>):
   if (pipsOf(next.hold) < pipsOf(prev.hold)) cues.push({ is: 'hit' });
   if (next.beaten > prev.beaten) cues.push({ is: 'waveBeaten', wave: next.beaten });
   if (next.next && prev.next && next.next.inS <= TICK_S && next.next.inS > 0 && Math.ceil(next.next.inS) < Math.ceil(prev.next.inS)) cues.push({ is: 'waveTick', inS: Math.ceil(next.next.inS) });
+  const stars = new Map(starsOf(prev).map(s => [s.id, s.state]));
+  for (const s of starsOf(next)) {
+    if (s.state === 'met' && stars.get(s.id) === 'open') cues.push({ is: 'starMet', id: s.id });
+    if (s.state === 'failed' && stars.get(s.id) === 'open') cues.push({ is: 'starFailed', id: s.id });
+  }
   if (next.isOver && !prev.isOver) cues.push({ is: 'over' });
   return cues;
 }
