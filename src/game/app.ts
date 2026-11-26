@@ -46,8 +46,6 @@ declare global {
       /** The screen points of a drawing along the road over the first anti-aircraft vehicle still running, where it
        * will be in `seconds` (for the smoke's low pass), or null. */
       overAa(seconds: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
-      /** Whether a screen point falls on a control the picture draws in itself (View.covers), false when it has none. */
-      covers(px: number, py: number): boolean;
       /** The screen point of the first anti-aircraft vehicle still running (of `type` when given), or null. */
       aaAt(type?: string): { x: number; y: number } | null;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
@@ -222,7 +220,6 @@ async function start(makeView: (area: Awaited<ReturnType<typeof loadArea>>, canv
       const p = vehiclePlace(battle, v);
       return view.project({ ...p, z: area.heightAt(p.x, p.y) });
     },
-    covers: (px, py) => view.covers?.(px, py) ?? false,
     overAa(seconds) {
       const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && typeOf(BALANCE, w).aa);
       if (!v) return null;
