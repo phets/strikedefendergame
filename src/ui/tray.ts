@@ -5,7 +5,7 @@
  * its weapon's drawing and the rounds it comes with), the aircraft in one group and the artillery in another, each with
  * its price on a paper tag hung from it. A press on a card buys it (the tray stays open for the next); what the money
  * does not cover is dim, its price in red ink with the shortfall in red under the tag; with the money there but no
- * slot free, dim only. The cap again, Escape, R or a press on the dimmed world closes it. No words (docs/HOUSE-RULES.md 0b).
+ * slot free, dim only. For a newcomer the cap glows slowly while the money covers something new. The cap again, Escape, R or a press on the dimmed world closes it. No words (docs/HOUSE-RULES.md 0b).
  *
  * Drawing and input only: the rules take the purchase (src/rules/battle.ts buy).
  *
@@ -13,6 +13,7 @@
  */
 import type { AssetSpec } from '../rules/battle';
 
+import { storesLamp } from '../game/cues';
 import type { HudModel } from '../game/hudModel';
 import { glyph, portrait } from './assets';
 import { loadPictures, useKit } from './kit';
@@ -54,6 +55,9 @@ export function requestTray(items: readonly TrayItem[], buy: (id: string) => voi
   loadPictures(tray);
   const cards = items.map(i => tray.querySelector<HTMLElement>(`.item[data-id="${i.id}"]`)!), lacks = cards.map(c => c.querySelector<HTMLElement>('.lack')!);
   const shown: string[] = [];
+  /** The items the money has covered in this mission, and whether the cap's lamp is lit (src/game/cues.ts storesLamp). */
+  const covered = new Set<string>();
+  let isLit = false;
   const open = (isOpen: boolean) => { tray.classList.toggle('open', isOpen); cap.classList.toggle('open', isOpen); };
   const isOpen = () => tray.classList.contains('open');
   /** A class put on `el` for `ms` (a press, a refusal), then taken off. */
@@ -77,6 +81,9 @@ export function requestTray(items: readonly TrayItem[], buy: (id: string) => voi
     /** Each card's look for this frame, from the panels' model's shop (in the items' order): written only when it
      * changes. */
     update(shop: HudModel['shop']) {
+      // The lamp for a newcomer: lit while there is something new the money covers, until the stores are opened.
+      const lit = storesLamp(covered, shop, isLit, isOpen());
+      if (lit !== isLit) { isLit = lit; cap.classList.toggle('hint', lit); }
       items.forEach((i, k) => {
         const s = shop.find(q => q.id === i.id);
         if (!s) return;
