@@ -4,6 +4,7 @@
 //   motion: frames every 120 ms through a pick and a dive;
 //   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps);
 //   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
+//   build:  Start pressed at once, at the first rung given: frames every BUILD_EVERY s through the world's build to the dive;
 //   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
 //   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms.
 //
@@ -98,6 +99,24 @@ try {
     console.log(`tableShots: lamp once ready: ${await lit.evaluate(() => window.__table.lamp)}`);
     await shot(lit, `table-lamp-lit-${W}.png`);
     await lit.close();
+  }
+  if (what.includes('build')) {
+    // The world's build shown on the table: Start pressed as soon as the table shows, at the first rung given, then a
+    // frame every BUILD_EVERY s (5) into build/ until the dive, with how far the build is, the sweep and the lamp.
+    mkdirSync(join(out, 'build'), { recursive: true });
+    const every = Number(process.env.BUILD_EVERY ?? 5) * 1000, page = await open(SEEDED, `rung=${rungs[0]}`), t0 = Date.now();
+    await page.evaluate(() => window.__table.start('geisa-1'));
+    // (The one-page game keeps its address through the dive: stopped a few frames after the world is laid in.)
+    for (let k = 0, after = 0; ; k++) {
+      const s = await page.evaluate(() => ({ toward: window.__table?.toward, swept: window.__table?.swept, lamp: window.__table?.lamp, laid: window.__table?.laid })).catch(() => null);
+      if (!s || s.lamp === undefined || (s.laid === 'world' && ++after > 6)) { console.log(`tableShots: build: stopped at ${((Date.now() - t0) / 1000).toFixed(0)} s`); break; }
+      const name = `build-${String(k).padStart(3, '0')}.png`;
+      await page.screenshot({ path: join(out, 'build', name) }).catch(() => {});
+      console.log(`tableShots: build ${((Date.now() - t0) / 1000).toFixed(0)} s: toward ${s.toward?.toFixed(3)} swept ${s.swept?.toFixed(3)} lamp ${s.lamp} laid ${s.laid} -> ${name}`);
+      if (Date.now() - t0 > 400000) break;
+      await page.waitForTimeout(every);
+    }
+    await page.close();
   }
   if (what.includes('rungs')) {
     for (const r of rungs) {
