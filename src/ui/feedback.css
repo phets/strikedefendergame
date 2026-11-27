@@ -62,6 +62,7 @@
 .kit-arrive .assets { --kit-arrive-at: .14s; }
 .kit-arrive .request { --kit-arrive-at: .2s; }
 /* The marks on the world (the wave's chip, the column's chevrons, the spots: they stand on the ground, so they cannot
-   slide in) fade in last, once the plates have come. */
-.kit-arrive .battle > .overlay { animation: kit-in-fade var(--kit-t-arrive) ease-out .22s both; }
+   slide in) fade in last, once the plates have come. (Its times written out: the overlay is not one of the kit's things,
+   so the kit's tokens are not set on it.) */
+.kit-arrive .battle > .overlay { animation: kit-in-fade .3s ease-out .22s both; }
 @keyframes kit-in-fade { from { opacity: .002; } }
