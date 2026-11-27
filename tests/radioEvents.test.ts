@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
+import { GROUP_S, newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
 import { CHAPTER_OF, MISSIONS } from '../src/missions';
 import { lookBalance, step, type Balance, type Battle } from '../src/rules/battle';
 import { play, type Strategy } from '../src/rules/bot';
@@ -110,6 +110,22 @@ describe('the flights, GATE played', () => {
   });
 });
 
+describe('the flights as groups, CROSSROADS played', () => {
+  const { events } = heard('geisa-2', 'aaFirst');
+
+  it('says flights of one type checked in together as one line, by the first, with the count', () => {
+    const ins = events.filter(e => e.is === 'checkIn') as Extract<RadioEvent, { is: 'checkIn' }>[];
+    expect(ins.some(e => e.n >= 2)).toBe(true);
+    for (const kind of ['checkIn', 'returning', 'ready'] as const) {
+      const said = events.filter(e => e.is === kind && e.by !== 'control');
+      for (let k = 1; k < said.length; k++) {
+        const a = said[k - 1]!, b = said[k]!;
+        if (a.by !== 'control' && b.by !== 'control' && a.by.template === b.by.template) expect(b.t - a.t, kind).toBeGreaterThanOrEqual(GROUP_S - 1e-6);
+      }
+    }
+  });
+});
+
 describe('the amphibians, SURF', () => {
   const { events } = heard('luebeck-2', 'idle', 300);
 
@@ -160,6 +176,24 @@ describe('the battle nudged', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s), noLoss = { ...m, stars: [{ is: 'noLoss' } as Mission['stars'][number]] };
     s.airHp['hog'] = 10;
     expect(radioEvents(w, s, b, noLoss)).toContainEqual(expect.objectContaining({ is: 'starAtRisk', star: 'noLoss', asset: 'hog', voice: 'hog11' }));
+  });
+
+  it('says an asset ready only while nothing else is ready to use', () => {
+    const { balance: b, battle: s } = fresh(), w = newRadioWatch(s), [hog, light] = ['hog', 'light'].map(id => s.fleet.find(a => a.id === id)!);
+    expect(hog && light).toBeTruthy();
+    s.readyAt[hog!.id] = s.time + 100;
+    radioEvents(w, s, b, m);
+    s.readyAt[hog!.id] = s.time;
+    // The light battery is ready and free: the HUD shows it, the radio is silent.
+    expect(radioEvents(w, s, b, m).filter(e => e.is === 'ready')).toEqual([]);
+    // Neither ready, then the Hog alone: it says so, once its group's window has closed.
+    s.readyAt[hog!.id] = s.time + 100; s.readyAt[light!.id] = s.time + 100;
+    radioEvents(w, s, b, m);
+    s.readyAt[hog!.id] = s.time;
+    expect(radioEvents(w, s, b, m).filter(e => e.is === 'ready')).toEqual([]);
+    for (let k = 0; k < GROUP_S * 50 + 1; k++) step(s, b);
+    s.readyAt[light!.id] = s.time + 100;
+    expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'ready', n: 1, by: expect.objectContaining({ asset: hog!.id }) }));
   });
 
   it('says nothing of what was there before it started listening', () => {
