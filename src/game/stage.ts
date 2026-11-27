@@ -33,6 +33,8 @@ export interface World {
    * stalls never move into play: the lead's ruling of 2026-11-27). Rejects when it is cancelled. */
   readonly ready: Promise<void>;
   isReady(): boolean;
+  /** The share of the build done, 0 to 1 (the start lamp's: src/game/worldBuild.ts). */
+  progress(): number;
   /** Stops a build (a pick moved on) or frees a world built: its GPU memory and its parts. */
   dispose(): void;
 }
