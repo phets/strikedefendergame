@@ -1,4 +1,11 @@
+/**
+ * The plain one-file build's check (a video game; tools/inline.mjs, tools/packedNames.mjs): the packed files its built
+ * script still fetches at run time, the ones a page opened from disk cannot fetch.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error: a tool's plain module, without types
 import { leftToFetch } from '../tools/packedNames.mjs';
 
 describe('the packed files a built page still fetches', () => {
