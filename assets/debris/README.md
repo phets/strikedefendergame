@@ -14,12 +14,18 @@ second when a strike lands close. They are seen very large and very briefly. No 
 | `wheel` | a T-72 road wheel (750 mm, the twin discs and the gap for the guide horns), its axle sheared, six links of track and a torn half link | 480 | 0.83 across |
 | `hatch` | the commander's hatch bent open past upright on its hinge, on a torn piece of the turret roof with its ring | 296 | 1.3 × 1.2 |
 
-- **Materials, no textures:**
-  - `wreck`: its colour all in the vertex colours (`COLOR_0`): scorched olive (the T-72's green), sooted in patches,
-    burnt black toward the tears; the track's rusted steel; the tyres' rubber.
-  - `hot`: the faces of the tears themselves, bare steel, apart so the renderer can make them glow. The sheared axle's
-    end and the torn half link's end are `hot` too.
-- **Packed:** `npm run pack:assets` writes `packed/debris/wreck.glb`.
+- **Material:** one, `wreck`, on a 512 set beside the GLB:
+  - `wreck_albedo.png`: scorched olive (the T-72's green) sooted in patches and burnt black toward the tears, rust
+    where the paint burnt through, the track's rusted steel, the tyres' rubber; the tears' bare steel tempered blue and
+    straw by the heat;
+  - `wreck_normal.png`: blistered paint, pitted steel;
+  - `wreck_orm.png`: occlusion, roughness, metalness (the tears metallic).
+- **The hot mask:** a vertex attribute, `_HOT` (three.js names it `_hot`): 1 on the tears' faces, which have vertices of
+  their own, and 0 elsewhere, for the renderer's glow. The sheared axle's end and the torn half link's end count as
+  tears. (Not the albedo's alpha: the packing drops alpha on an opaque material.)
+- **Extras on each node:** `mass` (kg, a guess from its volume: plate 1,380, wheel 320, hatch 780 with its piece of
+  roof) and `size` (m, glTF x, y, z).
+- **Packed:** `npm run pack:assets` writes `packed/debris/wreck.glb`, its textures ETC1S at 512 (about 0.22 MB).
 
 ## Making it again
 
@@ -27,4 +33,5 @@ second when a strike lands close. They are seen very large and very briefly. No 
 blender -b --factory-startup -P assets/debris/tools/gen_debris.py -- assets/debris/wreck.glb
 ```
 
-The tears are drawn by a seeded random, so the file comes out the same each time.
+It writes the GLB and the three PNGs beside it. The tears are drawn by a seeded random, so the shapes come out the same
+each time.

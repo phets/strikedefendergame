@@ -8,9 +8,14 @@ real size in metres, each its own node with its origin at its centre of mass:
   six links of torn track still round it;
 - `hatch`: the commander's hatch bent open past upright on its hinge, on a torn piece of the turret roof with its ring.
 
-Two materials: `wreck`, its colour all in the vertex colours (COLOR_0: scorched olive, burnt black toward the torn
-edges, soot), and `hot`, the faces of the tears themselves (bare steel), apart so the renderer can make them glow. No
-textures. Blender, headless:
+Painted in two steps. The faces first carry a tone in a vertex colour (scorched olive, sooted in patches and burnt
+black toward the tears; the track's rusted steel; rubber) and a slot, `wreck` or `hot` (the faces of the tears, bare
+steel). Then the three are unwrapped onto one 512 set and baked: `wreck_albedo.png` (the tone, rust, grain and the
+tears' heat tint),
+`wreck_normal.png` (blistered paint, pitted steel) and `wreck_orm.png` (occlusion, roughness, metalness). The GLB has
+one material, `wreck`, naming the three PNGs beside it; each node carries `mass` (kg, a guess from its volume) and
+`size` (m) in its extras, and each vertex `_HOT` (three.js names it `_hot`): 1 on the tears' faces, which have
+vertices of their own, and 0 elsewhere, the mask for the renderer's glow. Blender, headless:
 
     blender -b --factory-startup -P assets/debris/tools/gen_debris.py -- <out .glb>
 
@@ -18,6 +23,8 @@ Blender's frame: +Z up, metres at 1:1; the export turns it to glTF's +Y up.
 """
 import bpy, bmesh, math, random, sys
 from mathutils import Vector, Matrix, noise
+import json, os, struct
+import numpy as np
 
 OUT = sys.argv[sys.argv.index("--") + 1:][0]
 rnd = random.Random(1985)
@@ -239,8 +246,149 @@ for v in bm.verts[first:]:
     v.co = HINGE + open_ @ (twist @ v.co)
 obj("hatch", bm)
 
-for o in col.objects:
+# ---------------------------------------------------------------- the bake: one 512 set for the three parts
+PARTS = [o for o in col.objects if o.type == "MESH"]
+FILL = {"plate": 1.0, "wheel": 0.25, "hatch": 0.7}                   # the share of each shell that is solid steel
+for o in PARTS:
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    o["mass"] = round(abs(bm.calc_volume()) * 7850 * FILL[o.name], -1); bm.free()
+    o["size"] = [round(x, 2) for x in (o.dimensions.x, o.dimensions.z, o.dimensions.y)]   # glTF x, y (up), z
+bpy.ops.object.select_all(action="DESELECT")
+for o in PARTS:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = PARTS[0]
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.02, area_weight=0.0, scale_to_bounds=True)
+bpy.ops.object.mode_set(mode="OBJECT")
+SIZE = 512
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"; sc.cycles.samples = 16; sc.render.bake.margin = 6
+try:
+    pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "OPTIX"; pr.get_devices()
+    for d_ in pr.devices:
+        d_.use = True
+    sc.cycles.device = "GPU"
+except Exception:
+    pass
+IMG = {k: bpy.data.images.new(k, SIZE, SIZE, alpha=False, float_buffer=(k == "normal")) for k in ("albedo", "rough", "metal", "hot", "normal", "ao")}
+for k in IMG:
+    IMG[k].colorspace_settings.name = "sRGB" if k == "albedo" else "Non-Color"
+
+
+def tree(m, what):
+    """Material m's nodes for one pass: an emission of `what` (albedo, rough, metal, hot), or for the normal and the
+    occlusion passes a shader whose normal carries the bump; an image node, active, to bake into."""
+    nt = m.node_tree; nt.nodes.clear(); n_, L = nt.nodes.new, nt.links.new
+    out = n_("ShaderNodeOutputMaterial"); hot = m.name == "hot"
+    tc = n_("ShaderNodeTexCoord")
+
+    def noi(scale, detail=4.0):
+        t = n_("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = scale; t.inputs["Detail"].default_value = detail
+        L(tc.outputs["Object"], t.inputs["Vector"]); return t.outputs["Fac"]
+
+    def ramp(v, a, b):
+        r = n_("ShaderNodeMapRange"); r.inputs[1].default_value = a; r.inputs[2].default_value = b; L(v, r.inputs[0]); return r.outputs[0]
+
+    def put(sock, v):
+        if isinstance(v, (int, float)):
+            sock.default_value = v
+        elif isinstance(v, tuple):
+            sock.default_value = v + (1.0,) if len(v) == 3 else v
+        else:
+            L(v, sock)
+
+    def mix(a, b, f):
+        x = n_("ShaderNodeMix"); x.data_type = "RGBA"; put(x.inputs[6], a); put(x.inputs[7], b); put(x.inputs[0], f); return x.outputs[2]
+
+    def mul(a, b):
+        x = n_("ShaderNodeMath"); x.operation = "MULTIPLY"; put(x.inputs[0], a); put(x.inputs[1], b); return x.outputs[0]
+
+    vc = n_("ShaderNodeVertexColor"); vc.layer_name = "Col"
+    rust = ramp(noi(5.0, 6.0), 0.58, 0.7)                             # rust where the paint burnt through
+    grain = ramp(noi(42.0, 2.0), 0.0, 1.0)
+    if what in ("normal", "ao"):
+        bump = n_("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.9 if hot else 0.7; bump.inputs["Distance"].default_value = 0.02
+        L(noi(60.0 if hot else 24.0, 8.0), bump.inputs["Height"])
+        bs = n_("ShaderNodeBsdfPrincipled"); L(bump.outputs["Normal"], bs.inputs["Normal"]); L(bs.outputs[0], out.inputs["Surface"])
+    else:
+        em = n_("ShaderNodeEmission"); L(em.outputs[0], out.inputs["Surface"])
+        if what == "albedo":
+            if hot:                                                   # bare steel, tempered blue and straw by the heat
+                c = mix((0.2, 0.19, 0.18), (0.09, 0.08, 0.16), ramp(noi(9.0), 0.45, 0.65))
+                c = mix(c, (0.3, 0.2, 0.08), ramp(noi(13.0), 0.55, 0.7))
+            else:
+                c = mix(vc.outputs["Color"], (0.11, 0.045, 0.018), mul(rust, 0.7))
+            put(em.inputs["Color"], mix(c, (0.0, 0.0, 0.0), mul(grain, 0.25)))
+        elif what == "rough":
+            put(em.inputs["Color"], (0.42, 0.42, 0.42) if hot else mix((0.82, 0.82, 0.82), (0.96, 0.96, 0.96), rust))
+        elif what == "metal":
+            put(em.inputs["Color"], (0.85, 0.85, 0.85) if hot else (0.0, 0.0, 0.0))
+        else:
+            put(em.inputs["Color"], (1.0, 1.0, 1.0) if hot else (0.0, 0.0, 0.0))
+    im = n_("ShaderNodeTexImage"); im.image = IMG[what]; nt.nodes.active = im
+
+
+for what, kind in (("albedo", "EMIT"), ("rough", "EMIT"), ("metal", "EMIT"), ("hot", "EMIT"), ("normal", "NORMAL"), ("ao", "AO")):
+    for m in MATS.values():
+        tree(m, what)
+    sc.cycles.samples = 64 if kind == "AO" else 4
+    bpy.ops.object.bake(type=kind, margin=6, use_clear=True, normal_space="TANGENT")
+    print("baked", what)
+
+
+def px(im):
+    a = np.empty(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(SIZE, SIZE, 4)
+
+
+DIR = os.path.dirname(os.path.abspath(OUT)); STEM = os.path.splitext(os.path.basename(OUT))[0]
+
+
+def save(name, rgba):
+    im = bpy.data.images.new(name + "_out", SIZE, SIZE, alpha=True)
+    im.colorspace_settings.name = "sRGB" if name == "albedo" else "Non-Color"
+    im.pixels.foreach_set(np.ascontiguousarray(rgba, np.float32).ravel())
+    im.filepath_raw = os.path.join(DIR, f"{STEM}_{name}.png"); im.file_format = "PNG"; im.save()
+
+
+alb = px(IMG["albedo"]).copy(); alb[..., 3] = 1.0
+save("albedo", alb)
+nrm = px(IMG["normal"]).copy(); nrm[..., 3] = 1.0; save("normal", nrm)
+orm = np.ones((SIZE, SIZE, 4), np.float32)
+orm[..., 0] = px(IMG["ao"])[..., 0] * 0.6 + 0.4; orm[..., 1] = px(IMG["rough"])[..., 0]; orm[..., 2] = px(IMG["metal"])[..., 0]
+save("orm", orm)
+
+# ---------------------------------------------------------------- the export: one material naming the three PNGs
+for o in PARTS:                                                      # the hot mask: the tears' faces on their own vertices,
+    bm = bmesh.new(); bm.from_mesh(o.data)                           # each vertex's _HOT 1 there and 0 elsewhere
+    seam = [e for e in bm.edges if len({f.material_index for f in e.link_faces}) > 1]
+    bmesh.ops.split_edges(bm, edges=seam)
+    bm.to_mesh(o.data); bm.free()
+    hot_ = o.data.attributes.new("_HOT", "FLOAT", "POINT")
+    for p in o.data.polygons:
+        if p.material_index == HOT:
+            for vi in p.vertices:
+                hot_.data[vi].value = 1.0
+    for p in o.data.polygons:
+        p.material_index = 0
+    o.data.materials.pop(index=1)
+    o.data.color_attributes.remove(o.data.color_attributes["Col"])
+MATS["wreck"].node_tree.nodes.clear()
+MATS["wreck"].node_tree.nodes.new("ShaderNodeOutputMaterial")
+bpy.ops.object.select_all(action="DESELECT")
+for o in PARTS:
     o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
-                          export_materials="EXPORT", export_vertex_color="ACTIVE", export_animations=False)
-print("written", OUT)
+                          export_materials="EXPORT", export_extras=True, export_attributes=True, export_animations=False)
+b = open(OUT, "rb").read(); jl = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + jl]); rest = b[20 + jl:]
+j["images"] = [{"uri": f"{STEM}_{k}.png"} for k in ("albedo", "normal", "orm")]
+j["samplers"] = [{"magFilter": 9729, "minFilter": 9987}]
+j["textures"] = [{"source": i, "sampler": 0} for i in range(3)]
+j["materials"] = [{"name": "wreck", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 2}},
+                   "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}, "alphaMode": "OPAQUE",
+                   "extras": {"hotMask": "the vertex attribute _HOT (three.js: _hot): 1 on the tears' faces, 0 elsewhere"}}]
+for me_ in j["meshes"]:
+    for pr_ in me_["primitives"]:
+        pr_["material"] = 0
+t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * ((4 - len(t) % 4) % 4)
+open(OUT, "wb").write(b[:8] + struct.pack("<I", 20 + len(t) + len(rest)) + struct.pack("<I", len(t)) + b"JSON" + t + rest)
+print("written", OUT, {o.name: (o["mass"], list(o["size"])) for o in PARTS})
