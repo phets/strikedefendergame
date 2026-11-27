@@ -131,7 +131,7 @@ const PREPAINT_FRAMES = 6;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
-type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[] }) => Promise<View>;
+type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string } }) => Promise<View>;
 
 /** A pass's forecast as the order draws it (src/ui/order.ts PassView), for weapon `w`. */
 function passView(f: PassForecast, w: WeaponSpec): PassView {
@@ -159,7 +159,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   const play = beginPlay(BALANCE);
   if (!play) return;
-  const area = await loadArea();
+  // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
+  const area = await loadArea(play.place?.area);
   const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, play.seed);
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
@@ -185,7 +186,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   };
   audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = document.body.appendChild(document.createElement('canvas'));
-  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })) });
+  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}) });
   // The opening camera: the mission's (src/game/opening.ts), else on the first wave's entry toward the position.
   const camera: CameraState = openingCamera(BALANCE, battle.routes, play.camera);
   const input = listenCamera(canvas, camera, limits);
