@@ -206,7 +206,7 @@ const RIPPLE_S = 0.3, ripple = new Map<string, number>();
 /** The A-10's gun opening at `at`, `inS` from now: its rip, tight (its take's opening quiet skipped), heard with the
  * picture's muzzle fire, ahead of the rounds' hits (no travel delay added: the picture and the sound start together). */
 function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, inS: number): void {
-  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: gunStartOf(ctx.currentTime, inS, latencyOf(ctx)), gain: 0.9, isTight: true });
+  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: gunStartOf(ctx.currentTime, inS, latencyOf(ctx)), gain: 0.7, isTight: true });
 }
 
 /** A big blast hits: the music dips for about 400 ms at `t` so the explosion lands clear of it. */
