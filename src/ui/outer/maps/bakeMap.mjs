@@ -1,23 +1,31 @@
 // The chapter map baked from the area's own data (a video game's chapter screen): the real place as a small vector
-// drawing, read by src/ui/outer/outerScreens.ts. From the area package (areas/pointalpha-1985): the ground grid's
-// heights as contour lines and its built-up cells, the road network's major and minor roads, the rivers and streams.
-// Run by hand when the area or the cut changes; its output is committed:
+// drawing, read by src/ui/outer/outerScreens.ts. From the chapter's area package (chapter.json `area`, under areas/):
+// the ground grid's heights as contour lines, its built-up cells, its sea and lakes, the road network's major and minor
+// roads, the rivers and streams. Run by hand when the area or the cut changes; its output is committed:
 //
-//   node src/ui/outer/maps/bakeMap.mjs        writes src/ui/outer/maps/geisa.svg and geisa.json
+//   node src/ui/outer/maps/bakeMap.mjs [chapter [area patch]]       writes src/ui/outer/maps/<chapter>.svg and <chapter>.json
 //
-// The cut is 4800 m x 2334 m round the Geisa patch's middle, drawn 1172 x 570 units (the situation screen's shape),
-// north up. Coordinates are whole units; a line shorter than a few units is left out. Beside the drawing, geisa.json
-// says where the cut lies (so a place of the area can be put on the drawing), where the position held is, and for
-// every entry of the chapter's missions the road from it to the position, as the columns drive it (the shortest way
-// over the network).
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// (chapter: a folder of src/missions, geisa when none.) The cut is drawn 1172 x 570 units (the situation screen's
+// shape), north up, round its middle: Geisa's 4800 m wide round its patch's middle (a little west and north, so every
+// entry and the position lie well inside); another chapter's as its chapter.json `map` says ({ at: [x, y], width }, m
+// in the area's frame), else round its patch. Coordinates are whole units; a line shorter than a few units is left out.
+// Beside the drawing, <chapter>.json says where the cut lies (so a place of the area can be put on the drawing), where
+// the position held is, and for every entry of the chapter's missions the road from it to the position, as the columns
+// drive it (the shortest way over the network).
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
-const AREA = 'areas/pointalpha-1985', CHAPTER = 'src/missions/geisa', OUT = 'src/ui/outer/maps/geisa.svg', META = 'src/ui/outer/maps/geisa.json';
-const W = 1172, H = 570, M_PER_UNIT = 4800 / W;
-const patch = JSON.parse(readFileSync(`${AREA}/patch-geisa/patch.json`, 'utf8')).box;
-// (A little west and north of the patch's middle, so every entry and the position lie well inside.)
-const cx = patch.x0 + patch.size / 2 - 200, cy = patch.y0 + patch.size / 2 + 46;
+const NAME = process.argv[2] ?? 'geisa', CHAPTER = `src/missions/${NAME}`, OUT = `src/ui/outer/maps/${NAME}.svg`, META = `src/ui/outer/maps/${NAME}.json`;
+// (A chapter not yet written: its area and patch as the next two arguments, with no missions' roads.)
+const chapterFile = existsSync(`${CHAPTER}/chapter.json`) ? JSON.parse(readFileSync(`${CHAPTER}/chapter.json`, 'utf8')) : { area: process.argv[3], patch: process.argv[4], missions: [] };
+const AREA = `areas/${chapterFile.area}`;
+const patch = JSON.parse(readFileSync(`${AREA}/${chapterFile.patch}/patch.json`, 'utf8')).box;
+// (A chapter's file may give its cut; else its area's bake config, tools/bake/areas/<area>.json, may.)
+const areaConfig = existsSync(`tools/bake/areas/${chapterFile.area}.json`) ? JSON.parse(readFileSync(`tools/bake/areas/${chapterFile.area}.json`, 'utf8')) : {};
+chapterFile.map ??= areaConfig.map;
+const isGeisa = NAME === 'geisa', WIDTH_M = chapterFile.map?.width ?? 4800;
+const W = 1172, H = 570, M_PER_UNIT = WIDTH_M / W;
+const [cx, cy] = chapterFile.map?.at ?? (isGeisa ? [patch.x0 + patch.size / 2 - 200, patch.y0 + patch.size / 2 + 46] : [patch.x0 + patch.size / 2, patch.y0 + patch.size / 2]);
 const x0 = cx - (W * M_PER_UNIT) / 2, y1 = cy + (H * M_PER_UNIT) / 2;
 /** A place of the area (m east, m north) on the drawing. */
 const at = (x, y) => [Math.round((x - x0) / M_PER_UNIT), Math.round((y1 - y) / M_PER_UNIT)];
@@ -105,11 +113,39 @@ for (let j = j0; j <= j1; j++) {
   }
 }
 
+// The sea and the large lakes (classes 5, 6, 16; a body of at least BODY_M2, so a river's or a pond's few cells stay
+// out: Geisa has none): each row's runs as filled cells, one path.
+const WATER = new Set([5, 6, 16]), BODY_M2 = 500_000, big = new Uint8Array(n);
+{
+  const seen = new Uint8Array(n);
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || !WATER.has(classes[s])) continue;
+    const body = [s];
+    seen[s] = 1;
+    for (let k = 0; k < body.length; k++) {
+      const c = body[k], i = c % g.nx;
+      for (const d of [i > 0 ? c - 1 : -1, i < g.nx - 1 ? c + 1 : -1, c - g.nx, c + g.nx]) if (d >= 0 && d < n && !seen[d] && WATER.has(classes[d])) { seen[d] = 1; body.push(d); }
+    }
+    if (body.length * g.step * g.step >= BODY_M2) for (const c of body) big[c] = 1;
+  }
+}
+let sea = '';
+for (let j = j0; j <= j1; j++) {
+  for (let i = i0; i <= i1; i++) {
+    if (!big[j * g.nx + i]) continue;
+    let run = 1;
+    while (i + run <= i1 && big[j * g.nx + i + run]) run++;
+    const [u, v] = at(g.x0 + (i - 0.5) * g.step, g.y0 + (j + 0.5) * g.step), [u1, v1] = at(g.x0 + (i + run - 0.5) * g.step, g.y0 + (j - 0.5) * g.step);
+    if (v1 > -20 && v < H + 20) sea += `M${u} ${v}H${u1}V${v1}H${u}z`;
+    i += run;
+  }
+}
+
 // The position held (the table's, src/balance.json) and each entry of the chapter's missions, with its road to the
 // position: the shortest way over the whole network (Dijkstra from the node nearest the entry).
-const balance = JSON.parse(readFileSync('src/balance.json', 'utf8')), chapter = JSON.parse(readFileSync(`${CHAPTER}/chapter.json`, 'utf8'));
+const balance = JSON.parse(readFileSync('src/balance.json', 'utf8')), chapter = chapterFile;
 const home = [balance.position.x, balance.position.y], entries = new Map();
-for (const f of readdirSync(CHAPTER).filter(f => /^m\d+\.json$/.test(f))) {
+for (const f of (existsSync(CHAPTER) ? readdirSync(CHAPTER) : []).filter(f => /^m\d+\.json$/.test(f) && existsSync(`${CHAPTER}/${f}`))) {
   const m = JSON.parse(readFileSync(`${CHAPTER}/${f}`, 'utf8'));
   if (chapter.missions.includes(m.id)) for (const e of Object.values(m.entries ?? {})) entries.set(e.join(), e);
 }
@@ -136,12 +172,13 @@ function wayOf(a, b) {
   for (let at = b; by[at]; at = by[at].from) pts.unshift(...by[at].pts);
   return pts;
 }
-const goal = nearest(home), routes = {};
-for (const [key, e] of entries) routes[key] = pathOf([e, ...wayOf(nearest(e), goal), home], 0);
-writeFileSync(META, `${JSON.stringify({ cut: { x0: +x0.toFixed(1), y1: +y1.toFixed(1), mPerUnit: +M_PER_UNIT.toFixed(4), w: W, h: H }, home, routes }, null, 1)}\n`);
+// (Until a chapter's missions are written, no roads: its file holds the cut alone.)
+const routes = {};
+if (entries.size) { const goal = nearest(home); for (const [key, e] of entries) routes[key] = pathOf([e, ...wayOf(nearest(e), goal), home], 0); }
+writeFileSync(META, `${JSON.stringify({ cut: { x0: +x0.toFixed(1), y1: +y1.toFixed(1), mPerUnit: +M_PER_UNIT.toFixed(4), w: W, h: H }, home: entries.size || isGeisa ? home : null, routes }, null, 1)}\n`);
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" fill="none" stroke-linecap="round" stroke-linejoin="round">`
-  + `<path class="contour" d="${thin}"/><path class="contour index" d="${index}"/><path class="town" stroke-width="${cell.toFixed(1)}" stroke-linecap="butt" d="${town}"/>`
+  + (sea ? `<path class="sea" d="${sea}"/>` : '') + `<path class="contour" d="${thin}"/><path class="contour index" d="${index}"/><path class="town" stroke-width="${cell.toFixed(1)}" stroke-linecap="butt" d="${town}"/>`
   + `<path class="water stream" d="${streams}"/><path class="water river" d="${rivers}"/><path class="road street" d="${streets}"/><path class="road minor" d="${minor}"/><path class="road major" d="${major}"/></svg>\n`;
 writeFileSync(OUT, svg);
 console.log(`bakeMap: ${META}, ${Object.keys(routes).length} roads to the position; ${OUT}, ${(svg.length / 1024).toFixed(0)} KB; heights ${low.toFixed(0)} to ${high.toFixed(0)} m, ${lines.length} contour lines`);
