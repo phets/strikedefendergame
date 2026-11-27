@@ -39,6 +39,32 @@
 @keyframes fb-slip { 0% { translate: -50% -14em; opacity: 0; } 16%, 84% { translate: -50% 0; opacity: 1; } 100% { translate: -50% -14em; opacity: 0; } }
 @keyframes fb-stamp { 0%, 16% { scale: 1.6; opacity: 0; } 23%, 100% { scale: 1; opacity: 1; } }
 
-/* The battle over: the HUD slides off its edges, after the last moment has been seen. */
-.kit-over :is(.assets, .request, .hud) { translate: 0 50em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }
-.kit-over :is(.economy, .wave-strip, .objectives) { translate: 0 -40em; transition: translate var(--kit-t-leave) ease-in var(--kit-t-leave-wait); }
+/* The battle over: the HUD slides off its edges, after the last moment has been seen, one unit after another (the
+   reverse of its arrival: the stores first, the objectives last; the stopwatch rises with them, src/ui/stopwatch.ts). */
+.kit-over :is(.assets, .request, .hud) { translate: 0 50em; transition: translate var(--kit-t-leave) ease-in calc(var(--kit-t-leave-wait) + var(--kit-leave-at, 0s)); }
+.kit-over :is(.economy, .wave-strip, .objectives) { translate: 0 -40em; transition: translate var(--kit-t-leave) ease-in calc(var(--kit-t-leave-wait) + var(--kit-leave-at, 0s)); }
+.kit-over .request { --kit-leave-at: 0s; }
+.kit-over .assets { --kit-leave-at: .06s; }
+.kit-over :is(.economy, .wave-strip, .hud) { --kit-leave-at: .12s; }
+.kit-over .objectives { --kit-leave-at: .18s; }
+/* (A star's tag of the battle's last moment goes with the objectives: left alone at the top, it outstayed the HUD.) */
+.kit-over .star-tag { visibility: hidden; transition: visibility 0s linear .48s; }
+
+/* Before the dive has landed (src/ui/feedback.ts hudAway): the HUD unseen, but in its place and all but transparent,
+   not off the screen (off it, the browser left its first raster to the arrival: a 102 ms frame); once landed
+   (hudArrive) it comes in from its edges, one unit after another, about half a second in all: the objectives, the funds
+   and the wave, the flights, the stores. Each unit its own layer meanwhile, so moving it paints nothing again. */
+.kit-still :is(.assets, .request, .economy, .wave-strip, .objectives), .kit-still .battle > .overlay { opacity: .002; transition: none !important; will-change: translate, opacity; }
+.kit-arrive :is(.assets, .request) { animation: kit-in-up var(--kit-t-arrive) var(--kit-ease-arrive) var(--kit-arrive-at, 0s) both; will-change: translate; }
+.kit-arrive :is(.economy, .wave-strip, .objectives) { animation: kit-in-down var(--kit-t-arrive) var(--kit-ease-arrive) var(--kit-arrive-at, 0s) both; will-change: translate; }
+@keyframes kit-in-up { from { translate: 0 50em; } }
+@keyframes kit-in-down { from { translate: 0 -40em; } }
+.kit-arrive .objectives { --kit-arrive-at: 0s; }
+.kit-arrive :is(.economy, .wave-strip) { --kit-arrive-at: .07s; }
+.kit-arrive .assets { --kit-arrive-at: .14s; }
+.kit-arrive .request { --kit-arrive-at: .2s; }
+/* The marks on the world (the wave's chip, the column's chevrons, the spots: they stand on the ground, so they cannot
+   slide in) fade in last, once the plates have come. (Its times written out: the overlay is not one of the kit's things,
+   so the kit's tokens are not set on it.) */
+.kit-arrive .battle > .overlay { animation: kit-in-fade .3s ease-out .22s both; }
+@keyframes kit-in-fade { from { opacity: .002; } }
