@@ -43,13 +43,13 @@ const GROWTH = 1.15;
 /** From now on in `page`: each gap between the page's frames while no battle draws (the table's, the dive's, a
  * world's build behind them), and whether the loading screen was seen. */
 const watchPage = page => page.evaluate(() => {
-  const w = window, o = { late: [], sawLoading: false };
+  const w = window, o = { late: [], gaps: [], sawLoading: false };
   w.__smokeOwner = o;
   let last = performance.now();
   const tick = now => {
     const l = document.getElementById('loading');
     if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
-    if (!w.__strike && now - last > 25) o.late.push(Math.round(now - last));
+    if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) o.late.push(Math.round(now - last)); }
     last = now;
     requestAnimationFrame(tick);
   };
@@ -141,7 +141,10 @@ try {
   if (watched.sawLoading) errors.push('the loading screen was seen after the table had drawn');
   const late = Math.max(0, ...watched.late);
   if (late > LATE_MS) errors.push(`a frame came late while no battle drew: ${late} ms between two (${watched.late.length} over ${LATE_MS} ms)`);
-  steps.push(`latest frame off the battle ${late} ms`);
+  // The table's p99 gap (the target is 16.6 ms, as for the battle; only the hard limit above fails the check here, on a
+  // machine the other sessions share).
+  const gaps = [...watched.gaps].sort((a, b) => a - b), p99 = gaps.length ? gaps[Math.floor(0.99 * (gaps.length - 1))] : 0;
+  steps.push(`off the battle: ${gaps.length} frames, p99 ${p99.toFixed(1)} ms (target 16.6), latest ${late} ms`);
 } catch (e) {
   errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);
 } finally {
