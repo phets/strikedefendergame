@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
@@ -32,12 +33,18 @@ const NORMAL_STRENGTH = 1.0;
 
 /** The patch's heights as a mesh, three's axes. */
 export function patchMesh(p: PatchFile, heights: Float32Array): THREE.BufferGeometry {
+  return drain(patchMeshInPieces(p, heights));
+}
+
+/** `patchMesh` in pieces (src/render/look/paced.ts): its heights set and its normals made a stretch at a time. */
+export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
   const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   // The plane's rows run from its far (north) edge; the heights' from the south.
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!);
+  for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!); if (r % 128 === 127) yield; }
   geo.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
-  geo.computeVertexNormals();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
   return geo;
 }
 

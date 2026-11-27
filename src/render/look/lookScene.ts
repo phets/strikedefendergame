@@ -6,14 +6,14 @@
  *
  * @module
  */
-import { paced, type Step } from './paced';
+import { paced, vertexNormalsInPieces, type Pieces, type Step } from './paced';
 import { freeScene } from './freeScene';
 
 import * as THREE from 'three/webgpu';
 import { attribute, float, mrt, mx_noise_float, normalView, output, pass, positionWorld, texture, uniform, vec2 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { decodeGrid, type AreaFile } from '../../area/area';
-import { arrayFromStrip, groundMaterial, patchMesh, weightTextures, type PatchFile } from '../ground/patchGround';
+import { arrayFromStrip, groundMaterial, patchMeshInPieces, weightTextures, type PatchFile } from '../ground/patchGround';
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
 import { cascadeShadows, dayPost, depthHaze, lightTheDay } from './daylight';
@@ -28,7 +28,7 @@ import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
 import { DEFAULT_PLACE, placeFile, type Place } from './patchFiles';
 import balance from '../../balance.json';
-import { hedges, plotTextures } from '../houses/gardens';
+import { hedgesInPieces, plotTextures } from '../houses/gardens';
 import colorStrip from '../../../assets/ground/ground-color.jpg?url';
 import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
 import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
@@ -57,13 +57,13 @@ const FIELDS = [0xd4c48c, 0xcfbd82, 0x93ad5a, 0x86a052, 0xa08060] as const, FIEL
 /** The area's grid round the patch as a mesh coloured by class, out to BACKDROP: shared corners, so the colours blend
  * between cells, and 1.5 m below the grid, so the patch (on the same heights) covers it where they overlap with no gap
  * between them. */
-function backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile, hole = 0): THREE.Mesh {
+function* backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile, hole = 0): Pieces<THREE.Mesh> {
   const g = file.grid, { heights, classes } = decodeGrid(g, raw), c = new THREE.Color();
   const cx = p.box.x0 + p.box.size / 2, cy = p.box.y0 + p.box.size / 2;
   const i0 = Math.max(0, Math.floor((cx - BACKDROP - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((cx + BACKDROP - g.x0) / g.step));
   const j0 = Math.max(0, Math.floor((cy - BACKDROP - g.y0) / g.step)), j1 = Math.min(g.ny - 1, Math.ceil((cy + BACKDROP - g.y0) / g.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), col = new Float32Array(w * h * 3), idx: number[] = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {
     const k = (j0 + j) * g.nx + i0 + i, v = j * w + i;
     pos.set([g.x0 + (i0 + i) * g.step, heights[k]! - 1.5, -(g.y0 + (j0 + j) * g.step)], 3 * v);
     const x = g.x0 + (i0 + i) * g.step, y = g.y0 + (j0 + j) * g.step, cls = classes[k]!;
@@ -79,7 +79,8 @@ function backdrop(file: AreaFile, raw: Uint8Array, p: PatchFile, hole = 0): THRE
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
   // Mottled at a few tens of metres (meadows and crops are never one flat colour).
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
   mat.colorNode = attribute<'vec3'>('color', 'vec3').mul(mx_noise_float(positionWorld.mul(0.025)).mul(0.14).add(mx_noise_float(positionWorld.mul(0.11)).mul(0.06)).add(1));
@@ -195,7 +196,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const weights = weightTextures(p, await bytesOf(patchWeights));
   const plots = s.houses ? plotTextures(p, await bytesOf(patchPlots)) : undefined;
   await s.step?.();
-  const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day, plots));
+  const ground = new THREE.Mesh(await paced(patchMeshInPieces(p, heights), s.step), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day, plots));
   await s.step?.();
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
@@ -204,7 +205,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   if (s.area) BACKDROP = 11000;
   const gridRaw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
   // (With the far ground, the backdrop only beyond its reach: under it, it showed through along long strips.)
-  scene.add(ground, backdrop(area, gridRaw, p, s.far ? FAR_REACH - 120 : 0));
+  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? FAR_REACH - 120 : 0), s.step));
   await s.step?.();
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
@@ -298,7 +299,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
-    const hg = hedges(new Float32Array((await bytesOf(patchHedges)).buffer));
+    const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
     await s.step?.();
     scene.add(v.group, hg);
     parts.houses = [v.group];

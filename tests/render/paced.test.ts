@@ -5,7 +5,8 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { drain, paced } from '../../src/render/look/paced';
+import * as THREE from 'three';
+import { drain, paced, vertexNormalsInPieces } from '../../src/render/look/paced';
 import { areaTrees, areaTreesInPieces } from '../../src/render/trees/areaForest';
 import { houseShapes, houseShapesInPieces, type Trim } from '../../src/render/houses/houseShapes';
 
@@ -43,5 +44,23 @@ describe('the houses in pieces', () => {
     for (let r = g.next(); !r.done; r = g.next()) pieces++;
     expect(pieces).toBeGreaterThan(5);
     expect(drain(houseShapesInPieces(list, TRIM))).toEqual(houseShapes(list, TRIM));
+  });
+});
+
+describe('the normals in pieces', () => {
+  it("match three's, on a bumpy grid and on loose triangles", () => {
+    for (const geo of [new THREE.PlaneGeometry(100, 100, 40, 40), new THREE.PlaneGeometry(10, 10, 3, 3).toNonIndexed()]) {
+      const pos = geo.getAttribute('position');
+      for (let k = 0; k < pos.count; k++) pos.setZ(k, Math.sin(pos.getX(k) / 7) * 3 + Math.cos(pos.getY(k) / 5) * 2);
+      geo.computeVertexNormals();
+      const want = Array.from(geo.getAttribute('normal').array);
+      let pieces = 0;
+      const g = vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3), 100);
+      for (let r = g.next(); !r.done; r = g.next()) pieces++;
+      const got = Array.from(geo.getAttribute('normal').array);
+      expect(got.length).toBe(want.length);
+      expect(Math.max(...got.map((v, k) => Math.abs(v - want[k]!)))).toBeLessThan(1e-5);
+      if (geo.getIndex()) expect(pieces).toBeGreaterThan(10);
+    }
   });
 });
