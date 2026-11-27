@@ -93,6 +93,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  // The near-miss debris's wreck parts (plate, wheel, hatch): vertex colours only, no textures.
+  await model('packed/debris/wreck.glb', ['assets/debris/wreck.glb'], 'none', []);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
   rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });

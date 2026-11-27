@@ -1,0 +1,6 @@
+{
+ "about": "What the strike game's wreck parts (video game assets) are made from.",
+ "model": {"by": "the strike game's own build: tools/gen_debris.py", "licence": "the project's own"},
+ "measures": [{"what": "the T-72's road wheel 750 mm, twin discs; its track 580 mm wide", "from": "the T-72's published figures"}],
+ "textures": []
+}
