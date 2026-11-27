@@ -59,12 +59,14 @@ function showChapter(store: Store, g: Progress, table: Balance): void {
   const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
   let p = g;
   const model = () => chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS));
-  const buy = (id: string) => {
-    const after = buyOffer(p, c, id);
+  /** Every chapter's model (the map room shows them all), by the chapter's id. */
+  const models = () => Object.fromEntries(CHAPTERS.map((q, k) => [q.id, chapterModel(p, OUTER, CHAPTERS, MISSIONS, k)]));
+  const buy = (id: string, chapter: string = c.id) => {
+    const k = Math.max(0, CHAPTERS.findIndex(q => q.id === chapter)), after = buyOffer(p, CHAPTERS[k]!, id);
     if (after === p) return null;
     p = after;
     saveProgress(store, p);
-    return model();
+    return chapterModel(p, OUTER, CHAPTERS, MISSIONS, k);
   };
   // (Until the battle starts on this page, src/game/stage.ts's plan step D: every world counts as ready, and the start
   // still loads the mission's page. `?slowworld=<s>` makes each pick's world take s seconds, for the start lamp's
@@ -76,7 +78,7 @@ function showChapter(store: Store, g: Progress, table: Balance): void {
     whenReady: (id: string) => new Promise<void>(r => setTimeout(r, Math.max(0, (readyAt.get(id) ?? 0) - performance.now()))),
     play: (id: string) => go(id), buy,
   };
-  pageGpu().then(gpu => tableScreen(at, c, MISSIONS, table, model(), controls, gpu)).catch(e => {
+  pageGpu().then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).catch(e => {
     console.error(e);
     document.getElementById('loading')?.remove();
     at.replaceChildren();
