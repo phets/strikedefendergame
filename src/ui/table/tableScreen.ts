@@ -500,16 +500,39 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   hook.builtMs = Math.round(performance.now() - startedAt);
   hook.ready = true;
 
+  /** The progress after a result taken on: every chapter's model, the chapter in focus, the seats. A chapter the result
+   * opened is unlocked in the room, not found open: its seat built locked (its stars got of those needed now full),
+   * then played open. Returns that chapter's seat (-1: none). (Twice over, prepare's then open's, the same.) */
+  const takeOn = (o: Pick<TableOpening, 'models' | 'focus'>) => {
+    const before = seats;
+    all = o.models;
+    at = Math.max(0, chapters.findIndex(c => c.id === o.focus));
+    const fresh = seatsOf(chapters, all), opened = fresh.findIndex((q, k) => q.state === 'open' && before[k]?.state === 'locked');
+    seats = fresh.map((q, k) => (k === opened ? { ...q, state: 'locked' } : q));
+    return opened;
+  };
   const screen: TableScreen = {
     show,
+    async prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
+      takeOn(o);
+      if (!room) await build();
+      // One frame drawn through the real chain into a target never shown (the look's warm-up, the table's way): its
+      // shaders made and its textures sent now, behind the result, not in open()'s first frame (about 0.2 s).
+      if (room && pipeline && s) {
+        const scene = s;
+        jumpTo(overview(camera.aspect, room.x(at)));
+        scene.show(modelAt(), picked, now); scene.lamp('dark');
+        // (The renderer's own settings left as the battle has them: it still draws behind the result.)
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
+        renderer.setRenderTarget(warm);
+        pipeline.render();
+        renderer.setRenderTarget(null);
+        await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+        warm.dispose();
+      }
+    },
     async open(o: TableOpening) {
-      const before = seats;
-      all = o.models;
-      at = Math.max(0, chapters.findIndex(c => c.id === o.focus));
-      // A chapter the result opened is unlocked in the room, not found open: its seat built locked (its stars got of
-      // those needed now full), then played open.
-      const fresh = seatsOf(chapters, all), opened = fresh.findIndex((q, k) => q.state === 'open' && before[k]?.state === 'locked');
-      seats = fresh.map((q, k) => (k === opened ? { ...q, state: 'locked' } : q));
+      const opened = takeOn(o);
       if (!room) await build();
       busy = false; kept = null; view = 'table';
       const back = played && s!.flags.get(played) ? played : null;
@@ -520,10 +543,15 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       // From where the battle's camera ended, out to the mission's flag: the dive backwards.
       const scene = s!, next = o.next;
       jumpTo(onTable(scene, o.from, 1));
+      // (The screen's time brought to now before the move starts: it only moves when a frame is drawn, and it stood where
+      // the dive left it, so after the rebuild the pull-out counted as long over and its first frame was the flag's.)
+      now = held ?? (performance.now() - t0) / 1000;
       scene.flatten(1, 0);
       const after = () => { if (opened >= 0) unlockBeat(opened, next ? () => { toSeat(at); start(next); } : undefined); else if (next) start(next); };
       moveTo(picked ? focusOf(scene, picked) : tableView(), DIVE_S, u => scene.flatten(1 + (EXAGGERATION - 1) * ease(u / (1 - FLATTEN_FROM)), ease((u - FADE_TO) / (1 - FADE_TO))), after);
       await draw();
+      // (And started again once that first frame is drawn: what its drawing cost, its shaders made, is not the move's.)
+      if (held === null) movedAt = (performance.now() - t0) / 1000;
     },
     dispose() {
       isDrawing = false;
@@ -549,6 +577,25 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     await screen.open({ from: h.camera, models: all, focus: chapters[at]!.id });
     const mem = renderer.info.memory as { geometries: number; textures: number };
     return { backMs: Math.round(performance.now() - a), geometries: mem.geometries, textures: mem.textures };
+  };
+  // The rebuild behind the result measured (the one-page round trip's): the dive, the screen freed, prepare() run while the
+  // page's frames are timed (none drawn by the table, as behind the result), then open(); its time and the longest gap.
+  (hook as TableHook & { prepareTrip(id: string): Promise<unknown> }).prepareTrip = async (id: string) => {
+    const h = await dive(id);
+    if (!h) return null;
+    played = id; leave();
+    screen.dispose();
+    const gaps: number[] = [];
+    let last = performance.now(), on = true;
+    const tick = (n: number) => { gaps.push(n - last); last = n; if (on) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    const a = performance.now();
+    await screen.prepare!({ models: all, focus: chapters[at]!.id });
+    const prepareMs = Math.round(performance.now() - a);
+    on = false;
+    const b = performance.now();
+    await screen.open({ from: h.camera, models: all, focus: chapters[at]!.id });
+    return { prepareMs, worstGap: Math.round(Math.max(...gaps)), over25: gaps.filter(g => g > 25).length, frames: gaps.length, openMs: Math.round(performance.now() - b) };
   };
   return screen;
 }

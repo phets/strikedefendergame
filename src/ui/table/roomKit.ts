@@ -146,6 +146,9 @@ export function statusBoard(lines: readonly StatusLine[]): { group: THREE.Group;
   return { group: g, show: next => art.redraw(p => drawStatus(p, next)) };
 }
 
+/** The situation maps painted, by their size and places (kept for the page). */
+const MAPS = new Map<string, HTMLCanvasElement>();
+
 /** A value noise for the map, 0 to 1. */
 function noise(x: number, y: number): number {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
@@ -190,7 +193,14 @@ function drawMap(p: Pen, places: readonly { u: number; v: number; n: number }[])
 /** The big situation map on a wall, `w` × `h` m in a wooden frame, facing +z; the chapters' places ringed (u, v across
  * the sheet, 0 to 1). */
 export function situationMap(w: number, h: number, places: readonly { u: number; v: number; n: number }[]): THREE.Group {
-  const g = new THREE.Group(), frame = box(w + 0.1, h + 0.1, 0.05, 0x3c2a18, { rough: 0.7, r: 0.012 }), sheet = face(w, h, paint(1600, Math.round((1600 * h) / w), p => drawMap(p, places)).texture);
+  // (Its painting made once a page and kept, a new texture over it each build: it took about 0.4 s in one piece, which
+  // held the page's frames while the room was built again behind the result.)
+  const key = `${w} ${h} ${JSON.stringify(places)}`;
+  let art = MAPS.get(key);
+  if (!art) { art = paint(1600, Math.round((1600 * h) / w), p => drawMap(p, places)).texture.image as HTMLCanvasElement; MAPS.set(key, art); }
+  const texture = new THREE.CanvasTexture(art);
+  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+  const g = new THREE.Group(), frame = box(w + 0.1, h + 0.1, 0.05, 0x3c2a18, { rough: 0.7, r: 0.012 }), sheet = face(w, h, texture);
   sheet.position.z = 0.026;
   g.add(frame, sheet);
   // Pins at its corners.

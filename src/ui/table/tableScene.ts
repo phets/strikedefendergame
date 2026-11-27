@@ -30,7 +30,7 @@ import { missionBalance, type Mission } from '../../rules/mission';
 import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
 import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted, type Pen } from './tableArt';
-import { EXAGGERATION, makeRelief, type Relief } from './relief';
+import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
@@ -89,6 +89,9 @@ function loaded(url: string): Promise<THREE.Group> {
   }
   return q;
 }
+
+/** Each area's road graph and each mission's routes on it, made once a page (src/rules/roadGraph.ts, battle.ts). */
+const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map<string, ReturnType<typeof routesOf>>();
 
 /** Packed model `id` (an aircraft or a gun of the game), its longest side `length` m, standing on y = 0 with its middle
  * over the origin; its gear up when it is an aircraft. Null when the game has no such model. */
@@ -216,7 +219,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   plinth.position.set(0, TABLE.top + 0.015, TABLE.reliefZ);
   table.add(relief.mesh);
   scene.add(plinth, table);
-  const graph = roadGraph(relief.roads as unknown as Road[]);
+  // (The area's road graph and each mission's routes made once a page and kept: they took about 0.4 s in one piece,
+  // which held the page's frames while the table was built again behind the result.)
+  const graph = GRAPHS.get(c.area) ?? GRAPHS.set(c.area, roadGraph(relief.roads as unknown as Road[])).get(c.area)!;
 
   // The flags, and each mission's roads and opening camera.
   const flags = new Map<string, Flag>();
@@ -231,7 +236,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   });
   const stances = fanOut(sites.map(({ where }) => ({ x: where.x, z: where.z })));
   for (const [k, { t, q, where }] of sites.entries()) {
-    const routes = q ? routesOf(graph, q) : [], { side: sd, level } = stances[k]!;
+    const routes = q ? ROUTES.get(t.id) ?? ROUTES.set(t.id, routesOf(graph, q)).get(t.id)! : [], { side: sd, level } = stances[k]!;
     const h = FAN.pole + level * FAN.step;
     const s = 1, group = new THREE.Group(), pennant = paint(512, 190, p => drawPennant(p, t, false));
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, h, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.5 }));
@@ -249,6 +254,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const camera = q && routes.length ? openingCamera(q, routes, missions[t.id]?.look?.camera) : null;
     flags.set(t.id, { tile: t, group, pennant, knob, hit, s, roads, camera });
   }
+  await nextFrame();
   // The picked mission's ring, the position held, the yarn and the tanks (moved to the picked mission by `show`).
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.0045, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.9), toneMapped: false }));
   ring.rotation.x = Math.PI / 2;
@@ -260,6 +266,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const t72 = await loadEnemy();
   for (let n = 0; n < 12 && t72; n++) { const copy = t72.clone(true); copy.visible = false; table.add(copy); tanks.push({ tank: copy, k: n % 4, phase: Math.floor(n / 4) * 0.06 + (n % 4) * 0.017 }); }
 
+  await nextFrame();
   // The plates and the start key.
   const status = paint(1024, 826, p => drawStatus(p, m, m.name, m.currency)), missionArt = paint(1024, 826, p => drawMission(p, undefined));
   const statusPlate = standingPlate(0.62, 0.5, status.texture), missionPlate = standingPlate(0.62, 0.5, missionArt.texture);
@@ -274,12 +281,14 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const goHit = new THREE.Object3D(); goHit.position.set(START_KEY.x, TABLE.top + 0.06, START_KEY.z);
   scene.add(statusPlate, missionPlate, go, goRing, tagFace, goHit);
 
+  await nextFrame();
   // The depot's shelf.
   const felt = box(SHELF.x1 - SHELF.x0 + 0.2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
   felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
   scene.add(felt);
   const shelf = new Map<string, Shelved>(), n = m.offers.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
+    if (k) await nextFrame();
     const o = m.offers[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.014, 24), new THREE.MeshStandardMaterial({ color: 0x54523f, roughness: 0.45, metalness: 0.4 }));
     base.position.set(x, y + 0.007, SHELF.z - 0.06); base.castShadow = true;
@@ -298,6 +307,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   }
 
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark';
+  /** What each painting last showed: painted again only when that changes (show() runs on every opening; each painting
+   * is a grain pass and an upload, about 0.1 s in all, which held the way back's first frame). */
+  const shown = new Map<string, string>();
+  const once = (name: string, what: unknown, paint: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); paint(); } };
   /** A model dimmed (too dear: its materials swapped for darkened copies) or put back. */
   const dim = (unit: THREE.Group | null, on: boolean) => unit?.traverse(o => {
     const mesh = o as THREE.Mesh, kept = mesh.userData as { lit?: THREE.Material; dark?: THREE.Material };
@@ -318,7 +331,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         const isPicked = tile.id === pick;
         f.s = isPicked ? 1.35 : 1;
         f.group.scale.setScalar(f.s);
-        f.pennant.redraw(p => drawPennant(p, tile, isPicked));
+        once(`flag ${tile.id}`, [tile, isPicked], () => f.pennant.redraw(p => drawPennant(p, tile, isPicked)));
         (f.knob.material as THREE.MeshStandardMaterial).color.set(!tile.isOpen ? 0x6d6c63 : isPicked ? INK.cerise : INK.blue);
       }
       const f = pick ? flags.get(pick) : undefined, q = pick ? balances.get(pick) : undefined;
@@ -333,17 +346,18 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         for (const road of f.roads) { const tube = new THREE.Mesh(new THREE.TubeGeometry(road, 120, 0.0032, 5), new THREE.MeshStandardMaterial({ color: 0xb3261f, roughness: 0.9 })); tube.castShadow = true; yarn.add(tube); }
         startedAt = t;
       }
-      status.redraw(p => drawStatus(p, next, next.name, next.currency));
-      missionArt.redraw(p => drawMission(p, next.missions.find(x => x.id === pick)));
+      once('status', [next.name, next.year, next.currency, next.stars, next.slots, next.gate, next.next], () => status.redraw(p => drawStatus(p, next, next.name, next.currency)));
+      const pickedTile = next.missions.find(x => x.id === pick);
+      once('mission', [pickedTile], () => missionArt.redraw(p => drawMission(p, pickedTile)));
       const tile = next.missions.find(x => x.id === pick);
-      keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, FACE.num, 'center'); });
+      once('key', [tile?.n], () => keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, FACE.num, 'center'); }));
       go.visible = goRing.visible = !!tile;
       next.offers.forEach((o, k) => {
         const s = shelf.get(o.id);
         if (!s) return;
         if (o.isHad && !s.tile.isHad) s.boughtAt = t;
         s.tile = o;
-        s.tag.redraw(p => drawTag(p, o, k));
+        once(`tag ${o.id}`, [o], () => s.tag.redraw(p => drawTag(p, o, k)));
         (s.base.material as THREE.MeshStandardMaterial).color.set(o.isHad ? 0xa8842e : 0x54523f);
         s.lamp.visible = o.isHad;
         dim(s.unit, !o.isHad && !o.canBuy);
