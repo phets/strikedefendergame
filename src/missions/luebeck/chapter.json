@@ -1,5 +1,6 @@
 {
   "id": "luebeck",
+  "name": "LÜBECK BAY",
   "area": "luebeck-1985",
   "patch": "patch-travemuende",
   "year": 1985,
@@ -14,7 +15,7 @@
       "price": 400,
       "asset": "hog",
       "set": {
-        "weapon.pattern.count": 45
+        "weapon.pattern.count": 60
       },
       "picto": "ammo"
     },
