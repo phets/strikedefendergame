@@ -39,6 +39,9 @@ export interface Mission {
   positions?: (Position & { id: string })[];
   /** Its entries by name (m, the area's frame). */
   entries: Record<string, [number, number]>;
+  /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
+   * amphibious types come in at them. */
+  landings?: Record<string, [number, number]>;
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs. */
   waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number };
   economy?: { start: number };
@@ -85,8 +88,13 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (k < 0) throw new Error(`mission ${m.id}: no position ${w.to}`);
     return k + 1;
   });
+  const landings = m.waves.list.map(w => {
+    const at = m.landings?.[w.entry];
+    if (at) for (const t of w.mix) if (!b.types[t]?.amphibious) throw new Error(`mission ${m.id}: ${t} cannot come in from the sea`);
+    return at ?? null;
+  });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots ?? [] };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots ?? [] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

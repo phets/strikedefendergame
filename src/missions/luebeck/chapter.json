@@ -6,7 +6,9 @@
   "year": 1985,
   "missions": [
     "luebeck-1",
-    "luebeck-3"
+    "luebeck-2",
+    "luebeck-3",
+    "luebeck-4"
   ],
   "offers": [
     {
@@ -20,12 +22,12 @@
       "picto": "ammo"
     },
     {
-      "id": "cobra-rounds",
+      "id": "light-rearm",
       "kind": "upgrade",
       "price": 400,
-      "asset": "cobra",
+      "asset": "light",
       "set": {
-        "weapon.rounds": 6
+        "rearm": 8
       },
       "picto": "ammo"
     },
@@ -37,14 +39,14 @@
       "picto": "aircraft"
     },
     {
-      "id": "heavy-rearm",
+      "id": "hog-armour",
       "kind": "upgrade",
-      "price": 500,
-      "asset": "heavy",
+      "price": 450,
+      "asset": "hog",
       "set": {
-        "rearm": 30
+        "pass.hp": 250
       },
-      "picto": "ammo"
+      "picto": "aircraft"
     }
   ],
   "pay": {

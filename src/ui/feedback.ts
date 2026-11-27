@@ -36,16 +36,16 @@ export function flash(el: Element | null | undefined, name: string): void {
 }
 
 /** A short-lived thing of the kit added to the page, taken out when its own animation ends. */
-function passing(className: string, html: string): HTMLElement {
-  const el = document.body.appendChild(Object.assign(document.createElement('div'), { className, innerHTML: html }));
+function passing(at: HTMLElement, className: string, html: string): HTMLElement {
+  const el = at.appendChild(Object.assign(document.createElement('div'), { className, innerHTML: html }));
   useKit(el, { id: 'kit-feedback-sheet', sheet });
   el.addEventListener('animationend', e => { if (e.target === el) el.remove(); });
   return el;
 }
 
 /** The feedback's player: `at()` is where on the screen the newest money was made, if it is in view. */
-export function feedback(at: () => { x: number; y: number } | null) {
-  useKit(document.body.appendChild(Object.assign(document.createElement('i'), { hidden: true })), { id: 'kit-feedback-sheet', sheet });
+export function feedback(at: () => { x: number; y: number } | null, host: HTMLElement = document.body) {
+  useKit(host.appendChild(Object.assign(document.createElement('i'), { hidden: true })), { id: 'kit-feedback-sheet', sheet });
   const slab = (id: string) => document.querySelector(`.assets .slab[data-id="${CSS.escape(id)}"]`);
   return {
     /** Plays `cues`. */
@@ -55,19 +55,19 @@ export function feedback(at: () => { x: number; y: number } | null) {
         if (c.is === 'bought') flash(document.querySelector(`.tray .item[data-id="buy-${CSS.escape(c.id.replace(/-\d+$/, ''))}"]`), 'snip');
         if (c.is === 'hit') for (const el of document.querySelectorAll('.assets, .economy, .hud, .wave-strip, .request')) flash(el, 'jolt');
         if (c.is === 'waveTick') flash(document.querySelector('.wave-strip'), 'tick');
-        if (c.is === 'waveBeaten') passing('wave-slip', `<div class="slip"><span>WAVE</span><b>${c.wave}</b><i class="stamp">${tickGlyph}</i></div>`);
+        if (c.is === 'waveBeaten') passing(host, 'wave-slip', `<div class="slip"><span>WAVE</span><b>${c.wave}</b><i class="stamp">${tickGlyph}</i></div>`);
         if (c.is === 'starMet' || c.is === 'starFailed') {
           // The star's row flashes; and a small tag of it (its label and figure) shows once at the top centre.
           const row = document.querySelector(`.objectives .row[data-id="${CSS.escape(c.id)}"]`);
           flash(row, c.is === 'starMet' ? 'lit' : 'fail');
-          if (row) passing(`star-tag ${c.is === 'starMet' ? 'met' : 'failed'}`, `<span>${row.querySelector('.label')?.textContent ?? ''}</span><b>${row.querySelector('.now')?.textContent ?? ''}</b>`);
+          if (row) passing(host, `star-tag ${c.is === 'starMet' ? 'met' : 'failed'}`, `<span>${row.querySelector('.label')?.textContent ?? ''}</span><b>${row.querySelector('.now')?.textContent ?? ''}</b>`);
         }
         if (c.is === 'over') document.documentElement.classList.add('kit-over');
         if (c.is === 'moneyIn') {
           const from = at(), to = document.querySelector('.economy .counter')?.getBoundingClientRect();
           if (!from || !to) continue;
           // The chit: it pops where the money was made, then flies to the funds on an arc, shrinking.
-          const chit = passing('kit-chit', `<b>+${c.amount}</b>`);
+          const chit = passing(host, 'kit-chit', `<b>+${c.amount}</b>`);
           chit.style.left = `${from.x}px`;
           chit.style.top = `${from.y}px`;
           chit.style.setProperty('--dx', `${to.left + to.width / 2 - from.x}px`);
