@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "smoke": "node tools/smoke.mjs",
     "smoke:owner": "node tools/smokeOwner.mjs",
+    "check:offbattle": "node tools/offBattle.mjs",
+    "check:merge": "npm run check && npm run check:offbattle",
     "check": "npm run lint && npm run build && npm run test && npm run smoke && npm run smoke:owner",
     "preview": "node tools/preview.mjs",
     "hooks": "git config core.hooksPath .githooks",
