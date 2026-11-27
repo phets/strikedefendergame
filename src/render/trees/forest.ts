@@ -19,7 +19,7 @@ import * as THREE from 'three/webgpu';
 import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
 import type { AreaTrees } from './areaForest';
 import { loadTree, type TreeFile } from './treeStands';
-import { uploadUsed } from '../uploadUsed';
+import { set4, uploadUsed } from '../uploadUsed';
 
 /** The bands' outer distances, m. */
 // The bands the full-area measure chose (its first run, 140 / 1000 / 1600 / 4000 m, took 17.6 and 24.3 ms over the
@@ -210,7 +210,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
         if (band === 'standIn') {
           const i = counts.standIn[v]!++;
           if (4 * (i + 1) > feet[v]!.length) feet[v] = grow(feet[v]!, 4 * (i + 1));
-          feet[v]!.set([trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!, s], 4 * i);
+          set4(feet[v]!, 4 * i, trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!, s);
           continue;
         }
         const i = counts[band][v]!++;
