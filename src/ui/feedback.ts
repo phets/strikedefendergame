@@ -53,7 +53,7 @@ export function feedback(at: () => { x: number; y: number } | null, host: HTMLEl
       for (const c of cues) {
         if (c.is === 'ready') flash(slab(c.id), c.isFirst ? 'fresh' : 'hop');
         if (c.is === 'bought') flash(document.querySelector(`.tray .item[data-id="buy-${CSS.escape(c.id.replace(/-\d+$/, ''))}"]`), 'snip');
-        if (c.is === 'hit') for (const el of document.querySelectorAll('.assets, .economy, .hud, .wave-strip, .request')) flash(el, 'jolt');
+        if (c.is === 'hit') for (const el of document.querySelectorAll('.assets, .economy, .request')) flash(el, 'jolt');
         if (c.is === 'waveTick') flash(document.querySelector('.wave-strip'), 'tick');
         if (c.is === 'waveBeaten') passing(host, 'wave-slip', `<div class="slip"><span>WAVE</span><b>${c.wave}</b><i class="stamp">${tickGlyph}</i></div>`);
         if (c.is === 'starMet' || c.is === 'starFailed') {

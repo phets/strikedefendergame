@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { edgePoint } from './edgeChip';
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
 import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
@@ -125,8 +126,7 @@ function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boo
   const scale = (0.24 * vh) / 1080, pw = 512 * scale, ph = 340 * scale, r = Math.hypot(pw, ph) / 2 + 6, m = r + 26;
   let dx = at.x - vw / 2, dy = at.y - vh / 2;
   if (!at.isVisible) { dx = -dx; dy = -dy; }
-  const k = Math.min((vw / 2 - m) / Math.max(1e-6, Math.abs(dx)), (vh / 2 - m) / Math.max(1e-6, Math.abs(dy)));
-  const x = vw / 2 + dx * k, y = vh / 2 + dy * k, a = Math.atan2(dy, dx);
+  const { x, y } = edgePoint(dx, dy, vw, vh, m), a = Math.atan2(dy, dx);
   // The arrow out of the plate toward the entry, beating.
   const tip = r + 14 + 6 * beat, arrow = [[tip, 0], [r - 4, 14], [r - 4, -14]].map(([u, v]) => `${(x + Math.cos(a) * u! - Math.sin(a) * v!).toFixed(1)},${(y + Math.sin(a) * u! + Math.cos(a) * v!).toFixed(1)}`).join(' ');
   return `<g class="pane wave-entry"><polygon points="${arrow}" fill="${RED}"/>`

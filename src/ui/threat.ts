@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { edgePoint } from './edgeChip';
 import { appear, ink, isLowGfx, label, line, marksNow, stroke, tint, type MarkStyle } from './marks';
 import { catchBox } from './pane';
 import type { AaSpec } from '../rules/air';
@@ -156,8 +157,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     if (q.isVisible && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h) continue;
     let dx = q.x - w / 2, dy = q.y - h / 2;
     if (!q.isVisible) { dx = -dx; dy = -dy; }
-    const edge = 34, k = Math.min((w / 2 - edge) / Math.max(1e-6, Math.abs(dx)), (h / 2 - edge) / Math.max(1e-6, Math.abs(dy)));
-    const x = w / 2 + dx * k, y = h / 2 + dy * k, a = Math.atan2(dy, dx), r = 13;
+    const { x, y } = edgePoint(dx, dy, w, h, 34), a = Math.atan2(dy, dx), r = 13;
     svg += `<g class="pane">${catchBox(x, y, r + 10)}<polygon points="${x + Math.cos(a) * (r + 10)},${y + Math.sin(a) * (r + 10)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}" fill="${ink(m.chip.plane)}"/>`
       + `<circle cx="${x}" cy="${y}" r="${r}" fill="${ink(m.chip.planeDark)}" stroke="${ink(m.chip.plane)}" stroke-width="2"/><path d="M${x},${y - 8}L${x + 7},${y + 6}L${x},${y + 2}L${x - 7},${y + 6}Z" fill="${ink(m.chip.planeInk)}"/></g>`;
   }

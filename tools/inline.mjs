@@ -6,10 +6,23 @@ import { join } from 'node:path';
 
 const DIST = 'dist';
 let html = readFileSync(join(DIST, 'index.html'), 'utf8');
+// The Basis transcoder inside the page too (the stopwatch's model has a KTX2 texture, src/ui/stopwatch.ts): a page
+// opened from disk cannot fetch it, so a small script answers the transcoder's two fetches from the page (as the look's
+// build does for all its files, tools/lookGame.mjs).
+const BASIS = 'node_modules/three/examples/jsm/libs/basis';
+const transcoder = Object.fromEntries(['basis_transcoder.js', 'basis_transcoder.wasm'].map(f => [f, readFileSync(join(BASIS, f)).toString('base64')]));
+const shim = `<script>(() => {
+  const files = ${JSON.stringify(transcoder)}, real = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input.url, name = Object.keys(files).find(f => url.split('?')[0].endsWith('/' + f));
+    if (!name) return real(input, init);
+    return new Response(Uint8Array.from(atob(files[name]), c => c.charCodeAt(0)), { headers: { 'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' } });
+  };
+})();</script>`;
 html = html.replace(/<script type="module" crossorigin src="\.\/(assets\/[^"]+\.js)"><\/script>/g, (_, file) => {
   // Kept from ending the script element early.
   const code = readFileSync(join(DIST, file), 'utf8').replace(/<\/script/g, '<\\/script');
-  return `<script type="module">${code}</script>`;
+  return `${shim}<script type="module">${code}</script>`;
 });
 html = html.replace(/<link rel="stylesheet" crossorigin href="\.\/(assets\/[^"]+\.css)">/g, (_, file) => `<style>${readFileSync(join(DIST, file), 'utf8')}</style>`);
 if (/src="\.\/assets\//.test(html)) throw new Error('inline: a script was left outside the page');

@@ -104,6 +104,9 @@ export interface View {
   /** Fades from `from` (the sand table's last frame, src/game/stage.ts Handover) into the battle over `seconds` s, from
    * the next frame drawn (the one-page plan's seam). The look's; the stand-in cuts. */
   crossFade?(from: THREE.RenderTarget, seconds?: number): void;
+  /** What stands over the world in screen space (the stopwatch, the look's aircraft window): a scene and its camera,
+   * drawn over the picture each frame it is drawn. */
+  readonly overlay?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   dispose(): void;
 }
 
@@ -116,7 +119,7 @@ function placeCamera(cam: THREE.PerspectiveCamera, v: CameraState, area: Area): 
 }
 
 /** The picture over `area`, drawing into `canvas`. */
-export async function createView(area: Area, canvas: HTMLCanvasElement, hints: { renderer?: THREE.WebGPURenderer } = {}): Promise<View> {
+export async function createView(area: Area, canvas: HTMLCanvasElement, hints: { renderer?: THREE.WebGPURenderer; overlayParts?: readonly THREE.Object3D[] } = {}): Promise<View> {
   // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
   const isOwn = !hints.renderer;
   const renderer = hints.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
@@ -142,19 +145,24 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
   /** The metres one pixel covers at a point of the rules' frame. */
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
 
+  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
+  for (const o of hints.overlayParts ?? []) overlay.scene.add(o);
   const view: View = {
-    backend,
+    backend, overlay,
     draw(s) {
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();
       units.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       planes.update(s.aircraft, perPx);
       renderer.render(scene, cam);
+      // The overlay over it (the stopwatch): the picture kept, the depth cleared.
+      if (overlay.scene.children.length) { renderer.autoClearColor = false; renderer.render(overlay.scene, overlay.camera); renderer.autoClearColor = true; }
     },
     resize(w, h) {
       renderer.setSize(w, h, false);
       cam.aspect = w / Math.max(1, h);
       cam.updateProjectionMatrix();
+      overlay.camera.aspect = cam.aspect; overlay.camera.updateProjectionMatrix();
     },
     groundAt(px, py) {
       const r = canvas.getBoundingClientRect();

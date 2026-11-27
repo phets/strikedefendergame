@@ -102,7 +102,7 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void }
+export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[] }
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
@@ -147,6 +147,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const progress = options.onProgress ?? (() => {});
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(slicer ? { step: () => slicer.step() } : {}) });
   progress(BUILT_SHARE * 0.8);
+  // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
+  // chain, its pipelines and textures made before play (Rendering's agreement with the UI expert, 2026-11-27).
+  for (const o of options.overlayParts ?? []) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: cam, patch } = look;
@@ -373,6 +376,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
+    overlay: look.overlay,
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; },
     draw(s: Snapshot) {
