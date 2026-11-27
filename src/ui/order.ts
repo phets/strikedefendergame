@@ -135,7 +135,15 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     c.order(start, cursor ?? toGround(e) ?? start);
     start = null;
   }, { signal });
-  window.addEventListener('keydown', e => { if (e.code === 'Escape') cancel(); }, { signal });
+  // Escape during the drag cancels it and nothing else: taken in the capture phase and stopped there, so the pause
+  // panel's Escape (src/ui/pausePanel.ts, also capture, set up after the orders in src/game/app.ts) never sees it.
+  // With no drag it passes on, and Escape opens the panel as usual.
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'Escape' || !start) return;
+    cancel();
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, { capture: true, signal });
 
   /** The marks of the style in use, taken at each drawing. */
   let m: MarkStyle = marksNow();

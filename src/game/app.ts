@@ -275,6 +275,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     pickedAt = performance.now();
   });
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
+  // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
   const panel = pausePanel(pauseActionsOf(audio, clock), root, signal);
   const plate = clockPlate(status, clock, () => panel.toggle(), signal);
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
