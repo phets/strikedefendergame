@@ -96,8 +96,10 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     const place = placeOf(id);
     if (world && isSamePlace(world.place, place)) return world;
     world?.dispose();
-    world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal);
-    return world;
+    const made = world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal), from = performance.now();
+    // Its place and how long it took, for the checks (tools/smokeOwner.mjs), once built.
+    made.ready.then(() => { if (world === made) Object.assign(document.body.dataset, { world: `${place.area}/${place.patch}`, worldMs: String(Math.round(performance.now() - from)) }); }, () => {});
+    return made;
   };
   /** Back on the table from mission `id`'s battle `run`, the result's screen `shown` taken away: the progress read
    * again, the table pulled out from the battle's last camera, and mission `next` started from it when one is given. */

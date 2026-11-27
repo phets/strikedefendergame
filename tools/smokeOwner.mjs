@@ -105,6 +105,10 @@ try {
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   await seen(page, 'chapter');
   await watchPage(page);
+  // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
+  // screen; its time reported.
+  await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
+  steps.push(`world ${await page.evaluate(() => document.body.dataset.world)} built behind the table in ${await page.evaluate(() => document.body.dataset.worldMs)} ms`);
   await page.click('[data-smoke="start"]');
   const { mission, t1, t2 } = await running(page);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
