@@ -38,3 +38,10 @@ export function missingHere() {
   const texts = Object.fromEntries(sources('src').map(p => [p.replaceAll('\\', '/'), readFileSync(p, 'utf8')]));
   return missingPacked(texts, existsSync, dir => existsSync(dir) ? readdirSync(dir) : []);
 }
+
+/** The packed files a built script `code` still fetches at run time: Vite leaves `new URL("…packed/…", import.meta.url)`
+ * as it was when the file was missing at build time (it inlines the ones it finds), which a page opened from disk cannot
+ * fetch. Each as `packed/<path>`. */
+export function leftToFetch(code) {
+  return [...new Set([...code.matchAll(/new URL\(\s*["'`]([^"'`]*?\bpacked\/[^"'`]+)["'`]\s*,\s*import\.meta\.url\s*\)/g)].map(m => m[1].slice(m[1].indexOf('packed/'))))].sort();
+}
