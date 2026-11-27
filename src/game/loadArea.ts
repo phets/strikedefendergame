@@ -1,18 +1,14 @@
 /**
- * The area package loaded by the page. Its files are imported as URLs, which the build inlines as data URLs
- * (vite.config.ts), so the one HTML file opened from disk carries its ground with it; the grid is gunzipped in the page.
- * The roads come from the engine track's baked network (network.json: every road of the area) when the package has
- * it, else from roads.json (step A's one traced road).
+ * The area package loaded by the page: the one its mission names (src/game/outerLoop.ts `Play.area`: the mission's
+ * chapter's), Point Alpha's when none. Its files come by URL (src/area/areaFiles.ts) and are fetched only for the area
+ * played; the grid is gunzipped in the page. The roads come from the engine track's baked network (network.json: every
+ * road of the area) when the package has it, else from roads.json (step A's one traced road).
  *
  * @module
  */
 import { makeArea, type Area, type AreaFile, type Road } from '../area/area';
-import groundJson from '../../areas/pointalpha-1985/ground.json?url';
-import groundBin from '../../areas/pointalpha-1985/ground.bin?url';
-import roadsJson from '../../areas/pointalpha-1985/roads.json?url';
+import { areaFile, DEFAULT_AREA } from '../area/areaFiles';
 
-/** The baked road network's file, if the package has one (a glob, so its absence is no build error). */
-const NETWORK = Object.values(import.meta.glob('../../areas/pointalpha-1985/network.json', { query: '?url', import: 'default', eager: true }))[0] as string | undefined;
 /** The network format this reader knows (tools/bake/package.ts writes it; agreed between the tracks). */
 const NETWORK_VERSION = 'plain-1';
 
@@ -22,18 +18,26 @@ async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** The area's roads: the baked network's (its version checked: a package and a reader that disagree fail loudly), or
+/** Area `id`'s file `name`'s URL, or an error naming what is missing. */
+function fileOf(id: string, name: string): string {
+  const url = areaFile(id, name);
+  if (!url) throw new Error(`the area ${id} has no ${name}`);
+  return url;
+}
+
+/** Area `id`'s roads: the baked network's (its version checked: a package and a reader that disagree fail loudly), or
  * the one traced road. */
-async function roadsOf(): Promise<Road[]> {
-  if (!NETWORK) return (await (await fetch(roadsJson)).json()) as Road[];
-  const net = (await (await fetch(NETWORK)).json()) as { version: string; roads: Road[] };
+async function roadsOf(id: string): Promise<Road[]> {
+  const network = areaFile(id, 'network.json');
+  if (!network) return (await (await fetch(fileOf(id, 'roads.json'))).json()) as Road[];
+  const net = (await (await fetch(network)).json()) as { version: string; roads: Road[] };
   if (net.version !== NETWORK_VERSION) throw new Error(`the area's road network is format ${net.version}; this game reads ${NETWORK_VERSION}`);
   return net.roads;
 }
 
-/** Point Alpha's area (the one the game plays for now: docs/STRIKE-GAME-PLAN.md). */
-export async function loadArea(): Promise<Area> {
-  const file = (await (await fetch(groundJson)).json()) as AreaFile;
-  const raw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
-  return makeArea(file, raw, await roadsOf());
+/** Area `id` (Point Alpha's when none: docs/STRIKE-GAME-PLAN.md). */
+export async function loadArea(id: string = DEFAULT_AREA): Promise<Area> {
+  const file = (await (await fetch(fileOf(id, 'ground.json'))).json()) as AreaFile;
+  const raw = await gunzip(await (await fetch(fileOf(id, 'ground.bin'))).arrayBuffer());
+  return makeArea(file, raw, await roadsOf(id));
 }

@@ -24,7 +24,12 @@ import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
-export interface Play { seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean; stars(): StarView[] }; camera?: OpeningCamera }
+export interface Play {
+  seed: number; watch?: (s: Battle) => { afterStep(b: Balance): boolean; stars(): StarView[] }; camera?: OpeningCamera;
+  /** Where it is played: its chapter's area and the patch drawn (the mission's own, else its chapter's). Absent for
+   * the endless battle: Point Alpha's, Geisa's patch. */
+  place?: { area: string; patch: string };
+}
 
 /** The browser's storage, or a map for this page only where it is refused. */
 function storeOf(): Store {
@@ -113,5 +118,7 @@ export function beginPlay(table: Balance): Play | undefined {
   if (!m || !c) { showChapter(store, g, table); return undefined; }
   Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
   showScreen({ is: 'mission', id: m.id });
-  return { seed: m.seed, watch: s => watchMission(store, g, c, m, s), ...(m.look?.camera ? { camera: m.look.camera } : {}) };
+  // (A mission's own patch, `patch` in its file, where its chapter's does not hold it: GAMEPLAY's BRIDGE.)
+  const place = { area: c.area, patch: (m as { patch?: string }).patch ?? c.patch };
+  return { seed: m.seed, watch: s => watchMission(store, g, c, m, s), place, ...(m.look?.camera ? { camera: m.look.camera } : {}) };
 }

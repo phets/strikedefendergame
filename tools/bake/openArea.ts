@@ -489,8 +489,8 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     const [cx, cy] = f.to(p.at), px0 = Math.round((cx - p.size / 2) / COVER_STEP) * COVER_STEP, py0 = Math.round((cy - p.size / 2) / COVER_STEP) * COVER_STEP;
     const n = p.size / COVER_STEP + 1, r = raster(px0, py0, COVER_STEP, n, n, LAND.grass);
     paintCover(r, areas, coast, f);
-    const church = p.church ? f.to(p.church).map(Math.round) : [Math.round(cx), Math.round(cy)];
-    return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: { x: church[0], y: church[1] }, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64') };
+    const church = p.church ? f.to(p.church).map(Math.round) : null;
+    return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: church ? { x: church[0]!, y: church[1]! } : null, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64') };
   });
   writeFileSync(rawOut, JSON.stringify({ made: new Date().toISOString(), frame: { centre: f.centre, kx: f.kx, ky: f.ky }, sources: SOURCES, cover,
     tiles: [{ key: cfg.id, attribution: CREDITS, lines: rawLines, buildings: rawBuildings, worship, trees: { pts: treePts, scale, kinds } }] }));
