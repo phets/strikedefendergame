@@ -497,7 +497,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     backend: 'webgpu',
     overlay: look.overlay,
     listen(on) { picks = on; },
-    restartTiming() { lastFrameAt = 0; },
+    restartTiming() { lastFrameAt = 0; ladder.restart(); },
     draw(s: Snapshot) {
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
       if (!isSizing) { isSizing = true; if (own) put(own); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
