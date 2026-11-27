@@ -22,7 +22,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { delimiter, dirname, join } from 'node:path';
 
@@ -145,6 +145,13 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   for (const surface of ['floor', 'wall']) for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data']] as const) {
     const from = `assets/room/${surface}_${name}.png`, out = `packed/room/${surface}_${name}.ktx2`;
     packImage(from, out, kind);
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
+  // The map room's far tables' pictures (tools/bake/relief.mjs: each area's look world from above), and their boxes.
+  for (const name of existsSync('assets/relief') ? readdirSync('assets/relief').filter(f => f.endsWith('.png')) : []) {
+    const area = name.slice(0, -4), from = `assets/relief/${name}`, out = `packed/relief/${area}.ktx2`;
+    packImage(from, out, 'colour');
+    copyFileSync(`assets/relief/${area}.json`, `packed/relief/${area}.json`);
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
   writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));
