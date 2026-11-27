@@ -102,7 +102,7 @@ function show(s: Slab, key: string, value: string, write: (value: string) => voi
 }
 
 /** The rack in `host`: `pick(k)` is called with the asset's index when its key or slab is pressed. */
-export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void) {
+export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, signal?: AbortSignal) {
   host.className = 'assets';
   useKit(host);
   host.innerHTML = '<div class="rack"><div class="slabs"></div><div class="deck"></div><div class="rail kit-solid"></div></div>';
@@ -114,7 +114,7 @@ export function assetList(host: HTMLElement, first: readonly AssetSpec[], pick: 
     const k = slabs.findIndex(s => s.root.contains(e.target as Node));
     if (k >= 0) pick(k);
   });
-  window.addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < assets.length) pick(k); });
+  window.addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < assets.length) pick(k); }, { signal });
   /** The slabs made to follow `list`: one that stays is kept as it is, a new one slides in, one gone is taken out. */
   const rebuild = (list: readonly AssetSpec[]) => {
     assets = list;

@@ -38,7 +38,7 @@ function row(s: StarView): string {
 }
 
 /** The unit in `host`; returns its update for each frame. */
-export function objectives(host: HTMLElement) {
+export function objectives(host: HTMLElement, signal?: AbortSignal) {
   host.className = 'objectives none';
   useKit(host, { id: 'kit-objectives-sheet', sheet });
   host.innerHTML = '<div class="unit"></div>';
@@ -47,7 +47,7 @@ export function objectives(host: HTMLElement) {
   host.addEventListener('pointerdown', e => e.stopPropagation());
   /** Where the pointer last was. */
   const pointer = { x: -1e6, y: -1e6 };
-  window.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; });
+  window.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; }, { signal });
   let shown = '', isSlim = false;
   return {
     /** The unit for this frame: its rows written only when a star changes; slim while a call is drawn near it. */

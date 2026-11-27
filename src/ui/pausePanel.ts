@@ -62,8 +62,8 @@ export const HOLD_MS = 600;
 const ARC = '<svg class="arc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/></svg>';
 
 /** The panel, added to the page; returns its opening, and its update for each frame. */
-export function pausePanel(actions: PauseActions) {
-  const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
+export function pausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
+  const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
   useKit(host, { id: 'kit-pause-sheet', sheet });
   const cap = (name: string, glyph: string, more = '') => `<button class="cap ${name}" data-do="${name}" data-sound="tile" tabindex="-1">${glyph}${more}</button>`;
   const level = (k: number, glyph: string) => `<div class="level" data-level="${k}"><i></i>${cap(`level${k}`, glyph, ARC)}</div>`;
@@ -117,7 +117,7 @@ export function pausePanel(actions: PauseActions) {
     if (el === lever) { lever.setPointerCapture(e.pointerId); slide(e); } else press(el);
   });
   lever.addEventListener('pointermove', e => { if (lever.hasPointerCapture(e.pointerId)) slide(e); });
-  window.addEventListener('pointerup', release);
+  window.addEventListener('pointerup', release, { signal });
   // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (the request tray), and
   // while the panel is open the keys are its own.
   window.addEventListener('keydown', e => {
@@ -131,8 +131,8 @@ export function pausePanel(actions: PauseActions) {
     else if ((e.code === 'Minus' || e.code === 'Equal') && at === lever) actions.setVolume(Math.round(actions.volume() * VOLUME_STEPS + (e.code === 'Equal' ? 1 : -1)) / VOLUME_STEPS);
     else if (e.code === 'Enter' && !e.repeat) press(at);
     shown = '';
-  }, true);
-  window.addEventListener('keyup', e => { if (e.code === 'Enter') release(); }, true);
+  }, { capture: true, signal });
+  window.addEventListener('keyup', e => { if (e.code === 'Enter') release(); }, { capture: true, signal });
   return {
     isOpen,
     /** Opens the panel (the clock's menu cap), or closes it. */
