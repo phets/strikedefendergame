@@ -285,7 +285,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // wave's strip; in the view's overlay where it has one.
   const watch = await stopwatch(status, clock, () => panel.toggle(), gpu.renderer, signal);
   // (?nowatch: a test switch for the measures, the watch left out of the picture.)
-  if (view.overlay && !new URLSearchParams(location.search).has('nowatch')) watch.attach(view.overlay);
+  if (view.overlay && !new URLSearchParams(location.search).has('nowatch')) await watch.attach(view.overlay);
   signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {

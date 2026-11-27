@@ -209,8 +209,13 @@ export async function stopwatch(host: HTMLElement, clock: Clock, menu: () => voi
   let shown = '', ticked = -1, leaving = 0, placedW = 0, placedH = 0, overCheck = 0, isOver = false;
   let second = -1, next = -2, speed = -1, stopped = false, scale = -1, wave = -1;
   return {
-    /** Puts the watch in a view's overlay (its scene and camera). */
-    attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; overlay.scene.add(watch); placedW = 0; },
+    /** Puts the watch in a view's overlay (its scene and camera), its shaders compiled and its first paintings made before
+     * the battle's first frame (else they cost that frame about 180 ms: smoke:owner's early frames). */
+    async attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) {
+      camera = overlay.camera; overlay.scene.add(watch); placedW = 0;
+      dial.redraw(p => drawDial(p, watchLook(0, clock.speed, clock.isPaused, false, { wave: 0, next: null })));
+      await renderer.compileAsync(overlay.scene, overlay.camera);
+    },
     /** Takes it out of the overlay and frees what it holds on the GPU (its file's parts stay for the page). */
     dispose() { setKeepOut(null); watch.removeFromParent(); dial.texture.dispose(); subArt.texture.dispose(); env.dispose(); host.replaceChildren(); },
     /** The watch for this frame: game time `time`, the battle lost or not, the panels' model's wave and next. */
