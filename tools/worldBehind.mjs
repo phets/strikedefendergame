@@ -8,6 +8,7 @@
 //   WORLD_TRIPS=3: the world built and freed that many times, the renderer's GPU memory read after each (a leak check)
 import { existsSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'vite';
 
 const [area = 'pointalpha-1985', patch = 'patch-geisa'] = process.argv.slice(2);
@@ -50,6 +51,15 @@ try {
       // (What three uploads gets a 'dispose' listener: those added during a build and never freed after it, listed.)
       const T = await import(performance.getEntriesByType('resource').map(e => e.name).find(n => /deps\/three_webgpu\.js/.test(n)));
       const add = T.EventDispatcher.prototype.addEventListener, live = new Set();
+      // (Every GPU buffer the backend makes and frees, for the attributes left after a free.)
+      const be = gpu.renderer.info, made = new Map();
+      for (const fnName of Object.getOwnPropertyNames(Object.getPrototypeOf(be)).filter(n => /^create\w*Attribute$/.test(n))) {
+        const f = be[fnName]; if (!f) continue;
+        be[fnName] = function (attr, ...rest) { const a = attr; made.set(a, `${fnName.replace('create', '')} ${a.constructor.name} items ${a.array?.length ?? 0} x${a.itemSize ?? a.stride ?? ''} ${(a.array?.byteLength ?? 0) >> 20}MB ${attr.name ?? ''}`); return f.call(this, attr, ...rest); };
+      }
+      const destroy = be.destroyAttribute;
+      be.destroyAttribute = function (attr) { made.delete(attr); return destroy.call(this, attr); };
+      window.__made = made;
       T.EventDispatcher.prototype.addEventListener = function (type, fn) { if (type === 'dispose' && !this.__tracked) { this.__tracked = true; live.add(this); add.call(this, 'dispose', () => live.delete(this)); } return add.call(this, type, fn); };
       for (let k = 1; k <= trips; k++) {
         const w = prepareLookWorld(gpu, { area, patch }, new AbortController().signal);
@@ -57,16 +67,33 @@ try {
         out.push({ at: `built ${k}`, ...read() });
         w.dispose();
         await new Promise(f => setTimeout(f, 500));
-        out.push({ at: `freed ${k}`, ...read(), freed: window.__look?.freed ?? null });
+        out.push({ at: `freed ${k}`, ...read(), freed: window.__look?.freed ?? null, post: window.__look?.postFreed ?? null });
         if (k === 1) {
           const kinds = {};
-          for (const o of live) { const name = `${o.type ?? o.constructor?.name}${o.isTexture ? ` ${o.image?.width ?? ''}x${o.image?.height ?? ''}${o.image?.depth ? 'x' + o.image.depth : ''}` : ''} ${o.name ?? ''}`.trim(); kinds[name] = (kinds[name] ?? 0) + 1; }
-          out.push({ at: 'left after freed 1', kinds: Object.entries(kinds).sort((a, b) => b[1] - a[1]).slice(0, 25) });
+          for (const o of live) {
+            if (!o.isTexture) continue;
+            const w = o.image?.width ?? 0, h = o.image?.height ?? 0, d = o.image?.depth ?? 1, name = `${o.constructor?.name} ${w}x${h}x${d} ${o.name ?? ''} rt:${o.renderTarget ? o.renderTarget.constructor.name : '-'} src:${o.userData?.from ?? ''}`.trim();
+            const k = kinds[name] ??= { n: 0, mb: 0 }; k.n++; k.mb += (w * h * d * 4) / 1e6;
+          }
+          const bufs = {}; for (const [a, label] of made) { const key = label.replace(/items \d+/, 'items N'); const b = bufs[key] ??= { n: 0, mb: 0 }; b.n++; b.mb += (a.array?.byteLength ?? 0) / 1e6; }
+          out.push({ at: 'buffers left after freed 1', kinds: Object.entries(bufs).sort((x, y) => y[1].mb - x[1].mb).slice(0, 15).map(([k, v]) => `${v.n} x ${k} = ${v.mb.toFixed(0)} MB`) });
+          out.push({ at: 'textures left after freed 1', kinds: Object.entries(kinds).sort((a, b) => b[1].mb - a[1].mb).slice(0, 20).map(([k, v]) => `${v.n} x ${k} = ${v.mb.toFixed(0)} MB`) });
         }
       }
       return out;
     }, { area, patch, trips });
     for (const m of mem) console.log(JSON.stringify(m));
+    // The card's own used memory (nvidia-smi, where there is one), after each build and free: what three's counts cannot
+    // see (its accounting counts a buffer once for each view of it, and frees views it never counts).
+    const card = () => { try { return Number(execFileSync('nvidia-smi', ['--query-gpu=memory.used', '--format=csv,noheader,nounits'], { encoding: 'utf8' }).trim().split(/\s+/)[0]); } catch { return null; } };
+    const seen = [{ at: 'start', cardMb: card() }];
+    for (let k = 1; k <= trips; k++) {
+      await page.evaluate(async ({ area, patch }) => { const { pageGpu } = await import('/src/game/gpu.ts'), { prepareLookWorld } = await import('/src/render/look/lookWorld.ts'); const w = prepareLookWorld(await pageGpu(), { area, patch }, new AbortController().signal); await w.ready; window.__world = w; }, { area, patch });
+      await page.waitForTimeout(1500); seen.push({ at: `built ${k}`, cardMb: card() });
+      await page.evaluate(() => { window.__world.dispose(); window.__world = null; });
+      await page.waitForTimeout(3000); seen.push({ at: `freed ${k}`, cardMb: card() });
+    }
+    console.log(JSON.stringify({ card: seen }));
     const freed = mem.filter(m => m.at.startsWith('freed')), first = freed[0], lastOne = freed[freed.length - 1];
     if (first && lastOne && lastOne.mb > first.mb * 1.15 + 20) { console.error(`worldBehind: GPU memory grew over the trips, ${first.mb} -> ${lastOne.mb} MB`); code = 1; }
   }

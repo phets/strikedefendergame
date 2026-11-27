@@ -21,6 +21,7 @@ import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix,
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
 import { uploadUsed } from '../uploadUsed';
+import { sharedGeometry } from '../disposeScene';
 
 /** The chunk's side, m, and the distance inside which a chunk draws its trees at the near level, m. */
 const CHUNK = 100, NEAR = 140;
@@ -143,7 +144,8 @@ export async function treeStands(bin: Float32Array, urls: readonly string[]): Pr
 
 /** An instanced mesh of part `p` for up to `n` trees, casting and receiving shadows. */
 function instanced(p: Level[number], n: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(p.geometry, p.material, Math.max(1, n));
+  // (On a geometry of its own: freed with it, its instances go too, ../disposeScene.ts sharedGeometry.)
+  const mesh = new THREE.InstancedMesh(sharedGeometry(p.geometry), p.material, Math.max(1, n));
   mesh.count = 0;
   mesh.castShadow = mesh.receiveShadow = true;
   // The stands span the patch; the lists are rebuilt for the camera, so three's own culling of the whole is not needed.

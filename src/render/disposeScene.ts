@@ -15,7 +15,7 @@ type Freeable = { dispose(): void };
 
 /** Every texture reachable from `root` (a material or a node), into `out`: its properties, and its nodes' values, at
  * most `depth` steps down (a node graph is a DAG, `seen` keeps it to one visit a node). */
-function texturesOf(root: unknown, out: Set<THREE.Texture>, seen: Set<unknown>, depth = 12, buffers?: Set<THREE.BufferAttribute>): void {
+function texturesOf(root: unknown, out: Set<THREE.Texture>, seen: Set<unknown>, depth = 200, buffers?: Set<THREE.BufferAttribute>): void {
   if (!root || typeof root !== 'object' || seen.has(root) || depth < 0) return;
   seen.add(root);
   if ((root as THREE.Texture).isTexture) { out.add(root as THREE.Texture); return; }
@@ -43,7 +43,7 @@ export function disposeScene(scene: THREE.Object3D, extra: readonly Freeable[] =
   for (const o of objects) {
     const m = o as THREE.Mesh, light = o as THREE.DirectionalLight;
     if (m.geometry) geometries.add(m.geometry);
-    for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) { materials.add(mat); texturesOf(mat, textures, seen, 12, buffers); }
+    for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) { materials.add(mat); texturesOf(mat, textures, seen, 200, buffers); }
     const inst = o as THREE.InstancedMesh;
     if (inst.isInstancedMesh) { buffers.add(inst.instanceMatrix); if (inst.instanceColor) buffers.add(inst.instanceColor); }
     if (light.isLight) {

@@ -388,6 +388,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
       // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (the one-page
       // way back: a trip left about 1 GB, one-page-leak-2026-11-27.md).
+      report.postFreed = typeof (look.post as { dispose?(): void } | undefined)?.dispose;
       (look.post as { dispose?(): void } | undefined)?.dispose?.();
       disposeScene(look.overlay.scene, [], renderer);
       report.freed = disposeScene(scene, [], renderer);
