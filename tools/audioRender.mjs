@@ -29,6 +29,7 @@ import { speak } from '../src/audio/radio';
 import { latch } from '../src/audio/clicks';
 import { Music } from '../src/audio/music';
 const RATE = 44100;
+function batteryFire(c, o, heavy, t) { sfx.battery(c, o, heavy, t); const far = sfx.filter(c, 'lowpass', heavy ? 700 : 1000); far.connect(o); playClip(c, far, 'fire-arty-', { t, rate: heavy ? 0.8 : 1, gain: heavy ? 0.55 : 0.45 }); }
 function wav(buf) {
   const n = buf.length, ch = buf.numberOfChannels, data = new DataView(new ArrayBuffer(44 + n * ch * 2));
   const w = (o, s) => { for (let i = 0; i < s.length; i++) data.setUint8(o + i, s.charCodeAt(i)); };
@@ -58,6 +59,7 @@ async function oneShots(lenS, play) { const ctx = new OfflineAudioContext(2, RAT
 async function pass(model, height, speed, lenS) {
   const ctx = new OfflineAudioContext(2, RATE * lenS, RATE), out = mixer(ctx), sound = ENGINE_SOUNDS[model];
   const ear = { eye: { x: 0, y: 0, z: 2 }, right: { x: 1, y: 0 }, at: { x: 0, y: 300, z: 0 } };
+  await loadClips(ctx, CLIPS);
   const voice = new EngineVoice(ctx, sound, out);
   let last = null;
   for (let t = 0; t < lenS; t += 0.05) {
@@ -85,7 +87,7 @@ window.measureAll = async () => {
   RAW = true; const r = {
   'impact-small': await oneShots(4, (c, o) => blast(c, o, 10, 0.1)), 'impact-mid': await oneShots(6, (c, o) => blast(c, o, 30, 0.1)), 'impact-big': await oneShots(8, (c, o) => blast(c, o, 80, 0.1)),
   'knockedOut': await oneShots(6, (c, o) => cookOff(c, o, 0.1)), 'shotDown': await oneShots(5, (c, o) => sfx.shotDown(c, o, 0.1)),
-  'battery': await oneShots(4, (c, o) => sfx.battery(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.aaMissile(c, o, 0.1)),
+  'battery': await oneShots(4, (c, o) => batteryFire(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.aaMissile(c, o, 0.1)),
   'tankGun': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'gun', 0.1)), 'tow': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'tow', 0.1)),
   'earned': await oneShots(1, (c, o) => sfx.earned(c, o, 600, 0.1)), 'bought': await oneShots(1, (c, o) => sfx.bought(c, o, 0.1)),
   'ready': await oneShots(1, (c, o) => sfx.ready(c, o, 0.1)), 'denied': await oneShots(1, (c, o) => sfx.denied(c, o, 0.1)),
@@ -112,7 +114,7 @@ window.renderAll = async () => ({
   'radio': await oneShots(22, (c, o) => { let t = 0.2; for (const [kind, speaker] of CALLS) t += speak(c, o, { kind, speaker, isUrgent: false }, t) + 0.5; }),
   'gun-a10': await oneShots(9, (c, o) => { playClip(c, o, 'gun-a10-', { t: 0.2, take: 0, gain: 0.9 }); playClip(c, o, 'gun-a10-', { t: 4.4, take: 1, gain: 0.9 }); playClip(c, o, 'gun-a10-', { t: 6.8, take: 2, gain: 0.9 }); }),
   'epic-explosions': await oneShots(26, (c, o) => { [0.2, 0.45, 0.6, 0.9].forEach(t => blast(c, o, 8, t)); blast(c, o, 30, 2.2); blast(c, o, 80, 6); for (let k = 0; k < 8; k++) blast(c, o, 60, 11 + k * 0.32 + (k % 3) * 0.05); cookOff(c, o, 19); }),
-  'battery-and-guns': await oneShots(9, (c, o) => { sfx.battery(c, o, false, 0.2); sfx.battery(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),
+  'battery-and-guns': await oneShots(9, (c, o) => { batteryFire(c, o, false, 0.2); batteryFire(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),
   'panels': await oneShots(12, (c, o) => { sfx.earned(c, o, 50, 0.2); sfx.earned(c, o, 600, 0.8); sfx.bought(c, o, 1.6); sfx.ready(c, o, 2.4); sfx.denied(c, o, 3.2); sfx.pause(c, o, true, 4); sfx.pause(c, o, false, 4.8); sfx.wave(c, o, 5.6); sfx.alarm(c, o, 0.2, 8.6); sfx.lost(c, o, 9.6); }),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
