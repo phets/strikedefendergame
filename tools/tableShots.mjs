@@ -245,7 +245,7 @@ try {
   if (what.includes('profile')) {
     // The rebuild behind the result and the open() after it (prepareTrip) under the CPU profiler: every piece of work
     // the page ran in one go for over 8 ms (the frame's share), with the functions that took it, to slice them.
-    const page = await open(SEEDED, `rung=${rungs[0]}`);
+    const page = await open(SEEDED, `rung=${rungs[0]}${process.env.PROFILE_Q ? `&${process.env.PROFILE_Q}` : ''}`);
     await page.waitForTimeout(1500);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Profiler.enable');
