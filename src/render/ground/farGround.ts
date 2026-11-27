@@ -119,8 +119,9 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
 }
 
 /** `farGround` in pieces (src/render/look/paced.ts): a yield every few rows and through its normals and bounds; out to
- * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area). */
-export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH): Pieces<THREE.Mesh> {
+ * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area), and over the patch too where
+ * `isWhole` (the bake draws the whole area in this one paint). */
+export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false): Pieces<THREE.Mesh> {
   const b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2, height = farHeight(grid, patch, surfaceAt);
   const outside = outsideOf(patch);
   const i0 = Math.max(0, Math.floor((cx - reach - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + reach - grid.x0) / grid.step));
@@ -136,7 +137,7 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
     wa.set(cw.slice(0, 4), 4 * v);
     wb.set(cw.slice(4, 6), 2 * v);
     // Cells wholly deeper in the patch than BLEND are left out.
-    if (i < w - 1 && j < h - 1 && Math.max(d, outside(x + grid.step, y + grid.step), outside(x + grid.step, y), outside(x, y + grid.step)) > -BLEND) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
+    if (i < w - 1 && j < h - 1 && (isWhole || Math.max(d, outside(x + grid.step, y + grid.step), outside(x + grid.step, y), outside(x, y + grid.step)) > -BLEND)) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -182,7 +183,8 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   const farmShare = A.y.div(total), inside = step(outOf(crops.middle).add(crops.pick.mul(120)), float(-60)).mul(step(out, float(0)));
   // (A made-up field is drawn whole or not at all; the other land dissolves into the patch as before.)
   const dissolve = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60)));
-  mat.opacityNode = mix(dissolve, float(1).sub(inside), farmShare).max(step(float(0), out));
+  // (Opaque everywhere where it is drawn whole: the relief bake shows it alone, the patch's ground left out.)
+  mat.opacityNode = isWhole ? float(1) : mix(dissolve, float(1).sub(inside), farmShare).max(step(float(0), out));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;

@@ -147,6 +147,8 @@ export interface PatchStep {
   reach?: number;
   /** The woods' canopy hull alone, without the trees (`area` draws both): the relief bake's woods from above. */
   hull?: boolean;
+  /** The far ground over the patch as well (the relief bake: the whole area in one paint, the patch's own ground hidden). */
+  farWhole?: boolean;
   /** Awaited between the build's pieces: the world's slicer (src/game/worldBuild.ts) when the world is built behind
    * the sand table, so its every frame stays within the budget; at once without it. */
   step?: Step;
@@ -293,7 +295,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // The area's ground round the patch, in the patch's materials (farGround.ts).
   if (s.far) {
     const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoadsInPieces>[0] };
-    const fg = await paced(farGroundInPieces(grid, p, bilinear, color, reach), s.step);
+    const fg = await paced(farGroundInPieces(grid, p, bilinear, color, reach, !!s.farWhole), s.step);
     await s.step?.();
     const fr = await paced(farRoadsInPieces(net.roads, grid, p, bilinear, reach), s.step);
     await s.step?.();

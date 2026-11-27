@@ -29,7 +29,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   // Drawn out to the area's farthest corner from the patch's middle (its far ground, roads, villages and woods).
   const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: { x0: number; y0: number; size: number } }, mx = patch.box.x0 + patch.box.size / 2, my = patch.box.y0 + patch.box.size / 2;
   const reach = Math.max(...[[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, y]) => Math.hypot(x! - mx, y! - my))) + 100;
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, place, reach });
+  const look = await lookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
   const w = box.x1 - box.x0, h = box.y1 - box.y0, width = w >= h ? long : Math.round((long * w) / h), height = w >= h ? Math.round((long * h) / w) : long;
   // Unlit: every light out, one even light of π (three's ambient light gives albedo / π per unit), no fog, no shadows.
   const { scene } = look;
@@ -41,6 +41,9 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   // The woods as their canopy from above (the trees' own meshes left out, as the scene's loading pictures draw them).
   for (const t of look.parts.trees ?? []) t.visible = false;
   for (const n of look.parts.near ?? []) n.visible = false;
+  // The patch's own ground left out: its detailed material (its water, its shading) read as a stain on the far ground's
+  // paint round it (the lead, 2026-11-27); the far ground is drawn under it too (farWhole).
+  for (const n of look.parts.ground ?? []) n.visible = false;
   // Straight down over the box, north up.
   const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 20000);
   cam.position.set((box.x0 + box.x1) / 2, 10000, -(box.y0 + box.y1) / 2);
