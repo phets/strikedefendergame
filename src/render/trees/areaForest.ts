@@ -7,6 +7,30 @@
  * @module
  */
 import { drain, type Pieces } from '../look/paced';
+import { mxNoise3 } from './mxNoise';
+
+/** How far the woods' line wanders from the grid's, in forest share (mx_noise_float's ±1 times this), and the noise's
+ * cell, m, and seed: the shaders' (the far ground's wood paint, farGround.ts; the canopy hull's cut, canopyHull.ts). */
+const LINE_WANDER = 0.22, LINE_CELL = 45, LINE_SEED = 9;
+
+/**
+ * Whether (x, y) is in the woods of grid `g`: its forest share, bilinear between the grid's corners (each corner the
+ * share of forest among the four samples round it, as the canopy hull's), with three's noise laid over it, over a half.
+ * The far ground's wood paint and the canopy hull's cut run along the same line, so the trees, the hull and the paint
+ * meet on one curve, not on the grid's 30 m steps (Rendering and the lead's AAA review, 2026-11-27).
+ */
+export function woodsLine(g: LandGrid): (x: number, y: number) => boolean {
+  const isForest = (i: number, j: number) => (i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.classes[j * g.nx + i] === FOREST ? 1 : 0);
+  const corner = (i: number, j: number) => (isForest(i, j) + isForest(i - 1, j) + isForest(i, j - 1) + isForest(i - 1, j - 1)) / 4;
+  return (x, y) => {
+    const fx = (x - g.x0) / g.step, fy = (y - g.y0) / g.step, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+    const share = (corner(i, j) * (1 - u) + corner(i + 1, j) * u) * (1 - v) + (corner(i, j + 1) * (1 - u) + corner(i + 1, j + 1) * u) * v;
+    // (The noise moves the line by at most about LINE_WANDER: a share far from a half decides alone.)
+    if (share >= 0.5 + LINE_WANDER * 1.05) return true;
+    if (share <= 0.5 - LINE_WANDER * 1.05) return false;
+    return share + mxNoise3(x / LINE_CELL, y / LINE_CELL, LINE_SEED) * LINE_WANDER > 0.5;
+  };
+}
 
 /** A box in the area's frame, m. */
 export interface Box { x0: number; y0: number; w: number; h: number }
@@ -58,9 +82,10 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
     return (h[k]! * (1 - u) + h[k + 1]! * u) * (1 - v) + (h[k + g.nx]! * (1 - u) + h[k + g.nx + 1]! * u) * v - sink;
   };
   const inPatch = (x: number, y: number) => x >= patchBox.x0 && x < patchBox.x0 + patchBox.w && y >= patchBox.y0 && y < patchBox.y0 + patchBox.h;
+  const isWood = woodsLine(g);
   for (let y = box.y0; y < box.y0 + box.h; y += SPACING, yield) for (let x = box.x0; x < box.x0 + box.w; x += SPACING) {
     const px = x + (rnd() - 0.5) * SPACING * 0.8, py = y + (rnd() - 0.5) * SPACING * 0.8;
-    if (inPatch(px, py) || cls(px, py) !== FOREST) continue;
+    if (inPatch(px, py) || !isWood(px, py)) continue;
     let isEdge = false;
     for (let k = 0; k < 8 && !isEdge; k++) { const a = (k / 8) * Math.PI * 2; isEdge = cls(px + Math.cos(a) * 10, py + Math.sin(a) * 10) !== FOREST; }
     if (isEdge && rnd() < 0.3) continue;
