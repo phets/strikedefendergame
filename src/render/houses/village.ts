@@ -1,7 +1,9 @@
 /**
  * The patch's buildings drawn (the look trial's step 6): every building of the area package in the patch made by
  * houseShapes.ts as one mesh in the trim sheet's material (houseMaterial.ts), their chimneys instanced from the sheet's
- * chimneys.glb, and Geisa's parish church, the 3D MODELS expert's landmark, in place of the map's outline of it.
+ * chimneys.glb, and a patch's landmark, made by the 3D MODELS expert, in place of the map's outline of it (Geisa's
+ * parish church; a patch without one, as Lübeck's, draws the map's outlines alone). The old town round a patch's middle
+ * of town is drawn as one (its plots' yards: tools/bake/plots.ts).
  *
  * @module
  */
@@ -12,15 +14,30 @@ import { houseShapes, type Footprint, type Trim } from './houseShapes';
 import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
 
-/** Geisa's church: its origin in the area's frame and its ground (assets/landmarks/geisa-church README), and how far
- * round it the map's own outline of it is left out, m. */
-const CHURCH = { x: 705, y: -4459, ground: 293.8, clear: 20 };
-/** The old town's reach round the church, m (tools/bake/plots.ts OLD_TOWN_RADIUS). */
+/** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
+ * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
+export interface Town {
+  landmark: { file: string; x: number; y: number; ground: number; clear: number; ring: readonly (readonly [number, number])[] } | null;
+  oldTown: { x: number; y: number } | null;
+}
+/** Geisa's: its church (assets/landmarks/geisa-church README: its origin, its ground and the area package's ring), the
+ * old town's middle. */
+export const GEISA_TOWN: Town = {
+  landmark: { file: 'landmarks/geisa_church.glb', x: 705, y: -4459, ground: 293.8, clear: 20, ring: [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]] },
+  oldTown: { x: 705, y: -4459 },
+};
+/** Patch `patch`'s town: Geisa's for its patch; another's, no landmark and its old town's middle as its bake gives it
+ * (patch.json `oldTown`, tools/bake/patch.ts), if any. */
+export function townOf(patch: string, oldTown?: { x: number; y: number }): Town {
+  return patch === 'patch-geisa' ? GEISA_TOWN : { landmark: null, oldTown: oldTown ?? null };
+}
+/** The old town's reach round its middle, m (tools/bake/plots.ts OLD_TOWN_RADIUS). */
 const OLD_TOWN = 260;
 
 /** The buildings of the area package (buildings.bin: rings as float pairs; buildings.json: offsets in points, base,
- * top) whose middle lies in `box`, less the church's. */
-export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: (x: number, y: number) => number): Footprint[] {
+ * top) whose middle lies in `box`, less `town`'s landmark's (Geisa's when absent). */
+export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base: number[]; top: number[] }, box: { x0: number; y0: number; size: number }, groundAt?: (x: number, y: number) => number, town: Town = GEISA_TOWN): Footprint[] {
+  const mark = town.landmark, old = town.oldTown;
   const out: Footprint[] = [];
   for (let k = 0; k + 1 < json.offsets.length; k++) {
     const ring = bin.subarray(2 * json.offsets[k]!, 2 * json.offsets[k + 1]!);
@@ -29,7 +46,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
     cx /= ring.length / 2;
     cy /= ring.length / 2;
     if (cx < box.x0 || cy < box.y0 || cx >= box.x0 + box.size || cy >= box.y0 + box.size) continue;
-    if (Math.hypot(cx - CHURCH.x, cy - CHURCH.y) < CHURCH.clear) continue;
+    if (mark && Math.hypot(cx - mark.x, cy - mark.y) < mark.clear) continue;
     // The drawn ground under the outline (its corners, its edges' middles and its middle), and the old town's reach.
     let min = Infinity, max = -Infinity;
     const probe = (x: number, y: number) => { const g = groundAt!(x, y); min = Math.min(min, g); max = Math.max(max, g); };
@@ -37,13 +54,14 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
       probe(cx, cy);
       for (let j = 0, m = ring.length / 2; j < m; j++) { const i2 = (j + 1) % m; probe(ring[2 * j]!, ring[2 * j + 1]!); probe((ring[2 * j]! + ring[2 * i2]!) / 2, (ring[2 * j + 1]! + ring[2 * i2 + 1]!) / 2); }
     }
-    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ...(groundAt ? { ground: { min, max } } : {}), oldTown: Math.hypot(cx - CHURCH.x, cy - CHURCH.y) < OLD_TOWN });
+    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ...(groundAt ? { ground: { min, max } } : {}), oldTown: !!old && Math.hypot(cx - old.x, cy - old.y) < OLD_TOWN });
   }
   return out;
 }
 
-/** The village: the houses' mesh, the chimneys and the church, and the houses' counts by look. */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+/** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), and the houses' counts by
+ * look. */
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = houseShapes(footprints, trim, 1985, groundAt, roadAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const houses = houseMesh(s, tex);
@@ -54,7 +72,7 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   const chim = await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex);
   chim.name = 'chimneys';
   group.add(chim);
-  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
+  if (town.landmark) group.add(await landmark(`${dir.packed}/${town.landmark.file}`, town.landmark, groundAt));
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
   const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
   if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
@@ -115,18 +133,16 @@ async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<T
   return group;
 }
 
-/** Geisa's church, its near level, in place (built in place: +X east, +Z south, the origin on its ground). */
-/** The church's outline round its origin (assets/landmarks/geisa-church: the area package's ring). */
-const CHURCH_RING = [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [-17.6, 5.1], [-10.4, 4.7], [-10.4, 7.7], [13.4, 7.3], [13.4, 3.5], [14.2, 3.5], [17.6, 0.1], [17.6, -5.2]];
-
-async function church(url: string, groundAt?: (x: number, y: number) => number): Promise<THREE.Object3D> {
+/** A landmark `m` (Geisa's church), its near level, in place (built in place: +X east, +Z south, the origin on its
+ * ground). */
+async function landmark(url: string, m: NonNullable<Town['landmark']>, groundAt?: (x: number, y: number) => number): Promise<THREE.Object3D> {
   const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
   for (const name of ['middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = false; }
   // On the drawn ground as the houses are (the lead: the houses round it stood nearly as high as its nave): its base at
   // the drawn ground's highest under its outline, which its 0.5 m skirt covers downhill; the model's own ground where the
   // drawing has none.
-  const ground = groundAt ? Math.max(...CHURCH_RING.map(([dx, dy]) => groundAt(CHURCH.x + dx!, CHURCH.y + dy!)), groundAt(CHURCH.x, CHURCH.y)) : CHURCH.ground;
-  gltf.scene.position.set(CHURCH.x, ground, -CHURCH.y);
+  const ground = groundAt ? Math.max(...m.ring.map(([dx, dy]) => groundAt(m.x + dx, m.y + dy)), groundAt(m.x, m.y)) : m.ground;
+  gltf.scene.position.set(m.x, ground, -m.y);
   gltf.scene.traverse(o => { o.castShadow = o.receiveShadow = true; });
   void near;
   return gltf.scene;
