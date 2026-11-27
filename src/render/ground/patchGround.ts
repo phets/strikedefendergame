@@ -14,7 +14,8 @@ import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
-import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance } from 'three/tsl';
+import { MOCK_LOOK, PAINT } from '../look/mockLook';
 
 /** patch.json as the baker writes it. */
 export interface PatchFile {
@@ -142,9 +143,10 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
   const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
   const at = vec2(east, north), layers = [0, 1, 2, 3, 4, 5, 6, 7], uvA = (m: number) => at.div(TILE_M[m]!);
-  const sample = (m: number) => groundSample(arrays.color, m, east, north);
+  // (The painted model mock: each material one flat paint, a plaster grain from its texture's brightness.)
+  const sample = (m: number) => (MOCK_LOOK === 'model' ? vec3(...PAINT[m]!).mul(luminance(groundSample(arrays.color, m, east, north)).mul(0.6).add(0.85)) : groundSample(arrays.color, m, east, north));
   // The farm layer (index 1): the fields' own look over its soil when the patch has fields (step 2), else the soil.
-  const farm = fields ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
+  const farm = fields && MOCK_LOOK !== 'model' ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
   const layerColor = (m: number) => (m === 1 && farm ? farm.color : sample(m));
   const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));
@@ -165,7 +167,7 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), float(0.06), hard.wet) : rough.clamp(0.7, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
-  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
+  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(MOCK_LOOK === 'model' ? 0.15 : NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
   // The fields' relief (rows, tracks, lodging: their slope east and north) tilts the ground against its rise.
   if (farm) tilt = tilt.add(vec3(farm.tilt.x.negate(), float(0), farm.tilt.y).mul(weight[1]!));

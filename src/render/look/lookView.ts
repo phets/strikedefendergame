@@ -70,7 +70,7 @@ export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promis
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** The look's view of the game over `area`, drawing into `canvas`. */
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[] } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[] } = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void> }> {
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
@@ -272,7 +272,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
-  const view: View & { inset: Inset; gpuMs(): number | null } = {
+  const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void> } = {
+    /** Resolves once the GPU has done all the work sent so far (the mock's frame times, measured with the GPU waited for). */
+    waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',

@@ -22,6 +22,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
+import { mockGrade } from './mockLook';
 
 /** The grade's saturation (1.25 in step 4; the lead on step 6: "rich but natural", not acid meadows and orange
  * roofs). */
@@ -194,7 +195,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
-    pipeline.outputNode = over(mood(o.traa ? traa(graded, depth, cameraMotion, camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded)) as THREE.Node;
+    pipeline.outputNode = over(mockGrade(mood(o.traa ? traa(graded, depth, cameraMotion, camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded))) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.

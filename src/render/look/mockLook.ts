@@ -1,0 +1,60 @@
+/**
+ * The battle-look mock-ups (a video game; the owner, 2026-11-27, after the sand-table chapter screen: "It looks so good
+ * that it makes me want to have the whole game with that feeling"), for comparing on the same moment, on the mock
+ * branch only: `?mood=today` (the reference), `?mood=graded` (today's world graded and lit like the sand table: warm
+ * lamp, painted palette, a touch of tilt-shift) and `?mood=model` (the battle on the painted plaster model: flat painted
+ * ground, everything simplified to paint, a stronger tilt-shift, the lamp's pool).
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { convertToTexture, float, luminance, mix, saturation, screenSize, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+
+/** Which look is mocked. */
+export type MockLook = 'today' | 'graded' | 'model';
+
+/** The look asked for by the page (`?mood=`), today's when none. */
+export const MOCK_LOOK: MockLook = ((): MockLook => { const m = new URLSearchParams(globalThis.location?.search ?? '').get('mood'); return m === 'graded' || m === 'model' ? m : 'today'; })();
+
+/** The painted model's ground colours by the ground's eight materials (meadow, field, forest floor, gravel, asphalt,
+ * rock, water, yard), linear: the sand table's palette as its dive's end shows it (pastel meadows, cream fields, white
+ * roads, pink built-up ground, a light blue river; sRGB, taken to linear). */
+export const PAINT: readonly (readonly [number, number, number])[] = [[165, 178, 118], [214, 196, 150], [80, 105, 64], [205, 200, 185], [240, 236, 226], [160, 155, 140], [110, 150, 190], [214, 170, 160]]
+  .map(c => c.map(v => (v / 255) ** 2.2) as unknown as readonly [number, number, number]);
+
+/** The look's numbers: the lamp's tint, the lamp pool's darkening at the frame's corners, the tilt-shift's blur at the
+ * frame's top and bottom (px at 720 p) and the share of the height in focus, the painted simplification (Kuwahara
+ * radius, px; 0 none), the saturation and the shade's lift. */
+const LOOK: Record<Exclude<MockLook, 'today'>, { tint: readonly [number, number, number]; pool: number; blur: number; focus: number; paint: number; sat: number; lift: number }> = {
+  graded: { tint: [1.07, 1.0, 0.86], pool: 0.35, blur: 4, focus: 0.36, paint: 0, sat: 0.9, lift: 0.025 },
+  model: { tint: [1.05, 1.0, 0.92], pool: 0.55, blur: 9, focus: 0.22, paint: 3, sat: 1.0, lift: 0.03 },
+};
+
+/** The mocked look laid over the finished picture `c` (after the mood, before the overlay); `c` itself for today's. */
+export function mockGrade(c: THREE.Node<'vec4'>): THREE.Node<'vec4'> {
+  if (MOCK_LOOK === 'today') return c;
+  const L = LOOK[MOCK_LOOK], tex = convertToTexture(c), px = vec2(1, 1).div(screenSize).mul(screenSize.y.div(720));
+  const at = (dx: number, dy: number, r: THREE.Node<'float'> | number = 1) => tex.sample(screenUV.add(px.mul(vec2(dx, dy)).mul(r))).rgb;
+  // The painted simplification: a Kuwahara filter (each pixel takes the mean of the calmest of its four quadrants).
+  let base: THREE.Node<'vec3'> = at(0, 0);
+  if (L.paint) {
+    const quads = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => {
+      let sum: THREE.Node<'vec3'> = vec3(0), sq: THREE.Node<'float'> = float(0);
+      for (let i = 0; i <= L.paint; i++) for (let j = 0; j <= L.paint; j++) { const s = at(i * sx!, j * sy!); sum = sum.add(s); sq = sq.add(luminance(s).mul(luminance(s))); }
+      const n = (L.paint + 1) ** 2, mean = sum.div(n), v = sq.div(n).sub(luminance(mean).mul(luminance(mean)));
+      return { mean, v };
+    });
+    base = quads[0]!.mean; let best: THREE.Node<'float'> = quads[0]!.v;
+    for (const q of quads.slice(1)) { const pick = q.v.lessThan(best); base = pick.select(q.mean, base); best = pick.select(q.v, best); }
+  }
+  // The tilt-shift: a disc blur growing away from the band in focus (12 taps).
+  const off = screenUV.y.sub(0.52).abs(), r = smoothstep(float(L.focus / 2), float(L.focus / 2 + 0.25), off).mul(L.blur);
+  let blur: THREE.Node<'vec3'> = vec3(0);
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, d = k % 2 ? 1 : 0.55; blur = blur.add(at(Math.cos(a) * d, Math.sin(a) * d, r)); }
+  const shifted = mix(base, blur.div(12), smoothstep(float(0.3), float(1.5), r));
+  // The lamp: its warm tint, its pool darkening toward the corners; the palette's saturation.
+  const pool = float(1).sub(smoothstep(0.3, 0.85, screenUV.sub(0.5).mul(vec2(1.4, 1)).length()).mul(L.pool));
+  // (The shade lifted a little, as the table's plaster is: no deep blacks under the lamp.)
+  const lifted = shifted.mul(1 - L.lift).add(L.lift);
+  return vec4(saturation(lifted.mul(vec3(...L.tint)), float(L.sat)).mul(pool), 1) as unknown as THREE.Node<'vec4'>;
+}

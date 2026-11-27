@@ -22,6 +22,7 @@
 
 import * as THREE from 'three/webgpu';
 import { clamp, float, fract, instanceIndex, int, ivec2, mix, mx_noise_float, positionLocal, select, sin, smoothstep, texture, textureLoad, time, transformNormalToView, uniform, uv, varying, vec2, vec3, cos } from 'three/tsl';
+import { MOCK_LOOK } from '../look/mockLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 import { cropStand, fieldAt, type FieldTextures } from './fieldShading';
 import type { EdgeTextures } from './hardEdges';
@@ -157,6 +158,8 @@ export function nearGround(t: NearInputs): NearGround {
   mat.normalNode = transformNormalToView(vec3(0, 1, 0));
   const mesh = new THREE.InstancedMesh(tuftGeometry(), mat, SIDE * SIDE);
   mesh.frustumCulled = false;
+  // (No grass on the painted model mock's plaster.)
+  mesh.visible = MOCK_LOOK !== 'model';
   mesh.receiveShadow = true;
   const update = (camera: THREE.Camera) => {
     const e = camera.position.x, n = -camera.position.z;

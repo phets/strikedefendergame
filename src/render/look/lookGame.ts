@@ -211,7 +211,10 @@ async function start(): Promise<void> {
       const hits = k?.impacts ?? [], mid = hits.length ? { x: hits.reduce((a, h) => a + h.x, 0) / hits.length, y: hits.reduce((a, h) => a + h.y, 0) / hits.length } : { x: 603, y: -5100 };
       // (From the owner's play distance, about 1,000 m, or `?boomdist=`.)
       Object.assign(camera, { at: mid, az: (10 * Math.PI) / 180, el: 0.6, dist: Number(new URLSearchParams(location.search).get('boomdist') ?? 1000) });
-      Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; } });
+      // (`?cam=x,y,az,el,dist`: the sand table's hand-over camera, for the battle-look mocks' transition.)
+      const cam = new URLSearchParams(location.search).get('cam')?.split(',').map(Number);
+      if (cam?.length === 5) Object.assign(camera, { at: { x: cam[0], y: cam[1] }, az: cam[2], el: cam[3], dist: cam[4] });
+      Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; }, gpu: () => view.gpuMs(), waitGpu: () => view.waitGpu() });
     },
     // A pass in flight: a strike ordered on the lead, the camera on the aircraft early in its pass.
     pass: () => {
