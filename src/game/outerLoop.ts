@@ -23,7 +23,7 @@ import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen, type ChapterModel } from './outerModel';
 import { tableScreen } from '../ui/table/tableScreen';
 import { pageGpu, type Gpu } from './gpu';
-import type { BattleRun, Handover, Place, PrepareWorld, TableScreen, World } from './stage';
+import { FADE_S, type BattleRun, type Handover, type Place, type PrepareWorld, type TableScreen, type World } from './stage';
 import { worldOf } from './worldBuild';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
@@ -119,6 +119,8 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
       again: shown => leave(shown, id), next: (shown, n) => leave(shown, n), chapter: shown => leave(shown),
     })!, from, worldFor(id));
     await run.begun;
+    // (After the cross-fade: the battle draws the table's last frame until then, and the table frees it.)
+    await new Promise(r => setTimeout(r, FADE_S * 1000 + 100));
     screen!.dispose();
   };
   const controls = page ? {

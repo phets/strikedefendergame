@@ -46,6 +46,9 @@ export interface World {
  * frame of the page stays within the frame budget (16.6 ms on the owner's machine), stopped by `signal`. */
 export type PrepareWorld = (gpu: Gpu, place: Place, signal: AbortSignal, positions?: readonly PositionPose[]) => World;
 
+/** The cross-fade from the sand table's last frame to the battle's first, s: the one seam between them. */
+export const FADE_S = 0.4;
+
 /** The table's dive handed to the battle: the mission, the battle's opening camera as the dive ends on it, its field
  * of view (deg), and the table's last frame (drawn on the shared renderer; the battle cross-fades from it, then the
  * table frees it). */

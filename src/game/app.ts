@@ -43,7 +43,7 @@ import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
 import { newRadioWatch, radioEvents } from './radioEvents';
 import { hasWebGpu, pageGpu, type Gpu } from './gpu';
-import type { BattleRun, Handover, PrepareWorld } from './stage';
+import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stage';
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
 
@@ -224,6 +224,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
+  // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
+  if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
