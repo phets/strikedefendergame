@@ -41,6 +41,7 @@ import type { Handover, TableControls, TableOpening, TableScreen } from '../../g
 import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
+import { warmInSlices } from '../../render/look/warmUp';
 import { RUNGS } from '../../render/look/quality';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
@@ -534,20 +535,36 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const prepareNow = async (o: Pick<TableOpening, 'models' | 'focus'>) => {
     takeOn(o);
     if (!room) await build();
-    // One frame drawn through the real chain into a target never shown (the look's warm-up, the table's way): its
-    // shaders made and its textures sent now, behind the result, not in open()'s first frame (about 0.2 s).
+    // The room drawn through its real chain into a target never shown, a few meshes a frame (Rendering's warmInSlices,
+    // the battle world's way): its shaders made now, behind the result, not in open()'s first frames; in one draw, three's
+    // node building held a frame 100 to 150 ms.
     if (room && pipeline && s) {
-      const scene = s;
+      const scene = s, chain = pipeline;
       jumpTo(overview(camera.aspect, room.x(at)));
       scene.show(modelAt(), picked, now); scene.lamp('dark');
-      // (The renderer's own settings left as the battle has them: it still draws behind the result.)
       const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
-      renderer.setRenderTarget(warm);
-      pipeline.render();
-      renderer.setRenderTarget(null);
-      await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
-      warm.dispose();
+      try { await warmInSlices(room.scene, () => warmDraw(chain, warm)); } finally { warm.dispose(); }
     }
+  };
+  /** One warm draw of `chain` into `warm`: the renderer set as the table sets it (its tone mapping and shadows: each
+   * render object's key holds them, and a draw with the battle's would be built again in open()) for this draw only, the
+   * battle drawing behind the result between; its pipelines made off the main thread (three's async hook, as the look's
+   * warm-up does), waited for. */
+  const warmDraw = async (chain: THREE.RenderPipeline, warm: THREE.RenderTarget) => {
+    const was = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, target: renderer.getRenderTarget() };
+    const r = renderer as unknown as { _pipelines: { updateForRender(o: unknown): void; getForRender(o: unknown, p: Promise<unknown>[] | null): void }; _nodes: { nodeFrame: { frameId: number } } };
+    const pipes = r._pipelines, own = pipes.updateForRender, promises: Promise<unknown>[] = [];
+    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = GRADE.exposure; renderer.shadowMap.enabled = rung.shadows || rung.staticShadows;
+    // (A pass draws once a node frame: moved on, so this draw is not skipped as the battle's frame's.)
+    r._nodes.nodeFrame.frameId++;
+    renderer.setRenderTarget(warm);
+    pipes.updateForRender = o => pipes.getForRender(o, promises);
+    try { chain.render(); } finally {
+      pipes.updateForRender = own;
+      renderer.setRenderTarget(was.target);
+      renderer.toneMapping = was.tone; renderer.toneMappingExposure = was.exposure; renderer.shadowMap.enabled = was.shadows;
+    }
+    await Promise.all(promises);
   };
   const screen: TableScreen = {
     show,
