@@ -516,6 +516,20 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     async prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
       takeOn(o);
       if (!room) await build();
+      // One frame drawn through the real chain into a target never shown (the look's warm-up, the table's way): its
+      // shaders made and its textures sent now, behind the result, not in open()'s first frame (about 0.2 s).
+      if (room && pipeline && s) {
+        const scene = s;
+        jumpTo(overview(camera.aspect, room.x(at)));
+        scene.show(modelAt(), picked, now); scene.lamp('dark');
+        // (The renderer's own settings left as the battle has them: it still draws behind the result.)
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
+        renderer.setRenderTarget(warm);
+        pipeline.render();
+        renderer.setRenderTarget(null);
+        await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+        warm.dispose();
+      }
     },
     async open(o: TableOpening) {
       const opened = takeOn(o);
@@ -563,6 +577,25 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     await screen.open({ from: h.camera, models: all, focus: chapters[at]!.id });
     const mem = renderer.info.memory as { geometries: number; textures: number };
     return { backMs: Math.round(performance.now() - a), geometries: mem.geometries, textures: mem.textures };
+  };
+  // The rebuild behind the result measured (the one-page round trip's): the dive, the screen freed, prepare() run while the
+  // page's frames are timed (none drawn by the table, as behind the result), then open(); its time and the longest gap.
+  (hook as TableHook & { prepareTrip(id: string): Promise<unknown> }).prepareTrip = async (id: string) => {
+    const h = await dive(id);
+    if (!h) return null;
+    played = id; leave();
+    screen.dispose();
+    const gaps: number[] = [];
+    let last = performance.now(), on = true;
+    const tick = (n: number) => { gaps.push(n - last); last = n; if (on) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    const a = performance.now();
+    await screen.prepare!({ models: all, focus: chapters[at]!.id });
+    const prepareMs = Math.round(performance.now() - a);
+    on = false;
+    const b = performance.now();
+    await screen.open({ from: h.camera, models: all, focus: chapters[at]!.id });
+    return { prepareMs, worstGap: Math.round(Math.max(...gaps)), over25: gaps.filter(g => g > 25).length, frames: gaps.length, openMs: Math.round(performance.now() - b) };
   };
   return screen;
 }

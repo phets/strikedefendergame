@@ -161,6 +161,18 @@ try {
     console.log(`tableShots: pace in the room (rung ${rungs[0]}, ${W}x${H}): ${stats(await page.evaluate(() => window.__table.paces()))}`);
     await page.close();
   }
+  if (what.includes('prepare')) {
+    // The table rebuilt behind the result (TableScreen.prepare): its time, the page's longest frame gap meanwhile, and
+    // the open() after it, three times.
+    const page = await open(SEEDED, `rung=${rungs[0]}`);
+    await page.waitForTimeout(1500);
+    for (let k = 1; k <= 3; k++) {
+      const r = await page.evaluate(() => window.__table.prepareTrip('geisa-4'));
+      console.log(`tableShots: prepare ${k}: ${r.prepareMs} ms in ${r.frames} frames, longest gap ${r.worstGap} ms (${r.over25} over 25 ms); open ${r.openMs} ms`);
+      await page.waitForTimeout(2500);
+    }
+    await page.close();
+  }
   if (what.includes('trip')) {
     // Three trips to the battle and back on one page (the battle left out): the way back's time, and whether the
     // renderer's geometries and textures, or the JS heap, grow from trip to trip (at the first rung given).

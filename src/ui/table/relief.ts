@@ -115,7 +115,13 @@ function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: 
 }
 
 /** The painted map of `cut`: land colours under a hill shade, the roads and the water drawn over. */
-function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): THREE.CanvasTexture {
+/** The longest the painting works before it lets the page draw a frame, ms (built behind the result screen, the table
+ * must not hold its frames: TableScreen.prepare). */
+const SLICE_MS = 6;
+/** A frame's wait: the page draws, then the work goes on. */
+export const nextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()));
+
+async function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): Promise<THREE.CanvasTexture> {
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   const px = (x: number, y: number): [number, number] => [((x - cut.x0) / mw) * q.mapW, ((cut.y1 - y) / mh) * q.mapH];
   // The land's colours at the grid's own resolution (a cell a pixel), and the farmland's share, both blurred over about
@@ -140,7 +146,10 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
     for (let pass = 0; pass < 3; pass++) { boxBlur(d, w, h, r, true); boxBlur(d, w, h, r, false); }
     return d;
   };
-  const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!), farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
+  const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!);
+  await nextFrame();
+  const farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
+  await nextFrame();
   /** How much of the last colour painted was farmland (0 to 1). */
   let farmShare = 0;
   /** The painted land's colour at (x, y) into `out`, bilinear on the blurred picture. */
@@ -155,12 +164,14 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
   };
   // (The roads' and rivers' widths are for the full map's size: a smaller map draws them narrower.)
   const ink = q.mapW / FULL.mapW;
-  return paint(q.mapW, q.mapH, p => {
-    const sw = q.px, sh = Math.round((q.px * mh) / mw), small = document.createElement('canvas'), sq = small.getContext('2d')!;
-    small.width = sw; small.height = sh;
-    // (The slope read over a cell and a half: over a pixel, the 30 m grid's cells showed as terraces.)
-    const img = sq.createImageData(sw, sh), dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
-    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+  // The land painted a row at a time, the page let draw every SLICE_MS.
+  const sw = q.px, sh = Math.round((q.px * mh) / mw), img = new ImageData(sw, sh), data = img.data;
+  // (The slope read over a cell and a half: over a pixel, the 30 m grid's cells showed as terraces.)
+  const dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
+  let since = performance.now();
+  for (let j = 0; j < sh; j++) {
+    if (performance.now() - since > SLICE_MS) { await nextFrame(); since = performance.now(); }
+    for (let i = 0; i < sw; i++) {
       const x = cut.x0 + ((i + 0.5) / sw) * mw, y = cut.y1 - ((j + 0.5) / sh) * mh;
       const shade = Math.max(0.55, Math.min(1.35, 1 + ((hAt(x - dx, y + dx) - hAt(x + dx, y - dx)) / dx) * 1.5));
       // The land's colour painted, not sampled: read at a place wobbled by a slow noise (so a class's edge wanders like
@@ -172,9 +183,13 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
       const field = 0.92 + 0.16 * (Math.abs(Math.sin(Math.floor(wx / 220) * 127.1 + Math.floor(wy / 160) * 311.7) * 43758.5) % 1);
       // A fine brush grain: short strokes, longer east to west.
       const grain = 1 + PAINT.grain * (noise(x / 7, y / 22 + 3) - 0.5);
-      const k = shade * (1 + (field - 1) * farmShare) * grain;
-      img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], 4 * (j * sw + i));
+      const k = shade * (1 + (field - 1) * farmShare) * grain, at = 4 * (j * sw + i);
+      data[at] = c[0] * k; data[at + 1] = c[1] * k; data[at + 2] = c[2] * k; data[at + 3] = 255;
     }
+  }
+  return paint(q.mapW, q.mapH, p => {
+    const small = document.createElement('canvas'), sq = small.getContext('2d')!;
+    small.width = sw; small.height = sh;
     sq.putImageData(img, 0, 0);
     p.g.imageSmoothingQuality = 'high';
     p.g.drawImage(small, 0, 0, p.w, p.h);
@@ -207,7 +222,7 @@ export async function makeRelief(id: string, places: readonly [number, number][]
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: paintedMap(a, cut, q), roughness: 0.8, metalness: 0 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: await paintedMap(a, cut, q), roughness: 0.8, metalness: 0 }));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
   return { roads: a.roads, mesh, w, d, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };

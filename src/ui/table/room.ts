@@ -24,7 +24,7 @@ import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
-import { reliefOf, type Relief } from './relief';
+import { nextFrame, reliefOf, type Relief } from './relief';
 import { bunkerDoor, cableTray, cageLamp, chair, crates, droppedCable, extinguisher, filingCabinet, padlock, radioDesk, situationMap, statusBoard, wallClock, type StatusLine } from './roomKit';
 import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
 import { chapterPlaces, TABLE } from './tableScene';
@@ -267,6 +267,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   alarm.position.set(end - 0.3, 2.65, 2.7); alarmBulb.position.set(end - 0.08, 2.65, 2.7); cage.position.set(end - 0.04, 2.65, 2.7);
   scene.add(alarm, alarmBulb, cage);
 
+  await nextFrame();
   // The end wall's situation map, lit by its own picture light; the chapters' places ringed on it.
   const map = situationMap(3.6, 2.2, seats.filter(s => s.chapter).map((s, k) => ({ u: 0.38 + 0.12 * k, v: 0.62 - 0.36 * k, n: s.n })));
   map.rotation.y = -Math.PI / 2; map.position.set(end - 0.03, 2.35, -0.6);
@@ -274,12 +275,14 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   mapLight.position.set(end - 2.2, 4.4, -0.6); mapLight.target.position.set(end, 2.35, -0.6);
   scene.add(map, mapLight, mapLight.target);
 
+  await nextFrame();
   // By the end wall: the door under the red lamp, crates stacked beside it.
   const door = bunkerDoor(seats.length + 7), stack = crates(5, 3);
   door.rotation.y = -Math.PI / 2; door.position.set(end - 0.02, 0, 2.7);
   stack.rotation.y = -Math.PI / 2 + 0.08; stack.position.set(end - 0.55, 0, 4.4);
   scene.add(door, stack);
 
+  await nextFrame();
   // Along the back wall: cable trays near the ceiling, a radio desk, filing cabinets, the status board and the clock.
   const tray = cableTray(span - 0.4);
   tray.position.set(start + span / 2, 4.15, WALL_Z + 0.16);
@@ -300,8 +303,10 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   board.group.scale.setScalar(1.3);
   scene.add(clock.group, board.group);
 
+  await nextFrame();
   // The seats.
-  const grain = woodGrain(), built: Built[] = seats.map((seat, k) => {
+  const grain = woodGrain(), built: Built[] = [];
+  const seatOf = (seat: Seat, k: number): Built => {
     const x = xOf(k), open = seat.state === 'open', frame = tableFrame(grain), far = new THREE.Group(), lamp = hungLamp(open);
     frame.position.x = x;
     lamp.cone.position.x = x; lamp.cone.position.z = 0.1; haze.add(lamp.cone);
@@ -315,7 +320,10 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
     let lock: THREE.Group | null = null;
     if (!open) { lock = padlock(); lock.position.set(x, TABLE.top - 0.01, TABLE.d / 2 + 0.03); scene.add(lock); }
     return { seat, x, spot: lamp.spot, bulb: lamp.bulb, haze: lamp.haze, cone: lamp.cone, lampRig: lamp.rig, board: art, glow, frame, far, relief: null, edge: null, sheet: null, lock, hit, unlockAt: -1 };
-  });
+  };
+  // (A frame drawn between seats, as between the room's other parts: built again behind the result, the room must not
+  // hold the page's frames.)
+  for (const [k, seat] of seats.entries()) { built.push(seatOf(seat, k)); await nextFrame(); }
   let fullAt = -1;
 
   const room: Room = {
