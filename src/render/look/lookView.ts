@@ -96,7 +96,7 @@ export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promis
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** The look's view of the game over `area`, drawing into `canvas`. */
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; overlayParts?: readonly THREE.Object3D[] } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
   // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
@@ -124,6 +124,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}) });
+  // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
+  // chain, its pipelines and textures made before play (Rendering's agreement with the UI expert, 2026-11-27).
+  for (const o of options.overlayParts ?? []) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
   const { scene, camera: cam, patch } = look;
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;

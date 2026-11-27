@@ -116,7 +116,7 @@ function placeCamera(cam: THREE.PerspectiveCamera, v: CameraState, area: Area): 
 }
 
 /** The picture over `area`, drawing into `canvas`. */
-export async function createView(area: Area, canvas: HTMLCanvasElement, hints: { renderer?: THREE.WebGPURenderer } = {}): Promise<View> {
+export async function createView(area: Area, canvas: HTMLCanvasElement, hints: { renderer?: THREE.WebGPURenderer; overlayParts?: readonly THREE.Object3D[] } = {}): Promise<View> {
   // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
   const isOwn = !hints.renderer;
   const renderer = hints.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
@@ -143,6 +143,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
 
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
+  for (const o of hints.overlayParts ?? []) overlay.scene.add(o);
   const view: View = {
     backend, overlay,
     draw(s) {

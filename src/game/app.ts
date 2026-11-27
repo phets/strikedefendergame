@@ -7,6 +7,7 @@
  *
  * @module
  */
+import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock } from '../rules/clock';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
@@ -17,7 +18,7 @@ import { cuesOf, starsOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
-import { stopwatch } from '../ui/stopwatch';
+import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback } from '../ui/feedback';
 import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
@@ -128,7 +129,7 @@ const PREPAINT_FRAMES = 6;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
-type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string }; renderer?: Gpu['renderer'] }) => Promise<View>;
+type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string }; renderer?: Gpu['renderer']; overlayParts?: readonly Object3D[] }) => Promise<View>;
 
 /** What every battle on the page is made with: the page's gpu, the picture's maker, the camera's limits, whether the
  * view draws the air itself (the look: src/render/units/flightFx.ts), the page's sound. */
@@ -203,7 +204,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   };
   audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = gpu.canvas;
-  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer });
+  // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
+  // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
+  const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
+  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
@@ -283,9 +287,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   const panel = pausePanel(pauseActionsOf(audio, clock), root, signal);
   // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
   // wave's strip; in the view's overlay where it has one.
-  const watch = await stopwatch(status, clock, () => panel.toggle(), gpu.renderer, signal);
-  // (?nowatch: a test switch for the measures, the watch left out of the picture.)
-  if (view.overlay && !new URLSearchParams(location.search).has('nowatch')) await watch.attach(view.overlay);
+  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal);
+  if (view.overlay && hasWatch) watch.attach(view.overlay);
   signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
