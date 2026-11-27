@@ -190,7 +190,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
   const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, PLAY = playBox(mid);
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
-  const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
+  const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true, s.step), arrayFromStrip(renderer, normalStrip, 8, false, s.step), arrayFromStrip(renderer, roughStrip, 8, false, s.step)]);
   const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
   const weights = weightTextures(p, await bytesOf(patchWeights));

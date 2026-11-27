@@ -10,7 +10,7 @@
  * @module
  */
 import { stripPixels } from './stripPixels';
-import { drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
+import { drain, vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
@@ -53,7 +53,7 @@ export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<
  * chain. three r186's WebGPU backend uploads only the first level of a DataArrayTexture, and its own mipmap pass gave
  * flat colours here; so three makes the texture with room for every level, and the levels made on the CPU (mipChain)
  * are then written into it on the GPU, layer by layer. */
-export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean): Promise<THREE.DataArrayTexture> {
+export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean, step?: Step): Promise<THREE.DataArrayTexture> {
   // (Read and filtered off the page's thread: src/render/ground/stripPixels.ts.)
   const chain = await stripPixels(await (await fetch(url)).blob(), layers), side = chain[0]!.width, data = chain[0]!.data;
   const tex = new THREE.DataArrayTexture(data, side, side, layers);
@@ -64,7 +64,10 @@ export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string
   tex.anisotropy = 16;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
+  // (Each upload in a slice of its own behind the sand table: three arrays of 33 MB in one frame held it.)
+  await step?.();
   renderer.initTexture(tex);
+  await step?.();
   writeMips(renderer, tex, chain, layers);
   return tex;
 }
