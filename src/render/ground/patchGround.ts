@@ -16,7 +16,8 @@ import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
-import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract } from 'three/tsl';
+import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 
 /** patch.json as the baker writes it. */
 export interface PatchFile {
@@ -132,8 +133,11 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
   const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
   const at = vec2(east, north), layers = [0, 1, 2, 3, 4, 5, 6, 7], uvA = (m: number) => at.div(TILE_M[m]!);
-  const sample = (m: number) => groundSample(arrays.color, m, east, north);
+  // (The painted model (battleLook.ts): each material one flat paint, a plaster grain from its texture's brightness.)
+  const sample = (m: number) => (BATTLE_LOOK === 'painted' ? vec3(...PAINT[m]!).mul(luminance(groundSample(arrays.color, m, east, north)).mul(0.6).add(0.85)) : groundSample(arrays.color, m, east, north));
   // The farm layer (index 1): the fields' own look over its soil when the patch has fields (step 2), else the soil.
+  // (In the painted look too, in its paints: field by field, each its own tone and its furrows' direction; without, the
+  // farmland was one flat cream, plaster left unpainted.)
   const farm = fields ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
   const layerColor = (m: number) => (m === 1 && farm ? farm.color : sample(m));
   const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
@@ -150,12 +154,15 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.
   const cloud = smoothstep(float(0.12), float(0.42), mx_noise_float(vec3(east.div(650).add(3.1), north.div(650), 21)));
   const ground = hard ? hard.color : natural;
-  mat.colorNode = cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
+  // (The painted model (battleLook.ts): the table's relief shading, and its fields painted block by block, about 220 by 160 m.)
+  const block = fract(mx_noise_float(vec3(east.div(220).floor(), north.div(160).floor(), 5)).mul(43.7)).mul(0.2).add(0.9);
+  const painted = ground.mul(mix(float(1), block, weight[1]!)).mul(reliefShade(normalWorldGeometry));
+  mat.colorNode = BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
   // The river shines (the sun's glint on it): low roughness where the water is.
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), float(0.06), hard.wet) : rough.clamp(0.7, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
-  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
+  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(BATTLE_LOOK === 'painted' ? 0.15 : NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
   // The fields' relief (rows, tracks, lodging: their slope east and north) tilts the ground against its rise.
   if (farm) tilt = tilt.add(vec3(farm.tilt.x.negate(), float(0), farm.tilt.y).mul(weight[1]!));
