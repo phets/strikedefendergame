@@ -25,6 +25,7 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 // The grade's numbers are shared with the chapter screen's sand table (grade.ts; saturation 1.25 in step 4, the lead on
 // step 6: "rich but natural", not acid meadows and orange roofs).
 import { GRADE, graded as gradeOf } from './grade';
+import { mockGrade } from './mockLook';
 
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
 export const SUN = { el: 38, az: 200 } as const;
@@ -201,7 +202,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     // (FXAA reads its input through a render target of its own, kept to be freed with the chain.)
     const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
     if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
-    pipeline.outputNode = over(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))) as THREE.Node;
+    pipeline.outputNode = over(mockGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded)))) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.

@@ -18,6 +18,7 @@
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
 import { sharedGeometry } from '../disposeScene';
+import { MOCK_LOOK, paintTree } from '../look/mockLook';
 import type { AreaTrees } from './areaForest';
 import { loadTree, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
@@ -131,7 +132,7 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   const local = positionLocal;
   mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
   const px = texture(pic.map, uv());
-  mat.colorNode = px.rgb.mul(pic.gain * STAND_IN_LIGHT);
+  mat.colorNode = MOCK_LOOK === 'model' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT);
   mat.opacityNode = px.a;
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;

@@ -9,6 +9,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, fract, mx_noise_float, positionWorld, screenCoordinate, sin, smoothstep, vec3 } from 'three/tsl';
+import { MOCK_LOOK, paintTree } from '../look/mockLook';
 import type { Box, LandGrid } from './areaForest';
 
 /** The canopy's height over the ground, m, and the forest class (area.ts LAND). */
@@ -40,7 +41,7 @@ export function canopyHull(g: LandGrid, box: Box, sink: number, from: THREE.Unif
   // Crowns at a few metres and stands at a few hundred, spruce darker than beech.
   const crowns = mx_noise_float(vec3(east.div(7), north.div(7), 3)).mul(0.25).add(1);
   const stands = mx_noise_float(vec3(east.div(260), north.div(260), 1)).mul(0.5).add(0.5);
-  mat.colorNode = vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75));
+  mat.colorNode = MOCK_LOOK === 'model' ? paintTree(vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75))) : vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75));
   // Faded in past `from` (dithered), and only where the cell is wood.
   const d = cameraPosition.sub(positionWorld).length();
   const dither = fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5453));
