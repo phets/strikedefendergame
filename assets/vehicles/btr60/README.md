@@ -8,6 +8,8 @@ published dimensions, and the ground adoption tool packs and paints it like the 
 - **`btr60.glb`:** levels near, middle and far under the root `btr60`. Each level has the same pivots: `hull` (the eight wheels in it) › `turret` (the small cone; traverses about +Y) › `gun` (the KPVT and the PKT; elevate about +X) › `muzzle`.
 - **Triangles:** near 1,822, middle 899, far 312 (the T-72: 4,404, 1,038, 156). Packed
   (`npm run pack:assets`), about 0.52 MB.
+- **`waterline` on the root:** 1.1 m above the origin, the water's height when it swims (the wheels under water): the renderer
+  sinks an afloat unit by it, so the rules only say a unit is afloat.
 - **The pose:** driving: the guns level, the trim vane folded on the bow.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin on the ground under the hull's middle. It is built at 1:1
   scale and measures 7.59 m over the hull and the rear rail.

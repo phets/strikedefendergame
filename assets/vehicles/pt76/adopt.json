@@ -51,5 +51,8 @@
   "far": 160
  },
  "credit": "the strike game's own build (no downloaded model): simple parts at the PT-76B's published dimensions, painted like the T-72",
- "about": "PT-76B (1985), a video game asset: the Soviet naval infantry's amphibious light tank, which swims ashore. Built by tools/gen_pt76.py, packed in the T-72's format: levels near, middle and far, hull > turret (traverses about +Y) > gun (elevates about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres."
+ "about": "PT-76B (1985), a video game asset: the Soviet naval infantry's amphibious light tank, which swims ashore. Built by tools/gen_pt76.py, packed in the T-72's format: levels near, middle and far, hull > turret (traverses about +Y) > gun (elevates about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres. waterline: the water's height above the origin when it swims, m (afloat, the track tops just under water): the renderer sinks an afloat unit by it.",
+ "rootExtras": {
+  "waterline": 1.0
+ }
 }

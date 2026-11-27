@@ -8,6 +8,8 @@ published dimensions, and the ground adoption tool packs and paints it like the 
 - **`pt76.glb`:** levels near, middle and far under the root `pt76`. Each level has the same pivots: `hull` › `turret` (the flattened cone; traverses about +Y) › `gun` (its trunnions; elevates about +X) › `muzzle`.
 - **Triangles:** near 2,424, middle 998, far 348 (the T-72: 4,404, 1,038, 156). Packed
   (`npm run pack:assets`), about 0.57 MB.
+- **`waterline` on the root:** 1.0 m above the origin, the water's height when it swims (the track tops just under water): the renderer
+  sinks an afloat unit by it, so the rules only say a unit is afloat.
 - **The pose:** driving: the gun level, the trim vane folded on the glacis.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin on the ground under the hull's middle. It is built at 1:1
   scale and measures 7.71 m from the water-jet ports to the muzzle.

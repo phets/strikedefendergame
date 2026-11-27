@@ -50,5 +50,8 @@
   "far": 160
  },
  "credit": "the strike game's own build (no downloaded model): simple parts at the BTR-60PB's published dimensions, painted like the T-72",
- "about": "BTR-60PB (1985), a video game asset: the Soviet amphibious eight-wheeled armoured personnel carrier, which swims ashore. Built by tools/gen_btr60.py, packed in the T-72's format: levels near, middle and far, hull (the wheels in it) > turret (traverses about +Y) > gun (the KPVT and the PKT, elevating about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres."
+ "about": "BTR-60PB (1985), a video game asset: the Soviet amphibious eight-wheeled armoured personnel carrier, which swims ashore. Built by tools/gen_btr60.py, packed in the T-72's format: levels near, middle and far, hull (the wheels in it) > turret (traverses about +Y) > gun (the KPVT and the PKT, elevating about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres. waterline: the water's height above the origin when it swims, m (afloat, the wheels under water): the renderer sinks an afloat unit by it.",
+ "rootExtras": {
+  "waterline": 1.1
+ }
 }
