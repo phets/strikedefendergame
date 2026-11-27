@@ -503,6 +503,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** The progress after a result taken on: every chapter's model, the chapter in focus, the seats. A chapter the result
    * opened is unlocked in the room, not found open: its seat built locked (its stars got of those needed now full),
    * then played open. Returns that chapter's seat (-1: none). (Twice over, prepare's then open's, the same.) */
+  /** The rebuild under way behind the result (prepare), if any. */
+  let preparing: Promise<void> | null = null;
   const takeOn = (o: Pick<TableOpening, 'models' | 'focus'>) => {
     const before = seats;
     all = o.models;
@@ -513,7 +515,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   const screen: TableScreen = {
     show,
-    async prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
+    prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
+      // (Once at a time: open() awaits one still running rather than starting a build of its own.)
+      preparing ??= (async () => {
       takeOn(o);
       if (!room) await build();
       // One frame drawn through the real chain into a target never shown (the look's warm-up, the table's way): its
@@ -530,8 +534,15 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
         await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
         warm.dispose();
       }
+      })().finally(() => { preparing = null; });
+      return preparing;
     },
     async open(o: TableOpening) {
+      // (The result screen stays up until a prepare() under way has finished.)
+      if (preparing) await preparing;
+      // (The window may have changed size during the battle, when the table ignored it: its camera and the renderer's
+      // size brought to it, the renderer's other settings the table's again.)
+      takeRenderer(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
       const opened = takeOn(o);
       if (!room) await build();
       busy = false; kept = null; view = 'table';
