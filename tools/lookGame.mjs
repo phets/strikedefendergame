@@ -5,13 +5,22 @@
 // script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
 // rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
 // (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
 const OUT = 'dist/look-game-build';
+// The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
+// game's): said at once, with the way to get them. The page draws a missing vehicle as a box and leaves out a missing
+// house piece (src/render/units/lookUnits.ts, src/render/houses/village.ts), so the build goes on.
+{
+  const src = dir => readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? src(p) : p.endsWith('.ts') ? [p] : []; });
+  const named = new Set(src('src').flatMap(p => [...readFileSync(p, 'utf8').matchAll(/packed\/[\w/.-]+\.(?:glb|ktx2)/g)].map(m => m[0])));
+  const missing = [...named].filter(f => !existsSync(f)).sort();
+  if (missing.length) console.warn(`look game: ${missing.length} packed file(s) the game names are missing here, drawn as boxes or left out: ${missing.join(', ')}. Run npm run pack:assets (needs toktx) or npm run pack:copy -- <a checkout that has them>.`);
+}
 // Every bundled asset inside the script as a data URL (images, fonts, pictograms, whatever the UI adds), as the plain
 // build does: CSS, <img> and @font-face reach them without a fetch, which the shim below cannot answer. Only the big
 // files stay out, in the gzipped payload the shim serves: the packed models and textures and the area's data.

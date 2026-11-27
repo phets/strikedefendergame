@@ -14,18 +14,34 @@
  * - the chimneys without their textures (they are drawn with the trim sheet's, which is packed on its own);
  * - every level of the mip chain made here.
  *
- * Needs toktx: KTX_BIN (the folder holding toktx.exe), else the PATH.
+ * Needs toktx (KTX-Software 4): KTX_BIN (the folder holding toktx.exe), else the PATH, else KTX-Software's own install
+ * folder; without it the run stops at once, naming it and where to get it. A builder without it takes packed/ from a
+ * checkout that has it: `npm run pack:copy -- <that checkout>` (tools/packCopy.mjs).
  *
  * @module
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { delimiter, dirname, join } from 'node:path';
 
-/** toktx's folder on the PATH for the CLI's child processes. */
-const env = { ...process.env, PATH: `${process.env.KTX_BIN ?? ''}${delimiter}${process.env.PATH ?? ''}` };
+/** Where KTX-Software's installers put toktx (Windows, macOS with Homebrew, Linux). */
+const KTX_DIRS = ['C:/Program Files/KTX-Software/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
+/** toktx's folder: KTX_BIN, else one on the PATH, else an install folder; none if it is nowhere (the gltf-transform
+ * CLI finds it with `where`/`which`, so it must be on the PATH its child processes get). */
+export function toktxDir(): string | null {
+  const exe = process.platform === 'win32' ? 'toktx.exe' : 'toktx';
+  const dirs = [process.env.KTX_BIN, ...(process.env.PATH ?? '').split(delimiter), ...KTX_DIRS].filter((d): d is string => !!d);
+  return dirs.find(d => existsSync(join(d, exe))) ?? null;
+}
+/** The error when toktx is missing: what it is, where to get it, and the way round it. */
+export const NO_TOKTX = 'pack:assets needs toktx (KTX-Software 4.x), found neither in KTX_BIN, on the PATH nor in its install folder. '
+  + 'Install it from https://github.com/KhronosGroup/KTX-Software/releases (Windows: KTX-Software-<version>-Windows-x64.exe, '
+  + 'which puts it in C:/Program Files/KTX-Software/bin), or set KTX_BIN to the folder holding it. '
+  + 'Or take packed/ from a checkout that has it: npm run pack:copy -- <that checkout>.';
+/** toktx's folder on the PATH for the CLI's child processes (found when the run starts: packAll). */
+const env = { ...process.env, PATH: `${toktxDir() ?? ''}${delimiter}${process.env.PATH ?? ''}` };
 /** gltf-transform from this repository's dev dependencies. */
 const CLI = join('node_modules', '@gltf-transform', 'cli', 'bin', 'cli.js');
 
@@ -74,6 +90,9 @@ const VEHICLE_TEXELS = 1024;
 
 /** Everything the look pages draw, packed into packed/: the files, their sources' sizes and theirs. */
 export async function packAll(): Promise<{ out: string; from: string[]; before: number; after: number }[]> {
+  // (Stopped at once, before anything is written, if toktx is missing: gltf-transform's own error says only that a
+  // command failed.)
+  if (!toktxDir()) throw new Error(NO_TOKTX);
   const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number }[] = [];
   const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
   const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[], texels?: number) => {

@@ -3,14 +3,15 @@
 // tools/smoke.mjs; the seconds to the page's load, to its first picture of the world (window.__look.firstPicture, if
 // the page reports it), the browser's first paint (the loading screen), and to the game's first frame (window.__strike.frames() > 0), each run on a fresh browser.
 //
-//   node tools/look/firstFrame.mjs <file.html> [runs]
+//   node tools/look/firstFrame.mjs <file.html> [runs] [mission]
+// (The page opened on a mission, Geisa's first by default: opened bare it shows the chapter screen and never plays.)
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
-const [file = 'dist/strikedefendergame-look.html', runs = '2'] = process.argv.slice(2);
-const url = pathToFileURL(resolve(file)).href;
+const [file = 'dist/strikedefendergame-look.html', runs = '2', mission = 'geisa-1'] = process.argv.slice(2);
+const url = `${pathToFileURL(resolve(file)).href}?mission=${encodeURIComponent(mission)}`;
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const times = [];
 for (let k = 0; k < Number(runs); k++) {
