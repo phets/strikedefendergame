@@ -172,15 +172,16 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const gpu = await pageGpu(), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
   // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
   // dive's hand-over (src/game/stage.ts).
-  const play = beginPlay(BALANCE, { gpu, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from) => { freshBalance(isLookMode); return runBattle(kit, lay(), from); } });
+  const play = beginPlay(BALANCE, { gpu, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
   if (!play) return;
   await runBattle(kit, play);
 }
 
 /** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
- * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. */
-export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Promise<BattleRun> {
+ * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
+ * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
+export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
   const { gpu, makeView, limits, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   root.style.display = 'contents';
@@ -217,7 +218,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
   // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
   const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
-  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
+  // The view its place's world built behind the table (kept by the world: never freed here), else its own.
+  const isOwnView = !built;
+  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
@@ -561,7 +564,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
         cancelAnimationFrame(frameId);
         scope.abort();
         root.remove();
-        view.dispose();
+        if (isOwnView) view.dispose();
         if (heard) audio.hear(Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, Array.isArray(v) ? [] : v])) as typeof heard);
         if (window.__strike === hook) delete window.__strike;
       }

@@ -11,7 +11,8 @@
  * @module
  */
 import { CHAPTERS, MISSIONS, OUTER } from '../missions';
-import type { Balance, Battle } from '../rules/battle';
+import { positionsOf, type Balance, type Battle } from '../rules/battle';
+import type { PositionPose } from '../render/view';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
 import { chapterAt, buyOffer, recordPlay, type Progress } from '../rules/progress';
@@ -41,7 +42,7 @@ export interface Play {
 }
 
 /** A battle run on the sand table's page: its play made (laid over the table) once BALANCE is fresh, from the dive. */
-export type RunBattle = (lay: () => Play, from: Handover) => Promise<BattleRun>;
+export type RunBattle = (lay: () => Play, from: Handover, world: World) => Promise<BattleRun>;
 
 /** What the sand table's page plays its battles with: the page's gpu, how a place's world is prepared (Rendering's,
  * src/render/look; a world with nothing to build until it is given), how a battle is run (src/game/app.ts). */
@@ -96,7 +97,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     const place = placeOf(id);
     if (world && isSamePlace(world.place, place)) return world;
     world?.dispose();
-    const made = world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal), from = performance.now();
+    const made = world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal, positionsOn(place, table, p)), from = performance.now();
     // Its place and how long it took, for the checks (tools/smokeOwner.mjs), once built.
     made.ready.then(() => { if (world === made) Object.assign(document.body.dataset, { world: `${place.area}/${place.patch}`, worldMs: String(Math.round(performance.now() - from)) }); }, () => {});
     return made;
@@ -116,7 +117,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     const leave = (shown: HTMLElement | null, next?: string) => { if (run) back(id, run, shown, next); };
     run = await page!.run(() => playOf(store, p, id, table, {
       again: shown => leave(shown, id), next: (shown, n) => leave(shown, n), chapter: shown => leave(shown),
-    })!, from);
+    })!, from, worldFor(id));
     await run.begun;
     screen!.dispose();
   };
@@ -146,6 +147,20 @@ const chapterOf = (id: string): Chapter | undefined => CHAPTERS.find(c => c.miss
 function placeOf(id: string): Place {
   const c = chapterOf(id)!, m = MISSIONS[id] as Mission & { patch?: string };
   return { area: c.area, patch: m.patch ?? c.patch };
+}
+
+/** Every position the missions on `place` hold (their posts built with its world, src/render/look/lookWorld.ts), each
+ * once by its place, as the battle names them (the main one p0). */
+function positionsOn(place: Place, table: Balance, g: Progress): PositionPose[] {
+  const seen = new Set<string>(), out: PositionPose[] = [];
+  for (const c of CHAPTERS) for (const id of c.missions) {
+    if (!isSamePlace(placeOf(id), place)) continue;
+    positionsOf(missionBalance(table, MISSIONS[id]!, g.unlocked, c.offers)).forEach((q, k) => {
+      const key = `${q.x},${q.y}`;
+      if (!seen.has(key)) { seen.add(key); out.push({ id: k ? q.id ?? `p${k}` : 'p0', x: q.x, y: q.y, radius: q.radius, hold: 1, inside: 0 }); }
+    });
+  }
+  return out;
 }
 
 /** The result's and the pause menu's ways on from a battle: each given the result's screen when one is shown (null
