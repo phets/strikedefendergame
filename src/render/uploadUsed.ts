@@ -17,3 +17,9 @@ export function uploadUsed(attr: THREE.BufferAttribute | THREE.InstancedBufferAt
   attr.addUpdateRange(0, count * attr.itemSize);
   attr.needsUpdate = true;
 }
+
+/** Writes four numbers into `arr` from `at`, in place (an array literal per call, `arr.set([a, b, c, d], at)`, was most
+ * of a busy minute's 19 GB of garbage: tools/busyMinute.mjs). */
+export function set4(arr: Float32Array, at: number, a: number, b: number, c: number, d: number): void {
+  arr[at] = a; arr[at + 1] = b; arr[at + 2] = c; arr[at + 3] = d;
+}

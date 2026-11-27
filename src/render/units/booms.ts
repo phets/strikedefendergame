@@ -33,7 +33,7 @@ import { attribute, float, mix, mx_noise_float, smoothstep, uv, vec3 } from 'thr
 import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
 import { WIND, type LoosePuff } from './smoke';
-import { uploadUsed } from '../uploadUsed';
+import { set4, uploadUsed } from '../uploadUsed';
 
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
@@ -186,7 +186,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     if (L.n >= L.max || w <= 0.003) return;
     m.compose(at, camera.quaternion, s3.set(size, size, 1));
     L.mesh.setMatrixAt(L.n, m);
-    L.tint.set([a, b, c, w], L.n * 4);
+    set4(L.tint, L.n * 4, a, b, c, w);
     L.n++;
   };
   /** A flat quad of layer `L` lying on the ground at (x, y), `rad` m in radius, its tint. */
@@ -194,7 +194,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     if (L.n >= L.max || w <= 0.003) return;
     m.compose(p.set(x, heightAt(x, y) + 0.4, -y), q.identity(), s3.set(2 * rad, 1, 2 * rad));
     L.mesh.setMatrixAt(L.n, m);
-    L.tint.set([a, b, c, w], L.n * 4);
+    set4(L.tint, L.n * 4, a, b, c, w);
     L.n++;
   };
 
@@ -203,7 +203,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     if (L.n >= L.max || wt <= 0.003 || h <= 0.05) return;
     m.compose(foot.setY(foot.y + h / 2), camera.quaternion, s3.set(w, h, 1));
     L.mesh.setMatrixAt(L.n, m);
-    L.tint.set([a, b, c, wt], L.n * 4);
+    set4(L.tint, L.n * 4, a, b, c, wt);
     L.n++;
   };
   /** A gun's hit `b`, `age` s after it struck: its dirt fountain shooting up and falling back, its spark burst, its low
