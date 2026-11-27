@@ -19,7 +19,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { color, mix, mx_noise_float, normalMap, normalView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { color, float, mix, mx_noise_float, normalMap, normalView, positionViewDirection, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
@@ -40,6 +40,8 @@ const BOARD_Y = 3.9;
 const BULB_ON = new THREE.Color(4, 3.6, 3), BULB_OFF = new THREE.Color(0.05, 0.045, 0.04);
 /** The plaster under a locked table's sheet (sRGB), and the dust sheet's cloth. */
 const PLASTER = 0xc6c0b2, CLOTH = 0x6c6553;
+/** How high at least the model's shape shows under a dust sheet, m (its relief's highest point raised to it). */
+const SHEET_RISE = 0.11;
 /** The unlock's beat, s from its start: the padlock springs and drops, the lamp catches, the sheet comes off, the paint
  * sweeps, the board clears. */
 export const UNLOCK = { lock: [0.15, 0.8], lamp: [0.35, 1.45], sheet: [0.9, 1.9], paint: [1.5, 3.1], board: 3.2, end: 3.6 } as const;
@@ -124,6 +126,8 @@ function dustSheet(relief: Relief | null, seed: number): THREE.Mesh {
     // Over the model: its highest point near (the cloth spans the valleys), a little above; off it, falling to the wood.
     let y = 0;
     if (relief) for (const [dx, dz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]] as const) y = Math.max(y, under(x + dx, z + dz));
+    // (Raised to read: a low coast's model, Lübeck Bay's, would leave the sheet flat; its land shows under the cloth.)
+    if (relief) y *= Math.max(1, SHEET_RISE / Math.max(1e-3, relief.top));
     else for (const [lx, lz, h, r] of lumps) y += h * Math.exp(-((x - lx) ** 2 + (z - lz) ** 2) / (r * r));
     const inside = Math.min(1, Math.min(w / 2 - Math.abs(x), d / 2 - Math.abs(z)) / 0.2), drape = inside * inside * (3 - 2 * inside);
     // The cloth's own body: a slow billow, long ridges running back from the front, a few creases across; always above
@@ -197,14 +201,16 @@ async function mapsOf(ktx2: KTX2Loader, name: 'floor' | 'wall'): Promise<Maps> {
  * `tileM` m, with nothing seen to repeat: a second reading of the maps turned and scaled, blended in under a slow noise
  * mask, and a broad tonal drift over the whole surface (the owner: "the repeating texture ... is dreadful"); `tone`
  * darkens or lightens it. */
-function concrete(maps: Maps, tileM: number, plane: 'xz' | 'xy' | 'zy', tone: number): THREE.MeshStandardNodeMaterial {
+function concrete(maps: Maps, tileM: number, plane: 'xz' | 'xy' | 'zy', tone: number, contrast = 1): THREE.MeshStandardNodeMaterial {
   const p = positionWorld, at = plane === 'xz' ? p.xz : plane === 'xy' ? p.xy : p.zy, uv1 = at.div(tileM);
   const cos = Math.cos(0.61), sin = Math.sin(0.61);
   const uv2 = vec2(uv1.x.mul(cos).sub(uv1.y.mul(sin)), uv1.x.mul(sin).add(uv1.y.mul(cos))).mul(0.73).add(vec2(0.31, 0.17));
   const mask = smoothstep(0.3, 0.7, mx_noise_float(at.mul(0.21)).mul(0.5).add(0.5));
   const drift = mx_noise_float(at.mul(0.06).add(vec2(3.1, 7.7))).mul(0.5).add(0.5).mul(0.34).add(0.83);
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
-  mat.colorNode = mix(texture(maps.albedo, uv1), texture(maps.albedo, uv2), mask).rgb.mul(drift).mul(tone);
+  // (`contrast` below 1 pulls the maps toward their own mean, read from their smallest level: a fine, quiet aggregate.)
+  const mean = texture(maps.albedo, vec2(0.5, 0.5)).level(float(12)).rgb, read = mix(texture(maps.albedo, uv1), texture(maps.albedo, uv2), mask).rgb;
+  mat.colorNode = mix(mean, read, float(contrast)).mul(drift).mul(tone);
   const orm = mix(texture(maps.orm, uv1), texture(maps.orm, uv2), mask);
   mat.roughnessNode = orm.g; mat.aoNode = orm.r;
   // (The normals from the first reading only: the turned one's tangent frame is turned too.)
@@ -220,7 +226,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   scene.fog = new THREE.Fog(0x07080a, 18, 42);
   // The bunker: floor, back wall, end wall, ceiling and its beams; a painted guard stripe along the walk.
   const [floorMaps, wallMaps] = await Promise.all([mapsOf(ktx2, 'floor'), mapsOf(ktx2, 'wall')]);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, 14), concrete(floorMaps, 4, 'xz', 0.42));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, 14), concrete(floorMaps, 1.6, 'xz', 0.42, 0.4));
   floor.rotation.x = -Math.PI / 2; floor.position.set(start + span / 2, 0, 3.7); floor.receiveShadow = true;
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(span, CEILING), concrete(wallMaps, 2.5, 'xy', 0.62));
   wall.position.set(start + span / 2, CEILING / 2, WALL_Z); wall.receiveShadow = true;
@@ -288,10 +294,10 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
     for (let j = 0; j < (k % 2 ? 2 : 1); j++) { const cab = filingCabinet(k * 2 + j); cab.position.set(xOf(k) + SPACING / 2 - 0.26 + j * 0.5, 0, WALL_Z + 0.33); scene.add(cab); }
   }
   const clock = wallClock();
-  clock.group.position.set(deskAt, 2.45, WALL_Z + 0.04);
+  clock.group.position.set(deskAt + 1.05, 2.75, WALL_Z + 0.04);
   const board = statusBoard([]);
-  board.group.position.set(deskAt, 1.75, WALL_Z + 0.03);
-  board.group.scale.setScalar(0.85);
+  board.group.position.set(deskAt - 0.15, 2.05, WALL_Z + 0.03);
+  board.group.scale.setScalar(1.3);
   scene.add(clock.group, board.group);
 
   // The seats.

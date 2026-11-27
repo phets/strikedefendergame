@@ -126,13 +126,15 @@ export interface StatusLine { n: number; name: string; stars: number | null; slo
 function drawStatus(p: Pen, lines: readonly StatusLine[]): void {
   p.fill('#1d221d').grain(0.14, 21);
   p.g.strokeStyle = '#3b4136'; p.g.lineWidth = 3;
-  for (let k = 1; k < 6; k++) p.line(24, 18 + k * 96, p.w - 24, 18 + k * 96, '#2f352d', 3);
-  lines.slice(0, 6).forEach((l, k) => {
-    const y = 66 + k * 96, ink = l.stars === null ? 'rgba(235,230,208,.45)' : '#ebe6d0';
-    p.text(`${l.n}`, 60, y, 64, ink, FACE.num, 'center');
-    p.text(l.name, 120, y, 54, ink, FACE.name, 'left', { most: 520 });
-    if (l.stars !== null && l.slots !== null) { p.star(p.w - 250, y - 2, 24, true, INK.gold); p.text(`${l.stars}/${l.slots}`, p.w - 40, y + 2, 58, '#ebe6d0', FACE.num, 'right'); }
-    else p.glyph('lock', p.w - 70, y, 50, 'rgba(200,48,42,.8)');
+  // (Four lines, large: read from across the room.)
+  const row = (p.h - 40) / 4;
+  for (let k = 1; k < 4; k++) p.line(24, 20 + k * row, p.w - 24, 20 + k * row, '#2f352d', 4);
+  lines.slice(0, 4).forEach((l, k) => {
+    const y = 20 + row * (k + 0.5), ink = l.stars === null ? 'rgba(235,230,208,.5)' : '#ebe6d0';
+    p.text(`${l.n}`, 70, y + 4, 104, ink, FACE.num, 'center');
+    p.text(l.name, 140, y + 4, 86, ink, FACE.name, 'left', { most: 470 });
+    if (l.stars !== null && l.slots !== null) { p.star(p.w - 300, y, 34, true, INK.gold); p.text(`${l.stars}/${l.slots}`, p.w - 36, y + 6, 92, '#ebe6d0', FACE.num, 'right'); }
+    else p.glyph('lock', p.w - 80, y, 74, 'rgba(200,48,42,.85)');
   });
 }
 
