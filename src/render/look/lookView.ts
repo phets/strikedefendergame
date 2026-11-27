@@ -280,6 +280,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const fade: { quad: THREE.QuadMesh | null; mat: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, mat: null, at: NaN, seconds: 0.4 };
   // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
   const fadeLeft = uniform(1);
+  // The battle landed (the lead's AAA review, 2026-11-27: the HUD comes in only then, never over the dive): the fade
+  // from the table done, or a battle's first frame where there was none: 'strike:landed' on the window, once a battle
+  // (a new fade, the next battle's, waits for its own end).
+  let landed = false;
+  const land = () => { if (landed || fade.quad) return; landed = true; dispatchEvent(new CustomEvent('strike:landed', { detail: { at: performance.now() } })); };
   const fadeOver = () => {
     if (!fade.quad || !fade.mat) return;
     const now = performance.now();
@@ -376,7 +381,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The world as the sand table's model (tableWorld.ts, the match mock): what the table draws of it, and how.
   let tableFog: THREE.Fog | THREE.FogExp2 | null = null, tableFogNode: unknown = null, wasStill = false;
   // (Cut to the patch's square while on the table: the far ground, the woods and the houses round it are the relief's.)
+  // (The scene's things under one clipping group from the view's making, its planes wide open in the battle and set to
+  // the table's cut there: only the planes' numbers change between the two. Moved under it for the table and out again,
+  // three built every material again for the battle's first frames.)
+  const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
   const cut = new THREE.ClippingGroup();
+  cut.clippingPlanes = cutPlanes;
+  const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
   const table: TableWorld = {
     scene,
     box: patch.box,
@@ -385,19 +396,18 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       if (on) {
         tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
         const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
-        cut.clippingPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -b.x0), new THREE.Plane(new THREE.Vector3(-1, 0, 0), b.x1), new THREE.Plane(new THREE.Vector3(0, 0, 1), b.y1), new THREE.Plane(new THREE.Vector3(0, 0, -1), -b.y0)];
-        const all = [...scene.children];
-        scene.add(cut);
-        for (const o of all) if (!(o as THREE.Light).isLight) cut.add(o);
+        cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0;
+        // (Anything added to the scene since, under the planes too.)
+        gather();
       } else {
         scene.fog = tableFog; fogged.fogNode = tableFogNode; still.setOn(wasStill);
-        for (const o of [...cut.children]) scene.add(o);
-        scene.remove(cut);
+        for (const q of cutPlanes) q.constant = OPEN;
       }
       if (look.near) look.near.mesh.visible = !on;
       blobs.setOn(on || wasStill);
     },
-    update(camera) { look.woods?.update(camera); },
+    update(camera) { look.prepareFor(camera); },
+    shadowsAgain() { still.redraw(); },
   };
   const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
     table,
@@ -473,7 +483,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { fadeOver(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -504,6 +514,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       fade.quad = new THREE.QuadMesh(fade.mat);
       fade.at = NaN;
       fade.seconds = seconds;
+      landed = false;
     },
     dispose() {
       fade.mat?.dispose();
@@ -570,6 +581,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
       }
+      // The battle chain's last quad for the canvas built in the background (daylight.ts warmCanvas).
+      await (look.post as unknown as { warmCanvas?(): Promise<void> } | undefined)?.warmCanvas?.();
       // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
       // on the battle's first frame.
       const probe = new THREE.RenderTarget(1, 1);
@@ -583,6 +596,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
+  gather();
   steadyShadowKeys(scene, keyed);
   if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();

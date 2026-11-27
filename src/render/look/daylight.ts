@@ -123,7 +123,7 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
  * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX by the
  * renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; dispose(): void } {
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; dispose(): void; warmCanvas(): Promise<void> } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // The picture's mood (the lead, 2026-11-26: "on pause the scene visibly changes ... a short hit treatment when the
   // held position takes damage. Cheap at rung 0"): two numbers into the one pass every rung already makes, so no
@@ -208,7 +208,17 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // ?noao, ?notraa: test switches for the look pages.
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
   return {
-    render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure, setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; },
+    render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
+    // The chain's last quad's pipeline for the canvas, made in the background (compileAsync: nothing drawn), with the
+    // renderer as the chain draws it (no tone mapping, the working colour space): the warm-up behind the table drew into
+    // targets of its own, so the battle's first frame made the canvas's at once.
+    warmCanvas: async () => {
+      const quad = (pipeline as unknown as { _quadMesh: THREE.Mesh & { camera: THREE.Camera } })._quadMesh, was = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+      renderer.setRenderTarget(null);
+      try { await renderer.compileAsync(quad, quad.camera); } finally { renderer.setRenderTarget(was); renderer.toneMapping = tone; renderer.outputColorSpace = space; }
+    }, setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; },
     // Its passes' and nodes' render targets, and the pipeline's quad (the one-page way back frees them all).
     dispose: () => {
       for (const n of [scenePass, plainPass, uiPass, gtao, cameraMotion, ...made]) {

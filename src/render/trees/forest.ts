@@ -171,7 +171,10 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
   let budgetShare = 1, standInsOnly = false;
   const update = (camera: THREE.PerspectiveCamera) => {
     camera.getWorldDirection(dir);
-    if (camera.position.distanceTo(last) < RECHOOSE && dir.angleTo(lastDir) < RETURN) return;
+    // (The move and the turn that choose again grow with the camera's height: its bands are as wide, and from the
+    // table's or the dive's kilometres up a few metres moved every frame chose all the woods again each frame, 20 ms.)
+    const high = Math.max(1, (camera.position.y - groundAt(camera.position.x, -camera.position.z)) / 250);
+    if (camera.position.distanceTo(last) < RECHOOSE * high && dir.angleTo(lastDir) < RETURN * Math.min(high, 4)) return;
     last.copy(camera.position);
     lastDir.copy(dir);
     const alt = Math.max(0, camera.position.y - groundAt(camera.position.x, -camera.position.z));

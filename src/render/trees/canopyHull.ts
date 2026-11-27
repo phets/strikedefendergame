@@ -45,7 +45,10 @@ export function canopyHull(g: LandGrid, box: Box, sink: number, from: THREE.Unif
   // Faded in past `from` (dithered), and only where the cell is wood.
   const d = cameraPosition.sub(positionWorld).length();
   const dither = fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5453));
-  mat.opacityNode = smoothstep(from, from.mul(1.12), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float')));
+  // (A wide fade, wandering with the ground: a narrow one drew a straight, dithered band across a wood where the
+  // stand-ins give way, seen from the table's height and in the dive.)
+  const wander = mx_noise_float(vec3(east.div(90), north.div(90), 17)).mul(0.12);
+  mat.opacityNode = smoothstep(from.mul(float(0.92).add(wander)), from.mul(float(1.3).add(wander)), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float').add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22))));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;

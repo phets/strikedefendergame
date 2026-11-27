@@ -54,8 +54,10 @@ const LOOK: Record<Exclude<MockLook, 'today'>, { tint: readonly [number, number,
   model: { tint: [1.04, 1.0, 0.93], pool: 0.4, blur: 4, focus: 0.72, paint: 0, sat: 1.0, lift: 0.02 },
 };
 
-/** The mocked look laid over the finished picture `c` (after the mood, before the overlay); `c` itself for today's. */
-export function mockGrade(c: THREE.Node<'vec4'>): THREE.Node<'vec4'> {
+/** The mocked look laid over the finished picture `c` (after the mood, before the overlay); `c` itself for today's.
+ * `tilt`, the tilt-shift's in px at 720 p (the look's own when none: the table's chain gives its own, larger at the
+ * table's scale, closing to the battle's as the dive lands). */
+export function mockGrade(c: THREE.Node<'vec4'>, tilt?: THREE.Node<'float'>): THREE.Node<'vec4'> {
   if (MOCK_LOOK === 'today') return c;
   const L = LOOK[MOCK_LOOK], tex = convertToTexture(c), px = vec2(1, 1).div(screenSize).mul(screenSize.y.div(720));
   const at = (dx: number, dy: number, r: THREE.Node<'float'> | number = 1) => tex.sample(screenUV.add(px.mul(vec2(dx, dy)).mul(r))).rgb;
@@ -72,7 +74,7 @@ export function mockGrade(c: THREE.Node<'vec4'>): THREE.Node<'vec4'> {
     for (const q of quads.slice(1)) { const pick = q.v.lessThan(best); base = pick.select(q.mean, base); best = pick.select(q.v, best); }
   }
   // The tilt-shift: a disc blur growing away from the band in focus (12 taps).
-  const off = screenUV.y.sub(0.52).abs(), r = smoothstep(float(L.focus / 2), float(L.focus / 2 + 0.25), off).mul(L.blur);
+  const off = screenUV.y.sub(0.52).abs(), r = smoothstep(float(L.focus / 2), float(L.focus / 2 + 0.25), off).mul(tilt ?? float(L.blur));
   let blur: THREE.Node<'vec3'> = vec3(0);
   for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, d = k % 2 ? 1 : 0.55; blur = blur.add(at(Math.cos(a) * d, Math.sin(a) * d, r)); }
   const shifted = mix(base, blur.div(12), smoothstep(float(0.3), float(1.5), r));

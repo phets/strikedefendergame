@@ -136,7 +136,9 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // (The painted model mock: each material one flat paint, a plaster grain from its texture's brightness.)
   const sample = (m: number) => (MOCK_LOOK === 'model' ? vec3(...PAINT[m]!).mul(luminance(groundSample(arrays.color, m, east, north)).mul(0.6).add(0.85)) : groundSample(arrays.color, m, east, north));
   // The farm layer (index 1): the fields' own look over its soil when the patch has fields (step 2), else the soil.
-  const farm = fields && MOCK_LOOK !== 'model' ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
+  // (In the painted look too, in its paints: field by field, each its own tone and its furrows' direction; without, the
+  // farmland was one flat cream, plaster left unpainted.)
+  const farm = fields ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
   const layerColor = (m: number) => (m === 1 && farm ? farm.color : sample(m));
   const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
   const normal = layers.map(m => texture(arrays.normal, uvA(m)).depth(int(m)).rgb.mul(2).sub(1).mul(weight[m]!)).reduce((a, b) => a.add(b));

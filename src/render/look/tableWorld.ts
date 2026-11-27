@@ -18,6 +18,8 @@ export interface TableWorld {
   /** On the table, cut to `cut` (the table's box of the area, m: the far ground round the patch drawn inside it; the
    * static sun's shadows, no haze) or back to the battle's own. */
   setOnTable(on: boolean, cut?: { x0: number; y0: number; x1: number; y1: number }): void;
+  /** The static sun's map drawn again with the next frame (the warm-up's slices: each one's casters built). */
+  shadowsAgain(): void;
   /** Before each table frame drawn from `camera` (tableCamera's): the woods' bands chosen for it. */
   update(camera: THREE.PerspectiveCamera): void;
 }
