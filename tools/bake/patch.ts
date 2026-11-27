@@ -69,9 +69,9 @@ const PAVED = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
 
 /** The dump's shape, as far as the patch reads it. */
 interface Raw { cover?: Cover[]; tiles: { lines: Line[]; buildings: { ring: number[] }[]; trees?: { pts: number[]; kinds: number[] }; mesh?: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
-/** A patch's land cover as openArea.ts gives it: the box, its farming and its old town's middle, the classes every
+/** A patch's land cover as openArea.ts gives it: the box, its farming and its old town's middle (none: no old town), the classes every
  * `step` m (n × n, rows south to north, base64). */
-interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number }; step: number; n: number; ids: string }
+interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number } | null; step: number; n: number; ids: string }
 /** The grid (ground.json `grid`). */
 interface Grid { x0: number; y0: number; step: number; nx: number; ny: number; heightScale: number }
 
@@ -363,6 +363,8 @@ function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFiel
 /** Geisa's church (the old town's middle), the area's frame; the patch being baked's (makePatch sets it). */
 const GEISA_CHURCH = { x: 705, y: -4459 } as const;
 let CHURCH: { x: number; y: number } = GEISA_CHURCH;
+/** A patch with no old town's stand-in middle: so far off that no plot is in its reach. */
+const NO_TOWN = { x: 1e9, y: 1e9 } as const;
 
 /** The houses' plots (plots.ts) on the weights' grid: open meadow round the houses, each house's footprint cells. */
 function patchPlots(raw: Raw, natural: Uint8Array, fieldOf: Uint16Array, e: ReturnType<typeof edgeFields>, waterArea: Float32Array, n: number): ReturnType<typeof plots> {
@@ -422,7 +424,7 @@ function levelRiverBanks(raw: Raw, heights: Float32Array, n: number, waterArea?:
 export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string): Record<string, number> {
   const cover = id === undefined ? undefined : raw.cover?.find(c => c.id === id);
   if (id !== undefined && !cover) throw new Error(`the dump has no patch ${id}: ${(raw.cover ?? []).map(c => c.id).join(', ')}`);
-  PATCH = cover?.box ?? GEISA; CHURCH = cover?.church ?? GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND;
+  PATCH = cover?.box ?? GEISA; CHURCH = cover ? cover.church ?? NO_TOWN : GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND;
   const materials = cover ? MATERIALS.map(m => (m.id === 'rock' ? SAND : m)) : MATERIALS;
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);
@@ -467,7 +469,7 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   writeFileSync(`${outDir}/fields.bin`, Buffer.from(cells.buffer));
   writeFileSync(`${outDir}/edges.bin`, Buffer.from(e1.buffer));
   writeFileSync(`${outDir}/edges2.bin`, Buffer.from(e2.buffer));
-  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials,
+  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, ...(cover ? { oldTown: cover.church } : {}), heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials,
     trees: { file: 'trees.bin Float32: x, y, z, scale, turn, variant per tree', variants: VARIANTS },
     plots: { file: 'plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare', uses: USE, hedges: 'hedges.bin Float32: runs, each its point count then x, y, z per point' },
     fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
