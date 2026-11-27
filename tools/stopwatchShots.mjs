@@ -26,6 +26,10 @@ async function battle(browser, w, h, extra = '') {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`stopwatchShots: ${m.text()}`); });
   await page.goto(base + extra, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30 && document.querySelector('.watch')?.dataset.time, null, { timeout: 180000 });
+  // The HUD's plates are fetched pictures (src/ui/kit.ts): pictured only once the style in use has its own (a capture
+  // before them showed bare text where the plates go).
+  await page.waitForFunction(() => !!document.getElementById(`kit-plates-${document.documentElement.dataset.style}`) || document.documentElement.dataset.style === 'kit' && !!document.getElementById('kit-plates'), null, { timeout: 60000 });
+  await page.waitForTimeout(500);
   return page;
 }
 const watchBox = page => page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });

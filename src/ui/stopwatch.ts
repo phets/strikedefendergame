@@ -59,7 +59,13 @@ function drawDial(p: Pen, w: WatchLook): void {
   // The minutes, outside the sub-dial's circle.
   for (let k = 0; k < 10; k++) { const [x, y] = at((k / 10) * Math.PI * 2, R * 0.75); p.text(`${k}`, x, y + 6, 104, ink, FACE.name, 'center'); }
   // The speed, large and bold in red, left of the centre; the time in its window at six; the outfit's mark.
-  p.text(w.speed, c - R * 0.4, c + R * 0.12, 128, INK.red, FACE.name, 'center', { most: R * 0.42 });
+  // (The second thing the eye finds after the hands: large, heavy, outlined in its own red.)
+  const size = R * 0.4, sx = c - R * 0.36, sy = c + R * 0.1;
+  g.font = `${size}px "${FACE.name}"`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fit = Math.min(1, (R * 0.44) / Math.max(1, g.measureText(w.speed).width));
+  g.font = `${size * fit}px "${FACE.name}"`;
+  g.lineJoin = 'round'; g.lineWidth = R * 0.025; g.strokeStyle = INK.red; g.strokeText(w.speed, sx, sy);
+  g.fillStyle = INK.red; g.fillText(w.speed, sx, sy);
   p.rect(c - R * 0.33, c + R * 0.36, R * 0.66, R * 0.22, '#1b1d1c', 8);
   p.text(w.time, c, c + R * 0.47 + 4, R * 0.17, '#efe9cf', FACE.num, 'center');
   // The seconds to the next wave, beside the sub-dial at about one o'clock (off the main hand's line in the minute it
