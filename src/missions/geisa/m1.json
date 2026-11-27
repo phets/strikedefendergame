@@ -89,5 +89,11 @@
     "win": 100,
     "star": 40
   },
-  "thirdStarNeeds": "hog-rounds"
+  "thirdStarNeeds": "hog-rounds",
+  "spoken": {
+    "south": "from the south road"
+  },
+  "spokenAt": {
+    "main": "the post"
+  }
 }

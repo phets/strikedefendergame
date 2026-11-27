@@ -146,5 +146,12 @@
     "win": 140,
     "star": 55
   },
-  "thirdStarNeeds": "light-rearm"
+  "thirdStarNeeds": "light-rearm",
+  "spoken": {
+    "sea-north": "north of the mole",
+    "sea-east": "in from the bay"
+  },
+  "spokenAt": {
+    "main": "the lighthouse"
+  }
 }
