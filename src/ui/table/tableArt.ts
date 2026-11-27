@@ -61,7 +61,9 @@ export const hasGlyph = (name: string): boolean => name in GLYPHS;
 /** A pen on a canvas: names, figures, pictograms, stars, lamps. Lengths in the canvas's px. */
 export class Pen {
   readonly g: CanvasRenderingContext2D;
-  constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext('2d')!; }
+  // (Kept in memory, not on the GPU: the grain reads its canvas back, which from the GPU cost a waiting frame, 12.7 ms
+  // in the table's open(); a painting is sent to the GPU as a texture anyway.)
+  constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext('2d', { willReadFrequently: true })!; }
   get w(): number { return this.canvas.width; }
   get h(): number { return this.canvas.height; }
   /** Fills the whole canvas. */
@@ -123,12 +125,34 @@ export class Pen {
     for (let k = 0; k < a.length; k += 4) {
       s = (s * 9301 + 49297) % 233280;
       const n = 1 + (s / 233280 - 0.5) * strength;
-      a[k] = Math.min(255, a[k]! * n); a[k + 1] = Math.min(255, a[k + 1]! * n); a[k + 2] = Math.min(255, a[k + 2]! * n);
+      // (The image's bytes are clamped as they are written: no Math.min needed.)
+      a[k] = a[k]! * n; a[k + 1] = a[k + 1]! * n; a[k + 2] = a[k + 2]! * n;
     }
     this.g.putImageData(d, 0, 0);
     return this;
   }
+  /** The whole canvas filled with `color` and grained (`strength`, `seed`): fill() then grain(), the same pixels, but
+   * painted once per page for each size, colour and grain (GROUNDS) and copied after: the paintings drawn again on every
+   * pick, and the table rebuilt behind each result, ground their grain anew each time, up to 85 ms in one go. */
+  ground(color: string, strength: number, seed = 1): this {
+    const key = `${this.w}x${this.h} ${color} ${strength} ${seed}`;
+    let made = GROUNDS.get(key);
+    if (!made) {
+      made = Object.assign(document.createElement('canvas'), { width: this.w, height: this.h });
+      new Pen(made).fill(color).grain(strength, seed);
+      GROUNDS.set(key, made);
+    }
+    this.g.clearRect(0, 0, this.w, this.h);
+    this.g.drawImage(made, 0, 0);
+    return this;
+  }
 }
+
+/** The rounded boxes made on this page (box), by size and rounding: never drawn themselves, only copied. */
+const BOXES = new Map<string, THREE.BufferGeometry>();
+
+/** The grained grounds painted on this page (Pen.ground), by size, colour and grain. */
+const GROUNDS = new Map<string, HTMLCanvasElement>();
 
 /** A texture `w` by `h` px drawn by `draw`, which can be drawn again (`redraw`). */
 export interface Painted { texture: THREE.CanvasTexture; redraw(draw: (p: Pen) => void): void }
@@ -157,7 +181,12 @@ export function face(w: number, h: number, map: THREE.Texture, glow = 0): THREE.
 export function box(w: number, h: number, d: number, color: number, o: { r?: number; rough?: number; metal?: number; map?: THREE.Texture; emissive?: number } = {}): THREE.Mesh {
   const r = Math.min(o.r ?? Math.min(w, h, d) * 0.12, Math.min(w, h, d) / 2 - 1e-4);
   const mat = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.75, metalness: o.metal ?? 0, map: o.map ?? null, emissive: o.emissive ?? 0 });
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
+  // (Each size's rounded box made once per page and copied after (BOXES): made anew, the room's furniture held one
+  // frame for 20 ms when the table was rebuilt behind a result.)
+  const key = `${w} ${h} ${d} ${r}`;
+  let made = BOXES.get(key);
+  if (!made) { made = new RoundedBoxGeometry(w, h, d, 3, r); BOXES.set(key, made); }
+  const m = new THREE.Mesh(made.clone(), mat);
   m.castShadow = m.receiveShadow = true;
   return m;
 }

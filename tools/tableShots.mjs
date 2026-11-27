@@ -4,7 +4,8 @@
 //   motion: frames every 120 ms through a pick and a dive;
 //   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps);
 //   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
-//   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames).
+//   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
+//   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms.
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
 import { existsSync, mkdirSync } from 'node:fs';
@@ -18,7 +19,7 @@ if (!out) throw new Error('tableShots: node tools/tableShots.mjs <out folder> [s
 mkdirSync(out, { recursive: true });
 // The lead's worst case: 7 of 12 stars, 690 to spend, the viper and the heavy battery bought, NIGHTFALL next.
 const SEEDED = process.env.TABLE_SEED ? JSON.parse(process.env.TABLE_SEED) : { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5392, strictPort: false, host: '127.0.0.1' } });
+const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5392, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
@@ -171,6 +172,43 @@ try {
       console.log(`tableShots: prepare ${k}: ${r.prepareMs} ms in ${r.frames} frames, longest gap ${r.worstGap} ms (${r.over25} over 25 ms); open ${r.openMs} ms`);
       await page.waitForTimeout(2500);
     }
+    await page.close();
+  }
+  if (what.includes('profile')) {
+    // The rebuild behind the result and the open() after it (prepareTrip) under the CPU profiler: every piece of work
+    // the page ran in one go for over 8 ms (the frame's share), with the functions that took it, to slice them.
+    const page = await open(SEEDED, `rung=${rungs[0]}`);
+    await page.waitForTimeout(1500);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
+    await cdp.send('Profiler.start');
+    const r = await page.evaluate(() => window.__table.prepareTrip('geisa-4'));
+    const { profile } = await cdp.send('Profiler.stop');
+    console.log(`tableShots: profiled prepare ${r.prepareMs} ms, longest gap ${r.worstGap} ms (${r.over25} over 25 ms); open ${r.openMs} ms`);
+    const byId = new Map(profile.nodes.map(n => [n.id, n]));
+    const parent = new Map(profile.nodes.flatMap(n => (n.children ?? []).map(c => [c, n.id])));
+    // (The page waiting: idle, or the browser's own work between tasks; the garbage collector counts as the page's.)
+    const idle = new Set(profile.nodes.filter(n => ['(idle)', '(program)'].includes(n.callFrame.functionName)).map(n => n.id));
+    /** A sample's place: its own function, and the first of its callers in src/ (the code to slice). */
+    const where = id => {
+      const own = byId.get(id).callFrame;
+      let q = id, mine = null;
+      while (q !== undefined && !mine) { const f = byId.get(q).callFrame; if (/\/src\//.test(f.url)) mine = `${f.functionName || '(anon)'} ${f.url.replace(/.*\/src\//, 'src/')}:${f.lineNumber + 1}`; q = parent.get(q); }
+      return { own: `${own.functionName || '(anon)'} ${own.url.replace(/.*\/(node_modules|src)\//, '$1/')}:${own.lineNumber + 1}`, mine: mine ?? '(outside src)' };
+    };
+    let t = profile.startTime, run = null;
+    const runs = [];
+    profile.samples.forEach((id, k) => {
+      t += profile.timeDeltas[k];
+      if (idle.has(id)) { if (run) { runs.push(run); run = null; } return; }
+      run ??= { start: t, end: t, mine: new Map(), own: new Map() };
+      const w = where(id), dt = profile.timeDeltas[k + 1] ?? 0;
+      run.end = t; run.mine.set(w.mine, (run.mine.get(w.mine) ?? 0) + dt); run.own.set(w.own, (run.own.get(w.own) ?? 0) + dt);
+    });
+    if (run) runs.push(run);
+    const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `${(us / 1000).toFixed(1)} ms ${k}`).join('\n      ');
+    for (const q of runs.filter(q => q.end - q.start > 8000)) console.log(`tableShots: ${((q.end - q.start) / 1000).toFixed(1)} ms at +${((q.start - profile.startTime) / 1000).toFixed(0)} ms\n    in src:\n      ${top(q.mine, 5)}\n    own:\n      ${top(q.own, 4)}`);
     await page.close();
   }
   if (what.includes('trip')) {
