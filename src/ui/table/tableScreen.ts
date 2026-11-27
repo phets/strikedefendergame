@@ -120,7 +120,8 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   const startedAt = performance.now(), { renderer, canvas } = gpu;
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: 'table-screen' }));
   // (Over the page's canvas, see-through: the picture is the canvas's; only the hit areas are this screen's.)
-  root.style.cssText = 'position:fixed;inset:0;overflow:hidden';
+  // (Its own layer, so the page's canvas, added to the page whenever it is made, never covers the presses.)
+  root.style.cssText = 'position:fixed;inset:0;overflow:hidden;z-index:1';
   if (!canvas.style.position) canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
   const query = new URLSearchParams(location.search), timing = query.has('timing');
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
