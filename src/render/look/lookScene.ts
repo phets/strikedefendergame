@@ -190,7 +190,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
   const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, PLAY = playBox(mid);
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
-  const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true, s.step), arrayFromStrip(renderer, normalStrip, 8, false, s.step), arrayFromStrip(renderer, roughStrip, 8, false, s.step)]);
+  // (One after another behind the sand table, `step` given, so their uploads fall in different frames; at once else.)
+  const strips = [[colorStrip, true], [normalStrip, false], [roughStrip, false]] as const, made: THREE.DataArrayTexture[] = [];
+  if (s.step) for (const [url, isColor] of strips) made.push(await arrayFromStrip(renderer, url, 8, isColor, s.step));
+  else made.push(...await Promise.all(strips.map(([url, isColor]) => arrayFromStrip(renderer, url, 8, isColor))));
+  const [color, normal, roughness] = made as [THREE.DataArrayTexture, THREE.DataArrayTexture, THREE.DataArrayTexture];
   const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
   const weights = weightTextures(p, await bytesOf(patchWeights));
