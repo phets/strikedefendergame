@@ -206,7 +206,7 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
   g.gain.value = h.gain; pan.pan.value = h.pan;
   air.connect(pan).connect(g).connect(out);
   // Freed once its sound has ended (the longest one-shot is under 8 s).
-  setTimeout(() => g.disconnect(), 8000);
+  sfx.freeAfter(ctx, g, 8);
   return air;
 }
 
@@ -217,6 +217,8 @@ const CLIPS: Record<string, string> = Object.fromEntries(Object.entries(import.m
  * buzzing rip is heard, a moment after the rounds land (the gun fires far up the run, its sound comes late), once a run. */
 const GUN_WINDOW_S = 0.6, GUN_HITS = 4, GUN_RUN_S = 3, GUN_LATE_S = 0.35;
 let smallHits: number[] = [], lastRip = -Infinity;
+/** A strike's ripple: a blast within RIPPLE_S of the last of its size follows it (src/audio/blast.ts), the last's time by size. */
+const RIPPLE_S = 0.3, ripple = new Map<string, number>();
 
 /** Counts a small hit at `at` heard at `t`; on the run's fourth close hit, plays the gun's rip. */
 function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, t: number): void {
@@ -240,18 +242,28 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
   // A sound far off arrives late (its distance over the speed of sound): the flash, then the boom.
   const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
   switch (c.kind) {
-    case 'impact': if (c.radius < 15) gunRip(ctx, b, ear, c.at, late(c.at)); blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); if (sizeOf(c.radius) !== 'small') hitHard(b, late(c.at)); break;
+    case 'impact': {
+      const t = late(c.at) + (c.offsetS ?? 0), size = sizeOf(c.radius), isFollower = t - (ripple.get(size) ?? -Infinity) < RIPPLE_S;
+      ripple.set(size, t);
+      if (c.radius < 15) gunRip(ctx, b, ear, c.at, t);
+      // A gun run's rounds land a few hundredths apart: every other one of a close pair is heard, the rip carries the rest.
+      if (size === 'small' && isFollower && Math.random() < 0.5) break;
+      blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, t, isFollower);
+      if (size !== 'small' && !isFollower) hitHard(b, t);
+      break;
+    }
+    case 'star': if (c.isMet) sfx.starMet(ctx, b.panel); else sfx.starFailed(ctx, b.panel); break;
     // A missile's launch: a real one recorded (src/audio/clips), the enemy's heavier launcher pitched down; its synthesis under it.
-    case 'aaMissile': { const o = placed(ctx, b.world, ear, c.at, 400); sfx.aaMissile(ctx, o, late(c.at)); playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.9 }); break; }
+    case 'aaMissile': { const o = placed(ctx, b.world, ear, c.at, 400); sfx.aaMissile(ctx, o, late(c.at)); playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.6 }); break; }
     case 'knockedOut': cookOff(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
     case 'shotDown': sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)); break;
     case 'crash': blast(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); cookOff(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); hitHard(b, late(c.at)); break;
-    case 'ourMissile': { const o = placed(ctx, b.world, ear, c.at, 400); if (!playClip(ctx, o, 'launch-', { t: late(c.at), gain: 0.8 })) sfx.ourShot(ctx, o, 'tow', late(c.at)); break; }
+    case 'ourMissile': { const o = placed(ctx, b.world, ear, c.at, 400); if (!playClip(ctx, o, 'launch-', { t: late(c.at), gain: 0.6 })) sfx.ourShot(ctx, o, 'tow', late(c.at)); break; }
     case 'battery': {
       // The guns beyond the map: their recorded report, dulled by the distance, over the synthesised thud.
       sfx.battery(ctx, b.world, c.heavy);
-      const far = sfx.filter(ctx, 'lowpass', c.heavy ? 700 : 1000); far.connect(b.world); setTimeout(() => far.disconnect(), 6000);
+      const far = sfx.filter(ctx, 'lowpass', c.heavy ? 700 : 1000); far.connect(b.world); sfx.freeAfter(ctx, far, 6);
       playClip(ctx, far, 'fire-arty-', { rate: c.heavy ? 0.8 : 1, gain: c.heavy ? 0.55 : 0.45 });
       break;
     }

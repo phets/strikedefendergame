@@ -25,7 +25,7 @@ export interface EngineSound {
 /** Each aircraft model's engines (src/balance.json assets' `model`). */
 export const ENGINE_SOUNDS: Record<string, EngineSound> = {
   // A-10: two TF34 fans, a high whistle over a soft rumble.
-  a10: { clip: { name: 'loop-a10', rate: 1, gain: 1.2, synth: 0.5 }, rumbleHz: 320, rumble: 0.35, hissHz: 3600, hissQ: 2, hiss: 0.55, tones: [1150, 2310], tone: 0.05, throbHz: 0, throb: 0, refM: 300, trim: 0.81 },
+  a10: { clip: { name: 'loop-a10', rate: 1, gain: 1.6, synth: 0.5 }, rumbleHz: 320, rumble: 0.35, hissHz: 3600, hissQ: 2, hiss: 0.55, tones: [1150, 2310], tone: 0.05, throbHz: 0, throb: 0, refM: 300, trim: 0.81 },
   // F-16: one big afterburning turbofan, a broad roar.
   f16: { clip: { name: 'loop-jet', rate: 1, gain: 1.3, synth: 0.25 }, rumbleHz: 550, rumble: 1, hissHz: 1500, hissQ: 0.7, hiss: 0.35, tones: [], tone: 0, throbHz: 0, throb: 0, refM: 400, trim: 0.52 },
   // F-111: low and fast, the loudest, a tearing blast.
@@ -35,7 +35,7 @@ export const ENGINE_SOUNDS: Record<string, EngineSound> = {
   // F-4G: two J79s, the famous smoky howl.
   f4g: { clip: { name: 'loop-jet', rate: 0.9, gain: 0.8, synth: 0.4 }, rumbleHz: 450, rumble: 0.8, hissHz: 1150, hissQ: 4, hiss: 0.6, tones: [], tone: 0, throbHz: 0, throb: 0, refM: 450, trim: 1.9 },
   // AH-1: the two-bladed rotor's slap and the turbine's whine.
-  ah1: { clip: { name: 'loop-rotor', rate: 1, gain: 1.6, synth: 0.25 }, rumbleHz: 260, rumble: 0.7, hissHz: 1400, hissQ: 1, hiss: 0.25, tones: [6200], tone: 0.015, throbHz: 10.8, throb: 0.9, refM: 260, trim: 1.21 },
+  ah1: { clip: { name: 'loop-rotor', rate: 1, gain: 1.6, synth: 0.25 }, rumbleHz: 260, rumble: 0.7, hissHz: 1400, hissQ: 1, hiss: 0.25, tones: [6200], tone: 0.015, throbHz: 10.8, throb: 0.9, refM: 260, trim: 0.91 },
   // The enemy columns: diesels and tracks, a low growl with a clatter.
   column: { rumbleHz: 180, rumble: 1, hissHz: 900, hissQ: 3, hiss: 0.25, tones: [], tone: 0, throbHz: 7, throb: 0.35, refM: 350 },
   // The anti-aircraft guns: a fast buzzing rattle.
