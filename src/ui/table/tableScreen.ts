@@ -256,6 +256,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     room.place(k, s.group);
     steadyShadowKeys(room.scene);
     tableHits();
+    // (The seat the full table left gets its far table: it stood empty in the room.)
+    void room.buildFar().catch(e => console.error(e));
   };
   const build = async () => {
     room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
