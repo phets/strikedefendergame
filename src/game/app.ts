@@ -77,6 +77,12 @@ declare global {
       aaAt(type?: string): { x: number; y: number } | null;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
+      /** For the frame-time check (tools/busyMinute.mjs): asset type `template`'s weapon struck at once on the first
+       * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
+       * when no vehicle is on the map. */
+      strikeLead(template: string): boolean;
+      /** The enemy vehicles on the map and running now. */
+      onMap(): number;
       lookAtPosition(dist: number): void;
       /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
       lookAtPoint(x: number, y: number, dist: number): void;
@@ -420,6 +426,18 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     unitShots: () => battle.unitShots.length,
     lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(BALANCE, u).shot, age: battle.time - q.t } : null; },
     halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
+    onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
+    strikeLead(template) {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = BALANCE.assets.find(q => q.id === template);
+      if (!lead || !t) return false;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-busy`, template: t.id }; battle.fleet.push(a); }
+      if (a.pass) battle.airHp[a.id] = a.pass.hp;
+      battle.readyAt[a.id] = 0;
+      battle.rounds[a.id] = { [a.weapon.id]: 99 };
+      const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
+      return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
+    },
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }

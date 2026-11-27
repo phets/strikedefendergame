@@ -23,6 +23,9 @@ import type { BurstPose, UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
 import { uploadUsed } from '../uploadUsed';
 
+/** Where a mark's or ring's footprint is tested against the ground: its four diagonal corners (a share of its radius). */
+const CORNERS = [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
+
 /** The most rings, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
 /** Under this length on the screen, px, a vehicle gets its finding ring, this radius on the screen, px. */
@@ -101,24 +104,29 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
     const z0 = surfaceAt(x, y), zx = surfaceAt(x + rad, y) - surfaceAt(x - rad, y), zy = surfaceAt(x, y + rad) - surfaceAt(x, y - rad);
     n.set(-zx / (2 * rad), 1, zy / (2 * rad)).normalize();
     let off = 0;
-    for (const [dx, dy] of [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const) {
+    for (const [dx, dy] of CORNERS) {
       const plane = z0 + (dx * zx) / 2 + (dy * zy) / 2;
       off = Math.max(off, surfaceAt(x + dx * rad, y + dy * rad) - plane);
     }
     m.compose(p.set(x, z0 + 0.25 + off, -y), q.setFromUnitVectors(up, n), sc.set(rad, 1, rad));
   };
+  let laid = 0;
   return {
     /** Draws the rings of `units` too small to find, the bursts of the last BURST_S s before `time` and a mark for
      * every hit landed; `perPx(x, y, z)` the metres a pixel covers there. */
     update(units: readonly UnitPose[], recent: readonly BurstPose[], landed: readonly BurstPose[], time: number, perPx: (x: number, y: number, z: number) => number) {
-      let j = 0;
-      for (const h of landed) {
-        if (h.t > time || j >= MAX_MARKS) continue;
-        lay(h.x, h.y, h.radius * MARK_SIZE);
-        marks.setMatrixAt(j++, m);
+      // The marks laid once each, as they land (they never move; they grow at the list's end, and a restart starts it
+      // again): laid every frame, they were most of the layer's work in a busy minute.
+      if (landed.length < laid) laid = 0;
+      if (landed.length > laid) {
+        const from = laid;
+        for (; laid < landed.length && laid < MAX_MARKS; laid++) { const h = landed[laid]!; lay(h.x, h.y, h.radius * MARK_SIZE); marks.setMatrixAt(laid, m); }
+        marks.instanceMatrix.clearUpdateRanges();
+        marks.instanceMatrix.addUpdateRange(from * 16, (laid - from) * 16);
+        marks.instanceMatrix.needsUpdate = true;
+        laid = landed.length;
       }
-      marks.count = j;
-      uploadUsed(marks.instanceMatrix, j);
+      marks.count = Math.min(laid, MAX_MARKS);
       let k2 = 0;
       for (let k = 0; k < Math.min(MAX_UNITS, units.length); k++) {
         const u = units[k]!, mpp = perPx(u.x, u.y, u.z);

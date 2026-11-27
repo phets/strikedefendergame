@@ -21,7 +21,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, mix, smoothstep, uv, vec3 } from 'three/tsl';
 import { TRAIL_S } from '../../ui/threat';
 import type { AircraftPose, Snapshot, Xyz } from '../view';
-import { uploadUsed } from '../uploadUsed';
+import { set4, uploadUsed } from '../uploadUsed';
 
 /** How long a trail lingers, s: a missile's smoke, an aircraft's contrail (and its smoke when hurt), its ground track. */
 const TRAIL = { missile: 7, contrail: 2.5, smoke: 6, ground: 8 } as const;
@@ -106,7 +106,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     const w = Math.max(metres, px * perPx((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2));
     m.makeBasis(side.multiplyScalar(w), dir.multiplyScalar(len), n).setPosition(mid);
     L.mesh.setMatrixAt(k, m);
-    L.tint.set([r, g, bl, alpha], k * 4);
+    set4(L.tint, k * 4, r, g, bl, alpha);
     if (layer === 'smoke') ns++; else nb++;
   };
   /** A glow at `p`, `px` across on the screen at least (else `metres`). */
@@ -115,7 +115,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     const w = Math.max(metres, px * perPx(p.x, p.y, p.z));
     m.compose(a.set(p.x, p.z, -p.y), camera.quaternion, s3.set(w, w, 1));
     glows.mesh.setMatrixAt(ng, m);
-    glows.tint.set([r, g, bl, alpha], ng * 4);
+    set4(glows.tint, ng * 4, r, g, bl, alpha);
     ng++;
   };
   /** Adds `p` at `t` to a track if it has moved, and drops what is older than `keep` s. */
