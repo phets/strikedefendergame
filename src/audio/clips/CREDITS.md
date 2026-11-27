@@ -13,3 +13,9 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | gun-a10-a.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 29.35-33.2 s |
 | gun-a10-b.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 15.35-17.2 s |
 | gun-a10-c.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 6.85-8.6 s |
+| loop-jet.ogg | https://commons.wikimedia.org/wiki/File:Combined_Strike_25_F-16s_takeoffs_(974487).webm | U.S. Air Force video by Airman 1st Class Stephan Bang | Public domain | 7.6-12.1 s, looped (0.4 s crossfade) |
+| loop-b52.ogg | https://commons.wikimedia.org/wiki/File:USAF_Support_of_Operation_Epic_Fury_(998444).webm | U.S. Air Force video | Public domain | 9-14.5 s, looped (0.4 s crossfade) |
+| loop-rotor.ogg | https://commons.wikimedia.org/wiki/File:US_Marines_Cobra_Gunship_Fire_Support.webm | USMC | Public domain | 0.5-11 s, looped (0.4 s crossfade) |
+| fire-arty-a.ogg | https://commons.wikimedia.org/wiki/File:2d_Cavalry_Regiment_Artillery_live-fire_(1000809).webm | U.S. Army Reserve video by Sgt. Addison Shinn | Public domain | 19.9-22.5 s |
+| fire-arty-b.ogg | (same) | (same) | Public domain | 25.45-27.2 s |
+| fire-arty-c.ogg | (same) | (same) | Public domain | 8.5-10.5 s |
