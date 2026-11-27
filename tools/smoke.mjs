@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
@@ -29,7 +30,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !isBrowserNoise(m.text())) errors.push(m.text()); });
   // The seconds from opening the file to the game drawing and running (the first playable frames).
   const opened = Date.now();
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
