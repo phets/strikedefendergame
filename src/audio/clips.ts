@@ -8,9 +8,10 @@
  * @module
  */
 
-/** The decoded clips, by name (shared by every context). */
+/** The decoded clips, by sample rate and name (shared by every context of that rate: one decoded at another rate
+ * would play resampled, its peaks a little off). */
 const DECODED = new Map<string, AudioBuffer>();
-/** Each clip's decoding under way, by name, so a clip is decoded once. */
+/** Each clip's decoding under way, by sample rate and name, so a clip is decoded once a rate. */
 const DECODING = new Map<string, Promise<void>>();
 /** Each take's onset, s: where its sound begins after the quiet its recording opens with. */
 const ONSETS = new WeakMap<AudioBuffer, number>();
@@ -18,10 +19,11 @@ const ONSETS = new WeakMap<AudioBuffer, number>();
 /** Decodes the clips at `urls` (name to URL) with `ctx`; resolves once all are in (each decoded only once). */
 export async function loadClips(ctx: BaseAudioContext, urls: Readonly<Record<string, string>>): Promise<void> {
   await Promise.all(Object.entries(urls).map(([name, url]) => {
-    let p = DECODING.get(name);
+    const key = `${ctx.sampleRate}/${name}`;
+    let p = DECODING.get(key);
     if (!p) {
-      p = (async () => { DECODED.set(name, await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer())); })();
-      DECODING.set(name, p);
+      p = (async () => { DECODED.set(key, await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer())); })();
+      DECODING.set(key, p);
     }
     return p;
   }));
@@ -30,12 +32,14 @@ export async function loadClips(ctx: BaseAudioContext, urls: Readonly<Record<str
 /** Decodes the clips at `urls` as the page loads, before any audio context exists (a silent offline one decodes them). */
 export function preloadClips(urls: Readonly<Record<string, string>>): Promise<void> {
   if (typeof OfflineAudioContext === 'undefined') return Promise.resolve();
+  // At the usual output rate (a device at another rate decodes its own as the audio starts).
   return loadClips(new OfflineAudioContext(1, 1, 48000), urls);
 }
 
-/** The takes of family `prefix` decoded (none until loaded). */
-export function takesOf(_ctx: BaseAudioContext, prefix: string): AudioBuffer[] {
-  return [...DECODED.entries()].filter(([n]) => n.startsWith(prefix)).map(([, b]) => b);
+/** The takes of family `prefix` decoded at `ctx`'s rate (none until loaded). */
+export function takesOf(ctx: BaseAudioContext, prefix: string): AudioBuffer[] {
+  const at = `${ctx.sampleRate}/${prefix}`;
+  return [...DECODED.entries()].filter(([n]) => n.startsWith(at)).map(([, b]) => b);
 }
 
 /** Where take `buf`'s sound begins, s: the first 10 ms whose level reaches a tenth of its peak. */
