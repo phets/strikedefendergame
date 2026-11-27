@@ -258,7 +258,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   for (let n = 0; n < 12 && t72; n++) { const copy = t72.clone(true); copy.visible = false; table.add(copy); tanks.push({ tank: copy, k: n % 4, phase: Math.floor(n / 4) * 0.06 + (n % 4) * 0.017 }); }
 
   // The plates and the start key.
-  const status = paint(1024, 826, p => drawStatus(p, m, c.id.toUpperCase(), m.currency)), missionArt = paint(1024, 826, p => drawMission(p, undefined));
+  const status = paint(1024, 826, p => drawStatus(p, m, m.name, m.currency)), missionArt = paint(1024, 826, p => drawMission(p, undefined));
   const statusPlate = standingPlate(0.62, 0.5, status.texture), missionPlate = standingPlate(0.62, 0.5, missionArt.texture);
   statusPlate.position.set(-1.5, TABLE.top, -0.4); statusPlate.rotation.set(-0.18, 0.5, 0, 'YXZ');
   missionPlate.position.set(1.5, TABLE.top, -0.4); missionPlate.rotation.set(-0.18, -0.5, 0, 'YXZ');
@@ -328,7 +328,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         for (const road of f.roads) { const tube = new THREE.Mesh(new THREE.TubeGeometry(road, 120, 0.0032, 5), new THREE.MeshStandardMaterial({ color: 0xb3261f, roughness: 0.9 })); tube.castShadow = true; yarn.add(tube); }
         startedAt = t;
       }
-      status.redraw(p => drawStatus(p, next, c.id.toUpperCase(), next.currency));
+      status.redraw(p => drawStatus(p, next, next.name, next.currency));
       missionArt.redraw(p => drawMission(p, next.missions.find(x => x.id === pick)));
       const tile = next.missions.find(x => x.id === pick);
       keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, FACE.num, 'center'); });

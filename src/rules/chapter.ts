@@ -48,7 +48,10 @@ export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; p
  * each first star (or every run's, `everyRun`, unless the mission sets its own), the share of the kills above a
  * mission's best (`AB`), the share of the kill money unspent (`C`). */
 export interface Chapter {
-  id: string; area: string; patch: string; year?: number; start?: string[]; missions: string[]; offers: Offer[];
+  id: string;
+  /** The chapter's name as the screens write it, in capitals ("LÜBECK BAY"); its id in capitals when absent. */
+  name?: string;
+  area: string; patch: string; year?: number; start?: string[]; missions: string[]; offers: Offer[];
   pay: { win: number; star: number; killShare: number; unspentShare: number };
 }
 

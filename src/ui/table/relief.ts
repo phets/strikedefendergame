@@ -22,14 +22,23 @@ const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), 
 /** How many times the heights are raised on the model. */
 export const EXAGGERATION = 2.2;
 /** The model's mesh, vertices east and north; the painted map's size, px. */
-const MESH = { nx: 241, nz: 121 } as const, MAP = { w: 2048, h: 1000 } as const;
+const MESH = { nx: 241, nz: 121 } as const, MAP = { w: 3072, h: 1500 } as const;
 /** Land colours of the plaster model by class (sRGB 0-255). */
 const LAND_RGB: Partial<Record<number, [number, number, number]>> = {
   [LAND.grass]: [126, 138, 78], [LAND.farm]: [176, 160, 104], [LAND.forest]: [58, 84, 50], [LAND.rock]: [140, 136, 126], [LAND.lake]: [70, 104, 130],
   [LAND.sea]: [62, 96, 124], [LAND.urban]: [150, 118, 102], [LAND.shrub]: [112, 128, 72], [LAND.bare]: [164, 152, 126], [LAND.wetland]: [104, 124, 86], [LAND.pond]: [70, 104, 130],
 };
-/** Where round a pixel the land's class is read (in grid cells). */
-const OFFSETS = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const;
+/** The painting of the land: its resolution (px across the cut), how far a class's edge wanders (m) and the brush
+ * grain's strength, and the blur of the land's colours (grid cells). */
+const PAINT = { px: 1400, wobble: 34, grain: 0.07, blur: 1.5 } as const;
+
+/** A smooth value noise, 0 to 1, at (x, y) (one cell a unit). */
+function noise(x: number, y: number): number {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  const h = (a: number, b: number) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+  return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
+}
+
 /** How each road class is drawn: its width, px on the painted map, and colour; classes not named are left out. */
 const ROAD_INK: Readonly<Record<string, [number, string]>> = {
   trunk: [4.2, '#f2ead0'], primary: [3.6, '#f2ead0'], secondary: [3, '#efe6c8'], tertiary: [2.2, 'rgba(239,230,200,.9)'], residential: [1.1, 'rgba(239,230,200,.6)'],
@@ -73,21 +82,55 @@ function heightOn(grid: Grid, heights: Float32Array, x: number, y: number): numb
 /** The painted map of `cut`: land colours under a hill shade, the roads and the water drawn over. */
 function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut): THREE.CanvasTexture {
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
-  const classAt = (x: number, y: number) => a.classes[Math.min(a.grid.ny - 1, Math.max(0, Math.round((y - a.grid.y0) / a.grid.step))) * a.grid.nx + Math.min(a.grid.nx - 1, Math.max(0, Math.round((x - a.grid.x0) / a.grid.step)))]!;
   const px = (x: number, y: number): [number, number] => [((x - cut.x0) / mw) * MAP.w, ((cut.y1 - y) / mh) * MAP.h];
+  // The land's colours at the grid's own resolution (a cell a pixel), and the farmland's share, both blurred over about
+  // a cell and a half: the classes' squares become soft painted shapes.
+  const g = a.grid, i0 = Math.floor((cut.x0 - g.x0) / g.step) - 2, j0 = Math.floor((cut.y0 - g.y0) / g.step) - 2;
+  const cw = Math.ceil(mw / g.step) + 5, ch = Math.ceil(mh / g.step) + 5, up = 4;
+  const blurred = (fill: (cls: number) => [number, number, number]) => {
+    const cells = Object.assign(document.createElement('canvas'), { width: cw, height: ch }), cq = cells.getContext('2d')!, im = cq.createImageData(cw, ch);
+    for (let jj = 0; jj < ch; jj++) for (let ii = 0; ii < cw; ii++) {
+      const gi = Math.min(g.nx - 1, Math.max(0, i0 + ii)), gj = Math.min(g.ny - 1, Math.max(0, j0 + ch - 1 - jj));
+      im.data.set([...fill(a.classes[gj * g.nx + gi]!), 255], 4 * (jj * cw + ii));
+    }
+    cq.putImageData(im, 0, 0);
+    const big = Object.assign(document.createElement('canvas'), { width: cw * up, height: ch * up }), bq = big.getContext('2d', { willReadFrequently: true })!;
+    bq.filter = `blur(${PAINT.blur * up}px)`; bq.imageSmoothingQuality = 'high';
+    bq.drawImage(cells, 0, 0, cw * up, ch * up);
+    return bq.getImageData(0, 0, cw * up, ch * up).data;
+  };
+  const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!), farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
+  /** How much of the last colour painted was farmland (0 to 1). */
+  let farmShare = 0;
+  /** The painted land's colour at (x, y) into `out`, bilinear on the blurred picture. */
+  const paintedColour = (x: number, y: number, out: [number, number, number]) => {
+    const px = Math.min(cw * up - 1.001, Math.max(0, ((x - g.x0) / g.step - i0) * up)), py = Math.min(ch * up - 1.001, Math.max(0, (ch - 1 - ((y - g.y0) / g.step - j0)) * up));
+    const ii = Math.floor(px), jj = Math.floor(py), u = px - ii, v = py - jj, w = cw * up;
+    out[0] = out[1] = out[2] = 0; farmShare = 0;
+    for (const [di, dj, k] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]] as const) {
+      const at = 4 * ((jj + dj) * w + ii + di);
+      out[0] += colours[at]! * k; out[1] += colours[at + 1]! * k; out[2] += colours[at + 2]! * k; farmShare += (farms[at]! / 255) * k;
+    }
+  };
   return paint(MAP.w, MAP.h, p => {
-    const sw = 720, sh = Math.round((720 * mh) / mw), small = document.createElement('canvas'), q = small.getContext('2d')!;
+    const sw = PAINT.px, sh = Math.round((PAINT.px * mh) / mw), small = document.createElement('canvas'), q = small.getContext('2d')!;
     small.width = sw; small.height = sh;
-    const img = q.createImageData(sw, sh), dx = mw / sw;
+    // (The slope read over a cell and a half: over a pixel, the 30 m grid's cells showed as terraces.)
+    const img = q.createImageData(sw, sh), dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
     for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
-      const x = cut.x0 + ((i + 0.5) / sw) * mw, y = cut.y1 - ((j + 0.5) / sh) * mh, cls = classAt(x, y);
+      const x = cut.x0 + ((i + 0.5) / sw) * mw, y = cut.y1 - ((j + 0.5) / sh) * mh;
       const shade = Math.max(0.55, Math.min(1.35, 1 + ((hAt(x - dx, y + dx) - hAt(x + dx, y - dx)) / dx) * 1.5));
+      // The land's colour painted, not sampled: read at a place wobbled by a slow noise (so a class's edge wanders like
+      // a brush's), blended between the four cells round it with a softened step (soft edges, no 30 m squares).
+      const wx = x + PAINT.wobble * (noise(x / 140, y / 140) - 0.5) + PAINT.wobble * 0.4 * (noise(x / 45 + 7, y / 45) - 0.5);
+      const wy = y + PAINT.wobble * (noise(x / 140 + 31, y / 140 + 17) - 0.5) + PAINT.wobble * 0.4 * (noise(x / 45, y / 45 + 7) - 0.5);
+      paintedColour(wx, wy, c);
       // (Farmland in fields of a few hundred metres, each its own tone: the grid's farmland has no fields of its own.)
-      const field = cls === LAND.farm ? 0.9 + 0.2 * (Math.abs(Math.sin(Math.floor(x / 220) * 127.1 + Math.floor(y / 160) * 311.7) * 43758.5) % 1) : 1;
-      // (Four classes round the pixel averaged, so the grid's 30 m cells do not show as steps.)
-      const c: [number, number, number] = [0, 0, 0];
-      for (const [ox, oy] of OFFSETS) { const k = LAND_RGB[classAt(x + ox * a.grid.step, y + oy * a.grid.step)] ?? LAND_RGB[LAND.grass]!; c[0] += k[0] / 4; c[1] += k[1] / 4; c[2] += k[2] / 4; }
-      img.data.set([c[0] * shade * field, c[1] * shade * field, c[2] * shade * field, 255], 4 * (j * sw + i));
+      const field = 0.92 + 0.16 * (Math.abs(Math.sin(Math.floor(wx / 220) * 127.1 + Math.floor(wy / 160) * 311.7) * 43758.5) % 1);
+      // A fine brush grain: short strokes, longer east to west.
+      const grain = 1 + PAINT.grain * (noise(x / 7, y / 22 + 3) - 0.5);
+      const k = shade * (1 + (field - 1) * farmShare) * grain;
+      img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], 4 * (j * sw + i));
     }
     q.putImageData(img, 0, 0);
     p.g.imageSmoothingQuality = 'high';
