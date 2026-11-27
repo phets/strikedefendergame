@@ -52,6 +52,9 @@ import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
 
+/** The renderer's settings that three keys what it draws to: a screen's own, kept apart from another's. */
+interface RendererSettings { shadows: boolean; tone: THREE.ToneMapping; exposure: number; space: string }
+
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
 /** The camera's least height over the ground under it, m (the stand-in view's). */
@@ -117,6 +120,20 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Behind another screen the canvas's size is that screen's: a resize clears the canvas. The view sizes it on its
   // first frame, `isSizing`.)
   let isSizing = !behind;
+  // (Behind another screen, the renderer's settings are that screen's too: they are part of what three keys every
+  // object it draws to, and the day's light, set on the shared renderer while the world built, made the sand table
+  // build all its materials again. The view keeps its own (`own`) and puts them on only around its own work: its
+  // build's steps and its warm-up's draws, then for good at the battle's first frame.)
+  const settingsOf = (): RendererSettings => ({ shadows: renderer.shadowMap.enabled, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, space: renderer.outputColorSpace });
+  const put = (r: RendererSettings) => { renderer.shadowMap.enabled = r.shadows; renderer.toneMapping = r.tone; renderer.toneMappingExposure = r.exposure; renderer.outputColorSpace = r.space; };
+  let host: RendererSettings | null = behind ? settingsOf() : null, own: RendererSettings | null = null;
+  /** Runs `work` with the view's own settings on, the host's put back after (behind another screen; else just runs it). */
+  const asOwn = async <T>(work: () => Promise<T>): Promise<T> => {
+    if (!host || !own) return work();
+    host = settingsOf();
+    put(own);
+    try { return await work(); } finally { own = settingsOf(); put(host); }
+  };
   if (isSizing) {
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
@@ -145,7 +162,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
   const slicer = behind ? frameSlicer(signal ?? new AbortController().signal) : null;
   const progress = options.onProgress ?? (() => {});
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(slicer ? { step: () => slicer.step() } : {}) });
+  // (Behind: the host's settings back while the build waits for the next frame, the view's own while it works.)
+  const step = slicer ? async () => { const mine = settingsOf(); put(host!); try { await slicer.step(); } finally { host = settingsOf(); put(mine); } } : null;
+  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
+  // (Built: the view's settings kept for its own work, the host's back on the renderer.)
+  if (host) { own = settingsOf(); put(host); }
   progress(BUILT_SHARE * 0.8);
   // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
   // chain, its pipelines and textures made before play (Rendering's agreement with the UI expert, 2026-11-27).
@@ -386,7 +407,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     restartTiming() { lastFrameAt = 0; },
     draw(s: Snapshot) {
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
-      if (!isSizing) { isSizing = true; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
+      if (!isSizing) { isSizing = true; if (own) put(own); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
@@ -525,15 +546,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     // only while it is given a list for their promises (its compileAsync does), else at once in the draw, and the draw
     // waited for the GPU's compiler (setPipeline: a second and more in one frame behind the table).
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
-    const offScreen = async () => {
-      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
+    const offScreen = () => asOwn(async () => {
+      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], ownPipes = pipes.updateForRender;
       renderer.setRenderTarget(target);
       pipes.updateForRender = r => pipes.getForRender(r, promises);
       let drawn: Promise<void>;
-      try { drawn = look.render(); } finally { pipes.updateForRender = own; renderer.setRenderTarget(was); }
+      try { drawn = look.render(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); }
       await drawn;
       await Promise.all(promises);
-    };
+    });
     place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {
       // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
@@ -555,7 +576,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     } finally { target.dispose(); }
   }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
-  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
+  // (?rung=N holds the ladder at N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
+  // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
+  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? new URLSearchParams(location.search).get('rung') ?? startRung);
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
