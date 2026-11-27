@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { renderOutput, texture, uniform } from 'three/tsl';
 import type { Area } from '../../area/area';
 import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
@@ -269,6 +270,38 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const shown = cam.clone(), drawing = cam.clone();
   const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / viewH;
   let inFlight = false, lastGpu: number | null = null;
+  /** The cross-fade from the sand table (the one-page seam): its last frame over the battle's, fading over `seconds`, from
+   * the first frame drawn after it is asked for. Laid over the finished picture, untouched by the tone mapping: the
+   * table's frame is finished already. */
+  const fade: { quad: THREE.QuadMesh | null; mat: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, mat: null, at: NaN, seconds: 0.4 };
+  // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
+  const fadeLeft = uniform(1);
+  const fadeOver = () => {
+    if (!fade.quad || !fade.mat) return;
+    const now = performance.now();
+    if (Number.isNaN(fade.at)) fade.at = now;
+    const left = 1 - (now - fade.at) / (fade.seconds * 1000);
+    if (left <= 0) { fade.mat.dispose(); fade.quad = fade.mat = null; return; }
+    fadeLeft.value = left;
+    (report.fadeLog as number[] | undefined)?.push(+left.toFixed(2));
+    fadeOverOnce();
+  };
+  /** The fade's quad drawn once over the canvas at its strength now: as three's own render pipeline draws its last quad,
+   * straight onto the canvas, its colour put out in the shader (with the renderer's tone mapping on, three drew it
+   * through a frame buffer of its own, copied over the battle's picture whole). */
+  const fadeOverOnce = () => {
+    if (!fade.quad) return;
+    const was = renderer.autoClear, target = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
+    renderer.autoClear = false;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+    renderer.setRenderTarget(null);
+    fade.quad.render(renderer);
+    renderer.setRenderTarget(target);
+    renderer.toneMapping = tone;
+    renderer.outputColorSpace = space;
+    renderer.autoClear = was;
+  };
 
   /** The camera placed where the state says, kept above the drawn ground. */
   const place = (s: CameraState) => {
@@ -406,7 +439,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { fadeOver(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -427,7 +460,17 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const ms = await renderer.resolveTimestampsAsync('render');
       return typeof ms === 'number' ? ms : null;
     },
+    crossFade(from, seconds = 0.4) {
+      fade.mat?.dispose();
+      fade.mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+      fade.mat.colorNode = renderOutput(texture(from.texture), THREE.NoToneMapping, THREE.SRGBColorSpace).rgb;
+      fade.mat.opacityNode = fadeLeft;
+      fade.quad = new THREE.QuadMesh(fade.mat);
+      fade.at = NaN;
+      fade.seconds = seconds;
+    },
     dispose() {
+      fade.mat?.dispose();
       // Everything the look built on the GPU first, while it is all still in the scene (the layers' own dispose takes
       // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
       // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (the one-page
@@ -475,6 +518,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
       }
+      // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
+      // on the battle's first frame.
+      const probe = new THREE.RenderTarget(1, 1);
+      view.crossFade?.(probe, 1e-6);
+      if (fade.mat) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.mat.dispose(); fade.quad = fade.mat = null; }
+      probe.dispose();
     } finally { target.dispose(); }
   }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)

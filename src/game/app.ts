@@ -8,6 +8,7 @@
  * @module
  */
 import { frameSteps, newClock } from '../rules/clock';
+import * as THREE from 'three/webgpu';
 import { clockPlate } from '../ui/clockPlate';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
@@ -77,6 +78,9 @@ declare global {
       aaAt(type?: string): { x: number; y: number } | null;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
+      /** For the seam's pictures (tools/fadeShots.mjs): the view cross-faded from a frame of one colour over `seconds`, as
+       * from the sand table's last frame; false when the view has no cross-fade (the stand-in). */
+      fadeFrom(color: number, seconds: number): boolean;
       /** For the frame-time check (tools/busyMinute.mjs): asset type `template`'s weapon struck at once on the first
        * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
        * when no vehicle is on the map. */
@@ -437,6 +441,14 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
       battle.rounds[a.id] = { [a.weapon.id]: 99 };
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
       return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
+    },
+    fadeFrom(color, seconds) {
+      if (!view.crossFade) return false;
+      const rt = new THREE.RenderTarget(Math.max(1, canvas.width), Math.max(1, canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      r.setRenderTarget(rt); r.setClearColor(color, 1); r.clear(); r.setRenderTarget(was); r.setClearColor(clear, alpha);
+      view.crossFade(rt, seconds);
+      return true;
     },
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);

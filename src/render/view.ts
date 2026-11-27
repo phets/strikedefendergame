@@ -101,6 +101,9 @@ export interface View {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   /** The metres one screen pixel covers at a point of the rules' frame (marks drawn on the ground keep a screen size). */
   metresPerPx(p: { x: number; y: number; z: number }): number;
+  /** Fades from `from` (the sand table's last frame, src/game/stage.ts Handover) into the battle over `seconds` s, from
+   * the next frame drawn (the one-page plan's seam). The look's; the stand-in cuts. */
+  crossFade?(from: THREE.RenderTarget, seconds?: number): void;
   dispose(): void;
 }
 
