@@ -18,6 +18,7 @@
 
 import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
+import type { TableWorld } from './tableWorld';
 import type { Area } from '../../area/area';
 import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
@@ -107,7 +108,7 @@ export interface LookViewOptions { timestamps?: boolean; positions?: readonly Po
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
 
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld }> {
   const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
@@ -297,6 +298,40 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   /** The fade's quad drawn once over the canvas at its strength now: as three's own render pipeline draws its last quad,
    * straight onto the canvas, its colour put out in the shader (with the renderer's tone mapping on, three drew it
    * through a frame buffer of its own, copied over the battle's picture whole). */
+  // The battle's picture drawn into a target of its own (the warm-up's format), then laid onto the canvas by a plain
+  // quad: the chain's last quad onto the canvas (the canvas's own format) could not be built behind the table without
+  // drawing on it, and was built at once on the battle's first frame (125 to 290 ms); this quad is, drawn unseen
+  // (opacity 0) by the warm-up, as the fade's is.
+  const copy = { target: new THREE.RenderTarget(1, 1), opacity: uniform(1), quad: null as THREE.QuadMesh | null };
+  {
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+    // (The chain's picture as the screen shows it, put out as it is: see crossFade.)
+    mat.colorNode = texture(copy.target.texture).rgb;
+    mat.opacityNode = copy.opacity;
+    copy.quad = new THREE.QuadMesh(mat);
+  }
+  const sizeBuffer = new THREE.Vector2();
+  /** The battle's target at the canvas's drawing size. */
+  const battleTarget = () => {
+    renderer.getDrawingBufferSize(sizeBuffer);
+    const w = Math.max(1, sizeBuffer.x), h = Math.max(1, sizeBuffer.y);
+    if (copy.target.width !== w || copy.target.height !== h) copy.target.setSize(w, h);
+    return copy.target;
+  };
+  /** The battle's picture laid onto the canvas (`clear`: the canvas cleared first; unseen at opacity 0, for the
+   * warm-up, over whatever it shows). */
+  const copyToCanvas = (clear: boolean) => {
+    const was = renderer.autoClear, target = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
+    renderer.autoClear = clear;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+    renderer.setRenderTarget(null);
+    copy.quad!.render(renderer);
+    renderer.setRenderTarget(target);
+    renderer.toneMapping = tone;
+    renderer.outputColorSpace = space;
+    renderer.autoClear = was;
+  };
   const fadeOverOnce = () => {
     if (!fade.quad) return;
     const was = renderer.autoClear, target = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
@@ -377,7 +412,41 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
-  const view: View & { inset: Inset; gpuMs(): number | null } = {
+  // The world as the sand table's model (tableWorld.ts): what the table draws of it, and how.
+  let tableFog: THREE.Fog | THREE.FogExp2 | null = null, tableFogNode: unknown = null, wasStill = false;
+  // (Cut to the patch's square while on the table: the far ground, the woods and the houses round it are the relief's.)
+  // (The scene's things under one clipping group from the view's making, its planes wide open in the battle and set to
+  // the table's cut there: only the planes' numbers change between the two. Moved under it for the table and out again,
+  // three built every material again for the battle's first frames.)
+  const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
+  const cut = new THREE.ClippingGroup();
+  cut.clippingPlanes = cutPlanes;
+  const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
+  const table: TableWorld = {
+    scene,
+    box: patch.box,
+    setOnTable(on, box) {
+      const fogged = scene as unknown as { fogNode: unknown };
+      if (on) {
+        tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
+        const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
+        cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0;
+        // (Anything added to the scene since, under the planes too.)
+        gather();
+      } else {
+        scene.fog = tableFog; fogged.fogNode = tableFogNode; still.setOn(wasStill);
+        for (const q of cutPlanes) q.constant = OPEN;
+      }
+      if (look.near) look.near.mesh.visible = !on;
+      blobs.setOn(on || wasStill);
+    },
+    update(camera) { look.prepareFor(camera); },
+    shadowsAgain() { still.redraw(); },
+  };
+  const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
+    table,
+    /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
+    waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
@@ -448,7 +517,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      renderer.setRenderTarget(battleTarget());
+      const rendered = look.render();
+      renderer.setRenderTarget(null);
+      void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -492,6 +564,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.dispose();
       disposeScene(look.overlay.scene, [], renderer);
       report.freed = disposeScene(scene, [], renderer);
+      copy.target.dispose();
+      (copy.quad?.material as THREE.Material | undefined)?.dispose();
       units.dispose();
       marks.dispose();
       markers.dispose();
@@ -548,6 +622,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       }
       // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
       // on the battle's first frame.
+      // The copy's quad onto the canvas drawn once, unseen (opacity 0), its pipeline built now.
+      copy.opacity.value = 0;
+      copyToCanvas(false);
+      copy.opacity.value = 1;
       const probe = new THREE.RenderTarget(1, 1);
       view.crossFade?.(probe, 1e-6);
       if (fade.mat) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.mat.dispose(); fade.quad = fade.mat = null; }
@@ -559,6 +637,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
+  gather();
   steadyShadowKeys(scene, keyed);
   if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
