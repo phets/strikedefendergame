@@ -578,6 +578,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     }
     frameId = requestAnimationFrame(frame);
   };
+  // (The view's timing and its quality choice started afresh before the first frame: on the one-page game's "again" the
+  // view last drew the battle before, behind its result, and the first frame read as some 4 s long stepped the rung
+  // down; the next rung's shaders, never warmed, stepped it down again, to rung 4, the first "again" taking 30 s.)
+  view.restartTiming?.();
   frameId = requestAnimationFrame(frame);
   return {
     begun,

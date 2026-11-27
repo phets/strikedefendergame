@@ -141,14 +141,19 @@ try {
   await seen(page, 'result');
   // Back to the table and into the mission again, TRIPS times: the same page, nothing left behind.
   let first = null;
+  // (Each "again": from its click to the next battle running, s: the table, the world laid in again, the dive.)
+  const tripsTook = [];
   for (let k = 0; k < TRIPS; k++) {
+    const tripAt = Date.now();
     await page.click('[data-smoke="result"] [data-do="again"]');
     await page.waitForFunction(() => !window.__strike, null, { timeout: 30000 });
     const again = await running(page);
+    tripsTook.push(((Date.now() - tripAt) / 1000).toFixed(1));
     if (again.mission !== mission) errors.push(`"again" played ${again.mission}, not ${mission}`);
     const m = await memoryOf(page);
     first ??= m;
     if (k === TRIPS - 1) {
+      steps.push(`"again" to the battle running: ${tripsTook.join(', ')} s`);
       if (m.heap > first.heap * GROWTH) errors.push(`the page's heap grew over the trips: ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB`);
       if (m.textures > first.textures * GROWTH) errors.push(`the GPU's textures grew over the trips: ${first.textures} -> ${m.textures}`);
       steps.push(`${TRIPS} trips back and in (heap ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB, textures ${first.textures} -> ${m.textures})`);
