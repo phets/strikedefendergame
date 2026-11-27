@@ -38,6 +38,7 @@ export const LEVELS: Record<string, Level> = {
   // The alarm is felt: the loudest of the panels', still under the world.
   alarm: { loud: [-29, -23], peakMax: -6 },
   // The A-10's gun: as loud as a bomb, the rip the game is known by.
+  whoosh: { loud: [-21, -13], peakMax: -1 },
   'gun-a10': { loud: [-14, -6], peakMax: -1 },
   // The score at its worst: under the passes and the impacts.
   'music-top': { loud: [-27, -22], peakMax: -6 },
