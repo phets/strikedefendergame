@@ -11,7 +11,8 @@ import type { Snapshot, Xyz } from '../render/view';
 
 /** A one-shot sound and where it is (none for the panels' own sounds). */
 export type Cue =
-  | { kind: 'impact'; at: Xyz; radius: number }
+  | { kind: 'impact'; at: Xyz; radius: number; offsetS?: number }
+  | { kind: 'star'; isMet: boolean }
   | { kind: 'aaMissile'; at: Xyz }
   | { kind: 'knockedOut'; at: Xyz }
   | { kind: 'shotDown'; at: Xyz }
@@ -37,7 +38,7 @@ export const ALARM_S = 3;
 /** What the cues remember of the last frame. */
 interface Memory {
   bursts: number; aaT: number; shots: number; money: number; wave: number; nextIn: number; inPlay: number[]; hold: number;
-  isPaused: boolean; isLost: boolean; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>;
+  isPaused: boolean; isLost: boolean; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>; stars: Map<string, string>;
 }
 
 /** The cue finder: hand it each frame's snapshot, it gives what started this frame. The first frame gives nothing. */
@@ -53,7 +54,12 @@ export class Cues {
     if (!was) return [];
     const out: Cue[] = [];
     // The bursts and shots are kept for a few seconds: what is new is what is newer than the last frame's newest.
-    for (const b of s.bursts) if (b.t > was.bursts) out.push({ kind: 'impact', at: b, radius: b.radius });
+    // A strike's blasts go off in a ripple (a few hundredths of a second apart): those new this frame keep their spacing,
+    // on the sound's clock (game time over the speed), so a carpet rolls instead of landing as one boom.
+    const fresh = s.bursts.filter(b => b.t > was.bursts), first = Math.min(...fresh.map(b => b.t)), speed = Math.max(0.1, s.clock.speed);
+    for (const b of fresh) out.push(b.t > first ? { kind: 'impact', at: b, radius: b.radius, offsetS: (b.t - first) / speed } : { kind: 'impact', at: b, radius: b.radius });
+    // A star of the mission became certain, or was lost.
+    for (const [id, st] of now.stars) if (was.stars.get(id) === 'open' && st !== 'open') out.push({ kind: 'star', isMet: st === 'met' });
     for (const m of s.aaMissiles) if (m.t > was.aaT) out.push({ kind: 'aaMissile', at: m.from });
     for (const q of s.unitShots ?? []) if (q.t > was.shots) out.push({ kind: 'ourShot', at: q.from, weapon: q.weapon });
     for (const u of s.units) if (u.side !== 'ours' && u.health <= 0 && !was.down.has(u.id)) out.push({ kind: 'knockedOut', at: u });
@@ -100,6 +106,7 @@ function memoryOf(s: Snapshot): Memory {
     falling: new Map(s.aircraft.filter(a => a.health <= 0).map(a => [a.id, { x: a.x, y: a.y, z: a.ground }])),
     missiles: new Set(s.missiles.map(m => m.id)),
     states: hud?.assets.map(a => a.state.kind) ?? [],
+    stars: new Map((hud?.stars ?? []).map(st => [st.id, st.state])),
     // An artillery battery (an asset with no pass, no hit points) whose strike is now inbound has just fired.
     artyInbound: new Set(hud?.assets.filter(a => !a.hp && a.state.kind === 'inbound').map(a => a.spec.id) ?? []),
   };

@@ -8,7 +8,7 @@
  * @module
  */
 import { playClip } from './clips';
-import { filter, noise, noiseOf } from './sfx';
+import { filter, freeAfter, noise, noiseOf } from './sfx';
 
 /** An explosion's size class, from its blast radius, m: a gun's hit, a bomb or missile, the heaviest. */
 export function sizeOf(radius: number): 'small' | 'medium' | 'large' {
@@ -69,12 +69,12 @@ function valley(ctx: BaseAudioContext, out: AudioNode, level: number): AudioNode
 }
 
 /** A blast's own output: driven into a soft clip, so it is as loud as it can be and its peaks stay under -1 dBFS. */
-function saturated(ctx: BaseAudioContext, to: AudioNode): AudioNode {
+function saturated(ctx: BaseAudioContext, to: AudioNode, drive0 = 0.45): AudioNode {
   const drive = ctx.createGain(), clip = harmonics(ctx), trim = ctx.createGain();
-  drive.gain.value = 0.45; trim.gain.value = 0.85;
+  drive.gain.value = drive0; trim.gain.value = 0.85;
   drive.connect(clip).connect(trim).connect(to);
   // Freed once its longest tail (the valley's last echo of the heaviest) has surely ended.
-  setTimeout(() => trim.disconnect(), 12000);
+  freeAfter(ctx, trim, 12);
   return drive;
 }
 
@@ -93,10 +93,13 @@ function recorded(ctx: BaseAudioContext, out: AudioNode, size: 'small' | 'medium
 /** The short takes, for a gun's hits. */
 const SHORT = ['boom-b', 'boom-c', 'boom-d'] as const;
 
+/** A ripple's later blasts' level into their clip (the first's 0.45): twenty of them overlap in a carpet. */
+const FOLLOWER_DRIVE = 0.1;
+
 /** An explosion of blast radius `radius`, m, into `out` at `t`. */
-export function blast(ctx: BaseAudioContext, to: AudioNode, radius: number, t = ctx.currentTime): void {
-  const { white, brown } = noiseOf(ctx), k = scaleOf(radius), size = sizeOf(radius), out = saturated(ctx, to);
-  const echo = size === 'small' ? null : valley(ctx, out, size === 'large' ? 1 : 0.7);
+export function blast(ctx: BaseAudioContext, to: AudioNode, radius: number, t = ctx.currentTime, isFollower = false): void {
+  const { white, brown } = noiseOf(ctx), k = scaleOf(radius), size = sizeOf(radius), out = saturated(ctx, to, isFollower ? FOLLOWER_DRIVE : 0.45);
+  const echo = size === 'small' || isFollower ? null : valley(ctx, out, size === 'large' ? 1 : 0.7);
   const wet = (n: AudioNode) => { if (echo) n.connect(echo); return n; };
   const body = wet(ctx.createGain()); body.connect(out);
   // The crack and the body: a real explosion recorded, pitched down with the size (else their synthesis).
@@ -105,9 +108,10 @@ export function blast(ctx: BaseAudioContext, to: AudioNode, radius: number, t = 
     layer(ctx, body, { t, buf: white, chain: [filter(ctx, 'bandpass', 1400 / Math.sqrt(k), 0.7)], peak: 0.7, attackS: 0.002, decayS: 0.18 * k + 0.06 });
     layer(ctx, body, { t, buf: brown, rate: 1 / Math.sqrt(k), chain: [filter(ctx, 'lowpass', 1500 / k)], peak: 1.4, attackS: 0.006, decayS: 0.5 * k + 0.25 });
   }
-  // The thump you feel.
-  thump(ctx, out, t, size === 'small' ? 95 : 80, 0.9 * Math.min(1.2, k + 0.3), 0.3 + 0.45 * k);
-  if (size === 'small') return;
+  // The thump you feel (a ripple's later blasts leave it to the first: twenty sines in phase would only clip).
+  if (!isFollower) thump(ctx, out, t, size === 'small' ? 95 : 80, 0.9 * Math.min(1.2, k + 0.3), 0.3 + 0.45 * k);
+  // A ripple's later blasts: their own crack and thump, the first one's echoes and thunder carrying them all.
+  if (size === 'small' || isFollower) return;
   // The debris: earth and metal raining back, a rattle that thins.
   layer(ctx, out, { t: t + 0.12, buf: white, rate: 0.6, chain: [filter(ctx, 'bandpass', 3000, 2), filter(ctx, 'highpass', 1200)], peak: 0.18 * k, attackS: 0.08, decayS: 1.2 * k });
   // The rolling tail: low thunder swelling and dying away.
@@ -122,9 +126,12 @@ export function blast(ctx: BaseAudioContext, to: AudioNode, radius: number, t = 
 export function cookOff(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
   const { white } = noiseOf(ctx);
   blast(ctx, out, 25, t);
+  // The wreck flaring again, 0.7 s after (the picture's second pop).
+  blast(ctx, out, 10, t + 0.7, true);
   // The ammunition cooking off: sharp pops, irregular, for about two seconds.
   for (let n = 0; n < 7; n++) {
-    const at = t + 0.5 + n * 0.22 + Math.random() * 0.18;
+    // The first pop as the wreck flares again (the picture's, 0.7 s after), the rest irregular after it.
+    const at = n === 0 ? t + 0.7 : t + 0.75 + n * 0.22 + Math.random() * 0.18;
     layer(ctx, out, { t: at, buf: white, chain: [filter(ctx, 'bandpass', 900 + Math.random() * 1600, 1.2)], peak: 0.2 + Math.random() * 0.2, attackS: 0.001, decayS: 0.06 + Math.random() * 0.05 });
   }
   // The fire: a soft crackle that burns for four seconds.

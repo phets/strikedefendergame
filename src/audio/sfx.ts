@@ -74,11 +74,20 @@ function tone(ctx: BaseAudioContext, out: AudioNode, o: { t: number; type: Oscil
   osc.onended = () => e.disconnect();
 }
 
+/** Disconnects `node` `afterS` from now on the audio's own clock (a silent source's end), not the page's timers: an
+ * offline render runs faster or slower than real time, and a timer would cut a sound short under load. */
+export function freeAfter(ctx: BaseAudioContext, node: AudioNode, afterS: number): void {
+  const c = ctx.createConstantSource();
+  c.offset.value = 0; c.connect(node);
+  c.start(); c.stop(ctx.currentTime + afterS);
+  c.onended = () => node.disconnect();
+}
+
 /** A gain of `level` into `out` for one sound, freed once it has surely ended (the trims of src/audio/levels.ts). */
 function trimmed(ctx: BaseAudioContext, out: AudioNode, level: number): GainNode {
   const g = ctx.createGain();
   g.gain.value = level; g.connect(out);
-  setTimeout(() => g.disconnect(), 10000);
+  freeAfter(ctx, g, 10);
   return g;
 }
 
@@ -248,4 +257,17 @@ export function starPing(ctx: BaseAudioContext, out: AudioNode, k: number, t = c
   const hz = 1046.5 * 2 ** ([0, 4, 7][Math.min(2, k)]! / 12);
   tone(ctx, out, { t, type: 'sine', hz0: hz, hz1: hz, peak: 0.12, attackS: 0.002, decayS: 0.6 });
   tone(ctx, out, { t, type: 'sine', hz0: hz * 2.01, hz1: hz * 2.01, peak: 0.03, attackS: 0.002, decayS: 0.3 });
+}
+
+/** A star of the mission made certain: a small bright confirm, two rising bell tones. */
+export function starMet(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  tone(ctx, out, { t, type: 'sine', hz0: 1318.5, hz1: 1318.5, peak: 0.1, attackS: 0.002, decayS: 0.25 });
+  tone(ctx, out, { t: t + 0.09, type: 'sine', hz0: 1975.5, hz1: 1975.5, peak: 0.09, attackS: 0.002, decayS: 0.45 });
+}
+
+/** A star of the mission lost: a low refusal, a falling buzz. */
+export function starFailed(ctx: BaseAudioContext, out: AudioNode, t = ctx.currentTime): void {
+  const lp = filter(ctx, 'lowpass', 900); lp.connect(out); freeAfter(ctx, lp, 2);
+  tone(ctx, lp, { t, type: 'sawtooth', hz0: 220, hz1: 140, peak: 0.12, attackS: 0.004, decayS: 0.35 });
+  tone(ctx, lp, { t: t + 0.02, type: 'sawtooth', hz0: 224, hz1: 142, peak: 0.08, attackS: 0.004, decayS: 0.35 });
 }
