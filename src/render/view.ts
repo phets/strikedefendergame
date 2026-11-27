@@ -92,7 +92,8 @@ export interface View {
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
   /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:
-   * src/game/app.ts prepaint) is not counted as a slow frame. */
+   * src/game/app.ts prepaint) is not counted as a slow frame; called as each battle starts, it also lets the quality
+   * choice settle afresh (a battle after another on the same view is judged as the first was). */
   restartTiming?(): void;
   resize(w: number, h: number): void;
   /** The ground under a screen point (CSS px), the rules' frame, or null. */
