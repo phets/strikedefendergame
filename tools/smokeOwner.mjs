@@ -13,7 +13,7 @@
 // pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
 // their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
 // the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,8 @@ if (!existsSync('packed')) {
   process.exit(0);
 }
 const started = Date.now();
-execFileSync('node', ['tools/lookGame.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] });
+// (Built once by tools/offBattle.mjs for its three runs: SMOKE_OWNER_PREBUILT=1 uses the file already in dist/.)
+if (process.env.SMOKE_OWNER_PREBUILT !== '1') execFileSync('node', ['tools/lookGame.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const file = resolve('dist/strikedefendergame-look.html');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
@@ -33,6 +34,8 @@ const browser = await chromium.launch({
   args: ['--js-flags=--expose-gc', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
 });
 const errors = [], steps = [];
+/** The frames off the battle, for tools/offBattle.mjs (written to SMOKE_OWNER_FIGURES when it is set). */
+let offBattle = null;
 /** The battle's first seconds, by its own clock, and the longest frame allowed in them, ms (Rendering's figures). */
 const EARLY_S = 2, EARLY_MS = 100;
 /** The longest gap between two of the page's frames allowed from the table's first frame to a battle's first, ms (a
@@ -154,12 +157,14 @@ try {
   // machine the other sessions share).
   const gaps = [...watched.gaps].sort((a, b) => a - b), p99 = gaps.length ? gaps[Math.floor(0.99 * (gaps.length - 1))] : 0;
   steps.push(`off the battle: ${gaps.length} frames, p99 ${p99.toFixed(1)} ms (target 16.6), latest ${late} ms`);
+  offBattle = { frames: gaps.length, p99: +p99.toFixed(1), latest: late, over25: watched.late.length };
 } catch (e) {
   errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);
 } finally {
   await browser.close();
 }
 const took = `${Math.round((Date.now() - started) / 1000)} s with the look's build`;
+if (process.env.SMOKE_OWNER_FIGURES) writeFileSync(process.env.SMOKE_OWNER_FIGURES, JSON.stringify({ ok: !errors.length, errors, offBattle }));
 if (errors.length) {
   console.error(`smoke:owner FAILED (${took}; got as far as: ${steps.join(', ') || 'nothing'}):\n  ${errors.join('\n  ')}`);
   process.exit(1);

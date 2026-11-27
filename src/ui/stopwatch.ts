@@ -26,6 +26,7 @@ import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
 import { nextSpeed, type Clock } from '../rules/clock';
 import { FACE, INK, loadTableKit, paint, Pen, type Painted } from './table/tableArt';
 import { setKeepOut } from './edgeChip';
+import { isHudAway } from './feedback';
 import { SOON_S, TURN_S, watchLook, type WatchLook } from './stopwatchLook';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
@@ -34,6 +35,9 @@ const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
  * pushers included), the margin from the top and right edges (a share of the view's height), and its turn toward the
  * screen's middle (rad about x, y). */
 const PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.06, turn: -0.17 } as const;
+/** How far the watch comes down each frame as the HUD arrives (from 1, up out of the frame, to 0: about a third of a
+ * second at 60 frames a second, with the plates; feedback.css `kit-arrive`). */
+const LAND_STEP = 0.05;
 /** How long a pressed part stays down, ms. */
 const PRESS_MS = 140;
 /** The dials' paintings' sizes, px. */
@@ -258,7 +262,8 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   // The frame's work, nothing made per frame (Rendering's ask): the paintings only when a figure shown changes, the
   // placing and the hit areas only when the view's size changes or while the watch leaves.
   const pressing = (Object.keys(PARTS) as Part[]).map(part => ({ part, o: parts[part], at: rest.get(parts[part])!, isDown: false }));
-  let shown = '', ticked = -1, leaving = 0, placedW = 0, placedH = 0, overCheck = 0, isOver = false;
+  // (Up out of the frame from the start while the HUD is away: it comes down as the plates arrive.)
+  let shown = '', ticked = -1, leaving = isHudAway() ? 1 : 0, placedW = 0, placedH = 0;
   let second = -1, next = -2, speed = -1, stopped = false, scale = -1, wave = -1;
   return {
     /** Places the watch in a view's overlay (its camera; the view put the model in its scene before its warm-up). */
@@ -299,15 +304,17 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
         q.isDown = u < 1;
         q.o.position.copy(q.at).add(v.set(0, -(q.isDown ? Math.sin(u * Math.PI) * travel : 0), 0).applyQuaternion(q.o.quaternion));
       }
-      // Over (the battle's end: the plates leave): the watch rises out of the frame (the page's state read every
-      // quarter second).
-      if (now - overCheck > 250) { overCheck = now; isOver = document.querySelector('.kit-over') !== null; }
+      // Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts hudAway,
+      // `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave.
+      const isAway = isHudAway();
       const was = leaving;
-      leaving = Math.min(1, Math.max(0, leaving + (isOver ? 0.04 : -0.08)));
+      leaving = Math.min(1, Math.max(0, leaving + (isAway ? 0.04 : -LAND_STEP)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || leaving !== was)) {
         placedW = innerWidth; placedH = innerHeight;
         placeWatch();
         watch.position.y += leaving * leaving * 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360) * 0.6;
+        // (Swinging on its bow as it comes down: a turn that dies out as it lands.)
+        if (!isAway) watch.rotateZ(Math.sin(leaving * Math.PI * 2.5) * leaving * 0.3);
         placeHits();
       }
     },
