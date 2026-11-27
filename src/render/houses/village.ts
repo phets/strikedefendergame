@@ -51,14 +51,20 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
   // without chimneys or the wall foot at that distance.
   if (beyond) { const far = houseMesh(houseShapes(beyond.footprints, trim, 1986, beyond.groundAt), tex); far.name = 'beyond'; group.add(far); }
-  const chim = await chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex);
-  chim.name = 'chimneys';
-  group.add(chim);
-  group.add(await church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
+  // (A piece whose file is missing or broken is left out with a warning: the houses stand without it.)
+  const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
+  if (chim) { chim.name = 'chimneys'; group.add(chim); }
+  const mark = await orNone('church', () => church(`${dir.packed}/landmarks/geisa_church.glb`, groundAt));
+  if (mark) group.add(mark);
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
-  const foot = groundAt ? await wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt) : null;
+  const foot = groundAt ? await orNone('wall foot', () => wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt)) : null;
   if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
   return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
+}
+
+/** What `make` makes, or none with a console warning when it fails (its model missing from packed/ or broken). */
+async function orNone<T>(what: string, make: () => Promise<T>): Promise<T | null> {
+  try { return await make(); } catch (e) { console.warn(`the village's ${what} did not load, left out: ${String(e)}`); return null; }
 }
 
 /** The houses' mesh of `s`, on the trim sheet. */

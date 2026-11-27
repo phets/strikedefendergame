@@ -123,10 +123,34 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
   return { levels, real, gauge, panel: centre ? new THREE.Vector3(centre[0], centre[1], centre[2]) : undefined };
 }
 
+/** A model to draw a vehicle by when its file is missing or broken (a builder's packed/ older than the game's: the
+ * lead's PT-76 and BTR-60 stall of 2026-11-27): a plain box the size of a tank, its three levels the same, so the game
+ * plays on with that type drawn plainly and a warning in the console, instead of not starting. */
+export function boxModel(scene: THREE.Scene, shared: Map<string, THREE.Material>): Model {
+  const level = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 6.95), new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.9 }));
+  hull.name = 'hull';
+  hull.position.y = 1.1;
+  level.add(hull);
+  level.updateMatrixWorld(true);
+  hull.updateMatrix();
+  return { levels: [0, 1, 2].map(() => levelOf(scene, level, shared)), real: 6.95, gauge: 1.4 };
+}
+
+/** Model file `file` at `url`, or the box (boxModel) with a console warning when it does not load. */
+async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefined, shared: Map<string, THREE.Material>): Promise<Model> {
+  try {
+    if (!url) throw new Error('not in packed/ (npm run pack:assets, or npm run pack:copy -- <a checkout that has it>)');
+    return await modelOf(scene, url, shared);
+  } catch (e) {
+    console.warn(`the ${file} model did not load, drawn as a box: ${String(e)}`);
+    return boxModel(scene, shared);
+  }
+}
+
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
-  const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOf(scene, urlOf(f), shared)));
+export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+  const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
   const runs = trackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
