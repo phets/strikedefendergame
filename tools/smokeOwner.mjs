@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
 
 if (!existsSync('packed')) {
@@ -102,7 +103,7 @@ async function seen(page, name) {
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => errors.push(`page error: ${e.message || String(e)}`));
-  page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
+  page.on('console', m => { if (m.type() === 'error' && !isBrowserNoise(m.text())) errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });

@@ -22,7 +22,7 @@ import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTreesInPieces, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
-import { canopyHull } from '../trees/canopyHull';
+import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
@@ -247,7 +247,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const t = await paced(areaTreesInPieces(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5), s.step);
     woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
     await s.step?.();
-    const hull = canopyHull(grid, PLAY, 1.5, hullFrom);
+    const hull = await paced(canopyHullInPieces(grid, PLAY, 1.5, hullFrom), s.step);
     await s.step?.();
     scene.add(woods.group, hull);
     parts.trees = [woods.group];

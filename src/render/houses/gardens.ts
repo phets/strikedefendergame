@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
+import { boundingSphereInPieces, drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { abs, clamp, cos, float, Fn, fract, If, int, ivec2, mix, mx_noise_float, mx_noise_vec3, normalize, normalWorld, positionWorld, select, sin, smoothstep, textureLoad, transformNormalToView, vec2, vec3 } from 'three/tsl';
@@ -111,7 +111,7 @@ export function* hedgesInPieces(bin: Float32Array): Pieces<THREE.Mesh> {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0, run = 0; k < bin.length; run++) {
-    if (run % 16 === 15) yield;
+    if (run % 4 === 3) yield;
     const count = bin[k++]!, pts: number[][] = [];
     for (let j = 0; j < count; j++, k += 3) pts.push([bin[k]!, bin[k + 1]!, bin[k + 2]!]);
     if (pts.length < 2) continue;
@@ -151,7 +151,7 @@ export function* hedgesInPieces(bin: Float32Array): Pieces<THREE.Mesh> {
   geo.setIndex(idx);
   yield;
   yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
-  geo.computeBoundingSphere();
+  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   const leaf = positionWorld.mul(11);
   const tone = mx_noise_float(leaf).mul(0.5).add(0.5), clump = mx_noise_float(positionWorld.mul(1.3)).mul(0.5).add(0.5);
