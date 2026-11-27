@@ -278,6 +278,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
   const panel = pausePanel(pauseActionsOf(audio, clock), root, signal);
   const plate = clockPlate(status, clock, () => panel.toggle(), signal);
+  // MOCK (mock/watch only): the stopwatch's feed and its placement, `?watch=a|b|c`; the clock plate hidden.
+  const watchMode = new URLSearchParams(location.search).get('watch');
+  if (watchMode) { status.style.display = 'none'; void import('../mock/watch/watch').then(w => w.mountWatch(watchMode, { clock, menu: () => panel.toggle() })); }
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -464,6 +467,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null, isEnded }, clock);
     // The mission's stars, live from its tally (src/game/starView.ts).
     hud.stars = ending?.stars() ?? [];
+    (window as unknown as { __watchFeed?: unknown }).__watchFeed = { time: battle.time, speed: clock.speed, isPaused: clock.isPaused, nextIn: hud.next?.inS ?? null, az: camera.az, el: camera.el, dist: camera.dist };
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
