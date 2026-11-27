@@ -90,6 +90,9 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The column's anti-aircraft vehicles (the wave table's zsu234 and sa9), in the tank's format.
   await model('packed/vehicles/zsu23_4.glb', ['assets/vehicles/zsu23_4/zsu23_4.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/zsu23_4/zsu23_4_${m}.png`), VEHICLE_TEXELS);
   await model('packed/vehicles/sa9.glb', ['assets/vehicles/sa9/sa9.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/sa9/sa9_${m}.png`), VEHICLE_TEXELS);
+  // The amphibians that swim ashore (chapter 2: the PT-76 and the BTR-60PB), in the tank's format.
+  await model('packed/vehicles/pt76.glb', ['assets/vehicles/pt76/pt76.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/pt76/pt76_${m}.png`), VEHICLE_TEXELS);
+  await model('packed/vehicles/btr60.glb', ['assets/vehicles/btr60/btr60.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/btr60/btr60_${m}.png`), VEHICLE_TEXELS);
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);

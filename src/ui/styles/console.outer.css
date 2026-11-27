@@ -56,6 +56,7 @@
 :root[data-style="console"] .loop .terrain .contour { stroke: #1c7a4c; stroke-width: 1px; opacity: .75; }
 :root[data-style="console"] .loop .terrain .contour.index { stroke: #2aa468; stroke-width: 1.5px; opacity: .9; }
 :root[data-style="console"] .loop .terrain .town { stroke: #35f58a; opacity: .2; }
+:root[data-style="console"] .loop .terrain .sea { fill: #3fd0c0; stroke: none; opacity: .14; }
 :root[data-style="console"] .loop .terrain .water { stroke: #3fd0c0; stroke-width: 1px; opacity: .55; }
 :root[data-style="console"] .loop .terrain .water.river { stroke-width: 3px; opacity: .8; }
 :root[data-style="console"] .loop .terrain .road { stroke: #7dffb6; stroke-width: 1px; opacity: .4; }

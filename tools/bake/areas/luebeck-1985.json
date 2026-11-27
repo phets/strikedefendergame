@@ -1,0 +1,18 @@
+{
+  "about": "Chapter 2's area (a video game's terrain, the owner's choice of 2026-11-27): Lübeck Bay, where the 1985 inner German border met the Baltic. Read by tools/bake/openArea.ts. The box agreed with GAMEPLAY: its missions lie in 53.89-53.99 N, 10.79-10.96 E; the area reaches past it on every side. Patches: the hi-fi squares, each round a named place (lat, lon), with its farming (fields.ts) and its old town's middle (plots.ts).",
+  "id": "luebeck-1985",
+  "centre": { "lat": 53.935, "lon": 10.87 },
+  "width": 30000,
+  "height": 20000,
+  "step": 30,
+  "patches": [
+    { "id": "patch-travemuende", "at": { "lat": 53.958, "lon": 10.879 }, "size": 2000, "farming": "strips", "church": { "lat": 53.9617, "lon": 10.8697 } },
+    { "id": "patch-herrenbruecke", "at": { "lat": 53.9017, "lon": 10.7725 }, "size": 2000, "farming": "strips", "church": null }
+  ],
+  "map": { "about": "The chapter map's cut (src/ui/outer/maps/bakeMap.mjs) until the chapter's file says its own: from the Herrenbrücke to the Trave mouth and Pötenitz, m in the area frame.", "at": [-2300, 0], "width": 17000 },
+  "bridge1985": {
+    "about": "The Herrenbrücke (a bascule bridge, 1964, pulled down 2005-06 after the Herrentunnel opened beside it; Structurae: 53° 54' 6\" N, 10° 46' 21\" E): the tunnel's road is drawn as the bridge of 1985.",
+    "tunnelName": "Herrentunnel",
+    "name": "herrenbruecke"
+  }
+}
