@@ -282,6 +282,19 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   const tablePipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines, lateBuilds: Promise<unknown>[] = [];
   let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; heights: Float32Array } | null = null, asking: string | null = null;
+  /** Whether this page lays a world into the table at all (the look's one-page build; `?noWorld` leaves it out). */
+  const worldsOnTable = !!controls.world && !new URLSearchParams(location.search).has('noWorld');
+  /** Who waits for a world laid into the table (a Start pressed before: the dive must go into the world, not through
+   * the old relief); told when one is (showWorld), or when none can be (the place has none). */
+  let laidWaiters: (() => void)[] = [];
+  /** Whether the table is ready to dive: a world laid in where the page lays one. */
+  const isLaidIn = () => !worldsOnTable || model !== null || worldless;
+  /** The place picked has no world to lay in (its relief is the model). */
+  let worldless = false;
+  /** Settles once the table's world is laid in (at once where it is, or where the page lays none). */
+  const laidIn = () => (isLaidIn() ? Promise.resolve() : new Promise<void>(r => { laidWaiters.push(r); }));
+  /** Tells the waiters (laidIn). */
+  const tellLaid = () => { const w = laidWaiters; laidWaiters = []; for (const r of w) r(); };
   /** The post chain's other passes (their render targets freed with it): the haze's, the occlusion's. */
   let passes: { dispose(): void }[] = [];
   /** The chapter whose full table is being built, so a second press does not build it twice. */
@@ -470,6 +483,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     model = { tw, cam: worldCam, heights };
     lastSeen.fill(NaN);
     canvasWarm = true;
+    tellLaid();
   };
   /** Every shader the world's pass on the table draws with built before it is laid in, off the screen, a slice a
    * frame, each pipeline made by the GPU's own compiler in the background (as lookView.ts warmBehind does for the
@@ -556,14 +570,16 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     leave();
     controls.play(id, h);
   };
-  /** Starts mission `id`: at once when its world is ready; else its press kept (the lamp blinks) until it is. */
+  /** Starts mission `id`: at once when its world is ready and laid into the table; else its press kept (the lamp
+   * blinks) until it is (the one-file build laid it in some 40 s after the table showed, and a Start before dived
+   * through the old relief). */
   const start = (id: string) => {
     const t = modelAt().missions.find(q => q.id === id && q.isOpen);
     if (!s || busy || !t || view !== 'table') return;
     if (picked !== id) pick(id);
-    if (controls.isReady(id)) { void play(id); return; }
+    if (controls.isReady(id) && isLaidIn()) { void play(id); return; }
     kept = id;
-    controls.whenReady(id).then(() => { if (kept === id && isDrawing && !busy) void play(id); }, () => { if (kept === id) kept = null; });
+    controls.whenReady(id).then(laidIn).then(() => { if (kept === id && isDrawing && !busy) void play(id); }, () => { if (kept === id) kept = null; });
   };
   root.addEventListener('click', e => {
     const hit = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter]');
@@ -592,18 +608,24 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   // The frames.
   const t0 = performance.now();
   let held: number | null = null;
-  const lampNow = (): StartLamp => kept ? 'blink' : picked && controls.isReady(picked) ? 'lit' : 'dark';
+  const lampNow = (): StartLamp => kept ? 'blink' : picked && controls.isReady(picked) && isLaidIn() ? 'lit' : 'dark';
   const frame = async () => {
     if (!room || !pipeline) return;
     now = held ?? (performance.now() - t0) / 1000;
     place();
     hook.lamp = lampNow(); hook.view = view;
+    // (For the checks: whether a world is laid into the table, or the place has none to lay.)
+    (hook as TableHook & { laid?: string }).laid = model ? 'world' : worldless ? 'none' : worldsOnTable ? 'waiting' : 'off';
     s?.lamp(hook.lamp);
     s?.update(now);
     room.update(now);
-    if (!model && s && picked && asking !== picked && controls.isReady(picked) && controls.world && !new URLSearchParams(location.search).has('noWorld')) {
+    if (!model && s && picked && asking !== picked && controls.isReady(picked) && controls.world && worldsOnTable) {
       const id = asking = picked;
-      void controls.world(id)?.then(tw => { if (tw && asking === id && s) return showWorld(tw as TableWorld); });
+      // (A place with no world to lay in lets a kept Start go: it dives into the relief, as it always did.)
+      const asked = controls.world(id), none = () => { worldless = true; tellLaid(); };
+      worldless = false;
+      if (!asked) none();
+      void asked?.then(tw => { if (!tw) { none(); return; } if (asking === id && s) return showWorld(tw as TableWorld); }, none);
     }
     if (model && s) {
       tableCamera(model.cam, camera, reliefFrame(s));
