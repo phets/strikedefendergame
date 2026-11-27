@@ -147,11 +147,11 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
     buy,
   } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => go(id), buy };
-  (page ? Promise.resolve(page.gpu) : pageGpu()).then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).then(t => {
+  // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the
+  // first dive does not wait on it; loaded while the table idled, it held one of the table's frames about 170 ms.
+  const watchFirst = page ? loadStopwatch(page.gpu.renderer).then(() => page.gpu, e => { console.error(e); return page.gpu; }) : pageGpu();
+  watchFirst.then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).then(t => {
     screen = t;
-    // The battle's stopwatch loaded behind the table while it idles (kept for every battle: src/ui/stopwatch.ts), so
-    // the first dive does not wait on it.
-    if (page) requestIdleCallback(() => void loadStopwatch(page.gpu.renderer).catch(e => console.error(e)), { timeout: 3000 });
   }).catch(e => {
     console.error(e);
     document.getElementById('loading')?.remove();
