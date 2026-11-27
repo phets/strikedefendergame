@@ -22,7 +22,7 @@
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { HudModel } from '../game/hudModel';
-import { gltfLoader } from '../render/look/ktx2';
+import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
 import { nextSpeed, type Clock } from '../rules/clock';
 import { FACE, INK, loadTableKit, paint, type Painted, type Pen } from './table/tableArt';
 import { setKeepOut } from './edgeChip';
@@ -93,6 +93,8 @@ export async function stopwatch(host: HTMLElement, clock: Clock, menu: () => voi
   await loadTableKit();
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
+  // (The page's KTX2 loader made here too: the stand-in view, unlike the look, never makes it.)
+  ktx2Loader(renderer);
   const gltf = await gltfLoader().loadAsync(MODEL), root = gltf.scene, extras = (root.getObjectByName('stopwatch')?.userData ?? root.userData) as Partial<Extras>;
   const travel = extras.pressTravel ?? 0.0015;
   const node = (n: string) => root.getObjectByName(n)!;
