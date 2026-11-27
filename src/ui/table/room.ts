@@ -84,7 +84,7 @@ export interface Room {
 
 /** A board's painting: the chapter's number and name; locked, the red padlock (to come: only the number and it). */
 function drawBoard(p: Pen, s: Seat): void {
-  p.fill('#4c5136').grain(0.1, s.n + 2);
+  p.ground('#4c5136', 0.1, s.n + 2);
   p.g.strokeStyle = '#2a2c22'; p.g.lineWidth = 14; p.g.strokeRect(7, 7, p.w - 14, p.h - 14);
   const open = s.state === 'open', ink = open ? INK.light : 'rgba(235,230,208,.55)';
   p.text(`${s.n}`, 74, p.h / 2 + 6, 150, ink, FACE.num, 'center');

@@ -129,7 +129,7 @@ function offerLook(o: OfferTile): { model?: string; name: string; adds: string }
 /** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
 function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
   const ground = !t.isOpen ? '#6d6c63' : picked ? INK.cerise : INK.blue, ink = '#fbf6e6', h = p.h;
-  p.fill(ground).grain(0.12, t.n + 3);
+  p.ground(ground, 0.12, t.n + 3);
   p.text(`${t.n}`, h * 0.12, h * 0.52, h * 0.78, ink, FACE.num);
   p.text(t.name === `${t.n}` ? '' : t.name.toUpperCase(), h * 0.64, h * 0.31, h * 0.4, ink, FACE.name, 'left', { most: p.w - h * 0.74 });
   if (!t.isOpen) p.glyph('lock', h * 0.98, h * 0.73, h * 0.36, ink);
@@ -139,7 +139,7 @@ function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
 /** The status plate: the place and its year, the funds' glass, the chapter's stars with its gate. `funds` the figure
  * the glass shows now (it counts toward the model's). */
 function drawStatus(p: Pen, m: ChapterModel, place: string, funds: number): void {
-  p.fill('#4c5136').grain(0.1, 9);
+  p.ground('#4c5136', 0.1, 9);
   p.text(place, 52, 112, 150, INK.light, FACE.name, 'left', { most: 600 });
   if (m.year) p.text(`${m.year}`, p.w - 52, 118, 96, INK.light, FACE.num, 'right');
   p.line(40, 214, p.w - 40, 214, 'rgba(0,0,0,.4)', 4);
@@ -158,7 +158,7 @@ function drawStatus(p: Pen, m: ChapterModel, place: string, funds: number): void
 
 /** The mission plate: the mission's number, name and stars on paper, its three stars said below (lamp lit once got). */
 function drawMission(p: Pen, t: MissionTile | undefined): void {
-  p.fill('#4c5136').grain(0.1, 5);
+  p.ground('#4c5136', 0.1, 5);
   if (!t) return;
   p.rect(40, 36, p.w - 80, 190, '#d9d0b4', 10);
   p.text(`${t.n}`, 62, 132, 150, INK.dark, FACE.num);
@@ -177,7 +177,7 @@ function drawMission(p: Pen, t: MissionTile | undefined): void {
 /** An offer's tag: its name (and what an upgrade adds), its price; red when too dear; a green tick once bought. */
 function drawTag(p: Pen, o: OfferTile, k: number): void {
   const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
-  p.fill('#e3d9bc').grain(0.08, k + 11);
+  p.ground('#e3d9bc', 0.08, k + 11);
   p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: look.adds ? 330 : 520 });
   const after = 34 + Math.min(look.adds ? 330 : 520, p.measure(look.name, 78));
   if (look.adds === '+1') p.text('+1', after, 62, 70, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, after + 34, 58, 70, INK.dark);
