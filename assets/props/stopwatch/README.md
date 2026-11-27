@@ -18,9 +18,9 @@ builds it in Blender. There is no brand, and no text anywhere: the game paints t
 | `bow` | the round-wire stirrup | 788 | |
 | `crystal` | the domed glass, 2.6 mm high | 960 | |
 | `dial` | flat cream face, 22.6 mm radius, with the sub-dial's hole and its 0.3 mm wall | 184 | painted by the game |
-| `subdial` | the recessed 30-minute sub-dial, 7.2 mm radius, centred 8.6 mm above the centre | 40 | painted by the game |
+| `subdial` | the recessed 30-minute sub-dial, 5.0 mm radius, centred 10.4 mm above the centre (0.46 of the dial's radius): its circle spans 0.24 to 0.68 of the radius, clear of the main hands' hub | 40 | painted by the game |
 | `hand_main` | the long lance hand with its counterweight ring; it sits above `hand_sub` | 204 | turns about local +Z |
-| `hand_sub` | the sub-dial's hand, pivoted at the sub-dial's centre | 204 | turns about local +Z |
+| `hand_sub` | the sub-dial's hand, 0.85 of its radius long, pivoted at the sub-dial's centre | 204 | turns about local +Z |
 | `crown` | knurled (28 ridges), on its stem | 384 | pressed along local −Y |
 | `pusher_left` | flat tab at 10 o'clock | 36 | pressed along local −Y |
 | `pusher_right_top` | flat tab at 2 o'clock | 36 | pressed along local −Y |

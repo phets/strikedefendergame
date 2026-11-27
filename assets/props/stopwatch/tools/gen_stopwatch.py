@@ -23,8 +23,8 @@ OUT = os.path.abspath(OUT)
 R_CASE = 0.0255                    # the band's radius
 R_DIAL = 0.0226                    # the dial's printed face, inside the bezel
 Z_DIAL = 0.0010                    # the dial's face
-SUB_C = (0.0, 0.38 * R_DIAL)       # the 30-minute sub-dial, 0.38 of the radius above the centre
-R_SUB = 0.32 * R_DIAL
+SUB_C = (0.0, 0.46 * R_DIAL)       # the 30-minute sub-dial, between the 0 and the centre, clear of the main hub
+R_SUB = 0.22 * R_DIAL              # its circle spans 0.24 to 0.68 of the dial's radius
 SUB_DEPTH = 0.0003                 # the sub-dial sits recessed
 SEG = 64                           # round parts' segments
 TRAVEL = 0.0015                    # the crown's and pushers' press travel
@@ -239,7 +239,7 @@ def hand(name, length, tail, w_root, w_tip, ring_r, z, loc):
 
 
 hand_main = hand("hand_main", 0.0205, 0.0062, 0.0009, 0.00022, 0.0011, Z_DIAL + 0.0013, (0, 0, 0))
-hand_sub = hand("hand_sub", 0.0066, 0.0016, 0.0007, 0.00022, 0.0005, Z_DIAL + 0.0002, (SUB_C[0], SUB_C[1], 0))
+hand_sub = hand("hand_sub", 0.85 * R_SUB, 0.0012, 0.0006, 0.0002, 0.0004, Z_DIAL + 0.0002, (SUB_C[0], SUB_C[1], 0))
 # (hand_main sits above hand_sub: its arbor is longer.)
 
 # ---------------------------------------------------------------- the crystal: a domed glass in the bezel
