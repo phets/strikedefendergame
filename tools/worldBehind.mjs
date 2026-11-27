@@ -35,9 +35,16 @@ try {
     while (!done && performance.now() - t0 < 120000) { await new Promise(f => requestAnimationFrame(f)); const n = performance.now(); ms.push(n - last); last = n; }
     const buildS = (performance.now() - t0) / 1000, sorted = [...ms].sort((a, b) => a - b), n = sorted.length;
     const stages = window.__look?.stages ?? null;
+    // The battle's first frames on the world built (the warm-up's proof: nothing built in them): 60 draws of the view,
+    // each one's main-thread time.
+    const view = await world.view.catch(() => null), first = [];
+    if (view) {
+      const snap = t => ({ clock: { time: t, speed: 1, isPaused: false }, camera: { at: { x: 614, y: -5069 }, az: -1.42, el: 0.9, dist: 1600 }, units: [], bursts: [], marks: [], aircraft: [], missiles: [], aaGuns: [], aaMissiles: [] });
+      for (let k = 0; k < 60; k++) { const a = performance.now(); view.draw(snap(k / 60)); first.push(+(performance.now() - a).toFixed(1)); await new Promise(f => setTimeout(f, 20)); }
+    }
     let disposeError = null;
     try { world.dispose(); } catch (e) { disposeError = String(e.stack ?? e).slice(0, 600); }
-    return { disposeError, buildS: +buildS.toFixed(1), frames: n, median: +sorted[n >> 1].toFixed(1), p99: +sorted[Math.floor(n * 0.99)].toFixed(1), worst: +sorted[n - 1].toFixed(1), over: ms.filter(v => v > 16.6).length, over33: ms.filter(v => v > 33).length, longest: [...ms.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ at: +(ms.slice(0, k).reduce((a, b) => a + b, 0) / 1000).toFixed(1), ms: +v.toFixed(0) })), stages, error: ms.error ?? null };
+    return { firstDraws: { worst: Math.max(...first, 0), over16: first.filter(v => v > 16.6).length, first5: first.slice(0, 5) }, disposeError, buildS: +buildS.toFixed(1), frames: n, median: +sorted[n >> 1].toFixed(1), p99: +sorted[Math.floor(n * 0.99)].toFixed(1), worst: +sorted[n - 1].toFixed(1), over: ms.filter(v => v > 16.6).length, over33: ms.filter(v => v > 33).length, longest: [...ms.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ at: +(ms.slice(0, k).reduce((a, b) => a + b, 0) / 1000).toFixed(1), ms: +v.toFixed(0) })), stages, error: ms.error ?? null };
   }, { area, patch });
   if (cdp) { const { profile } = await cdp.send('Profiler.stop'); writeFileSync(prof, JSON.stringify(profile)); }
   console.log(JSON.stringify({ ...r, errors: errors.slice(0, 3) }));

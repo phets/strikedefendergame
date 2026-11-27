@@ -87,3 +87,12 @@ export function sharedGeometry(src: THREE.BufferGeometry): THREE.BufferGeometry 
   return g;
 }
 
+/** Every texture the materials of `scene` hold, as a property or deep in a node graph (for uploading them ahead). */
+export function texturesInScene(scene: THREE.Object3D): THREE.Texture[] {
+  const textures = new Set<THREE.Texture>(), seen = new Set<unknown>();
+  scene.traverse(o => {
+    const m = (o as THREE.Mesh).material;
+    for (const mat of Array.isArray(m) ? m : m ? [m] : []) texturesOf(mat, textures, seen);
+  });
+  return [...textures];
+}

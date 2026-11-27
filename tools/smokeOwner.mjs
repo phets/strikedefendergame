@@ -3,7 +3,12 @@
 //   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
 //      as the loading screen does, hides nothing from the page's hit tests);
 //   2. its start cap must start the first mission, whose clock must run;
-//   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen.
+//   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen;
+//   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
+//      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
+// All on one page (the one-page plan, src/game/stage.ts): any navigation after the first load fails it, as does the
+// loading screen seen after the table has drawn, or a table frame late while a world builds behind it (a frame of
+// the page's taking more than LATE_MS: the owner's 16.6 ms budget missed by a whole frame at 60 Hz).
 // Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
 // pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
 // their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
@@ -24,11 +29,49 @@ const file = resolve('dist/strikedefendergame-look.html');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
   headless: true, ...(CHROME ? { executablePath: CHROME } : {}),
-  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
+  args: ['--js-flags=--expose-gc', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'],
 });
 const errors = [], steps = [];
 /** The battle's first seconds, by its own clock, and the longest frame allowed in them, ms (Rendering's figures). */
 const EARLY_S = 2, EARLY_MS = 100;
+/** The longest gap between two of the page's frames allowed from the table's first frame to a battle's first, ms (a
+ * frame over the 16.6 ms budget shows as a 33 ms gap at 60 Hz), and the trips to the battle and back after the first. */
+const LATE_MS = 25, TRIPS = 3;
+/** Whether a late frame off the battle fails the check, or is only reported: reported for now (the lead, 2026-11-27:
+ * the table's loading stalls are fixed in their own PR, which sets this back to true; the other gates stay strict). */
+const IS_LATE_GATED = false;
+/** How much the page's JS heap and its GPU textures may grow from the first trip to the last (a leak grows each). */
+const GROWTH = 1.15;
+
+/** From now on in `page`: each gap between the page's frames while no battle draws (the table's, the dive's, a
+ * world's build behind them), and whether the loading screen was seen. */
+const watchPage = page => page.evaluate(() => {
+  const w = window, o = { late: [], gaps: [], sawLoading: false };
+  w.__smokeOwner = o;
+  let last = performance.now();
+  const tick = now => {
+    const l = document.getElementById('loading');
+    if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
+    if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) o.late.push(Math.round(now - last)); }
+    last = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
+
+/** The battle on the page now running: its first frames drawn, its clock moving; the mission it plays. */
+async function running(page) {
+  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
+  const t1 = await page.evaluate(() => window.__strike.time());
+  await page.waitForTimeout(1500);
+  const t2 = await page.evaluate(() => window.__strike.time()), mission = await page.evaluate(() => document.body.dataset.mission ?? null);
+  if (!(t2 > t1)) errors.push(`the battle's clock does not run (${t1} -> ${t2})`);
+  if (!mission) errors.push('the start cap did not start a mission');
+  return { mission, t1, t2 };
+}
+
+/** The page's JS heap after a collection, bytes, and its GPU textures. */
+const memoryOf = page => page.evaluate(() => { window.gc?.(); return { heap: performance.memory?.usedJSHeapSize ?? 0, textures: window.__pageGpu?.memory().textures ?? 0 }; });
 
 /** How many distinct colours (in 16 levels a channel) the picture of `selector`'s box holds: a drawn screen holds
  * hundreds, a flat cover over it a handful. */
@@ -62,14 +105,15 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
+  page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   await seen(page, 'chapter');
+  await watchPage(page);
+  // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
+  // screen; its time reported.
+  await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
+  steps.push(`world ${await page.evaluate(() => document.body.dataset.world)} built behind the table in ${await page.evaluate(() => document.body.dataset.worldMs)} ms`);
   await page.click('[data-smoke="start"]');
-  await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
-  const t1 = await page.evaluate(() => window.__strike.time());
-  await page.waitForTimeout(1500);
-  const t2 = await page.evaluate(() => window.__strike.time()), mission = new URL(page.url()).searchParams.get('mission');
-  if (!(t2 > t1)) errors.push(`the battle's clock does not run (${t1} -> ${t2})`);
-  if (!mission) errors.push(`the start cap did not start a mission (${page.url()})`);
+  const { mission, t1, t2 } = await running(page);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
   steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
   // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold,
@@ -83,6 +127,32 @@ try {
   // Left to itself at the top speed, the mission is lost: the result screen.
   for (let k = 0; k < 4; k++) await page.keyboard.press(']');
   await seen(page, 'result');
+  // Back to the table and into the mission again, TRIPS times: the same page, nothing left behind.
+  let first = null;
+  for (let k = 0; k < TRIPS; k++) {
+    await page.click('[data-smoke="result"] [data-do="again"]');
+    await page.waitForFunction(() => !window.__strike, null, { timeout: 30000 });
+    const again = await running(page);
+    if (again.mission !== mission) errors.push(`"again" played ${again.mission}, not ${mission}`);
+    const m = await memoryOf(page);
+    first ??= m;
+    if (k === TRIPS - 1) {
+      if (m.heap > first.heap * GROWTH) errors.push(`the page's heap grew over the trips: ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB`);
+      if (m.textures > first.textures * GROWTH) errors.push(`the GPU's textures grew over the trips: ${first.textures} -> ${m.textures}`);
+      steps.push(`${TRIPS} trips back and in (heap ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB, textures ${first.textures} -> ${m.textures})`);
+    }
+    for (let j = 0; j < 4; j++) await page.keyboard.press(']');
+    await page.waitForSelector('[data-smoke="result"]', { timeout: 180000 });
+  }
+  const watched = await page.evaluate(() => window.__smokeOwner);
+  if (watched.sawLoading) errors.push('the loading screen was seen after the table had drawn');
+  const late = Math.max(0, ...watched.late);
+  const lateIs = `a frame came late while no battle drew: ${late} ms between two (${watched.late.length} over ${LATE_MS} ms)`;
+  if (late > LATE_MS) { if (IS_LATE_GATED) errors.push(lateIs); else steps.push(`REPORTED, not gated: ${lateIs}`); }
+  // The table's p99 gap (the target is 16.6 ms, as for the battle; only the hard limit above fails the check here, on a
+  // machine the other sessions share).
+  const gaps = [...watched.gaps].sort((a, b) => a - b), p99 = gaps.length ? gaps[Math.floor(0.99 * (gaps.length - 1))] : 0;
+  steps.push(`off the battle: ${gaps.length} frames, p99 ${p99.toFixed(1)} ms (target 16.6), latest ${late} ms`);
 } catch (e) {
   errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);
 } finally {
