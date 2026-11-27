@@ -172,6 +172,9 @@ export interface LookScene {
   parts: Record<string, THREE.Object3D[]>;
   /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
   setGroundLite(on: boolean, houses?: boolean): void;
+  /** The scene made ready for a frame from `camera` other than its own (the sand table's view of it): the woods' bands
+   * and the hull's reach chosen for it. */
+  prepareFor(camera: THREE.PerspectiveCamera): void;
   post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void };
   /** Frees it all on the GPU: the scene and the overlay, their materials (the ground's and the houses' twins too) and
    * textures, the post chain (src/render/look/freeScene.ts). The renderer stays (the page's). */
@@ -337,7 +340,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     scene.add(near.mesh);
     parts.near = [near.mesh];
   }
-  const draw = { render: async () => { stands?.update(camera); if (woods) { woods.update(camera); hullFrom.value = woods.bands.standIn; } near?.update(camera); await drawn.render(); } };
+  /** What changes with the camera before a frame from `cam`: the stands, the woods' bands, the hull's reach (past the
+   * stand-ins'), the near grass. */
+  const prepareFor = (cam: THREE.PerspectiveCamera) => { stands?.update(cam); if (woods) { woods.update(cam); hullFrom.value = woods.bands.standIn; } near?.update(cam); };
+  const draw = { render: async () => { prepareFor(camera); await drawn.render(); } };
   const inset = async (from: THREE.Camera, target: THREE.RenderTarget) => {
     // No shadow pass of its own (the cascades follow the main camera; a second set doubled the frame): the subject is
     // lit, its own shadow on the ground left out at that size.
@@ -362,7 +368,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     freeScene([scene, overlay.scene], [full, lite, ...houseMats.flatMap(h => [h.full, h.plain])].filter((m): m is THREE.Material => !!m));
     (drawn as { dispose?(): void }).dispose?.();
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
 }
 
 /** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit

@@ -24,8 +24,10 @@ export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Pro
     if ((o as THREE.Light).isLight) return;
     if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
     if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
-    const inst = o as THREE.InstancedMesh;
-    if (inst.isInstancedMesh && inst.count === 0) { inst.count = 1; undo.push(() => { inst.count = 0; }); }
+    // (A mesh drawn 0 times, instanced or not (the units' highlights wait at 0 until a battle shows them): once, so
+    // its pipeline is made now; left at 0 the table's first frame with the world built 13 of them at once.)
+    const inst = o as THREE.Mesh & { count?: number };
+    if (inst.count === 0) { inst.count = 1; undo.push(() => { inst.count = 0; }); }
   });
   try {
     await nextFrame();
@@ -56,8 +58,10 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
     if ((o as THREE.Light).isLight) return;
     if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
     if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
-    const inst = o as THREE.InstancedMesh;
-    if (inst.isInstancedMesh && inst.count === 0) { inst.count = 1; undo.push(() => { inst.count = 0; }); }
+    // (A mesh drawn 0 times, instanced or not (the units' highlights wait at 0 until a battle shows them): once, so
+    // its pipeline is made now; left at 0 the table's first frame with the world built 13 of them at once.)
+    const inst = o as THREE.Mesh & { count?: number };
+    if (inst.count === 0) { inst.count = 1; undo.push(() => { inst.count = 0; }); }
     if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) meshes.push(o);
   });
   // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)

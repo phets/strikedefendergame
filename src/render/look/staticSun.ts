@@ -47,5 +47,8 @@ export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: 
     },
     /** Whether it is on. */
     isOn: () => light.visible,
+    /** The map drawn again on the next frame (while on): a warm-up drawing it with each slice of the scene, so every
+     * caster's shadow is built before the frame that draws them all. */
+    redraw() { if (light.visible) light.shadow.needsUpdate = true; },
   };
 }

@@ -18,6 +18,7 @@
 
 import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
+import type { TableWorld } from './tableWorld';
 import type { Area } from '../../area/area';
 import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
@@ -107,7 +108,7 @@ export interface LookViewOptions { timestamps?: boolean; positions?: readonly Po
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
 
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld }> {
   const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
@@ -377,7 +378,41 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // ?hide=a,b: the scene's parts hidden (a measure of what each costs; not for play).
   for (const name of (new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean)) for (const o of look.parts[name] ?? []) o.visible = false;
   stages.view = Math.round(performance.now() - t0);
-  const view: View & { inset: Inset; gpuMs(): number | null } = {
+  // The world as the sand table's model (tableWorld.ts): what the table draws of it, and how.
+  let tableFog: THREE.Fog | THREE.FogExp2 | null = null, tableFogNode: unknown = null, wasStill = false;
+  // (Cut to the patch's square while on the table: the far ground, the woods and the houses round it are the relief's.)
+  // (The scene's things under one clipping group from the view's making, its planes wide open in the battle and set to
+  // the table's cut there: only the planes' numbers change between the two. Moved under it for the table and out again,
+  // three built every material again for the battle's first frames.)
+  const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
+  const cut = new THREE.ClippingGroup();
+  cut.clippingPlanes = cutPlanes;
+  const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
+  const table: TableWorld = {
+    scene,
+    box: patch.box,
+    setOnTable(on, box) {
+      const fogged = scene as unknown as { fogNode: unknown };
+      if (on) {
+        tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
+        const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
+        cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0;
+        // (Anything added to the scene since, under the planes too.)
+        gather();
+      } else {
+        scene.fog = tableFog; fogged.fogNode = tableFogNode; still.setOn(wasStill);
+        for (const q of cutPlanes) q.constant = OPEN;
+      }
+      if (look.near) look.near.mesh.visible = !on;
+      blobs.setOn(on || wasStill);
+    },
+    update(camera) { look.prepareFor(camera); },
+    shadowsAgain() { still.redraw(); },
+  };
+  const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
+    table,
+    /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
+    waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
@@ -559,6 +594,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
+  gather();
   steadyShadowKeys(scene, keyed);
   if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();

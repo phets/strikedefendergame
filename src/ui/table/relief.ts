@@ -61,6 +61,8 @@ export interface Relief {
   /** The area's roads (its network's), for the routes. */
   roads: readonly Line[];
   mesh: THREE.Mesh; w: number; d: number; top: number; scale: number; cut: Cut;
+  /** The lowest ground of the cut, m (the model's foot). */
+  low: number;
   /** A place of the ground (m east, m north) on the model, `lift` above its surface; `ex` the heights' raise
    * (EXAGGERATION as built). */
   at(x: number, y: number, lift?: number, ex?: number): THREE.Vector3;
@@ -262,7 +264,7 @@ export async function makeRelief(id: string, places: readonly [number, number][]
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0 }));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
-  return { roads: a.roads, mesh, w, d, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };
+  return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };
 }
 
 /** The model's cut sides, from its edge down to its foot (y = 0), in `color`. */

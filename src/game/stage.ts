@@ -79,6 +79,9 @@ export interface TableControls {
   whenReady(id: string): Promise<void>;
   /** How far mission `id`'s world is built, 0 to 1 (the lamp's, while it waits). */
   progress(id: string): number;
+  /** Mission `id`'s built world as the table's model (src/render/look/tableWorld.ts TableWorld; the match mock), once
+   * it is ready; null where the page builds none. */
+  world?(id: string): Promise<unknown> | null;
   /** The dive ended: the battle starts on this page from it. */
   play(id: string, from: Handover): void;
   /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
