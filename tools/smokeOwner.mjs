@@ -114,6 +114,8 @@ try {
   await watchPage(page);
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
+  const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
+  if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }
   await seen(page, 'chapter');
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
@@ -136,14 +138,19 @@ try {
   await seen(page, 'result');
   // Back to the table and into the mission again, TRIPS times: the same page, nothing left behind.
   let first = null;
+  // (Each "again": from its click to the next battle running, s: the table, the world laid in again, the dive.)
+  const tripsTook = [];
   for (let k = 0; k < TRIPS; k++) {
+    const tripAt = Date.now();
     await page.click('[data-smoke="result"] [data-do="again"]');
     await page.waitForFunction(() => !window.__strike, null, { timeout: 30000 });
     const again = await running(page);
+    tripsTook.push(((Date.now() - tripAt) / 1000).toFixed(1));
     if (again.mission !== mission) errors.push(`"again" played ${again.mission}, not ${mission}`);
     const m = await memoryOf(page);
     first ??= m;
     if (k === TRIPS - 1) {
+      steps.push(`"again" to the battle running: ${tripsTook.join(', ')} s`);
       if (m.heap > first.heap * GROWTH) errors.push(`the page's heap grew over the trips: ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB`);
       if (m.textures > first.textures * GROWTH) errors.push(`the GPU's textures grew over the trips: ${first.textures} -> ${m.textures}`);
       steps.push(`${TRIPS} trips back and in (heap ${(first.heap / 1e6).toFixed(0)} -> ${(m.heap / 1e6).toFixed(0)} MB, textures ${first.textures} -> ${m.textures})`);
@@ -151,6 +158,7 @@ try {
     for (let j = 0; j < 4; j++) await page.keyboard.press(']');
     await page.waitForSelector('[data-smoke="result"]', { timeout: 180000 });
   }
+  if (prof) { const { profile } = await prof.send('Profiler.stop'); (await import('node:fs')).writeFileSync(process.env.SMOKE_PROFILE, JSON.stringify(profile)); }
   const watched = await page.evaluate(() => window.__smokeOwner);
   if (watched.sawLoading) errors.push('the loading screen was seen after the table had drawn');
   const late = Math.max(0, ...watched.late);

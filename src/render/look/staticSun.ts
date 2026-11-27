@@ -30,7 +30,7 @@ export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: 
   light.visible = false;
   light.target.position.copy(middle);
   scene.add(light, light.target);
-  const toSun = new THREE.Vector3();
+  const toSun = new THREE.Vector3(), drawnFor = new THREE.Vector3(NaN, NaN, NaN);
   return {
     /** On (the map drawn again, once) or off; the day's sun the other way. */
     setOn(on: boolean) {
@@ -40,13 +40,17 @@ export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: 
         light.color.copy(sun.color);
         light.intensity = sun.intensity;
         light.shadow.camera.updateProjectionMatrix();
-        light.shadow.needsUpdate = true;
+        // (Drawn again only when the sun has moved since it was last drawn: the map keeps while it is off, and drawn
+        // whole each time it came on, every lay-in of the world on the sand table, it held a frame 1 to 1.5 s.)
+        if (!(drawnFor.distanceToSquared(toSun) < 1e-10)) { light.shadow.needsUpdate = true; drawnFor.copy(toSun); }
       }
       light.visible = on;
       sun.visible = !on;
     },
     /** Whether it is on. */
     isOn: () => light.visible,
+    /** Its light (the sand table's view of the world keeps it among the lights it shows). */
+    light,
     /** The map drawn again on the next frame (while on): a warm-up drawing it with each slice of the scene, so every
      * caster's shadow is built before the frame that draws them all. */
     redraw() { if (light.visible) light.shadow.needsUpdate = true; },

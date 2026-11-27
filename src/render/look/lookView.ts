@@ -441,12 +441,22 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // three built every material again for the battle's first frames.)
   const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
   const cut = new THREE.ClippingGroup();
+  const tableHid: THREE.Object3D[] = [];
+  let tableKnown: WeakSet<THREE.Object3D> | null = null;
+  /** Hides, under `o`, every visible thing the table has not known (kept in tableHid to show again); not inside the
+   * woods, whose bands make their meshes again as they grow (their pipelines the same). */
+  const hideNew = (o: THREE.Object3D) => {
+    for (const c of o.children) {
+      if (!tableKnown!.has(c)) { if (c.visible) { c.visible = false; tableHid.push(c); } } else if (c !== look.woods?.group) hideNew(c);
+    }
+  };
   cut.clippingPlanes = cutPlanes;
   const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
   const table: TableWorld = {
     scene,
     box: patch.box,
     setOnTable(on, box) {
+      // (Each setOnTable(true) is matched by a setOnTable(false) before the battle draws.)
       const fogged = scene as unknown as { fogNode: unknown };
       if (on) {
         tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
@@ -454,8 +464,18 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0;
         // (Anything added to the scene since, under the planes too.)
         gather();
+        // (The battle's own lights (the fires) left out on the table: what three builds for each object is keyed to the
+        // lights it is drawn with, and the fires a battle left lit made the table build every material of the world
+        // again on the way back, a frame of 0.8 to 1.9 s.)
+        tableHid.length = 0;
+        scene.traverse(o => { const l = o as THREE.Light; if (l.isLight && l.visible && l !== look.sun && l !== still.light && !(l as THREE.HemisphereLight).isHemisphereLight) { l.visible = false; tableHid.push(l); } });
+        // (What a battle made since the world was first laid in (its smoke, fires, debris, marks) left out too: the
+        // table never drew it, and built it all at once the frame the world came back, 0.7 to 0.8 s each way back.)
+        if (!tableKnown) { tableKnown = new WeakSet(); scene.traverse(o => tableKnown!.add(o)); } else hideNew(scene);
       } else {
         scene.fog = tableFog; fogged.fogNode = tableFogNode; still.setOn(wasStill);
+        for (const l of tableHid) l.visible = true;
+        tableHid.length = 0;
         for (const q of cutPlanes) q.constant = OPEN;
       }
       if (look.near) look.near.mesh.visible = !on;
