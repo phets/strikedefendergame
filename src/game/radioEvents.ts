@@ -5,9 +5,10 @@
  * Each event names who speaks (a fleet asset, or the ground controller), its priority (1 first … 4) and what. The
  * queue, the spacing, the dropping of stale lines and the voices are the sound's (src/audio).
  *
- * - **A flight's own:** checkIn (its pass ordered), rollingIn (5 s before its release), weaponsAway (its release; a
- *   battery's salvo when ordered), kills (the knock-outs within KILL_WINDOW s of its impact, said once its window has
- *   closed), takingFire (its hit points fell), returning (home to rearm: its last pass over, alive, its rounds spent),
+ * - **A flight's own:** checkIn (its pass ordered), rollingIn (5 s before its release; not said within ROLL_IN_GAP_S of
+ *   its check-in), weaponsAway (its release; a battery's salvo when ordered; when the strike hits at once, held until
+ *   its kills are counted: not said if it has any, the kill line saying it, else said then as `missed`), kills (the knock-outs within KILL_WINDOW s of its impact, said once its window has
+ *   closed), takingFire (its hit points fell; once a pass), returning (home to rearm: its last pass over, alive, its rounds spent),
  *   ready (rearmed).
  * - **The controller's:** down (an aircraft lost), waveIn (a wave's first vehicle on the map: column or amphibians,
  *   from where, what, at which position, in how long), aaSpotted (an anti-aircraft kind in it), landed (amphibians
@@ -30,7 +31,7 @@ export type RadioSpeaker = RadioAsset | 'control';
 
 /** One radio event: when (s of battle time), who, how urgent (1 first … 4), and what (the module comment). */
 export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 } & (
-  | { is: 'checkIn' } | { is: 'rollingIn' } | { is: 'weaponsAway' }
+  | { is: 'checkIn' } | { is: 'rollingIn' } | { is: 'weaponsAway'; missed?: true }
   | { is: 'kills'; n: number }
   | { is: 'takingFire' } | { is: 'returning' } | { is: 'ready' }
   | ({ is: 'down' } & RadioAsset)
@@ -47,13 +48,19 @@ type RiskDetail = { at: string } | RadioAsset | Record<string, never>;
 export const KILL_WINDOW = 3;
 /** How long before its release a flight says it is rolling in, s. */
 export const ROLL_IN_S = 5;
+/** A rolling-in this soon after the same flight's check-in is not said (the lead's ruling, 2026-11-28), s. */
+export const ROLL_IN_GAP_S = 4;
+/** A strike hitting within this of its release (the Hog's gun 2 s, the light battery's shells 3.5 s) holds its
+ * weapons-away for its kill line, which then says it (the lead's ruling, 2026-11-28), s. */
+export const AT_ONCE_S = 4;
 /** A star at risk (radio-events.md): an enemy this close to a position, s; an aircraft under this share of its hit
  * points; the next wave due within this, s, with the last one still on the map. */
 export const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
 
 /** What the watcher last saw. */
 export interface RadioWatch {
-  templates: Record<string, string>; voices: Record<string, string>; flights: Map<string, string>; rolled: Set<string>; released: Set<string>;
+  templates: Record<string, string>; voices: Record<string, string>; flights: Map<string, string>; checkedAt: Map<string, number>; rolled: Set<string>; released: Set<string>;
+  held: Map<string, RadioEvent>; fired: Set<string>;
   strikes: Set<string>; pending: Map<string, { asset: string; at: number; n: number }>; kills: number;
   hp: Record<string, number>; falls: number; ready: Record<string, boolean>; waves: Set<number>; landed: Set<number>;
   insides: number[]; isLost: boolean; risks: Set<string>;
@@ -61,7 +68,7 @@ export interface RadioWatch {
 
 /** A watcher of battle `s` from now: what is already there is not news. */
 export function newRadioWatch(s: Battle): RadioWatch {
-  const w: RadioWatch = { templates: {}, voices: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
+  const w: RadioWatch = { templates: {}, voices: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), checkedAt: new Map(), held: new Map(), fired: new Set(), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
     pending: new Map(), kills: s.kills, hp: { ...s.airHp }, falls: s.falls.length, ready: {}, waves: new Set(), landed: new Set(), insides: [...s.insides], isLost: isLost(s), risks: new Set() };
   seeFleet(w, s);
   for (const a of s.fleet) w.ready[a.id] = s.time >= (s.readyAt[a.id] ?? 0);
@@ -113,13 +120,20 @@ function flightEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   const out: RadioEvent[] = [], now = new Set(s.flights.map(f => f.id));
   for (const f of s.flights) {
     const by = speaker(w, f.asset);
-    if (!w.flights.has(f.id)) { w.flights.set(f.id, f.asset); out.push(ev(s.time, by, 3, { is: 'checkIn' })); }
-    if (!w.rolled.has(f.id) && s.time >= f.releaseAt - ROLL_IN_S && s.time < f.releaseAt) { w.rolled.add(f.id); out.push(ev(s.time, by, 3, { is: 'rollingIn' })); }
-    if (!w.released.has(f.id) && s.time >= f.releaseAt) { w.released.add(f.id); w.rolled.add(f.id); out.push(ev(s.time, by, 2, { is: 'weaponsAway' })); }
+    if (!w.flights.has(f.id)) { w.flights.set(f.id, f.asset); w.checkedAt.set(f.id, s.time); out.push(ev(s.time, by, 3, { is: 'checkIn' })); }
+    if (!w.rolled.has(f.id) && s.time >= f.releaseAt - ROLL_IN_S && s.time < f.releaseAt) {
+      w.rolled.add(f.id);
+      if (s.time - (w.checkedAt.get(f.id) ?? -Infinity) >= ROLL_IN_GAP_S) out.push(ev(s.time, by, 3, { is: 'rollingIn' }));
+    }
+    if (!w.released.has(f.id) && s.time >= f.releaseAt) {
+      w.released.add(f.id); w.rolled.add(f.id);
+      const k = s.strikes.find(q => q.flight === f.id);
+      release(w, out, ev(s.time, by, 2, { is: 'weaponsAway' }), k && k.at - s.time <= AT_ONCE_S ? k.id : undefined);
+    }
   }
   for (const [id, asset] of [...w.flights]) {
     if (now.has(id)) continue;
-    w.flights.delete(id);
+    w.flights.delete(id); w.checkedAt.delete(id);
     // Home to rearm: its pass over, alive, its rounds spent (a sortie of several passes says it once, after its last).
     const left = Object.values(s.rounds[asset] ?? {}).some(n => n > 0);
     if (!left && (s.airHp[asset] ?? 1) > 0) out.push(ev(s.time, speaker(w, asset), 4, { is: 'returning' }));
@@ -134,7 +148,7 @@ function strikeEvents(w: RadioWatch, s: Battle): RadioEvent[] {
     if (w.strikes.has(k.id)) continue;
     w.strikes.add(k.id);
     w.pending.set(k.id, { asset: k.asset, at: k.at, n: 0 });
-    if (!k.flight) out.push(ev(s.time, speaker(w, k.asset), 2, { is: 'weaponsAway' }));
+    if (!k.flight) release(w, out, ev(s.time, speaker(w, k.asset), 2, { is: 'weaponsAway' }), k.at - s.time <= AT_ONCE_S ? k.id : undefined);
   }
   const fell = s.kills - w.kills;
   w.kills = s.kills;
@@ -145,9 +159,19 @@ function strikeEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   for (const [id, p] of [...w.pending]) {
     if (s.time - p.at <= KILL_WINDOW) continue;
     w.pending.delete(id);
+    // A held weapons-away: the kill line says it; with no kills it is said now, after the impact, as a miss.
+    const held = w.held.get(id);
+    w.held.delete(id);
     if (p.n > 0) out.push(ev(s.time, speaker(w, p.asset), 2, { is: 'kills', n: p.n }));
+    else if (held) out.push({ ...held, t: s.time, missed: true } as RadioEvent);
   }
   return out;
+}
+
+/** Weapons-away `e`: said now, or held for strike `strike`'s kill line when it hits at once. */
+function release(w: RadioWatch, out: RadioEvent[], e: RadioEvent, strike: string | undefined): void {
+  if (strike) w.held.set(strike, e);
+  else out.push(e);
 }
 
 /** An asset newly rearmed and ready. */
@@ -165,7 +189,12 @@ function readyEvents(w: RadioWatch, s: Battle): RadioEvent[] {
 function lossEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   const out: RadioEvent[] = [];
   for (const [id, hp] of Object.entries(s.airHp)) {
-    if (hp < (w.hp[id] ?? hp) && hp > 0) out.push(ev(s.time, speaker(w, id), 1, { is: 'takingFire' }));
+    if (!(hp < (w.hp[id] ?? hp) && hp > 0)) continue;
+    // Once a pass: the flight it is on (the lead's ruling on the radio's volume, 2026-11-28).
+    const pass = s.flights.find(f => f.asset === id)?.id ?? id;
+    if (w.fired.has(pass)) continue;
+    w.fired.add(pass);
+    out.push(ev(s.time, speaker(w, id), 1, { is: 'takingFire' }));
   }
   w.hp = { ...s.airHp };
   for (const f of s.falls.slice(w.falls)) out.push(ev(s.time, 'control', 1, { is: 'down', ...speaker(w, f.asset) }));
