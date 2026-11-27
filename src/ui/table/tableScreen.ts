@@ -32,7 +32,8 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { mrt, normalView, output, pass, vec4 } from 'three/tsl';
+import { mix, mrt, normalView, output, pass, step, uniform, vec3, vec4 } from 'three/tsl';
+import { tableCamera, type TableWorld } from '../../render/look/tableWorld';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import type { Gpu } from '../../game/gpu';
@@ -58,6 +59,9 @@ interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 const MOVE_S = 1.1, ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
 /** The battle's field of view (src/render/view.ts), deg. */
 const BATTLE_FOV = 35;
+/** The match mock: how far the relief under the world's square is let down (m on the table), and the world's light
+ * against the lamp's on the relief. */
+const WORLD_SINK = 0.004, RELIEF_GREY = 0.5, WORLD_GAIN = uniform(Number(new URLSearchParams(globalThis.location?.search ?? '').get('worldGain') ?? 0.35));
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
  * the room. */
 const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5 } as const;
@@ -217,6 +221,11 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
 
   // The room, the full table, and the post chain: built now, freed after a dive (`dispose`), built again for `open`.
   let room: Room | null = null, s: TableScene | null = null, scenePass: ReturnType<typeof pass> | null = null, pipeline: THREE.RenderPipeline | null = null;
+  // The world as the table's model (src/render/look/tableWorld.ts, the match mock): the chain made with its pass or
+  // without; the world shown, its pass and camera, the relief's heights it covers (kept to put back).
+  let compose: (w: ReturnType<typeof pass> | null) => void = () => {};
+  let reliefPaint: { map: THREE.Texture | null; color: THREE.Color } | null = null;
+  let model: { tw: TableWorld; worldPass: ReturnType<typeof pass>; cam: THREE.PerspectiveCamera; heights: Float32Array } | null = null, asking: string | null = null;
   /** The post chain's other passes (their render targets freed with it): the haze's, the occlusion's. */
   let passes: { dispose(): void }[] = [];
   /** The chapter whose full table is being built, so a second press does not build it twice. */
@@ -245,24 +254,39 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
     room.status(statusLines());
     // (GTAO reads the depth single-sampled: with it, FXAA after the grade stands in for MSAA.)
-    scenePass = pass(room.scene, camera, { samples: rung.ao ? 0 : rung.scale >= 0.6 ? 4 : 0 });
+    // (Single-sampled on the match mock: the world's pass is laid in by comparing the two depths.)
+    scenePass = pass(room.scene, camera, { samples: 0 });
     pipeline = new THREE.RenderPipeline(renderer);
-    // The look's grade over the room; MSAA where the rung draws near full size; ambient occlusion where the rung has it
-    // (the battle's ladder: the strong machines), so the furniture, the models and the sheets sit in the room: half
-    // resolution, 8 samples, reaching 0.6 m, at 70 %.
+    // The look's grade over the room; ambient occlusion where the rung has it (the battle's ladder: the strong
+    // machines), so the furniture, the models and the sheets sit in the room: half resolution, 8 samples, reaching
+    // 0.6 m, at 70 %.
     // The lamps' haze drawn on its own and added over the room (room.ts `haze`).
-    const lit = scenePass.getTextureNode('output').rgb, hazePass = pass(room.haze, camera), haze = hazePass.getTextureNode('output').rgb;
+    const lit = scenePass.getTextureNode('output').rgb, roomDepth = scenePass.getTextureNode('depth'), hazePass = pass(room.haze, camera), haze = hazePass.getTextureNode('output').rgb;
     passes = [hazePass];
+    let occlusion: ReturnType<typeof ao> | null = null;
     if (rung.ao) {
       scenePass.setMRT(mrt({ output, normal: normalView }));
-      const occlusion = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
+      occlusion = ao(roomDepth, scenePass.getTextureNode('normal'), camera);
       occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
       passes.push(occlusion);
-      const aa = fxaa(vec4(graded(lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)).add(haze)), 1));
+    }
+    const roomLit = occlusion ? lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)) : lit;
+    // The chain with the world laid in where it is nearer (the match mock: `w`, the world's pass), or the room alone.
+    compose = w => {
+      // (Where the world is nearer and drawn: a mask, every texture read outside any branch: read inside a select's
+      // branches, the room's own picture came out black.)
+      const roomNow = scenePass!.getTextureNode('output').rgb;
+      const near = w ? step(w.getTextureNode('depth').r, roomDepth.r).mul(step(0.5, w.getTextureNode('cover').r)) : null;
+      const worldLit = w ? w.getTextureNode('output').rgb.mul(WORLD_GAIN).mul(roomNow.div(RELIEF_GREY)) : null;
+      const worldOnly = new URLSearchParams(location.search).get('worldOnly');
+      const seen = w && near && worldLit ? (worldOnly === 'mask' ? vec3(near, roomLit.g, 0) : mix(roomLit, worldLit, near)) : roomLit;
+      const aa = fxaa(vec4(graded(seen.add(haze)), 1));
       // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
       passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
-      pipeline.outputNode = aa as unknown as THREE.Node;
-    } else pipeline.outputNode = graded(lit.add(haze)) as THREE.Node;
+      pipeline!.outputNode = aa as unknown as THREE.Node;
+      pipeline!.needsUpdate = true;
+    };
+    compose(null);
     layer.replaceChildren(); hits = [];
     room.hits.forEach((h, k) => hitOver(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await buildFull(at);
@@ -349,6 +373,37 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */
+  /** The world `tw` drawn as the table's model, over the whole of the relief's cut: the relief let down out of its way
+   * (WORLD_SINK) and painted plain (RELIEF_GREY), so what the room's pass shows of it is the lamp's light on the model
+   * (its pool, the flags' shadows), laid over the world; its pass laid into the chain. */
+  const showWorld = (tw: TableWorld) => {
+    if (!s || !pipeline) return;
+    const r = s.relief, pos = r.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, heights = new Float32Array(pos.count);
+    for (let k = 0; k < pos.count; k++) { heights[k] = pos.getY(k); pos.setY(k, heights[k]! - WORLD_SINK); }
+    pos.needsUpdate = true;
+    const mat = r.mesh.material as THREE.MeshStandardMaterial;
+    reliefPaint = { map: mat.map, color: mat.color.clone() };
+    if (!new URLSearchParams(location.search).has('keepPaint')) { mat.map = null; mat.color.setScalar(RELIEF_GREY); mat.needsUpdate = true; }
+    tw.setOnTable(true, r.cut);
+    const cam = new THREE.PerspectiveCamera(), worldPass = pass(tw.scene, cam, { samples: 0 });
+    // (What the world drew, as 1: its pass's colour is cleared to the renderer's, so it cannot tell.)
+    worldPass.setMRT(mrt({ output, cover: vec4(1, 1, 1, 1) }));
+    passes.push(worldPass);
+    model = { tw, worldPass, cam, heights };
+    compose(worldPass);
+  };
+  /** The world handed back (the battle's own again), the relief as it was. */
+  const hideWorld = () => {
+    if (!model) return;
+    const { tw, heights } = model, pos = s?.relief.mesh.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (pos) { for (let k = 0; k < pos.count; k++) pos.setY(k, heights[k]!); pos.needsUpdate = true; }
+    const mat = s?.relief.mesh.material as THREE.MeshStandardMaterial | undefined;
+    if (mat && reliefPaint) { mat.map = reliefPaint.map; mat.color.copy(reliefPaint.color); mat.needsUpdate = true; }
+    reliefPaint = null;
+    tw.setOnTable(false);
+    model = null; asking = null;
+    compose(null);
+  };
   const dive = (id: string) => new Promise<Handover | null>(done => {
     const f = s?.flags.get(id), t = modelAt().missions.find(q => q.id === id && q.isOpen);
     if (!s || !f?.camera || !t || busy) { done(null); return; }
@@ -369,7 +424,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     });
   });
   /** Hands the table over to the battle: its frames stopped, its presses hidden. */
-  const leave = () => { isDrawing = false; root.style.display = 'none'; };
+  const leave = () => { isDrawing = false; root.style.display = 'none'; hideWorld(); };
   const play = async (id: string) => {
     const h = await dive(id);
     if (!h) return;
@@ -422,6 +477,11 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     s?.lamp(hook.lamp);
     s?.update(now);
     room.update(now);
+    if (!model && s && picked && asking !== picked && controls.isReady(picked) && controls.world && !new URLSearchParams(location.search).has('noWorld')) {
+      const id = asking = picked;
+      void controls.world(id)?.then(tw => { if (tw && asking === id && s) showWorld(tw as TableWorld); });
+    }
+    if (model && s) { tableCamera(model.cam, camera, { mesh: s.relief.mesh, w: s.relief.w, d: s.relief.d, scale: s.relief.scale, low: s.relief.low, exaggeration: EXAGGERATION, cut: s.relief.cut }); model.tw.update(model.cam); }
     pipeline.render();
     placeHits();
     if (arrived && now - movedAt >= moveS) { const a = arrived; arrived = null; a(); }
@@ -477,9 +537,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     project: (x: number, y: number) => { const v = s!.world(s!.relief.at(x, y, 0, s!.relief.mesh.scale.y * EXAGGERATION)).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
     camera: () => ({ dist: camera.position.distanceTo(lookNow) / s!.relief.scale, el: Math.asin((camera.position.y - lookNow.y) / camera.position.distanceTo(lookNow)), fov: camera.fov, aspect: camera.aspect, ex: s!.relief.mesh.scale.y }),
     at: (sec: number | null) => { held = sec; },
+    // (The match mock's read-out: whether the world is laid in, the world camera's place, m.)
+    ...({ model: () => ({ asking, hasWorld: !!controls.world, shown: !!model, cam: model ? model.cam.position.toArray().map(Math.round) : null }) } as object),
     frames: async (n: number) => {
       let cpu = 0, worst = 0, gpuMs = 0, gpuN = 0;
       for (let k = 0; k < n; k++) {
+        // (Not over the battle once the table has handed over.)
+        if (!isDrawing) break;
         const a = performance.now();
         await frame();
         // (The GPU waited for: the frame's work done before its time is taken.)

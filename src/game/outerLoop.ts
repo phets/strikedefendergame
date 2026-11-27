@@ -126,6 +126,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   const controls = page ? {
     pick: (id: string) => void worldFor(id),
     isReady: (id: string) => worldFor(id).isReady(),
+    world: (id: string) => (worldFor(id) as unknown as { view?: Promise<{ table?: unknown }> }).view?.then(v => v.table ?? null) ?? null,
     whenReady: (id: string) => worldFor(id).ready,
     progress: (id: string) => worldFor(id).progress(),
     play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
