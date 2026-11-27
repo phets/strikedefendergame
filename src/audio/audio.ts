@@ -1,9 +1,9 @@
 /**
  * The game's audio (a video game): one Web Audio context, started on the player's first press or key (browsers allow
- * sound only then), with its buses: the world's effects, the music, the radio voices and the panels' sounds, mixed into
+ * sound only then), with its buses: the world's effects, the music and the panels' sounds, mixed into
  * the master and through a limiter. Each frame it is handed the snapshot the picture draws (src/render/view.ts) and
  * hears it from the camera (src/audio/hearing.ts): the aircraft's engines, the columns, the guns, the one-shots of
- * what began this frame (src/audio/cues.ts), and the radio's calls (src/audio/radioCalls.ts, spoken by src/audio/radio.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
+ * what began this frame (src/audio/cues.ts). A pause ducks and dulls everything but the panels' own sounds; the game's
  * speed never pitches a voice. M mutes; - and = set the volume; both are kept in this browser. It decides nothing.
  *
  * @module
@@ -14,10 +14,8 @@ import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { blast, cookOff, sizeOf } from './blast';
-import { loadClips, playClip } from './clips';
+import { gunStartOf, latencyOf, loadClips, playClip, preloadClips } from './clips';
 import { clickOf, latch } from './clicks';
-import { RadioCalls, RadioQueue, type RadioCall } from './radioCalls';
-import { callLength, speak } from './radio';
 import { dangerOf, Music } from './music';
 
 /** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
@@ -31,7 +29,7 @@ const note = (name: string) => { HEARD.push(name); if (HEARD.length > 200) HEARD
 const KEPT = 'strike.audio';
 
 /** The buses a sound plays into. */
-export interface Buses { world: GainNode; music: GainNode; voice: GainNode; panel: GainNode }
+export interface Buses { world: GainNode; music: GainNode; panel: GainNode }
 
 /** The audio, once made: hear each frame, and set the volume. */
 export interface GameAudio {
@@ -71,7 +69,7 @@ function desk(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNo
   master.connect(limiter).connect(ctx.destination);
   duck.connect(dull).connect(master);
   const bus = (to: AudioNode, level: number) => { const g = ctx.createGain(); g.gain.value = level; g.connect(to); return g; };
-  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.8), voice: bus(duck, 0.9), panel: bus(master, 1) }, master, duck, dull };
+  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.8), panel: bus(master, 1) }, master, duck, dull };
 }
 
 /** The game's audio. */
@@ -120,7 +118,6 @@ export function createAudio(): GameAudio {
     setMaster(); keep();
   }, { capture: true });
 
-  const calls = new RadioCalls(), radio = new RadioQueue(), waiting: RadioCall[] = [];
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
   return {
@@ -134,25 +131,13 @@ export function createAudio(): GameAudio {
     screen(sc) { shown = sc; applyScreen(); },
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
     hear(s) {
-      const found = cues.next(s), said = calls.next(s.hud);
-      // The calls made before the first press (the controller's as the mission opens) wait for the audio to start.
-      if (!started || started.ctx.state !== 'running') { waiting.push(...said.filter(c => c.kind === 'onStation')); return; }
-      if (waiting.length) { said.unshift(...waiting); waiting.length = 0; }
+      const found = cues.next(s);
+      if (!started || started.ctx.state !== 'running') return;
       const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
       lastT = s.clock.time;
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
       for (const c of found) play(ctx, buses, ear, c, music);
       music?.setMood({ danger: dangerIn(s) });
-      // The radio: one call on the air at a time, in the voice bus (ducked by the pause like the world).
-      radio.add(said, ctx.currentTime);
-      const call = radio.take(ctx.currentTime, callLength);
-      if (call) {
-        note(`radio:${call.kind}`);
-        const len = speak(ctx, buses.voice, call), t = ctx.currentTime;
-        // The world steps back under a call (6 dB) so the radio is never masked, and comes back after it.
-        buses.world.gain.setTargetAtTime(0.45, t, 0.05);
-        buses.world.gain.setTargetAtTime(0.9, t + len, 0.25);
-      }
       hearPlanes(ctx, buses.world, ear, s, planes, dt);
       column ??= new EngineVoice(ctx, ENGINE_SOUNDS.column!, buses.world);
       guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
@@ -193,7 +178,7 @@ function resultMoment(ctx: AudioContext, out: AudioNode, music: Music | null, wo
   if (won) for (let k = 0; k < stars; k++) sfx.starPing(ctx, out, k, t + 1.35 + 0.35 * (k + 1));
 }
 
-/** A pause ducks and dulls the world, the music and the voices (the panels' sounds stay clear). */
+/** A pause ducks and dulls the world, and the music (the panels' sounds stay clear). */
 function pauseMix(d: { ctx: AudioContext; duck: GainNode; dull: BiquadFilterNode }, isPaused: boolean): void {
   const t = d.ctx.currentTime;
   d.duck.gain.setTargetAtTime(isPaused ? 0.35 : 1, t, 0.12);
@@ -212,21 +197,16 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
 
 /** The recorded clips, by name (src/audio/clips/*.ogg, inlined by the build as data URLs). */
 const CLIPS: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('./clips/*.ogg', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.ogg$/g, ''), url]));
+// Decoded as the page loads, so the first gun run or bomb never waits on its clip's decoding.
+void preloadClips(CLIPS);
 
-/** The A-10's gun: its rounds' small hits come close together (several within GUN_WINDOW_S); then the gun's long
- * buzzing rip is heard, a moment after the rounds land (the gun fires far up the run, its sound comes late), once a run. */
-const GUN_WINDOW_S = 0.6, GUN_HITS = 4, GUN_RUN_S = 3, GUN_LATE_S = 0.35;
-let smallHits: number[] = [], lastRip = -Infinity;
 /** A strike's ripple: a blast within RIPPLE_S of the last of its size follows it (src/audio/blast.ts), the last's time by size. */
 const RIPPLE_S = 0.3, ripple = new Map<string, number>();
 
-/** Counts a small hit at `at` heard at `t`; on the run's fourth close hit, plays the gun's rip. */
-function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, t: number): void {
-  const now = ctx.currentTime;
-  smallHits = smallHits.filter(h => now - h < GUN_WINDOW_S); smallHits.push(now);
-  if (smallHits.length < GUN_HITS || now - lastRip < GUN_RUN_S) return;
-  lastRip = now;
-  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: t + GUN_LATE_S, gain: 0.9 });
+/** The A-10's gun opening at `at`, `inS` from now: its rip, tight (its take's opening quiet skipped), heard with the
+ * picture's muzzle fire, ahead of the rounds' hits (no travel delay added: the picture and the sound start together). */
+function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, inS: number): void {
+  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: gunStartOf(ctx.currentTime, inS, latencyOf(ctx)), gain: 0.7, isTight: true });
 }
 
 /** A big blast hits: the music dips for about 400 ms at `t` so the explosion lands clear of it. */
@@ -245,13 +225,13 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'impact': {
       const t = late(c.at) + (c.offsetS ?? 0), size = sizeOf(c.radius), isFollower = t - (ripple.get(size) ?? -Infinity) < RIPPLE_S;
       ripple.set(size, t);
-      if (c.radius < 15) gunRip(ctx, b, ear, c.at, t);
       // A gun run's rounds land a few hundredths apart: every other one of a close pair is heard, the rip carries the rest.
       if (size === 'small' && isFollower && Math.random() < 0.5) break;
       blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, t, isFollower);
       if (size !== 'small' && !isFollower) hitHard(b, t);
       break;
     }
+    case 'gunOpens': gunRip(ctx, b, ear, c.at, c.inS); break;
     case 'star': if (c.isMet) sfx.starMet(ctx, b.panel); else sfx.starFailed(ctx, b.panel); break;
     // A missile's launch: a real one recorded (src/audio/clips), the enemy's heavier launcher pitched down; its synthesis under it.
     case 'aaMissile': { const o = placed(ctx, b.world, ear, c.at, 400); sfx.aaMissile(ctx, o, late(c.at)); playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.6 }); break; }

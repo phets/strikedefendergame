@@ -35,6 +35,7 @@ import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
 import { airSnapshot } from './airSnapshot';
 import { egressTracker, flightPoseOf } from './egress';
+import { drawnFlight } from './drawnPass';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
@@ -329,7 +330,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       ringsWhileDrawing: viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1',
       time: battle.time,
       groups: marksNow().enemy.group ? groupsOf() : undefined,
-      planes: battle.flights.map(f => { const p = flightAt(f, battle.time); return { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) + flightHeight(f, battle.time) }; }),
+      planes: battle.flights.map(f => { const p = drawnFlight(battle, f, battle.time, area.heightAt); return { x: p.x, y: p.y, z: p.z }; }),
       view: { w: innerWidth, h: innerHeight },
       outgoing: viewDrawsAir ? [] : [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
     };
@@ -390,7 +391,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       return { a: view.project({ ...p, z: area.heightAt(p.x, p.y) }), b: view.project({ ...q, z: area.heightAt(q.x, q.y) }) };
     },
     lookAtPlane(dist) {
-      const f = battle.flights[0], fall = battle.falls[battle.falls.length - 1], p = f ? flightAt(f, battle.time) : fall ? { x: fall.x + Math.sin(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t), y: fall.y + Math.cos(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t) } : null;
+      const f = battle.flights[0], fall = battle.falls[battle.falls.length - 1], p = f ? drawnFlight(battle, f, battle.time, area.heightAt) : fall ? { x: fall.x + Math.sin(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t), y: fall.y + Math.cos(fall.heading) * fall.speed * 0.6 * Math.min(FALL_S, battle.time - fall.t) } : null;
       if (!p) return false;
       camera.at = { x: p.x, y: p.y }; camera.dist = dist;
       return true;
@@ -433,11 +434,13 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
     // An aircraft shot down falls for FALL_S, on along its heading, nose down to the ground (a plain shape for now).
+    // (From where the picture drew it when it was hit: src/game/drawnPass.ts.)
+    const leaving = egress.of(battle);
     const falling = battle.falls.filter(f => battle.time - f.t < FALL_S).map((f, k) => {
-      const age = battle.time - f.t, d = f.speed * 0.6 * age, x = f.x + Math.sin(f.heading) * d, y = f.y + Math.cos(f.heading) * d, g = area.heightAt(x, y);
-      return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + f.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: f.heading, health: 0 };
+      const from = egress.fallFrom(f), age = battle.time - f.t, d = f.speed * 0.6 * age, x = from.x + Math.sin(from.heading) * d, y = from.y + Math.cos(from.heading) * d, g = area.heightAt(x, y);
+      return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + from.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: from.heading, health: 0 };
     });
-    const aircraft = [...falling, ...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
+    const aircraft = [...falling, ...leaving, ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
     const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null, isEnded }, clock);
     // The mission's stars, live from its tally (src/game/starView.ts).
     hud.stars = ending?.stars() ?? [];

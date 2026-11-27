@@ -148,10 +148,13 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   let level: BoomLevel = 'full', shakePx = 0, punch = 0, dip = 0;
 
   /** A new strike's hits (all burst in one step): what struck, rippled down their line; a carpet drawn as a wall. */
-  const add = (group: BurstPose[]) => {
+  const add = (group: BurstPose[], starts: readonly { x: number; y: number }[]) => {
     const kind = kindOf(group[0]!.radius, group.length);
     const mx = group.reduce((a, b) => a + b.x, 0) / group.length, my = group.reduce((a, b) => a + b.y, 0) / group.length;
-    const end = group.reduce((a, b) => (Math.hypot(b.x - mx, b.y - my) > Math.hypot(a.x - mx, a.y - my) ? b : a));
+    // (A gun's hits walk away from the aircraft: from the end nearest its line's start, gunFire.ts's, when one is near.)
+    const start = kind === 'gun' ? starts.find(q => Math.hypot(q.x - mx, q.y - my) < 600) : undefined;
+    const end = start ? group.reduce((a, b) => (Math.hypot(b.x - start.x, b.y - start.y) < Math.hypot(a.x - start.x, a.y - start.y) ? b : a))
+      : group.reduce((a, b) => (Math.hypot(b.x - mx, b.y - my) > Math.hypot(a.x - mx, a.y - my) ? b : a));
     let hits: { x: number; y: number }[] = [...group].sort((a, b) => Math.hypot(a.x - end.x, a.y - end.y) - Math.hypot(b.x - end.x, b.y - end.y));
     if (kind === 'gun') {
       // A long line down the strafe: from its first hit through its last, stretched to GUN.m, GUN.hits at least.
@@ -314,15 +317,15 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     /** The detail drawn (the quality ladder's). */
     setLevel(l: BoomLevel) { level = l; },
     /** The blasts of the hits `landed` and of the vehicles knocked out in `units`, at game time `time`, seen from
-     * `camera` (`isPaused`: no shake nor punch). */
-    update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused: boolean) {
+     * `camera` (`isPaused`: no shake nor punch); `gunStarts` where the gun lines being fired start (gunFire.ts). */
+    update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused: boolean, gunStarts: readonly { x: number; y: number }[] = []) {
       rounds.length = sparks.length = puffs.length = 0;
       for (const L of layers) L.n = 0;
       lastUnits = units;
       // New hits, by their strike (all that burst in the same step).
       const byStep = new Map<number, BurstPose[]>();
       for (const h of landed) if (time - h.t < KEEP_S && !seen.has(`${h.t}:${h.x}:${h.y}`)) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]);
-      for (const g of byStep.values()) add(g);
+      for (const g of byStep.values()) add(g, gunStarts);
       // A vehicle knocked out pops again a moment later, then burns under a tall thin column.
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);

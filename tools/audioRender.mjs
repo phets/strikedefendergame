@@ -25,7 +25,6 @@ import * as sfx from '../src/audio/sfx';
 import { blast, cookOff } from '../src/audio/blast';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
 import { dopplerOf, heardAt } from '../src/audio/hearing';
-import { speak } from '../src/audio/radio';
 import { latch } from '../src/audio/clicks';
 import { Music } from '../src/audio/music';
 const RATE = 44100;
@@ -77,9 +76,6 @@ async function pass(model, height, speed, lenS) {
   }
   return done(await ctx.startRendering());
 }
-const CALLS = [['checkIn', { kind: 'pilot', model: 'a10', asset: 'hog' }], ['ack', { kind: 'fac' }], ['offTarget', { kind: 'pilot', model: 'a10', asset: 'hog' }],
-  ['checkIn', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['takingFire', { kind: 'pilot', model: 'f16', asset: 'viper' }], ['lost', { kind: 'fac' }],
-  ['shot', { kind: 'battery', asset: 'heavy' }], ['splash', { kind: 'battery', asset: 'heavy' }], ['wave', { kind: 'fac' }]];
 async function score(lenS, mood) {
   const ctx = new OfflineAudioContext(2, RATE * lenS, RATE), m = new Music(ctx, mixer(ctx));
   for (let t = 0; t < lenS; t += 0.1) ctx.suspend(t).then(() => { const d = mood(t, m); if (d !== null) for (let k = 0; k < 5; k++) m.setMood({ danger: d }); m.tick(); ctx.resume(); });
@@ -107,8 +103,7 @@ window.measureAll = async () => {
   'launch-ours': await oneShots(4, (c, o) => playClip(c, o, 'launch-', { t: 0.1, take: 0, gain: 0.6 })),
   'aaMissile-rec': await oneShots(4, (c, o) => { sfx.aaMissile(c, o, 0.1); playClip(c, o, 'launch-', { t: 0.1, take: 0, rate: 0.7, gain: 0.6 }); }),
   'latch': await oneShots(1, (c, o) => latch(c, o, false, 0.1)),
-  'gun-a10': await oneShots(4, (c, o) => playClip(c, o, 'gun-a10-', { t: 0.1, take: 0, gain: 0.9 })),
-  'radio': await oneShots(3, (c, o) => speak(c, o, { kind: 'checkIn', speaker: { kind: 'fac' }, isUrgent: false }, 0.1)),
+  'gun-a10': await oneShots(4, (c, o) => playClip(c, o, 'gun-a10-', { t: 0.1, take: 0, gain: 0.7 })),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
   'music-top': await score(20, () => 1),
@@ -120,8 +115,7 @@ window.renderAll = async () => ({
   'music-calm': await score(24, () => 0),
   'music-menu': await score(24, (t, m) => { m.menu(true); return 0; }),
   'music-stingers': await score(12, (t, m) => { if (Math.abs(t - 1) < 0.05) m.sting(true); if (Math.abs(t - 6.5) < 0.05) m.sting(false); return 0.5; }),
-  'radio': await oneShots(22, (c, o) => { let t = 0.2; for (const [kind, speaker] of CALLS) t += speak(c, o, { kind, speaker, isUrgent: false }, t) + 0.5; }),
-  'gun-a10': await oneShots(9, (c, o) => { playClip(c, o, 'gun-a10-', { t: 0.2, take: 0, gain: 0.9 }); playClip(c, o, 'gun-a10-', { t: 4.4, take: 1, gain: 0.9 }); playClip(c, o, 'gun-a10-', { t: 6.8, take: 2, gain: 0.9 }); }),
+  'gun-a10': await oneShots(9, (c, o) => { playClip(c, o, 'gun-a10-', { t: 0.2, take: 0, gain: 0.7 }); playClip(c, o, 'gun-a10-', { t: 4.4, take: 1, gain: 0.7 }); playClip(c, o, 'gun-a10-', { t: 6.8, take: 2, gain: 0.7 }); }),
   'launches': await oneShots(9, (c, o) => { playClip(c, o, 'launch-', { t: 0.2, take: 0, gain: 0.6 }); playClip(c, o, 'launch-', { t: 4, take: 1, rate: 0.7, gain: 0.6 }); sfx.aaMissile(c, o, 4); }),
   'carpet': await oneShots(9, (c, o) => carpet(c, o, 0.2)),
   'stars': await oneShots(2, (c, o) => { sfx.starMet(c, o, 0.1); sfx.starFailed(c, o, 1); }),
