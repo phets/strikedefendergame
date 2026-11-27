@@ -64,8 +64,8 @@ export interface TableScene {
   /** The world place of a point of the relief's frame. */
   world(v: THREE.Vector3): THREE.Vector3;
   /** The start key's lamp (its ring): dark while the picked mission's world is built, lit once it is ready, blinking
-   * while a press is kept for it. */
-  lamp(state: StartLamp): void;
+   * while a press is kept for it, the faster the nearer the world is to ready (`ready`, 0 to 1). */
+  lamp(state: StartLamp, ready?: number): void;
 }
 
 /** The start key's lamp: its world not ready, ready, or a press kept until it is. */
@@ -73,8 +73,9 @@ export type StartLamp = 'dark' | 'lit' | 'blink';
 
 /** The start lamp's colours: lit (cerise, the picked mission's), and dark (an unlit bulb). */
 const LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), LAMP_DARK = new THREE.Color(0.1, 0.07, 0.08);
-/** How often a kept press blinks the lamp, Hz. */
-const BLINK_HZ = 2.5;
+/** How often a kept press blinks the lamp, Hz: `slow` with the world's build just begun, quickening to `fast` as it
+ * nears ready. */
+const BLINK_HZ = { slow: 1, fast: 5 } as const;
 
 /** Each model file as loaded, kept for the page (the table is built again after every battle, from clones: their
  * geometries and materials the file's, freed on the GPU with the table and sent again when drawn). */
@@ -306,7 +307,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     shelf.set(o.id, { tile: o, spin, unit, base, tag, lamp: lampMesh, hit, boughtAt: -1 });
   }
 
-  let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark';
+  let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN;
   /** What each painting last showed: painted again only when that changes (show() runs on every opening; each painting
    * is a grain pass and an upload, about 0.1 s in all, which held the way back's first frame). */
   const shown = new Map<string, string>();
@@ -365,7 +366,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     },
     update(t) {
       ring.scale.setScalar(1 + 0.08 * Math.sin(t * 3));
-      const isOn = lampState === 'lit' || (lampState === 'blink' && (t * BLINK_HZ) % 1 < 0.5);
+      // (The blink's phase run on at the rate of the moment, so a quickening never jumps.)
+      const dt = Number.isNaN(lastT) ? 0 : Math.min(0.25, Math.max(0, t - lastT));
+      lastT = t;
+      blinkPhase = (blinkPhase + dt * (BLINK_HZ.slow + (BLINK_HZ.fast - BLINK_HZ.slow) * lampReady * lampReady)) % 1;
+      const isOn = lampState === 'lit' || (lampState === 'blink' && blinkPhase < 0.5);
       (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? LAMP_LIT : LAMP_DARK);
       goRing.scale.setScalar(lampState === 'lit' ? 1 + 0.04 * Math.sin(t * 3) : 1);
       const f = picked ? flags.get(picked) : undefined;
@@ -392,7 +397,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       for (const s of tanks) s.tank.scale.setScalar(Math.max(0.02, fade));
     },
     world: v => table.localToWorld(v.clone()),
-    lamp: state => { lampState = state; },
+    lamp: (state, ready = 0) => { if (state === 'blink' && lampState !== 'blink') blinkPhase = 0; lampState = state; lampReady = Math.min(1, Math.max(0, ready)); },
   };
   self.show(m, null, 0);
   return self;
