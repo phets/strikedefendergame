@@ -49,7 +49,7 @@ import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { sweepOn, type BuildSweep } from './buildSweep';
-import { EXAGGERATION, nextFrame } from './relief';
+import { EXAGGERATION, nextFrame, RELIEF_MARK } from './relief';
 import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
@@ -73,7 +73,7 @@ const reliefFrame = (s: TableScene) => ({ mesh: s.relief.mesh, w: s.relief.w, d:
 const LANDING_S = 0.8, TILT = { table: 8, battle: 4 } as const;
 /** The lamp's share of the world's light (1 on the table, 0 landed), and the table's tilt-shift blur now. */
 const LAMP = uniform(1), TABLE_BLUR = uniform(TILT.table as number);
-const WORLD_SINK = 0.004, WORLD_GAIN = 0.55;
+const WORLD_GAIN = 0.55;
 /** How much of the world laid in is drawn over the table's bake (0 to 1), and how long its fade takes, s (the lead: 0.4 s
  * or more, never a switch). */
 const WORLD_FADE = uniform(0), WORLD_FADE_S = 0.5;
@@ -259,7 +259,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   // The room, the full table, and the post chain: built now, freed after a dive (`dispose`), built again for `open`.
   let room: Room | null = null, s: TableScene | null = null, scenePass: ReturnType<typeof pass> | null = null, pipeline: THREE.RenderPipeline | null = null;
   // The world as the table's model (src/render/look/tableWorld.ts): the chain made with its pass or
-  // without; the world shown, its pass and camera, the relief's heights it covers (kept to put back).
+  // without; the world shown, its pass and camera.
   const worldHolder = new THREE.Scene(), worldCam = new THREE.PerspectiveCamera();
   // Whether the world's pass draws this frame, and the camera it last drew from (its view and projection).
   let worldDue = true;
@@ -292,9 +292,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     void Promise.all(made).then(() => t.dispose());
   };
   const tablePipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines, lateBuilds: Promise<unknown>[] = [];
-  /** The world laid into a table: the world, its camera, the relief's heights it covers (kept to put back), the table
-   * it is laid into. */
-  let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; heights: Float32Array; on: TableScene } | null = null, asking: string | null = null;
+  /** The world laid into a table: the world, its camera, the table it is laid into. */
+  let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene } | null = null, asking: string | null = null;
   /** The world laid in is fading out, the camera leaving its table: handed back once faded (hideWorld). */
   let worldLeaving = false;
   /** Whether this page lays a world into the table at all (the look's one-page build; `?noWorld` leaves it out). */
@@ -395,7 +394,11 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // The world laid in where it is nearer and drawn (a mask, every texture read outside any branch: read inside a
     // select's branches, the room's own picture came out black), lit by the lamp's light on the relief beneath it.
     const w = worldPass, roomNow = scenePass.getTextureNode('output').rgb, albedo = scenePass.getTextureNode('albedo').rgb;
-    const near = step(w.getTextureNode('depth').r, roomDepth.r).mul(step(0.5, w.getTextureNode('cover').r));
+    // (Wherever the room sees the relief's top (relief.ts RELIEF_MARK) and the world drew: what stands on the top (the
+    // flags, the rings, the models) writes its own pixels and stays. Laid by the two depths, the world's low ground went
+    // past the model's edges over the plinth.)
+    const markAt = scenePass.getTextureNode('albedo').a, onTop = step(RELIEF_MARK - 0.25, markAt).mul(step(markAt, RELIEF_MARK + 0.25));
+    const near = step(0.5, w.getTextureNode('cover').r).mul(onTop);
     // (Lamp-lit on the table; over the dive's last 0.8 s, LAMP to 0, its own sun's light, the battle's.)
     const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), roomNow.div(albedo.max(0.02)).mul(WORLD_GAIN), LAMP));
     // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
@@ -499,9 +502,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */
-  /** The world `tw` drawn as the table's model, over the whole of the relief's cut: the relief let down out of its way
-   * (WORLD_SINK) and painted plain (RELIEF_GREY), so what the room's pass shows of it is the lamp's light on the model
-   * (its pool, the flags' shadows), laid over the world; its pass laid into the chain. */
+  /** The world `tw` drawn as the table's model, over the whole of the relief's cut: laid wherever the room's pass sees
+   * the relief's top (relief.ts RELIEF_MARK), lit by the lamp's light the room's pass shows on it (its pool, the flags'
+   * shadows); its pass laid into the chain. */
   const showWorld = async (tw: TableWorld) => {
     if (!s || !pipeline || !worldPass) return;
     const on = s;
@@ -522,11 +525,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // drawn again at each lay-in, it held the first frame 1 to 1.5 s.)
     // (Not laid into a table the camera has left meanwhile.)
     if (!s || s !== on || worldOn !== tw || !worldPass) return;
-    const r = s.relief, pos = r.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, heights = new Float32Array(pos.count);
-    for (let k = 0; k < pos.count; k++) { heights[k] = pos.getY(k); pos.setY(k, heights[k]! - WORLD_SINK); }
-    pos.needsUpdate = true;
+    // (The relief left where it is: the world is laid wherever the room sees its top (RELIEF_MARK), no depth test to win.
+    // Let down 4 mm under the world instead, its low ground and water sank under the plinth's top (two thirds of Lübeck's
+    // table dark at lay-in), and, written into the relief's kept arrays and not put back when the table was freed during
+    // a battle, 4 mm more at every return.)
     worldPass.scene = tw.scene;
-    model = { tw, cam: worldCam, heights, on };
+    model = { tw, cam: worldCam, on };
     // (Faded in over the bake from nothing: the frames run WORLD_FADE up.)
     WORLD_FADE.value = 0; worldLeaving = false;
     // (The checks' clock: the world laid into the table (tools/smokeOwner.mjs).)
@@ -585,10 +589,6 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     worldOn?.setOnTable(false);
     worldOn = null; asking = null; woodsFinal = 'no';
     if (worldPass) worldPass.scene = worldHolder;
-    if (!model) return;
-    const pos = model.on.relief.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let k = 0; k < pos.count; k++) pos.setY(k, model.heights[k]!);
-    pos.needsUpdate = true;
     model = null; worldLeaving = false; worldless = false; WORLD_FADE.value = 0;
   };
   const dive = (id: string) => new Promise<Handover | null>(done => {

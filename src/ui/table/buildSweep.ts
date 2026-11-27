@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, mix, mx_noise_float, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
-import { bakedLook, bakedUv, type Relief } from './relief';
+import { bakedLook, bakedUv, markTop, type Relief } from './relief';
 
 /** The paint and the varnish: the bake toned down for the lamps (`paint`, as the far tables had it); the front's width
  * and wobble (in the relief's width); the bright band's width and its light (`shine`), the varnish's gloss (`gloss`, its
@@ -45,6 +45,8 @@ export async function sweepOn(relief: Relief, area: string, ktx2: { loadAsync(ur
   mat.roughnessNode = mix(float(SWEEP.dry), float(SWEEP.gloss), done).sub(band.mul(SWEEP.gloss - 0.08));
   // (The wet edge catching the lamp: a warm sheen on the band.)
   mat.emissiveNode = vec3(1, 0.9, 0.72).mul(band.mul(SWEEP.shine));
+  // (Marked as the relief's top: the world is laid in wherever the room sees it, relief.ts RELIEF_MARK.)
+  markTop(mat);
   relief.mesh.material = mat;
   if (baked) old.map?.dispose();
   old.dispose();
