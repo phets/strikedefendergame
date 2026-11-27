@@ -29,7 +29,7 @@ import * as THREE from 'three/webgpu';
 import { pass } from 'three/tsl';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
-import type { Handover, TableControls, TableScreen } from '../../game/stage';
+import type { Handover, TableControls, TableOpening, TableScreen } from '../../game/stage';
 import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
@@ -331,11 +331,13 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   hook.builtMs = Math.round(performance.now() - startedAt);
   hook.ready = true;
 
-  const screen: TableScreen & { open(o: { from: CameraState; model: ChapterModel; next?: string }): Promise<void> } = {
+  const screen: TableScreen = {
     show,
-    async open(o: { from: CameraState; model: ChapterModel; next?: string }) {
+    async open(o: TableOpening) {
+      // (One chapter's table for now: its own model; the map room, after, shows every chapter's and moves to `focus`.)
+      model = o.models[c.id] ?? model;
       if (!s) await build();
-      model = o.model; busy = false; kept = null;
+      busy = false; kept = null;
       const back = played && s!.flags.get(played) ? played : null;
       picked = back ?? model.missions.find(t => t.isNext)?.id ?? picked;
       focused = picked;
@@ -367,7 +369,7 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
     played = id; leave();
     screen.dispose();
     const a = performance.now();
-    await screen.open({ from: h.camera, model });
+    await screen.open({ from: h.camera, models: { [c.id]: model }, focus: c.id });
     const mem = renderer.info.memory as { geometries: number; textures: number };
     return { backMs: Math.round(performance.now() - a), geometries: mem.geometries, textures: mem.textures, heapMb: Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6) };
   };
