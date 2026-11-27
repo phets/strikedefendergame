@@ -52,7 +52,7 @@ export const SLICE = { budgetMs: 6, first: 8, most: 256 } as const;
  * building a draw causes (three's node building, on the main thread) is spread over frames, SLICE.budgetMs at most of
  * each, the batch sized from the last one's time. The draw is the real chain (the shadow pass, the post chain's
  * targets), so what it builds is what the battle uses. Stopped by `signal` (the scene put back as it was). */
-export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<{ frames: number; meshes: number }> {
+export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>, signal?: AbortSignal, onProgress?: (share: number) => void, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number }> {
   const undo: (() => void)[] = [], meshes: THREE.Object3D[] = [];
   scene.traverse(o => {
     if ((o as THREE.Light).isLight) return;
@@ -66,7 +66,11 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
   });
   // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)
   for (const m of meshes) m.visible = false;
-  let at = 0, batch: number = SLICE.first, frames = 0;
+  let at = 0, batch: number = SLICE.first, frames = 0, base = 0;
+  // (`overDraw`: what `draw` costs with nothing of `scene` shown (the sand table's whole chain round its world pass),
+  // measured first and left out of each slice's budget: counted in, it held every slice to a few meshes, 1,034 slices
+  // and 33 s to lay a world on the table.)
+  if (options.overDraw) { await nextFrame(); const t = performance.now(); await draw(); base = performance.now() - t; }
   try {
     while (at < meshes.length) {
       signal?.throwIfAborted();
@@ -75,7 +79,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
       for (let k = at; k < end; k++) meshes[k]!.visible = true;
       const t = performance.now();
       await draw();
-      const ms = performance.now() - t;
+      const ms = Math.max(0, performance.now() - t - base);
       for (let k = at; k < end; k++) meshes[k]!.visible = false;
       at = end;
       frames++;

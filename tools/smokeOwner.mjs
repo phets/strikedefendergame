@@ -112,13 +112,18 @@ try {
   page.on('console', m => { if (m.type() === 'error' && !isBrowserNoise(m.text())) errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
   await watchPage(page);
-  await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
+  // (SMOKE_QUERY=rung=6: the page asked for one rung, a laptop's.)
+  await page.goto(`${pathToFileURL(file).href}${process.env.SMOKE_QUERY ? `?${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   await seen(page, 'chapter');
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
   await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
   steps.push(`world ${await page.evaluate(() => document.body.dataset.world)} built behind the table in ${await page.evaluate(() => document.body.dataset.worldMs)} ms`);
+  // The world laid into the table (the Start lamp lit only then: the dive flies into it), timed from the table's first
+  // frame.
+  await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 240000 });
+  steps.push(`world laid into the table ${((await page.evaluate(() => window.__tableLaidAt - window.__tableShownAt)) / 1000).toFixed(1)} s after its first frame`);
   await page.click('[data-smoke="start"]');
   const { mission, t1, t2 } = await running(page);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
