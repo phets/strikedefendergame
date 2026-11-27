@@ -1,7 +1,7 @@
 # Recorded clips: credits
 
 For a video game's audio (the strike game). Each clip is cut, faded, loudness-normalised and encoded as mono Ogg Opus
-(40 kb/s) from a public-domain recording on Wikimedia Commons. None needs attribution; credited anyway.
+(40 kb/s) from a public-domain or CC0 recording on Wikimedia Commons. None needs attribution; credited anyway.
 
 | Clip | Source file (page) | Author | Licence | Cut |
 | --- | --- | --- | --- | --- |
@@ -23,3 +23,7 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | launch-b.ogg | (same) | (same) | Public domain | 40.0-43.3 s |
 | loop-a10.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 9.6-11.9 s (a pass between the gun bursts), looped (0.4 s crossfade) |
 | whoosh-a.ogg | https://commons.wikimedia.org/wiki/File:Cars_passing_over_bridge.ogg | Dsw4 | Public domain | 0.7-2.25 s (one close pass), high-passed 180 Hz, compressed |
+| unlock-shackle.ogg | https://commons.wikimedia.org/wiki/File:342706_spacejoe_lock-3-open-lock-3.wav | spacejoe | CC0 | 0.08-0.48 s, high-passed 120 Hz |
+| unlock-drop.ogg | https://commons.wikimedia.org/wiki/File:Knock_on_door.wav | (Commons uploader) | CC0 | 1.32-1.57 s (one knock), played lower |
+| unlock-switch.ogg | https://commons.wikimedia.org/wiki/File:342618_spacejoe_lock-1-close-lock-3.wav | spacejoe | CC0 | 0.43-0.58 s, high-passed 400 Hz |
+| unlock-board.ogg | (same) | spacejoe | CC0 | 0.23-0.41 s, high-passed 150 Hz |

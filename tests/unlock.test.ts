@@ -1,18 +1,22 @@
 /**
- * The map room's unlock sound: each part keeps to its moment of the room's beat.
+ * The map room's unlock sound: each recorded part at its moment of the room's beat, the event's own beat followed.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import { UNLOCK } from '../src/ui/table/room';
-import { UNLOCK_SOUND_S } from '../src/audio/unlock';
+import { beatOf, unlockCuesOf, UNLOCK_BEAT } from '../src/audio/unlock';
 
 describe('the unlock sound', () => {
-  it('sounds each part inside its moment of the beat', () => {
-    for (const at of UNLOCK_SOUND_S.lock) expect(at >= UNLOCK.lock[0] && at <= UNLOCK.lock[1]).toBe(true);
-    expect(UNLOCK_SOUND_S.lamp).toBe(UNLOCK.lamp[0]);
-    expect(UNLOCK_SOUND_S.sheet).toBe(UNLOCK.sheet[0]);
-    expect(UNLOCK_SOUND_S.paint).toBe(UNLOCK.paint[0]);
-    expect(UNLOCK_SOUND_S.board).toBe(UNLOCK.board);
+  it('keeps to the room\'s beat by default', () => {
+    expect(UNLOCK_BEAT).toMatchObject({ lock: UNLOCK.lock, lamp: UNLOCK.lamp, sheet: UNLOCK.sheet, board: UNLOCK.board });
+  });
+  it('follows the beat the event carries', () => {
+    const b = beatOf({ chapter: 'c', beat: { lock: [0.2, 1], lamp: [0.4, 1.5], sheet: [1, 2], board: 3.4 } });
+    expect(unlockCuesOf(b).map(c => c.at)).toEqual([0.2, 1, 0.4, 1, 3.4]);
+    expect(beatOf({ chapter: 'c' })).toBe(UNLOCK_BEAT);
+  });
+  it('plays only recordings, quietly', () => {
+    for (const c of unlockCuesOf()) expect(c.gain).toBeLessThanOrEqual(0.25);
   });
 });
