@@ -12,6 +12,7 @@ import type { Snapshot, Xyz } from '../render/view';
 /** A one-shot sound and where it is (none for the panels' own sounds). */
 export type Cue =
   | { kind: 'impact'; at: Xyz; radius: number; offsetS?: number }
+  | { kind: 'gunOpens'; at: Xyz; inS: number }
   | { kind: 'star'; isMet: boolean }
   | { kind: 'aaMissile'; at: Xyz }
   | { kind: 'knockedOut'; at: Xyz }
@@ -32,6 +33,9 @@ export type Cue =
 /** How long before a wave comes it is warned of, s. */
 export const WAVE_WARN_S = 10;
 
+/** How far ahead of the gun's opening its cue is given, s of the sound's clock: more than any device's output latency. */
+export const GUN_LOOK_S = 0.5;
+
 /** The alarm's least interval, s of game time. */
 export const ALARM_S = 3;
 
@@ -46,6 +50,8 @@ export class Cues {
   private m: Memory | null = null;
   /** When the alarm last sounded (game time): at most once every ALARM_S while the hold drains. */
   private alarmAt = -Infinity;
+  /** The gun runs already cued: each flight's id and its opening time. */
+  private gunsCued = new Set<string>();
 
   /** The cues of frame `s`. */
   next(s: Snapshot): Cue[] {
@@ -58,6 +64,7 @@ export class Cues {
     // on the sound's clock (game time over the speed), so a carpet rolls instead of landing as one boom.
     const fresh = s.bursts.filter(b => b.t > was.bursts), first = Math.min(...fresh.map(b => b.t)), speed = Math.max(0.1, s.clock.speed);
     for (const b of fresh) out.push(b.t > first ? { kind: 'impact', at: b, radius: b.radius, offsetS: (b.t - first) / speed } : { kind: 'impact', at: b, radius: b.radius });
+    this.gunCues(s, out);
     // A star of the mission became certain, or was lost.
     for (const [id, st] of now.stars) if (was.stars.get(id) === 'open' && st !== 'open') out.push({ kind: 'star', isMet: st === 'met' });
     for (const m of s.aaMissiles) if (m.t > was.aaT) out.push({ kind: 'aaMissile', at: m.from });
@@ -68,6 +75,22 @@ export class Cues {
     for (const m of s.missiles) if (!was.missiles.has(m.id)) out.push({ kind: 'ourMissile', at: m });
     this.panelCues(s, was, now, out);
     return out;
+  }
+
+  /** The A-10's gun opening (the rules' release: Flight.releaseAt, on its pose), cued GUN_LOOK_S ahead with the time
+   * left until it opens (`inS`, on the sound's clock), so its sound can be started when the picture's muzzle fire starts. */
+  private gunCues(s: Snapshot, out: Cue[]): void {
+    const speed = Math.max(0.1, s.clock.speed);
+    if (s.clock.isPaused) return;
+    for (const a of s.aircraft) {
+      const releaseAt = (a as { releaseAt?: number }).releaseAt, key = `${a.id}@${releaseAt}`;
+      if (a.model !== 'a10' || releaseAt === undefined || a.health <= 0 || this.gunsCued.has(key)) continue;
+      const inS = (releaseAt - s.clock.time) / speed;
+      // Cued once, from GUN_LOOK_S before it opens; a run first seen after it opened (a skip ahead) stays silent.
+      if (inS > GUN_LOOK_S || inS < -0.3) continue;
+      this.gunsCued.add(key);
+      out.push({ kind: 'gunOpens', at: { x: a.x, y: a.y, z: a.z }, inS });
+    }
   }
 
   /** The cues the panels and the position give. */

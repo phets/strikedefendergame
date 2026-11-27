@@ -14,7 +14,7 @@ import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { blast, cookOff, sizeOf } from './blast';
-import { loadClips, playClip, preloadClips } from './clips';
+import { gunStartOf, latencyOf, loadClips, playClip, preloadClips } from './clips';
 import { clickOf, latch } from './clicks';
 import { dangerOf, Music } from './music';
 
@@ -200,20 +200,13 @@ const CLIPS: Record<string, string> = Object.fromEntries(Object.entries(import.m
 // Decoded as the page loads, so the first gun run or bomb never waits on its clip's decoding.
 void preloadClips(CLIPS);
 
-/** The A-10's gun: its rounds' small hits come close together (several within GUN_WINDOW_S); then the gun's long
- * buzzing rip is heard, a moment after the rounds land (the gun fires far up the run, its sound comes late), once a run. */
-const GUN_WINDOW_S = 0.6, GUN_HITS = 4, GUN_RUN_S = 3, GUN_LATE_S = 0.35;
-let smallHits: number[] = [], lastRip = -Infinity;
 /** A strike's ripple: a blast within RIPPLE_S of the last of its size follows it (src/audio/blast.ts), the last's time by size. */
 const RIPPLE_S = 0.3, ripple = new Map<string, number>();
 
-/** Counts a small hit at `at` heard at `t`; on the run's fourth close hit, plays the gun's rip. */
-function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, t: number): void {
-  const now = ctx.currentTime;
-  smallHits = smallHits.filter(h => now - h < GUN_WINDOW_S); smallHits.push(now);
-  if (smallHits.length < GUN_HITS || now - lastRip < GUN_RUN_S) return;
-  lastRip = now;
-  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: t + GUN_LATE_S, gain: 0.9 });
+/** The A-10's gun opening at `at`, `inS` from now: its rip, tight (its take's opening quiet skipped), heard with the
+ * picture's muzzle fire, ahead of the rounds' hits (no travel delay added: the picture and the sound start together). */
+function gunRip(ctx: AudioContext, b: Buses, ear: Ear, at: { x: number; y: number; z: number }, inS: number): void {
+  playClip(ctx, placed(ctx, b.world, ear, at, 900), 'gun-a10-', { t: gunStartOf(ctx.currentTime, inS, latencyOf(ctx)), gain: 0.9, isTight: true });
 }
 
 /** A big blast hits: the music dips for about 400 ms at `t` so the explosion lands clear of it. */
@@ -232,13 +225,13 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'impact': {
       const t = late(c.at) + (c.offsetS ?? 0), size = sizeOf(c.radius), isFollower = t - (ripple.get(size) ?? -Infinity) < RIPPLE_S;
       ripple.set(size, t);
-      if (c.radius < 15) gunRip(ctx, b, ear, c.at, t);
       // A gun run's rounds land a few hundredths apart: every other one of a close pair is heard, the rip carries the rest.
       if (size === 'small' && isFollower && Math.random() < 0.5) break;
       blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, t, isFollower);
       if (size !== 'small' && !isFollower) hitHard(b, t);
       break;
     }
+    case 'gunOpens': gunRip(ctx, b, ear, c.at, c.inS); break;
     case 'star': if (c.isMet) sfx.starMet(ctx, b.panel); else sfx.starFailed(ctx, b.panel); break;
     // A missile's launch: a real one recorded (src/audio/clips), the enemy's heavier launcher pitched down; its synthesis under it.
     case 'aaMissile': { const o = placed(ctx, b.world, ear, c.at, 400); sfx.aaMissile(ctx, o, late(c.at)); playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.6 }); break; }

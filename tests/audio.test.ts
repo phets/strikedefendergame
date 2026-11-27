@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { dopplerOf, earOf, heardAt } from '../src/audio/hearing';
 import { Cues } from '../src/audio/cues';
 import { ENGINE_SOUNDS } from '../src/audio/engines';
+import { GUN_LOOK_S } from '../src/audio/cues';
+import { gunStartOf, latencyOf } from '../src/audio/clips';
 import type { Snapshot } from '../src/render/view';
 import type { HudModel } from '../src/game/hudModel';
 
@@ -101,5 +103,43 @@ describe('audio: an aircraft shot down, and our missiles', () => {
     expect(at(2, [plane(0)], [{ id: 'm1', x: 0, y: 0, z: 50, heading: 0, climb: 0 }])).toEqual(['shotDown', 'ourMissile']);
     expect(at(3, [plane(0)], [{ id: 'm1', x: 0, y: 0, z: 50, heading: 0, climb: 0 }])).toEqual([]);
     expect(at(4, [])).toEqual(['crash']);
+  });
+});
+
+describe('audio: the A-10 gun heard as it opens, ahead of its hits', () => {
+  // The run as the rules lay it: the gun opens at releaseAt, the first round lands `fall` later (hog's pass.fall).
+  const releaseAt = 20, fall = 0.4;
+  /** Runs frames every `frameS` of game time at `speed` and returns, for a device of `latencyS`, how long before the
+   * first hit (on the sound's clock) the gun's sound is heard. */
+  const leadOf = (speed: number, latencyS: number, frameS: number) => {
+    const c = new Cues(), hog = { id: 'hog0', model: 'a10', releaseAt, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 };
+    for (let t = 18, audioNow = 100; t < releaseAt + 1; t += frameS, audioNow += frameS / speed) {
+      const q = c.next({ ...snap(t), clock: { time: t, speed, isPaused: false }, aircraft: [hog] } as Snapshot).find(k => k.kind === 'gunOpens');
+      if (!q || q.kind !== 'gunOpens') continue;
+      const start = gunStartOf(audioNow, q.inS, latencyS), heard = start + latencyS, firstHit = audioNow + (releaseAt + fall - t) / speed;
+      return { lead: firstHit - heard, isNotPast: start >= audioNow };
+    }
+    return null;
+  };
+
+  it('is heard fall/speed before the first hit, whatever the device latency, scheduled never in the past', () => {
+    for (const latencyS of [0, 0.02, 0.1, 0.2, 0.35]) for (const frameS of [1 / 60, 1 / 20]) {
+      const r = leadOf(1, latencyS, frameS)!;
+      expect(r.lead).toBeCloseTo(fall, 6);
+      expect(r.isNotPast).toBe(true);
+    }
+    expect(leadOf(2, 0.2, 1 / 30)!.lead).toBeCloseTo(fall / 2, 6);
+  });
+
+  it('is cued once a run, at most GUN_LOOK_S ahead, and not for a run first seen long after it opened', () => {
+    const c = new Cues(), hog = (r: number) => ({ id: 'hog0', model: 'a10', releaseAt: r, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 });
+    const at = (t: number, r: number) => c.next({ ...snap(t), aircraft: [hog(r)] } as Snapshot).filter(q => q.kind === 'gunOpens');
+    at(1, 5);
+    expect(at(5 - GUN_LOOK_S - 0.1, 5)).toEqual([]);
+    expect(at(5 - 0.3, 5)).toHaveLength(1);
+    expect(at(5 - 0.2, 5)).toEqual([]);
+    expect(at(30, 29)).toEqual([]);
+    expect(latencyOf({ baseLatency: 0.01, outputLatency: 0.19 })).toBeCloseTo(0.2, 9);
+    expect(latencyOf({})).toBe(0);
   });
 });

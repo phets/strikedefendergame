@@ -70,3 +70,16 @@ export function playClip(ctx: BaseAudioContext, out: AudioNode, prefix: string, 
   src.onended = () => g.disconnect();
   return true;
 }
+
+/** The device's delay from a sound scheduled to its being heard, s (the context's base and output latency; a laptop's
+ * integrated audio reports tens to hundreds of milliseconds). */
+export function latencyOf(ctx: { baseLatency?: number; outputLatency?: number }): number {
+  const s = (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0);
+  return Number.isFinite(s) ? Math.max(0, Math.min(0.5, s)) : 0;
+}
+
+/** When the gun's sound is started on the audio clock, `now` the clock, `inS` the time left until the gun opens and
+ * `latencyS` the device's: early by the latency, so it is heard as the muzzle fire starts (never before now). */
+export function gunStartOf(now: number, inS: number, latencyS: number): number {
+  return now + inS - latencyS;
+}
