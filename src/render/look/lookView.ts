@@ -442,14 +442,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
   const cut = new THREE.ClippingGroup();
   const tableHid: THREE.Object3D[] = [];
-  let tableKnown: WeakSet<THREE.Object3D> | null = null;
-  /** Hides, under `o`, every visible thing the table has not known (kept in tableHid to show again); not inside the
-   * woods, whose bands make their meshes again as they grow (their pipelines the same). */
-  const hideNew = (o: THREE.Object3D) => {
-    for (const c of o.children) {
-      if (!tableKnown!.has(c)) { if (c.visible) { c.visible = false; tableHid.push(c); } } else if (c !== look.woods?.group) hideNew(c);
-    }
-  };
   cut.clippingPlanes = cutPlanes;
   const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
   const table: TableWorld = {
@@ -469,9 +461,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         // again on the way back, a frame of 0.8 to 1.9 s.)
         tableHid.length = 0;
         scene.traverse(o => { const l = o as THREE.Light; if (l.isLight && l.visible && l !== look.sun && l !== still.light && !(l as THREE.HemisphereLight).isHemisphereLight) { l.visible = false; tableHid.push(l); } });
-        // (What a battle made since the world was first laid in (its smoke, fires, debris, marks) left out too: the
-        // table never drew it, and built it all at once the frame the world came back, 0.7 to 0.8 s each way back.)
-        if (!tableKnown) { tableKnown = new WeakSet(); scene.traverse(o => tableKnown!.add(o)); } else hideNew(scene);
+        // (Only the world itself on the table: its ground, woods and houses (lookScene's parts). The battle's things (its
+        // units and their markers, the posts, the smoke, fires and debris) left out: made again each battle, the table
+        // built them all at once the frame the world came back, 0.7 to 0.9 s each way back.)
+        const keep = new Set<THREE.Object3D>([look.ground, ...Object.values(look.parts).flat()]);
+        for (const o of [...cut.children, ...scene.children]) if (o !== cut && !(o as THREE.Light).isLight && !keep.has(o) && o.visible) { o.visible = false; tableHid.push(o); }
       } else {
         scene.fog = tableFog; fogged.fogNode = tableFogNode; still.setOn(wasStill);
         for (const l of tableHid) l.visible = true;

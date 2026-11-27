@@ -469,8 +469,6 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     tw.update(worldCam);
     // (Once a world: laid in again at once on the way back from its battles. Stopped if the table hands the world back
     // first: left running, a warm-up drew on through the battle, its targets piling up a trip.)
-    // (Warmed again after each battle, a slice a frame as the first time: what the battle changed of the world made the
-    // table build its materials again, all in the frame it came back, 0.7 to 0.8 s each way back.)
     if (!warmed.has(tw)) {
       warmStop = new AbortController();
       try { await warmWorld(tw, warmStop.signal); } catch { return; } finally { warmStop = null; }
@@ -530,7 +528,6 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const hideWorld = () => {
     // (On the table already while its shaders were built, not yet laid in: handed back all the same.)
     warmStop?.abort();
-    if (worldOn) warmed.delete(worldOn);
     worldOn?.setOnTable(false);
     worldOn = null; asking = null; woodsFinal = 'no';
     if (worldPass) worldPass.scene = worldHolder;
