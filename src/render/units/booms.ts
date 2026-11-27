@@ -82,7 +82,9 @@ function layer(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial
   geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.frustumCulled = false;
-  mesh.count = 0;
+  // (One instance, unseen (its strength 0), until the first update: so the loading's warm-up builds its shader, and
+  // the first explosion does not stall on it.)
+  mesh.count = 1;
   mesh.renderOrder = order;
   scene.add(mesh);
   return { mesh, tint, attr: geo.getAttribute('aTint') as THREE.InstancedBufferAttribute, n: 0, max };
