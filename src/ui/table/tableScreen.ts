@@ -35,7 +35,6 @@ import * as THREE from 'three/webgpu';
 import { convertToTexture, diffuseColor, mix, mrt, normalView, output, pass, step, uniform, vec3, vec4 } from 'three/tsl';
 import { lookGrade } from '../../render/look/battleLook';
 import { tableCamera, type TableWorld } from '../../render/look/tableWorld';
-import { warmInSlices } from '../../render/look/warmUp';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import type { Gpu } from '../../game/gpu';
