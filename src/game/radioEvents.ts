@@ -9,7 +9,8 @@
  *   its check-in), weaponsAway (its release; a battery's salvo when ordered; when the strike hits at once, held until
  *   its kills are counted: not said if it has any, the kill line saying it, else said then as `missed`), kills (the knock-outs within KILL_WINDOW s of its impact, said once its window has
  *   closed), takingFire (its hit points fell; once a pass), returning (home to rearm: its last pass over, alive, its rounds spent),
- *   ready (rearmed).
+ *   ready (rearmed; said only while nothing else is ready to use). Check-ins, returns and readiness of one type
+ *   within GROUP_S s speak as one group, by the first callsign with the count `n`.
  * - **The controller's:** down (an aircraft lost), waveIn (a wave's first vehicle on the map: column or amphibians,
  *   from where, what, at which position, in how long), aaSpotted (an anti-aircraft kind in it), landed (amphibians
  *   ashore), underAttack (an enemy in a position), positionLost, starAtRisk (one of the mission's open stars about to
@@ -19,7 +20,7 @@
  *
  * @module
  */
-import { driveSpeed, isLost, shopOf, type AssetSpec, type Balance, type Battle, type Vehicle } from '../rules/battle';
+import { driveSpeed, isLost, isReady, shopOf, type AssetSpec, type Balance, type Battle, type Vehicle } from '../rules/battle';
 import type { Mission } from '../rules/mission';
 import { isAfloat, WATER_SHARE } from '../rules/water';
 
@@ -31,9 +32,9 @@ export type RadioSpeaker = RadioAsset | 'control';
 
 /** One radio event: when (s of battle time), who, how urgent (1 first … 4), and what (the module comment). */
 export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 } & (
-  | { is: 'checkIn' } | { is: 'rollingIn' } | { is: 'weaponsAway'; missed?: true }
+  | { is: 'checkIn'; n: number } | { is: 'rollingIn' } | { is: 'weaponsAway'; missed?: true }
   | { is: 'kills'; n: number }
-  | { is: 'takingFire' } | { is: 'returning' } | { is: 'ready' }
+  | { is: 'takingFire' } | { is: 'returning'; n: number } | { is: 'ready'; n: number }
   | ({ is: 'down' } & RadioAsset)
   | { is: 'waveIn'; wave: number; who: 'column' | 'amphibians'; from: string; mix: Record<string, number>; at: string; inS: number }
   | { is: 'aaSpotted'; kind: string; from: string }
@@ -53,6 +54,11 @@ export const ROLL_IN_GAP_S = 4;
 /** A strike hitting within this of its release (the Hog's gun 2 s, the light battery's shells 3.5 s) holds its
  * weapons-away for its kill line, which then says it (the lead's ruling, 2026-11-28), s. */
 export const AT_ONCE_S = 4;
+/** Check-ins, returns and readiness of one type within this of the first speak as one group: the first callsign says
+ * it with the count ("Hog flight, two in"), the others are silent (the lead's ruling, 2026-11-28), s. */
+export const GROUP_S = 3;
+/** The kinds said as a group. */
+const GROUPED = new Set<RadioEvent['is']>(['checkIn', 'returning', 'ready']);
 /** A star at risk (radio-events.md): an enemy this close to a position, s; an aircraft under this share of its hit
  * points; the next wave due within this, s, with the last one still on the map. */
 export const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
@@ -60,7 +66,7 @@ export const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
 /** What the watcher last saw. */
 export interface RadioWatch {
   templates: Record<string, string>; voices: Record<string, string>; flights: Map<string, string>; checkedAt: Map<string, number>; rolled: Set<string>; released: Set<string>;
-  held: Map<string, RadioEvent>; fired: Set<string>;
+  held: Map<string, RadioEvent>; fired: Set<string>; groups: Map<string, { e: RadioEvent; n: number; until: number }>;
   strikes: Set<string>; pending: Map<string, { asset: string; at: number; n: number }>; kills: number;
   hp: Record<string, number>; falls: number; ready: Record<string, boolean>; waves: Set<number>; landed: Set<number>;
   insides: number[]; isLost: boolean; risks: Set<string>;
@@ -68,7 +74,7 @@ export interface RadioWatch {
 
 /** A watcher of battle `s` from now: what is already there is not news. */
 export function newRadioWatch(s: Battle): RadioWatch {
-  const w: RadioWatch = { templates: {}, voices: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), checkedAt: new Map(), held: new Map(), fired: new Set(), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
+  const w: RadioWatch = { templates: {}, voices: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), checkedAt: new Map(), held: new Map(), fired: new Set(), groups: new Map(), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
     pending: new Map(), kills: s.kills, hp: { ...s.airHp }, falls: s.falls.length, ready: {}, waves: new Set(), landed: new Set(), insides: [...s.insides], isLost: isLost(s), risks: new Set() };
   seeFleet(w, s);
   for (const a of s.fleet) w.ready[a.id] = s.time >= (s.readyAt[a.id] ?? 0);
@@ -84,7 +90,32 @@ export function newRadioWatch(s: Battle): RadioWatch {
 /** The events of battle `s` (on table `b`, mission `m`) since watcher `w` last looked; `w` is brought up to date. */
 export function radioEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): RadioEvent[] {
   seeFleet(w, s);
-  return [...flightEvents(w, s), ...strikeEvents(w, s), ...readyEvents(w, s), ...lossEvents(w, s), ...waveEvents(w, s, b, m), ...positionEvents(w, s, m), ...riskEvents(w, s, b, m)];
+  const now = [...flightEvents(w, s), ...strikeEvents(w, s), ...readyEvents(w, s), ...lossEvents(w, s), ...waveEvents(w, s, b, m), ...positionEvents(w, s, m), ...riskEvents(w, s, b, m)];
+  // The groups whose window has closed speak first: they began before this look's events.
+  const out = closedGroups(w, s.time);
+  for (const e of now) if (!joinGroup(w, e)) out.push(e);
+  return out;
+}
+
+/** Event `e` held in its group (true) when it is a kind said as one: the first of its kind and type opens the group,
+ * the others within GROUP_S only add to its count. */
+function joinGroup(w: RadioWatch, e: RadioEvent): boolean {
+  if (!GROUPED.has(e.is) || e.by === 'control') return false;
+  const key = `${e.is} ${e.by.template}`, g = w.groups.get(key);
+  if (g) g.n++;
+  else w.groups.set(key, { e, n: 1, until: e.t + GROUP_S });
+  return true;
+}
+
+/** The groups whose window closed by `t`, said by their first speaker with their count. */
+function closedGroups(w: RadioWatch, t: number): RadioEvent[] {
+  const out: RadioEvent[] = [];
+  for (const [key, g] of [...w.groups]) {
+    if (t < g.until) continue;
+    w.groups.delete(key);
+    out.push({ ...g.e, t, n: g.n } as RadioEvent);
+  }
+  return out;
 }
 
 /** The fleet's assets new to watcher `w`: their templates and voices, given once and kept (a lost aircraft keeps its
@@ -120,7 +151,7 @@ function flightEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   const out: RadioEvent[] = [], now = new Set(s.flights.map(f => f.id));
   for (const f of s.flights) {
     const by = speaker(w, f.asset);
-    if (!w.flights.has(f.id)) { w.flights.set(f.id, f.asset); w.checkedAt.set(f.id, s.time); out.push(ev(s.time, by, 3, { is: 'checkIn' })); }
+    if (!w.flights.has(f.id)) { w.flights.set(f.id, f.asset); w.checkedAt.set(f.id, s.time); out.push(ev(s.time, by, 3, { is: 'checkIn', n: 1 })); }
     if (!w.rolled.has(f.id) && s.time >= f.releaseAt - ROLL_IN_S && s.time < f.releaseAt) {
       w.rolled.add(f.id);
       if (s.time - (w.checkedAt.get(f.id) ?? -Infinity) >= ROLL_IN_GAP_S) out.push(ev(s.time, by, 3, { is: 'rollingIn' }));
@@ -136,7 +167,7 @@ function flightEvents(w: RadioWatch, s: Battle): RadioEvent[] {
     w.flights.delete(id); w.checkedAt.delete(id);
     // Home to rearm: its pass over, alive, its rounds spent (a sortie of several passes says it once, after its last).
     const left = Object.values(s.rounds[asset] ?? {}).some(n => n > 0);
-    if (!left && (s.airHp[asset] ?? 1) > 0) out.push(ev(s.time, speaker(w, asset), 4, { is: 'returning' }));
+    if (!left && (s.airHp[asset] ?? 1) > 0) out.push(ev(s.time, speaker(w, asset), 4, { is: 'returning', n: 1 }));
   }
   return out;
 }
@@ -177,9 +208,12 @@ function release(w: RadioWatch, out: RadioEvent[], e: RadioEvent, strike: string
 /** An asset newly rearmed and ready. */
 function readyEvents(w: RadioWatch, s: Battle): RadioEvent[] {
   const out: RadioEvent[] = [];
+  // Said only while nothing else the player has is ready to use (the HUD shows it): an asset ready before this look and
+  // still free, aircraft or battery (the lead's ruling, 2026-11-28).
+  const free = s.fleet.some(q => w.ready[q.id] === true && isReady(s, q, q.weapon));
   for (const a of s.fleet) {
     const is = s.time >= (s.readyAt[a.id] ?? 0);
-    if (is && w.ready[a.id] === false) out.push(ev(s.time, speaker(w, a.id), 3, { is: 'ready' }));
+    if (is && w.ready[a.id] === false && !free) out.push(ev(s.time, speaker(w, a.id), 3, { is: 'ready', n: 1 }));
     w.ready[a.id] = is;
   }
   return out;
