@@ -122,11 +122,11 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     const mpp = perPx(a.x, a.y, a.z);
     const size = THREE.MathUtils.clamp(real * SCALE, leastPx * mpp, Math.max(leastPx, a.health > 0 ? mostPx : MOST_PX) * mpp), shown = size / mpp;
     one.levels.forEach((l, j) => { l.visible = j === (shown >= LEVEL_PX.near ? 0 : shown < LEVEL_PX.far ? 2 : 1); });
-    // Banking into its turn (from its heading's change), nose down falling.
+    // Banking into its turn (from its heading's change), nose down falling; pitched as the pose gives it (a gun's dive).
     const turn = Number.isNaN(one.heading) ? 0 : Math.atan2(Math.sin(a.heading - one.heading), Math.cos(a.heading - one.heading));
     one.heading = a.heading;
     // (The rules' bank when the pose gives it: the break after the release.)
-    const bank = a.health <= 0 ? 0.9 : a.bank ?? THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : 0;
+    const bank = a.health <= 0 ? 0.9 : a.bank ?? THREE.MathUtils.clamp(turn * 25, -1, 1), pitch = a.health <= 0 ? -0.7 : a.pitch ?? 0;
     one.root.position.set(a.x, a.z, -a.y);
     one.root.quaternion.setFromEuler(e.set(pitch, -a.heading, -bank, 'YXZ'));
     one.root.scale.setScalar(size / real);
