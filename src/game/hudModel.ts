@@ -128,7 +128,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     money: s.money,
     wave: s.sent,
     inPlay,
-    next: b.waves && !isLost(s) && first ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
+    next: b.waves && !isLost(s) && first && Number.isFinite(s.nextColumn) ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
     shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i), short: Math.max(0, i.price - s.money) })), ...unitItems(s, b, p.spot ?? null)],
     hold: Math.max(0, s.hold / Math.max(1e-9, b.position.hold)), beaten: s.beaten.length, isOver: isLost(s) || !!p.isEnded,
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
