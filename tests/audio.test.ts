@@ -63,6 +63,17 @@ describe('audio: what began this frame', () => {
     expect(c.next(snap(1.2, { bursts: [{ t: 0.5, radius: 30 }, { t: 1.05, radius: 60 }] }))).toEqual([]);
   });
 
+  it('keeps a ripple of blasts spaced as they went off, and hears a star met or lost', () => {
+    const c = new Cues();
+    c.next(snap(1));
+    const k = c.next(snap(1.2, { bursts: [0, 1, 2].map(n => ({ t: 1.02 + n * 0.08, radius: 60 })) }));
+    expect(k.map(q => (q.kind === 'impact' ? q.offsetS ?? 0 : -1)).map(v => +v.toFixed(2))).toEqual([0, 0.08, 0.16]);
+    const star = (state: 'open' | 'met' | 'failed') => ({ ...hud(0, 0, 'ready'), stars: [{ id: 's1', picto: '', label: '', target: '', now: '', state }] });
+    const d = new Cues();
+    d.next(snap(1, { hud: star('open') }));
+    expect(d.next(snap(1.1, { hud: star('met') })).filter(q => q.kind === 'star')).toEqual([{ kind: 'star', isMet: true }]);
+  });
+
   it('sounds the alarm at most once every few seconds while the hold drains', () => {
     const c = new Cues(), hits = (t: number, hold: number) => c.next(snap(t, { hold })).filter(q => q.kind === 'positionHit').length;
     c.next(snap(1));
