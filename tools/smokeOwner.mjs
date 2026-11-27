@@ -47,13 +47,16 @@ const IS_LATE_GATED = false;
 /** How much the page's JS heap and its GPU textures may grow from the first trip to the last (a leak grows each). */
 const GROWTH = 1.15;
 
-/** From now on in `page`: each gap between the page's frames while no battle draws (the table's, the dive's, a
- * world's build behind them), and whether the loading screen was seen. */
-const watchPage = page => page.evaluate(() => {
+/** In `page`, from the sand table's first frame (as the owner sees it: its first draws held the page a second and more
+ * while the check still looked away, 2026-11-27): each gap between the page's frames while no battle draws (the
+ * table's, the dive's, a world's build behind them), and whether the loading screen was seen after it. Set before the
+ * page loads; it keeps nothing until the table is there. */
+const watchPage = page => page.addInitScript(() => {
   const w = window, o = { late: [], gaps: [], sawLoading: false };
   w.__smokeOwner = o;
-  let last = performance.now();
+  let last = performance.now(), isOn = false;
   const tick = now => {
+    if (!isOn) { isOn = !!document.querySelector('[data-smoke="chapter"]'); last = now; requestAnimationFrame(tick); return; }
     const l = document.getElementById('loading');
     if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
     if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) o.late.push(Math.round(now - last)); }
@@ -108,10 +111,10 @@ try {
   page.on('pageerror', e => errors.push(`page error: ${e.message || String(e)}`));
   page.on('console', m => { if (m.type() === 'error' && !isBrowserNoise(m.text())) errors.push(`console: ${m.text() || '(no text)'} ${m.location()?.url ?? ''}`.trim()); });
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
+  await watchPage(page);
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   await seen(page, 'chapter');
-  await watchPage(page);
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
   await page.waitForFunction(() => document.body.dataset.world, null, { timeout: 180000 });
