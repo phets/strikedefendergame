@@ -6,6 +6,8 @@
 //   node tools/worldBehind.mjs [area] [patch]        WORLD_MAX_WORST=33 fails (exit 1) on a frame longer
 //   WORLD_PROFILE=<file.cpuprofile>: a sampling CPU profile of the build
 //   WORLD_TRIPS=3: the world built and freed that many times, the renderer's GPU memory read after each (a leak check)
+//   WORLD_RUNG=n: the page held at rung n (warmed from WORLD_WARM_FROM, default 4, a laptop's start); its GPU memory
+//   (tableMb, tableAndWorldMb, the largest allocations) counted at the WebGPU API; WORLD_MAX_MB=600 fails over it
 import { existsSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -19,22 +21,42 @@ const browser = await chromium.launch({ headless: true, ...(CHROME ? { executabl
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  // The page's real GPU allocations from its very start (the table's too), at the WebGPU API: every buffer and texture
+  // made and not yet destroyed, in bytes.
+  await page.addInitScript(WHO => {
+    const live = new Map(), D = globalThis.GPUDevice?.prototype;
+    if (!D) return;
+    const track = (obj, bytes, label) => { live.set(obj, bytes); obj.__label = label; const d = obj.destroy.bind(obj); obj.destroy = () => { live.delete(obj); d(); }; return obj; };
+    const cb = D.createBuffer, ct = D.createTexture;
+    D.createBuffer = function (desc) { return track(cb.call(this, desc), desc.size, `buffer usage ${desc.usage} ${desc.size > 4e6 ? (desc.size / 1e6).toFixed(0) + 'MB' : 'small'}`); };
+    // (Bytes a texel by format: the block-compressed ones a byte or half, the half floats 8 a texel at rgba.)
+    const perTexel = f => (/^(bc1|bc4|etc2-rgb8unorm|eac-r11)/.test(f) ? 0.5 : /^(bc|astc-4x4|etc2|eac)/.test(f) ? 1 : /^astc/.test(f) ? 0.5 : /rgba32float/.test(f) ? 16 : /rgba16|rg32/.test(f) ? 8 : /^(r8|stencil8)/.test(f) ? 1 : /^(rg8|r16|depth16)/.test(f) ? 2 : 4);
+    D.createTexture = function (desc) { const sz = desc.size, w = sz.width ?? sz[0], h = sz.height ?? sz[1] ?? 1, l = sz.depthOrArrayLayers ?? sz[2] ?? 1; return track(ct.call(this, desc), w * h * l * perTexel(desc.format) * (desc.mipLevelCount > 1 ? 1.33 : 1) * (desc.sampleCount ?? 1), `texture ${w}x${h}x${l} ${desc.format} mips${desc.mipLevelCount ?? 1} s${desc.sampleCount ?? 1}${globalThis.__whoMade && w * h >= 1e6 ? ' @' + (new Error().stack ?? '').split(/\n/).slice(2, 80).map(x => x.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\//, '').replace(/\?[^:]*:/, ':')).filter(x => !/node_modules/.test(x)).slice(0, 3).join(' < ') : ''}`); };
+    // (WORLD_WHO=1: a screen-sized texture's makers in the game's own code named in its line.)
+    globalThis.__whoMade = WHO;
+    if (WHO) Error.stackTraceLimit = 80;
+    globalThis.__gpuTop = () => { const k = {}; for (const [o, b] of live) { const e = k[o.__label] ??= { n: 0, mb: 0 }; e.n++; e.mb += b / 1e6; } return Object.entries(k).sort((x, y) => y[1].mb - x[1].mb).slice(0, 18).map(([l, v]) => `${v.n} x ${l} = ${v.mb.toFixed(0)} MB`); };
+    globalThis.__gpuMb = () => Math.round([...live.values()].reduce((a, b) => a + b, 0) / 1e6);
+  }, Boolean(process.env.WORLD_WHO));
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(`${server.resolvedUrls.local[0]}look/game.html`, { waitUntil: 'load', timeout: 180000 });
+  // (WORLD_RUNG=n: the table and the view held at rung n, a laptop's, for its memory.)
+  const rung = process.env.WORLD_RUNG;
+  await page.goto(`${server.resolvedUrls.local[0]}look/game.html${rung !== undefined ? `?rung=${rung}&warmFrom=${process.env.WORLD_WARM_FROM ?? 4}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.waitForTimeout(2000);
   const prof = process.env.WORLD_PROFILE, cdp = prof ? await page.context().newCDPSession(page) : null;
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   const r = await page.evaluate(async ({ area, patch }) => {
     const { pageGpu } = await import('/src/game/gpu.ts'), { prepareLookWorld } = await import('/src/render/look/lookWorld.ts');
+    window.__tableMb = window.__gpuMb?.() ?? null;
     const gpu = await pageGpu(), ms = [], t0 = performance.now();
     let last = performance.now(), done = false;
     const world = prepareLookWorld(gpu, { area, patch }, new AbortController().signal);
     world.ready.then(() => { done = true; }, e => { done = true; ms.error = String(e); });
     while (!done && performance.now() - t0 < 120000) { await new Promise(f => requestAnimationFrame(f)); const n = performance.now(); ms.push(n - last); last = n; }
     const buildS = (performance.now() - t0) / 1000, sorted = [...ms].sort((a, b) => a - b), n = sorted.length;
-    const stages = window.__look?.stages ?? null;
+    const stages = window.__look?.stages ?? null, withWorldMb = window.__gpuMb?.() ?? null, tableMb = window.__tableMb ?? null, top = window.__gpuTop?.() ?? null;
     // The battle's first frames on the world built (the warm-up's proof: nothing built in them): 60 draws of the view,
     // each one's main-thread time.
     const view = await world.view.catch(() => null), first = [];
@@ -44,7 +66,7 @@ try {
     }
     let disposeError = null;
     try { world.dispose(); } catch (e) { disposeError = String(e.stack ?? e).slice(0, 600); }
-    return { firstDraws: { worst: Math.max(...first, 0), over16: first.filter(v => v > 16.6).length, first5: first.slice(0, 5) }, disposeError, buildS: +buildS.toFixed(1), frames: n, median: +sorted[n >> 1].toFixed(1), p99: +sorted[Math.floor(n * 0.99)].toFixed(1), worst: +sorted[n - 1].toFixed(1), over: ms.filter(v => v > 16.6).length, over33: ms.filter(v => v > 33).length, longest: [...ms.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ at: +(ms.slice(0, k).reduce((a, b) => a + b, 0) / 1000).toFixed(1), ms: +v.toFixed(0) })), stages, error: ms.error ?? null };
+    return { tableMb, tableAndWorldMb: withWorldMb, top, firstDraws: { worst: Math.max(...first, 0), over16: first.filter(v => v > 16.6).length, first5: first.slice(0, 5) }, disposeError, buildS: +buildS.toFixed(1), frames: n, median: +sorted[n >> 1].toFixed(1), p99: +sorted[Math.floor(n * 0.99)].toFixed(1), worst: +sorted[n - 1].toFixed(1), over: ms.filter(v => v > 16.6).length, over33: ms.filter(v => v > 33).length, longest: [...ms.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ at: +(ms.slice(0, k).reduce((a, b) => a + b, 0) / 1000).toFixed(1), ms: +v.toFixed(0) })), stages, error: ms.error ?? null };
   }, { area, patch });
   if (cdp) { const { profile } = await cdp.send('Profiler.stop'); writeFileSync(prof, JSON.stringify(profile)); }
   console.log(JSON.stringify({ ...r, errors: errors.slice(0, 3) }));
@@ -125,5 +147,9 @@ try {
   }
   const most = Number(process.env.WORLD_MAX_WORST ?? NaN);
   if (!Number.isNaN(most) && r.worst > most) code = 1;
+  // The laptop's budget (the lead, 2026-11-27: at most about 600 MB of GPU allocations for the table and one world at
+  // the laptop's rungs): WORLD_MAX_MB=600 with WORLD_RUNG=4, 6 (L70) or 7 (L100) fails over it.
+  const budget = Number(process.env.WORLD_MAX_MB ?? NaN);
+  if (!Number.isNaN(budget) && r.tableAndWorldMb > budget) { console.error(`worldBehind: the table and the world hold ${r.tableAndWorldMb} MB of the GPU's memory, over ${budget}`); code = 1; }
 } finally { await browser.close(); await server.close(); }
 process.exit(code);

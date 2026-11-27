@@ -11,6 +11,7 @@
  */
 import { stripPixels } from './stripPixels';
 import { drain, vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
+import { isLaptopRung, startRungOf } from '../look/quality';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
@@ -55,7 +56,9 @@ export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<
  * are then written into it on the GPU, layer by layer. */
 export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean, step?: Step): Promise<THREE.DataArrayTexture> {
   // (Read and filtered off the page's thread: src/render/ground/stripPixels.ts.)
-  const chain = await stripPixels(await (await fetch(url)).blob(), layers), side = chain[0]!.width, data = chain[0]!.data;
+  // (A laptop's from the second level: a quarter of the memory, 100 MB less for the three arrays; ktx2.ts dropTopLevel.)
+  const whole = await stripPixels(await (await fetch(url)).blob(), layers);
+  const chain = isLaptopRung(startRungOf(renderer)) && whole.length > 1 ? whole.slice(1) : whole, side = chain[0]!.width, data = chain[0]!.data;
   const tex = new THREE.DataArrayTexture(data, side, side, layers);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

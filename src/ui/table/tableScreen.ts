@@ -32,7 +32,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { mrt, normalView, output, pass, vec4 } from 'three/tsl';
+import { convertToTexture, mrt, normalView, output, pass, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import type { Gpu } from '../../game/gpu';
@@ -244,22 +244,30 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const build = async () => {
     room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
     room.status(statusLines());
-    // (GTAO reads the depth single-sampled: with it, FXAA after the grade stands in for MSAA.)
-    scenePass = pass(room.scene, camera, { samples: rung.ao ? 0 : rung.scale >= 0.6 ? 4 : 0 });
+    // (GTAO reads the depth single-sampled: with it, FXAA after the grade stands in for MSAA. So does it on the laptop's
+    // rungs with FXAA, as their battle does: four samples of the table at 1,080 lines were 75 MB of their 600 MB.)
+    scenePass = pass(room.scene, camera, { samples: rung.ao || rung.fxaa ? 0 : rung.scale >= 0.6 ? 4 : 0 });
     pipeline = new THREE.RenderPipeline(renderer);
     // The look's grade over the room; MSAA where the rung draws near full size; ambient occlusion where the rung has it
     // (the battle's ladder: the strong machines), so the furniture, the models and the sheets sit in the room: half
     // resolution, 8 samples, reaching 0.6 m, at 70 %.
-    // The lamps' haze drawn on its own and added over the room (room.ts `haze`).
-    const lit = scenePass.getTextureNode('output').rgb, hazePass = pass(room.haze, camera), haze = hazePass.getTextureNode('output').rgb;
+    // The lamps' haze drawn on its own and added over the room (room.ts `haze`; additive, writing no depth, so drawn with
+    // none: 8 MB at 1,080 lines). FXAA's copy of the picture made without one either (one quad).
+    const lit = scenePass.getTextureNode('output').rgb, hazePass = pass(room.haze, camera, { depthBuffer: false }), haze = hazePass.getTextureNode('output').rgb;
+    // (A soft glow: drawn at half the picture's size on the laptop's rungs, a quarter of its 17 MB at 1,080 lines.)
+    if (rung.fxaa) hazePass.setResolutionScale(0.5);
     passes = [hazePass];
     if (rung.ao) {
       scenePass.setMRT(mrt({ output, normal: normalView }));
       const occlusion = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
       occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
       passes.push(occlusion);
-      const aa = fxaa(vec4(graded(lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)).add(haze)), 1));
+      const aa = fxaa(convertToTexture(vec4(graded(lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)).add(haze)), 1), null, null, { depthBuffer: false }));
       // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
+      passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
+      pipeline.outputNode = aa as unknown as THREE.Node;
+    } else if (rung.fxaa) {
+      const aa = fxaa(convertToTexture(vec4(graded(lit.add(haze)), 1), null, null, { depthBuffer: false }));
       passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
       pipeline.outputNode = aa as unknown as THREE.Node;
     } else pipeline.outputNode = graded(lit.add(haze)) as THREE.Node;

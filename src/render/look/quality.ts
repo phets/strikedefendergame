@@ -138,3 +138,26 @@ export function qualityLadder(apply: (rung: Rung, scale: number, index: number) 
     state: () => ({ rung, scale, auto, ms: ema }),
   };
 }
+
+/** The adapter a renderer drew with, as the browser describes it. */
+type AdapterInfo = { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean };
+
+/** `renderer`'s adapter (null before its device is made). */
+export function adapterOf(renderer: unknown): AdapterInfo | null {
+  return (renderer as { backend?: { device?: { adapterInfo?: AdapterInfo } } }).backend?.device?.adapterInfo ?? null;
+}
+
+/** The rung a page starts on: ?rung=N if given, else an integrated chip (Intel's) or the browser's fallback at 4 (rather
+ * than spend its first seconds at the full look), else 0. */
+export function startRungOf(renderer: unknown): number {
+  const asked = new URLSearchParams(globalThis.location?.search ?? '').get('rung');
+  if (asked !== null) return Number(asked) || 0;
+  const info = adapterOf(renderer);
+  return info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
+}
+
+/** Whether a page starting on `rung` is a laptop's (rung 3 and below on the ladder, or a named laptop rung): its
+ * textures loaded a level smaller (ktx2.ts), the budget of 600 MB of the GPU's memory (tools/worldBehind.mjs). */
+export function isLaptopRung(rung: number): boolean {
+  return rung >= 3;
+}

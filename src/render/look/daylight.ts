@@ -199,7 +199,8 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const traaNode = o.traa ? traa(graded, depth, cameraMotion, camera) : null;
     if (traaNode) made.push(traaNode as unknown as { dispose(): void });
     // (FXAA reads its input through a render target of its own, kept to be freed with the chain.)
-    const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
+    // (Its copy of the picture made without a depth buffer: it draws one quad; 8 MB at 1,080 lines.)
+    const fxaaNode = !traaNode && o.fxaa ? fxaa(convertToTexture(vec4(graded, 1), null, null, { depthBuffer: false })) : null;
     if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
     pipeline.outputNode = over(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))) as THREE.Node;
     pipeline.needsUpdate = true;

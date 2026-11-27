@@ -40,7 +40,7 @@ import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
-import { likelyRungs, qualityLadder, RUNGS, type Rung } from './quality';
+import { adapterOf, isLaptopRung, likelyRungs, qualityLadder, RUNGS, startRungOf, type Rung } from './quality';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
@@ -234,7 +234,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const aircraft3d = await lookAircraft(scene, aircraftUrls, 1, look.sun);
   stages.aircraft = Math.round(performance.now() - t0);
   // The laptop's rungs' shadows: the sun's drawn once over the patch, the vehicles' as ovals (quality.ts staticShadows).
-  const still = staticSun(scene, look.sun, patch.box, heightAt), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
+  const still = staticSun(scene, look.sun, patch.box, heightAt, isLaptopRung(startRungOf(renderer))), blobs = blobShadows(scene, heightAt, new THREE.Vector3().subVectors(look.sun.position, look.sun.target.position).normalize());
   cam.layers.enable(1);
   // The attack aircraft's window (a trial: src/render/cards/aircraftWindow.ts), when its model is packed.
   const centre = { x: patch.box.x0 + patch.box.size / 2, y: patch.box.y0 + patch.box.size / 2 };
@@ -332,9 +332,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
 
   // The adapter: an integrated chip (Intel's) or the browser's fallback starts low on the ladder, rather than spend its
   // first seconds at the full look; the automatic choice moves on from there.
-  const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
+  const info = adapterOf(renderer);
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
-  const startRung = info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
+  const startRung = startRungOf(renderer);
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
   const applyRung = (r: Rung, scale: number, index: number) => {
@@ -363,7 +363,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     look.setGroundLite(r.liteGround, r.liteHouses);
     report.rung = index;
   };
-  const ladder = qualityLadder(applyRung, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
+  // (The plain ground baked before the start rung puts it on: its pipeline built in the background, not in a frame.)
+  if (RUNGS[startRung]?.liteGround) await look.prepareGroundLite();
+  const ladder = qualityLadder(applyRung, startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
   let lastFrameAt = 0, drawnAt = 0;
   // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW ms,
   // with the battle's time it was drawn at; the look smoke fails on any over its limit.

@@ -11,16 +11,18 @@
 
 import * as THREE from 'three/webgpu';
 
-/** The map's texels a side (about 0.7 m each over the patch's diagonal), and the sun's distance from the patch's middle
+/** The map's texels a side (about 0.7 m each over the patch's diagonal; a laptop's LAPTOP_MAP, 1.4 m, a quarter of
+ * 134 MB: three gives a shadow map a colour target beside its depth), and the sun's distance from the patch's middle
  * and the depth it covers either side, m. */
-const MAP = 4096, AWAY = 3000, DEPTH = 2000;
+const MAP = 4096, LAPTOP_MAP = 2048, AWAY = 3000, DEPTH = 2000;
 
-/** The twin of `sun` over the patch (`box`, the area's frame; `heightAt` the drawn ground), added to `scene`, off. */
-export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: { x0: number; y0: number; size: number }, heightAt: (x: number, y: number) => number) {
+/** The twin of `sun` over the patch (`box`, the area's frame; `heightAt` the drawn ground), added to `scene`, off; its
+ * map smaller if `isLaptop` (quality.ts isLaptopRung). */
+export function staticSun(scene: THREE.Scene, sun: THREE.DirectionalLight, box: { x0: number; y0: number; size: number }, heightAt: (x: number, y: number) => number, isLaptop = false) {
   const light = new THREE.DirectionalLight();
   const cx = box.x0 + box.size / 2, cy = box.y0 + box.size / 2, middle = new THREE.Vector3(cx, heightAt(cx, cy), -cy);
   light.castShadow = true;
-  light.shadow.mapSize.set(MAP, MAP);
+  light.shadow.mapSize.setScalar(isLaptop ? LAPTOP_MAP : MAP);
   // (The patch's square seen from the sun: its half-diagonal either way covers it however the sun stands.)
   const half = (box.size * Math.SQRT2) / 2;
   Object.assign(light.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: AWAY - DEPTH, far: AWAY + DEPTH });

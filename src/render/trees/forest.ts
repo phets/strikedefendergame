@@ -18,6 +18,7 @@
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
 import { sharedGeometry } from '../disposeScene';
+import { isLaptopRung, startRungOf } from '../look/quality';
 import type { AreaTrees } from './areaForest';
 import { loadTree, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
@@ -118,9 +119,12 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ m
   return { map: rt.texture, height, width, gain: n ? CROWN / (sum / n) : 1 };
 }
 
-/** The stand-ins of one variant: a quad per tree (its foot and scale an instance attribute), turned to the camera. */
-function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number; width: number; gain: number }, capacity: number): { mesh: THREE.InstancedMesh; foot: THREE.InstancedBufferAttribute } {
-  const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+/** The stand-ins of one variant: a quad per tree (its foot and scale an instance attribute), turned to the camera.
+ * (Drawn instanced from the foot alone, `geo.instanceCount` of them: an InstancedMesh kept a matrix a tree its shader
+ * never read, 4 MB of the GPU's memory a variant.) */
+function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number; width: number; gain: number }, capacity: number): { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; foot: THREE.InstancedBufferAttribute } {
+  const geo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0) as unknown as THREE.InstancedBufferGeometry);
+  geo.instanceCount = 0;
   const foot = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   foot.setUsage(THREE.DynamicDrawUsage);
   const at = instancedBufferAttribute(foot) as unknown as THREE.Node<'vec4'>, centre = at.xyz, s = at.w;
@@ -133,9 +137,8 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   const px = texture(pic.map, uv());
   mat.colorNode = px.rgb.mul(pic.gain * STAND_IN_LIGHT);
   mat.opacityNode = px.a;
-  const mesh = new THREE.InstancedMesh(geo, mat, capacity);
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
-  mesh.count = 0;
   mesh.receiveShadow = true;
   // A stand-in casts its tree's shadow: in the shadow's pass the quad turns to that pass's camera, the sun's, so its
   // shadow is the tree's outline seen from the sun (two triangles a tree).
@@ -147,9 +150,12 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
 /** The forest of `t` drawn with the tree files at `urls` (the module comment). */
 export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: (x: number, y: number) => number): Promise<Forest> {
   const files = await Promise.all(urls.map(loadTree)), group = new THREE.Group();
-  const near = files.map(f => new BandMeshes(group, f.near, true, 2048));
-  const middle = files.map(f => new BandMeshes(group, f.middle, true, 16384));
-  const middleFar = files.map(f => new BandMeshes(group, f.middle, false, 16384));
+  // (A laptop's bands start a quarter as large: its rungs draw 0.12 to 0.4 of the trees, and a band grows when it must;
+  // the full sizes were 40 MB of instance buffers on its 600 MB budget, quality.ts isLaptopRung.)
+  const cap = isLaptopRung(startRungOf(renderer)) ? 0.25 : 1;
+  const near = files.map(f => new BandMeshes(group, f.near, true, 2048 * cap));
+  const middle = files.map(f => new BandMeshes(group, f.middle, true, 16384 * cap));
+  const middleFar = files.map(f => new BandMeshes(group, f.middle, false, 16384 * cap));
   const pics: { map: THREE.Texture; height: number; width: number; gain: number }[] = [];
   for (const f of files) pics.push(await picture(renderer, f));
   let standCap = 65536;
@@ -238,7 +244,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     stand.forEach((st, v) => {
       (st.foot.array as Float32Array).set(feet[v]!.subarray(0, 4 * counts.standIn[v]!));
       uploadUsed(st.foot, counts.standIn[v]!);
-      st.mesh.count = counts.standIn[v]!;
+      st.mesh.geometry.instanceCount = counts.standIn[v]!;
     });
     const sum = (a: Uint32Array) => a.reduce((p, c) => p + c, 0);
     Object.assign(stats, { near: sum(counts.near), middle: sum(counts.middle), middleFar: sum(counts.middleFar), standIn: sum(counts.standIn) });
