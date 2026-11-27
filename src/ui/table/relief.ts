@@ -285,7 +285,11 @@ function sides(pos: Float32Array, color: number, q: Detail): THREE.Mesh {
 /** Each area's baked look (the Architect's bake, packed/relief/<area>.ktx2 and .json): the look world drawn straight
  * down, unlit, over the whole area, the far tables' paint (the main table draws the world itself). None yet for an area:
  * the far table keeps its painted map. */
-const BAKED_FILES = import.meta.glob<string>('../../../packed/relief/*.{json,ktx2}', { query: '?url', import: 'default', eager: true });
+// (Two plain globs: the look build's check of packed names, tools/packedNames.mjs, reads no braces.)
+const BAKED_FILES = {
+  ...import.meta.glob<string>('../../../packed/relief/*.json', { query: '?url', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../../../packed/relief/*.ktx2', { query: '?url', import: 'default', eager: true }),
+};
 const bakedFile = (id: string, ext: 'json' | 'ktx2') => Object.entries(BAKED_FILES).find(([path]) => path.endsWith(`/${id}.${ext}`))?.[1];
 
 /** A baked look: its picture and the box it covers, m in the area's frame. */
