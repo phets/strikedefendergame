@@ -22,20 +22,26 @@ import { driveSpeed, isLost, shopOf, type AssetSpec, type Balance, type Battle, 
 import type { Mission } from '../rules/mission';
 import { isAfloat, WATER_SHARE } from '../rules/water';
 
-/** Who speaks: a fleet asset (its id, and its template's: 'hog', 'light'…) or the ground controller. */
-export type RadioSpeaker = { asset: string; template: string } | 'control';
+/** A fleet asset as the radio names it: its id, its template's ('hog', 'light'…) and its voice, the callsign's clip
+ * key (voiceOf: 'hog11', a second A-10 'hog12'; 'light', a second battery 'light2'). */
+export type RadioAsset = { asset: string; template: string; voice: string };
+/** Who speaks: a fleet asset or the ground controller. */
+export type RadioSpeaker = RadioAsset | 'control';
 
 /** One radio event: when (s of battle time), who, how urgent (1 first … 4), and what (the module comment). */
 export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 } & (
   | { is: 'checkIn' } | { is: 'rollingIn' } | { is: 'weaponsAway' }
   | { is: 'kills'; n: number }
   | { is: 'takingFire' } | { is: 'returning' } | { is: 'ready' }
-  | { is: 'down'; asset: string; template: string }
+  | ({ is: 'down' } & RadioAsset)
   | { is: 'waveIn'; who: 'column' | 'amphibians'; from: string; mix: Record<string, number>; at: string; inS: number }
   | { is: 'aaSpotted'; kind: string; from: string }
   | { is: 'landed'; from: string }
   | { is: 'underAttack'; at: string } | { is: 'positionLost'; at: string }
-  | { is: 'starAtRisk'; star: 'keepOut' | 'noLoss' | 'tempo' | 'thrift' });
+  | { is: 'starAtRisk'; star: 'keepOut'; at: string } | ({ is: 'starAtRisk'; star: 'noLoss' } & RadioAsset)
+  | { is: 'starAtRisk'; star: 'tempo' | 'thrift' });
+/** What a star at risk says beyond its name: the position closed on (KEEP OUT), the aircraft badly hit (NO LOSS). */
+type RiskDetail = { at: string } | RadioAsset | Record<string, never>;
 
 /** How long after a strike's impact its knock-outs count as its own, s. */
 export const KILL_WINDOW = 3;
@@ -47,7 +53,7 @@ export const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
 
 /** What the watcher last saw. */
 export interface RadioWatch {
-  templates: Record<string, string>; flights: Map<string, string>; rolled: Set<string>; released: Set<string>;
+  templates: Record<string, string>; voices: Record<string, string>; flights: Map<string, string>; rolled: Set<string>; released: Set<string>;
   strikes: Set<string>; pending: Map<string, { asset: string; at: number; n: number }>; kills: number;
   hp: Record<string, number>; falls: number; ready: Record<string, boolean>; waves: Set<number>; landed: Set<number>;
   insides: number[]; isLost: boolean; risks: Set<string>;
@@ -55,9 +61,10 @@ export interface RadioWatch {
 
 /** A watcher of battle `s` from now: what is already there is not news. */
 export function newRadioWatch(s: Battle): RadioWatch {
-  const w: RadioWatch = { templates: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
+  const w: RadioWatch = { templates: {}, voices: {}, flights: new Map(s.flights.map(f => [f.id, f.asset])), rolled: new Set(), released: new Set(), strikes: new Set(s.strikes.map(k => k.id)),
     pending: new Map(), kills: s.kills, hp: { ...s.airHp }, falls: s.falls.length, ready: {}, waves: new Set(), landed: new Set(), insides: [...s.insides], isLost: isLost(s), risks: new Set() };
-  for (const a of s.fleet) { w.templates[a.id] = a.template ?? a.id; w.ready[a.id] = s.time >= (s.readyAt[a.id] ?? 0); }
+  seeFleet(w, s);
+  for (const a of s.fleet) w.ready[a.id] = s.time >= (s.readyAt[a.id] ?? 0);
   // The waves already on the map, and those already ashore, are not news either.
   for (const v of s.vehicles) {
     if (v.along >= 0) w.waves.add(v.wave);
@@ -69,12 +76,34 @@ export function newRadioWatch(s: Battle): RadioWatch {
 
 /** The events of battle `s` (on table `b`, mission `m`) since watcher `w` last looked; `w` is brought up to date. */
 export function radioEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): RadioEvent[] {
-  for (const a of s.fleet) w.templates[a.id] ??= a.template ?? a.id;
+  seeFleet(w, s);
   return [...flightEvents(w, s), ...strikeEvents(w, s), ...readyEvents(w, s), ...lossEvents(w, s), ...waveEvents(w, s, b, m), ...positionEvents(w, s, m), ...riskEvents(w, s, b, m)];
 }
 
-/** Speaker `id` of the fleet, by the template it was seen with. */
-const speaker = (w: RadioWatch, id: string): RadioSpeaker => ({ asset: id, template: w.templates[id] ?? id });
+/** The fleet's assets new to watcher `w`: their templates and voices, given once and kept (a lost aircraft keeps its
+ * own for the controller's "down"). */
+function seeFleet(w: RadioWatch, s: Battle): void {
+  for (const a of s.fleet) {
+    if (w.voices[a.id] !== undefined) continue;
+    w.templates[a.id] = a.template ?? a.id;
+    const held = new Set(s.fleet.filter(q => q.id !== a.id).map(q => w.voices[q.id]));
+    w.voices[a.id] = voiceOf(a, k => held.has(k));
+  }
+}
+
+/** Asset `a`'s callsign clip key, the first `taken` does not hold: an aircraft's name and number ('HOG 11' 'hog11'),
+ * the next copy's number one up ('hog12'); a battery's first word ('light'), the next copy's numbered ('light2'). A
+ * number frees when its asset leaves the fleet, so the clip keys stay few. */
+export function voiceOf(a: AssetSpec, taken: (key: string) => boolean): string {
+  const [word = a.id, num] = a.name.toLowerCase().split(' '), n = a.pass && num && /^\d+$/.test(num) ? Number(num) : undefined;
+  for (let k = 0; ; k++) {
+    const key = n !== undefined ? `${word}${n + k}` : k === 0 ? word : `${word}${k + 1}`;
+    if (!taken(key)) return key;
+  }
+}
+
+/** Fleet asset `id` as the radio names it, by what watcher `w` saw of it. */
+const speaker = (w: RadioWatch, id: string): RadioAsset => ({ asset: id, template: w.templates[id] ?? id, voice: w.voices[id] ?? w.templates[id] ?? id });
 
 /** One event at battle time `t`. */
 const ev = (t: number, by: RadioSpeaker, priority: 1 | 2 | 3 | 4, what: RadioEvent extends infer E ? E extends { is: string } ? Omit<E, 't' | 'by' | 'priority'> : never : never): RadioEvent => ({ t, by, priority, ...what } as RadioEvent);
@@ -139,7 +168,7 @@ function lossEvents(w: RadioWatch, s: Battle): RadioEvent[] {
     if (hp < (w.hp[id] ?? hp) && hp > 0) out.push(ev(s.time, speaker(w, id), 1, { is: 'takingFire' }));
   }
   w.hp = { ...s.airHp };
-  for (const f of s.falls.slice(w.falls)) out.push(ev(s.time, 'control', 1, { is: 'down', asset: f.asset, template: w.templates[f.asset] ?? f.asset }));
+  for (const f of s.falls.slice(w.falls)) out.push(ev(s.time, 'control', 1, { is: 'down', ...speaker(w, f.asset) }));
   w.falls = s.falls.length;
   return out;
 }
@@ -192,16 +221,35 @@ function positionEvents(w: RadioWatch, s: Battle, m: Mission): RadioEvent[] {
 /** The mission's stars about to fail (radio-events.md's tests), each said when it becomes at risk. */
 function riskEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): RadioEvent[] {
   const out: RadioEvent[] = [], now = new Set<string>();
-  for (const c of m.stars) if (atRisk(s, b, c)) now.add(c.is);
-  for (const star of now) if (!w.risks.has(star)) out.push(ev(s.time, 'control', 3, { is: 'starAtRisk', star: star as 'keepOut' }));
+  for (const c of m.stars) {
+    const detail = riskOf(w, s, b, m, c);
+    if (!detail) continue;
+    now.add(c.is);
+    if (!w.risks.has(c.is)) out.push(ev(s.time, 'control', 3, { is: 'starAtRisk', star: c.is, ...detail } as never));
+  }
   w.risks = now;
   return out;
 }
 
-/** Whether star condition `c` is at risk now (radio-events.md); false for one the radio does not warn of. */
+/** Star condition `c` at risk now (radio-events.md), with what the line names; undefined when it is not, or is one the
+ * radio does not warn of. */
+function riskOf(w: RadioWatch, s: Battle, b: Balance, m: Mission, c: Mission['stars'][number]): RiskDetail | undefined {
+  if (c.is === 'keepOut') {
+    const near = s.vehicles.filter(v => v.hp > 0 && v.along >= 0).map(v => ({ v, t: secondsLeft(s, b, v) })).filter(e => e.t <= RISK.keepOutS);
+    if (!near.length) return undefined;
+    const first = near.reduce((p, q) => (q.t < p.t ? q : p));
+    return { at: atOf(m, s.routes[first.v.route]?.to ?? 0) };
+  }
+  if (c.is === 'noLoss') {
+    const hpOf = (a: AssetSpec) => s.airHp[a.id] ?? a.pass!.hp;
+    const hit = s.fleet.find((a: AssetSpec) => !!a.pass && hpOf(a) > 0 && hpOf(a) < a.pass.hp * RISK.noLossShare);
+    return hit ? speaker(w, hit.id) : undefined;
+  }
+  return atRisk(s, b, c) ? {} : undefined;
+}
+
+/** Whether the TEMPO or SPEND star `c` is at risk now; false for any other. */
 function atRisk(s: Battle, b: Balance, c: Mission['stars'][number]): boolean {
-  if (c.is === 'keepOut') return s.vehicles.some(v => v.hp > 0 && v.along >= 0 && secondsLeft(s, b, v) <= RISK.keepOutS);
-  if (c.is === 'noLoss') return s.fleet.some((a: AssetSpec) => !!a.pass && (s.airHp[a.id] ?? a.pass.hp) > 0 && (s.airHp[a.id] ?? a.pass.hp) < a.pass.hp * RISK.noLossShare);
   if (c.is === 'tempo') return s.nextColumn - s.time <= RISK.tempoS && s.vehicles.some(v => v.hp > 0 && v.wave === s.sent - 1);
   if (c.is === 'thrift') {
     const spent = (b.economy?.start ?? 0) + s.earned.reduce((t, e) => t + e.amount, 0) - s.money, cheapest = Math.min(...shopOf(b).map(i => i.price));

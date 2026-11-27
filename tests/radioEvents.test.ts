@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newRadioWatch, radioEvents, type RadioEvent } from '../src/game/radioEvents';
+import { newRadioWatch, radioEvents, voiceOf, type RadioEvent } from '../src/game/radioEvents';
 import { CHAPTER_OF, MISSIONS } from '../src/missions';
 import { lookBalance, step, type Balance, type Battle } from '../src/rules/battle';
 import { play, type Strategy } from '../src/rules/bot';
@@ -59,6 +59,7 @@ describe("the controller, GATE undefended", () => {
   it("warns of KEEP OUT at risk before the first enemy is in", () => {
     const risk = of(events, 'starAtRisk').find(e => (e as { star: string }).star === 'keepOut')!;
     expect(risk.t).toBeLessThan(of(events, 'underAttack')[0]!.t);
+    expect(risk).toMatchObject({ at: 'the post' });
   });
 
   it('never has a flight speak when none flew', () => {
@@ -109,10 +110,25 @@ describe('the battle nudged', () => {
   it('says an aircraft taking fire by its own voice, and one down by the controller', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s);
     s.airHp['hog'] = 60;
-    expect(radioEvents(w, s, b, m)).toEqual([expect.objectContaining({ is: 'takingFire', by: { asset: 'hog', template: 'hog' }, priority: 1 })]);
+    expect(radioEvents(w, s, b, m)).toEqual([expect.objectContaining({ is: 'takingFire', by: { asset: 'hog', template: 'hog', voice: 'hog11' }, priority: 1 })]);
     s.airHp['hog'] = 0;
     s.falls.push({ x: 0, y: 0, heading: 0, height: 100, speed: 100, t: s.time, asset: 'hog' } as never);
-    expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'down', by: 'control', asset: 'hog', template: 'hog' }));
+    expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'down', by: 'control', asset: 'hog', template: 'hog', voice: 'hog11' }));
+  });
+
+  it('gives each copy of an asset its own voice, a freed number taken again', () => {
+    const hog = B.assets.find(a => a.id === 'hog')!, light = B.assets.find(a => a.id === 'light')!;
+    expect(voiceOf(hog, () => false)).toBe('hog11');
+    expect(voiceOf(hog, k => k === 'hog11')).toBe('hog12');
+    expect(voiceOf(hog, k => k === 'hog12')).toBe('hog11');
+    expect(voiceOf(light, () => false)).toBe('light');
+    expect(voiceOf(light, k => k === 'light')).toBe('light2');
+  });
+
+  it('names the aircraft badly hit when NO LOSS is at risk', () => {
+    const { balance: b, battle: s } = fresh(), w = newRadioWatch(s), noLoss = { ...m, stars: [{ is: 'noLoss' } as Mission['stars'][number]] };
+    s.airHp['hog'] = 10;
+    expect(radioEvents(w, s, b, noLoss)).toContainEqual(expect.objectContaining({ is: 'starAtRisk', star: 'noLoss', asset: 'hog', voice: 'hog11' }));
   });
 
   it('says nothing of what was there before it started listening', () => {
