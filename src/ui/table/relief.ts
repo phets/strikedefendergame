@@ -63,6 +63,15 @@ async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 
+/** Each area's grid and lines as read, kept for the page (the table is built again after every battle). */
+const READ = new Map<string, ReturnType<typeof readArea>>();
+/** Area `id`'s grid and lines, read once a page. */
+function areaOf(id: string): ReturnType<typeof readArea> {
+  let a = READ.get(id);
+  if (!a) { a = readArea(id); READ.set(id, a); a.catch(() => READ.delete(id)); }
+  return a;
+}
+
 /** Area `id`'s grid and lines. */
 async function readArea(id: string): Promise<{ grid: Grid; heights: Float32Array; classes: Uint8Array; roads: Line[]; water: Line[] }> {
   if (!GROUND_JSON[id] || !GROUND_BIN[id]) throw new Error(`the sand table has no area ${id}`);
@@ -144,7 +153,7 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut): THREE.Ca
 
 /** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`. */
 export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number): Promise<Relief> {
-  const a = await readArea(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   let low = Infinity, high = -Infinity;
   for (let j = 0; j < MESH.nz; j++) for (let i = 0; i < MESH.nx; i++) { const h = hAt(cut.x0 + (i / (MESH.nx - 1)) * mw, cut.y1 - (j / (MESH.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
