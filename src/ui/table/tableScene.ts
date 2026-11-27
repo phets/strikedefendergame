@@ -62,6 +62,31 @@ export interface TableScene {
   flatten(ex: number, fade: number): void;
   /** The world place of a point of the relief's frame. */
   world(v: THREE.Vector3): THREE.Vector3;
+  /** The start key's lamp (its ring): dark while the picked mission's world is built, lit once it is ready, blinking
+   * while a press is kept for it. */
+  lamp(state: StartLamp): void;
+}
+
+/** The start key's lamp: its world not ready, ready, or a press kept until it is. */
+export type StartLamp = 'dark' | 'lit' | 'blink';
+
+/** The start lamp's colours: lit (cerise, the picked mission's), and dark (an unlit bulb). */
+const LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), LAMP_DARK = new THREE.Color(0.1, 0.07, 0.08);
+/** How often a kept press blinks the lamp, Hz. */
+const BLINK_HZ = 2.5;
+
+/** Each model file as loaded, kept for the page (the table is built again after every battle, from clones: their
+ * geometries and materials the file's, freed on the GPU with the table and sent again when drawn). */
+const LOADED = new Map<string, Promise<THREE.Group>>();
+/** Model file `url`'s scene, loaded once a page. */
+function loaded(url: string): Promise<THREE.Group> {
+  let q = LOADED.get(url);
+  if (!q) {
+    // (Its meshes marked shared, and so every clone's: the table frees none of them, tableScreen.ts `freeScene`.)
+    q = gltfLoader().loadAsync(url).then(g => { g.scene.traverse(o => { o.userData.shared = true; }); return g.scene; });
+    LOADED.set(url, q); q.catch(() => LOADED.delete(url));
+  }
+  return q;
 }
 
 /** Packed model `id` (an aircraft or a gun of the game), its longest side `length` m, standing on y = 0 with its middle
@@ -69,7 +94,7 @@ export interface TableScene {
 async function deskModel(id: string, length: number): Promise<THREE.Group | null> {
   const url = MODELS[id];
   if (!url) return null;
-  const root = (await gltfLoader().loadAsync(url)).scene, g = new THREE.Group();
+  const root = (await loaded(url)).clone(true), g = new THREE.Group();
   for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
   root.traverse(o => {
     if ((o.userData as { hiddenByDefault?: boolean }).hiddenByDefault) o.visible = false;
@@ -263,7 +288,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   statusPlate.position.set(-1.5, TABLE.top, -0.4); statusPlate.rotation.set(-0.18, 0.5, 0, 'YXZ');
   missionPlate.position.set(1.5, TABLE.top, -0.4); missionPlate.rotation.set(-0.18, -0.5, 0, 'YXZ');
   const keyTag = paint(128, 128, p => p.rect(6, 6, 116, 116, '#e6dcc0', 12));
-  const go = pushButton(START_KEY.size, legend('play', INK.light), 0x45484e), goRing = new THREE.Mesh(new THREE.TorusGeometry(START_KEY.size * 0.92, 0.006, 6, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.9), toneMapped: false }));
+  const go = pushButton(START_KEY.size, legend('play', INK.light), 0x45484e), goRing = new THREE.Mesh(new THREE.TorusGeometry(START_KEY.size * 0.92, 0.006, 6, 48), new THREE.MeshBasicMaterial({ color: LAMP_DARK.clone(), toneMapped: false }));
   go.position.set(START_KEY.x, TABLE.top, START_KEY.z); go.rotation.y = -0.35;
   goRing.rotation.x = Math.PI / 2; goRing.position.set(START_KEY.x, TABLE.top + 0.005, START_KEY.z);
   const tagFace = face(0.09, 0.09, keyTag.texture);
@@ -294,7 +319,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     shelf.set(o.id, { tile: o, spin, unit, base, tag, lamp: lampMesh, hit, boughtAt: -1 });
   }
 
-  let picked: string | null = null, startedAt = 0;
+  let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark';
   /** A model dimmed (too dear: its materials swapped for darkened copies) or put back. */
   const dim = (unit: THREE.Group | null, on: boolean) => unit?.traverse(o => {
     const mesh = o as THREE.Mesh, kept = mesh.userData as { lit?: THREE.Material; dark?: THREE.Material };
@@ -320,6 +345,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       }
       const f = pick ? flags.get(pick) : undefined, q = pick ? balances.get(pick) : undefined;
       ring.visible = glow.visible = fort.visible = homeRing.visible = !!f;
+      // (The last pick's yarn freed, not only taken off: a pick makes its own.)
+      for (const tube of yarn.children as THREE.Mesh[]) { tube.geometry.dispose(); (tube.material as THREE.Material).dispose(); }
       yarn.clear();
       if (f && q) {
         ring.position.copy(f.group.position).y += 0.006; glow.position.copy(f.group.position).y += 0.1;
@@ -346,7 +373,10 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     },
     update(t) {
       lamp.rotation.z = Math.sin(t * 1.1) * 0.02; lamp.rotation.x = Math.sin(t * 0.8 + 1) * 0.012;
-      ring.scale.setScalar(1 + 0.08 * Math.sin(t * 3)); goRing.scale.setScalar(1 + 0.04 * Math.sin(t * 3));
+      ring.scale.setScalar(1 + 0.08 * Math.sin(t * 3));
+      const isOn = lampState === 'lit' || (lampState === 'blink' && (t * BLINK_HZ) % 1 < 0.5);
+      (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? LAMP_LIT : LAMP_DARK);
+      goRing.scale.setScalar(lampState === 'lit' ? 1 + 0.04 * Math.sin(t * 3) : 1);
       const f = picked ? flags.get(picked) : undefined;
       tanks.forEach(s => {
         const road = f?.roads[s.k];
@@ -371,6 +401,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       for (const s of tanks) s.tank.scale.setScalar(Math.max(0.02, fade));
     },
     world: v => table.localToWorld(v.clone()),
+    lamp: state => { lampState = state; },
   };
   self.show(m, null, 0);
   return self;
@@ -380,7 +411,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
 async function loadEnemy(): Promise<THREE.Group | null> {
   const url = Object.values(import.meta.glob<string>('../../../packed/vehicles/t72.glb', { query: '?url', import: 'default', eager: true }))[0];
   if (!url) return null;
-  const root = (await gltfLoader().loadAsync(url)).scene, g = new THREE.Group();
+  const root = (await loaded(url)).clone(true), g = new THREE.Group();
   for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
   root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
   const b = new THREE.Box3().setFromObject(root), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = 0.05 / Math.max(size.x, size.z);
