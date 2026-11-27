@@ -52,7 +52,7 @@ const watchPage = page => page.evaluate(() => {
   const tick = now => {
     const l = document.getElementById('loading');
     if (l && l.getClientRects().length && getComputedStyle(l).visibility !== 'hidden' && Number(getComputedStyle(l).opacity) > 0) o.sawLoading = true;
-    if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) o.late.push(Math.round(now - last)); }
+    if (!w.__strike) { o.gaps.push(now - last); if (now - last > 25) { o.late.push(Math.round(now - last)); o.where = o.where ?? []; o.where.push(`${Math.round(now - last)} ms on ${document.querySelector('[data-smoke]:not([style*="none"])')?.getAttribute('data-smoke') ?? '?'} table ${w.__table?.view ?? '-'} world ${w.__table?.model?.().shown ?? '-'}`); } }
     last = now;
     requestAnimationFrame(tick);
   };
@@ -152,6 +152,7 @@ try {
   // The table's p99 gap (the target is 16.6 ms, as for the battle; only the hard limit above fails the check here, on a
   // machine the other sessions share).
   const gaps = [...watched.gaps].sort((a, b) => a - b), p99 = gaps.length ? gaps[Math.floor(0.99 * (gaps.length - 1))] : 0;
+  if (process.env.SMOKE_WHERE) console.log('smoke:owner late frames', JSON.stringify((await page.evaluate(() => window.__smokeOwner.where ?? [])).sort((x, y) => parseInt(y) - parseInt(x)).slice(0, 12)));
   steps.push(`off the battle: ${gaps.length} frames, p99 ${p99.toFixed(1)} ms (target 16.6), latest ${late} ms`);
 } catch (e) {
   errors.push(`stopped: ${(e && (e.message || String(e))).split('\n')[0] || '(no message)'}`);

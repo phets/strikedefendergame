@@ -581,8 +581,6 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
       }
-      // The battle chain's last quad for the canvas built in the background (daylight.ts warmCanvas).
-      await (look.post as unknown as { warmCanvas?(): Promise<void> } | undefined)?.warmCanvas?.();
       // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
       // on the battle's first frame.
       const probe = new THREE.RenderTarget(1, 1);

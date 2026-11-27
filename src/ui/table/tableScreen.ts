@@ -233,7 +233,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   // without; the world shown, its pass and camera, the relief's heights it covers (kept to put back).
   const worldHolder = new THREE.Scene(), worldCam = new THREE.PerspectiveCamera();
   let worldPass: ReturnType<typeof pass> | null = null;
-  let worldOn: TableWorld | null = null;
+  let worldOn: TableWorld | null = null, warmStop: AbortController | null = null;
+  const warmed = new WeakSet<TableWorld>();
   const warmLog: object[] = [];
   let canvasWarm = false;
   /** The table's chain drawn once into a target of its last frame's format (lastFrame, the dive's end), its pipelines
@@ -412,7 +413,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // made afterwards.)
     tableCamera(worldCam, camera, reliefFrame(s));
     tw.update(worldCam);
-    await warmWorld(tw);
+    // (Once a world: laid in again at once on the way back from its battles. Stopped if the table hands the world back
+    // first: left running, a warm-up drew on through the battle, its targets piling up a trip.)
+    if (!warmed.has(tw)) {
+      warmStop = new AbortController();
+      try { await warmWorld(tw, warmStop.signal); } catch { return; } finally { warmStop = null; }
+      warmed.add(tw);
+    }
     if (!s || worldOn !== tw || !worldPass) return;
     tw.shadowsAgain();
     const r = s.relief, pos = r.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, heights = new Float32Array(pos.count);
@@ -425,7 +432,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** Every shader the world's pass on the table draws with built before it is laid in, off the screen, a slice a
    * frame, each pipeline made by the GPU's own compiler in the background (as lookView.ts warmBehind does for the
    * battle's passes): laid in at once, it built them all in one frame (1.3 s, and 10.7 s in the smoke). */
-  const warmWorld = async (tw: TableWorld) => {
+  const warmWorld = async (tw: TableWorld, signal: AbortSignal) => {
     const scene = tw.scene;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     // (Through the table's own world pass, its scene swapped in for the warm-up's draws only (the table's frames meanwhile
@@ -454,9 +461,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     };
     const t0 = performance.now();
     try {
-      warmLog.push({ slices: (await warmInSlices(scene, draw)).frames, ms: Math.round(performance.now() - t0) });
+      warmLog.push({ slices: (await warmInSlices(scene, draw, signal)).frames, ms: Math.round(performance.now() - t0) });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
-      for (let k = 0; k < 2; k++) { warmLog.push({ whole: k }); await draw(); }
+      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); warmLog.push({ whole: k }); await draw(); }
     } finally { target.dispose(); }
     // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
     // writes waited on it, 0.5 to 0.7 s each.)
@@ -467,6 +474,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** The world handed back (the battle's own again), the relief as it was. */
   const hideWorld = () => {
     // (On the table already while its shaders were built, not yet laid in: handed back all the same.)
+    warmStop?.abort();
     worldOn?.setOnTable(false);
     worldOn = null; asking = null;
     if (worldPass) worldPass.scene = worldHolder;
