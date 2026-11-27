@@ -13,6 +13,10 @@ The radio's lines are recorded once with ElevenLabs, using the nine approved pre
 | light | Will |
 | heavy | Adam |
 | controller | Matilda |
+| hog12 (Hog one-two) | Bill, proposed: **for the owner to hear before generating** |
+| viper22 (Viper two-two) | Charlie, proposed: **for the owner to hear before generating** |
+
+The voices, their IDs and settings are in `voices.json`. To swap a proposed voice, change its ID there.
 
 All clips use eleven_multilingual_v2. The game loads every clip listed in `src/audio/voices/manifest.json`. An unrecorded clip is simply silent, and `tests/voiceCoverage.test.ts` fails when a radio event has no clip in the manifest.
 
