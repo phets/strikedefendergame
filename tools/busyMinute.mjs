@@ -43,7 +43,7 @@ try {
   }
   const prof = process.env.BUSY_PROFILE, pcdp = prof ? await page.context().newCDPSession(page) : null;
   const alloc = process.env.BUSY_ALLOC, acdp = alloc ? await page.context().newCDPSession(page) : null;
-  if (acdp) { await acdp.send('HeapProfiler.enable'); await acdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); }
+  if (acdp) { await acdp.send('HeapProfiler.enable'); await acdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: !process.env.BUSY_OLD }); }
   if (pcdp) { await pcdp.send('Profiler.enable'); await pcdp.send('Profiler.setSamplingInterval', { interval: 250 }); await pcdp.send('Profiler.start'); }
   const r = await page.evaluate(async ({ plan, seconds }) => {
     console.timeStamp('busy-sync');

@@ -8,6 +8,7 @@
  * @module
  */
 import { frameSteps, newClock } from '../rules/clock';
+import { retainedSvg } from '../ui/retainedSvg';
 import { clockPlate } from '../ui/clockPlate';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
@@ -211,6 +212,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
+  const overlayKept = retainedSvg(overlay);
   const status = root.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
   const orders = listenOrders(canvas, {
@@ -496,7 +498,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     syncGfx();
     const spots = spotViews(), scene = { ...ground, az: () => camera.az };
     const boards = `${waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positions.map(position => positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })).join('')}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
+    // (Kept alive between frames, its numbers written in place: src/ui/retainedSvg.ts.)
+    overlayKept.set(`<svg>${marksDefs()}${boards}${marksGroup(`${positions.map(position => positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })).join('')}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`);
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);

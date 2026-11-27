@@ -176,10 +176,9 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const isStruck = kind === 'gun' && lastUnits.some(u => u.health > 0 && Math.hypot(u.x - h.x, u.y - h.y) < GUN.struck);
       kept.set(k === 0 ? key0 : `${key0}:${k}`, { x: h.x, y: h.y, z: heightAt(h.x, h.y), t: t0 + k * SIZE[kind].gap * (0.8 + 0.4 * seed), kind, seed, isStruck });
     });
-    // (Every hit of the group marked as seen, whether drawn as itself or folded into the wall.)
-    for (const h of group) seen.add(`${h.t}:${h.x}:${h.y}`);
   };
-  const seen = new Set<string>();
+  // How many of the landed hits have been taken (they only ever grow at their end; a restart starts them again).
+  let taken = 0;
 
   /** A sprite of layer `L` turned to the camera at `at` (three's frame), `size` m across, its tint. */
   const sprite = (L: ReturnType<typeof layer>, at: THREE.Vector3, size: number, a: number, b: number, c: number, w: number, camera: THREE.Camera) => {
@@ -324,12 +323,16 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       for (const L of layers) L.n = 0;
       lastUnits = units;
       // (Game time gone back, a restart: what was seen is forgotten, so the new run's kills and hits are drawn.)
-      if (time < lastTime - 0.5) { seen.clear(); seenDead.clear(); kept.clear(); }
+      if (time < lastTime - 0.5 || landed.length < taken) { taken = 0; seenDead.clear(); kept.clear(); }
       lastTime = time;
-      // New hits, by their strike (all that burst in the same step).
-      const byStep = new Map<number, BurstPose[]>();
-      for (const h of landed) if (time - h.t < KEEP_S && !seen.has(`${h.t}:${h.x}:${h.y}`)) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]);
-      for (const g of byStep.values()) add(g, gunStarts);
+      // New hits since the last frame (the landed hits' end: no key built nor kept for each hit every frame, which was
+      // most of the garbage left in a busy minute's old space, tools/busyMinute.mjs), by their strike.
+      if (landed.length > taken) {
+        const byStep = new Map<number, BurstPose[]>();
+        for (let k = taken; k < landed.length; k++) { const h = landed[k]!; if (time - h.t < KEEP_S) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]); }
+        taken = landed.length;
+        for (const g of byStep.values()) add(g, gunStarts);
+      }
       // A vehicle knocked out pops again a moment later, then burns under a tall thin column.
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);
