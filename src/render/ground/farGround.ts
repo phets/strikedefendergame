@@ -70,8 +70,9 @@ export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchF
   return drain(farRoadsInPieces(roads, grid, patch, surfaceAt));
 }
 
-/** `farRoads` in pieces (src/render/look/paced.ts): a yield every few dozen roads and through its bounds. */
-export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): Pieces<THREE.Mesh> {
+/** `farRoads` in pieces (src/render/look/paced.ts): a yield every few dozen roads and through its bounds; out to `reach`
+ * m round the patch's middle (REACH; the map room's relief bake, the whole area). */
+export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, reach = REACH): Pieces<THREE.Mesh> {
   const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2;
   const pos: number[] = [], col: number[] = [], across: number[] = [], idx: number[] = [];
   for (const [nr, r] of roads.entries()) {
@@ -80,7 +81,7 @@ export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patc
     const half = Math.max(1.5, (r.width ?? 4) / 2);
     for (let k = 1; k < r.pts.length; k++) {
       const [ax, ay] = r.pts[k - 1]!, [bx, by] = r.pts[k]!, len = Math.hypot(bx - ax, by - ay);
-      if (len < 0.01 || outside((ax + bx) / 2, (ay + by) / 2) < -BLEND || Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > REACH) continue;
+      if (len < 0.01 || outside((ax + bx) / 2, (ay + by) / 2) < -BLEND || Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > reach) continue;
       const nx = -(by - ay) / len, ny = (bx - ax) / len, n = Math.max(1, Math.ceil(len / ROAD_EVERY)), base = pos.length / 3;
       for (let j = 0; j <= n; j++) for (const a of [-1, 1]) {
         const x = ax + ((bx - ax) * j) / n + nx * half * a, y = ay + ((by - ay) * j) / n + ny * half * a;
@@ -117,12 +118,13 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   return drain(farGroundInPieces(grid, patch, surfaceAt, colors));
 }
 
-/** `farGround` in pieces (src/render/look/paced.ts): a yield every few rows and through its normals and bounds. */
-export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture): Pieces<THREE.Mesh> {
+/** `farGround` in pieces (src/render/look/paced.ts): a yield every few rows and through its normals and bounds; out to
+ * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area). */
+export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH): Pieces<THREE.Mesh> {
   const b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2, height = farHeight(grid, patch, surfaceAt);
   const outside = outsideOf(patch);
-  const i0 = Math.max(0, Math.floor((cx - REACH - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + REACH - grid.x0) / grid.step));
-  const j0 = Math.max(0, Math.floor((cy - REACH - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + REACH - grid.y0) / grid.step));
+  const i0 = Math.max(0, Math.floor((cx - reach - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + reach - grid.x0) / grid.step));
+  const j0 = Math.max(0, Math.floor((cy - reach - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + reach - grid.y0) / grid.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1;
   const pos = new Float32Array(w * h * 3), wa = new Float32Array(w * h * 4), wb = new Float32Array(w * h * 2), idx: number[] = [];
   for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {

@@ -142,6 +142,11 @@ export interface PatchStep {
    * the world shows
    * while the rest loads (the lead: "show something in the world while it loads rather than a blank page"). */
   stage?(name: string, scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>): Promise<void>;
+  /** How far round the patch's middle the area is drawn in the patch's materials (the far ground, its roads, the
+   * villages, the woods' canopy), m: FAR_REACH; the map room's relief bake asks for the whole area (reliefBake.ts). */
+  reach?: number;
+  /** The woods' canopy hull alone, without the trees (`area` draws both): the relief bake's woods from above. */
+  hull?: boolean;
   /** Awaited between the build's pieces: the world's slicer (src/game/worldBuild.ts) when the world is built behind
    * the sand table, so its every frame stays within the budget; at once without it. */
   step?: Step;
@@ -188,7 +193,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const [groundJson, groundBin, networkJson, buildingsBin, buildingsJson] = ['ground.json', 'ground.bin', 'network.json', 'buildings.bin', 'buildings.json'].map(file) as [string, string, string, string, string];
   const p = (await (await fetch(patchJson)).json()) as PatchFile, n = p.heights.n;
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
-  const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, PLAY = playBox(mid);
+  const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, reach = s.reach ?? FAR_REACH;
+  const PLAY = s.reach ? { x0: mid.x - reach, y0: mid.y - reach, w: 2 * reach, h: 2 * reach } : playBox(mid);
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
   // (One after another behind the sand table, `step` given, so their uploads fall in different frames; at once else.)
   const strips = [[colorStrip, true], [normalStrip, false], [roughStrip, false]] as const, made: THREE.DataArrayTexture[] = [];
@@ -206,10 +212,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
   scene.fog = new THREE.Fog(HAZE, 3000, 12000);
-  if (s.area) BACKDROP = 11000;
+  if (s.area) BACKDROP = Math.max(11000, reach + 500);
   const gridRaw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
   // (With the far ground, the backdrop only beyond its reach: under it, it showed through along long strips.)
-  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? FAR_REACH - 120 : 0), s.step));
+  scene.add(ground, await paced(backdrop(area, gridRaw, p, s.far ? reach - 120 : 0), s.step));
   await s.step?.();
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
@@ -254,6 +260,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     parts.hull = [hull];
     info.trees = woods.stats.total;
     if (s.day) cascadeShadows(scene, sun);
+  } else if (s.hull) {
+    // The woods as their canopy alone, without a tree (the map room's relief bake, seen from straight above).
+    const hull = await paced(canopyHullInPieces(grid, PLAY, 1.5, hullFrom), s.step);
+    hullFrom.value = 0;
+    scene.add(hull);
+    parts.hull = [hull];
   } else if (s.trees) {
     stands = await treeStands(new Float32Array((await bytesOf(patchTrees)).buffer), TREE_FILES);
     scene.add(stands.group);
@@ -281,9 +293,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // The area's ground round the patch, in the patch's materials (farGround.ts).
   if (s.far) {
     const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoadsInPieces>[0] };
-    const fg = await paced(farGroundInPieces(grid, p, bilinear, color), s.step);
+    const fg = await paced(farGroundInPieces(grid, p, bilinear, color, reach), s.step);
     await s.step?.();
-    const fr = await paced(farRoadsInPieces(net.roads, grid, p, bilinear), s.step);
+    const fr = await paced(farRoadsInPieces(net.roads, grid, p, bilinear, reach), s.step);
     await s.step?.();
     scene.add(fg, fr);
     parts.far = [fg, fr];
