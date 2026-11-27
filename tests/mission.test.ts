@@ -118,6 +118,16 @@ describe('the data', () => {
     }
   });
 
+  it("offers ground-unit spots only by its own positions: each within 1.5 km of one, none borrowed from the table", () => {
+    // SURF and HARBOUR once fell back to the table's spots, Geisa's, 6-8 km from Lübeck's positions (the pacing check of
+    // 2026-11-28): a defensive player's units stood where nothing passed.
+    for (const m of Object.values(MISSIONS)) {
+      const b = missionBalance(B, m), at = [b.position, ...(m.positions ?? [])];
+      expect(b.spots, m.id).toEqual(m.spots ?? []);
+      for (const q of b.spots ?? []) expect(Math.min(...at.map(p => Math.hypot(q.x - p.x, q.y - p.y))), `${m.id} ${q.id}`).toBeLessThan(1500);
+    }
+  });
+
   it('names every entry and every position for the radio (spoken, spokenAt)', () => {
     for (const m of Object.values(MISSIONS)) {
       expect(Object.keys(m.spoken ?? {}).sort(), m.id).toEqual(Object.keys(m.entries).sort());
