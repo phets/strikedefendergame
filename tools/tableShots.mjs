@@ -1,0 +1,89 @@
+// The chapter screen's sand table pictured and measured (a video game): the look's page served by vite (closed at the
+// end, no server left running), opened headless on the GPU with a seeded save, then
+//   stills: over the table, a mission picked, the dive's end, after a purchase, a new game;
+//   motion: frames every 120 ms through a pick and a dive;
+//   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps).
+//
+//   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const out = process.argv[2], what = (process.argv[3] ?? 'stills,motion,rungs').split(','), rungs = (process.argv[4] ?? '0,3,4,5,6,7').split(',').map(Number);
+const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
+if (!out) throw new Error('tableShots: node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs] [WxH]');
+mkdirSync(out, { recursive: true });
+// The lead's worst case: 7 of 12 stars, 690 to spend, the viper and the heavy battery bought, NIGHTFALL next.
+const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
+const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5392, strictPort: false, host: '127.0.0.1' } });
+await server.listen();
+const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;
+const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
+const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+
+/** A page on the chapter screen with `save` (none: a new game), `query` added. */
+async function open(save, query = '') {
+  const page = await browser.newPage({ viewport: { width: W, height: H } });
+  page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
+  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { if (s) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); else localStorage.clear(); sessionStorage.setItem('seeded', '1'); } }, save);
+  await page.goto(`${base}?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+  return page;
+}
+const shot = async (page, name) => { await page.screenshot({ path: join(out, name) }); console.log(`tableShots: ${name}`); };
+const settle = page => page.waitForTimeout(1500);
+
+try {
+  if (what.includes('stills')) {
+    const page = await open(SEEDED);
+    await page.waitForTimeout(2500);
+    await shot(page, `table-overview-${W}.png`);
+    await page.click('[data-mission="geisa-4"]', { force: true });
+    await settle(page);
+    await shot(page, `table-mission-${W}.png`);
+    await page.keyboard.press('Escape');
+    await settle(page);
+    await page.click('[data-offer="pig"]', { force: true });
+    await page.waitForTimeout(250);
+    await shot(page, `table-bought-${W}.png`);
+    const h = await page.evaluate(() => window.__table.dive('geisa-4'));
+    await page.waitForTimeout(200);
+    await shot(page, `table-dive-end-${W}.png`);
+    if (h?.frame) writeFileSync(join(out, 'table-handover-frame.jpg'), Buffer.from(h.frame.split(',')[1], 'base64'));
+    console.log(`tableShots: hand-over camera ${JSON.stringify(h?.camera)} frame ${h?.frame?.length ?? 0} chars`);
+    await page.close();
+    const fresh = await open(null);
+    await fresh.waitForTimeout(2500);
+    await shot(fresh, `table-new-game-${W}.png`);
+    await fresh.close();
+  }
+  if (what.includes('motion')) {
+    const page = await open(SEEDED);
+    await page.waitForTimeout(1500);
+    let k = 0;
+    const grab = async n => { for (let i = 0; i < n; i++) { await page.screenshot({ path: join(out, `table-motion-${String(++k).padStart(2, '0')}.png`) }); await page.waitForTimeout(90); } };
+    await grab(8);
+    await page.click('[data-mission="geisa-4"]', { force: true });
+    await grab(12);
+    const dive = page.evaluate(() => window.__table.dive('geisa-4'));
+    await grab(16);
+    await dive;
+    console.log(`tableShots: ${k} motion frames`);
+    await page.close();
+  }
+  if (what.includes('rungs')) {
+    for (const r of rungs) {
+      const page = await open(SEEDED, `rung=${r}&timing=1`);
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.__table.frames(30));
+      const m = await page.evaluate(() => window.__table.frames(120));
+      console.log(`tableShots: rung ${r} at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame (GPU waited), GPU ${m.gpuMs?.toFixed(2) ?? '-'} ms`);
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

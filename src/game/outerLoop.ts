@@ -2,7 +2,7 @@
  * The outer loop on the page (a video game; OL7, bare): what the page plays, chosen by its address. `?mission=<id>`
  * plays that mission (its file laid over the table, the types the player has unlocked in the shop) and ends it on its
  * outcome with the result screen; `?mission=free` plays today's endless battle (the tests' and the screenshots'); no
- * mission shows the chapter screen. Each screen's control loads the page again with the mission it names, so every
+ * mission shows the chapter screen (the sand table, src/ui/table). Each screen's control loads the page again with the mission it names, so every
  * mission starts from a fresh page. The progress is saved after every result (src/game/save.ts). Each screen shown is
  * told to its followers (src/game/outerModel.ts `onScreen`: the sound's hook).
  *
@@ -17,7 +17,8 @@ import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
-import { chapterModel, resultModel, showScreen } from './outerModel';
+import { chapterModel, resultModel, showScreen, type ChapterModel } from './outerModel';
+import { tableScreen } from '../ui/table/tableScreen';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
@@ -43,18 +44,29 @@ function go(id?: string): void {
 /** A screen's host over the whole page. */
 const host = () => document.body.appendChild(document.createElement('div'));
 
-/** The chapter screen of the chapter the player is at (the newest open one), drawn again after each purchase. */
-function showChapter(store: Store, g: Progress): void {
+/** The chapter screen of the chapter the player is at (the newest open one): the sand table (src/ui/table), its
+ * purchases saved as they are made; the plain screen (src/ui/outer/outerScreens.ts) if the table cannot be drawn. */
+function showChapter(store: Store, g: Progress, table: Balance): void {
   const at = host();
   // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
   // so it would stay over the chapter for good (the owner's "loading bar stuck at 0%", 2026-11-26).
   document.getElementById('loading')?.remove();
-  const draw = (p: Progress) => chapterScreen(at, chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS)), go, id => {
-    const after = buyOffer(p, CHAPTERS[chapterAt(p, OUTER, CHAPTERS)]!, id);
-    saveProgress(store, after);
-    draw(after);
+  const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
+  let p = g;
+  const model = () => chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS));
+  const buy = (id: string) => {
+    const after = buyOffer(p, c, id);
+    if (after === p) return null;
+    p = after;
+    saveProgress(store, p);
+    return model();
+  };
+  tableScreen(at, c, MISSIONS, table, model(), { play: go, buy }).catch(e => {
+    console.error(e);
+    at.replaceChildren();
+    const draw = (m: ChapterModel) => chapterScreen(at, m, go, id => { const m2 = buy(id); if (m2) draw(m2); });
+    draw(model());
   });
-  draw(g);
   showScreen({ is: 'chapter' });
 }
 
@@ -98,7 +110,7 @@ export function beginPlay(table: Balance): Play | undefined {
   if (id === 'free') return { seed: 1985 };
   const store = storeOf(), g = loadProgress(store, CHAPTERS[0]?.start ?? []);
   const m = id ? MISSIONS[id] : undefined, c = id ? chapterOf(id) : undefined;
-  if (!m || !c) { showChapter(store, g); return undefined; }
+  if (!m || !c) { showChapter(store, g, table); return undefined; }
   Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
   showScreen({ is: 'mission', id: m.id });
   return { seed: m.seed, watch: s => watchMission(store, g, c, m, s), ...(m.look?.camera ? { camera: m.look.camera } : {}) };

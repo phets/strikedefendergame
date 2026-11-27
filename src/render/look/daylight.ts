@@ -22,10 +22,10 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
+// The grade's numbers are shared with the chapter screen's sand table (grade.ts; saturation 1.25 in step 4, the lead on
+// step 6: "rich but natural", not acid meadows and orange roofs).
+import { GRADE, graded as gradeOf } from './grade';
 
-/** The grade's saturation (1.25 in step 4; the lead on step 6: "rich but natural", not acid meadows and orange
- * roofs). */
-const SATURATION = 1.08;
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
 export const SUN = { el: 38, az: 200 } as const;
 /** The haze's colour near the horizon (the sky's own there, a little greyed). */
@@ -80,7 +80,7 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   scene.fog = null;
   scene.fogNode = fog(vec3(HAZE.r, HAZE.g, HAZE.b), far.max(low.mul(0.35)));
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = GRADE.exposure;
   void VALLEY;
 }
 
@@ -149,7 +149,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   /** The grade: richer colour, and contrast round mid-grey (0.18 linear). The contrast is a power round mid-grey, so it
    * steepens the middle without crushing the shade to black (a straight line round 0.18 took 0.05 to 0.02: step 5's
    * black shade under the woods). */
-  const grade = (lit: THREE.Node<'vec3'>) => saturation(lit, float(tuned('sat', SATURATION))).max(1e-4).div(0.18).pow(vec3(1.12)).mul(0.18);
+  const grade = (lit: THREE.Node<'vec3'>) => gradeOf(lit, tuned('sat', GRADE.saturation));
   // The full chain: the scene with its normals and motion, GTAO, the grade, TRAA.
   const scenePass = pass(scene, camera);
   // (No velocity written by the scene: with it three keeps every instanced mesh's previous matrices, copying and
