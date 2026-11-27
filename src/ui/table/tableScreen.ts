@@ -468,6 +468,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     pos.needsUpdate = true;
     worldPass.scene = tw.scene;
     model = { tw, cam: worldCam, heights };
+    // (The checks' clock: the world laid into the table (tools/smokeOwner.mjs).)
+    (window as unknown as { __tableLaidAt?: number }).__tableLaidAt ??= performance.now();
     lastSeen.fill(NaN);
     canvasWarm = true;
   };
@@ -500,7 +502,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       await Promise.all(promises);
     };
     try {
-      await warmInSlices(scene, draw, signal);
+      await warmInSlices(scene, draw, signal, undefined, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await draw(); }
     } finally { target.dispose(); }
@@ -710,6 +712,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   // is built; and the checks' hook is set (tools/smokeOwner.mjs looks for a drawn screen).
   document.getElementById('loading')?.remove();
   root.dataset.smoke = 'chapter';
+  // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
+  (window as unknown as { __tableShownAt?: number }).__tableShownAt ??= performance.now();
   hook.builtMs = Math.round(performance.now() - startedAt);
   hook.ready = true;
 
