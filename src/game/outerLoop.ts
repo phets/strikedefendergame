@@ -22,6 +22,7 @@ import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen, type ChapterModel } from './outerModel';
 import { tableScreen } from '../ui/table/tableScreen';
+import { loadStopwatch } from '../ui/stopwatch';
 import { pageGpu, type Gpu } from './gpu';
 import { FADE_S, type BattleRun, type Handover, type Place, type PrepareWorld, type TableScreen, type World } from './stage';
 import { worldOf } from './worldBuild';
@@ -138,7 +139,12 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
     buy,
   } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => go(id), buy };
-  (page ? Promise.resolve(page.gpu) : pageGpu()).then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).then(t => { screen = t; }).catch(e => {
+  (page ? Promise.resolve(page.gpu) : pageGpu()).then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).then(t => {
+    screen = t;
+    // The battle's stopwatch loaded behind the table while it idles (kept for every battle: src/ui/stopwatch.ts), so
+    // the first dive does not wait on it.
+    if (page) requestIdleCallback(() => void loadStopwatch(page.gpu.renderer).catch(e => console.error(e)), { timeout: 3000 });
+  }).catch(e => {
     console.error(e);
     document.getElementById('loading')?.remove();
     at.replaceChildren();
