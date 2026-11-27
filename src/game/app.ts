@@ -39,6 +39,7 @@ import { egressTracker, flightPoseOf } from './egress';
 import { drawnFlight } from './drawnPass';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
+import { limitsForPlace } from './cameraBox';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
 import { newRadioWatch, radioEvents } from './radioEvents';
@@ -185,7 +186,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
  * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
  * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
 export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
-  const { gpu, makeView, limits, viewDrawsAir, audio } = kit;
+  const { gpu, makeView, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   root.style.display = 'contents';
   // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
@@ -193,6 +194,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const scope = new AbortController(), signal = scope.signal;
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
+  // The camera held over this mission's own patch (src/game/cameraBox.ts), not the page's first patch: a Lübeck
+  // mission's camera held to Geisa's box left the map at the first pan.
+  const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
   const battle = newBattle(routesOf(graphOf(area.roads), BALANCE), BALANCE, play.seed);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
