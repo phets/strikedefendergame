@@ -24,7 +24,7 @@ import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
-import { nextFrame, reliefOf, type Relief } from './relief';
+import { bakedLook, bakedUv, nextFrame, reliefOf, type Relief } from './relief';
 import { bunkerDoor, cableTray, cageLamp, chair, crates, droppedCable, extinguisher, filingCabinet, padlock, radioDesk, situationMap, statusBoard, wallClock, type StatusLine } from './roomKit';
 import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
 import { chapterPlaces, TABLE } from './tableScene';
@@ -366,7 +366,12 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
       const map = (relief.mesh.material as THREE.MeshStandardMaterial).map!, edge = uniform(q.seat.state === 'open' ? 1.3 : -0.4, 'float');
       const at = uv().x.mul(0.85).add(uv().y.mul(0.15)).add(mx_noise_float(uv().mul(vec2(14, 7))).mul(0.07));
       const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0 });
-      mat.colorNode = mix(color(PLASTER), texture(map).rgb, edge.sub(at).div(0.05).clamp(0, 1));
+      // Its paint: the area's baked look where it has one (the world as the battle draws it, the main table's look),
+      // its cut read off the whole area's picture; else the relief's own painted map.
+      const baked = await bakedLook(c.area, ktx2);
+      const paint = baked ? (() => { const u = bakedUv(baked, relief.cut); return texture(baked.map, uv().mul(vec2(...u.scale)).add(vec2(...u.offset))); })() : texture(map);
+      if (baked) map.dispose();
+      mat.colorNode = mix(color(PLASTER), paint.rgb, edge.sub(at).div(0.05).clamp(0, 1));
       (relief.mesh.material as THREE.Material).dispose();
       relief.mesh.material = mat;
       // (No shadows on a far table: cheap, and the full table's lamp would speckle it.)
