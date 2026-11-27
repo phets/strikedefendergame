@@ -300,7 +300,8 @@ export function bakedLook(id: string, ktx2: { loadAsync(url: string): Promise<TH
   if (!q) {
     const json = bakedFile(id, 'json'), pic = bakedFile(id, 'ktx2');
     q = !json || !pic ? Promise.resolve(null) : (async () => {
-      const box = (await (await fetch(json)).json()) as Baked['box'];
+      // (Its file: { box, width, height, patch }; the box m in the area's frame, the picture's first row its north edge.)
+      const { box } = (await (await fetch(json)).json()) as { box: Baked['box'] };
       const map = await ktx2.loadAsync(pic);
       map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
       return { map, box };
