@@ -41,6 +41,7 @@ import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
+import { newRadioWatch, radioEvents } from './radioEvents';
 import { hasWebGpu, pageGpu, type Gpu } from './gpu';
 import type { BattleRun, Handover } from './stage';
 import type { Play } from './outerLoop';
@@ -184,6 +185,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
   const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, play.seed);
+  // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
+  const radioWatch = play.mission ? newRadioWatch(battle) : null;
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
   const cash = Number(new URLSearchParams(location.search).get('cash') ?? (window as { __startCash?: number }).__startCash ?? 0);
@@ -505,6 +508,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
     view.draw(snapshot);
     // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
+    if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
     audio.hear(snapshot);
     // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
