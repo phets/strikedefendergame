@@ -26,6 +26,7 @@
 
 import { dormer, hippedRoof, roofWindow } from './roofForms';
 import { type DormerPlan, ridgeTurns, roofPlan, sidesOf } from './roofRules';
+import { drain, type Pieces } from '../look/paced';
 
 /** A strip of the trim sheet (trim.json `strips`). */
 export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
@@ -73,6 +74,8 @@ const PLINTH = 0.6, STOREY = 3, SKIRT = 0.8;
 const EAVES_OUT = 0.5, GABLE_OUT = 0.3;
 /** A building of a garage's area taller than this, m, is a small house. */
 const SMALL_HOUSE = 4.5;
+/** The footprints made between two yields of the pieces (a few milliseconds' work). */
+const HOUSES_PIECE = 4;
 /** How high a shed's or garage's walls stand, m (the map's top for them is often a house's guess). */
 const LOW_WALLS = { shed: 2.6, garage: 2.8 } as const;
 /** A storey's height to the eaves, m (a floor and its ceiling), and the roof's height at most over the walls' (the lead's
@@ -186,14 +189,22 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 
 /** The shapes of every footprint in `list` (the module comment). */
 export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Shapes {
+  return drain(houseShapesInPieces(list, trim, seed, groundAt, roadAt));
+}
+
+/** `houseShapes` in pieces (src/render/look/paced.ts): a yield every HOUSES_PIECE footprints, so the sand table's
+ * frames go on while a world builds behind them. The same shapes. */
+export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Pieces<Shapes> {
   const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [], inside = othersIndex(list);
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
-  list.forEach((given, n) => {
+  for (let n = 0; n < list.length; n++) {
+    if (n % HOUSES_PIECE === HOUSES_PIECE - 1) yield;
+    const given = list[n]!;
     // On the drawn ground: the walls from its lowest under the outline, the map's height kept over it.
     const f: Footprint = given.ground ? { ...given, base: given.ground.min, top: given.ground.min + (given.top - given.base) } : given;
     const rnd = seeded(seed * 7919 + n), { area } = ringArea(f.ring);
-    if (area < 4) return;
+    if (area < 4) continue;
     // By area, as trim.json's looks say; but a building of a garage's area as tall as a house is a small house (the
     // first pictures had such cottages as tall grey boxes).
     const byArea = LOOKS.find(l => area < l.below)!.look, box = orientedBox(f.ring);
@@ -221,7 +232,8 @@ export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985,
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
     built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge });
-  });
+  }
+  yield;
   return {
     position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
     tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), size: new Float32Array(B.size), index: new Uint32Array(B.idx), chimneys, counts, built, feet: B.feet,

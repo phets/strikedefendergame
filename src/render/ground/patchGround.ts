@@ -9,6 +9,8 @@
  *
  * @module
  */
+import { stripPixels } from './stripPixels';
+import { drain, vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
@@ -32,43 +34,28 @@ const NORMAL_STRENGTH = 1.0;
 
 /** The patch's heights as a mesh, three's axes. */
 export function patchMesh(p: PatchFile, heights: Float32Array): THREE.BufferGeometry {
+  return drain(patchMeshInPieces(p, heights));
+}
+
+/** `patchMesh` in pieces (src/render/look/paced.ts): its heights set and its normals made a stretch at a time. */
+export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
   const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   // The plane's rows run from its far (north) edge; the heights' from the south.
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!);
+  for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!); if (r % 128 === 127) yield; }
   geo.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
-  geo.computeVertexNormals();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
   return geo;
-}
-
-/** The mip chain of `layers` square RGBA8 images (`side` px, stacked in `data`), each level a box filter of the one
- * before, every level's layers stacked as the GPU upload wants them. */
-export function mipChain(data: Uint8Array, side: number, layers: number): { data: Uint8Array; width: number; height: number }[] {
-  const out = [{ data, width: side, height: side }];
-  for (let s = side; s > 1;) {
-    const prev = out.at(-1)!.data, half = s >> 1, next = new Uint8Array(half * half * 4 * layers);
-    for (let l = 0; l < layers; l++) {
-      const src = l * s * s * 4, dst = l * half * half * 4;
-      for (let y = 0; y < half; y++) for (let x = 0; x < half; x++) for (let c = 0; c < 4; c++) {
-        const a = src + ((2 * y) * s + 2 * x) * 4 + c, b = a + s * 4;
-        next[dst + (y * half + x) * 4 + c] = (prev[a]! + prev[a + 4]! + prev[b]! + prev[b + 4]! + 2) >> 2;
-      }
-    }
-    out.push({ data: next, width: half, height: half });
-    s = half;
-  }
-  return out;
 }
 
 /** A strip of `layers` square images stacked top to bottom (one image file) as a texture array with its whole mip
  * chain. three r186's WebGPU backend uploads only the first level of a DataArrayTexture, and its own mipmap pass gave
  * flat colours here; so three makes the texture with room for every level, and the levels made on the CPU (mipChain)
  * are then written into it on the GPU, layer by layer. */
-export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean): Promise<THREE.DataArrayTexture> {
-  const bmp = await createImageBitmap(await (await fetch(url)).blob());
-  const side = bmp.width, canvas = new OffscreenCanvas(side, side * layers), ctx = canvas.getContext('2d')!;
-  ctx.drawImage(bmp, 0, 0);
-  const data = new Uint8Array(ctx.getImageData(0, 0, side, side * layers).data.buffer);
+export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean, step?: Step): Promise<THREE.DataArrayTexture> {
+  // (Read and filtered off the page's thread: src/render/ground/stripPixels.ts.)
+  const chain = await stripPixels(await (await fetch(url)).blob(), layers), side = chain[0]!.width, data = chain[0]!.data;
   const tex = new THREE.DataArrayTexture(data, side, side, layers);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -77,8 +64,11 @@ export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string
   tex.anisotropy = 16;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
+  // (Each upload in a slice of its own behind the sand table: three arrays of 33 MB in one frame held it.)
+  await step?.();
   renderer.initTexture(tex);
-  writeMips(renderer, tex, mipChain(data, side, layers), layers);
+  await step?.();
+  writeMips(renderer, tex, chain, layers);
   return tex;
 }
 
