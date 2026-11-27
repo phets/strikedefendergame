@@ -8,6 +8,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { diffuseColor, mrt, vec4 } from 'three/tsl';
 import { decodeGrid, LAND, type AreaFile, type Grid } from '../../area/area';
 import { paint } from './tableArt';
 import { cutRound, type Cut } from './cut';
@@ -261,10 +262,24 @@ export async function makeRelief(id: string, places: readonly [number, number][]
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0 }));
+  const top = new THREE.MeshStandardNodeMaterial({ map, roughness: 0.8, metalness: 0 });
+  // (Its top marked in the table's albedo target (RELIEF_MARK in the alpha, every other surface's is its opacity): the
+  // world laid in is drawn only where the room sees the top, never over the frame round it (tableScreen.ts).)
+  markTop(top);
+  const mesh = new THREE.Mesh(geo, top);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
   return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };
+}
+
+/** The relief's top's mark in the table chain's albedo target's alpha: halfway (an opaque surface writes its opacity, 1,
+ * and nothing drawn leaves 0; the target may hold eight bits, so a mark past 1 read as 1). */
+export const RELIEF_MARK = 0.5;
+
+/** Marks `material` as a relief's top (RELIEF_MARK in the table chain's albedo alpha): every material the top is given
+ * (the build's sweep, buildSweep.ts) carries it. */
+export function markTop(material: THREE.NodeMaterial): void {
+  material.mrtNode = mrt({ albedo: vec4(diffuseColor.rgb, RELIEF_MARK) });
 }
 
 /** The model's cut sides, from its edge down to its foot (y = 0), in `color`. */
