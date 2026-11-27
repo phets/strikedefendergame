@@ -3,6 +3,20 @@
 // (vite.config.ts); a page opened from disk is a secure context, so WebGPU works in it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { missingHere } from './packedNames.mjs';
+
+// The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
+// game's): the build stops, naming them and the way to get them, as the look's build does (tools/lookGame.mjs). Vite
+// leaves a missing file as a fetch at run time, which a page opened from disk cannot do: the stopwatch's model missing
+// built a page whose battle never started.
+{
+  const missing = missingHere();
+  if (missing.length) {
+    console.error(`inline: ${missing.length} packed file(s) the game names are missing here: ${missing.join(', ')}.
+Run npm run pack:copy -- <a checkout that has them>, or npm run pack:assets (needs toktx).`);
+    process.exit(1);
+  }
+}
 
 const DIST = 'dist';
 let html = readFileSync(join(DIST, 'index.html'), 'utf8');
