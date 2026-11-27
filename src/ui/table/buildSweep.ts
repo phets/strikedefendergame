@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { color, float, mix, mx_noise_float, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
-import { bakedLook, bakedUv, type Relief } from './relief';
+import { bakedLook, bakedUv, markTop, type Relief } from './relief';
 
 /** The sweep's look: the bake toned down as on the far tables (`paint`); the brushed front's width and wobble (in the
  * relief's width), the wet band behind it (`wet` wide, `dark` its darkening, `gloss` its roughness), and how fast the
@@ -38,6 +38,7 @@ export async function sweepOn(relief: Relief, area: string, ktx2: { loadAsync(ur
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: old.roughness, metalness: 0 });
   mat.colorNode = mix(mix(texture(old.map).rgb, color(PRIMER), SWEEP.primed), world.mul(float(1).sub(wet.mul(SWEEP.dark))), painted);
   mat.roughnessNode = mix(float(old.roughness), float(SWEEP.gloss), wet);
+  markTop(mat);
   relief.mesh.material = mat;
   old.dispose();
   let shown = 0, lastAt = NaN;
