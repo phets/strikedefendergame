@@ -14,6 +14,7 @@ import type { Gpu } from '../../game/gpu';
 import { loadArea } from '../../game/loadArea';
 import type { Place, World } from '../../game/stage';
 import type { PositionPose } from '../view';
+import { loadStopwatch } from '../../ui/stopwatch';
 import { createLookView } from './lookView';
 
 /** A world with its view: the view taken by the battle drawn on it (src/game/app.ts runBattle). */
@@ -31,7 +32,16 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
   const view = (async () => {
     const area = await loadArea(place.area);
     both.throwIfAborted();
-    const v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); } });
+    // The battle's stopwatch (src/ui/stopwatch.ts, loaded once per page) in the view's overlay for its warm-up, so its
+    // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
+    // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
+    const watch = new URLSearchParams(location.search).has('nowatch') ? null : await loadStopwatch(gpu.renderer);
+    let v: Awaited<ReturnType<typeof createLookView>>;
+    try {
+      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, ...(watch ? { overlayParts: [watch.group] } : {}) });
+    } finally {
+      watch?.group.removeFromParent();
+    }
     // (Freed while its last step ran: let it go now.)
     if (isFreed) { v.dispose(); throw new DOMException('the world was freed', 'AbortError'); }
     built = v;
