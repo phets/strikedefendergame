@@ -46,6 +46,7 @@ import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
 import { warmInSlices, warmUp } from './warmUp';
 import { disposeScene } from '../disposeScene';
+import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -64,6 +65,30 @@ const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
 
+/** The drawn frames' log, when a measure asks for it (tools/busyMinute.mjs sets `window.__frameLog` to an array): each
+ * drawn frame's time since the last one, ms, the game time it showed, s, and when it was done (performance.now), in
+ * threes. */
+const frameLog = () => (globalThis as { __frameLog?: number[] }).__frameLog;
+
+/** The least alpha test given every opaque shadow caster (steadyShadowKeys). */
+const CASTER_ALPHA_TEST = 1e-4;
+
+/** Gives every opaque shadow caster in `scene` a tiny alpha test, once a material. three's shadow pass copies each
+ * caster's alpha test onto its one shadow material, and its setter bumps that material's version whenever the test
+ * goes from none to some (the leaves) and back (the houses, the vehicles): every caster after a flip then had its whole
+ * cache key computed again, about 180 times a frame, a tenth of a busy minute's main thread (tools/busyMinute.mjs).
+ * With every caster tested, the version stays put. (A test at 1e-4 discards nothing of an opaque surface.) */
+function steadyShadowKeys(scene: THREE.Scene, done: WeakSet<THREE.Material>): void {
+  scene.traverse(o => {
+    const m = (o as THREE.Mesh).isMesh && o.castShadow ? (o as THREE.Mesh).material : null;
+    for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+      if (done.has(mat)) continue;
+      done.add(mat);
+      if (mat.alphaTest === 0) mat.alphaTest = CASTER_ALPHA_TEST;
+    }
+  });
+}
+
 /** A small extra view (a picture-in-picture: a second camera on a subject, drawn into a texture the page frames):
  * draws the scene from `camera` into `target` and returns its GPU time, ms (null where timestamps are missing). */
 export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<number | null>;
@@ -76,7 +101,10 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal }
+export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void }
+
+/** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
+const BUILT_SHARE = 0.5;
 
 export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
   const behind = !!options.behind, signal = options.signal;
@@ -113,7 +141,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (!behind) await draw();
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}) });
+  // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
+  const slicer = behind ? frameSlicer(signal ?? new AbortController().signal) : null;
+  const progress = options.onProgress ?? (() => {});
+  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(slicer ? { step: () => slicer.step() } : {}) });
+  progress(BUILT_SHARE * 0.8);
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: cam, patch } = look;
@@ -226,11 +258,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   });
   let lastHud: HudModel | undefined;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v = new THREE.Vector3(), w = new THREE.Vector3();
-  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
+  // (The canvas's size and place read once a frame (measure()): read for every streak, puff and mark, they were 8 % of a
+  // busy minute's main thread, each read a layout query.)
+  let rect = canvas.getBoundingClientRect(), viewH = Math.max(1, rect.height), drawn = 0;
+  const keyed = new WeakSet<THREE.Material>();
+  const measure = () => { rect = canvas.getBoundingClientRect(); viewH = Math.max(1, rect.height); };
+  const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / viewH;
   /** The camera of the frame on the screen, and of the frame being drawn: the page's marks (the SVG overlay, the clicks)
    * follow the picture shown, not the camera already moved for the next frame. */
   const shown = cam.clone(), drawing = cam.clone();
-  const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
+  const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / viewH;
   let inFlight = false, lastGpu: number | null = null;
 
   /** The camera placed where the state says, kept above the drawn ground. */
@@ -269,6 +306,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (isSizing) {
       renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
       renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+      measure();
     }
     const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
     if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
@@ -312,6 +350,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
       // owner at 3 fps: "the symbology lags the 3d view").
       if (inFlight) return;
+      measure();
+      // (Casters added since: the vehicles' and aircraft's models as they come.)
+      if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);
       const now = performance.now();
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
@@ -320,7 +361,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused, guns.starts());
       bits.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
       // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
-      shakeCamera(boom.shake() * (canvas.clientHeight || innerHeight) / 720, s.camera);
+      shakeCamera(boom.shake() * viewH / 720, s.camera);
       cam.zoom = 1 + 0.02 * boom.punch();
       cam.updateProjectionMatrix();
       drawnAt = s.clock.time;
@@ -359,10 +400,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       inFlight = true;
       // The camera this frame is drawn with: the one on the screen once it is shown (project, groundAt, metresPerPx).
       drawing.copy(cam);
+      // (The draws counted over the frame's every pass, for the measures: window.__look.draws.)
+      renderer.info.autoReset = false;
+      renderer.info.reset();
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -373,7 +417,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     },
     groundAt: pick,
     project(p) {
-      const r = canvas.getBoundingClientRect();
+      const r = rect;
       v.set(p.x, p.z, -p.y).project(shown);
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, isVisible: v.z < 1 && v.z > -1 };
     },
@@ -390,6 +434,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // way back: a trip left about 1 GB, one-page-leak-2026-11-27.md).
       report.postFreed = typeof (look.post as { dispose?(): void } | undefined)?.dispose;
       (look.post as { dispose?(): void } | undefined)?.dispose?.();
+      // (The look scene's own share by its own dispose, the Architect's; the rest, the battle's layers, by the walk.)
+      look.dispose();
       disposeScene(look.overlay.scene, [], renderer);
       report.freed = disposeScene(scene, [], renderer);
       units.dispose();
@@ -423,9 +469,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     const offScreen = async () => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); try { await look.render(); } finally { renderer.setRenderTarget(was); } };
     place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {
-      for (const k of likelyRungs(warmFrom)) {
+      const rungs = likelyRungs(warmFrom);
+      for (const [n, k] of rungs.entries()) {
         applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
-        const r = await warmInSlices(scene, offScreen, signal);
+        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
       }
@@ -435,6 +482,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
+  // (Before the shaders are built, so the warm-up builds them with the test.)
+  steadyShadowKeys(scene, keyed);
   if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
   if (behind) { stages.warm = Math.round(performance.now() - t0); return view; }

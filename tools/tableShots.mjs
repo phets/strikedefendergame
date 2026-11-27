@@ -163,8 +163,8 @@ try {
   }
   if (what.includes('trip')) {
     // Three trips to the battle and back on one page (the battle left out): the way back's time, and whether the
-    // renderer's geometries and textures, or the JS heap, grow from trip to trip.
-    const page = await open(SEEDED);
+    // renderer's geometries and textures, or the JS heap, grow from trip to trip (at the first rung given).
+    const page = await open(SEEDED, `rung=${rungs[0]}`);
     await page.waitForTimeout(1500);
     for (let k = 1; k <= 3; k++) {
       const r = await page.evaluate(async () => { const q = await window.__table.trip('geisa-4'); await new Promise(f => setTimeout(f, 2500)); window.gc?.(); return { ...q, heapMb: Math.round(performance.memory.usedJSHeapSize / 1e6) }; });

@@ -49,7 +49,7 @@ export const SLICE = { budgetMs: 6, first: 8, most: 256 } as const;
  * building a draw causes (three's node building, on the main thread) is spread over frames, SLICE.budgetMs at most of
  * each, the batch sized from the last one's time. The draw is the real chain (the shadow pass, the post chain's
  * targets), so what it builds is what the battle uses. Stopped by `signal` (the scene put back as it was). */
-export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>, signal?: AbortSignal): Promise<{ frames: number; meshes: number }> {
+export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<{ frames: number; meshes: number }> {
   const undo: (() => void)[] = [], meshes: THREE.Object3D[] = [];
   scene.traverse(o => {
     if ((o as THREE.Light).isLight) return;
@@ -74,6 +74,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
       for (let k = at; k < end; k++) meshes[k]!.visible = false;
       at = end;
       frames++;
+      onProgress?.(at / meshes.length);
       // (The next batch sized to the budget from this one's time a mesh; doubled at most, never under one.)
       batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, ms)) * batch)));
     }

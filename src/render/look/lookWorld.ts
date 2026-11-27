@@ -25,13 +25,13 @@ export interface LookWorld extends World {
 /** Builds `place`'s world on `gpu` behind the page's screen, stopped by `signal`; `positions`, the positions the
  * missions on the place hold (their posts built and their shaders warmed with the rest, not at the battle's start). */
 export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, positions: readonly PositionPose[] = []): LookWorld {
-  let built: Awaited<ReturnType<typeof createLookView>> | null = null, isDone = false, isFreed = false;
+  let built: Awaited<ReturnType<typeof createLookView>> | null = null, isDone = false, isFreed = false, share = 0;
   const stop = new AbortController();
   const both = AbortSignal.any([signal, stop.signal]);
   const view = (async () => {
     const area = await loadArea(place.area);
     both.throwIfAborted();
-    const v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both });
+    const v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); } });
     // (Freed while its last step ran: let it go now.)
     if (isFreed) { v.dispose(); throw new DOMException('the world was freed', 'AbortError'); }
     built = v;
@@ -45,6 +45,7 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     view,
     ready: view.then(() => undefined),
     isReady: () => isDone,
+    progress: () => (isDone ? 1 : share),
     dispose() {
       if (isFreed) return;
       isFreed = true;

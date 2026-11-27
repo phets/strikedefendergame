@@ -84,7 +84,15 @@ const shim = `<script>(() => {
   });
   // An area's own payload, parsed the first time one of its files is fetched (its time kept as a stage too).
   const readArea = id => { if (!areas.has(id)) { const t0 = performance.now(), el = document.getElementById('payload-' + id), t = JSON.parse(el.textContent); el.remove(); (window.__loading ??= {})['payload-' + id] = Math.round(performance.now() - t0); areas.set(id, { ...t, keys: [...Object.keys(t.files), ...Object.keys(t.alias)] }); } return areas.get(id); };
-  const bytes = (t, key) => { const k = t.alias[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(new Blob([Uint8Array.from(atob(t.files[k]), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
+  // A file's base64 decoded a megabyte at a time, a task each, so a big file never holds the page's frames (the sand
+  // table draws while a world is built behind it: src/game/worldBuild.ts).
+  const decoded = s => { let at = 0; return new ReadableStream({ pull(c) {
+    if (at >= s.length) { c.close(); return; }
+    const part = s.slice(at, at += 1 << 20);
+    c.enqueue(Uint8Array.fromBase64 ? Uint8Array.fromBase64(part) : Uint8Array.from(atob(part), ch => ch.charCodeAt(0)));
+    return new Promise(r => setTimeout(r));
+  } }); };
+  const bytes = (t, key) => { const k = t.alias[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(decoded(t.files[k]).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input.url;
     if (url.startsWith('data:') || url.startsWith('blob:')) return real(input, init);

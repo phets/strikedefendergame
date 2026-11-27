@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { drain, type Pieces } from '../look/paced';
 
 /** A box in the area's frame, m. */
 export interface Box { x0: number; y0: number; w: number; h: number }
@@ -19,6 +20,8 @@ export interface LandGrid { x0: number; y0: number; step: number; nx: number; ny
 
 /** The forest class (area.ts LAND), the woods' spacing, m, the share of a wood's inside in spruce. */
 const FOREST = 2, SPACING = 6, SPRUCE_SHARE = 0.6;
+/** The trees the sort goes through between two yields (well under a millisecond each). */
+const SORT_PIECE = 50000;
 /** The chunk's side, m. */
 export const CHUNK = 100;
 
@@ -38,6 +41,12 @@ function patchNoise(x: number, y: number, cell: number, salt: number): number {
 /** The area's trees in `box`: `patch` (trees.bin) inside `patchBox`, the land cover's woods outside it, `sink` m below
  * the 30 m heights (as the backdrop lies). */
 export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number): AreaTrees {
+  return drain(areaTreesInPieces(g, box, patch, patchBox, sink));
+}
+
+/** `areaTrees` in pieces (src/render/look/paced.ts): a yield after each row of the lattice and each stretch of the
+ * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
+export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number): Pieces<AreaTrees> {
   const rnd = seeded(1985), list: number[] = [];
   const cls = (x: number, y: number) => {
     const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
@@ -49,7 +58,7 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
     return (h[k]! * (1 - u) + h[k + 1]! * u) * (1 - v) + (h[k + g.nx]! * (1 - u) + h[k + g.nx + 1]! * u) * v - sink;
   };
   const inPatch = (x: number, y: number) => x >= patchBox.x0 && x < patchBox.x0 + patchBox.w && y >= patchBox.y0 && y < patchBox.y0 + patchBox.h;
-  for (let y = box.y0; y < box.y0 + box.h; y += SPACING) for (let x = box.x0; x < box.x0 + box.w; x += SPACING) {
+  for (let y = box.y0; y < box.y0 + box.h; y += SPACING, yield) for (let x = box.x0; x < box.x0 + box.w; x += SPACING) {
     const px = x + (rnd() - 0.5) * SPACING * 0.8, py = y + (rnd() - 0.5) * SPACING * 0.8;
     if (inPatch(px, py) || cls(px, py) !== FOREST) continue;
     let isEdge = false;
@@ -60,17 +69,18 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
     list.push(px, py, heightAt(px, py), isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3, rnd() * Math.PI * 2, variant);
   }
   for (let k = 0; k < patch.length; k += 6) list.push(...patch.subarray(k, k + 6));
-  return byChunk(new Float32Array(list), box);
+  yield;
+  return yield* byChunk(new Float32Array(list), box);
 }
 
 /** Trees sorted by chunk (a counting sort). */
-function byChunk(t: Float32Array, box: Box): AreaTrees {
+function* byChunk(t: Float32Array, box: Box): Pieces<AreaTrees> {
   const nx = Math.ceil(box.w / CHUNK), ny = Math.ceil(box.h / CHUNK), n = t.length / 6;
   const chunkOf = (k: number) => Math.min(ny - 1, Math.max(0, Math.floor((t[6 * k + 1]! - box.y0) / CHUNK))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((t[6 * k]! - box.x0) / CHUNK)));
   const start = new Uint32Array(nx * ny + 1);
-  for (let k = 0; k < n; k++) start[chunkOf(k) + 1]!++;
+  for (let k = 0; k < n; k++) { start[chunkOf(k) + 1]!++; if (k % SORT_PIECE === SORT_PIECE - 1) yield; }
   for (let c = 0; c < nx * ny; c++) start[c + 1]! += start[c]!;
   const at = start.slice(0, nx * ny), out = new Float32Array(t.length);
-  for (let k = 0; k < n; k++) { const c = chunkOf(k); out.set(t.subarray(6 * k, 6 * k + 6), 6 * at[c]!++); }
+  for (let k = 0; k < n; k++) { const c = chunkOf(k); out.set(t.subarray(6 * k, 6 * k + 6), 6 * at[c]!++); if (k % SORT_PIECE === SORT_PIECE - 1) yield; }
   return { trees: out, start, box, chunk: CHUNK, nx, ny };
 }
