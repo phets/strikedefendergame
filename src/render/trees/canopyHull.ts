@@ -7,6 +7,7 @@
  * @module
  */
 
+import { drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, fract, mx_noise_float, positionWorld, screenCoordinate, sin, smoothstep, vec3 } from 'three/tsl';
 import { MOCK_LOOK, paintTree } from '../look/mockLook';
@@ -18,11 +19,16 @@ const CANOPY = 22, FOREST = 2;
 /** The hull over `box` of grid `g`, `sink` m below its heights (as the backdrop), faded in from `from` m (a uniform:
  * the stand-ins' reach, which grows with the camera's height). */
 export function canopyHull(g: LandGrid, box: Box, sink: number, from: THREE.UniformNode<'float', number>): THREE.Mesh {
+  return drain(canopyHullInPieces(g, box, sink, from));
+}
+
+/** `canopyHull` in pieces (src/render/look/paced.ts): a yield every few rows and through its normals. The same hull. */
+export function* canopyHullInPieces(g: LandGrid, box: Box, sink: number, from: THREE.UniformNode<'float', number>): Pieces<THREE.Mesh> {
   const i0 = Math.max(0, Math.floor((box.x0 - g.x0) / g.step)), i1 = Math.min(g.nx - 1, Math.ceil((box.x0 + box.w - g.x0) / g.step));
   const j0 = Math.max(0, Math.floor((box.y0 - g.y0) / g.step)), j1 = Math.min(g.ny - 1, Math.ceil((box.y0 + box.h - g.y0) / g.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1, pos = new Float32Array(w * h * 3), share = new Float32Array(w * h), idx: number[] = [];
   const isForest = (i: number, j: number) => (i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.classes[j * g.nx + i] === FOREST ? 1 : 0);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {
     const gi = i0 + i, gj = j0 + j, v = j * w + i;
     // A corner's forest share: of the four cells round it.
     share[v] = (isForest(gi, gj) + isForest(gi - 1, gj) + isForest(gi, gj - 1) + isForest(gi - 1, gj - 1)) / 4;
@@ -35,7 +41,8 @@ export function canopyHull(g: LandGrid, box: Box, sink: number, from: THREE.Unif
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('forest', new THREE.BufferAttribute(share, 1));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, alphaTest: 0.5 });
   const east = positionWorld.x, north = positionWorld.z.negate();
   // Crowns at a few metres and stands at a few hundred, spruce darker than beech.

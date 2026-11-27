@@ -117,7 +117,13 @@ function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: 
 }
 
 /** The painted map of `cut`: land colours under a hill shade, the roads and the water drawn over. */
-function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): THREE.CanvasTexture {
+/** The longest the painting works before it lets the page draw a frame, ms (built behind the result screen, the table
+ * must not hold its frames: TableScreen.prepare). */
+const SLICE_MS = 4;
+/** A frame's wait: the page draws, then the work goes on. */
+export const nextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()));
+
+async function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): Promise<HTMLCanvasElement> {
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   const px = (x: number, y: number): [number, number] => [((x - cut.x0) / mw) * q.mapW, ((cut.y1 - y) / mh) * q.mapH];
   // The land's colours at the grid's own resolution (a cell a pixel), and the farmland's share, both blurred over about
@@ -142,7 +148,10 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
     for (let pass = 0; pass < 3; pass++) { boxBlur(d, w, h, r, true); boxBlur(d, w, h, r, false); }
     return d;
   };
-  const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!), farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
+  const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!);
+  await nextFrame();
+  const farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
+  await nextFrame();
   /** How much of the last colour painted was farmland (0 to 1). */
   let farmShare = 0;
   /** The painted land's colour at (x, y) into `out`, bilinear on the blurred picture. */
@@ -157,12 +166,14 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
   };
   // (The roads' and rivers' widths are for the full map's size: a smaller map draws them narrower.)
   const ink = q.mapW / FULL.mapW;
-  return paint(q.mapW, q.mapH, p => {
-    const sw = q.px, sh = Math.round((q.px * mh) / mw), small = document.createElement('canvas'), sq = small.getContext('2d')!;
-    small.width = sw; small.height = sh;
-    // (The slope read over a cell and a half: over a pixel, the 30 m grid's cells showed as terraces.)
-    const img = sq.createImageData(sw, sh), dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
-    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+  // The land painted a row at a time, the page let draw every SLICE_MS.
+  const sw = q.px, sh = Math.round((q.px * mh) / mw), img = new ImageData(sw, sh), data = img.data;
+  // (The slope read over a cell and a half: over a pixel, the 30 m grid's cells showed as terraces.)
+  const dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
+  let since = performance.now();
+  for (let j = 0; j < sh; j++) {
+    if (performance.now() - since > SLICE_MS) { await nextFrame(); since = performance.now(); }
+    for (let i = 0; i < sw; i++) {
       const x = cut.x0 + ((i + 0.5) / sw) * mw, y = cut.y1 - ((j + 0.5) / sh) * mh;
       const shade = Math.max(0.55, Math.min(1.35, 1 + ((hAt(x - dx, y + dx) - hAt(x + dx, y - dx)) / dx) * 1.5));
       // The land's colour painted, not sampled: read at a place wobbled by a slow noise (so a class's edge wanders like
@@ -174,9 +185,13 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
       const field = 0.92 + 0.16 * (Math.abs(Math.sin(Math.floor(wx / 220) * 127.1 + Math.floor(wy / 160) * 311.7) * 43758.5) % 1);
       // A fine brush grain: short strokes, longer east to west.
       const grain = 1 + PAINT.grain * (noise(x / 7, y / 22 + 3) - 0.5);
-      const k = shade * (1 + (field - 1) * farmShare) * grain;
-      img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], 4 * (j * sw + i));
+      const k = shade * (1 + (field - 1) * farmShare) * grain, at = 4 * (j * sw + i);
+      data[at] = c[0] * k; data[at + 1] = c[1] * k; data[at + 2] = c[2] * k; data[at + 3] = 255;
     }
+  }
+  return paint(q.mapW, q.mapH, p => {
+    const small = document.createElement('canvas'), sq = small.getContext('2d')!;
+    small.width = sw; small.height = sh;
     sq.putImageData(img, 0, 0);
     p.g.imageSmoothingQuality = 'high';
     p.g.drawImage(small, 0, 0, p.w, p.h);
@@ -185,31 +200,68 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail
     const isFar = q.roads.length < 5;
     for (const l of a.water) { const width = l.kind === 'river' ? 5 : !isFar && (l.cls === 'stream' || l.cls === 'canal') ? 2 : 0; if (width && inside(l)) stroke(l, width, '#3f6f8f'); }
     for (const cls of q.roads) for (const r of a.roads) if (r.cls === cls && inside(r)) stroke(r, ROAD_INK[cls]![0], ROAD_INK[cls]![1]);
-  }).texture;
+  }).texture.image as HTMLCanvasElement;
+}
+
+/** A relief as worked out on the CPU: its cut, its heights' range, its mesh's arrays, its painted map. */
+interface Made { cut: Cut; low: number; high: number; pos: Float32Array; uv: Float32Array; idx: Uint32Array; normal: Float32Array; map: HTMLCanvasElement }
+
+/** The reliefs worked out on this page, by area, places, width and detail: the table rebuilt behind a battle's result
+ * makes the same ones again, and their painting (its blur alone about 50 ms in one go) and arrays are kept, not done
+ * again; only their GPU side is made anew (and freed with the table). */
+const MADE = new Map<string, Promise<Made>>();
+
+/** Relief `id` round `places`, `w` m wide, at detail `q`, worked out once per page (MADE). */
+function madeOf(id: string, places: readonly [number, number][], w: number, q: Detail): Promise<Made> {
+  const key = `${id} ${w} ${q.nx}x${q.nz} ${places.map(p => p.join(',')).join(' ')}`;
+  let made = MADE.get(key);
+  if (!made) {
+    made = work(id, places, w, q);
+    MADE.set(key, made);
+    made.catch(() => MADE.delete(key));
+  }
+  return made;
+}
+
+/** Relief `id`'s arrays and painting (madeOf). */
+async function work(id: string, places: readonly [number, number][], w: number, q: Detail): Promise<Made> {
+  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+  const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
+  let low = Infinity, high = -Infinity;
+  for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) { const h = hAt(cut.x0 + (i / (q.nx - 1)) * mw, cut.y1 - (j / (q.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
+  const n = q.nx * q.nz, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array((q.nx - 1) * (q.nz - 1) * 6);
+  let m = 0;
+  for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) {
+    const u = i / (q.nx - 1), v = j / (q.nz - 1), x = cut.x0 + u * mw, y = cut.y1 - v * mh, k = j * q.nx + i;
+    pos[3 * k] = u * w - w / 2; pos[3 * k + 1] = (hAt(x, y) - low) * scale * EXAGGERATION; pos[3 * k + 2] = v * d - d / 2;
+    uv[2 * k] = u; uv[2 * k + 1] = 1 - v;
+    if (i < q.nx - 1 && j < q.nz - 1) { idx.set([k, k + q.nx, k + 1, k + 1, k + q.nx, k + q.nx + 1], m); m += 6; }
+  }
+  // (The normals worked out on a geometry of its own once, kept with the rest.)
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const normal = (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
+  await nextFrame();
+  return { cut, low, high, pos, uv, idx, normal, map: await paintedMap(a, cut, q) };
 }
 
 /** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`,
  * made as finely as `q` says. */
 export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number, q: Detail = FULL): Promise<Relief> {
-  const MESH = q;
-  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+  const a = await areaOf(id), { cut, low, high, pos, uv, idx, normal, map: canvas } = await madeOf(id, places, w, q);
+  const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
-  let low = Infinity, high = -Infinity;
-  for (let j = 0; j < MESH.nz; j++) for (let i = 0; i < MESH.nx; i++) { const h = hAt(cut.x0 + (i / (MESH.nx - 1)) * mw, cut.y1 - (j / (MESH.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
-  const yOf = (x: number, y: number) => (hAt(x, y) - low) * scale * EXAGGERATION;
-  const n = MESH.nx * MESH.nz, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx: number[] = [];
-  for (let j = 0; j < MESH.nz; j++) for (let i = 0; i < MESH.nx; i++) {
-    const u = i / (MESH.nx - 1), v = j / (MESH.nz - 1), x = cut.x0 + u * mw, y = cut.y1 - v * mh, k = j * MESH.nx + i;
-    pos.set([u * w - w / 2, yOf(x, y), v * d - d / 2], 3 * k);
-    uv.set([u, 1 - v], 2 * k);
-    if (i < MESH.nx - 1 && j < MESH.nz - 1) idx.push(k, k + MESH.nx, k + 1, k + 1, k + MESH.nx, k + MESH.nx + 1);
-  }
+  // (The kept arrays shared, never written: only the GPU's copies are made again.)
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: paintedMap(a, cut, q), roughness: 0.8, metalness: 0 }));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0 }));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
   return { roads: a.roads, mesh, w, d, low, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };

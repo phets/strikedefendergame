@@ -35,6 +35,33 @@ export function flash(el: Element | null | undefined, name: string): void {
   requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.getAnimations({ subtree: true }).length) off(); }));
 }
 
+/** How long after the battle's end the HUD has left, ms (feedback.css `kit-over`: the wait, the last unit's delay and
+ * its move): the result screen comes then, not over the plates still leaving. */
+export const HUD_LEAVE_MS = 750;
+
+/** How long the HUD's arrival takes in all, ms (feedback.css: the last unit's delay and its move, a little over). */
+const ARRIVE_MS = 600;
+
+/** The HUD unseen until the battle's dive has landed (hudArrive): it was popping in over the half-dived picture. Held
+ * in its place, all but transparent (feedback.css `kit-still`), so its first paint is done before play. A battle over
+ * before (`kit-over`, never taken off: the next battle on the same page had no plates) is cleared here. */
+export function hudAway(): void {
+  const root = document.documentElement.classList;
+  root.remove('kit-arrive', 'kit-over');
+  root.add('kit-still');
+}
+
+/** Whether the HUD is away: not landed yet (hudAway) or the battle over (`kit-over`). */
+export const isHudAway = (): boolean => { const root = document.documentElement.classList; return root.contains('kit-still') || root.contains('kit-over'); };
+
+/** The HUD comes in from its edges, one unit after another (feedback.css `kit-arrive`), about half a second in all. */
+export function hudArrive(): void {
+  const root = document.documentElement.classList;
+  root.add('kit-arrive');
+  root.remove('kit-still');
+  setTimeout(() => root.remove('kit-arrive'), ARRIVE_MS);
+}
+
 /** A short-lived thing of the kit added to the page, taken out when its own animation ends. */
 function passing(at: HTMLElement, className: string, html: string): HTMLElement {
   const el = at.appendChild(Object.assign(document.createElement('div'), { className, innerHTML: html }));

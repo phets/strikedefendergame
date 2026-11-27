@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newRadioWatch, radioEvents, voiceOf, type RadioEvent } from '../src/game/radioEvents';
+import { GROUP_S, newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
 import { CHAPTER_OF, MISSIONS } from '../src/missions';
 import { lookBalance, step, type Balance, type Battle } from '../src/rules/battle';
 import { play, type Strategy } from '../src/rules/bot';
@@ -72,13 +72,28 @@ describe('the flights, GATE played', () => {
   const { events } = heard('geisa-1', 'aaFirst');
   const hog = events.filter(e => e.by !== 'control' && e.by.template === 'hog');
 
-  it("says a pass in order: check-in, rolling in, weapons away; home to rearm once its rounds are spent", () => {
-    const order = hog.map(e => e.is).filter(is => ['checkIn', 'rollingIn', 'weaponsAway', 'returning'].includes(is));
-    expect(order.slice(0, 3)).toEqual(['checkIn', 'rollingIn', 'weaponsAway']);
+  it("says a pass in order: check-in, then its release (weapons away, or its kill line); home to rearm once its rounds are spent", () => {
+    const order = hog.map(e => e.is).filter(is => ['checkIn', 'rollingIn', 'weaponsAway', 'kills', 'returning'].includes(is));
+    expect(order[0]).toBe('checkIn');
     // Hog 11 flies two passes a sortie (its rounds): its first return comes after its second release.
     const back = order.indexOf('returning');
-    expect(back).toBeGreaterThan(3);
-    expect(order.slice(0, back).filter(is => is === 'weaponsAway')).toHaveLength(2);
+    expect(back).toBeGreaterThan(2);
+    expect(order.slice(0, back).filter(is => is === 'weaponsAway' || is === 'kills').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('says rolling in only when it comes long enough after its check-in', () => {
+    const rolls = hog.filter(e => e.is === 'rollingIn');
+    for (const r of rolls) {
+      const checked = hog.filter(e => e.is === 'checkIn' && e.t <= r.t).at(-1)!;
+      expect(r.t - checked.t).toBeGreaterThanOrEqual(ROLL_IN_GAP_S);
+    }
+    expect(rolls.length).toBeLessThan(hog.filter(e => e.is === 'checkIn').length);
+  });
+
+  it("leaves a gun's weapons away to its kill line when it kills", () => {
+    // The Hog's gun hits at once: a kill line is never just after its weapons away.
+    for (const k of hog.filter(e => e.is === 'kills')) expect(hog.some(e => e.is === 'weaponsAway' && k.t - e.t >= 0 && k.t - e.t <= 4)).toBe(false);
+    expect(hog.some(e => e.is === 'kills')).toBe(true);
   });
 
   it('confirms kills by the asset whose strike made them, at most once a strike', () => {
@@ -95,6 +110,22 @@ describe('the flights, GATE played', () => {
   });
 });
 
+describe('the flights as groups, CROSSROADS played', () => {
+  const { events } = heard('geisa-2', 'aaFirst');
+
+  it('says flights of one type checked in together as one line, by the first, with the count', () => {
+    const ins = events.filter(e => e.is === 'checkIn') as Extract<RadioEvent, { is: 'checkIn' }>[];
+    expect(ins.some(e => e.n >= 2)).toBe(true);
+    for (const kind of ['checkIn', 'returning', 'ready'] as const) {
+      const said = events.filter(e => e.is === kind && e.by !== 'control');
+      for (let k = 1; k < said.length; k++) {
+        const a = said[k - 1]!, b = said[k]!;
+        if (a.by !== 'control' && b.by !== 'control' && a.by.template === b.by.template) expect(b.t - a.t, kind).toBeGreaterThanOrEqual(GROUP_S - 1e-6);
+      }
+    }
+  });
+});
+
 describe('the amphibians, SURF', () => {
   const { events } = heard('luebeck-2', 'idle', 300);
 
@@ -108,10 +139,12 @@ describe('the battle nudged', () => {
   const m = MISSIONS['geisa-1']!, c = CHAPTER_OF['geisa-1']!;
   const fresh = () => startMission(graphOf('geisa-1'), B, m, c.start, c.offers);
 
-  it('says an aircraft taking fire by its own voice, and one down by the controller', () => {
+  it('says an aircraft taking fire by its own voice, once a pass, and one down by the controller', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s);
     s.airHp['hog'] = 60;
     expect(radioEvents(w, s, b, m)).toEqual([expect.objectContaining({ is: 'takingFire', by: { asset: 'hog', template: 'hog', voice: 'hog11' }, priority: 1 })]);
+    s.airHp['hog'] = 40;
+    expect(radioEvents(w, s, b, m)).toEqual([]);
     s.airHp['hog'] = 0;
     s.falls.push({ x: 0, y: 0, heading: 0, height: 100, speed: 100, t: s.time, asset: 'hog' } as never);
     expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'down', by: 'control', asset: 'hog', template: 'hog', voice: 'hog11' }));
@@ -130,6 +163,24 @@ describe('the battle nudged', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s), noLoss = { ...m, stars: [{ is: 'noLoss' } as Mission['stars'][number]] };
     s.airHp['hog'] = 10;
     expect(radioEvents(w, s, b, noLoss)).toContainEqual(expect.objectContaining({ is: 'starAtRisk', star: 'noLoss', asset: 'hog', voice: 'hog11' }));
+  });
+
+  it('says an asset ready only while nothing else is ready to use', () => {
+    const { balance: b, battle: s } = fresh(), w = newRadioWatch(s), [hog, light] = ['hog', 'light'].map(id => s.fleet.find(a => a.id === id)!);
+    expect(hog && light).toBeTruthy();
+    s.readyAt[hog!.id] = s.time + 100;
+    radioEvents(w, s, b, m);
+    s.readyAt[hog!.id] = s.time;
+    // The light battery is ready and free: the HUD shows it, the radio is silent.
+    expect(radioEvents(w, s, b, m).filter(e => e.is === 'ready')).toEqual([]);
+    // Neither ready, then the Hog alone: it says so, once its group's window has closed.
+    s.readyAt[hog!.id] = s.time + 100; s.readyAt[light!.id] = s.time + 100;
+    radioEvents(w, s, b, m);
+    s.readyAt[hog!.id] = s.time;
+    expect(radioEvents(w, s, b, m).filter(e => e.is === 'ready')).toEqual([]);
+    for (let k = 0; k < GROUP_S * 50 + 1; k++) step(s, b);
+    s.readyAt[light!.id] = s.time + 100;
+    expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'ready', n: 1, by: expect.objectContaining({ asset: hog!.id }) }));
   });
 
   it('says nothing of what was there before it started listening', () => {

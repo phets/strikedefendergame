@@ -37,7 +37,7 @@
   },
   "waves": {
     "first": 35,
-    "every": 55,
+    "every": 65,
     "list": [
       {
         "entry": "sea-north",
@@ -100,8 +100,7 @@
           "btr60",
           "btr60",
           "btr60"
-        ],
-        "before": 20
+        ]
       },
       {
         "entry": "sea-north",
@@ -114,8 +113,7 @@
           "btr60",
           "btr60",
           "btr60"
-        ],
-        "before": 20
+        ]
       }
     ]
   },
@@ -128,6 +126,29 @@
       "light"
     ]
   },
+  "spots": [
+    {
+      "id": "l1",
+      "x": 557,
+      "y": 2944,
+      "heading": 0.529,
+      "kind": "field"
+    },
+    {
+      "id": "l2",
+      "x": 818,
+      "y": 2991,
+      "heading": 0.398,
+      "kind": "field"
+    },
+    {
+      "id": "l3",
+      "x": 925,
+      "y": 2900,
+      "heading": -1.161,
+      "kind": "field"
+    }
+  ],
   "expects": [
     "heavy",
     "viper"
@@ -139,7 +160,7 @@
     },
     {
       "is": "tempo",
-      "n": 3
+      "n": 5
     }
   ],
   "pay": {

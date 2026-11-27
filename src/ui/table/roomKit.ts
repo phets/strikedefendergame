@@ -23,7 +23,7 @@ export function filingCabinet(seed: number): THREE.Group {
   const g = new THREE.Group(), w = 0.47, h = 1.32, d = 0.62, body = box(w, h, d, PAINTS.steel, { rough: 0.6, metal: 0.35, r: 0.012 });
   body.position.y = h / 2;
   g.add(body);
-  const card = paint(128, 48, p => { p.fill('#e3d9bc').grain(0.1, seed); p.text(`${seed * 4 + 1}`, 64, 26, 30, INK.dark, FACE.num, 'center'); }).texture;
+  const card = paint(128, 48, p => { p.ground('#e3d9bc', 0.1, seed); p.text(`${seed * 4 + 1}`, 64, 26, 30, INK.dark, FACE.num, 'center'); }).texture;
   for (let k = 0; k < 4; k++) {
     const y = 0.17 + k * 0.315, front = box(w - 0.04, 0.29, 0.02, PAINTS.steel + 0x050505, { rough: 0.55, metal: 0.4, r: 0.006 });
     front.position.set(0, y, d / 2 + 0.005);
@@ -37,7 +37,7 @@ export function filingCabinet(seed: number): THREE.Group {
 
 /** The radio set's face: dials, two meters (lit), switches, its stencilled number. */
 function drawRadio(p: Pen): void {
-  p.fill('#33382f').grain(0.12, 7);
+  p.ground('#33382f', 0.12, 7);
   p.rect(18, 18, p.w - 36, p.h - 36, '#2a2e27', 8);
   for (const [x, y] of [[120, 300], [300, 300], [480, 300]] as const) {
     p.g.fillStyle = '#121310'; p.g.beginPath(); p.g.arc(x, y, 62, 0, 7); p.g.fill();
@@ -69,7 +69,7 @@ export function radioDesk(): THREE.Group {
   printer.position.set(0.42, 0.86, -0.08);
   const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 16), new THREE.MeshStandardMaterial({ color: 0xece4cc, roughness: 0.9 }));
   roll.rotation.z = Math.PI / 2; roll.position.set(0.42, 0.99, -0.2);
-  const sheet = face(0.28, 0.4, paint(128, 192, p => { p.fill('#ece4cc').grain(0.08, 3); for (let k = 0; k < 14; k++) p.rect(10, 12 + k * 12, 40 + ((k * 37) % 70), 4, 'rgba(34,32,28,.55)'); }).texture);
+  const sheet = face(0.28, 0.4, paint(128, 192, p => { p.ground('#ece4cc', 0.08, 3); for (let k = 0; k < 14; k++) p.rect(10, 12 + k * 12, 40 + ((k * 37) % 70), 4, 'rgba(34,32,28,.55)'); }).texture);
   sheet.position.set(0.42, 1.0, -0.06); sheet.rotation.x = -1.15;
   const lampArm = box(0.02, 0.32, 0.02, 0x8f8a74, { metal: 0.8, rough: 0.3 }), shade = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.13, 0.09, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x1f5a37, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide }));
   lampArm.position.set(-0.62, 0.92, -0.25);
@@ -124,7 +124,7 @@ export interface StatusLine { n: number; name: string; stars: number | null; slo
 
 /** The status board's painting: a line a chapter, in grease pencil on a dark board, the open ones' stars in gold. */
 function drawStatus(p: Pen, lines: readonly StatusLine[]): void {
-  p.fill('#1d221d').grain(0.14, 21);
+  p.ground('#1d221d', 0.14, 21);
   p.g.strokeStyle = '#3b4136'; p.g.lineWidth = 3;
   // (Four lines, large: read from across the room.)
   const row = (p.h - 40) / 4;
@@ -145,6 +145,9 @@ export function statusBoard(lines: readonly StatusLine[]): { group: THREE.Group;
   g.add(frame, board);
   return { group: g, show: next => art.redraw(p => drawStatus(p, next)) };
 }
+
+/** The situation maps painted, by their size and places (kept for the page). */
+const MAPS = new Map<string, HTMLCanvasElement>();
 
 /** A value noise for the map, 0 to 1. */
 function noise(x: number, y: number): number {
@@ -190,7 +193,14 @@ function drawMap(p: Pen, places: readonly { u: number; v: number; n: number }[])
 /** The big situation map on a wall, `w` × `h` m in a wooden frame, facing +z; the chapters' places ringed (u, v across
  * the sheet, 0 to 1). */
 export function situationMap(w: number, h: number, places: readonly { u: number; v: number; n: number }[]): THREE.Group {
-  const g = new THREE.Group(), frame = box(w + 0.1, h + 0.1, 0.05, 0x3c2a18, { rough: 0.7, r: 0.012 }), sheet = face(w, h, paint(1600, Math.round((1600 * h) / w), p => drawMap(p, places)).texture);
+  // (Its painting made once a page and kept, a new texture over it each build: it took about 0.4 s in one piece, which
+  // held the page's frames while the room was built again behind the result.)
+  const key = `${w} ${h} ${JSON.stringify(places)}`;
+  let art = MAPS.get(key);
+  if (!art) { art = paint(1600, Math.round((1600 * h) / w), p => drawMap(p, places)).texture.image as HTMLCanvasElement; MAPS.set(key, art); }
+  const texture = new THREE.CanvasTexture(art);
+  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+  const g = new THREE.Group(), frame = box(w + 0.1, h + 0.1, 0.05, 0x3c2a18, { rough: 0.7, r: 0.012 }), sheet = face(w, h, texture);
   sheet.position.z = 0.026;
   g.add(frame, sheet);
   // Pins at its corners.
@@ -250,7 +260,7 @@ export function bunkerDoor(n: number): THREE.Group {
 
 /** A stack of stencilled wooden crates (`count` of them, two to a layer), its foot on y = 0. */
 export function crates(count: number, seed: number): THREE.Group {
-  const g = new THREE.Group(), stencil = paint(256, 128, p => { p.fill('#6d5a3a').grain(0.25, seed); for (let x = 0; x < 256; x += 64) p.line(x, 0, x, 128, 'rgba(30,20,10,.35)', 3); p.text(`${seed * 7 + 12}`, 128, 70, 64, 'rgba(25,22,18,.8)', FACE.name, 'center'); }).texture;
+  const g = new THREE.Group(), stencil = paint(256, 128, p => { p.ground('#6d5a3a', 0.25, seed); for (let x = 0; x < 256; x += 64) p.line(x, 0, x, 128, 'rgba(30,20,10,.35)', 3); p.text(`${seed * 7 + 12}`, 128, 70, 64, 'rgba(25,22,18,.8)', FACE.name, 'center'); }).texture;
   for (let k = 0; k < count; k++) {
     const crate = box(0.8, 0.5, 0.55, 0xffffff, { map: stencil, rough: 0.85, r: 0.01 }), layer = Math.floor(k / 2);
     crate.position.set((k % 2) * 0.84 - 0.42 + (layer % 2) * 0.12, 0.25 + layer * 0.51, ((k * 37) % 9) * 0.01);

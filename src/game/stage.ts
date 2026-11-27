@@ -98,6 +98,9 @@ export interface TableOpening { from: CameraState; models: Readonly<Record<strin
 export interface TableScreen {
   /** Shows the chapter's model again (after a purchase). */
   show(m: ChapterModel): void;
+  /** Built again behind the result screen (optional, before `open`): the rebuild after a battle (about 2 s at a laptop's
+   * rung) is then spent while the result shows, and `open` only draws. */
+  prepare?(o: Pick<TableOpening, 'models' | 'focus'>): Promise<void>;
   /** Opened again after a result: pulls out from the battle's last camera, with the progress after it. */
   open(o: TableOpening): Promise<void>;
   /** Frees its scene, textures and model clones (the page's gpu stays). */

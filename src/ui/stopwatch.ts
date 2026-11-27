@@ -24,8 +24,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { HudModel } from '../game/hudModel';
 import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
 import { nextSpeed, type Clock } from '../rules/clock';
-import { FACE, INK, loadTableKit, paint, type Painted, type Pen } from './table/tableArt';
+import { FACE, INK, loadTableKit, paint, Pen, type Painted } from './table/tableArt';
 import { setKeepOut } from './edgeChip';
+import { isHudAway } from './feedback';
 import { SOON_S, TURN_S, watchLook, type WatchLook } from './stopwatchLook';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
@@ -34,6 +35,9 @@ const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
  * pushers included), the margin from the top and right edges (a share of the view's height), and its turn toward the
  * screen's middle (rad about x, y). */
 const PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.06, turn: -0.17 } as const;
+/** How far the watch comes down each frame as the HUD arrives (from 1, up out of the frame, to 0: about a third of a
+ * second at 60 frames a second, with the plates; feedback.css `kit-arrive`). */
+const LAND_STEP = 0.05;
 /** How long a pressed part stays down, ms. */
 const PRESS_MS = 140;
 /** The dials' paintings' sizes, px. */
@@ -46,9 +50,18 @@ type Part = keyof typeof PARTS;
 /** The model's measures (its root's extras, m): the parts' travel when pressed. */
 interface Extras { pressTravel: number }
 
-/** The main dial's printing for `w`: the decimal track and minutes, the speed in red, the time's window, the mark. */
-function drawDial(p: Pen, w: WatchLook): void {
-  const c = p.w / 2, R = c - 6, g = p.g, ink = '#202426';
+/** The main dial's paper and its fixed printing (the grain, the decimal track, the minutes), painted once per page: its
+ * grain reads the whole canvas back, which cost the battle's first frame about 200 ms when done on every redraw. */
+let dialFace: HTMLCanvasElement | null = null;
+
+/** The dial's fixed face, `px` across (dialFace). */
+function faceOf(px: number): HTMLCanvasElement {
+  if (dialFace?.width === px) return dialFace;
+  const canvas = Object.assign(document.createElement('canvas'), { width: px, height: px });
+  // (Kept in memory, not on the GPU: the grain's read back is then a copy, not a wait on the GPU.)
+  canvas.getContext('2d', { willReadFrequently: true });
+  const p = new Pen(canvas);
+  const c = px / 2, R = c - 6, g = p.g, ink = '#202426';
   const grad = g.createRadialGradient(c, c * 0.9, R * 0.1, c, c, R);
   grad.addColorStop(0, '#f1f2e6'); grad.addColorStop(1, '#dadccb');
   g.fillStyle = grad; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
@@ -58,6 +71,13 @@ function drawDial(p: Pen, w: WatchLook): void {
   for (let k = 0; k < 100; k++) { const a = (k / 100) * Math.PI * 2, [x0, y0] = at(a, R * (k % 10 ? 0.9 : 0.84)), [x1, y1] = at(a, R * 0.96); p.line(x0, y0, x1, y1, ink, k % 10 ? 2 : 5); }
   // The minutes, outside the sub-dial's circle.
   for (let k = 0; k < 10; k++) { const [x, y] = at((k / 10) * Math.PI * 2, R * 0.75); p.text(`${k}`, x, y + 6, 104, ink, FACE.name, 'center'); }
+  return (dialFace = canvas);
+}
+
+/** The main dial's printing for `w`: its fixed face (faceOf), the speed in red, the time's window, the mark. */
+function drawDial(p: Pen, w: WatchLook): void {
+  const c = p.w / 2, R = c - 6, g = p.g;
+  g.drawImage(faceOf(p.w), 0, 0);
   // The speed, large and bold in red, left of the centre; the time in its window at six; the outfit's mark.
   // (The second thing the eye finds after the hands: large, heavy, outlined in its own red.)
   const size = R * 0.4, sx = c - R * 0.36, sy = c + R * 0.1;
@@ -93,11 +113,27 @@ function drawSub(p: Pen, w: WatchLook): void {
   if (w.isStopped) { g.fillStyle = 'rgba(18,20,22,.24)'; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill(); }
 }
 
+/** The stopwatch's model as loaded on each renderer: once per page (it was loaded and painted again for every battle,
+ * about 350 ms off each, the Architect measured); a battle's end only takes it out of the overlay. */
+const loaded = new WeakMap<THREE.WebGPURenderer, Promise<StopwatchModel>>();
+
+/** The stopwatch's model on `renderer`, loaded once per page (buildStopwatch) and kept for every battle: called behind
+ * the table, it is ready before the dive. A load that failed is tried again on the next call. */
+export function loadStopwatch(renderer: THREE.WebGPURenderer): Promise<StopwatchModel> {
+  let model = loaded.get(renderer);
+  if (!model) {
+    model = buildStopwatch(renderer);
+    loaded.set(renderer, model);
+    model.catch(() => loaded.delete(renderer));
+  }
+  return model;
+}
+
 /** The stopwatch's model, loaded and dressed on `renderer` (its dials' paintings made, the first painted), before the
  * battle's view is made: handed to the view (its overlay's parts), so the view's warm-up draws it in its real chain,
  * its pipelines and textures built before play (Rendering's way: compiling it later cost the battle's first frame
  * 105 to 184 ms). */
-export async function loadStopwatch(renderer: THREE.WebGPURenderer) {
+async function buildStopwatch(renderer: THREE.WebGPURenderer) {
   await loadTableKit();
   // (The page's KTX2 loader made here too: the stand-in view, unlike the look, never makes it.)
   ktx2Loader(renderer);
@@ -133,14 +169,14 @@ export async function loadStopwatch(renderer: THREE.WebGPURenderer) {
 }
 
 /** The stopwatch's model as loaded (loadStopwatch). */
-export type StopwatchModel = Awaited<ReturnType<typeof loadStopwatch>>;
+export type StopwatchModel = Awaited<ReturnType<typeof buildStopwatch>>;
 
 /** The stopwatch `model` in `host`, acting on `clock` (`menu` opens the pause panel), listening for its keys until
  * `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */
 export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
-  const { group: watch, dial, subArt, main, subHand, parts, rest, travel, box, mid, env } = model;
+  const { group: watch, dial, subArt, main, subHand, parts, rest, travel, box, mid } = model;
   let camera: THREE.PerspectiveCamera | null = null;
   /** The watch's box on the screen, CSS px: the map's edge chips keep out of it (src/ui/edgeChip.ts). */
   const keepOut = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -226,13 +262,20 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   // The frame's work, nothing made per frame (Rendering's ask): the paintings only when a figure shown changes, the
   // placing and the hit areas only when the view's size changes or while the watch leaves.
   const pressing = (Object.keys(PARTS) as Part[]).map(part => ({ part, o: parts[part], at: rest.get(parts[part])!, isDown: false }));
-  let shown = '', ticked = -1, leaving = 0, placedW = 0, placedH = 0, overCheck = 0, isOver = false;
+  // (Up out of the frame from the start while the HUD is away: it comes down as the plates arrive.)
+  let shown = '', ticked = -1, leaving = isHudAway() ? 1 : 0, placedW = 0, placedH = 0;
   let second = -1, next = -2, speed = -1, stopped = false, scale = -1, wave = -1;
   return {
     /** Places the watch in a view's overlay (its camera; the view put the model in its scene before its warm-up). */
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!watch.parent) overlay.scene.add(watch); placedW = 0; },
-    /** Takes it out of the overlay and frees what it holds on the GPU (its file's parts stay for the page). */
-    dispose() { setKeepOut(null); watch.removeFromParent(); dial.texture.dispose(); subArt.texture.dispose(); env.dispose(); host.replaceChildren(); },
+    /** Takes it out of the overlay, before the view frees its overlay's scene (the model, its paintings and its
+     * reflection stay for the page's next battle: loadStopwatch), its parts at rest and the watch back where the next
+     * view's warm-up sees it. */
+    dispose() {
+      setKeepOut(null); watch.removeFromParent(); host.replaceChildren();
+      for (const [o, at] of rest) o.position.copy(at);
+      watch.position.set(0, 0, -PLACE.depth); watch.rotation.set(0, 0, 0); watch.scale.setScalar(6);
+    },
     /** The watch for this frame: game time `time`, the battle lost or not, the panels' model's wave and next. */
     update(time: number, isLost: boolean, m: Pick<HudModel, 'wave' | 'next'>) {
       const now = performance.now(), toNext = m.next ? Math.max(0, m.next.inS) : null;
@@ -261,15 +304,17 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
         q.isDown = u < 1;
         q.o.position.copy(q.at).add(v.set(0, -(q.isDown ? Math.sin(u * Math.PI) * travel : 0), 0).applyQuaternion(q.o.quaternion));
       }
-      // Over (the battle's end: the plates leave): the watch rises out of the frame (the page's state read every
-      // quarter second).
-      if (now - overCheck > 250) { overCheck = now; isOver = document.querySelector('.kit-over') !== null; }
+      // Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts hudAway,
+      // `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave.
+      const isAway = isHudAway();
       const was = leaving;
-      leaving = Math.min(1, Math.max(0, leaving + (isOver ? 0.04 : -0.08)));
+      leaving = Math.min(1, Math.max(0, leaving + (isAway ? 0.04 : -LAND_STEP)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || leaving !== was)) {
         placedW = innerWidth; placedH = innerHeight;
         placeWatch();
         watch.position.y += leaving * leaving * 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360) * 0.6;
+        // (Swinging on its bow as it comes down: a turn that dies out as it lands.)
+        if (!isAway) watch.rotateZ(Math.sin(leaving * Math.PI * 2.5) * leaving * 0.3);
         placeHits();
       }
     },
