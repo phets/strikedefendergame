@@ -1,0 +1,188 @@
+{
+  "id": "luebeck-4",
+  "name": "HARBOUR",
+  "seed": 54,
+  "pin": [
+    0.45,
+    0.35
+  ],
+  "look": {
+    "hour": 22,
+    "weather": "mist",
+    "camera": "frame"
+  },
+  "position": {
+    "x": -178.3,
+    "y": 2282.5
+  },
+  "positions": [
+    {
+      "id": "lighthouse",
+      "x": 611.4,
+      "y": 2853.8,
+      "radius": 150,
+      "hold": 360,
+      "drain": 1
+    }
+  ],
+  "entries": {
+    "brodten": [
+      113,
+      3528
+    ],
+    "sea-north": [
+      1055,
+      3615
+    ],
+    "sea-east": [
+      1357,
+      2908
+    ]
+  },
+  "landings": {
+    "sea-north": [
+      830,
+      3347
+    ],
+    "sea-east": [
+      1007,
+      2908
+    ]
+  },
+  "waves": {
+    "first": 40,
+    "every": 65,
+    "list": [
+      {
+        "entry": "brodten",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "to": "lighthouse",
+        "mix": [
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "brodten",
+        "to": "lighthouse",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "brodten",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "to": "lighthouse",
+        "mix": [
+          "pt76",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "brodten",
+        "to": "lighthouse",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "pt76",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "pt76",
+          "btr60"
+        ],
+        "before": 30
+      }
+    ]
+  },
+  "economy": {
+    "start": 350
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "weasel",
+    "cobra"
+  ],
+  "stars": [
+    {
+      "is": "thrift",
+      "x": 5000
+    },
+    {
+      "is": "hold",
+      "x": 95
+    }
+  ],
+  "pay": {
+    "win": 180,
+    "star": 60
+  },
+  "thirdStarNeeds": "heavy-rearm"
+}
