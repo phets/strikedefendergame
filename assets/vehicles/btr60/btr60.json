@@ -1,0 +1,62 @@
+{
+ "about": "btr60's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 7.56,
+  "width": 2.825,
+  "height": 2.31
+ },
+ "triangles": {
+  "near": 1822,
+  "middle": 899,
+  "far": 312
+ },
+ "kinds": {
+  "paint": "paint",
+  "steel": "steel",
+  "black": "black"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ }
+}

@@ -1,6 +1,6 @@
 /**
  * The game's vehicles on the look (lookView.ts): each UnitPose drawn with 3D MODELS' model of its type (packed/vehicles:
- * the T-72, the ZSU-23-4, the SA-9; MODELS below), at the rules' drawn size (the body's length, balance.json
+ * the T-72, the ZSU-23-4, the SA-9, the PT-76 and the BTR-60PB; MODELS below), at the rules' drawn size (the body's length, balance.json
  * column.body), draped on the patch's drawn ground and tilted to its slope; its turret turned and its gun, guns or
  * launcher raised as the pose says, the ZSU's radar dish turning on its own; a knocked-out vehicle dark and burnt. The
  * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (the
@@ -34,7 +34,7 @@ const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.
 /** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
 const TOW_RAISED = Math.PI / 2;
 
-export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', m1: 'm1', m3: 'm3' };
+export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', pt76: 'pt76', btr60: 'btr60', m1: 'm1', m3: 'm3' };
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */

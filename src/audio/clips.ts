@@ -60,6 +60,18 @@ export function onsetOf(buf: AudioBuffer): number {
   return at;
 }
 
+/** Where take `buf` is loudest, s: the middle of its loudest 50 ms. */
+export function peakOf(buf: AudioBuffer): number {
+  const x = buf.getChannelData(0), w = Math.max(1, Math.round(buf.sampleRate * 0.05));
+  let best = 0, at = 0;
+  for (let k = 0; k + w <= x.length; k += w) {
+    let sum = 0;
+    for (let j = k; j < k + w; j++) sum += x[j]! * x[j]!;
+    if (sum > best) { best = sum; at = k + w / 2; }
+  }
+  return at / buf.sampleRate;
+}
+
 /** Plays one take of family `prefix` into `out` at `t`, at playback `rate` and `gain`; with `isTight` its opening quiet
  * is skipped, so its sound begins at `t`. False if none is loaded. */
 export function playClip(ctx: BaseAudioContext, out: AudioNode, prefix: string, o: { t?: number; rate?: number; gain?: number; take?: number; isTight?: boolean } = {}): boolean {

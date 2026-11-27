@@ -1,0 +1,83 @@
+{
+ "about": "luebeck-1985's battle ground (a video game's terrain), made by tools/bake/openArea.ts from open data (tools/bake/areas/luebeck-1985.json). Heights a 16-bit row step each (heightScale m), then one land class byte a cell (src/area/area.ts LAND), rows south to north, gzipped.",
+ "grid": {
+  "x0": -15000,
+  "y0": -9990,
+  "step": 30,
+  "nx": 1001,
+  "ny": 667,
+  "heightScale": 0.1,
+  "floor": 123
+ },
+ "frame": {
+  "centre": {
+   "lat": 53.935,
+   "lon": 10.87
+  },
+  "kx": 65534.08195620191,
+  "ky": 111319.49079327357
+ },
+ "file": {
+  "bytes": 534547,
+  "sha256": "dfe5272eef72c8df79d1f4439297aef2793170724c49dc7d162ce85ece485e92"
+ },
+ "tiles": [
+  {
+   "key": "luebeck-1985",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution) · DGM 1 Schleswig-Holstein © GeoBasis-DE/LVermGeo SH/CC BY 4.0 · DGM 1 Mecklenburg-Vorpommern © GeoBasis-DE/M-V 2025 (CC BY 4.0)",
+    "Roads, railways, buildings, water, coastline, land use, the border: © OpenStreetMap contributors (ODbL)"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "name": "Mapterhorn terrain tiles",
+   "gives": "the heights (zoom 12)",
+   "read": "https://tiles.mapterhorn.com; https://download.mapterhorn.com/attribution.json",
+   "licence": "per source, below"
+  },
+  {
+   "name": "DGM 1 Schleswig-Holstein, through Mapterhorn (source desh)",
+   "gives": "heights west of the line",
+   "licence": "CC BY 4.0",
+   "attribution": "© GeoBasis-DE/LVermGeo SH/CC BY 4.0"
+  },
+  {
+   "name": "DGM 1 Mecklenburg-Vorpommern, through Mapterhorn (source demv)",
+   "gives": "heights east of the line",
+   "licence": "CC BY 4.0",
+   "attribution": "© GeoBasis-DE/M-V 2025"
+  },
+  {
+   "name": "Copernicus GLO-30, through Mapterhorn (source glo30)",
+   "gives": "heights where no survey model covers (the sea)",
+   "licence": "Copernicus full, free and open licence"
+  },
+  {
+   "name": "OpenStreetMap, through the Overpass API",
+   "gives": "roads, railways, rivers, buildings, land use and cover, the coastline, the state boundary, trees, ferries, lighthouses, beaches",
+   "read": "Overpass API servers maps.mail.ru and overpass-api.de",
+   "licence": "ODbL 1.0",
+   "attribution": "© OpenStreetMap contributors"
+  }
+ ],
+ "classes": {
+  "grass": 82241,
+  "farm": 248436,
+  "forest": 91316,
+  "lake": 36646,
+  "sea": 94022,
+  "urban": 79983,
+  "runway": 0,
+  "shrub": 20760,
+  "bare": 4048,
+  "wetland": 10215,
+  "apron": 0
+ },
+ "made": {
+  "day": "2026-11-27",
+  "tool": "tools/bake/openArea.ts",
+  "osm": "Overpass API, the day above"
+ }
+}
