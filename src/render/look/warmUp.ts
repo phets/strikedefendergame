@@ -96,6 +96,46 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
   return { frames, meshes: meshes.length };
 }
 
+/** Builds `scene`'s shaders a slice a frame as warmInSlices does, while another pass shows the very same scene (the
+ * sand table's model after its lamp is lit, the one-page plan's rest of the warm-up): each slice put on and taken off
+ * again inside one task, `around.enter()` first (the scene set as the warm wants it) and `around.leave()` last, so no
+ * frame of the page ever sees the scene shown in part. `draw` sends the slice's draw and returns what it waits for (the
+ * pipelines), waited for after the scene is put back. */
+export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }): Promise<{ frames: number; meshes: number; longestMs: number }> {
+  let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0;
+  while (total === 0 || at < total) {
+    signal.throwIfAborted();
+    await nextFrame();
+    signal.throwIfAborted();
+    const t = performance.now();
+    around.enter();
+    const objects: THREE.Object3D[] = [], meshes: THREE.Object3D[] = [];
+    scene.traverse(o => { if (!(o as THREE.Light).isLight) objects.push(o); if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) meshes.push(o); });
+    const was = objects.map(o => ({ o, visible: o.visible, culled: o.frustumCulled, count: (o as { count?: number }).count }));
+    let wait: Promise<unknown>;
+    try {
+      total = meshes.length;
+      const end = Math.min(total, at + batch);
+      for (const o of objects) { o.visible = true; o.frustumCulled = false; const inst = o as { count?: number }; if (inst.count === 0) inst.count = 1; }
+      for (let k = 0; k < total; k++) meshes[k]!.visible = k >= at && k < end;
+      const d = performance.now();
+      wait = draw();
+      drawMs = performance.now() - d;
+      at = end;
+    } finally {
+      for (const w of was) { w.o.visible = w.visible; w.o.frustumCulled = w.culled; if (w.count !== undefined) (w.o as { count?: number }).count = w.count; }
+      around.leave();
+    }
+    // (The batch sized by the draw's time alone: the scene's setting and putting back cost the same whatever its size.)
+    longest = Math.max(longest, performance.now() - t);
+    frames++;
+    await wait;
+    batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, drawMs)) * batch)));
+    if (total === 0) break;
+  }
+  return { frames, meshes: total, longestMs: Math.round(longest) };
+}
+
 /** Uploads every texture `scene`'s materials hold, one after another, a frame given back once SLICE.budgetMs is spent
  * (renderer.initTexture: a texture's first upload done here, not inside the first draw that uses it, where all of a
  * world's came at once: seconds of writeTexture in one frame behind the sand table). Stopped by `signal`. */

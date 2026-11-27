@@ -277,6 +277,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   let worldPass: ReturnType<typeof pass> | null = null;
   let worldOn: TableWorld | null = null, warmStop: AbortController | null = null;
+  // (The battle's other rungs warmed behind the table once its lamp is lit (lookView.ts warmMore): stopped by the dive.)
+  let moreStop: AbortController | null = null;
   const warmed = new WeakSet<TableWorld>();
   let canvasWarm = false;
   /** The table's chain drawn once into a target of its last frame's format (lastFrame, the dive's end), its pipelines
@@ -532,6 +534,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     lastSeen.fill(NaN);
     canvasWarm = true;
     tellLaid();
+    moreStop?.abort();
+    const more = (moreStop = new AbortController());
+    void tw.warmMore?.(more.signal).catch(() => {}).finally(() => { if (moreStop === more) moreStop = null; });
   };
   /** Every shader the world's pass on the table draws with built before it is laid in, off the screen, a slice a
    * frame, each pipeline made by the GPU's own compiler in the background (as lookView.ts warmBehind does for the
@@ -576,6 +581,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const hideWorld = () => {
     // (On the table already while its shaders were built, not yet laid in: handed back all the same.)
     warmStop?.abort();
+    moreStop?.abort();
     worldOn?.setOnTable(false);
     worldOn = null; asking = null; woodsFinal = 'no';
     if (worldPass) worldPass.scene = worldHolder;
@@ -586,6 +592,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     model = null; worldLeaving = false; worldless = false; WORLD_FADE.value = 0;
   };
   const dive = (id: string) => new Promise<Handover | null>(done => {
+    // (The dive's frames the table's alone: the rest of the warm-up stopped, the battle's rung as it was.)
+    moreStop?.abort();
     const f = s?.flags.get(id), t = modelAt().missions.find(q => q.id === id && q.isOpen);
     if (!s || !f?.camera || !t || busy) { done(null); return; }
     const scene = s;
