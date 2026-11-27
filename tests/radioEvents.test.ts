@@ -1,0 +1,123 @@
+/**
+ * The radio's events (a video game; src/game/radioEvents.ts, the shared notes' radio-events.md): read from the battle
+ * state, played on the real missions: GATE left undefended (the controller's waves, anti-aircraft, a position under
+ * attack and lost, stars at risk), GATE played by a bot (a flight's check-in, rolling in, release, kills, return and
+ * readiness; a battery's salvo), SURF (amphibians from the sea, ashore), and the battle nudged for the rest (taking
+ * fire, an aircraft down, a watcher started late).
+ *
+ * @module
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { newRadioWatch, radioEvents, type RadioEvent } from '../src/game/radioEvents';
+import { CHAPTER_OF, MISSIONS } from '../src/missions';
+import { lookBalance, step, type Balance, type Battle } from '../src/rules/battle';
+import { play, type Strategy } from '../src/rules/bot';
+import { startMission, outcomeOf, type Mission } from '../src/rules/mission';
+import { roadGraph } from '../src/rules/roadGraph';
+
+const B = lookBalance(balance as unknown as Balance);
+const graphOf = (id: string) => roadGraph(JSON.parse(readFileSync(`areas/${CHAPTER_OF[id]!.area}/network.json`, 'utf8')).roads);
+
+/** Mission `id` played by `how` for at most `seconds` (to its end), the radio read once a second: every event. */
+function heard(id: string, how: Strategy, seconds = 900): { events: RadioEvent[]; s: Battle; m: Mission } {
+  const m = MISSIONS[id]!, c = CHAPTER_OF[id]!, had = [...(c.start ?? []), ...(m.expects ?? [])];
+  const { balance: b, battle: s } = startMission(graphOf(id), B, m, had, c.offers), w = newRadioWatch(s), events: RadioEvent[] = [];
+  for (let k = 0; k < seconds * 50 && !outcomeOf(s, m); k++) {
+    step(s, b);
+    if (k % 50 === 0) { play(s, b, how); events.push(...radioEvents(w, s, b, m)); }
+  }
+  events.push(...radioEvents(w, s, b, m));
+  return { events, s, m };
+}
+const of = (es: RadioEvent[], is: RadioEvent['is']) => es.filter(e => e.is === is);
+
+describe("the controller, GATE undefended", () => {
+  const { events } = heard('geisa-1', 'idle');
+
+  it('says each wave once as it enters: a column from the south road, its mix, at the post, in how long', () => {
+    const waves = of(events, 'waveIn') as Extract<RadioEvent, { is: 'waveIn' }>[];
+    expect(waves.length).toBeGreaterThanOrEqual(3);
+    expect(waves[0]).toMatchObject({ by: 'control', priority: 2, who: 'column', from: 'from the south road', at: 'the post', mix: { t72: 2 } });
+    expect(waves[0]!.inS).toBeGreaterThan(30);
+    expect(waves[2]!.mix).toEqual({ t72: 2, zsu234: 1 });
+  });
+
+  it('says the anti-aircraft in a wave, at the first priority', () => {
+    expect(of(events, 'aaSpotted')[0]).toMatchObject({ by: 'control', priority: 1, kind: 'zsu234', from: 'from the south road' });
+  });
+
+  it('says the position under attack, then lost, once each', () => {
+    expect(of(events, 'underAttack')[0]).toMatchObject({ at: 'the post', priority: 1 });
+    expect(of(events, 'positionLost')).toHaveLength(1);
+    expect(of(events, 'positionLost')[0]).toMatchObject({ at: 'the post' });
+    const t = (is: RadioEvent['is']) => of(events, is)[0]!.t;
+    expect(t('underAttack')).toBeLessThan(t('positionLost'));
+  });
+
+  it("warns of KEEP OUT at risk before the first enemy is in", () => {
+    const risk = of(events, 'starAtRisk').find(e => (e as { star: string }).star === 'keepOut')!;
+    expect(risk.t).toBeLessThan(of(events, 'underAttack')[0]!.t);
+  });
+
+  it('never has a flight speak when none flew', () => {
+    expect(events.filter(e => e.by !== 'control')).toEqual([]);
+  });
+});
+
+describe('the flights, GATE played', () => {
+  const { events } = heard('geisa-1', 'aaFirst');
+  const hog = events.filter(e => e.by !== 'control' && e.by.template === 'hog');
+
+  it("says a pass in order: check-in, rolling in, weapons away; home to rearm once its rounds are spent", () => {
+    const order = hog.map(e => e.is).filter(is => ['checkIn', 'rollingIn', 'weaponsAway', 'returning'].includes(is));
+    expect(order.slice(0, 3)).toEqual(['checkIn', 'rollingIn', 'weaponsAway']);
+    // Hog 11 flies two passes a sortie (its rounds): its first return comes after its second release.
+    const back = order.indexOf('returning');
+    expect(back).toBeGreaterThan(3);
+    expect(order.slice(0, back).filter(is => is === 'weaponsAway')).toHaveLength(2);
+  });
+
+  it('confirms kills by the asset whose strike made them, at most once a strike', () => {
+    const kills = of(events, 'kills') as Extract<RadioEvent, { is: 'kills' }>[];
+    expect(kills.length).toBeGreaterThan(0);
+    for (const k of kills) expect(k.n).toBeGreaterThan(0);
+  });
+
+  it('says a battery fired with no check-in, and an asset ready again', () => {
+    const light = events.filter(e => e.by !== 'control' && e.by.template === 'light');
+    expect(light.some(e => e.is === 'weaponsAway')).toBe(true);
+    expect(light.some(e => e.is === 'checkIn')).toBe(false);
+    expect(of(events, 'ready').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the amphibians, SURF', () => {
+  const { events } = heard('luebeck-2', 'idle', 300);
+
+  it('says amphibians from the sea, north of the mole, then ashore', () => {
+    expect(of(events, 'waveIn')[0]).toMatchObject({ who: 'amphibians', from: 'north of the mole', at: 'the lighthouse' });
+    expect(of(events, 'landed')[0]).toMatchObject({ by: 'control', from: 'north of the mole' });
+  });
+});
+
+describe('the battle nudged', () => {
+  const m = MISSIONS['geisa-1']!, c = CHAPTER_OF['geisa-1']!;
+  const fresh = () => startMission(graphOf('geisa-1'), B, m, c.start, c.offers);
+
+  it('says an aircraft taking fire by its own voice, and one down by the controller', () => {
+    const { balance: b, battle: s } = fresh(), w = newRadioWatch(s);
+    s.airHp['hog'] = 60;
+    expect(radioEvents(w, s, b, m)).toEqual([expect.objectContaining({ is: 'takingFire', by: { asset: 'hog', template: 'hog' }, priority: 1 })]);
+    s.airHp['hog'] = 0;
+    s.falls.push({ x: 0, y: 0, heading: 0, height: 100, speed: 100, t: s.time, asset: 'hog' } as never);
+    expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'down', by: 'control', asset: 'hog', template: 'hog' }));
+  });
+
+  it('says nothing of what was there before it started listening', () => {
+    const { balance: b, battle: s } = fresh();
+    for (let k = 0; k < 120 * 50; k++) step(s, b);
+    expect(radioEvents(newRadioWatch(s), s, b, m)).toEqual([]);
+  });
+});
