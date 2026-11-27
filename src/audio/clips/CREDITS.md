@@ -22,3 +22,4 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | launch-a.ogg | https://commons.wikimedia.org/wiki/File:FIM-92_Stinger_firing.webm | Lance Cpl. Elias E. Pimentel III and Lance Cpl. Adam C. Henke, USMC | Public domain | 47.0-50.3 s |
 | launch-b.ogg | (same) | (same) | Public domain | 40.0-43.3 s |
 | loop-a10.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 9.6-11.9 s (a pass between the gun bursts), looped (0.4 s crossfade) |
+| whoosh-a.ogg | https://commons.wikimedia.org/wiki/File:Cars_passing_over_bridge.ogg | Dsw4 | Public domain | 0.7-2.25 s (one close pass), high-passed 180 Hz, compressed |
