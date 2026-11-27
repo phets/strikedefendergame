@@ -33,6 +33,14 @@ export function paintHouse(isRoof: THREE.Node<'float'>, pick: THREE.Node<'float'
   const roof = mix(mix(paintOf([186, 92, 74]), paintOf([150, 70, 62]), smoothstep(0.3, 0.35, pick)), paintOf([96, 92, 96]), smoothstep(0.75, 0.8, pick));
   return mix(paintOf([236, 226, 204]), roof, isRoof);
 }
+/** A surface's own colour read through the paint: posterized half-way to six steps a channel (in sRGB), a little
+ * richer and lighter, as a painted miniature has it (the owner, 2026-11-27: keep the roofs' variety and the walls'
+ * timbering, windows and doors). */
+export function paintSurface(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
+  const s = c.max(0).pow(1 / 2.2), stepped = s.mul(6).add(0.5).floor().div(6).pow(2.2);
+  return saturation(mix(c, stepped, 0.5), float(1.15)).mul(1.08);
+}
+
 /** The painted relief's shading (the table's: lit from the north-west, steepened) from the world normal `n`. */
 export function reliefShade(n: THREE.Node<'vec3'>): THREE.Node<'float'> {
   return n.x.mul(-0.707).add(n.z.mul(-0.707)).mul(3.5).add(1).clamp(0.6, 1.35);
