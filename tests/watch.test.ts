@@ -22,3 +22,18 @@ describe('the stopwatch sounds', () => {
     expect(watchSoundOf('crown')!.gain).toBeGreaterThan(watchSoundOf('menu')!.gain);
   });
 });
+
+describe('the escapement with no watch', () => {
+  it('stays silent until the watch is on the page or has spoken', async () => {
+    const { WatchSound } = await import('../src/audio/watch');
+    const target = new EventTarget(), ctx = { currentTime: 10 } as unknown as BaseAudioContext;
+    let shown = false;
+    const w = new WatchSound(() => ({ ctx, bus: {} as AudioNode }), target, () => {}, () => shown);
+    const tickedAt = () => (w as unknown as { lastTickAt: number }).lastTickAt;
+    w.hear(0.9, 1.1, false);
+    expect(tickedAt()).toBe(-Infinity);
+    shown = true;
+    w.hear(1.9, 2.1, false);
+    expect(tickedAt()).toBe(10);
+  });
+});

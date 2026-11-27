@@ -4,7 +4,8 @@
  * speed quickens it (at most 4 ticks a real second). It is silent while paused. The crown clicks firmly (pause or
  * resume) and the pushers lightly (faster, slower, the panel). The last 5 s of the next-wave countdown tick softly and a
  * little higher. Presses arrive as the page event `strike:watch`, so neither side calls the other. The sounds are
- * recorded clips (src/audio/clips/CREDITS.md), all well under the radio and the explosions.
+ * recorded clips (src/audio/clips/CREDITS.md), all well under the radio and the explosions. With no watch on the page
+ * (no hit area `data-sound="watch-…"`, no event yet) the escapement is silent: no ticking clock without a watch.
  *
  * @module
  */
@@ -39,10 +40,12 @@ export function ticksBetween(fromT: number, toT: number, isPaused: boolean): boo
 export class WatchSound {
   private lastTickAt = -Infinity;
   private take = 0;
+  private hasWatch = false;
 
   /** Listens to the page's `strike:watch` events on `target`; `out` gives the context and the bus once started. */
-  constructor(private readonly out: () => { ctx: BaseAudioContext; bus: AudioNode } | null, target: EventTarget = window, private readonly note: (name: string) => void = () => {}) {
+  constructor(private readonly out: () => { ctx: BaseAudioContext; bus: AudioNode } | null, target: EventTarget = window, private readonly note: (name: string) => void = () => {}, private readonly isWatchShown: () => boolean = () => typeof document !== 'undefined' && document.querySelector('[data-sound^="watch-"]') !== null) {
     target.addEventListener('strike:watch', e => {
+      this.hasWatch = true;
       const d = (e as CustomEvent<{ part?: string; seconds?: number }>).detail ?? {};
       this.press(String(d.part ?? ''), d.seconds);
     });
@@ -59,6 +62,7 @@ export class WatchSound {
   hear(fromT: number, toT: number, isPaused: boolean): void {
     const o = this.out();
     if (!o || !ticksBetween(fromT, toT, isPaused) || o.ctx.currentTime - this.lastTickAt < TICK_GAP_S) return;
+    if (!this.hasWatch && !this.isWatchShown()) return;
     this.lastTickAt = o.ctx.currentTime;
     // The escapement's tick and tock: alternate takes, the tock a shade lower.
     this.take = (this.take + 1) % 2;
