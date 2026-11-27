@@ -95,12 +95,14 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ m
   // (Mipmapped: unfiltered, a far stand-in's few pixels each picked one texel of the picture, its sunlit tops
   // sparkling as pale wisps in the haze.)
   const rt = new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const tone = renderer.toneMapping;
+  // (The renderer put back as it was found: it is the page's, and another screen may be drawing with it.)
+  const tone = renderer.toneMapping, was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setRenderTarget(rt);
   renderer.setClearColor(0x000000, 0);
   await renderer.renderAsync(scene, cam);
-  renderer.setRenderTarget(null);
+  renderer.setRenderTarget(was);
+  renderer.setClearColor(clear, alpha);
   renderer.toneMapping = tone;
   // Each picture scaled to the same mean brightness (CROWN, linear), so a beech's stand-in and a spruce's sit beside
   // the middle trees as they do (the first pictures, lit as rendered, came out pale).

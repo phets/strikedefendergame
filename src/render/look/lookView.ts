@@ -44,7 +44,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
-import { warmUp } from './warmUp';
+import { warmInSlices, warmUp } from './warmUp';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -72,14 +72,25 @@ export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promis
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** The look's view of the game over `area`, drawing into `canvas`. */
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+/** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
+ * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
+ * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
+export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal }
+
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+  const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
   // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
   const isOwn = !options.renderer;
   const renderer = options.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(window.devicePixelRatio);
-  renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+  // (Behind another screen the canvas's size is that screen's: a resize clears the canvas. The view sizes it on its
+  // first frame, `isSizing`.)
+  let isSizing = !behind;
+  if (isSizing) {
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+  }
   renderer.toneMapping = THREE.AgXToneMapping;
   if (isOwn) await renderer.init();
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
@@ -96,11 +107,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     camera.position.set(LOADING.x - Math.sin(LOADING.az) * LOADING.dist * Math.cos(LOADING.el), LOADING.z + Math.sin(LOADING.el) * LOADING.dist, -(LOADING.y - Math.cos(LOADING.az) * LOADING.dist * Math.cos(LOADING.el)));
     camera.lookAt(LOADING.x, LOADING.z, -LOADING.y);
     camera.updateMatrixWorld();
-    await draw();
+    signal?.throwIfAborted();
+    // (Behind another screen nothing is drawn: the canvas is that screen's.)
+    if (!behind) await draw();
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}) });
   stages.scene = Math.round(performance.now() - t0);
+  signal?.throwIfAborted();
   const { scene, camera: cam, patch } = look;
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
@@ -112,6 +126,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
+  signal?.throwIfAborted();
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
@@ -249,8 +264,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
   const applyRung = (r: Rung, scale: number, index: number) => {
-    renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
-    renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+    // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
+    if (isSizing) {
+      renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
+      renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+    }
     const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
     if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
     look.sun.castShadow = r.shadows;
@@ -286,6 +304,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; },
     draw(s: Snapshot) {
+      // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
+      if (!isSizing) { isSizing = true; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
@@ -344,7 +364,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
-      renderer.setSize(width, height, false);
+      if (isSizing) renderer.setSize(width, height, false);
       cam.aspect = width / Math.max(1, height);
       cam.updateProjectionMatrix();
       look.overlay.camera.aspect = cam.aspect;
@@ -385,12 +405,28 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const pipelines = (renderer as unknown as { _pipelines: { _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void } })._pipelines;
   pipelines._releasePipeline = () => {};
   pipelines._releaseProgram = () => {};
+  /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
+   * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
+  async function warmBehind() {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+    const offScreen = async () => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); try { await look.render(); } finally { renderer.setRenderTarget(was); } };
+    place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
+    try {
+      for (const k of likelyRungs(warmFrom)) {
+        applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
+        const r = await warmInSlices(scene, offScreen, signal);
+        stages[`warmRung${k}`] = Math.round(performance.now() - t0);
+        report[`warmRung${k}`] = r;
+      }
+    } finally { target.dispose(); }
+  }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
-  for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
+  if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
+  if (behind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
   await look.render();
