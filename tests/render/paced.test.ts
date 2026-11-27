@@ -64,3 +64,13 @@ describe('the normals in pieces', () => {
     }
   });
 });
+
+describe('the strips\' mip chain', () => {
+  it('runs from its own source, as the worker runs it', async () => {
+    const { mipChain } = await import('../../src/render/ground/stripPixels');
+    const data = Uint8Array.from({ length: 8 * 8 * 4 * 2 }, (_, k) => (k * 37) % 256);
+    const copy = new Function(`return ${mipChain.toString()}`)() as typeof mipChain;
+    expect(copy(data, 8, 2)).toEqual(mipChain(data, 8, 2));
+    expect(mipChain(data, 8, 2).map(l => l.width)).toEqual([8, 4, 2, 1]);
+  });
+});
