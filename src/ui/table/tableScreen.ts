@@ -70,6 +70,8 @@ const LANDING_S = 0.8, TILT = { table: 8, battle: 4 } as const;
 /** The lamp's share of the world's light (1 on the table, 0 landed), and the table's tilt-shift blur now. */
 const LAMP = uniform(1), TABLE_BLUR = uniform(TILT.table as number);
 const WORLD_SINK = 0.004, WORLD_GAIN = 0.55;
+/** The shortest time between two choices of the world's woods while the table's camera moves, s. */
+const WOODS_EVERY = 0.12;
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
  * the room. */
 const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5 } as const;
@@ -249,6 +251,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const worldHolder = new THREE.Scene(), worldCam = new THREE.PerspectiveCamera();
   // Whether the world's pass draws this frame, and the camera it last drew from (its view and projection).
   let worldDue = true;
+  let woodsAt = -Infinity, woodsStale = true;
   const lastSeen = new Float64Array(32).fill(NaN);
   /** Whether `cam` sees the world otherwise than when it was last drawn (its matrices kept then). */
   const worldMoved = (cam: THREE.PerspectiveCamera): boolean => {
@@ -600,7 +603,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       tableCamera(model.cam, camera, reliefFrame(s));
       // (Drawn again when the camera moved (the dive, a pan along the room) or the world was just laid in.)
       worldDue = worldMoved(model.cam);
-      if (worldDue) model.tw.update(model.cam);
+      // (The woods chosen again at most every WOODS_EVERY s while the camera moves, and once when it stops: three sends
+      // a band's whole instance buffer at each choice, a megabyte a mesh, and chosen every frame of the dive they sent
+      // 13 MB a frame, 2.4 GB a dive, still queued when the battle's first frames waited behind it.)
+      const at = performance.now() / 1000;
+      if (worldDue) woodsStale = true;
+      if (woodsStale && (!worldDue || at - woodsAt >= WOODS_EVERY)) { model.tw.update(model.cam); woodsAt = at; woodsStale = worldDue; }
     }
     // (Once, the world laid in: the table's last quad in its last frame's format, made in the background.)
     if (canvasWarm && model) { canvasWarm = false; warmLastFrame(); }
