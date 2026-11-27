@@ -17,7 +17,7 @@ import { arrayFromStrip, groundMaterial, patchMeshInPieces, weightTextures, type
 import { fieldTextures } from '../ground/fieldShading';
 import { edgeTextures } from '../ground/hardEdges';
 import { cascadeShadows, dayPost, depthHaze, lightTheDay } from './daylight';
-import { farGround, farHeight, farRoads, REACH as FAR_REACH } from '../ground/farGround';
+import { farGroundInPieces, farHeight, farRoadsInPieces, REACH as FAR_REACH } from '../ground/farGround';
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTreesInPieces, type Box } from '../trees/areaForest';
@@ -276,10 +276,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   if (s.area || s.trees) await s.stage?.('trees', scene, camera, follow);
   // The area's ground round the patch, in the patch's materials (farGround.ts).
   if (s.far) {
-    const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoads>[0] };
-    const fg = farGround(grid, p, bilinear, color);
+    const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoadsInPieces>[0] };
+    const fg = await paced(farGroundInPieces(grid, p, bilinear, color), s.step);
     await s.step?.();
-    const fr = farRoads(net.roads, grid, p, bilinear);
+    const fr = await paced(farRoadsInPieces(net.roads, grid, p, bilinear), s.step);
     await s.step?.();
     scene.add(fg, fr);
     parts.far = [fg, fr];

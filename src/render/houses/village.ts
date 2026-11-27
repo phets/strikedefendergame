@@ -11,7 +11,7 @@
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import { houseShapesInPieces, type Footprint, type Shapes, type Trim } from './houseShapes';
-import { paced, type Step } from '../look/paced';
+import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
 
@@ -65,18 +65,18 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
-  const houses = houseMesh(s, tex);
+  const houses = await paced(houseMesh(s, tex), step);
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
   // without chimneys or the wall foot at that distance.
-  if (beyond) { const far = houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex); far.name = 'beyond'; group.add(far); }
+  if (beyond) { const far = await paced(houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex), step); far.name = 'beyond'; group.add(far); }
   // (A piece whose file is missing or broken is left out with a warning: the houses stand without it.)
   const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
   if (chim) { chim.name = 'chimneys'; group.add(chim); }
   const mark = town.landmark ? await orNone('landmark', () => landmark(`${dir.packed}/${town.landmark!.file}`, town.landmark!, groundAt)) : null;
   if (mark) group.add(mark);
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
-  const foot = groundAt ? await orNone('wall foot', () => wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt)) : null;
+  const foot = groundAt ? await orNone('wall foot', () => wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt, step)) : null;
   if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
   return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
 }
@@ -87,7 +87,7 @@ async function orNone<T>(what: string, make: () => Promise<T>): Promise<T | null
 }
 
 /** The houses' mesh of `s`, on the trim sheet. */
-function houseMesh(s: Shapes, tex: TrimTextures): THREE.Mesh {
+function* houseMesh(s: Shapes, tex: TrimTextures): Pieces<THREE.Mesh> {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
@@ -98,7 +98,7 @@ function houseMesh(s: Shapes, tex: TrimTextures): THREE.Mesh {
   geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 3));
   geo.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
   geo.setIndex(new THREE.BufferAttribute(s.index, 1));
-  geo.computeBoundingSphere();
+  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   const houses = new THREE.Mesh(geo, houseMaterial(tex));
   houses.castShadow = houses.receiveShadow = true;
   return houses;

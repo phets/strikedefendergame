@@ -56,3 +56,23 @@ export function* vertexNormalsInPieces(geo: Shape, make: NormalAttribute, piece 
   }
   geo.setAttribute('normal', make(n));
 }
+
+/** `geo`'s bounding sphere as three's computeBoundingSphere makes it (its box's centre, out to its farthest point), in
+ * pieces of `piece` points; `make` makes the sphere (a three.js Sphere). */
+export function* boundingSphereInPieces<S>(geo: { getAttribute(name: 'position'): { array: ArrayLike<number>; count: number } | undefined; boundingSphere: S | null }, make: (x: number, y: number, z: number, r: number) => S, piece = 60000): Pieces<void> {
+  const p = geo.getAttribute('position')!.array, count = geo.getAttribute('position')!.count;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let v = 0; v < count; v++) {
+    const x = p[3 * v]!, y = p[3 * v + 1]!, z = p[3 * v + 2]!;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    if (v % piece === piece - 1) yield;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+  let far = 0;
+  for (let v = 0; v < count; v++) {
+    const dx = p[3 * v]! - cx, dy = p[3 * v + 1]! - cy, dz = p[3 * v + 2]! - cz, d = dx * dx + dy * dy + dz * dz;
+    if (d > far) far = d;
+    if (v % piece === piece - 1) yield;
+  }
+  geo.boundingSphere = make(cx, cy, cz, count ? Math.sqrt(far) : -1);
+}
