@@ -463,7 +463,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       if (!view.crossFade) return false;
       const rt = new THREE.RenderTarget(Math.max(1, canvas.width), Math.max(1, canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
       rt.texture.colorSpace = THREE.SRGBColorSpace;
-      r.setRenderTarget(rt); r.setClearColor(color, 1); r.clear(); r.setRenderTarget(was); r.setClearColor(clear, alpha);
+      // (Filled with the colour as the screen shows it, as the table's last frame is: its components unconverted.)
+      r.setRenderTarget(rt); r.setClearColor(new THREE.Color().setHex(color, THREE.LinearSRGBColorSpace), 1); r.clear(); r.setRenderTarget(was); r.setClearColor(clear, alpha);
       view.crossFade(rt, seconds);
       return true;
     },

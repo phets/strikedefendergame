@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { renderOutput, texture, uniform } from 'three/tsl';
+import { texture, uniform } from 'three/tsl';
 import type { Area } from '../../area/area';
 import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
@@ -467,7 +467,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     crossFade(from, seconds = 0.4) {
       fade.mat?.dispose();
       fade.mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-      fade.mat.colorNode = renderOutput(texture(from.texture), THREE.NoToneMapping, THREE.SRGBColorSpace).rgb;
+      // (The picture as the screen showed it: graded, tone-mapped and encoded already by the table's chain, so drawn
+      // as it is, with the renderer's output left linear: encoded again here it came out washed out, a pale cream.)
+      fade.mat.colorNode = texture(from.texture).rgb;
       fade.mat.opacityNode = fadeLeft;
       fade.quad = new THREE.QuadMesh(fade.mat);
       fade.at = NaN;
