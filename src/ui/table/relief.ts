@@ -10,6 +10,9 @@
 import * as THREE from 'three/webgpu';
 import { decodeGrid, LAND, type AreaFile, type Grid } from '../../area/area';
 import { paint } from './tableArt';
+import { cutRound, type Cut } from './cut';
+
+export type { Cut };
 
 /** Each area's files, by the area's id. */
 const filesOf = (name: string) => Object.fromEntries(Object.entries(import.meta.glob<string>('../../../areas/*/*.{json,bin}', { query: '?url', import: 'default', eager: true }))
@@ -18,8 +21,6 @@ const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), 
 
 /** How many times the heights are raised on the model. */
 export const EXAGGERATION = 2.2;
-/** The margin round what the cut must hold, m, its least size (m east, m north), and its shape (width over depth). */
-const CUT = { margin: 900, least: [3600, 1800], aspect: 2.05 } as const;
 /** The model's mesh, vertices east and north; the painted map's size, px. */
 const MESH = { nx: 241, nz: 121 } as const, MAP = { w: 2048, h: 1000 } as const;
 /** Land colours of the plaster model by class (sRGB 0-255). */
@@ -37,9 +38,6 @@ const ROAD_INK: Readonly<Record<string, [number, string]>> = {
 /** A road or a water line of an area's files. */
 export interface Line { cls?: string; kind?: string; pts: [number, number][] }
 
-/** The ground's box the model shows (m, the area's frame). */
-export interface Cut { x0: number; y0: number; x1: number; y1: number }
-
 /** The relief: its mesh (its middle at the origin, its lowest ground at y = 0), its width and depth (m on the table), its
  * highest point, its scale (table m a ground m), its cut, and the ground's places on it. */
 export interface Relief {
@@ -49,17 +47,6 @@ export interface Relief {
   /** A place of the ground (m east, m north) on the model, `lift` above its surface; `ex` the heights' raise
    * (EXAGGERATION as built). */
   at(x: number, y: number, lift?: number, ex?: number): THREE.Vector3;
-}
-
-/** The cut round `places` (m, the area's frame), kept inside `g`. */
-export function cutRound(places: readonly [number, number][], g: Grid): Cut {
-  const xs = places.map(p => p[0]), ys = places.map(p => p[1]);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  let w = Math.max(CUT.least[0], Math.max(...xs) - Math.min(...xs) + 2 * CUT.margin), h = Math.max(CUT.least[1], Math.max(...ys) - Math.min(...ys) + 2 * CUT.margin);
-  if (w / h < CUT.aspect) w = h * CUT.aspect; else h = w / CUT.aspect;
-  const gx0 = g.x0, gy0 = g.y0, gx1 = g.x0 + (g.nx - 1) * g.step, gy1 = g.y0 + (g.ny - 1) * g.step;
-  const x0 = Math.min(Math.max(gx0, cx - w / 2), gx1 - w), y0 = Math.min(Math.max(gy0, cy - h / 2), gy1 - h);
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
 }
 
 /** Gunzips bytes. */

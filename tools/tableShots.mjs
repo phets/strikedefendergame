@@ -15,7 +15,7 @@ const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('tableShots: node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs] [WxH]');
 mkdirSync(out, { recursive: true });
 // The lead's worst case: 7 of 12 stars, 690 to spend, the viper and the heavy battery bought, NIGHTFALL next.
-const SEEDED = { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
+const SEEDED = process.env.TABLE_SEED ? JSON.parse(process.env.TABLE_SEED) : { version: 1, currency: 690, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': { won: true, stars: [true, true, true], bestKills: 900 }, 'geisa-2': { won: true, stars: [true, true, false], bestKills: 1200 }, 'geisa-3': { won: true, stars: [true, false, true], bestKills: 1500 } } };
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5392, strictPort: false, host: '127.0.0.1' } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;

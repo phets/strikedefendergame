@@ -35,7 +35,7 @@ export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } a
 /** The start key's size and place (x, z) on the table, m. */
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 /** The shelf's middle (z), and the room its offers share along it (x from, x to), m. */
-const SHELF = { z: 0.74, x0: -1.5, x1: 0.84 } as const;
+const SHELF = { z: 0.74, x0: -1.38, x1: 0.84 } as const;
 /** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
 const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
 /** The lamp's colour (the look's sun: the battle's light, so the dive keeps its colour) and the fill's. */
@@ -87,7 +87,7 @@ async function deskModel(id: string, length: number): Promise<THREE.Group | null
   g.add(root);
   return g;
 }
-const MODELS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m10*.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+const MODELS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m102.glb', '../../../packed/vehicles/m110.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
 /** The model, the unit's short name and what an upgrade adds (a pictogram's name, or "+1") of offer `o`. */
 function offerLook(o: OfferTile): { model?: string; name: string; adds: string } {

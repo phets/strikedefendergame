@@ -67,7 +67,7 @@ function onTable(s: TableScene, c: CameraState, ex: number): Shot {
 function overview(aspect: number): Shot {
   // (A narrower screen stands back, so the plates stay in.)
   const back = Math.max(1, 1.78 / aspect);
-  return { pos: new THREE.Vector3(0, 0.95 + 1.45 * back, 0.35 + 2.45 * back), look: new THREE.Vector3(0, TABLE.top + 0.02, 0.12), fov: 40 };
+  return { pos: new THREE.Vector3(-0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(-0.08, TABLE.top, -0.02), fov: 40 };
 }
 
 /** The view of mission `id`: its flag, the mission plate and the start key in the frame. */
@@ -227,6 +227,8 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   const loop = () => { if (!root.isConnected) { removeEventListener('keydown', onKey); removeEventListener('resize', resize); renderer.dispose(); return; } void frame().then(() => requestAnimationFrame(loop)); };
   Object.assign(hook, {
     pick, dive,
+    project: (x: number, y: number) => { const v = s.world(s.relief.at(x, y, 0, s.relief.mesh.scale.y * EXAGGERATION)).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
+    camera: () => ({ dist: camera.position.distanceTo(lookNow) / s.relief.scale, el: Math.asin((camera.position.y - lookNow.y) / camera.position.distanceTo(lookNow)), fov: camera.fov, aspect: camera.aspect, ex: s.relief.mesh.scale.y }),
     at: (sec: number) => { held = sec; },
     frames: async (n: number) => {
       let cpu = 0, gpu = 0, gpuN = 0;
