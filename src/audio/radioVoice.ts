@@ -13,7 +13,7 @@ import { filter, noise, noiseOf } from './sfx';
 export interface VoiceClip { speaker: string; event: string; id: string; text: string; file: string }
 
 /** A radio event, as src/game/radioEvents.ts gives it (only what the voices read). */
-export type RadioEventLike = { t: number; priority: 1 | 2 | 3 | 4; by: { asset: string; template: string } | 'control'; is: string } & Record<string, unknown>;
+export type RadioEventLike = { t: number; priority: 1 | 2 | 3 | 4; by: { asset: string; template: string; voice?: string } | 'control'; is: string } & Record<string, unknown>;
 
 /** The manifest's clips. */
 export const VOICE_CLIPS: readonly VoiceClip[] = (manifest as { clips: VoiceClip[] }).clips;
@@ -56,6 +56,9 @@ export function stemOf(e: RadioEventLike, missionId: string): { speaker: string;
 export function clipsFor(e: RadioEventLike, missionId: string, has: (file: string) => boolean = f => f in VOICE_URLS): VoiceClip[] {
   const s = stemOf(e, missionId);
   if (!s) return [];
+  // A callsign's own voice (a second A-10, 'hog12', is not the first's): its clips are named by it.
+  const voice = e.is === 'down' || (e.is === 'starAtRisk' && e.star === 'noLoss') ? e.voice : e.by === 'control' ? undefined : (e.by as { voice?: string }).voice;
+  if (typeof voice === 'string') { const inner = has; has = f => inner(f) && f.includes(`-${voice}-`); }
   if (s.event === 'wave') return VOICE_CLIPS.filter(c => c.event === 'wave' && c.id === `${s.stem}-${Number(e.wave)}` && has(c.file));
   return VOICE_CLIPS.filter(c => c.speaker === s.speaker && c.event === s.event && c.id.startsWith(`${s.stem}-`) && /^\d+$/.test(c.id.slice(s.stem.length + 1)) && has(c.file));
 }

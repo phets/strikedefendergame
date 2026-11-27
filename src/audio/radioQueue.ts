@@ -13,8 +13,8 @@ export interface RadioLine<E = unknown> { is: string; speaker: string; priority:
 /** Each event kind's life in the queue, s of battle time (radio-events.md). */
 export const LIFE_S: Readonly<Record<string, number>> = {
   checkIn: 4, rollingIn: 3, weaponsAway: 2, kills: 5, takingFire: 3, down: 6, returning: 4, ready: 6,
-  // The wave line is 10 s: BRIDGE's longest mixes run 9.1 s spoken.
-  waveIn: 10, aaSpotted: 6, underAttack: 4, positionLost: 6, starAtRisk: 5, landed: 4,
+  // How long a line may wait to start; once started it plays whole (BRIDGE's longest wave lines run 9.1 s).
+  waveIn: 8, aaSpotted: 6, underAttack: 4, positionLost: 6, starAtRisk: 5, landed: 4,
 };
 
 /** Each event kind's spacing for one speaker, s of battle time (radio-events.md; 0 none). */

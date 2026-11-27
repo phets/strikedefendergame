@@ -54,6 +54,11 @@ describe('the radio clips', () => {
     expect(clipsFor(ev({ by: 'control', is: 'underAttack', at: 'the post' }), 'geisa-1', all)[0]?.id).toMatch(/^underAttack-post-\d$/);
     expect(clipsFor(ev({ by: 'control', is: 'waveIn', wave: 2 }), 'geisa-1', all).map(c => c.id)).toEqual(['wave-geisa-1-2']);
   });
+  it('keeps each callsign voice', () => {
+    expect(clipsFor(ev({ by: { ...hog, voice: 'hog11' } }), 'geisa-1', all).length).toBeGreaterThan(0);
+    expect(clipsFor(ev({ by: { ...hog, voice: 'hog12' } }), 'geisa-1', all)).toEqual([]);
+    expect(clipsFor(ev({ by: 'control', is: 'down', voice: 'hog11', template: 'hog' }), 'geisa-1', all)[0]?.file).toMatch(/lost-hog11/);
+  });
   it('says nothing for an event with no line', () => {
     expect(clipsFor(ev({ is: 'kills', n: 3 }), 'geisa-1', () => false)).toEqual([]);
     expect(clipsFor(ev({ is: 'nothing' }), 'geisa-1', all)).toEqual([]);
