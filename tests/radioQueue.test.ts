@@ -56,7 +56,7 @@ describe('the radio clips', () => {
   });
   it('keeps each callsign voice', () => {
     expect(clipsFor(ev({ by: { ...hog, voice: 'hog11' } }), 'geisa-1', all).length).toBeGreaterThan(0);
-    expect(clipsFor(ev({ by: { ...hog, voice: 'hog12' } }), 'geisa-1', all)).toEqual([]);
+    expect(clipsFor(ev({ by: { ...hog, voice: 'hog13' } }), 'geisa-1', all)).toEqual([]);
     expect(clipsFor(ev({ by: 'control', is: 'down', voice: 'hog11', template: 'hog' }), 'geisa-1', all)[0]?.file).toMatch(/lost-hog11/);
   });
   it('says nothing for an event with no line', () => {
