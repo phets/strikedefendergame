@@ -19,6 +19,7 @@ import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen, type ChapterModel } from './outerModel';
 import { tableScreen } from '../ui/table/tableScreen';
+import { pageGpu } from './gpu';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
@@ -58,14 +59,26 @@ function showChapter(store: Store, g: Progress, table: Balance): void {
   const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
   let p = g;
   const model = () => chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS));
-  const buy = (id: string) => {
-    const after = buyOffer(p, c, id);
+  /** Every chapter's model (the map room shows them all), by the chapter's id. */
+  const models = () => Object.fromEntries(CHAPTERS.map((q, k) => [q.id, chapterModel(p, OUTER, CHAPTERS, MISSIONS, k)]));
+  const buy = (id: string, chapter: string = c.id) => {
+    const k = Math.max(0, CHAPTERS.findIndex(q => q.id === chapter)), after = buyOffer(p, CHAPTERS[k]!, id);
     if (after === p) return null;
     p = after;
     saveProgress(store, p);
-    return model();
+    return chapterModel(p, OUTER, CHAPTERS, MISSIONS, k);
   };
-  tableScreen(at, c, MISSIONS, table, model(), { play: go, buy }).catch(e => {
+  // (Until the battle starts on this page, src/game/stage.ts's plan step D: every world counts as ready, and the start
+  // still loads the mission's page. `?slowworld=<s>` makes each pick's world take s seconds, for the start lamp's
+  // pictures.)
+  const slow = Number(new URLSearchParams(location.search).get('slowworld') ?? 0) * 1000, readyAt = new Map<string, number>();
+  const controls = {
+    pick: (id: string) => { if (!readyAt.has(id)) readyAt.set(id, performance.now() + slow); },
+    isReady: (id: string) => performance.now() >= (readyAt.get(id) ?? 0),
+    whenReady: (id: string) => new Promise<void>(r => setTimeout(r, Math.max(0, (readyAt.get(id) ?? 0) - performance.now()))),
+    play: (id: string) => go(id), buy,
+  };
+  pageGpu().then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).catch(e => {
     console.error(e);
     document.getElementById('loading')?.remove();
     at.replaceChildren();

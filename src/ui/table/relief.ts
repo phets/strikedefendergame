@@ -21,8 +21,16 @@ const GROUND_JSON = filesOf('ground.json'), GROUND_BIN = filesOf('ground.bin'), 
 
 /** How many times the heights are raised on the model. */
 export const EXAGGERATION = 2.2;
-/** The model's mesh, vertices east and north; the painted map's size, px. */
-const MESH = { nx: 241, nz: 121 } as const, MAP = { w: 3072, h: 1500 } as const;
+/** How finely a relief is made: its mesh's vertices east and north, its painted map's size (px), the land's painting
+ * across the cut (px), how many times finer than the area's grid its land colours are blurred, and the road classes
+ * drawn (the small water left out where they are few). */
+export interface Detail { nx: number; nz: number; mapW: number; mapH: number; px: number; up: number; roads: readonly string[] }
+/** The full table's (the chapter played) and a far table's (the map room's others: a fifth of the vertices, a ninth of
+ * the paint; about 1.4 MB on the GPU). */
+export const FULL: Detail = { nx: 241, nz: 121, mapW: 3072, mapH: 1500, px: 1400, up: 4, roads: ['residential', 'tertiary', 'secondary', 'primary', 'trunk'] };
+/** (A far table's painting in about a tenth of the full one's time: Lübeck Bay's took 918 ms in one piece, a frozen
+ * room, with the full table's blur and every road.) */
+export const FAR: Detail = { nx: 121, nz: 61, mapW: 1024, mapH: 500, px: 520, up: 1, roads: ['secondary', 'primary', 'trunk'] };
 /** Land colours of the plaster model by class (sRGB 0-255). */
 const LAND_RGB: Partial<Record<number, [number, number, number]>> = {
   [LAND.grass]: [126, 138, 78], [LAND.farm]: [176, 160, 104], [LAND.forest]: [58, 84, 50], [LAND.rock]: [140, 136, 126], [LAND.lake]: [70, 104, 130],
@@ -30,7 +38,7 @@ const LAND_RGB: Partial<Record<number, [number, number, number]>> = {
 };
 /** The painting of the land: its resolution (px across the cut), how far a class's edge wanders (m) and the brush
  * grain's strength, and the blur of the land's colours (grid cells). */
-const PAINT = { px: 1400, wobble: 34, grain: 0.07, blur: 1.5 } as const;
+const PAINT = { wobble: 34, grain: 0.07, blur: 1.5 } as const;
 
 /** A smooth value noise, 0 to 1, at (x, y) (one cell a unit). */
 function noise(x: number, y: number): number {
@@ -63,6 +71,15 @@ async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 
+/** Each area's grid and lines as read, kept for the page (the table is built again after every battle). */
+const READ = new Map<string, ReturnType<typeof readArea>>();
+/** Area `id`'s grid and lines, read once a page. */
+function areaOf(id: string): ReturnType<typeof readArea> {
+  let a = READ.get(id);
+  if (!a) { a = readArea(id); READ.set(id, a); a.catch(() => READ.delete(id)); }
+  return a;
+}
+
 /** Area `id`'s grid and lines. */
 async function readArea(id: string): Promise<{ grid: Grid; heights: Float32Array; classes: Uint8Array; roads: Line[]; water: Line[] }> {
   if (!GROUND_JSON[id] || !GROUND_BIN[id]) throw new Error(`the sand table has no area ${id}`);
@@ -79,25 +96,49 @@ function heightOn(grid: Grid, heights: Float32Array, x: number, y: number): numb
   return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + grid.nx]! * (1 - u) + heights[k + grid.nx + 1]! * u) * v;
 }
 
+/** One box blur of radius `r` over the RGB of `d` (`w` × `h` RGBA), along its rows (`isRows`) or its columns; the edges
+ * held. */
+function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: boolean): void {
+  const n = isRows ? w : h, lines = isRows ? h : w, line = new Float32Array(n * 3), span = 2 * r + 1;
+  for (let l = 0; l < lines; l++) {
+    const at = (i: number) => 4 * (isRows ? l * w + i : i * w + l);
+    for (let i = 0; i < n; i++) { const k = at(i); line[3 * i] = d[k]!; line[3 * i + 1] = d[k + 1]!; line[3 * i + 2] = d[k + 2]!; }
+    for (let ch = 0; ch < 3; ch++) {
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += line[3 * Math.min(n - 1, Math.max(0, i)) + ch]!;
+      for (let i = 0; i < n; i++) {
+        d[at(i) + ch] = sum / span;
+        sum += line[3 * Math.min(n - 1, i + r + 1) + ch]! - line[3 * Math.max(0, i - r) + ch]!;
+      }
+    }
+  }
+}
+
 /** The painted map of `cut`: land colours under a hill shade, the roads and the water drawn over. */
-function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut): THREE.CanvasTexture {
+function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): THREE.CanvasTexture {
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
-  const px = (x: number, y: number): [number, number] => [((x - cut.x0) / mw) * MAP.w, ((cut.y1 - y) / mh) * MAP.h];
+  const px = (x: number, y: number): [number, number] => [((x - cut.x0) / mw) * q.mapW, ((cut.y1 - y) / mh) * q.mapH];
   // The land's colours at the grid's own resolution (a cell a pixel), and the farmland's share, both blurred over about
   // a cell and a half: the classes' squares become soft painted shapes.
   const g = a.grid, i0 = Math.floor((cut.x0 - g.x0) / g.step) - 2, j0 = Math.floor((cut.y0 - g.y0) / g.step) - 2;
-  const cw = Math.ceil(mw / g.step) + 5, ch = Math.ceil(mh / g.step) + 5, up = 4;
+  const cw = Math.ceil(mw / g.step) + 5, ch = Math.ceil(mh / g.step) + 5, up = q.up;
   const blurred = (fill: (cls: number) => [number, number, number]) => {
-    const cells = Object.assign(document.createElement('canvas'), { width: cw, height: ch }), cq = cells.getContext('2d')!, im = cq.createImageData(cw, ch);
-    for (let jj = 0; jj < ch; jj++) for (let ii = 0; ii < cw; ii++) {
-      const gi = Math.min(g.nx - 1, Math.max(0, i0 + ii)), gj = Math.min(g.ny - 1, Math.max(0, j0 + ch - 1 - jj));
-      im.data.set([...fill(a.classes[gj * g.nx + gi]!), 255], 4 * (jj * cw + ii));
+    // The cells' colours, each cell `up` × `up` pixels (each class's colour looked up once, written byte by byte), then
+    // blurred over about a cell and a half by three box blurs (a Gaussian's stand-in) in plain code: the canvas's blur
+    // filter took 654 ms over Lübeck Bay's 654 × 322 cells, a frozen room.
+    const lut = new Uint8Array(256 * 3);
+    for (let c = 0; c < 256; c++) lut.set(fill(c), 3 * c);
+    const w = cw * up, h = ch * up, d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const gj = Math.min(g.ny - 1, Math.max(0, j0 + ch - 1 - Math.floor(y / up))), row = gj * g.nx;
+      for (let x = 0; x < w; x++) {
+        const c = 3 * a.classes[row + Math.min(g.nx - 1, Math.max(0, i0 + Math.floor(x / up)))]!, k = 4 * (y * w + x);
+        d[k] = lut[c]!; d[k + 1] = lut[c + 1]!; d[k + 2] = lut[c + 2]!; d[k + 3] = 255;
+      }
     }
-    cq.putImageData(im, 0, 0);
-    const big = Object.assign(document.createElement('canvas'), { width: cw * up, height: ch * up }), bq = big.getContext('2d', { willReadFrequently: true })!;
-    bq.filter = `blur(${PAINT.blur * up}px)`; bq.imageSmoothingQuality = 'high';
-    bq.drawImage(cells, 0, 0, cw * up, ch * up);
-    return bq.getImageData(0, 0, cw * up, ch * up).data;
+    const sigma = PAINT.blur * up, r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
+    for (let pass = 0; pass < 3; pass++) { boxBlur(d, w, h, r, true); boxBlur(d, w, h, r, false); }
+    return d;
   };
   const colours = blurred(cls => LAND_RGB[cls] ?? LAND_RGB[LAND.grass]!), farms = blurred(cls => (cls === LAND.farm ? [255, 255, 255] : [0, 0, 0]));
   /** How much of the last colour painted was farmland (0 to 1). */
@@ -112,11 +153,13 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut): THREE.Ca
       out[0] += colours[at]! * k; out[1] += colours[at + 1]! * k; out[2] += colours[at + 2]! * k; farmShare += (farms[at]! / 255) * k;
     }
   };
-  return paint(MAP.w, MAP.h, p => {
-    const sw = PAINT.px, sh = Math.round((PAINT.px * mh) / mw), small = document.createElement('canvas'), q = small.getContext('2d')!;
+  // (The roads' and rivers' widths are for the full map's size: a smaller map draws them narrower.)
+  const ink = q.mapW / FULL.mapW;
+  return paint(q.mapW, q.mapH, p => {
+    const sw = q.px, sh = Math.round((q.px * mh) / mw), small = document.createElement('canvas'), sq = small.getContext('2d')!;
     small.width = sw; small.height = sh;
     // (The slope read over a cell and a half: over a pixel, the 30 m grid's cells showed as terraces.)
-    const img = q.createImageData(sw, sh), dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
+    const img = sq.createImageData(sw, sh), dx = Math.max(mw / sw, a.grid.step * 1.5), c: [number, number, number] = [0, 0, 0];
     for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
       const x = cut.x0 + ((i + 0.5) / sw) * mw, y = cut.y1 - ((j + 0.5) / sh) * mh;
       const shade = Math.max(0.55, Math.min(1.35, 1 + ((hAt(x - dx, y + dx) - hAt(x + dx, y - dx)) / dx) * 1.5));
@@ -132,19 +175,22 @@ function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut): THREE.Ca
       const k = shade * (1 + (field - 1) * farmShare) * grain;
       img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], 4 * (j * sw + i));
     }
-    q.putImageData(img, 0, 0);
+    sq.putImageData(img, 0, 0);
     p.g.imageSmoothingQuality = 'high';
     p.g.drawImage(small, 0, 0, p.w, p.h);
     const g = p.g, inside = (l: Line) => l.pts.some(([x, y]) => x > cut.x0 - 50 && x < cut.x1 + 50 && y > cut.y0 - 50 && y < cut.y1 + 50);
-    const stroke = (l: Line, width: number, color: string) => { g.strokeStyle = color; g.lineWidth = width; g.lineCap = g.lineJoin = 'round'; g.beginPath(); l.pts.forEach(([x, y], k) => (k ? g.lineTo(...px(x, y)) : g.moveTo(...px(x, y)))); g.stroke(); };
-    for (const l of a.water) { const width = l.kind === 'river' ? 5 : l.cls === 'stream' || l.cls === 'canal' ? 2 : 0; if (width && inside(l)) stroke(l, width, '#3f6f8f'); }
-    for (const cls of ['residential', 'tertiary', 'secondary', 'primary', 'trunk']) for (const r of a.roads) if (r.cls === cls && inside(r)) stroke(r, ROAD_INK[cls]![0], ROAD_INK[cls]![1]);
+    const stroke = (l: Line, width: number, color: string) => { g.strokeStyle = color; g.lineWidth = Math.max(0.6, width * ink); g.lineCap = g.lineJoin = 'round'; g.beginPath(); l.pts.forEach(([x, y], k) => (k ? g.lineTo(...px(x, y)) : g.moveTo(...px(x, y)))); g.stroke(); };
+    const isFar = q.roads.length < 5;
+    for (const l of a.water) { const width = l.kind === 'river' ? 5 : !isFar && (l.cls === 'stream' || l.cls === 'canal') ? 2 : 0; if (width && inside(l)) stroke(l, width, '#3f6f8f'); }
+    for (const cls of q.roads) for (const r of a.roads) if (r.cls === cls && inside(r)) stroke(r, ROAD_INK[cls]![0], ROAD_INK[cls]![1]);
   }).texture;
 }
 
-/** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`. */
-export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number): Promise<Relief> {
-  const a = await readArea(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+/** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`,
+ * made as finely as `q` says. */
+export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number, q: Detail = FULL): Promise<Relief> {
+  const MESH = q;
+  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   let low = Infinity, high = -Infinity;
   for (let j = 0; j < MESH.nz; j++) for (let i = 0; i < MESH.nx; i++) { const h = hAt(cut.x0 + (i / (MESH.nx - 1)) * mw, cut.y1 - (j / (MESH.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
@@ -161,15 +207,15 @@ export async function makeRelief(id: string, places: readonly [number, number][]
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: paintedMap(a, cut), roughness: 0.8, metalness: 0 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: paintedMap(a, cut, q), roughness: 0.8, metalness: 0 }));
   mesh.castShadow = mesh.receiveShadow = true;
-  mesh.add(sides(pos, skirt));
+  mesh.add(sides(pos, skirt, q));
   return { roads: a.roads, mesh, w, d, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };
 }
 
 /** The model's cut sides, from its edge down to its foot (y = 0), in `color`. */
-function sides(pos: Float32Array, color: number): THREE.Mesh {
-  const { nx, nz } = MESH, ring: number[] = [], sp: number[] = [], si: number[] = [];
+function sides(pos: Float32Array, color: number, q: Detail): THREE.Mesh {
+  const { nx, nz } = q, ring: number[] = [], sp: number[] = [], si: number[] = [];
   for (let i = 0; i < nx; i++) ring.push(i);
   for (let j = 1; j < nz; j++) ring.push(j * nx + nx - 1);
   for (let i = nx - 2; i >= 0; i--) ring.push((nz - 1) * nx + i);
@@ -183,3 +229,8 @@ function sides(pos: Float32Array, color: number): THREE.Mesh {
   g.setIndex(si);
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
 }
+
+/** A far table's relief of area `id` round `places`, `w` m wide (the map room's other chapters): today made from the
+ * area's own files at the far detail; the seam where a small relief baked into each area's package takes over (the
+ * Architect's, after the one-page work), the room unchanged. */
+export const reliefOf = (id: string, places: readonly [number, number][], w: number, skirt: number): Promise<Relief> => makeRelief(id, places, w, skirt, FAR);

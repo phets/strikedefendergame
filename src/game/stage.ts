@@ -33,6 +33,8 @@ export interface World {
    * stalls never move into play: the lead's ruling of 2026-11-27). Rejects when it is cancelled. */
   readonly ready: Promise<void>;
   isReady(): boolean;
+  /** The share of the build done, 0 to 1 (the start lamp's: src/game/worldBuild.ts). */
+  progress(): number;
   /** Stops a build (a pick moved on) or frees a world built: its GPU memory and its parts. */
   dispose(): void;
 }
@@ -71,16 +73,22 @@ export interface TableControls {
   whenReady(id: string): Promise<void>;
   /** The dive ended: the battle starts on this page from it. */
   play(id: string, from: Handover): void;
-  /** Buys offer `id`: the chapter's model after it, or null when it cannot be bought. */
-  buy(id: string): ChapterModel | null;
+  /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
+   * it cannot be bought. */
+  buy(id: string, chapter: string): ChapterModel | null;
 }
+
+/** How the table opens after a battle: from the battle's last camera, every chapter's model after the result (by the
+ * chapter's id; the map room shows them all), the chapter in focus (the one played), and the mission it starts at once
+ * when given (Retry, Next: the lead's ruling of 2026-11-27; its world's readiness gates it like any start). */
+export interface TableOpening { from: CameraState; models: Readonly<Record<string, ChapterModel>>; focus: string; next?: string }
 
 /** The sand table on the page (src/ui/table/tableScreen.ts). */
 export interface TableScreen {
   /** Shows the chapter's model again (after a purchase). */
   show(m: ChapterModel): void;
   /** Opened again after a result: pulls out from the battle's last camera, with the progress after it. */
-  open(o: { from: CameraState; model: ChapterModel }): Promise<void>;
+  open(o: TableOpening): Promise<void>;
   /** Frees its scene, textures and model clones (the page's gpu stays). */
   dispose(): void;
 }

@@ -2,10 +2,12 @@
 // end, no server left running), opened headless on the GPU with a seeded save, then
 //   stills: over the table, a mission picked, the dive's end, after a purchase, a new game;
 //   motion: frames every 120 ms through a pick and a dive;
-//   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps).
+//   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps);
+//   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
+//   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames).
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -20,7 +22,7 @@ const server = await createServer({ configFile: false, root: '.', base: './', pu
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}/look/game.html`;
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(what.includes('pace') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] });
 
 /** A page on the chapter screen with `save` (none: a new game), `query` added. */
 async function open(save, query = '') {
@@ -49,11 +51,10 @@ try {
     await page.click('[data-offer="pig"]', { force: true });
     await page.waitForTimeout(250);
     await shot(page, `table-bought-${W}.png`);
-    const h = await page.evaluate(() => window.__table.dive('geisa-4'));
+    const h = await page.evaluate(async () => { const q = await window.__table.dive('geisa-4'); return q && { camera: q.camera, fov: q.fov, frame: q.lastFrame ? [q.lastFrame.width, q.lastFrame.height] : null }; });
     await page.waitForTimeout(200);
     await shot(page, `table-dive-end-${W}.png`);
-    if (h?.frame) writeFileSync(join(out, 'table-handover-frame.jpg'), Buffer.from(h.frame.split(',')[1], 'base64'));
-    console.log(`tableShots: hand-over camera ${JSON.stringify(h?.camera)} frame ${h?.frame?.length ?? 0} chars`);
+    console.log(`tableShots: hand-over camera ${JSON.stringify(h?.camera)} fov ${h?.fov} last frame ${JSON.stringify(h?.frame)}`);
     await page.close();
     const fresh = await open(null);
     await fresh.waitForTimeout(2500);
@@ -74,15 +75,105 @@ try {
     console.log(`tableShots: ${k} motion frames`);
     await page.close();
   }
+  if (what.includes('lamp')) {
+    // The start lamp: dark while the picked mission's world is built (3 s here), blinking with a press kept, lit; the
+    // dive starting by itself once the world is ready.
+    const page = await open(SEEDED, 'slowworld=3');
+    await page.click('[data-mission="geisa-4"]', { force: true });
+    await settle(page);
+    const lampOf = () => page.evaluate(() => window.__table.lamp);
+    console.log(`tableShots: lamp after the pick: ${await lampOf()}`);
+    await shot(page, `table-lamp-dark-${W}.png`);
+    await page.evaluate(() => window.__table.start('geisa-4'));
+    await page.waitForTimeout(150);
+    console.log(`tableShots: lamp with the press kept: ${await lampOf()}`);
+    await shot(page, `table-lamp-kept-${W}.png`);
+    await page.waitForURL(/mission=geisa-4/, { timeout: 15000 });
+    console.log('tableShots: the kept press dived and started geisa-4 once its world was ready');
+    await page.close();
+    const lit = await open(SEEDED, 'slowworld=1');
+    await lit.click('[data-mission="geisa-4"]', { force: true });
+    await lit.waitForTimeout(2500);
+    console.log(`tableShots: lamp once ready: ${await lit.evaluate(() => window.__table.lamp)}`);
+    await shot(lit, `table-lamp-lit-${W}.png`);
+    await lit.close();
+  }
   if (what.includes('rungs')) {
     for (const r of rungs) {
       const page = await open(SEEDED, `rung=${r}&timing=1`);
       await page.waitForTimeout(1500);
       await page.evaluate(() => window.__table.frames(30));
       const m = await page.evaluate(() => window.__table.frames(120));
-      console.log(`tableShots: rung ${r} at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame (GPU waited), GPU ${m.gpuMs?.toFixed(2) ?? '-'} ms`);
+      console.log(`tableShots: rung ${r} at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited), GPU ${m.gpuMs?.toFixed(2) ?? '-'} ms`);
       await page.close();
     }
+  }
+  if (what.includes('room')) {
+    // The map room: the clock held and stepped (an even motion whatever the screenshots cost), frames into room/.
+    mkdirSync(join(out, 'room'), { recursive: true });
+    const page = await open(SEEDED);
+    await page.waitForTimeout(3000);
+    let k = 0, t = 20;
+    await page.evaluate(sec => window.__table.at(sec), t);
+    const step = async (seconds, still, fps = 12) => {
+      for (let n = Math.round(seconds * fps); n > 0; n--) {
+        t += 1 / fps;
+        await page.evaluate(async sec => { window.__table.at(sec); await window.__table.frames(1); }, t);
+        if (fps >= 10) await page.screenshot({ path: join(out, 'room', `room-${String(++k).padStart(3, '0')}.png`) });
+      }
+      if (still) await shot(page, `${still}-${W}.png`);
+    };
+    await step(0.6, 'room-table');
+    await page.evaluate(() => window.__table.room());
+    await step(2.6, 'room-room');
+    await page.evaluate(() => window.__table.seat(1));
+    await step(2.4, 'room-locked');
+    await page.evaluate(() => window.__table.room());
+    await step(2.3);
+    await page.evaluate(() => window.__table.unlock(1));
+    await step(2.0 + 3.6 + 0.4, 'room-unlocked');
+    await page.evaluate(() => window.__table.room());
+    await step(2.2);
+    await page.click('[data-chapter="1"]', { force: true });
+    await step(3.0, 'room-luebeck');
+    console.log(`tableShots: ${k} room frames; view ${await page.evaluate(() => window.__table.view)}`);
+    // The room's frame times, the far tables built (the GPU waited for each frame).
+    await page.evaluate(() => window.__table.at(null));
+    await page.evaluate(() => window.__table.room());
+    await page.waitForTimeout(2500);
+    const m = await page.evaluate(() => window.__table.frames(120));
+    console.log(`tableShots: the room's view at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited)`);
+    await page.close();
+  }
+  if (what.includes('pace')) {
+    // The page's own pace (Rendering's way: vsync and the frame-rate limit off, nothing waited for; each frame's time
+    // from the last drawn one): 8 s over the table, 8 s in the room.
+    const page = await open(SEEDED, `rung=${rungs[0]}`);
+    await page.waitForTimeout(3000);
+    const stats = a => { const s = [...a].sort((x, y) => x - y), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))]; return `${s.length} frames, median ${q(0.5).toFixed(2)} ms, p95 ${q(0.95).toFixed(2)}, worst ${s[s.length - 1].toFixed(2)}, over 16.6: ${s.filter(x => x > 16.6).length}`; };
+    await page.evaluate(() => window.__table.paces());
+    await page.waitForTimeout(8000);
+    console.log(`tableShots: pace over the table (rung ${rungs[0]}, ${W}x${H}): ${stats(await page.evaluate(() => window.__table.paces()))}`);
+    await page.evaluate(() => window.__table.room());
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => window.__table.paces());
+    await page.waitForTimeout(8000);
+    console.log(`tableShots: pace in the room (rung ${rungs[0]}, ${W}x${H}): ${stats(await page.evaluate(() => window.__table.paces()))}`);
+    await page.close();
+  }
+  if (what.includes('trip')) {
+    // Three trips to the battle and back on one page (the battle left out): the way back's time, and whether the
+    // renderer's geometries and textures, or the JS heap, grow from trip to trip (at the first rung given).
+    const page = await open(SEEDED, `rung=${rungs[0]}`);
+    await page.waitForTimeout(1500);
+    for (let k = 1; k <= 3; k++) {
+      const r = await page.evaluate(async () => { const q = await window.__table.trip('geisa-4'); await new Promise(f => setTimeout(f, 2500)); window.gc?.(); return { ...q, heapMb: Math.round(performance.memory.usedJSHeapSize / 1e6) }; });
+      console.log(`tableShots: trip ${k}: back in ${r.backMs} ms; ${r.geometries} geometries, ${r.textures} textures, heap ${r.heapMb} MB`);
+      if (k === 1) { await page.waitForTimeout(700); await shot(page, `table-way-back-${W}.png`); }
+      await page.waitForTimeout(2500);
+    }
+    await shot(page, `table-after-trips-${W}.png`);
+    await page.close();
   }
 } finally {
   await browser.close();

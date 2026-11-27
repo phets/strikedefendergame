@@ -5,21 +5,24 @@
 // script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
 // rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
 // (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
+import { missingHere } from './packedNames.mjs';
 
 const OUT = 'dist/look-game-build';
 // The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
-// game's): said at once, with the way to get them. The page draws a missing vehicle as a box and leaves out a missing
-// house piece (src/render/units/lookUnits.ts, src/render/houses/village.ts), so the build goes on.
+// game's): the build stops, naming them and the way to get them (tools/packedNames.mjs). A file left out of the page is
+// fetched from disk at run time, which a page opened from disk cannot do: the owner's file would be broken quietly.
 {
-  const src = dir => readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? src(p) : p.endsWith('.ts') ? [p] : []; });
-  const named = new Set(src('src').flatMap(p => [...readFileSync(p, 'utf8').matchAll(/packed\/[\w/.-]+\.(?:glb|ktx2)/g)].map(m => m[0])));
-  const missing = [...named].filter(f => !existsSync(f)).sort();
-  if (missing.length) console.warn(`look game: ${missing.length} packed file(s) the game names are missing here, drawn as boxes or left out: ${missing.join(', ')}. Run npm run pack:assets (needs toktx) or npm run pack:copy -- <a checkout that has them>.`);
+  const missing = missingHere();
+  if (missing.length) {
+    console.error(`look game: ${missing.length} packed file(s) the game names are missing here: ${missing.join(', ')}.
+Run npm run pack:copy -- <a checkout that has them>, or npm run pack:assets (needs toktx).`);
+    process.exit(1);
+  }
 }
 // Every bundled asset inside the script as a data URL (images, fonts, pictograms, whatever the UI adds), as the plain
 // build does: CSS, <img> and @font-face reach them without a fetch, which the shim below cannot answer. Only the big
@@ -81,13 +84,24 @@ const shim = `<script>(() => {
   });
   // An area's own payload, parsed the first time one of its files is fetched (its time kept as a stage too).
   const readArea = id => { if (!areas.has(id)) { const t0 = performance.now(), el = document.getElementById('payload-' + id), t = JSON.parse(el.textContent); el.remove(); (window.__loading ??= {})['payload-' + id] = Math.round(performance.now() - t0); areas.set(id, { ...t, keys: [...Object.keys(t.files), ...Object.keys(t.alias)] }); } return areas.get(id); };
-  const bytes = (t, key) => { const k = t.alias[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(new Blob([Uint8Array.from(atob(t.files[k]), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
+  // A file's base64 decoded a megabyte at a time, a task each, so a big file never holds the page's frames (the sand
+  // table draws while a world is built behind it: src/game/worldBuild.ts).
+  const decoded = s => { let at = 0; return new ReadableStream({ pull(c) {
+    if (at >= s.length) { c.close(); return; }
+    const part = s.slice(at, at += 1 << 20);
+    c.enqueue(Uint8Array.fromBase64 ? Uint8Array.fromBase64(part) : Uint8Array.from(atob(part), ch => ch.charCodeAt(0)));
+    return new Promise(r => setTimeout(r));
+  } }); };
+  const bytes = (t, key) => { const k = t.alias[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(decoded(t.files[k]).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input.url;
     if (url.startsWith('data:') || url.startsWith('blob:')) return real(input, init);
     const main = await read(), path = decodeURI(new URL(url, location.href).pathname), named = k => path.endsWith('/' + k);
     let t = main, k = main.keys.find(named);
     if (!k) { const id = Object.keys(AREAS).find(a => AREAS[a].some(named)); if (id) { t = readArea(id); k = t.keys.find(named); } }
+    // Nothing in the payload by that name: the page's own folder, unless it is the page itself (a loader handed no URL,
+    // a file the build should have refused to leave out), which is said plainly rather than as a failed fetch.
+    if (!k && path === decodeURI(location.pathname)) throw new Error('look game: a file the page needs is not inside it (a packed file missing at build time?)');
     if (!k) return real(input, init);
     return new Response(await bytes(t, k), { headers: { 'Content-Type': TYPES[k.split('.').pop()] ?? 'application/octet-stream' } });
   };

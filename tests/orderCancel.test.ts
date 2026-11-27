@@ -58,7 +58,7 @@ describe('a call being drawn', () => {
     expect(a.ordered).toEqual([]);
     const b = rig('kit');
     b.on.pointerdown!(ev({ button: 0, buttons: 1, clientX: 500, clientY: 300 }));
-    b.onWindow.keydown!({ code: 'Escape' });
+    b.onWindow.keydown!(ev({ code: 'Escape' }));
     b.on.pointerup!(ev({ button: 0, buttons: 0, clientX: 600, clientY: 300 }));
     expect(b.ordered).toEqual([]);
     const c = rig('kit');
@@ -66,5 +66,30 @@ describe('a call being drawn', () => {
     c.on.pointermove!(ev({ button: -1, buttons: 1, clientX: 600, clientY: 300 }));
     c.on.pointerup!(ev({ button: 0, buttons: 0, clientX: 600, clientY: 300 }));
     expect(c.ordered).toHaveLength(1);
+  });
+
+  it('takes Escape only while drawing, before the pause panel sees it', () => {
+    const r = rig('kit');
+    let isStopped = false;
+    const escape = () => ({ code: 'Escape', preventDefault() {}, stopImmediatePropagation() { isStopped = true; } });
+    // No drag: Escape passes on (the pause panel opens).
+    r.onWindow.keydown!(escape());
+    expect(isStopped).toBe(false);
+    // During a drag: cancelled and stopped, so the pause panel never opens.
+    r.on.pointerdown!(ev({ button: 0, buttons: 1, clientX: 500, clientY: 300 }));
+    r.onWindow.keydown!(escape());
+    expect(isStopped).toBe(true);
+    expect(r.orders.isDrawing()).toBe(false);
+    r.on.pointerup!(ev({ button: 0, buttons: 0, clientX: 600, clientY: 300 }));
+    expect(r.ordered).toEqual([]);
+  });
+
+  it('listens for Escape in the capture phase, as the pause panel does', () => {
+    page.document = { documentElement: { dataset: { style: 'kit' } } };
+    const options: Record<string, unknown> = {};
+    page.window = { addEventListener: (type: string, _f: unknown, o: unknown) => { options[type] = o; } };
+    const el = { addEventListener: () => {}, setPointerCapture: () => {} };
+    listenOrders(el as unknown as HTMLElement, {} as OrderContext, () => balance.assets[0]!.weapon as unknown as WeaponSpec);
+    expect((options.keydown as { capture?: boolean }).capture).toBe(true);
   });
 });
