@@ -15,6 +15,7 @@
  */
 
 import type * as THREE from 'three/webgpu';
+import { texturesInScene } from '../disposeScene';
 
 /** Shows all of `scene` (but its lights), draws it with `draw` twice, and puts it back. */
 export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Promise<void> {
@@ -78,14 +79,27 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
       // (The next batch sized to the budget from this one's time a mesh; doubled at most, never under one.)
       batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, ms)) * batch)));
     }
-    // Once more with all shown: what only the whole draws (a shadow map's size, the sort) built here too.
-    for (const m of meshes) m.visible = true;
-    await nextFrame();
-    await draw();
-    frames++;
+    // (No last draw with all shown: every mesh has been drawn in its batch, and one draw of all of it was one frame of
+    // seconds, its every buffer sent at once.)
   } finally {
     for (const m of meshes) m.visible = true;
     for (const u of undo.reverse()) u();
   }
   return { frames, meshes: meshes.length };
+}
+
+/** Uploads every texture `scene`'s materials hold, one after another, a frame given back once SLICE.budgetMs is spent
+ * (renderer.initTexture: a texture's first upload done here, not inside the first draw that uses it, where all of a
+ * world's came at once: seconds of writeTexture in one frame behind the sand table). Stopped by `signal`. */
+export async function uploadInSlices(renderer: THREE.WebGPURenderer, scene: THREE.Scene, signal?: AbortSignal, extra: readonly THREE.Object3D[] = []): Promise<{ textures: number; frames: number; longestMs: number }> {
+  const all = [...texturesInScene(scene), ...extra.flatMap(o => texturesInScene(o))];
+  let sliceAt = performance.now(), frames = 0, longest = 0;
+  for (const t of all) {
+    signal?.throwIfAborted();
+    const at = performance.now();
+    renderer.initTexture(t);
+    longest = Math.max(longest, performance.now() - at);
+    if (performance.now() - sliceAt >= SLICE.budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
+  }
+  return { textures: all.length, frames, longestMs: Math.round(longest) };
 }
