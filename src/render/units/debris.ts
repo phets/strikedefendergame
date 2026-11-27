@@ -73,8 +73,9 @@ function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.Instanc
   return mesh;
 }
 
-/** The debris layer, added to `scene`; `heightAt` the drawn ground. */
-export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number) {
+/** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (off
+ * in the game until the chunk is a real wreck part, the lead's call of 2026-11-27; `?nearmiss=1` for the trials). */
+export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
   const pool: Piece[] = Array.from({ length: DEBRIS.most }, () => ({ isOn: false, shape: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, spin: 0, angle: 0, sx: 1, sy: 1, sz: 1, rest: 0, isSmoky: false, trail: new Float32Array(TRAIL_N * 4), trailN: 0, laid: 0, born: 0, isHot: false, near: null }));
@@ -126,7 +127,7 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
 
   /** Throws the near miss's chunk from `at` at `t`, if it is time for one and the blast is near the screen's middle. */
   const nearMiss = (at: Xyz, t: number, camera: THREE.Camera) => {
-    if (t - lastNear < NEAR.every || !isCentral(at, camera)) return;
+    if (!nearMisses || t - lastNear < NEAR.every || !isCentral(at, camera)) return;
     const pc = free();
     if (!pc) return;
     lastNear = t;
@@ -217,17 +218,20 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
     /** The detail drawn (the quality ladder's). */
     setLevel(l: keyof typeof SHARE) { share = SHARE[l]; },
     /** The debris of the hits `landed` and of the vehicles knocked out in `units`, at game time `time`, seen from
-     * `camera`. */
-    update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera) {
+     * `camera`; `isPaused`: no near miss is thrown. */
+    update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused = false) {
+      // (Game time gone back, a restart: what was seen and what flies are forgotten, so the new run's kills throw.)
+      if (time < last - 0.5) { seenDead.clear(); seenHits.clear(); for (const pc of pool) pc.isOn = false; lastNear = -Infinity; }
       const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
       last = time;
-      for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); nearMiss(at, time, camera); }
+      const isRunning = !isPaused && dt > 0;
+      for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
       for (const h of landed) {
         const key = `${h.t}:${h.x}:${h.y}`;
         if (h.radius < 30 || seenHits.has(key) || time - h.t > 2) continue;
         seenHits.set(key, h.t);
         blast(h, time);
-        if (h.radius >= 60) nearMiss(h, time, camera);
+        if (h.radius >= 60 && isRunning) nearMiss(h, time, camera);
       }
       for (const [key, t] of seenHits) if (time - t > 3) seenHits.delete(key);
       puffs.length = 0;

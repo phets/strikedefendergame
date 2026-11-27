@@ -161,7 +161,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
   const boom = booms(scene, heightAt);
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
-  const bits = debris(scene, heightAt);
+  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') === '1');
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
   const shakeCamera = (px: number, s: CameraState) => {
@@ -294,7 +294,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       place(s.camera);
       guns.update(s.aircraft, s.clock.time, perPx);
       boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused, guns.starts());
-      bits.update(s.marks, s.units, s.clock.time, cam);
+      bits.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
       // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
       shakeCamera(boom.shake() * (canvas.clientHeight || innerHeight) / 720, s.camera);
       cam.zoom = 1 + 0.02 * boom.punch();

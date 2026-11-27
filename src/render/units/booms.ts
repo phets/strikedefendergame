@@ -141,6 +141,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   const layers = [fire, glows, top, discs, rings, dirt];
 
   const kept = new Map<string, Boom>(), seenDead = new Set<string>();
+  let lastTime = -Infinity;
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const puffs: LoosePuff[] = [];
@@ -322,6 +323,9 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       rounds.length = sparks.length = puffs.length = 0;
       for (const L of layers) L.n = 0;
       lastUnits = units;
+      // (Game time gone back, a restart: what was seen is forgotten, so the new run's kills and hits are drawn.)
+      if (time < lastTime - 0.5) { seen.clear(); seenDead.clear(); kept.clear(); }
+      lastTime = time;
       // New hits, by their strike (all that burst in the same step).
       const byStep = new Map<number, BurstPose[]>();
       for (const h of landed) if (time - h.t < KEEP_S && !seen.has(`${h.t}:${h.x}:${h.y}`)) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]);
