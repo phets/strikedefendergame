@@ -1,6 +1,7 @@
 /**
- * The sand table's scene (a video game's chapter screen; the owner's pick of 2026-11-27, concept A): the chapter's
- * real ground as a painted relief model on a table in a bunker, under one hanging lamp.
+ * The sand table's model (a video game's chapter screen; the owner's pick of 2026-11-27, concept A): the chapter's
+ * real ground as a painted relief model on its table, with its flags, plates, start key and depot. One group, set on
+ * its table's frame in the map room (room.ts, which holds the frames, the lamps and the room itself).
  *
  * - The missions: pennant flags stuck in the model where each comes in (blue once open, cerise the one picked, in a
  *   ring of light; grey with a padlock while locked), its number, name and stars on the pennant. The picked one's
@@ -36,10 +37,11 @@ export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } a
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 /** The shelf's middle (z), and the room its offers share along it (x from, x to), m. */
 const SHELF = { z: 0.74, x0: -1.38, x1: 0.84 } as const;
+/** The flags' fanning out: a pennant's width on the table, how close in depth two read as one over the other, the
+ * lowest pole's height and each step up (m). */
+const FAN = { cloth: 0.27, depth: 0.45, pole: 0.2, step: 0.11 } as const;
 /** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
 const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
-/** The lamp's colour (the look's sun: the battle's light, so the dive keeps its colour) and the fill's. */
-const LIGHT = { lamp: 0xfff1dc, sky: 0xc4d8f0, ground: 0x3a2e20 } as const;
 
 /** A mission's flag: its group (in the relief's frame), its pennant's painting, its pennant's middle (for the hit
  * area), its scale, and its roads to the position (in the relief's frame). */
@@ -47,9 +49,10 @@ interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: 
 /** An offer on the shelf: its tile, the turning stand, its model, its base, its tag and its lamp; when it was bought. */
 interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; base: THREE.Mesh; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
 
-/** The sand table, built: its scene and lamp, the relief, and what the screen reads and moves. */
+/** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
+ * moves. */
 export interface TableScene {
-  scene: THREE.Scene; relief: Relief; table: THREE.Group;
+  group: THREE.Group; relief: Relief; table: THREE.Group;
   flags: Map<string, Flag>; shelf: Map<string, Shelved>; start: { group: THREE.Group; hit: THREE.Object3D };
   /** The status plate and the mission plate's places, for the camera. */
   plates: { status: THREE.Object3D; mission: THREE.Object3D };
@@ -194,53 +197,21 @@ function standingPlate(w: number, h: number, lit: THREE.Texture, glow?: THREE.Te
   return g;
 }
 
-/** The bunker: a concrete floor and wall, the table on its legs, wood on its top. */
-function room(scene: THREE.Scene): void {
-  const concrete = new THREE.MeshStandardMaterial({ color: 0x3a3b35, roughness: 1 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), concrete), wall = new THREE.Mesh(new THREE.PlaneGeometry(18, 7), concrete);
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-  wall.position.set(0, 3.5, -3.3); wall.receiveShadow = true;
-  const grain = paint(512, 512, p => {
-    p.fill('#6a4a2c');
-    for (let k = 0; k < 420; k++) { const y = (k * 97.3) % 512, l = 60 + ((k * 53) % 400), x = (k * 191) % 512; p.line(x, y, x + l, y + ((k % 5) - 2), k % 3 ? 'rgba(40,24,10,.16)' : 'rgba(150,110,70,.10)', 1 + (k % 3)); }
-  }).texture;
-  grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(3, 1.8);
-  const top = box(TABLE.w, 0.08, TABLE.d, 0xffffff, { map: grain, rough: 0.65, r: 0.012 });
-  top.position.set(0, TABLE.top - 0.04, 0.02);
-  scene.add(floor, wall, top);
-  for (const [x, z] of [[-1.7, -0.95], [1.7, -0.95], [-1.7, 1.0], [1.7, 1.0]] as const) { const leg = box(0.09, TABLE.top - 0.08, 0.09, 0x3c2a18); leg.position.set(x, (TABLE.top - 0.08) / 2, z); scene.add(leg); }
+/** Each mission's balance in chapter `c` (its positions, entries), by the mission's id. */
+function balancesOf(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance): Map<string, Balance> {
+  return new Map(c.missions.flatMap(id => (missions[id] ? [[id, missionBalance(b, missions[id]!, [], c.offers)] as const] : [])));
 }
-
-/** The light: the hanging lamp over the model (the sun's colour), the sky's fill, a red bunker lamp on the wall. */
-function lights(scene: THREE.Scene, shadows: boolean): THREE.Group {
-  const lamp = new THREE.Group(), shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.2, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x1c2a1e, roughness: 0.6, side: THREE.DoubleSide }));
-  const spot = new THREE.SpotLight(LIGHT.lamp, 40, 9, 0.8, 0.55, 1.6), bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.6, 3), toneMapped: false }));
-  lamp.position.set(0, 4.6, 0.1);
-  shade.position.y = -1.5; bulb.position.y = -1.56; spot.position.y = -1.58;
-  spot.target.position.set(0, -4, 0.05);
-  spot.castShadow = shadows; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0008; spot.shadow.camera.near = 0.5; spot.shadow.camera.far = 6;
-  lamp.add(shade, bulb, spot, spot.target);
-  const alarm = new THREE.PointLight(0xff3b28, 2, 7, 2);
-  alarm.position.set(-3.2, 2.6, -3.0);
-  // A soft wash on the bunker's wall behind the table, so the frame's top is a room, not a void.
-  const wash = new THREE.SpotLight(LIGHT.lamp, 18, 8, 0.9, 0.9, 1.4);
-  wash.position.set(0, 3.4, 1.2); wash.target.position.set(0, 2.2, -3.3);
-  scene.add(wash, wash.target);
-  scene.add(lamp, alarm, new THREE.HemisphereLight(LIGHT.sky, LIGHT.ground, 0.45));
-  return lamp;
-}
+/** The places a chapter's relief must hold: its missions' entries and positions (m, the area's frame). */
+const placesOf = (balances: Map<string, Balance>): [number, number][] => [...balances.values()].flatMap(q => [...q.entries, ...positionsOf(q).map(p => [p.x, p.y] as [number, number])]);
+/** The places chapter `c`'s relief must hold (the map room's far tables cut theirs round the same). */
+export const chapterPlaces = (c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance): [number, number][] => placesOf(balancesOf(c, missions, b));
 
 /** The sand table of chapter `c` (its missions in `missions`, the table `b` they are laid over) drawn first with
- * model `m`; `shadows` the lamp's. */
-export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance, m: ChapterModel, shadows: boolean): Promise<TableScene> {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x07080a);
-  scene.fog = new THREE.Fog(0x07080a, 6, 14);
-  room(scene);
-  const lamp = lights(scene, shadows);
-  // Each mission's balance (its positions, entries), the places the cut must hold.
-  const balances = new Map(c.missions.flatMap(id => (missions[id] ? [[id, missionBalance(b, missions[id]!, [], c.offers)] as const] : [])));
-  const places: [number, number][] = [...balances.values()].flatMap(q => [...q.entries, ...positionsOf(q).map(p => [p.x, p.y] as [number, number])]);
+ * model `m`. */
+export async function buildTable(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance, m: ChapterModel): Promise<TableScene> {
+  // (Everything the table shows goes into one group: `scene` below is that group.)
+  const scene = new THREE.Group();
+  const balances = balancesOf(c, missions, b), places = placesOf(balances);
   const relief = await makeRelief(c.area, places, TABLE.relief, 0x5a5548), table = new THREE.Group();
   table.position.set(0, TABLE.top + 0.03, TABLE.reliefZ);
   const plinth = box(TABLE.relief + 0.08, 0.03, relief.d + 0.08, 0x1d1c19, { r: 0.006 });
@@ -250,22 +221,36 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const graph = roadGraph(relief.roads as unknown as Road[]);
 
   // The flags, and each mission's roads and opening camera.
-  const flags = new Map<string, Flag>();
+  const flags = new Map<string, Flag>(), placed: { x0: number; x1: number; z: number; level: number }[] = [];
   for (const t of m.missions) {
     const q = balances.get(t.id), routes = q ? routesOf(graph, q) : [];
     const at = t.entry ?? q?.entries[0];
     if (!at) continue;
+    // Where it stands: on the model, kept a pennant's width inside its edge (a site at the cut's edge, as SURF's on the
+    // shore, stood half off it).
+    const where = relief.at(at[0], at[1]), inside = relief.w / 2 - 0.05, deep = relief.d / 2 - 0.04;
+    where.x = Math.max(-inside, Math.min(inside, where.x)); where.z = Math.max(-deep, Math.min(deep, where.z));
+    // How it stands: its pennant to the right or the left, on a pole of one of three heights, the first that crosses no
+    // flag already set (seen from the front, flags less than FAN.depth apart in depth read as one over the other): sites
+    // close together fan out, and every name reads.
+    const side = (k: number) => (k % 2 ? -1 : 1), spans = (sd: number): [number, number] => (sd > 0 ? [where.x, where.x + FAN.cloth] : [where.x - FAN.cloth, where.x]);
+    const crosses = (sd: number, level: number) => { const [x0, x1] = spans(sd); return placed.some(o => o.level === level && Math.abs(o.z - where.z) < FAN.depth && x0 < o.x1 && o.x0 < x1); };
+    let sd = 1, level = 0;
+    for (let k = 0; k < 6; k++) { const s2 = side(k), l2 = Math.floor(k / 2); if (!crosses(s2, l2) || k === 5) { sd = s2; level = l2; break; } }
+    const [x0, x1] = spans(sd);
+    placed.push({ x0, x1, z: where.z, level });
+    const h = FAN.pole + level * FAN.step;
     const s = 1, group = new THREE.Group(), pennant = paint(512, 190, p => drawPennant(p, t, false));
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.5 }));
-    pole.position.y = 0.1; pole.castShadow = true;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, h, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.5 }));
+    pole.position.y = h / 2; pole.castShadow = true;
     const cloth = face(0.26, 0.096, pennant.texture);
     (cloth.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    cloth.castShadow = true; cloth.position.set(0.134, 0.15, 0);
+    cloth.castShadow = true; cloth.position.set(sd * 0.134, h - 0.05, 0);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1f6fd0, roughness: 0.35 }));
-    knob.position.y = 0.2;
-    const hit = new THREE.Object3D(); hit.position.set(0.134, 0.15, 0);
+    knob.position.y = h;
+    const hit = new THREE.Object3D(); hit.position.set(sd * 0.134, h - 0.05, 0);
     group.add(pole, cloth, knob, hit);
-    group.position.copy(relief.at(at[0], at[1]));
+    group.position.copy(where);
     table.add(group);
     const roads = routes.map(r => new THREE.CatmullRomCurve3(r.pts.filter((_, k) => k % 2 === 0 || k === r.pts.length - 1).map(([x, y]) => relief.at(x, y, 0.006)), false, 'centripetal'));
     const camera = q && routes.length ? openingCamera(q, routes, missions[t.id]?.look?.camera) : null;
@@ -330,7 +315,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
   const self: TableScene = {
-    scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate },
+    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate },
     show(next, pick, t) {
       picked = pick;
       for (const tile of next.missions) {
@@ -372,7 +357,6 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       });
     },
     update(t) {
-      lamp.rotation.z = Math.sin(t * 1.1) * 0.02; lamp.rotation.x = Math.sin(t * 0.8 + 1) * 0.012;
       ring.scale.setScalar(1 + 0.08 * Math.sin(t * 3));
       const isOn = lampState === 'lit' || (lampState === 'blink' && (t * BLINK_HZ) % 1 < 0.5);
       (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? LAMP_LIT : LAMP_DARK);
