@@ -36,6 +36,10 @@ const WALL_Z = -3.3, CEILING = 4.8;
 const LAMP = { y: 2.85, color: 0xfff1dc, power: 36 } as const, FILL = { sky: 0xc8ccc4, ground: 0x2e261c, power: 0.32 } as const;
 /** The boards' height on the wall (their middle), m: over the lamps' shades as the room's view sees them. */
 const BOARD_Y = 3.9;
+/** The boards' width, m, and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
+ * roomShot) sees each lamp's cord on the wall behind, the first one's about 4.1 m along, which ran through LÜBECK's C;
+ * moved along and narrowed, every board's name reads whole between the cords, at 16:9 and 4:3. */
+const BOARD = { w: 2.7, shift: 1.1 } as const;
 /** A lit bulb's colour, an unlit one's. */
 const BULB_ON = new THREE.Color(4, 3.6, 3), BULB_OFF = new THREE.Color(0.05, 0.045, 0.04);
 /** The plaster under a locked table's sheet (sRGB), and the dust sheet's cloth. */
@@ -292,7 +296,10 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   seatAt.position.set(deskAt - 0.15, 0, WALL_Z + 1.05); seatAt.rotation.y = Math.PI + 0.5;
   const deskLamp = new THREE.PointLight(0xffd9a0, 1.6, 2.6, 2);
   deskLamp.position.set(deskAt - 0.62, 1.0, WALL_Z + 0.3);
-  scene.add(desk, seatAt, deskLamp, droppedCable(new THREE.Vector3(deskAt + 0.95, 4.12, WALL_Z + 0.1), new THREE.Vector3(deskAt + 0.72, 0.95, WALL_Z + 0.12)));
+  // (The radio's cable drops from the tray in the gap between two chapters' boards (each 3 m wide over its seat): one
+  // hung in front of the next board hid a letter of its name, LÜBECK's C.)
+  const gap = SPACING / 2 - 1.5;
+  scene.add(desk, seatAt, deskLamp, droppedCable(new THREE.Vector3(deskAt + gap * 0.6, 4.12, WALL_Z + 0.1), new THREE.Vector3(deskAt + gap * 0.75, 0.95, WALL_Z + 0.12)));
   for (let k = 1; k < n; k++) {
     for (let j = 0; j < (k % 2 ? 2 : 1); j++) { const cab = filingCabinet(k * 2 + j); cab.position.set(xOf(k) + SPACING / 2 - 0.26 + j * 0.5, 0, WALL_Z + 0.33); scene.add(cab); }
   }
@@ -312,9 +319,11 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
     lamp.cone.position.x = x; lamp.cone.position.z = 0.1; haze.add(lamp.cone);
     far.position.set(x, 0, 0);
     lamp.rig.position.x = x;
-    const plate = box(3.0, 0.58, 0.04, 0x4c5136, { rough: 0.7, metal: 0.25, r: 0.01 }), art = paint(1600, 300, p => drawBoard(p, seat)), front = face(2.94, 0.55, art.texture);
-    const glow = paint(1600, 300, p => drawNeed(p, seat)), shine = face(2.94, 0.55, glow.texture, 1.3);
-    plate.position.set(x, BOARD_Y, WALL_Z + 0.03); front.position.set(x, BOARD_Y, WALL_Z + 0.0505); shine.position.set(x, BOARD_Y, WALL_Z + 0.052);
+    const plate = box(BOARD.w, 0.58, 0.04, 0x4c5136, { rough: 0.7, metal: 0.25, r: 0.01 }), px = Math.round(((BOARD.w - 0.06) / 0.55) * 300);
+    const art = paint(px, 300, p => drawBoard(p, seat)), front = face(BOARD.w - 0.06, 0.55, art.texture);
+    const glow = paint(px, 300, p => drawNeed(p, seat)), shine = face(BOARD.w - 0.06, 0.55, glow.texture, 1.3);
+    const bx = x + BOARD.shift;
+    plate.position.set(bx, BOARD_Y, WALL_Z + 0.03); front.position.set(bx, BOARD_Y, WALL_Z + 0.0505); shine.position.set(bx, BOARD_Y, WALL_Z + 0.052);
     const hit = new THREE.Object3D(); hit.position.set(x, TABLE.top + 0.25, -0.2);
     scene.add(frame, far, lamp.rig, plate, front, shine, hit);
     let lock: THREE.Group | null = null;
