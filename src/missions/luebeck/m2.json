@@ -130,8 +130,7 @@
   },
   "expects": [
     "heavy",
-    "viper",
-    "cobra"
+    "viper"
   ],
   "stars": [
     {
@@ -139,13 +138,13 @@
       "x": 4200
     },
     {
-      "is": "keepOut",
-      "n": 0
+      "is": "tempo",
+      "n": 3
     }
   ],
   "pay": {
     "win": 140,
     "star": 55
   },
-  "thirdStarNeeds": "cobra-rounds"
+  "thirdStarNeeds": "light-rearm"
 }

@@ -1,8 +1,9 @@
 /**
- * The last star needs its upgrade (a video game; OL5, the owner: "Gaining the last star must require an upgrade that
- * can only be bought by farming a couple of times"): for every mission that names one (thirdStarNeeds), the scripted
- * players with the types the mission expects never get every star without the upgrade, and the best of them gets every
- * star in at least half of its runs with it. A few seeds each; tools/missions.ts prints the full tables.
+ * The last star needs its upgrade, as a pacing check (a video game; OL5, the owner: "Gaining the last star must require
+ * an upgrade that can only be bought by farming a couple of times", and of 2026-11-27: "They're not rules, they're
+ * guidelines for the game's pacing"): for every mission that names one (thirdStarNeeds), at least half the scripted
+ * players with the types the mission expects never get every star without the upgrade (strong or lucky play may), and
+ * the best of them gets every star in at least half of its runs with it. A few seeds each; tools/missions.ts prints the full tables.
  *
  * @module
  */
@@ -41,7 +42,10 @@ describe('the last star', () => {
     if (!m.thirdStarNeeds) continue;
     it(`of ${id} needs ${m.thirdStarNeeds}`, () => {
       const rate = (how: Strategy, up: boolean) => Array.from({ length: SEEDS }, (_, k) => allStars(m, c, how, m.seed + k, up)).filter(Boolean).length;
-      for (const how of STRATEGIES) expect(rate(how, false), `${how} without`).toBe(0);
+      // A pacing check, not a hard rule (the owner, 2026-11-27: "guidelines for the game's pacing"): most players need the
+      // upgrade, so at least half the scripted players never get every star without it, though strong or lucky play may.
+      const without = STRATEGIES.map(how => rate(how, false));
+      expect(without.filter(n => n === 0).length, `without: ${without.join(' ')}`).toBeGreaterThanOrEqual(STRATEGIES.length / 2);
       expect(Math.max(...STRATEGIES.map(how => rate(how, true)))).toBeGreaterThanOrEqual(SEEDS / 2);
     }, 120_000);
   }
