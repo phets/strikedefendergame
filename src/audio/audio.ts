@@ -14,7 +14,7 @@ import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { blast, cookOff, sizeOf } from './blast';
-import { loadClips, playClip } from './clips';
+import { loadClips, playClip, preloadClips } from './clips';
 import { clickOf, latch } from './clicks';
 import { dangerOf, Music } from './music';
 
@@ -197,6 +197,8 @@ function placed(ctx: AudioContext, out: AudioNode, ear: Ear, p: { x: number; y: 
 
 /** The recorded clips, by name (src/audio/clips/*.ogg, inlined by the build as data URLs). */
 const CLIPS: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('./clips/*.ogg', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.ogg$/g, ''), url]));
+// Decoded as the page loads, so the first gun run or bomb never waits on its clip's decoding.
+void preloadClips(CLIPS);
 
 /** The A-10's gun: its rounds' small hits come close together (several within GUN_WINDOW_S); then the gun's long
  * buzzing rip is heard, a moment after the rounds land (the gun fires far up the run, its sound comes late), once a run. */
