@@ -1,7 +1,7 @@
 # Recorded clips: credits
 
 For a video game's audio (the strike game). Each clip is cut, faded, loudness-normalised and encoded as mono Ogg Opus
-(40 kb/s) from a public-domain recording on Wikimedia Commons. None needs attribution; credited anyway.
+(40 kb/s) from a public-domain or CC0 recording on Wikimedia Commons. None needs attribution; credited anyway.
 
 | Clip | Source file (page) | Author | Licence | Cut |
 | --- | --- | --- | --- | --- |
@@ -23,3 +23,10 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | launch-b.ogg | (same) | (same) | Public domain | 40.0-43.3 s |
 | loop-a10.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 9.6-11.9 s (a pass between the gun bursts), looped (0.4 s crossfade) |
 | whoosh-a.ogg | https://commons.wikimedia.org/wiki/File:Cars_passing_over_bridge.ogg | Dsw4 | Public domain | 0.7-2.25 s (one close pass), high-passed 180 Hz, compressed |
+| watch-tick-a.ogg | https://commons.wikimedia.org/wiki/File:Tick2.ogg | Marble Toast | CC0 | 0.70-0.84 s, high-passed 200 Hz |
+| watch-tick-b.ogg | (same) | (same) | CC0 | 1.70-1.84 s, high-passed 200 Hz |
+| watch-tick-c.ogg | (same) | (same) | CC0 | 2.70-2.84 s, high-passed 200 Hz |
+| watch-crown-a.ogg | https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg | natalie | Public domain | 0.09-0.25 s, high-passed 120 Hz (played lower, a firm detent) |
+| watch-crown-b.ogg | (same) | (same) | Public domain | 1.08-1.24 s, high-passed 120 Hz |
+| watch-pusher-a.ogg | (same) | (same) | Public domain | 2.07-2.19 s, high-passed 600 Hz (a lighter snap) |
+| watch-pusher-b.ogg | (same) | (same) | Public domain | 3.08-3.20 s, high-passed 600 Hz |
