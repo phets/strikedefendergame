@@ -18,7 +18,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(
 
 /** Makes the clock in `host` acting on `clock`, and listens for its keys; `menu` is called when its menu cap is
  * pressed (the pause panel, src/ui/pausePanel.ts). Returns its update for each frame. */
-export function clockPlate(host: HTMLElement, clock: Clock, menu?: () => void): { update(time: number, isLost: boolean): void } {
+export function clockPlate(host: HTMLElement, clock: Clock, menu?: () => void, signal?: AbortSignal): { update(time: number, isLost: boolean): void } {
   host.className = 'hud';
   useKit(host, { id: 'kit-gauges-sheet', sheet });
   host.innerHTML = '<div class="clock"><div class="glass kit-frame kit-glass"><span class="time"></span></div>'
@@ -41,7 +41,7 @@ export function clockPlate(host: HTMLElement, clock: Clock, menu?: () => void): 
     if (e.code === 'KeyP' || e.code === 'Space') { e.preventDefault(); act('play'); }
     if (e.code === 'BracketLeft') act('slower');
     if (e.code === 'BracketRight') act('faster');
-  });
+  }, { signal });
   let isShownPaused: boolean | null = null;
   return {
     update(t, isLost) {
