@@ -77,15 +77,16 @@ export class Cues {
     return out;
   }
 
-  /** The A-10's gun opening (the rules' release: Flight.releaseAt, on its pose), cued GUN_LOOK_S ahead with the time
+  /** A gun pass's gun opening (AircraftPose.gunOpensAt, set by the picture on the A-10's pass: its first hit less the
+   * rounds' time of flight), cued GUN_LOOK_S ahead with the time
    * left until it opens (`inS`, on the sound's clock), so its sound can be started when the picture's muzzle fire starts. */
   private gunCues(s: Snapshot, out: Cue[]): void {
     const speed = Math.max(0.1, s.clock.speed);
     if (s.clock.isPaused) return;
     for (const a of s.aircraft) {
-      const releaseAt = (a as { releaseAt?: number }).releaseAt, key = `${a.id}@${releaseAt}`;
-      if (a.model !== 'a10' || releaseAt === undefined || a.health <= 0 || this.gunsCued.has(key)) continue;
-      const inS = (releaseAt - s.clock.time) / speed;
+      const opensAt = (a as { gunOpensAt?: number }).gunOpensAt, key = `${a.id}@${opensAt}`;
+      if (opensAt === undefined || a.health <= 0 || this.gunsCued.has(key)) continue;
+      const inS = (opensAt - s.clock.time) / speed;
       // Cued once, from GUN_LOOK_S before it opens; a run first seen after it opened (a skip ahead) stays silent.
       if (inS > GUN_LOOK_S || inS < -0.3) continue;
       this.gunsCued.add(key);

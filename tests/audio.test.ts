@@ -107,12 +107,12 @@ describe('audio: an aircraft shot down, and our missiles', () => {
 });
 
 describe('audio: the A-10 gun heard as it opens, ahead of its hits', () => {
-  // The run as the rules lay it: the gun opens at releaseAt, the first round lands `fall` later (hog's pass.fall).
+  // A gun pass's pose: its gun opens at gunOpensAt, its first round lands `tof` later (the rounds' time of flight).
   const releaseAt = 20, fall = 0.4;
   /** Runs frames every `frameS` of game time at `speed` and returns, for a device of `latencyS`, how long before the
    * first hit (on the sound's clock) the gun's sound is heard. */
   const leadOf = (speed: number, latencyS: number, frameS: number) => {
-    const c = new Cues(), hog = { id: 'hog0', model: 'a10', releaseAt, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 };
+    const c = new Cues(), hog = { id: 'hog0', model: 'a10', gunOpensAt: releaseAt, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 };
     for (let t = 18, audioNow = 100; t < releaseAt + 1; t += frameS, audioNow += frameS / speed) {
       const q = c.next({ ...snap(t), clock: { time: t, speed, isPaused: false }, aircraft: [hog] } as Snapshot).find(k => k.kind === 'gunOpens');
       if (!q || q.kind !== 'gunOpens') continue;
@@ -132,7 +132,7 @@ describe('audio: the A-10 gun heard as it opens, ahead of its hits', () => {
   });
 
   it('is cued once a run, at most GUN_LOOK_S ahead, and not for a run first seen long after it opened', () => {
-    const c = new Cues(), hog = (r: number) => ({ id: 'hog0', model: 'a10', releaseAt: r, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 });
+    const c = new Cues(), hog = (r: number) => ({ id: 'hog0', model: 'a10', gunOpensAt: r, x: 0, y: 0, z: 150, ground: 0, heading: 0, health: 1 });
     const at = (t: number, r: number) => c.next({ ...snap(t), aircraft: [hog(r)] } as Snapshot).filter(q => q.kind === 'gunOpens');
     at(1, 5);
     expect(at(5 - GUN_LOOK_S - 0.1, 5)).toEqual([]);
