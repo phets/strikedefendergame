@@ -2,7 +2,7 @@
  * The radio's lines sheet (a video game's audio, outside the build): every recorded radio clip, built from the Writer's
  * radio-lines.md (its lines kept here as data) and the missions' spoken names (src/missions, `spoken` and `spokenAt`),
  * written to src/audio/voices/manifest.json (what the game loads) and tools/voices/LINES.md (the sheet to read: each
- * clip's file and text, the characters to generate). The second A-10 (`hog12`, "Hog one-two") has its own lines. Same
+ * clip's file and text, the characters to generate). The second A-10 (`hog12`, "Hog one-two") and the second Viper (`viper22`) have their own lines. Same
  * text in the same callsign's voice is one file. The waves' times come from waves.json (each wave's leader's drive to
  * its position at the mission's start, from the Writer's waveTimes.ts).
  *
@@ -121,14 +121,19 @@ function nameOf(c) {
   if (c.event === 'lost' || c.event === 'starNoLoss') rest = c.of ? `${c.of}-${c.n}` : rest.replace(/^[a-z]+/, f => SPK[f]);
   return `vo-${who}-${EV[c.event]}-${rest}`;
 }
-// The second A-10, Hog one-two: each of Hog one-one's lines in its own callsign (its clips are named hog12), and the
-// controller's lines about it numbered after one-one's (lost-hog-4 to 6).
-const two = t => t.replace(/one-one/g, 'one-two').replace(/One-one/g, 'One-two');
+// The second copies that can fly (the shipped upgrades: BRIDGE's second Viper, the second A-10): each of the first
+// callsign's lines in its own (its clips named hog12, viper22, in the same approved voice, since all nine are cast),
+// and the controller's lines about it numbered after the first's (lost-hog-4 to 6). A second battery (light2) has no
+// upgrade yet, so no lines.
+const SECOND = { hog: ['hog12', 'one-one', 'one-two'], viper: ['viper22', 'two-one', 'two-two'] };
 for (const c of clips.slice()) {
-  if (c.speaker === 'hog') clips.push({ ...c, voice: 'hog12', text: two(c.text) });
-  if (c.speaker === 'controller' && /^(lost|starNoLoss)-hog-\d$/.test(c.id)) {
-    const n = Number(c.id.slice(-1));
-    clips.push({ ...c, id: c.id.replace(/\d$/, String(n + 3)), of: 'hog12', n, text: two(c.text) });
+  for (const [sp, [voice, a, b]] of Object.entries(SECOND)) {
+    const two = t => t.replaceAll(a, b).replaceAll(cap(a), cap(b));
+    if (c.speaker === sp) clips.push({ ...c, voice, text: two(c.text) });
+    if (c.speaker === 'controller' && (c.id === `lost-${sp}-${c.id.slice(-1)}` || c.id === `starNoLoss-${sp}-${c.id.slice(-1)}`) && Number(c.id.slice(-1)) <= 3) {
+      const n = Number(c.id.slice(-1));
+      clips.push({ ...c, id: c.id.replace(/\d$/, String(n + 3)), of: voice, n, text: two(c.text) });
+    }
   }
 }
 const seen = new Map();
@@ -141,7 +146,7 @@ const chars = files.reduce((s, c) => s + spoken(c.text).length, 0);
 const about = 'The strike game radio clips (tools/voices/lines.mjs, from radio-lines.md and the missions\' spoken names). Each clip: tier (1 first), speaker, event, variant id, display text, the text the voice is sent (say, when it differs), urgent (said livelier), file (relative to this folder; same text in the same voice shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.';
 const json = clips.map(({ tier, speaker, event, id, text, urgent, file }) => ({ tier, speaker, event, id, text, ...(spoken(text) !== text ? { say: spoken(text) } : {}), ...(urgent ? { urgent } : {}), file }));
 writeFileSync(join(ROOT, 'src/audio/voices/manifest.json'), JSON.stringify({ about, voices: VOICES, clips: json }, null, 1) + '\n');
-const md = ['# Radio lines sheet', '', `Built by \`node tools/voices/lines.mjs\`: ${clips.length} clips, ${files.length} files to generate, ${chars} characters sent (each file once, as spoken). Voices: ElevenLabs premade (${Object.entries(VOICES).map(([k, v]) => `${k} ${v}`).join(', ')}), eleven_multilingual_v2.`, ''];
+const md = ['# Radio lines sheet', '', `Built by \`node tools/voices/lines.mjs\`: ${clips.length} clips, ${files.length} files to generate, ${chars} characters sent (each file once, as spoken). Voices: ElevenLabs premade (${Object.entries(VOICES).map(([k, v]) => `${k} ${v}`).join(', ')}), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), in their first's voice; a second battery (light2) has no lines yet, since no upgrade adds one.`, ''];
 for (const who of [...new Set(files.map(c => c.voice ?? SPK[c.speaker]))]) {
   const mine = files.filter(c => (c.voice ?? SPK[c.speaker]) === who);
   md.push(`## ${who}`, '', `${mine.length} files, ${mine.reduce((s, c) => s + spoken(c.text).length, 0)} characters.`, '', '| File | Text |', '|---|---|', ...mine.map(c => `| \`${c.file}\` | ${c.text} |`), '');

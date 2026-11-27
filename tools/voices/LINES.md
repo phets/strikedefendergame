@@ -1,6 +1,6 @@
 # Radio lines sheet
 
-Built by `node tools/voices/lines.mjs`: 661 clips, 631 files to generate, 18642 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda), eleven_multilingual_v2.
+Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), in their first's voice; a second battery (light2) has no lines yet, since no upgrade adds one.
 
 ## hog11
 
@@ -449,7 +449,7 @@ Built by `node tools/voices/lines.mjs`: 661 clips, 631 files to generate, 18642 
 
 ## ctl
 
-191 files, 10247 characters.
+197 files, 10410 characters.
 
 | File | Text |
 |---|---|
@@ -644,6 +644,12 @@ Built by `node tools/voices/lines.mjs`: 661 clips, 631 files to generate, 18642 
 | `vo-ctl-nolossrisk-hog12-1.mp3` | Hog one-two's badly hit. |
 | `vo-ctl-nolossrisk-hog12-2.mp3` | Hog one-two won't take much more. |
 | `vo-ctl-nolossrisk-hog12-3.mp3` | Watch Hog one-two, he's hurt. |
+| `vo-ctl-lost-viper22-1.mp3` | Viper two-two is down. |
+| `vo-ctl-lost-viper22-2.mp3` | We've lost Viper two-two. |
+| `vo-ctl-lost-viper22-3.mp3` | Viper two-two went down. |
+| `vo-ctl-nolossrisk-viper22-1.mp3` | Viper two-two's badly hit. |
+| `vo-ctl-nolossrisk-viper22-2.mp3` | Viper two-two won't take much more. |
+| `vo-ctl-nolossrisk-viper22-3.mp3` | Watch Viper two-two, he's hurt. |
 
 ## hog12
 
@@ -702,3 +708,61 @@ Built by `node tools/voices/lines.mjs`: 661 clips, 631 files to generate, 18642 
 | `vo-hog12-killlots-1.mp3` | Good hits, lots of them down. |
 | `vo-hog12-killlots-2.mp3` | Lots of them down. |
 | `vo-hog12-killmore-1.mp3` | More down. |
+
+## viper22
+
+51 files, 935 characters.
+
+| File | Text |
+|---|---|
+| `vo-viper22-checkin-1.mp3` | Viper two-two, wilco, inbound. |
+| `vo-viper22-checkin-2.mp3` | Two-two, on the way. |
+| `vo-viper22-checkin-3.mp3` | Viper two-two, inbound. |
+| `vo-viper22-rollin-1.mp3` | Two-two, in. |
+| `vo-viper22-rollin-2.mp3` | Viper two-two, in hot. |
+| `vo-viper22-rollin-3.mp3` | Two-two, rolling in. |
+| `vo-viper22-away-1.mp3` | Rifle. |
+| `vo-viper22-away-2.mp3` | Rifle, rifle. |
+| `vo-viper22-away-3.mp3` | Two-two, rifle. |
+| `vo-viper22-hit-1.mp3` | Two-two, taking fire! |
+| `vo-viper22-hit-2.mp3` | Two-two, I'm hit! |
+| `vo-viper22-hit-3.mp3` | Viper two-two, hit, hit! |
+| `vo-viper22-rtb-1.mp3` | Two-two, off, heading home. |
+| `vo-viper22-rtb-2.mp3` | Viper two-two, Winchester. |
+| `vo-viper22-rtb-3.mp3` | Two-two, off. |
+| `vo-viper22-ready-1.mp3` | Viper two-two, rearmed, ready. |
+| `vo-viper22-ready-2.mp3` | Two-two, ready. |
+| `vo-viper22-ready-3.mp3` | Viper two-two, up and ready. |
+| `vo-viper22-kill1-1.mp3` | Good hit, one down! |
+| `vo-viper22-kill2-1.mp3` | Good hits, two down! |
+| `vo-viper22-kill3-1.mp3` | Good hits, three down! |
+| `vo-viper22-kill4-1.mp3` | Good hits, four down! |
+| `vo-viper22-kill5-1.mp3` | Good hits, five down! |
+| `vo-viper22-kill6-1.mp3` | Good hits, six down! |
+| `vo-viper22-kill7-1.mp3` | Good hits, seven down! |
+| `vo-viper22-kill8-1.mp3` | Good hits, eight down! |
+| `vo-viper22-kill9-1.mp3` | Good hits, nine down! |
+| `vo-viper22-kill10-1.mp3` | Good hits, ten down! |
+| `vo-viper22-kill1-2.mp3` | Two-two, one down. |
+| `vo-viper22-kill2-2.mp3` | Two-two, two down. |
+| `vo-viper22-kill3-2.mp3` | Two-two, three down. |
+| `vo-viper22-kill4-2.mp3` | Two-two, four down. |
+| `vo-viper22-kill5-2.mp3` | Two-two, five down. |
+| `vo-viper22-kill6-2.mp3` | Two-two, six down. |
+| `vo-viper22-kill7-2.mp3` | Two-two, seven down. |
+| `vo-viper22-kill8-2.mp3` | Two-two, eight down. |
+| `vo-viper22-kill9-2.mp3` | Two-two, nine down. |
+| `vo-viper22-kill10-2.mp3` | Two-two, ten down. |
+| `vo-viper22-kill1-3.mp3` | Splash one. |
+| `vo-viper22-kill2-3.mp3` | Splash two. |
+| `vo-viper22-kill3-3.mp3` | Splash three. |
+| `vo-viper22-kill4-3.mp3` | Splash four. |
+| `vo-viper22-kill5-3.mp3` | Splash five. |
+| `vo-viper22-kill6-3.mp3` | Splash six. |
+| `vo-viper22-kill7-3.mp3` | Splash seven. |
+| `vo-viper22-kill8-3.mp3` | Splash eight. |
+| `vo-viper22-kill9-3.mp3` | Splash nine. |
+| `vo-viper22-kill10-3.mp3` | Splash ten. |
+| `vo-viper22-killlots-1.mp3` | Good hits, lots of them down. |
+| `vo-viper22-killlots-2.mp3` | Lots of them down. |
+| `vo-viper22-killmore-1.mp3` | More down. |

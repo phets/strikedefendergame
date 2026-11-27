@@ -17,8 +17,8 @@ const FILES = new Set(manifest.clips.map(c => c.file));
 const inManifest = (f: string) => FILES.has(f);
 const ASSETS = (balance as unknown as { assets: AssetSpec[] }).assets;
 const isAircraft = (a: AssetSpec) => a.pass !== undefined;
-/** Each asset's callsigns: its first, and for the A-10 the second one (two can fly together). */
-const callsigns = (a: AssetSpec) => [voiceOf(a, () => false), ...(a.id === 'hog' ? [voiceOf(a, k => k === 'hog11')] : [])];
+/** Each asset's callsigns: its first, and for the A-10 and the Viper the second one (the shipped upgrades fly two). */
+const callsigns = (a: AssetSpec) => [voiceOf(a, () => false), ...(a.id === 'hog' || a.id === 'viper' ? [voiceOf(a, k => k === voiceOf(a, () => false))] : [])];
 
 /** The events no clip says, as readable names. */
 function missing(events: RadioEventLike[], missionId: string): string[] {

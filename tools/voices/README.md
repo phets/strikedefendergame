@@ -52,7 +52,7 @@ The trial clips used these exact files, so the paid run only replaces them.
 
 ## Cost (checked 2026-11-27, elevenlabs.io/pricing)
 
-The full set is 631 files and 18,642 characters. On Multilingual v2, one character costs one credit.
+The full set is 688 files and 19,740 characters (Hog one-two and Viper two-two, the shipped upgrades, included). On Multilingual v2, one character costs one credit.
 
 | Plan | Price a month | Credits a month | Commercial licence |
 |---|---|---|---|
@@ -60,7 +60,7 @@ The full set is 631 files and 18,642 characters. On Multilingual v2, one charact
 | Creator | $22 (first month $11, Black Friday until 1 December) | 121,000 | yes |
 | Pro | $99 | 600,000 | yes |
 
-- **Starter** covers one full pass, plus about 11,000 characters of retakes: roughly 60% of the set again.
-- **Creator** covers the full set more than six times. That's room to retake whole voices, or to rerecord after line changes.
+- **Starter** covers one full pass, plus about 10,000 characters of retakes: roughly half the set again.
+- **Creator** covers the full set about six times. That's room to retake whole voices, or to rerecord after line changes.
 
 Cancelling keeps the plan until the month ends. Credits that are left over are then lost.
