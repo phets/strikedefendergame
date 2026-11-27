@@ -136,6 +136,9 @@ const FALL_S = 4;
 const PREPAINT_MS = 3000;
 /** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
 const PREPAINT_FRAMES = 6;
+/** How long after the dive's fade should have ended the HUD waits for the view's `strike:landed` before arriving
+ * anyway, ms. */
+const LANDED_LATE_MS = 600;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
@@ -233,8 +236,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
   // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
   if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
-  /** When the dive has landed: the table's last frame faded out (no fade: at once). */
-  const landsAt = performance.now() + (from?.lastFrame && view.crossFade ? FADE_S * 1000 : 0);
+  /** The dive landed: the view's `strike:landed` (Rendering's: the cross-fade over, or a battle without a dive drawn
+   * once). (Its time over, LANDED_LATE_MS after the fade's end, it is taken as landed: a view that never tells it
+   * must not keep the HUD away.) */
+  const landed = new Promise<void>(r => {
+    addEventListener('strike:landed', () => r(), { once: true, signal });
+    setTimeout(r, (from?.lastFrame && view.crossFade ? FADE_S * 1000 : 0) + LANDED_LATE_MS);
+  });
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
@@ -564,8 +572,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       void prepaint().then(() => {
         if (isOver) return;
         view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
-        // The dive landed (the fade over, the HUD painted once): the HUD arrives.
-        setTimeout(() => { if (!isOver) hudArrive(); }, Math.max(0, landsAt - performance.now()));
+        // The HUD painted once: it arrives once the dive has landed.
+        void landed.then(() => { if (!isOver) hudArrive(); });
       });
       return;
     }

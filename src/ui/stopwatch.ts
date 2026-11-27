@@ -26,6 +26,7 @@ import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
 import { nextSpeed, type Clock } from '../rules/clock';
 import { FACE, INK, loadTableKit, paint, Pen, type Painted } from './table/tableArt';
 import { setKeepOut } from './edgeChip';
+import { isHudAway } from './feedback';
 import { SOON_S, TURN_S, watchLook, type WatchLook } from './stopwatchLook';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
@@ -262,7 +263,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   // placing and the hit areas only when the view's size changes or while the watch leaves.
   const pressing = (Object.keys(PARTS) as Part[]).map(part => ({ part, o: parts[part], at: rest.get(parts[part])!, isDown: false }));
   // (Up out of the frame from the start while the HUD is away: it comes down as the plates arrive.)
-  let shown = '', ticked = -1, leaving = document.documentElement.classList.contains('kit-over') ? 1 : 0, placedW = 0, placedH = 0;
+  let shown = '', ticked = -1, leaving = isHudAway() ? 1 : 0, placedW = 0, placedH = 0;
   let second = -1, next = -2, speed = -1, stopped = false, scale = -1, wave = -1;
   return {
     /** Places the watch in a view's overlay (its camera; the view put the model in its scene before its warm-up). */
@@ -305,7 +306,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       }
       // Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts hudAway,
       // `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave.
-      const isAway = document.documentElement.classList.contains('kit-over');
+      const isAway = isHudAway();
       const was = leaving;
       leaving = Math.min(1, Math.max(0, leaving + (isAway ? 0.04 : -LAND_STEP)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || leaving !== was)) {
