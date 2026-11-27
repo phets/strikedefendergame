@@ -46,7 +46,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
-import { uploadInSlices, warmInSlices, warmUp } from './warmUp';
+import { uploadInSlices, warmInSlices, warmShown, warmUp } from './warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
@@ -133,6 +133,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const settingsOf = (): RendererSettings => ({ shadows: renderer.shadowMap.enabled, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, space: renderer.outputColorSpace });
   const put = (r: RendererSettings) => { renderer.shadowMap.enabled = r.shadows; renderer.toneMapping = r.tone; renderer.toneMappingExposure = r.exposure; renderer.outputColorSpace = r.space; };
   let host: RendererSettings | null = behind ? settingsOf() : null, own: RendererSettings | null = null;
+  /** The view's own settings once it has taken the canvas (own and host are then gone): warmMore's draws on the table. */
+  let viewSettings: RendererSettings | null = null;
   /** Runs `work` with the view's own settings on, the host's put back after (behind another screen; else just runs it). */
   const asOwn = async <T>(work: () => Promise<T>): Promise<T> => {
     if (!host || !own) return work();
@@ -408,15 +410,24 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const startRung = info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
-  const applyRung = (r: Rung, scale: number, index: number) => {
+  /** The post chain set for rung `r` (made again only when it changes). */
+  const setPost = (r: Rung) => {
+    const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
+    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
+  };
+  /** The rung last put into the picture by the ladder (warmMore puts it back after each of its slices). */
+  let applied: { r: Rung; scale: number; index: number } | null = null;
+  // (`isWarm`: a rung put on for a warm-up slice and taken off again in the same task (warmMore): the canvas's size,
+  // the post chain (set once a rung) and the woods' bands (chosen for the table's camera) left as they are.)
+  const applyRung = (r: Rung, scale: number, index: number, isWarm = false) => {
+    if (!isWarm) applied = { r, scale, index };
     // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
-    if (isSizing) {
+    if (isSizing && !isWarm) {
       renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
       renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
       measure();
     }
-    const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
-    if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
+    if (!isWarm) setPost(r);
     look.sun.castShadow = r.shadows;
     // (What moves out of the map drawn once, before it is drawn.)
     units.setCastShadow(!r.staticShadows);
@@ -424,7 +435,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     blobs.setOn(r.staticShadows);
     still.setOn(r.staticShadows);
     if (look.near) look.near.mesh.visible = r.grass;
-    look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
+    if (!isWarm) look.woods?.setQuality({ budget: r.trees, standInShadows: r.standInShadows, standInsOnly: r.standInsOnly });
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
     smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
     boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full');
@@ -432,9 +443,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     ROOMS_ON.value = r.rooms ? 1 : 0;
     aircraft3d.setShowOff(r.showOff);
     look.setGroundLite(r.liteGround, r.liteHouses);
-    report.rung = index;
+    if (!isWarm) report.rung = index;
   };
-  const ladder = qualityLadder(applyRung, new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
+  const firstRung = new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung;
+  // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
+  if (RUNGS[firstRung]?.liteGround) await look.prepareGroundLite();
+  const ladder = qualityLadder(applyRung, firstRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
   let lastFrameAt = 0, drawnAt = 0;
   // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW ms,
   // with the battle's time it was drawn at; the look smoke fails on any over its limit.
@@ -452,6 +466,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const OPEN = 1e9, cutPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(-1, 0, 0), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, 1), OPEN), new THREE.Plane(new THREE.Vector3(0, 0, -1), OPEN)];
   const cut = new THREE.ClippingGroup();
   const tableHid: THREE.Object3D[] = [];
+  /** The table's cut while on the table (warmMore puts the world back on it after each slice); null in the battle. */
+  let onTableCut: { x0: number; y0: number; x1: number; y1: number } | undefined | null = null;
   cut.clippingPlanes = cutPlanes;
   const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
   const table: TableWorld = {
@@ -460,6 +476,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     setOnTable(on, box) {
       // (Each setOnTable(true) is matched by a setOnTable(false) before the battle draws.)
       const fogged = scene as unknown as { fogNode: unknown };
+      onTableCut = on ? box : null;
       if (on) {
         tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
         const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
@@ -487,6 +504,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     },
     update(camera) { look.prepareFor(camera); },
     shadowsAgain() { still.redraw(); },
+    warmMore: signal => warmMore(signal),
   };
   const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
     table,
@@ -500,7 +518,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     restartTiming() { lastFrameAt = 0; ladder.restart(); },
     draw(s: Snapshot) {
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
-      if (!isSizing) { isSizing = true; if (own) put(own); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
+      if (!isSizing) { isSizing = true; if (own) put(own); viewSettings = settingsOf(); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
@@ -637,6 +655,47 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   pipelines._releaseProgram = () => {};
   /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
    * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
+  /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
+  const warmedRungs = new Set<number>();
+  /** The likely rungs not yet warmed, built behind the table while it shows the world laid in (its lamp lit), a slice
+   * a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the table, the
+   * rung put on, drawn off the screen through the battle's chain, and all put back in the same task (warmUp.ts
+   * warmShown), so the table never draws it so; the post chain set for the rung meanwhile (the table never draws it),
+   * its own put back at the end or at once on `signal`. A rung the ladder steps to before it is warmed builds then. */
+  async function warmMore(signal: AbortSignal): Promise<void> {
+    const rest = likelyRungs(warmFrom).filter(k => !warmedRungs.has(k)), cur = applied, mine = viewSettings ?? own;
+    if (!rest.length || !cur || !mine || onTableCut === null) return;
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+    const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
+    const tableCut = onTableCut;
+    // (Sent at once, with the view's settings on only round the sending; its pipelines' promises returned.)
+    const offScreenNow = (): Promise<unknown> => {
+      const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender, theirs = settingsOf();
+      put(mine);
+      renderer.setRenderTarget(target);
+      pipes.updateForRender = r => pipes.getForRender(r, promises);
+      try { void look.renderAsIs(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); put(theirs); }
+      return Promise.all(promises);
+    };
+    const putPost = () => setPost(cur.r);
+    signal.addEventListener('abort', putPost, { once: true });
+    try {
+      for (const k of rest) {
+        const r = RUNGS[k]!;
+        setPost(r);
+        report[`warmMore${k}`] = await warmShown(scene, offScreenNow, signal, {
+          enter: () => { table.setOnTable(false); applyRung(r, r.scale, k, true); },
+          leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
+        });
+        stages[`warmMore${k}`] = Math.round(performance.now() - t0);
+        warmedRungs.add(k);
+      }
+    } finally {
+      signal.removeEventListener('abort', putPost);
+      putPost();
+      target.dispose();
+    }
+  }
   async function warmBehind() {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     // Each slice's pipelines made by the GPU's own compiler in the background (createRenderPipelineAsync), in the very
@@ -664,12 +723,15 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
       report.uploaded = await uploadInSlices(renderer, scene, signal, [look.overlay.scene]);
       stages.uploaded = Math.round(performance.now() - t0);
-      const rungs = likelyRungs(warmFrom);
+      // (The start rung only, before the table's lamp is lit (the owner on his laptop: "the game never starts": the five
+      // likely rungs warmed first). The rest warmed behind the table after (warmMore), for as long as it is shown.)
+      const rungs = likelyRungs(warmFrom).slice(0, 1);
       for (const [n, k] of rungs.entries()) {
         applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
         const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
+        warmedRungs.add(k);
       }
       // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
       // on the battle's first frame.

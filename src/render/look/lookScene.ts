@@ -163,6 +163,9 @@ export interface LookScene {
   surfaceAt(x: number, y: number): number;
   /** Draws a frame (the trees' bands and the near ground follow the camera first). */
   render(): Promise<void>;
+  /** Draws a frame as everything stands (nothing chosen for the camera first: a warm-up's draw, the woods' bands left
+   * as another pass chose them). */
+  renderAsIs(): Promise<void>;
   /** The full-area trees, when the step has them (their bands and counts). */
   woods?: Forest;
   /** The step's numbers for the report (trees, houses, tanks). */
@@ -179,6 +182,9 @@ export interface LookScene {
   parts: Record<string, THREE.Object3D[]>;
   /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
   setGroundLite(on: boolean, houses?: boolean): void;
+  /** The plain ground baked ahead, its shader built by the GPU's compiler in the background (else baked at the first
+   * setGroundLite, in one frame: 1.4 s at a laptop rung on the 5080, its pipeline made at once). */
+  prepareGroundLite(): Promise<void>;
   /** The scene made ready for a frame from `camera` other than its own (the sand table's view of it): the woods' bands
    * and the hull's reach chosen for it. */
   prepareFor(camera: THREE.PerspectiveCamera): void;
@@ -374,20 +380,44 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   let full: THREE.Material | null = null, lite: THREE.MeshStandardNodeMaterial | null = null;
   const setGroundLite = (on: boolean, houses = on) => {
     full ??= ground.material as THREE.Material;
-    if (on && !lite) lite = bakedGround(renderer, ground, full as THREE.MeshStandardNodeMaterial, p);
+    if (on && !lite) { const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p); drawBake(renderer, b); lite = b.material; }
     (ground as THREE.Mesh).material = on ? lite! : full;
     for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
+  };
+  const prepareGroundLite = async () => {
+    full ??= ground.material as THREE.Material;
+    if (lite) return;
+    const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p), was = renderer.getRenderTarget();
+    renderer.setRenderTarget(b.target);
+    try { await renderer.compileAsync(b.scene, b.camera); } finally { renderer.setRenderTarget(was); }
+    await s.step?.();
+    if (lite) return;
+    drawBake(renderer, b);
+    lite = b.material;
   };
   const dispose = () => {
     freeScene([scene, overlay.scene], [full, lite, ...houseMats.flatMap(h => [h.full, h.plain])].filter((m): m is THREE.Material => !!m));
     (drawn as { dispose?(): void }).dispose?.();
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
 }
 
-/** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit
- * material reading it by the world's east and north. */
-function bakedGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p: PatchFile): THREE.MeshStandardNodeMaterial {
+/** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
+ * side over the patch), and a plain lit material reading it by the world's east and north. */
+interface GroundBake { scene: THREE.Scene; camera: THREE.OrthographicCamera; target: THREE.RenderTarget; material: THREE.MeshStandardNodeMaterial }
+
+/** `bake` drawn into its texture. */
+function drawBake(renderer: THREE.WebGPURenderer, bake: GroundBake): void {
+  const was = renderer.getRenderTarget(), tone = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setRenderTarget(bake.target);
+  renderer.render(bake.scene, bake.camera);
+  renderer.setRenderTarget(was);
+  renderer.toneMapping = tone;
+}
+
+/** The plain ground's bake of `ground` (its `full` material's colour) over patch `p`, not yet drawn. */
+function groundBake(ground: THREE.Mesh, full: THREE.MeshStandardNodeMaterial, p: PatchFile): GroundBake {
   const { x0, y0, size } = p.box, target = new THREE.RenderTarget(GROUND_BAKE, GROUND_BAKE, { type: THREE.HalfFloatType });
   target.texture.generateMipmaps = true;
   target.texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -399,16 +429,9 @@ function bakedGround(renderer: THREE.WebGPURenderer, ground: THREE.Mesh, full: T
   cam.position.set(x0 + size / 2, 5000, -(y0 + size / 2));
   cam.up.set(0, 0, -1);
   cam.lookAt(x0 + size / 2, 0, -(y0 + size / 2));
-  const was = renderer.getRenderTarget(), tone = renderer.toneMapping, fog = scene.fog;
-  renderer.toneMapping = THREE.NoToneMapping;
-  renderer.setRenderTarget(target);
-  renderer.render(scene, cam);
-  renderer.setRenderTarget(was);
-  renderer.toneMapping = tone;
-  void fog;
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
   // (A WebGPU render target's rows run from its top, the picture's north edge: north is v = 0. Read the other way the
   // ground came out mirrored north to south, fields and yards where they are not; seen as washed crops, pale blocks.)
   mat.colorNode = texture(target.texture, vec2(positionWorld.x.sub(x0).div(size), float(1).sub(positionWorld.z.negate().sub(y0).div(size)))).rgb;
-  return mat;
+  return { scene, camera: cam, target, material: mat };
 }
