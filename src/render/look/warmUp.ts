@@ -44,7 +44,7 @@ const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() 
 
 /** How the warm-up behind another screen spends its frames: the CPU it may take of each, ms, and the most meshes it
  * shows in its first batch (the batches then grow or shrink to fit the budget). */
-export const SLICE = { budgetMs: 6, first: 8, most: 256, inFlight: 4 } as const;
+export const SLICE = { budgetMs: 6, first: 8, most: 256, inFlight: 2 } as const;
 
 /** What a warm-up's draw may hand back: the wait for the pipelines it asked for (made by the GPU's compiler meanwhile). */
 export interface Sent { wait: Promise<unknown> }
