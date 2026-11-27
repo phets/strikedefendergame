@@ -17,6 +17,7 @@
 
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
+import { sharedGeometry } from '../disposeScene';
 import type { AreaTrees } from './areaForest';
 import { loadTree, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
@@ -56,9 +57,10 @@ class BandMeshes {
   constructor(private readonly group: THREE.Group, private readonly parts: TreeFile['near'], private readonly shadows: boolean, private capacity = 1024) { this.make(); }
   /** The meshes made for the capacity. */
   private make(): void {
-    for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
+    // (Each mesh on a geometry of its own, freed with it: its instance buffers go too, disposeScene.ts sharedGeometry.)
+    for (const m of this.meshes) { this.group.remove(m); m.dispose(); m.geometry.dispose(); }
     this.meshes = this.parts.map(p => {
-      const mesh = new THREE.InstancedMesh(p.geometry, p.material, this.capacity);
+      const mesh = new THREE.InstancedMesh(sharedGeometry(p.geometry), p.material, this.capacity);
       mesh.frustumCulled = false;
       mesh.castShadow = this.shadows;
       mesh.receiveShadow = true;
@@ -95,12 +97,14 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ m
   // (Mipmapped: unfiltered, a far stand-in's few pixels each picked one texel of the picture, its sunlit tops
   // sparkling as pale wisps in the haze.)
   const rt = new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const tone = renderer.toneMapping;
+  // (The renderer put back as it was found: it is the page's, and another screen may be drawing with it.)
+  const tone = renderer.toneMapping, was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setRenderTarget(rt);
   renderer.setClearColor(0x000000, 0);
   await renderer.renderAsync(scene, cam);
-  renderer.setRenderTarget(null);
+  renderer.setRenderTarget(was);
+  renderer.setClearColor(clear, alpha);
   renderer.toneMapping = tone;
   // Each picture scaled to the same mean brightness (CROWN, linear), so a beech's stand-in and a spruce's sit beside
   // the middle trees as they do (the first pictures, lit as rendered, came out pale).
@@ -227,7 +231,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     }
     const need = Math.max(...counts.standIn);
     if (need > standCap) {
-      for (const st of stand) { group.remove(st.mesh); st.mesh.dispose(); }
+      for (const st of stand) { group.remove(st.mesh); st.mesh.dispose(); st.mesh.geometry.dispose(); (st.mesh.material as THREE.Material).dispose(); }
       standCap = Math.ceil(need * 1.5);
       stand = pics.map(p => standIns(group, p, standCap));
     }

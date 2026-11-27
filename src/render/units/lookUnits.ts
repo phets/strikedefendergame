@@ -23,6 +23,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { UnitPose } from '../view';
 import { linkLength, scrolledUv, trackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
+import { sharedGeometry } from '../disposeScene';
 
 /** The most vehicles of one type drawn at once. */
 const MAX_UNITS = 400;
@@ -95,11 +96,12 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, 
     const src = m.material as THREE.MeshStandardMaterial, key = `${src.uuid}:${side ?? ''}`;
     if (!shared.has(key)) shared.set(key, rimmed(src, side));
     if (!shared.has('through')) shared.set('through', throughCover());
-    const inst = new THREE.InstancedMesh(geo, shared.get(key)!, MAX_UNITS);
+    // (Each on a geometry of its own: freed with it, its instances go too, ../disposeScene.ts sharedGeometry.)
+    const inst = new THREE.InstancedMesh(sharedGeometry(geo), shared.get(key)!, MAX_UNITS);
     inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * 3).fill(1), 3);
     inst.castShadow = inst.receiveShadow = true;
     // Its silhouette through what covers it: the same instances, drawn only where something nearer hides them.
-    const ghost = new THREE.InstancedMesh(geo, shared.get('through')!, MAX_UNITS);
+    const ghost = new THREE.InstancedMesh(sharedGeometry(geo), shared.get('through')!, MAX_UNITS);
     ghost.instanceMatrix = inst.instanceMatrix;
     ghost.renderOrder = 10;
     for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; }
