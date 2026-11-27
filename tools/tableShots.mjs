@@ -118,6 +118,52 @@ try {
     }
     await page.close();
   }
+  if (what.includes('roomrungs')) {
+    // The room's view at each rung given, every chapter's table in it (Lübeck open), its frame time: the GPU waited for.
+    const won = { won: true, stars: [true, true, true], bestKills: 1500 };
+    const save = { version: 1, currency: 900, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won, 'geisa-2': won, 'geisa-3': won, 'geisa-4': won } };
+    for (const r of rungs) {
+      const page = await open(save, `rung=${r}&timing=1&noWorld`);
+      await page.evaluate(() => window.__table.room());
+      await page.waitForTimeout(3500);
+      await page.evaluate(() => window.__table.frames(30));
+      const m = await page.evaluate(() => window.__table.frames(150));
+      console.log(`tableShots: room view, rung ${r} at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited), GPU ${m.gpuMs?.toFixed(2) ?? '-'} ms`);
+      await page.close();
+    }
+  }
+  if (what.includes('tour')) {
+    // The lead's sequence: the room's view, Lübeck clicked, the camera's arrival, Start, the varnish's sweep, the dive; a
+    // frame every 200 ms into tour/ (Lübeck open: every Geisa mission won with its three stars).
+    mkdirSync(join(out, 'tour'), { recursive: true });
+    const won = { won: true, stars: [true, true, true], bestKills: 1500 };
+    const save = { version: 1, currency: 900, unlocked: ['hog', 'light', 'viper', 'heavy'], missions: { 'geisa-1': won, 'geisa-2': won, 'geisa-3': won, 'geisa-4': won } };
+    const page = await open(save, `rung=${rungs[0]}`);
+    // (Begun at Geisa's table, so Lübeck is a table switched to.)
+    await page.evaluate(() => window.__table.seat(0));
+    await page.waitForTimeout(3000);
+    const t0 = Date.now();
+    let k = 0, laidAt = 0;
+    const grab = async label => {
+      const s = await page.evaluate(() => ({ view: window.__table?.view, toward: window.__table?.toward, swept: window.__table?.swept, lamp: window.__table?.lamp, laid: window.__table?.laid })).catch(() => null);
+      const name = `tour-${String(k++).padStart(3, '0')}.png`, at = Date.now();
+      await page.screenshot({ path: join(out, 'tour', name) }).catch(() => {});
+      console.log(`tableShots: tour ${((at - t0) / 1000).toFixed(1)} s ${label}: view ${s?.view} toward ${s?.toward?.toFixed(3)} swept ${s?.swept?.toFixed(3)} lamp ${s?.lamp} laid ${s?.laid} -> ${name}`);
+      await page.waitForTimeout(Math.max(0, 200 - (Date.now() - at)));
+      return s;
+    };
+    await page.evaluate(() => window.__table.room());
+    for (let n = 0; n < 15; n++) await grab('to the room');
+    await page.evaluate(() => window.__table.seat(1));
+    for (let n = 0; n < 15; n++) await grab('to Lübeck');
+    await page.keyboard.press('Enter');
+    for (;;) {
+      const s = await grab('started');
+      if (s?.laid === 'world' && !laidAt) laidAt = Date.now();
+      if ((laidAt && Date.now() - laidAt > 3000) || Date.now() - t0 > 300000 || !s) break;
+    }
+    await page.close();
+  }
   if (what.includes('rungs')) {
     for (const r of rungs) {
       const page = await open(SEEDED, `rung=${r}&timing=1`);
@@ -204,6 +250,9 @@ try {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Profiler.enable');
     await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
+    // (PROFILE_N rebuilds in a row (1): an occasional long piece shows only on some; the pieces over PROFILE_MS (8) told.)
+    const trips = Number(process.env.PROFILE_N ?? 1), least = Number(process.env.PROFILE_MS ?? 8);
+    for (let n = 0; n < trips; n++) {
     await cdp.send('Profiler.start');
     const r = await page.evaluate(() => window.__table.prepareTrip('geisa-4'));
     const { profile } = await cdp.send('Profiler.stop');
@@ -230,7 +279,8 @@ try {
     });
     if (run) runs.push(run);
     const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `${(us / 1000).toFixed(1)} ms ${k}`).join('\n      ');
-    for (const q of runs.filter(q => q.end - q.start > 8000)) console.log(`tableShots: ${((q.end - q.start) / 1000).toFixed(1)} ms at +${((q.start - profile.startTime) / 1000).toFixed(0)} ms\n    in src:\n      ${top(q.mine, 5)}\n    own:\n      ${top(q.own, 4)}`);
+    for (const q of runs.filter(q => q.end - q.start > least * 1000)) console.log(`tableShots: ${((q.end - q.start) / 1000).toFixed(1)} ms at +${((q.start - profile.startTime) / 1000).toFixed(0)} ms\n    in src:\n      ${top(q.mine, 5)}\n    own:\n      ${top(q.own, 4)}`);
+    }
     await page.close();
   }
   if (what.includes('trip')) {

@@ -66,6 +66,8 @@ export interface TableScene {
   /** The start key's lamp (its ring): dark while the picked mission's world is built, lit once it is ready, blinking
    * while a press is kept for it, the faster the nearer the world is to ready (`ready`, 0 to 1). */
   lamp(state: StartLamp, ready?: number): void;
+  /** Rises what stands on the table round the model in, `u` from 0 (none) to 1 (all, as built): a chapter unlocked. */
+  dressed(u: number): void;
 }
 
 /** The start key's lamp: its world not ready, ready, or a press kept until it is. */
@@ -74,8 +76,8 @@ export type StartLamp = 'dark' | 'lit' | 'blink';
 /** The start lamp's colours: lit (cerise, the picked mission's), and dark (an unlit bulb). */
 const LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), LAMP_DARK = new THREE.Color(0.1, 0.07, 0.08);
 /** How often a kept press blinks the lamp, Hz: `slow` with the world's build just begun, quickening to `fast` as it
- * nears ready. */
-const BLINK_HZ = { slow: 1, fast: 5 } as const;
+ * nears ready; from `near` ready on, its light `brighter` times as bright. */
+const BLINK_HZ = { slow: 1, fast: 5, near: 0.85, brighter: 1.7 } as const;
 
 /** Each model file as loaded, kept for the page (the table is built again after every battle, from clones: their
  * geometries and materials the file's, freed on the GPU with the table and sent again when drawn). */
@@ -259,11 +261,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   // The picked mission's ring, the position held, the yarn and the tanks (moved to the picked mission by `show`).
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.0045, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.9), toneMapped: false }));
   ring.rotation.x = Math.PI / 2;
-  const glow = new THREE.PointLight(0xff4d9a, 0.25, 0.7, 2);
+  // (No light of its own: every chapter's table stands in the room at once, and a light more or less made three build
+  // every material in the room again.)
   const fort = box(0.045, 0.03, 0.045, 0x1f6fd0, { rough: 0.5 }), homeRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.003, 6, 32), new THREE.MeshStandardMaterial({ color: 0x2a7fe6, roughness: 0.6, emissive: 0x1f6fd0, emissiveIntensity: 0.6 }));
   homeRing.rotation.x = Math.PI / 2;
   const yarn = new THREE.Group(), tanks: { tank: THREE.Group; k: number; phase: number }[] = [];
-  table.add(ring, glow, fort, homeRing, yarn);
+  table.add(ring, fort, homeRing, yarn);
   const t72 = await loadEnemy();
   for (let n = 0; n < 12 && t72; n++) { const copy = t72.clone(true); copy.visible = false; table.add(copy); tanks.push({ tank: copy, k: n % 4, phase: Math.floor(n / 4) * 0.06 + (n % 4) * 0.017 }); }
 
@@ -281,12 +284,15 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   tagFace.rotation.set(-Math.PI / 2, 0, -0.35); tagFace.position.set(START_KEY.x - 0.17, TABLE.top + 0.004, START_KEY.z + 0.16);
   const goHit = new THREE.Object3D(); goHit.position.set(START_KEY.x, TABLE.top + 0.06, START_KEY.z);
   scene.add(statusPlate, missionPlate, go, goRing, tagFace, goHit);
+  /** What stands on the table round the model (risen in by `dressed` when its chapter is unlocked), in the order it rises. */
+  const dressing: THREE.Object3D[] = [statusPlate, missionPlate, go, tagFace];
 
   await nextFrame();
   // The depot's shelf.
   const felt = box(SHELF.x1 - SHELF.x0 + 0.2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
   felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
   scene.add(felt);
+  dressing.push(felt);
   const shelf = new Map<string, Shelved>(), n = m.offers.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
     if (k) await nextFrame();
@@ -296,7 +302,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const unit = look.model ? await deskModel(look.model, look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82)).catch(() => null) : null, spin = new THREE.Group();
     spin.position.set(x, y, SHELF.z - 0.06);
     if (unit) { unit.position.y = isGun ? 0.014 : 0.13; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
-    if (unit && !isGun) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.13, 6), base.material); rod.position.set(x, y + 0.07, SHELF.z - 0.06); scene.add(rod); }
+    if (unit && !isGun) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.13, 6), base.material); rod.position.set(x, y + 0.07, SHELF.z - 0.06); scene.add(rod); dressing.push(rod); }
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
@@ -304,10 +310,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     lampMesh.position.set(x + 0.045, y + 0.016, SHELF.z - 0.03);
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
     scene.add(base, spin, card, lampMesh, hit);
+    dressing.push(base, spin, card, lampMesh);
     shelf.set(o.id, { tile: o, spin, unit, base, tag, lamp: lampMesh, hit, boughtAt: -1 });
   }
 
-  let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN;
+  let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
+  const risen = (k: number) => { const u = Math.min(1, Math.max(0, rise * 1.6 - k * 0.035)); return Math.max(0.001, 1 - (1 - u) ** 3); };
   /** What each painting last showed: painted again only when that changes (show() runs on every opening; each painting
    * is a grain pass and an upload, about 0.1 s in all, which held the way back's first frame). */
   const shown = new Map<string, string>();
@@ -336,12 +344,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         (f.knob.material as THREE.MeshStandardMaterial).color.set(!tile.isOpen ? 0x6d6c63 : isPicked ? INK.cerise : INK.blue);
       }
       const f = pick ? flags.get(pick) : undefined, q = pick ? balances.get(pick) : undefined;
-      ring.visible = glow.visible = fort.visible = homeRing.visible = !!f;
+      ring.visible = fort.visible = homeRing.visible = !!f;
       // (The last pick's yarn freed, not only taken off: a pick makes its own.)
       for (const tube of yarn.children as THREE.Mesh[]) { tube.geometry.dispose(); (tube.material as THREE.Material).dispose(); }
       yarn.clear();
       if (f && q) {
-        ring.position.copy(f.group.position).y += 0.006; glow.position.copy(f.group.position).y += 0.1;
+        ring.position.copy(f.group.position).y += 0.006;
         const home = q.position;
         fort.position.copy(relief.at(home.x, home.y, 0.022)); homeRing.position.copy(relief.at(home.x, home.y, 0.01));
         for (const road of f.roads) { const tube = new THREE.Mesh(new THREE.TubeGeometry(road, 120, 0.0032, 5), new THREE.MeshStandardMaterial({ color: 0xb3261f, roughness: 0.9 })); tube.castShadow = true; yarn.add(tube); }
@@ -365,14 +373,15 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       });
     },
     update(t) {
-      ring.scale.setScalar(1 + 0.08 * Math.sin(t * 3));
+      ring.scale.setScalar((1 + 0.08 * Math.sin(t * 3)) * risen(2));
       // (The blink's phase run on at the rate of the moment, so a quickening never jumps.)
       const dt = Number.isNaN(lastT) ? 0 : Math.min(0.25, Math.max(0, t - lastT));
       lastT = t;
       blinkPhase = (blinkPhase + dt * (BLINK_HZ.slow + (BLINK_HZ.fast - BLINK_HZ.slow) * lampReady * lampReady)) % 1;
       const isOn = lampState === 'lit' || (lampState === 'blink' && blinkPhase < 0.5);
-      (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? LAMP_LIT : LAMP_DARK);
-      goRing.scale.setScalar(lampState === 'lit' ? 1 + 0.04 * Math.sin(t * 3) : 1);
+      // (Nearly ready, a kept press's lamp a step brighter: the last stretch.)
+      (goRing.material as THREE.MeshBasicMaterial).color.copy(isOn ? LAMP_LIT : LAMP_DARK).multiplyScalar(isOn && lampState === 'blink' && lampReady >= BLINK_HZ.near ? BLINK_HZ.brighter : 1);
+      goRing.scale.setScalar((lampState === 'lit' ? 1 + 0.04 * Math.sin(t * 3) : 1) * risen(2));
       const f = picked ? flags.get(picked) : undefined;
       tanks.forEach(s => {
         const road = f?.roads[s.k];
@@ -395,6 +404,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       for (const [, f] of flags) { f.group.visible = shown; f.group.scale.setScalar(f.s * Math.max(0.02, fade)); }
       yarn.visible = ring.visible = homeRing.visible = fort.visible = shown && !!picked;
       for (const s of tanks) s.tank.scale.setScalar(Math.max(0.02, fade));
+    },
+    dressed(u) {
+      rise = Math.min(1, Math.max(0, u));
+      dressing.forEach((o, k) => o.scale.setScalar(risen(k)));
+      let k = 3;
+      for (const [, f] of flags) f.group.scale.setScalar(f.s * risen(k++));
     },
     world: v => table.localToWorld(v.clone()),
     lamp: (state, ready = 0) => { if (state === 'blink' && lampState !== 'blink') blinkPhase = 0; lampState = state; lampReady = Math.min(1, Math.max(0, ready)); },
