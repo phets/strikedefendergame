@@ -41,7 +41,7 @@ import type { Handover, TableControls, TableOpening, TableScreen } from '../../g
 import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
-import { warmInSlices } from '../../render/look/warmUp';
+import { uploadInSlices, warmInSlices } from '../../render/look/warmUp';
 import { RUNGS } from '../../render/look/quality';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
@@ -483,6 +483,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
 
   await build();
+  // Behind the loading screen, the room warmed as prepare() warms it (its first frames held the page about 1 s writing
+  // its textures, then 0.7 s on the GPU): the break the owner allows at the page's load, none once it shows.
+  await warmRoom();
   tell();
   jumpTo(tableView());
   Object.assign(hook, {
@@ -538,19 +541,29 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // The room drawn through its real chain into a target never shown, a few meshes a frame (Rendering's warmInSlices,
     // the battle world's way): its shaders made now, behind the result, not in open()'s first frames; in one draw, three's
     // node building held a frame 100 to 150 ms.
-    if (room && pipeline && s) {
-      const scene = s, chain = pipeline;
-      jumpTo(overview(camera.aspect, room.x(at)));
-      scene.show(modelAt(), picked, now); scene.lamp('dark');
-      const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
-      try { await warmInSlices(room.scene, () => warmDraw(chain, warm)); } finally { warm.dispose(); }
-    }
+    await warmRoom();
   };
+  /** The room's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the page's first
+   * table behind the loading screen). */
+  // (Declared as functions: the first table calls them before this point.)
+  async function warmRoom(): Promise<void> {
+    if (!room || !pipeline || !s) return;
+    const scene = s, chain = pipeline;
+    jumpTo(overview(camera.aspect, room.x(at)));
+    scene.show(modelAt(), picked, now); scene.lamp('dark');
+    // (Each texture's first upload one after another, not all inside the first draw: the page's first table spent
+    // 664 ms of one frame writing them, the Architect measured.)
+    await uploadInSlices(renderer, room.scene, undefined, [room.haze]);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
+    try { await warmInSlices(room.scene, () => warmDraw(chain, warm)); } finally { warm.dispose(); }
+    // (The GPU's own share of it, the pipelines' and uploads' last work, done before the table is shown.)
+    await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+  }
   /** One warm draw of `chain` into `warm`: the renderer set as the table sets it (its tone mapping and shadows: each
    * render object's key holds them, and a draw with the battle's would be built again in open()) for this draw only, the
    * battle drawing behind the result between; its pipelines made off the main thread (three's async hook, as the look's
    * warm-up does), waited for. */
-  const warmDraw = async (chain: THREE.RenderPipeline, warm: THREE.RenderTarget) => {
+  async function warmDraw(chain: THREE.RenderPipeline, warm: THREE.RenderTarget): Promise<void> {
     const was = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, target: renderer.getRenderTarget() };
     const r = renderer as unknown as { _pipelines: { updateForRender(o: unknown): void; getForRender(o: unknown, p: Promise<unknown>[] | null): void }; _nodes: { nodeFrame: { frameId: number } } };
     const pipes = r._pipelines, own = pipes.updateForRender, promises: Promise<unknown>[] = [];
@@ -565,7 +578,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       renderer.toneMapping = was.tone; renderer.toneMappingExposure = was.exposure; renderer.shadowMap.enabled = was.shadows;
     }
     await Promise.all(promises);
-  };
+  }
   const screen: TableScreen = {
     show,
     prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
