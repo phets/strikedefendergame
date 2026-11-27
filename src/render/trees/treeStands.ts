@@ -18,6 +18,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
+import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
 import { uploadUsed } from '../uploadUsed';
@@ -52,9 +53,10 @@ function swaying(m: THREE.MeshStandardMaterial, isWindy: boolean): THREE.MeshSta
     // a card (three's back-face flip would turn half the cards dark), and _CROWN.w how deep the card sits in the crown.
     const leaf = texture(m.map, uv()), depth = attribute<'vec4'>('_crown', 'vec4').w;
     out.normalNode = normalViewGeometry;
-    out.colorNode = leaf.rgb.mul(mix(float(1), float(0.55), depth));
+    out.colorNode = BATTLE_LOOK === 'painted' ? paintTree(leaf.rgb).mul(mix(float(1), float(0.7), depth)) : leaf.rgb.mul(mix(float(1), float(0.55), depth));
     // The light through and round the crown (wrap), less in its core.
     out.emissiveNode = leaf.rgb.mul(THROUGH).mul(float(1).sub(depth.mul(0.7)));
+    if (BATTLE_LOOK === 'painted') out.emissiveNode = vec3(0);
     // The cut firmer as the leaves' texture shrinks: its mips average the alpha down, and far crowns broke into
     // speckles against the sky (the lead on step 4b). Each mip level below the first lifts the alpha a quarter.
     const size = m.map.image ? (m.map.image as { width: number }).width : 2048, d1 = dFdx(uv()).mul(size), d2 = dFdy(uv()).mul(size);

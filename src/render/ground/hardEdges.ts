@@ -17,6 +17,7 @@
 
 import * as THREE from 'three/webgpu';
 import { abs, cameraPosition, clamp, float, fwidth, int, ivec2, mix, mx_noise_float, normalize, positionWorld, select, smoothstep, texture, textureLoad, time, vec2, vec3 } from 'three/tsl';
+import { BATTLE_LOOK } from '../look/battleLook';
 import type { PatchFile } from './patchGround';
 
 /** TSL values: a number, a pair, a colour. */
@@ -86,7 +87,8 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // Asphalt of 1985: dark, patched, its edges broken into the verge's soil.
   const patches = smoothstep(float(0.1), float(0.4), mx_noise_float(vec3(east.div(6), north.div(6), 81)));
   const asphalt = mix(s.asphalt.mul(0.55).mul(patches.mul(0.25).add(0.85)), s.soil.mul(0.7), smoothstep(float(-0.35), float(-0.02), roadEdge).mul(0.6));
-  const surface = select(kind.equal(int(1)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
+  // (The painted model (battleLook.ts): every road one clean white paint, as the table's.)
+  const surface = BATTLE_LOOK === 'painted' ? s.asphalt : select(kind.equal(int(1)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
   color = mix(color, surface, onRoad);
   // Houses: a drip strip of gravel half a metre round each footprint (from step 6b the gardens and yards are the plots';
   // the lead on step 6: a pale kerb round every house).

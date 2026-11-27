@@ -14,7 +14,8 @@
 import { boundingSphereInPieces, drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
-import { attribute, cos, float, floor, fract, int, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { attribute, cos, float, floor, fract, int, luminance, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 
 type F = THREE.Node<'float'>;
@@ -155,7 +156,18 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
     // the haze made the far villages' ground white mist.)
     .add(mix(meadow, groundSample(colors, 3, east, north), 0.3).mul(0.8).mul(B.x)).add(vec3(0.05, 0.075, 0.085).mul(B.y));
   const total = A.x.add(A.y).add(A.z).add(A.w).add(B.x).add(B.y).max(0.001);
-  mat.colorNode = color.div(total);
+  // (The painted model (battleLook.ts): the far ground in the table's paints by the same weights.)
+  const P = (m: number) => vec3(...PAINT[m]!);
+  // (Its farmland painted field by field, as the patch's: each field its tone, some green with a crop, its furrows the
+  // made-up fields' own light and shade; one flat cream read as unpainted plaster.)
+  const furrows = luminance(farm).div(luminance(mix(soil, meadow, 0.5)).max(0.001)).clamp(0.82, 1.15);
+  const farmPaint = mix(P(1), P(0).mul(1.05), step(float(0.72), crops.pick)).mul(crops.pick.mul(0.3).add(0.84)).mul(furrows);
+  // (The woods' paint by a smoothed, wandering share: the 30 m cells' weights, blended across their triangles, drew
+  // every wood's edge as a stair of 30 m steps; cut at a half through noise it runs as a painted line.)
+  const woodLine = smoothstep(float(0.4), float(0.6), A.z.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22)));
+  const rest: V = P(0).mul(A.x).add(farmPaint.mul(A.y)).add(P(5).mul(A.w)).add(P(7).mul(B.x)).add(P(6).mul(B.y));
+  const painted: V = mix(rest.div(total.sub(A.z).max(0.001)), P(2), woodLine);
+  mat.colorNode = BATTLE_LOOK === 'painted' ? painted.mul(reliefShade(normalWorldGeometry)) : color.div(total);
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
   const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
   // (Wholly opaque outside the patch: nothing lies under it there.)

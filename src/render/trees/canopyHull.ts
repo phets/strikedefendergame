@@ -10,6 +10,7 @@
 import { drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, float, fract, mx_noise_float, positionWorld, screenCoordinate, sin, smoothstep, vec3 } from 'three/tsl';
+import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { Box, LandGrid } from './areaForest';
 
 /** The canopy's height over the ground, m, and the forest class (area.ts LAND). */
@@ -47,11 +48,14 @@ export function* canopyHullInPieces(g: LandGrid, box: Box, sink: number, from: T
   // Crowns at a few metres and stands at a few hundred, spruce darker than beech.
   const crowns = mx_noise_float(vec3(east.div(7), north.div(7), 3)).mul(0.25).add(1);
   const stands = mx_noise_float(vec3(east.div(260), north.div(260), 1)).mul(0.5).add(0.5);
-  mat.colorNode = vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75));
+  mat.colorNode = BATTLE_LOOK === 'painted' ? paintTree(vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75))) : vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75));
   // Faded in past `from` (dithered), and only where the cell is wood.
   const d = cameraPosition.sub(positionWorld).length();
   const dither = fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5453));
-  mat.opacityNode = smoothstep(from, from.mul(1.12), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float')));
+  // (A wide fade, wandering with the ground: a narrow one drew a straight, dithered band across a wood where the
+  // stand-ins give way, seen from the table's height and in the dive.)
+  const wander = mx_noise_float(vec3(east.div(90), north.div(90), 17)).mul(0.12);
+  mat.opacityNode = smoothstep(from.mul(float(0.92).add(wander)), from.mul(float(1.3).add(wander)), d).sub(dither.mul(0.98)).add(0.5).mul(smoothstep(float(0.45), float(0.55), attribute<'float'>('forest', 'float').add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22))));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
