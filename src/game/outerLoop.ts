@@ -93,6 +93,8 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   // The world of the place last picked, kept while its place stays picked; another place's pick lets it go first (one
   // world alive besides the table: the laptop's memory).
   let world: World | null = null, screen: TableScreen | null = null;
+  /** The table's rebuild behind the result screen, while it runs (TableScreen.prepare). */
+  let preparing: Promise<void> | null = null;
   const worldFor = (id: string): World => {
     const place = placeOf(id);
     if (world && isSamePlace(world.place, place)) return world;
@@ -109,7 +111,10 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     shown?.remove();
     p = loadProgress(store, CHAPTERS[0]?.start ?? []);
     showScreen({ is: 'chapter' });
-    void screen!.open({ from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}) });
+    // (After the rebuild behind the result, if it is still running: opened half built, the table has no flags yet.)
+    const opening = { from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}) }, wait = preparing;
+    preparing = null;
+    void (wait ?? Promise.resolve()).catch(() => {}).then(() => screen!.open(opening));
   };
   /** Mission `id` played on this page from the dive's hand-over `from`: the table freed once the battle has drawn. */
   const playHere = async (id: string, from: Handover) => {
@@ -118,7 +123,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     run = await page!.run(() => playOf(store, p, id, table, {
       again: shown => leave(shown, id), next: (shown, n) => leave(shown, n), chapter: shown => leave(shown),
       // The table built again behind the result, in slices (src/ui/table/tableScreen.ts prepare): the way back only draws.
-      shown: () => { p = loadProgress(store, CHAPTERS[0]?.start ?? []); void screen?.prepare?.({ models: models(), focus: (chapterOf(id) ?? c).id }); },
+      shown: () => { p = loadProgress(store, CHAPTERS[0]?.start ?? []); preparing = screen?.prepare?.({ models: models(), focus: (chapterOf(id) ?? c).id }) ?? null; },
     })!, from, worldFor(id));
     await run.begun;
     // (After the cross-fade: the battle draws the table's last frame until then, and the table frees it.)
