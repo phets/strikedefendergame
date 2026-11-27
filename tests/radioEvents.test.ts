@@ -39,9 +39,10 @@ describe("the controller, GATE undefended", () => {
   it('says each wave once as it enters: a column from the south road, its mix, at the post, in how long', () => {
     const waves = of(events, 'waveIn') as Extract<RadioEvent, { is: 'waveIn' }>[];
     expect(waves.length).toBeGreaterThanOrEqual(3);
-    expect(waves[0]).toMatchObject({ by: 'control', priority: 2, who: 'column', from: 'from the south road', at: 'the post', mix: { t72: 2 } });
+    expect(waves[0]).toMatchObject({ by: 'control', priority: 2, wave: 1, who: 'column', from: 'from the south road', at: 'the post', mix: { t72: 2 } });
     expect(waves[0]!.inS).toBeGreaterThan(30);
     expect(waves[2]!.mix).toEqual({ t72: 2, zsu234: 1 });
+    expect(waves.map(e => e.wave)).toEqual(waves.map((_, k) => k + 1));
   });
 
   it('says the anti-aircraft in a wave, at the first priority', () => {
