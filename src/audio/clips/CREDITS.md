@@ -34,3 +34,10 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | watch-crown-b.ogg | (same) | (same) | Public domain | 1.08-1.24 s, high-passed 120 Hz |
 | watch-pusher-a.ogg | (same) | (same) | Public domain | 2.07-2.19 s, high-passed 600 Hz (a lighter snap) |
 | watch-pusher-b.ogg | (same) | (same) | Public domain | 3.08-3.20 s, high-passed 600 Hz |
+
+## Radio voices
+
+src/audio/voices/*.mp3: generated with ElevenLabs (elevenlabs.io) on a paid plan, under its commercial licence, with
+premade voices (Roger, Liam, Eric, Brian, Chris, Callum, Will, Adam, Matilda) and eleven_multilingual_v2. The lines are
+the Writer's (radio-lines.md), and src/audio/voices/manifest.json lists each clip (tools/voices/README.md).
+"Voices generated with ElevenLabs."

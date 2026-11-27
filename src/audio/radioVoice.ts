@@ -1,5 +1,5 @@
 /**
- * The radio's voices (a video game's audio, trial build): the recorded lines (src/audio/voices, the Writer's
+ * The radio's voices (a video game's audio): the recorded lines (src/audio/voices, the Writer's
  * manifest), picked for each radio event (src/game/radioEvents.ts) and played through a radio's sound: band-limited,
  * a little saturated, a squelch click at each end and a hiss while keyed. The world's blasts duck under a line. An
  * event with no recorded clip says nothing.
@@ -18,7 +18,7 @@ export type RadioEventLike = { t: number; priority: 1 | 2 | 3 | 4; by: { asset: 
 /** The manifest's clips. */
 export const VOICE_CLIPS: readonly VoiceClip[] = (manifest as { clips: VoiceClip[] }).clips;
 
-/** The clips' URLs, by file name (bundled; a file the trial did not generate is missing). */
+/** The clips' URLs, by file name (bundled; every manifest file once the paid month is in, tools/voices/README.md). */
 export const VOICE_URLS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(import.meta.glob('./voices/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)
     .map(([p, url]) => [p.slice(p.lastIndexOf('/') + 1), url]));

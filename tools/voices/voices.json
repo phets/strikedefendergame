@@ -1,0 +1,70 @@
+{
+ "hog": {
+  "id": "CwhRBWXzGAHq8TQ4Fs17",
+  "name": "Roger",
+  "stability": 0.45,
+  "speed": 0.92
+ },
+ "viper": {
+  "id": "TX3LPaxmHKxFdv7VOQHJ",
+  "name": "Liam",
+  "stability": 0.4,
+  "speed": 1.1
+ },
+ "pig": {
+  "id": "cjVigY5qzO86Huf0OWal",
+  "name": "Eric",
+  "stability": 0.55,
+  "speed": 1.0
+ },
+ "buff": {
+  "id": "nPczCjzI2devNBz1zQrb",
+  "name": "Brian",
+  "stability": 0.55,
+  "speed": 0.92
+ },
+ "weasel": {
+  "id": "iP95p4xoKVk53GoZ742B",
+  "name": "Chris",
+  "stability": 0.4,
+  "speed": 1.05
+ },
+ "cobra": {
+  "id": "N2lVS1w4EtoT3dr4eOWO",
+  "name": "Callum",
+  "stability": 0.35,
+  "speed": 1.1
+ },
+ "light": {
+  "id": "bIHbv24MWmeRgasZH58o",
+  "name": "Will",
+  "stability": 0.45,
+  "speed": 1.08
+ },
+ "heavy": {
+  "id": "pNInz6obpgDQGcFmaJgB",
+  "name": "Adam",
+  "stability": 0.6,
+  "speed": 0.9
+ },
+ "controller": {
+  "id": "XrExE9yKIg1WjnnlVkGX",
+  "name": "Matilda",
+  "stability": 0.65,
+  "speed": 1.0
+ },
+ "hog12": {
+  "id": "pqHfZKP75CXOlU8oyb1h",
+  "name": "Bill",
+  "stability": 0.5,
+  "speed": 0.95,
+  "proposed": "for the owner to hear before generating: an older, steady American voice, a wingman as gruff as Roger but not him"
+ },
+ "viper22": {
+  "id": "IKne3meq5aSn9XLyUdCD",
+  "name": "Charlie",
+  "stability": 0.4,
+  "speed": 1.1,
+  "proposed": "for the owner to hear before generating: a young, casual, quick voice (Australian accent: an exchange pilot), as keen as Liam but plainly another man"
+ }
+}

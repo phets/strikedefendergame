@@ -115,6 +115,8 @@ try {
   // (SMOKE_QUERY=rung=6: the page asked for one rung, a laptop's.)
   await page.goto(`${pathToFileURL(file).href}${process.env.SMOKE_QUERY ? `?${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
+  const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
+  if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }
   await seen(page, 'chapter');
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
@@ -161,6 +163,7 @@ try {
     for (let j = 0; j < 4; j++) await page.keyboard.press(']');
     await page.waitForSelector('[data-smoke="result"]', { timeout: 180000 });
   }
+  if (prof) { const { profile } = await prof.send('Profiler.stop'); (await import('node:fs')).writeFileSync(process.env.SMOKE_PROFILE, JSON.stringify(profile)); }
   const watched = await page.evaluate(() => window.__smokeOwner);
   if (watched.sawLoading) errors.push('the loading screen was seen after the table had drawn');
   const late = Math.max(0, ...watched.late);
