@@ -453,7 +453,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     view = 'room'; focused = null;
     moveTo(roomShot(r, seats.length, camera.aspect), ROOM_S, undefined, () => {
       r.unlock(k, now);
-      dispatchEvent(new CustomEvent('strike:unlock', { detail: { chapter: seats[k]?.chapter?.id ?? null } }));
+      // (Told with its beat, s from now, for Sound's cues: the padlock springs and lands, the lamp catches, the sheet is
+      // pulled off, the paint sweeps, the board clears: room.ts UNLOCK.)
+      dispatchEvent(new CustomEvent('strike:unlock', { detail: { chapter: seats[k]?.chapter?.id ?? null, beat: UNLOCK } }));
       moveTo(seatShot(r, k, true), UNLOCK.end, undefined, () => {
         seats = seats.map((q, j) => (j === k ? { ...q, state: 'open' } : q));
         room?.status(statusLines());

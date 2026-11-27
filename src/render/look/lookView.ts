@@ -45,7 +45,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
-import { warmInSlices, warmUp } from './warmUp';
+import { uploadInSlices, warmInSlices, warmUp } from './warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
@@ -512,9 +512,25 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   async function warmBehind() {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
-    const offScreen = async () => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); try { await look.render(); } finally { renderer.setRenderTarget(was); } };
+    // Each slice's pipelines made by the GPU's own compiler in the background (createRenderPipelineAsync), in the very
+    // passes the battle draws with, the slice waiting for them without holding the page: three makes a pipeline that way
+    // only while it is given a list for their promises (its compileAsync does), else at once in the draw, and the draw
+    // waited for the GPU's compiler (setPipeline: a second and more in one frame behind the table).
+    const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
+    const offScreen = async () => {
+      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
+      renderer.setRenderTarget(target);
+      pipes.updateForRender = r => pipes.getForRender(r, promises);
+      let drawn: Promise<void>;
+      try { drawn = look.render(); } finally { pipes.updateForRender = own; renderer.setRenderTarget(was); }
+      await drawn;
+      await Promise.all(promises);
+    };
     place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {
+      // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
+      report.uploaded = await uploadInSlices(renderer, scene, signal, [look.overlay.scene]);
+      stages.uploaded = Math.round(performance.now() - t0);
       const rungs = likelyRungs(warmFrom);
       for (const [n, k] of rungs.entries()) {
         applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
