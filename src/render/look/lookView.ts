@@ -110,6 +110,11 @@ export interface LookViewOptions { timestamps?: boolean; positions?: readonly Po
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
+/** Where the build stands as each of lookScene's stages is reached, a share of the build's time (the 5080 at rungs 0
+ * and 5: ground 1 s, trees 4.5 to 5.4, far 4.9 to 5.6, houses 7.2 to 7.5 of 7.3 to 7.8 s), for the table's progress. */
+const BUILD_MARKS: readonly { name: string; at: number }[] = [{ name: 'ground', at: 0.12 }, { name: 'trees', at: 0.6 }, { name: 'far', at: 0.66 }, { name: 'houses', at: 0.95 }];
+/** The share a slice of the build adds between two marks (a few hundred slices a build). */
+const BUILD_CREEP = 0.003;
 
 export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld }> {
   const behind = !!options.behind, signal = options.signal;
@@ -150,6 +155,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   report.stages = stages;
   const stage = async (name: string, _built: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>) => {
     stages[name] = Math.round(performance.now() - t0);
+    const k = BUILD_MARKS.findIndex(m => m.name === name);
+    if (k >= 0) { built = Math.max(built, BUILD_MARKS[k]!.at); nextMark = BUILD_MARKS[k + 1]?.at ?? 1; progress(BUILT_SHARE * 0.8 * built); }
     camera.aspect = (canvas.clientWidth || innerWidth) / Math.max(1, canvas.clientHeight || innerHeight);
     camera.updateProjectionMatrix();
     camera.position.set(LOADING.x - Math.sin(LOADING.az) * LOADING.dist * Math.cos(LOADING.el), LOADING.z + Math.sin(LOADING.el) * LOADING.dist, -(LOADING.y - Math.cos(LOADING.az) * LOADING.dist * Math.cos(LOADING.el)));
@@ -163,8 +170,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
   const slicer = behind ? frameSlicer(signal ?? new AbortController().signal) : null;
   const progress = options.onProgress ?? (() => {});
+  // (The build's share done: each stage's mark, and between marks a creep a slice of the build, short of the next.)
+  let built = 0, nextMark = BUILD_MARKS[0]!.at;
+  const creep = () => { const was = built; built = Math.min(nextMark - 0.01, built + BUILD_CREEP); if (built > was) progress(BUILT_SHARE * 0.8 * built); };
   // (Behind: the host's settings back while the build waits for the next frame, the view's own while it works.)
-  const step = slicer ? async () => { const mine = settingsOf(); put(host!); try { await slicer.step(); } finally { host = settingsOf(); put(mine); } } : null;
+  const step = slicer ? async () => { const mine = settingsOf(); put(host!); try { await slicer.step(); } finally { host = settingsOf(); put(mine); creep(); } } : null;
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(step ? { step } : {}) });
   // (Built: the view's settings kept for its own work, the host's back on the renderer.)
   if (host) { own = settingsOf(); put(host); }
@@ -634,15 +644,21 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     // only while it is given a list for their promises (its compileAsync does), else at once in the draw, and the draw
     // waited for the GPU's compiler (setPipeline: a second and more in one frame behind the table).
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
-    const offScreen = () => asOwn(async () => {
-      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], ownPipes = pipes.updateForRender;
-      renderer.setRenderTarget(target);
-      pipes.updateForRender = r => pipes.getForRender(r, promises);
-      let drawn: Promise<void>;
-      try { drawn = look.render(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); }
-      await drawn;
+    // (The pipelines waited for with the host's settings back on: they take frames, and the host's frames drawn
+    // meanwhile with the view's own settings on (a laptop rung's table without shadows, the world with them) made the
+    // table build its every material again each frame: 190 s to lay a world in at ?rung=5.)
+    const offScreen = async () => {
+      const promises: Promise<unknown>[] = [];
+      await asOwn(async () => {
+        const was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender;
+        renderer.setRenderTarget(target);
+        pipes.updateForRender = r => pipes.getForRender(r, promises);
+        let drawn: Promise<void>;
+        try { drawn = look.render(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); }
+        await drawn;
+      });
       await Promise.all(promises);
-    });
+    };
     place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {
       // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
