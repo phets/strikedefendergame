@@ -16,6 +16,7 @@ import * as sfx from './sfx';
 import { blast, cookOff, sizeOf } from './blast';
 import { gunStartOf, latencyOf, loadClips, playClip, preloadClips, takesOf } from './clips';
 import { clickOf, latch } from './clicks';
+import { unlockSound } from './unlock';
 import { dangerOf, Music } from './music';
 import { onNearMiss } from '../render/nearMiss';
 import { RadioQueue } from './radioQueue';
@@ -112,6 +113,8 @@ export function createAudio(): GameAudio {
     if (c === 'refused') sfx.denied(d.ctx, d.buses.panel);
     else latch(d.ctx, d.buses.panel, c === 'tile');
   }, { capture: true });
+  // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
+  window.addEventListener('strike:unlock', () => { if (started) { note('unlock'); unlockSound(started.ctx, started.buses.panel); } });
   window.addEventListener('keydown', e => {
     start();
     // A card's number key latches it as its press would.
