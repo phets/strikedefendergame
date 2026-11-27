@@ -1,6 +1,6 @@
 # Radio lines sheet
 
-Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), in their first's voice; a second battery (light2) has no lines yet, since no upgrade adds one.
+Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one.
 
 ## hog11
 

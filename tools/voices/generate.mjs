@@ -19,18 +19,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-/** The approved premade voices: ElevenLabs voice ID, name, stability (lower is livelier) and speed. */
-export const VOICES = {
-  hog: { id: 'CwhRBWXzGAHq8TQ4Fs17', name: 'Roger', stability: 0.45, speed: 0.92 },
-  viper: { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', stability: 0.4, speed: 1.1 },
-  pig: { id: 'cjVigY5qzO86Huf0OWal', name: 'Eric', stability: 0.55, speed: 1.0 },
-  buff: { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', stability: 0.55, speed: 0.92 },
-  weasel: { id: 'iP95p4xoKVk53GoZ742B', name: 'Chris', stability: 0.4, speed: 1.05 },
-  cobra: { id: 'N2lVS1w4EtoT3dr4eOWO', name: 'Callum', stability: 0.35, speed: 1.1 },
-  light: { id: 'bIHbv24MWmeRgasZH58o', name: 'Will', stability: 0.45, speed: 1.08 },
-  heavy: { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', stability: 0.6, speed: 0.9 },
-  controller: { id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda', stability: 0.65, speed: 1.0 },
-};
+/** The voices (voices.json): by speaker, and by callsign where a second copy has its own (hog12, viper22): ElevenLabs
+ * voice ID, name, stability (lower is livelier) and speed. */
+export const VOICES = JSON.parse(readFileSync(new URL('./voices.json', import.meta.url), 'utf8'));
+
+/** Clip `c`'s voice: its callsign's own (the file's vo-<callsign>-), else its speaker's. */
+export const voiceOf = c => VOICES[/^vo-([a-z0-9]+)-/.exec(c.file)?.[1]] ?? VOICES[c.speaker];
 
 /** The command line's options. */
 function argsOf(argv) {
@@ -54,7 +48,7 @@ export function todoOf(clips) {
 
 /** The request's voice settings for clip `c` (urgent lines livelier and a little quicker). */
 export function settingsOf(c) {
-  const v = VOICES[c.speaker];
+  const v = voiceOf(c);
   return { stability: c.urgent ? Math.max(0.25, v.stability - 0.2) : v.stability, similarity_boost: 0.75, style: c.urgent ? 0.35 : 0.1, speed: c.urgent ? Math.min(1.2, v.speed + 0.08) : v.speed };
 }
 
@@ -74,7 +68,7 @@ async function main() {
   const left = todo.filter(c => !existsSync(join(o.out, c.file)));
   const chars = left.reduce((s, c) => s + (c.say ?? c.text).length, 0);
   if (o.dry) {
-    for (const c of left) console.log(`${c.file}  [${VOICES[c.speaker].name}]  ${c.say ?? c.text}`);
+    for (const c of left) console.log(`${c.file}  [${voiceOf(c).name}]  ${c.say ?? c.text}`);
     console.log(`${left.length} to make (${todo.length - left.length} already there), ${chars} characters; dry run, nothing sent`);
     return;
   }
@@ -83,7 +77,7 @@ async function main() {
   let made = 0, spent = 0;
   for (const c of left) {
     if (made >= o.max) break;
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICES[c.speaker].id}?output_format=mp3_44100_128`, {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceOf(c).id}?output_format=mp3_44100_128`, {
       method: 'POST', headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
       body: JSON.stringify({ text: c.say ?? c.text, model_id: 'eleven_multilingual_v2', voice_settings: settingsOf(c) }),
     });

@@ -122,7 +122,7 @@ function nameOf(c) {
   return `vo-${who}-${EV[c.event]}-${rest}`;
 }
 // The second copies that can fly (the shipped upgrades: BRIDGE's second Viper, the second A-10): each of the first
-// callsign's lines in its own (its clips named hog12, viper22, in the same approved voice, since all nine are cast),
+// callsign's lines in its own (its clips named hog12, viper22; their voices are voices.json's),
 // and the controller's lines about it numbered after the first's (lost-hog-4 to 6). A second battery (light2) has no
 // upgrade yet, so no lines.
 const SECOND = { hog: ['hog12', 'one-one', 'one-two'], viper: ['viper22', 'two-one', 'two-two'] };
@@ -146,7 +146,7 @@ const chars = files.reduce((s, c) => s + spoken(c.text).length, 0);
 const about = 'The strike game radio clips (tools/voices/lines.mjs, from radio-lines.md and the missions\' spoken names). Each clip: tier (1 first), speaker, event, variant id, display text, the text the voice is sent (say, when it differs), urgent (said livelier), file (relative to this folder; same text in the same voice shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.';
 const json = clips.map(({ tier, speaker, event, id, text, urgent, file }) => ({ tier, speaker, event, id, text, ...(spoken(text) !== text ? { say: spoken(text) } : {}), ...(urgent ? { urgent } : {}), file }));
 writeFileSync(join(ROOT, 'src/audio/voices/manifest.json'), JSON.stringify({ about, voices: VOICES, clips: json }, null, 1) + '\n');
-const md = ['# Radio lines sheet', '', `Built by \`node tools/voices/lines.mjs\`: ${clips.length} clips, ${files.length} files to generate, ${chars} characters sent (each file once, as spoken). Voices: ElevenLabs premade (${Object.entries(VOICES).map(([k, v]) => `${k} ${v}`).join(', ')}), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), in their first's voice; a second battery (light2) has no lines yet, since no upgrade adds one.`, ''];
+const md = ['# Radio lines sheet', '', `Built by \`node tools/voices/lines.mjs\`: ${clips.length} clips, ${files.length} files to generate, ${chars} characters sent (each file once, as spoken). Voices: ElevenLabs premade (${Object.entries(VOICES).map(([k, v]) => `${k} ${v}`).join(', ')}), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one.`, ''];
 for (const who of [...new Set(files.map(c => c.voice ?? SPK[c.speaker]))]) {
   const mine = files.filter(c => (c.voice ?? SPK[c.speaker]) === who);
   md.push(`## ${who}`, '', `${mine.length} files, ${mine.reduce((s, c) => s + spoken(c.text).length, 0)} characters.`, '', '| File | Text |', '|---|---|', ...mine.map(c => `| \`${c.file}\` | ${c.text} |`), '');
