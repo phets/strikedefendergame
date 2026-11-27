@@ -48,6 +48,8 @@ export interface OfferTile { id: string; kind: string; price: number; isHad: boo
 /** The chapter screen. */
 export interface ChapterModel {
   id: string; currency: number; missions: MissionTile[]; offers: OfferTile[];
+  /** The chapter's name as written (its file's `name`, else its id in capitals). */
+  name: string;
   /** The chapter's year (its file's; none when it gives none). */
   year: number | null;
   /** The stars that open the next chapter (the owner's choice `nextChapterStars`), whether or not there is one. */
@@ -66,7 +68,7 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   if (next) next.isNext = true;
   const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}), ...(o.picto ? { picto: o.picto } : {}) }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
-  return { id: c.id, year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after };
+  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after };
 }
 
 /** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and
