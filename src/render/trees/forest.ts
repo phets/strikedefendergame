@@ -17,6 +17,7 @@
 
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
+import { sharedGeometry } from '../disposeScene';
 import type { AreaTrees } from './areaForest';
 import { loadTree, type TreeFile } from './treeStands';
 import { uploadUsed } from '../uploadUsed';
@@ -56,9 +57,10 @@ class BandMeshes {
   constructor(private readonly group: THREE.Group, private readonly parts: TreeFile['near'], private readonly shadows: boolean, private capacity = 1024) { this.make(); }
   /** The meshes made for the capacity. */
   private make(): void {
-    for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
+    // (Each mesh on a geometry of its own, freed with it: its instance buffers go too, disposeScene.ts sharedGeometry.)
+    for (const m of this.meshes) { this.group.remove(m); m.dispose(); m.geometry.dispose(); }
     this.meshes = this.parts.map(p => {
-      const mesh = new THREE.InstancedMesh(p.geometry, p.material, this.capacity);
+      const mesh = new THREE.InstancedMesh(sharedGeometry(p.geometry), p.material, this.capacity);
       mesh.frustumCulled = false;
       mesh.castShadow = this.shadows;
       mesh.receiveShadow = true;
@@ -229,7 +231,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     }
     const need = Math.max(...counts.standIn);
     if (need > standCap) {
-      for (const st of stand) { group.remove(st.mesh); st.mesh.dispose(); }
+      for (const st of stand) { group.remove(st.mesh); st.mesh.dispose(); st.mesh.geometry.dispose(); (st.mesh.material as THREE.Material).dispose(); }
       standCap = Math.ceil(need * 1.5);
       stand = pics.map(p => standIns(group, p, standCap));
     }

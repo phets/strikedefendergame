@@ -45,6 +45,7 @@ import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
 import { warmInSlices, warmUp } from './warmUp';
+import { disposeScene } from '../disposeScene';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -383,6 +384,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       return typeof ms === 'number' ? ms : null;
     },
     dispose() {
+      // Everything the look built on the GPU first, while it is all still in the scene (the layers' own dispose takes
+      // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
+      // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (the one-page
+      // way back: a trip left about 1 GB, one-page-leak-2026-11-27.md).
+      (look.post as { dispose?(): void } | undefined)?.dispose?.();
+      disposeScene(look.overlay.scene, [], renderer);
+      report.freed = disposeScene(scene, [], renderer);
       units.dispose();
       marks.dispose();
       markers.dispose();
@@ -393,6 +401,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       win?.dispose();
       hit?.remove();
       fx.dispose();
+      boom.dispose();
+      bits.dispose();
       if (isOwn) renderer.dispose();
     },
   };
