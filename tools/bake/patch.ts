@@ -22,13 +22,17 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import type { Line } from './roadGraph.ts';
-import { CROPS, seeded, splitFields } from './fields.ts';
+import { COLLECTIVE, CROPS, seeded, SMALL_STRIPS, splitFields } from './fields.ts';
 import { footprintDistance, lineDistance, type EdgeLine } from './edges.ts';
 import { placeTrees, VARIANTS, type TreeInputs } from './trees.ts';
 import { plots, USE } from './plots.ts';
 
-/** The patch: 2 km square round Geisa's middle, in the area's frame (the grid's centre: ground.json frame). */
-export const PATCH = { x0: -100, y0: -5376, size: 2000 } as const;
+/** A patch's box: its south-west corner and its side, m, in the area's frame (the grid's centre: ground.json frame). */
+export interface Box { x0: number; y0: number; size: number }
+/** Geisa's patch: 2 km square round its middle. */
+export const GEISA: Box = { x0: -100, y0: -5376, size: 2000 };
+/** The patch being baked (makePatch sets it: Geisa's, or a patch of the dump's `cover`). */
+let PATCH: Box = GEISA;
 /** The heights' step, m. */
 export const HSTEP = 4;
 /** The material weights' step, m. */
@@ -48,16 +52,26 @@ export const MATERIALS = [
 /** A material's channel. */
 const M = Object.fromEntries(MATERIALS.map((m, i) => [m.id, i])) as Record<(typeof MATERIALS)[number]['id'], number>;
 
-/** The material of each land class (the old repository's terrain/types.ts Face, as src/area/area.ts LAND). */
-const OF_CLASS: Record<number, number> = {
+/** The material of each land class (the old repository's terrain/types.ts Face, as src/area/area.ts LAND). A coast's
+ * patches (a dump with `cover`) have no rock and much sand: there channel 5 is sand and bare ground (11: beaches, dunes)
+ * is laid with it (SAND). */
+let OF_CLASS: Record<number, number>;
+const INLAND: Record<number, number> = {
   0: M.meadow, 1: M.field, 2: M.forest, 3: M.rock, 4: M.rock, 5: M.water, 6: M.water, 7: M.meadow, 8: M.asphalt, 9: M.rock,
   10: M.meadow, 11: M.field, 12: M.meadow, 13: M.meadow, 14: M.asphalt, 15: M.field, 16: M.water,
 };
+/** Channel 5's material on a coast (its CC0 source as the others'), and the classes laid with it there. */
+const SAND = { id: 'sand', source: 'ambientCG Ground054 (to be packed by Rendering; drawn as rock until then)' } as const;
+const COAST: Record<number, number> = { ...INLAND, 3: M.meadow, 4: M.meadow, 9: M.meadow, 11: M.rock };
+OF_CLASS = INLAND;
 /** Road classes laid as asphalt (paved); the rest of the drawn roads as gravel (tracks, unpaved). */
 const PAVED = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'pedestrian', 'living_street']);
 
 /** The dump's shape, as far as the patch reads it. */
-interface Raw { tiles: { lines: Line[]; buildings: { ring: number[] }[]; trees?: { pts: number[]; kinds: number[] }; mesh: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
+interface Raw { cover?: Cover[]; tiles: { lines: Line[]; buildings: { ring: number[] }[]; trees?: { pts: number[]; kinds: number[] }; mesh?: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
+/** A patch's land cover as openArea.ts gives it: the box, its farming and its old town's middle, the classes every
+ * `step` m (n × n, rows south to north, base64). */
+interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number }; step: number; n: number; ids: string }
 /** The grid (ground.json `grid`). */
 interface Grid { x0: number; y0: number; step: number; nx: number; ny: number; heightScale: number }
 
@@ -88,10 +102,17 @@ export function smoothHeight(g: Grid, h: Float32Array, x: number, y: number): nu
 /** How far a house's yard reaches round its walls, m. */
 /** The material ids every WSTEP m over the patch: the land cover's triangles (the natural cover; roads, water and houses
  * are drawn by their distance fields). */
-function materialIds(raw: Raw): Uint8Array {
+function materialIds(raw: Raw, cover?: Cover): Uint8Array {
   const n = PATCH.size / WSTEP + 1, ids = new Uint8Array(n * n).fill(M.meadow);
+  if (cover) {
+    if (cover.step !== WSTEP || cover.n !== n) throw new Error(`patch ${cover.id}: its cover is ${cover.n} cells of ${cover.step} m, the patch needs ${n} of ${WSTEP}`);
+    const cls = Buffer.from(cover.ids, 'base64');
+    for (let c = 0; c < n * n; c++) ids[c] = OF_CLASS[cls[c]!] ?? M.meadow;
+    return warpBorders(ids, n);
+  }
   const cell = (x: number, y: number) => [(x - PATCH.x0) / WSTEP, (y - PATCH.y0) / WSTEP] as const;
   for (const t of raw.tiles) {
+    if (!t.mesh) continue;
     const v = t.mesh.vertices, tri = t.mesh.triangles;
     for (let f = 0; f < t.mesh.faces.length; f++) {
       const id = OF_CLASS[t.mesh.faces[f]!] ?? M.meadow, a = tri[3 * f]!, b = tri[3 * f + 1]!, c = tri[3 * f + 2]!;
@@ -179,16 +200,34 @@ const REACH = 25;
 
 /** The patch's distance fields (edges.ts): roads (edges.bin R, G, B: distance to the centre and half-width in tenths of
  * a metre, kind), houses (A: signed distance in tenths, offset 12.8 m), water (edges2.bin R, G). */
-function edgeFields(raw: Raw, n: number): { roads: ReturnType<typeof lineDistance>; houses: Float32Array; water: ReturnType<typeof lineDistance> } {
+function edgeFields(raw: Raw, n: number, waterArea?: Float32Array): { roads: ReturnType<typeof lineDistance>; houses: Float32Array; water: ReturnType<typeof lineDistance> } {
   const g = { n, step: WSTEP, x0: PATCH.x0, y0: PATCH.y0 }, roadLines: EdgeLine[] = [], waterLines: EdgeLine[] = [], rings: number[][] = [];
   for (const t of raw.tiles) {
     for (const l of t.lines) {
-      if (l.kind === 'river' || l.kind === 'stream') waterLines.push({ pts: l.pts, width: Math.max(1.5, waterWidth(l)), kind: 1 });
+      if (l.kind === 'river' || l.kind === 'stream') for (const pts of outsideWater(l.pts, n, waterArea)) waterLines.push({ pts, width: Math.max(1.5, waterWidth(l)), kind: 1 });
       else if (l.kind === 'road' && (PAVED.has(l.cls) || l.cls === 'track')) roadLines.push({ pts: l.pts, width: ROAD_WIDTH[l.cls] ?? l.width, kind: roadKind(l) });
     }
     for (const b of t.buildings) rings.push(b.ring);
   }
   return { roads: lineDistance(roadLines, g, REACH), houses: footprintDistance(rings, g, 12.7), water: lineDistance(waterLines, g, REACH) };
+}
+
+/** A water line's runs of points (x, y, z triples) outside the mapped water areas (more than 2 m inside one: a river's
+ * centre line through its own mapped area, as the Trave's): drawn there, the line's 25 m reach hid the area round it (the
+ * shader takes an area's edge only beyond every line's reach). Without the areas, the whole line. */
+function outsideWater(pts: readonly number[], n: number, waterArea?: Float32Array): number[][] {
+  if (!waterArea) return [[...pts]];
+  const out: number[][] = [];
+  let run: number[] = [];
+  for (let k = 0; k < pts.length; k += 3) {
+    const i = Math.round((pts[k]! - PATCH.x0) / WSTEP), j = Math.round((pts[k + 1]! - PATCH.y0) / WSTEP);
+    const isIn = i >= 0 && j >= 0 && i < n && j < n && waterArea[j * n + i]! < -2;
+    if (!isIn) { run.push(pts[k]!, pts[k + 1]!, pts[k + 2]!); continue; }
+    if (run.length >= 6) out.push(run);
+    run = [];
+  }
+  if (run.length >= 6) out.push(run);
+  return out;
 }
 
 /** The roads' widths as a border village's were in 1985, m (the map's class defaults, residential 5, tertiary 8,
@@ -321,8 +360,9 @@ function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFiel
   return out;
 }
 
-/** Geisa's church (the old town's middle), the area's frame. */
-const CHURCH = { x: 705, y: -4459 } as const;
+/** Geisa's church (the old town's middle), the area's frame; the patch being baked's (makePatch sets it). */
+const GEISA_CHURCH = { x: 705, y: -4459 } as const;
+let CHURCH: { x: number; y: number } = GEISA_CHURCH;
 
 /** The houses' plots (plots.ts) on the weights' grid: open meadow round the houses, each house's footprint cells. */
 function patchPlots(raw: Raw, natural: Uint8Array, fieldOf: Uint16Array, e: ReturnType<typeof edgeFields>, waterArea: Float32Array, n: number): ReturnType<typeof plots> {
@@ -353,8 +393,8 @@ function patchPlots(raw: Raw, natural: Uint8Array, fieldOf: Uint16Array, e: Retu
  * BANK_REACH + 12 m, averaged nearby), then a gentle bank carved down to the water: level from BANK_FLAT m, the water
  * BANK_DEPTH m below it at the line. */
 const BANK_REACH = 26, BANK_FLAT = 9, BANK_DEPTH = 1.1;
-function levelRiverBanks(raw: Raw, heights: Float32Array, n: number): void {
-  const rivers = raw.tiles.flatMap(t => t.lines).filter(l => l.kind === 'river').map(l => ({ pts: l.pts, width: waterWidth(l), kind: 1 }));
+function levelRiverBanks(raw: Raw, heights: Float32Array, n: number, waterArea?: Float32Array, wn = 0): void {
+  const rivers = raw.tiles.flatMap(t => t.lines).filter(l => l.kind === 'river').flatMap(l => outsideWater(l.pts, wn, waterArea).map(pts => ({ pts, width: waterWidth(l), kind: 1 })));
   if (!rivers.length) return;
   const g = { n, step: HSTEP, x0: PATCH.x0, y0: PATCH.y0 }, d = lineDistance(rivers, g, BANK_REACH + 14).dist;
   // The meadow's level: each cell's mean over the ring of cells BANK_REACH to BANK_REACH + 12 m from the line, within
@@ -377,23 +417,32 @@ function levelRiverBanks(raw: Raw, heights: Float32Array, n: number): void {
   }
 }
 
-/** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`. */
-export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<string, number> {
+/** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`: Geisa's, or with `id`, the dump's
+ * patch of that id (its `cover`: box, farming, old town). */
+export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string): Record<string, number> {
+  const cover = id === undefined ? undefined : raw.cover?.find(c => c.id === id);
+  if (id !== undefined && !cover) throw new Error(`the dump has no patch ${id}: ${(raw.cover ?? []).map(c => c.id).join(', ')}`);
+  PATCH = cover?.box ?? GEISA; CHURCH = cover?.church ?? GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND;
+  const materials = cover ? MATERIALS.map(m => (m.id === 'rock' ? SAND : m)) : MATERIALS;
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);
   for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, PATCH.x0 + i * HSTEP, PATCH.y0 + j * HSTEP);
-  levelRiverBanks(raw, heights, hn);
-  const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw);
+  const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw, cover);
   // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
   // they are meadow, so no blue smears past their banks.
   const waterArea = waterAreaDistance(ids, wn), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn);
-  // The fields (fields.ts): Geisa's side of the 1985 line, so the collective farms' fields; cut by the roads and water.
-  const fields = splitFields(blocked(raw, ids), wn, WSTEP, M.field), cells = new Uint8Array(wn * wn * 4);
-  const edges = edgeFields(raw, wn), bare = gateways(fields.fieldOf, edges.roads, wn);
+  // (The banks levelled along the rivers' lines outside the mapped water areas: inside one, the line would carve a groove.)
+  levelRiverBanks(raw, heights, hn, cover ? waterArea : undefined, wn);
+  // The fields (fields.ts): by the patch's side of the 1985 line (Geisa's the collective farms'); cut by the roads and
+  // water.
+  const fields = splitFields(blocked(raw, ids), wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE), cells = new Uint8Array(wn * wn * 4);
+  const edges = edgeFields(raw, wn, cover ? waterArea : undefined), bare = gateways(fields.fieldOf, edges.roads, wn);
   const e1 = new Uint8Array(wn * wn * 4), e2 = new Uint8Array(wn * wn * 4), tenth = (v: number) => Math.min(255, Math.round(v * 10));
   for (let c = 0; c < wn * wn; c++) {
     e1.set([tenth(edges.roads.dist[c]!), tenth(edges.roads.half[c]!), edges.roads.kind[c]!, tenth(edges.houses[c]! + 12.8)], 4 * c);
-    e2.set([tenth(edges.water.dist[c]!), tenth(edges.water.half[c]!), bare[c]!, tenth(waterArea[c]! + 12.8)], 4 * c);
+    // (Past a line's reach its distance is stored as 25.5, more than the reach: the shader takes a mapped water area's
+    // edge only where no line is within the reach, `waterD > 25`, and 25.0 failed it, so no area showed.)
+    e2.set([edges.water.dist[c]! >= REACH ? 255 : tenth(edges.water.dist[c]!), tenth(edges.water.half[c]!), bare[c]!, tenth(waterArea[c]! + 12.8)], 4 * c);
   }
   const wet = wetness(heights, hn, wn);
   for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
@@ -418,7 +467,7 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
   writeFileSync(`${outDir}/fields.bin`, Buffer.from(cells.buffer));
   writeFileSync(`${outDir}/edges.bin`, Buffer.from(e1.buffer));
   writeFileSync(`${outDir}/edges2.bin`, Buffer.from(e2.buffer));
-  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials: MATERIALS,
+  writeFileSync(`${outDir}/patch.json`, JSON.stringify({ version: 'patch-3', edges: { step: WSTEP, n: wn, roads: 'edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)', water: 'edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)' }, box: PATCH, heights: { step: HSTEP, n: hn }, weights: { step: WSTEP, n: wn, layers: 2 }, materials,
     trees: { file: 'trees.bin Float32: x, y, z, scale, turn, variant per tree', variants: VARIANTS },
     plots: { file: 'plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare', uses: USE, hedges: 'hedges.bin Float32: runs, each its point count then x, y, z per point' },
     fields: { step: WSTEP, n: wn, cells: 'RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)', edgeUnit: 1 / 8, crops: CROPS.map(c => c.id), list: fields.fields.map(f => [f.crop, Math.round(f.angle * 1000) / 1000, Math.round(f.tint * 100) / 100, Math.round(f.stage * 100) / 100]) } }, null, 1));
@@ -428,7 +477,7 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string): Record<str
 }
 
 if (import.meta.main) {
-  const [rawPath, areaDir, outDir] = process.argv.slice(2);
-  if (!rawPath || !areaDir || !outDir) throw new Error('usage: node tools/bake/patch.ts <raw.json> <area folder> <out folder>');
-  console.log(makePatch(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, areaDir, outDir));
+  const [rawPath, areaDir, outDir, id] = process.argv.slice(2);
+  if (!rawPath || !areaDir || !outDir) throw new Error('usage: node tools/bake/patch.ts <raw.json> <area folder> <out folder> [patch id]');
+  console.log(makePatch(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, areaDir, outDir, id));
 }
