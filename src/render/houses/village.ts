@@ -10,7 +10,8 @@
 
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
-import { houseShapes, type Footprint, type Trim } from './houseShapes';
+import { houseShapesInPieces, type Footprint, type Shapes, type Trim } from './houseShapes';
+import { paced, type Step } from '../look/paced';
 import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
 
@@ -61,14 +62,14 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), and the houses' counts by
  * look. */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
-  const s = houseShapes(footprints, trim, 1985, groundAt, roadAt), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const houses = houseMesh(s, tex);
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
   // without chimneys or the wall foot at that distance.
-  if (beyond) { const far = houseMesh(houseShapes(beyond.footprints, trim, 1986, beyond.groundAt), tex); far.name = 'beyond'; group.add(far); }
+  if (beyond) { const far = houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex); far.name = 'beyond'; group.add(far); }
   // (A piece whose file is missing or broken is left out with a warning: the houses stand without it.)
   const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
   if (chim) { chim.name = 'chimneys'; group.add(chim); }
@@ -86,7 +87,7 @@ async function orNone<T>(what: string, make: () => Promise<T>): Promise<T | null
 }
 
 /** The houses' mesh of `s`, on the trim sheet. */
-function houseMesh(s: ReturnType<typeof houseShapes>, tex: TrimTextures): THREE.Mesh {
+function houseMesh(s: Shapes, tex: TrimTextures): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));

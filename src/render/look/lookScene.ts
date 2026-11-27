@@ -6,6 +6,8 @@
  *
  * @module
  */
+import { paced, type Step } from './paced';
+import { freeScene } from './freeScene';
 
 import * as THREE from 'three/webgpu';
 import { attribute, float, mrt, mx_noise_float, normalView, output, pass, positionWorld, texture, uniform, vec2 } from 'three/tsl';
@@ -18,7 +20,7 @@ import { cascadeShadows, dayPost, depthHaze, lightTheDay } from './daylight';
 import { farGround, farHeight, farRoads, REACH as FAR_REACH } from '../ground/farGround';
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
-import { areaTrees, type Box } from '../trees/areaForest';
+import { areaTreesInPieces, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
@@ -139,6 +141,9 @@ export interface PatchStep {
    * the world shows
    * while the rest loads (the lead: "show something in the world while it loads rather than a blank page"). */
   stage?(name: string, scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => Promise<void>): Promise<void>;
+  /** Awaited between the build's pieces: the world's slicer (src/game/worldBuild.ts) when the world is built behind
+   * the sand table, so its every frame stays within the budget; at once without it. */
+  step?: Step;
 }
 
 /** The look's scene over the patch: the ground made, lit and dressed with what `s` has (the look pages' steps, the
@@ -167,6 +172,9 @@ export interface LookScene {
   /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
   setGroundLite(on: boolean, houses?: boolean): void;
   post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void };
+  /** Frees it all on the GPU: the scene and the overlay, their materials (the ground's and the houses' twins too) and
+   * textures, the post chain (src/render/look/freeScene.ts). The renderer stays (the page's). */
+  dispose(): void;
 }
 
 /** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
@@ -186,7 +194,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const fields = s.fields ? fieldTextures(p as Parameters<typeof fieldTextures>[0], await bytesOf(patchFields)) : undefined;
   const weights = weightTextures(p, await bytesOf(patchWeights));
   const plots = s.houses ? plotTextures(p, await bytesOf(patchPlots)) : undefined;
+  await s.step?.();
   const ground = new THREE.Mesh(patchMesh(p, heights), groundMaterial(p, weights, { color, normal, roughness }, fields, edges, !!s.day, plots));
+  await s.step?.();
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
@@ -195,6 +205,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const gridRaw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
   // (With the far ground, the backdrop only beyond its reach: under it, it showed through along long strips.)
   scene.add(ground, backdrop(area, gridRaw, p, s.far ? FAR_REACH - 120 : 0));
+  await s.step?.();
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
@@ -205,6 +216,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   let stands: TreeStands | undefined, woods: Forest | undefined;
   const hullFrom = uniform(BANDS.standIn);
   const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
+  await s.step?.();
   /** The scene's parts by name (the quality ladder's measure hides them one by one: ?hide=). */
   const parts: Record<string, THREE.Object3D[]> = { ground: [ground] };
   const houseMats: { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[] = [];
@@ -227,9 +239,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   await s.stage?.('ground', scene, camera, follow);
   if (s.area) {
     const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
-    const t = areaTrees(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5);
+    const t = await paced(areaTreesInPieces(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5), s.step);
     woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
+    await s.step?.();
     const hull = canopyHull(grid, PLAY, 1.5, hullFrom);
+    await s.step?.();
     scene.add(woods.group, hull);
     parts.trees = [woods.group];
     parts.hull = [hull];
@@ -262,7 +276,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // The area's ground round the patch, in the patch's materials (farGround.ts).
   if (s.far) {
     const net = (await (await fetch(networkJson)).json()) as { roads: Parameters<typeof farRoads>[0] };
-    const fg = farGround(grid, p, bilinear, color), fr = farRoads(net.roads, grid, p, bilinear);
+    const fg = farGround(grid, p, bilinear, color);
+    await s.step?.();
+    const fr = farRoads(net.roads, grid, p, bilinear);
+    await s.step?.();
     scene.add(fg, fr);
     parts.far = [fg, fr];
     await s.stage?.('far', scene, camera, follow);
@@ -279,8 +296,10 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
-    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town);
+    await s.step?.();
+    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
     const hg = hedges(new Float32Array((await bytesOf(patchHedges)).buffer));
+    await s.step?.();
     scene.add(v.group, hg);
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
@@ -304,10 +323,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   if (s.edges) {
     const net = (await (await fetch(networkJson)).json()) as { roads: { cls?: string; surface?: string; pts: [number, number][] }[] };
     scene.add(tracks(net.roads, p.box, bilinear));
+    await s.step?.();
   }
   let near: NearGround | undefined;
   if (s.near && fields && edges) {
     near = nearGround({ p, heights, weights, colors: color, fields, edges, plots });
+    await s.step?.();
     scene.add(near.mesh);
     parts.near = [near.mesh];
   }
@@ -332,7 +353,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     (ground as THREE.Mesh).material = on ? lite! : full;
     for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
+  const dispose = () => {
+    freeScene([scene, overlay.scene], [full, lite, ...houseMats.flatMap(h => [h.full, h.plain])].filter((m): m is THREE.Material => !!m));
+    (drawn as { dispose?(): void }).dispose?.();
+  };
+  return { scene, camera, sun, ground, patch: p, setGroundLite, groundAt, surfaceAt: bilinear, render: draw.render, woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
 }
 
 /** The ground's colour baked from above into a texture (GROUND_BAKE texels a side over the patch), and a plain lit
