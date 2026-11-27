@@ -30,6 +30,8 @@ export interface Play {
   /** Where it is played: its chapter's area and the patch drawn (the mission's own, else its chapter's). Absent for
    * the endless battle: Point Alpha's, Geisa's patch. */
   place?: { area: string; patch: string };
+  /** The mission played (its radio's names and waves, src/game/radioEvents.ts); absent for the endless battle. */
+  mission?: Mission;
 }
 
 /** The browser's storage, or a map for this page only where it is refused. */
@@ -133,5 +135,5 @@ export function beginPlay(table: Balance): Play | undefined {
   showScreen({ is: 'mission', id: m.id });
   // (A mission's own patch, `patch` in its file, where its chapter's does not hold it: GAMEPLAY's BRIDGE.)
   const place = { area: c.area, patch: (m as { patch?: string }).patch ?? c.patch };
-  return { seed: m.seed, watch: s => watchMission(store, g, c, m, s), place, ...(m.look?.camera ? { camera: m.look.camera } : {}) };
+  return { seed: m.seed, mission: m, watch: s => watchMission(store, g, c, m, s), place, ...(m.look?.camera ? { camera: m.look.camera } : {}) };
 }
