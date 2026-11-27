@@ -19,15 +19,31 @@ export const MOCK_LOOK: MockLook = ((): MockLook => { const m = new URLSearchPar
 /** The painted model's ground colours by the ground's eight materials (meadow, field, forest floor, gravel, asphalt,
  * rock, water, yard), linear: the sand table's palette as its dive's end shows it (pastel meadows, cream fields, white
  * roads, pink built-up ground, a light blue river; sRGB, taken to linear). */
-export const PAINT: readonly (readonly [number, number, number])[] = [[165, 178, 118], [214, 196, 150], [80, 105, 64], [205, 200, 185], [240, 236, 226], [160, 155, 140], [110, 150, 190], [214, 170, 160]]
+export const PAINT: readonly (readonly [number, number, number])[] = [[148, 176, 108], [218, 200, 152], [80, 105, 64], [205, 200, 185], [240, 236, 226], [160, 155, 140], [110, 150, 190], [214, 170, 160]]
   .map(c => c.map(v => (v / 255) ** 2.2) as unknown as readonly [number, number, number]);
+
+/** sRGB 0–255 to a linear colour node. */
+const paintOf = (c: readonly [number, number, number]) => vec3(...(c.map(v => (v / 255) ** 2.2) as [number, number, number]));
+/** The painted model's trees: the table's lumps, one dark wood green to a light one by the crown's own light. */
+export function paintTree(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
+  return mix(paintOf([46, 74, 42]), paintOf([116, 146, 82]), smoothstep(0.01, 0.14, luminance(c)));
+}
+/** The painted model's houses: clean plaster walls, one roof paint a house (`pick` 0–1 chooses it), no texture. */
+export function paintHouse(isRoof: THREE.Node<'float'>, pick: THREE.Node<'float'>): THREE.Node<'vec3'> {
+  const roof = mix(mix(paintOf([186, 92, 74]), paintOf([150, 70, 62]), smoothstep(0.3, 0.35, pick)), paintOf([96, 92, 96]), smoothstep(0.75, 0.8, pick));
+  return mix(paintOf([236, 226, 204]), roof, isRoof);
+}
+/** The painted relief's shading (the table's: lit from the north-west, steepened) from the world normal `n`. */
+export function reliefShade(n: THREE.Node<'vec3'>): THREE.Node<'float'> {
+  return n.x.mul(-0.707).add(n.z.mul(-0.707)).mul(3.5).add(1).clamp(0.6, 1.35);
+}
 
 /** The look's numbers: the lamp's tint, the lamp pool's darkening at the frame's corners, the tilt-shift's blur at the
  * frame's top and bottom (px at 720 p) and the share of the height in focus, the painted simplification (Kuwahara
  * radius, px; 0 none), the saturation and the shade's lift. */
 const LOOK: Record<Exclude<MockLook, 'today'>, { tint: readonly [number, number, number]; pool: number; blur: number; focus: number; paint: number; sat: number; lift: number }> = {
-  graded: { tint: [1.07, 1.0, 0.86], pool: 0.35, blur: 4, focus: 0.36, paint: 0, sat: 0.9, lift: 0.025 },
-  model: { tint: [1.05, 1.0, 0.92], pool: 0.55, blur: 9, focus: 0.22, paint: 3, sat: 1.0, lift: 0.03 },
+  graded: { tint: [1.07, 1.0, 0.86], pool: 0.35, blur: 2, focus: 0.36, paint: 0, sat: 0.9, lift: 0.025 },
+  model: { tint: [1.04, 1.0, 0.93], pool: 0.4, blur: 4, focus: 0.72, paint: 0, sat: 1.0, lift: 0.02 },
 };
 
 /** The mocked look laid over the finished picture `c` (after the mood, before the overlay); `c` itself for today's. */

@@ -19,6 +19,7 @@
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../look/ktx2';
 import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { MOCK_LOOK, paintHouse } from '../look/mockLook';
 import { windowRoom } from './windowRooms';
 
 /** TSL values: a number, a colour. */
@@ -81,16 +82,19 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   const glassy = float(1).sub(smoothstep(0.17, 0.32, orm.g)).mul(step(float(OPENINGS_FROM), rect.z)).mul(wallOnly);
   color = windowRoom(color, glassy);
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
-  mat.colorNode = color;
+  // (The painted model mock: a miniature's clean walls and one roof paint a house, no sheet.)
+  const isModel = MOCK_LOOK === 'model';
+  mat.colorNode = isModel ? paintHouse(isRoof, fract(tint.r.mul(7.3).add(tint.g.mul(3.1)))) : color;
   mat.roughnessNode = orm.g.clamp(0.3, 1);
   // Contact shading (the owner's "far from AAA" list): less of the sky's light reaches a wall's foot and the wall under
   // its eaves (the ambient only; the sun lights them as before).
   const contact = float(1).sub(clamp(float(1).sub(up.div(0.7)), 0, 1).mul(0.55)).mul(float(1).sub(clamp(float(1).sub(wallTop.sub(up).div(1.1)), 0, 1).mul(0.5)));
   mat.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
-  mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
+  mat.normalNode = isModel ? transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3'))) : transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
+  if (isModel) mat.roughnessNode = float(0.9);
   // Its plain twin (the quality ladder's low rungs): the sheet's colour and tint alone, the mesh's own normals.
   const plain = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: 0.85 });
-  plain.colorNode = px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
+  plain.colorNode = isModel ? paintHouse(isRoof, fract(tint.r.mul(7.3).add(tint.g.mul(3.1)))) : px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
   // (The mesh's normals as the full material reads them: double sided, a face seen from behind went black.)
   plain.normalNode = transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3')));
   mat.userData.plain = plain;

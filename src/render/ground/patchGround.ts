@@ -14,8 +14,8 @@ import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
-import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance } from 'three/tsl';
-import { MOCK_LOOK, PAINT } from '../look/mockLook';
+import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract } from 'three/tsl';
+import { MOCK_LOOK, PAINT, reliefShade } from '../look/mockLook';
 
 /** patch.json as the baker writes it. */
 export interface PatchFile {
@@ -162,7 +162,10 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.
   const cloud = smoothstep(float(0.12), float(0.42), mx_noise_float(vec3(east.div(650).add(3.1), north.div(650), 21)));
   const ground = hard ? hard.color : natural;
-  mat.colorNode = cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
+  // (The painted model mock: the table's relief shading, and its fields painted block by block, about 220 by 160 m.)
+  const block = fract(mx_noise_float(vec3(east.div(220).floor(), north.div(160).floor(), 5)).mul(43.7)).mul(0.2).add(0.9);
+  const painted = ground.mul(mix(float(1), block, weight[1]!)).mul(reliefShade(normalWorldGeometry));
+  mat.colorNode = MOCK_LOOK === 'model' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
   // The river shines (the sun's glint on it): low roughness where the water is.
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), float(0.06), hard.wet) : rough.clamp(0.7, 1);

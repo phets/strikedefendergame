@@ -13,8 +13,8 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, cos, float, floor, fract, int, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
-import { MOCK_LOOK, PAINT } from '../look/mockLook';
+import { attribute, cos, float, floor, fract, int, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { MOCK_LOOK, PAINT, reliefShade } from '../look/mockLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 
 type F = THREE.Node<'float'>;
@@ -145,7 +145,7 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   // (The painted model mock: the far ground in the table's paints by the same weights.)
   const P = (m: number) => vec3(...PAINT[m]!);
   const painted: V = P(0).mul(A.x).add(P(1).mul(A.y)).add(P(2).mul(A.z)).add(P(5).mul(A.w)).add(P(7).mul(B.x)).add(P(6).mul(B.y));
-  mat.colorNode = MOCK_LOOK === 'model' ? painted.div(total) : color.div(total);
+  mat.colorNode = MOCK_LOOK === 'model' ? painted.div(total).mul(reliefShade(normalWorldGeometry)) : color.div(total);
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
   const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
   // (Wholly opaque outside the patch: nothing lies under it there.)
