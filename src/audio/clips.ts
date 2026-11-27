@@ -39,7 +39,8 @@ export function preloadClips(urls: Readonly<Record<string, string>>): Promise<vo
 /** The takes of family `prefix` decoded at `ctx`'s rate (none until loaded). */
 export function takesOf(ctx: BaseAudioContext, prefix: string): AudioBuffer[] {
   const at = `${ctx.sampleRate}/${prefix}`;
-  return [...DECODED.entries()].filter(([n]) => n.startsWith(at)).map(([, b]) => b);
+  // In name order (not the order their decoding finished), so a take's number is always the same recording.
+  return [...DECODED.entries()].filter(([n]) => n.startsWith(at)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, b]) => b);
 }
 
 /** Where take `buf`'s sound begins, s: the first 10 ms whose level reaches a tenth of its peak. */
