@@ -29,7 +29,7 @@ import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
-import { roadGraph } from '../rules/roadGraph';
+import { graphOf } from './roadGraphs';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
@@ -46,11 +46,6 @@ import { hasWebGpu, pageGpu, type Gpu } from './gpu';
 import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stage';
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
-
-/** Each area's road graph once made (the rules read it, never change it): a battle again on the same area does not
- * pay its 86 ms on the dive (smoke:owner's profile, 2026-11-27). */
-const graphs = new WeakMap<object, ReturnType<typeof roadGraph>>();
-const graphOf = (roads: Parameters<typeof roadGraph>[0]) => { let g = graphs.get(roads); if (!g) graphs.set(roads, g = roadGraph(roads)); return g; };
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
