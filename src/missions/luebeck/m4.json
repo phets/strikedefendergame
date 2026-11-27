@@ -188,5 +188,14 @@
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "hog-armour"
+  "thirdStarNeeds": "hog-armour",
+  "spoken": {
+    "brodten": "down the Brodten road",
+    "sea-north": "north of the mole",
+    "sea-east": "in from the bay"
+  },
+  "spokenAt": {
+    "main": "the quay",
+    "lighthouse": "the lighthouse"
+  }
 }

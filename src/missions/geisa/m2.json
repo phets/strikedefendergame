@@ -113,5 +113,12 @@
     "win": 100,
     "star": 40
   },
-  "thirdStarNeeds": "second-hog"
+  "thirdStarNeeds": "second-hog",
+  "spoken": {
+    "south": "from the south road",
+    "northWest": "from the north-west"
+  },
+  "spokenAt": {
+    "main": "the post"
+  }
 }

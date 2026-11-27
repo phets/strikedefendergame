@@ -215,5 +215,15 @@
       "heading": 1.729,
       "kind": "field"
     }
-  ]
+  ],
+  "spoken": {
+    "south": "from the south road",
+    "northWest": "from the north-west",
+    "east": "out of Geisa, from the east",
+    "north": "from the north"
+  },
+  "spokenAt": {
+    "main": "the post",
+    "east": "the farm"
+  }
 }

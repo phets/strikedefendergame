@@ -131,5 +131,11 @@
       "heading": -3.056,
       "kind": "field"
     }
-  ]
+  ],
+  "spoken": {
+    "east": "down the Priwall from the border"
+  },
+  "spokenAt": {
+    "main": "the ferry"
+  }
 }

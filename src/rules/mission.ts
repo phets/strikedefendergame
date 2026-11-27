@@ -39,6 +39,12 @@ export interface Mission {
   positions?: (Position & { id: string })[];
   /** Its entries by name (m, the area's frame). */
   entries: Record<string, [number, number]>;
+  /** What the radio's controller calls each entry (src/game/radioEvents.ts; the Writer's radio-lines.md): "from the
+   * south road", said after "Column" or "Amphibians". One per entry. */
+  spoken?: Record<string, string>;
+  /** What the controller calls each position held: `main` the main one, else a position's id ("the post", "the
+   * farm"). */
+  spokenAt?: Record<string, string>;
   /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
    * amphibious types come in at them. */
   landings?: Record<string, [number, number]>;
