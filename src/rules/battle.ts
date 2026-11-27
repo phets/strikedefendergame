@@ -47,7 +47,10 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
  * the money for beating a wave (every vehicle of it knocked out), growing by `bonusGrowth` a wave; and the pace: the
  * first wave drives at `pace.start` of the column's speed, building to the whole of it over `pace.waves` waves (a
  * newcomer finds his feet before the pace is full). */
-export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number } }
+export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
+  /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:
+   * no end (the balance tables' endless waves). */
+  last?: number }
 
 /** A shop item: another of an asset (by its template's id), its price, and how long it takes to arrive, s (the asset's
  * row's; shopOf). */
@@ -393,7 +396,7 @@ export function step(s: Battle, b: Balance): void {
     const route = s.sent % s.routes.length, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: -k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
-    s.nextColumn += b.waves?.before?.[s.sent] ?? b.waves?.every ?? b.column.every;
+    s.nextColumn = b.waves?.last !== undefined && s.sent >= b.waves.last ? Infinity : s.nextColumn + (b.waves?.before?.[s.sent] ?? b.waves?.every ?? b.column.every);
   }
   // The assets bought join the fleet when they arrive.
   for (const r of s.arriving.filter(q => q.at <= s.time)) join(s, r.asset);
