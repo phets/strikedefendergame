@@ -147,7 +147,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (isDropping) mood.droppedAt = now;
     mood.hold = hold;
     mood.inside = inside;
-    look.post?.setMood(mood.paused, mood.hit, document.documentElement.dataset.style === 'console' ? 1 : 0);
+    look.post?.setMood(mood.paused, mood.hit, document.documentElement.dataset.style === 'console' ? 1 : 0, boom.dip());
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
   report.hit = () => { mood.hit = 1; };
@@ -286,7 +286,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
       boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
-      shakeCamera(boom.shake(), s.camera);
+      // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
+      shakeCamera(boom.shake() * (canvas.clientHeight || innerHeight) / 720, s.camera);
+      cam.zoom = 1 + 0.02 * boom.punch();
+      cam.updateProjectionMatrix();
       drawnAt = s.clock.time;
       fire.update(s.unitShots ?? [], s.clock.time);
       units.update(s.units, perPx, s.clock.time, fire.isRaised);

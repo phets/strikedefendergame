@@ -31,7 +31,7 @@ const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;
  * vehicle is large on the screen and where it is small (RING_SMALL_PX long or less). */
 const RING_OVER_LENGTH = 0.75, RING_MIN_PX = 13, RING_SMALL_PX = 12, RING_ALPHA = { large: 0.8, small: 1 } as const;
 /** A scorch mark's radius over the hit's (the hit's area itself is not drawn). */
-const MARK_SIZE = 0.3;
+const MARK_SIZE = 0.6;
 /** How long a hit's true area shows as a ring on the ground, s, and how wide its band is over its radius (the lead's
  * choice: the hit's area marked while the strike lands, so "a mark touching a vehicle means it was hurt" holds then,
  * and nothing stains the town afterwards). */
@@ -68,8 +68,9 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
   const rag = mx_noise_float(positionWorld.mul(0.35)).mul(0.18), rm = radial().add(rag);
   // The crater burnt dark at its middle, the scorch falling off round it to nothing at the disc's rim (MARK_SIZE of the
   // hit's radius): damage where the bomb fell, no stain over the hit's area (the lead on the first cut).
-  markMat.colorNode = mix(vec3(0.035, 0.03, 0.025), vec3(0.16, 0.13, 0.09), smoothstep(0.1, 0.55, rm));
-  markMat.opacityNode = float(1).sub(smoothstep(0.15, 1, rm)).pow(1.4).mul(0.9);
+  // (Clearly darker since the explosions grew, 2026-11-27: the place must look hit.)
+  markMat.colorNode = mix(vec3(0.012, 0.01, 0.008), vec3(0.07, 0.055, 0.04), smoothstep(0.15, 0.65, rm));
+  markMat.opacityNode = float(1).sub(smoothstep(0.25, 1, rm)).pow(1.2).mul(0.96);
   const marks = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), markMat, MAX_MARKS);
   // The flash: additive, bright where the sphere faces the eye, nothing at its rim.
   const burstMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });

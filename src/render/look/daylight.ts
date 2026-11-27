@@ -122,7 +122,7 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
  * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX by the
  * renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number): void } {
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // The picture's mood (the lead, 2026-11-26: "on pause the scene visibly changes ... a short hit treatment when the
   // held position takes damage. Cheap at rung 0"): two numbers into the one pass every rung already makes, so no
@@ -131,11 +131,13 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // (its outer 11 %) darkened toward a deep red, a third at most (the lead: "the map can no longer be read" at more).
   // Graded (0 or 1): the `console` style's world, 0.9 as bright and 0.85 as saturated, so its phosphor marks read (the
   // style's mock-up; nothing in the other styles).
-  const paused = uniform(0), hit = uniform(0), graded = uniform(0);
+  // Dip (0 to 1): an explosion's flash (booms.ts), the picture down to 0.8 for a moment, so the flash reads as blinding.
+  const paused = uniform(0), hit = uniform(0), graded = uniform(0), dip = uniform(0);
   const mood = (c: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => {
     const edge = smoothstep(0.18, 0.7, screenUV.sub(0.5).mul(vec2(1.25, 1)).length());
     const drained = saturation((c as THREE.Node<'vec4'>).rgb, float(1).sub(paused.mul(0.6)).sub(graded.mul(0.15))).mul(float(1).sub(paused.mul(0.1)).sub(graded.mul(0.1)));
-    const shut = drained.mul(float(1).sub(edge.mul(paused.mul(0.7))));
+    const dipped = drained.mul(float(1).sub(dip.mul(0.2)));
+    const shut = dipped.mul(float(1).sub(edge.mul(paused.mul(0.7))));
     // (The hit darkens the band and lays a pure red in it: a red wash, mixed or multiplied, came out orange and brown
     // through AgX.)
     const near = screenUV.x.min(float(1).sub(screenUV.x)).min(screenUV.y).min(float(1).sub(screenUV.y));
@@ -197,5 +199,5 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   };
   // ?noao, ?notraa: test switches for the look pages.
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
-  return { render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure, setMood: (p, h, g = 0) => { paused.value = p; hit.value = h; graded.value = g; } };
+  return { render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure, setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; } };
 }
