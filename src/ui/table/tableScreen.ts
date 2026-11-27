@@ -145,7 +145,11 @@ function freeScene(scene: THREE.Object3D): void {
     mesh.geometry.dispose();
     const all = [mesh.material, ...Object.values(mesh.userData as Record<string, unknown>)].flat().filter((q): q is THREE.Material => q instanceof THREE.Material);
     for (const mat of all) {
-      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v);
+      for (const v of Object.values(mat)) {
+        if (v instanceof THREE.Texture) textures.add(v);
+        // (A node material holds its textures inside its nodes: the room's concrete, the far tables' paint.)
+        else if ((v as { isNode?: boolean } | null)?.isNode) (v as THREE.Node).traverse(n => { const tex = (n as { value?: unknown }).value; if (tex instanceof THREE.Texture) textures.add(tex); });
+      }
       mat.dispose();
     }
   });
@@ -213,6 +217,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
 
   // The room, the full table, and the post chain: built now, freed after a dive (`dispose`), built again for `open`.
   let room: Room | null = null, s: TableScene | null = null, scenePass: ReturnType<typeof pass> | null = null, pipeline: THREE.RenderPipeline | null = null;
+  /** The post chain's other passes (their render targets freed with it): the haze's, the occlusion's. */
+  let passes: { dispose(): void }[] = [];
   /** The chapter whose full table is being built, so a second press does not build it twice. */
   let building: number | null = null;
   const tableHits = () => {
@@ -246,11 +252,16 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // resolution, 8 samples, reaching 0.6 m, at 70 %.
     // The lamps' haze drawn on its own and added over the room (room.ts `haze`).
     const lit = scenePass.getTextureNode('output').rgb, hazePass = pass(room.haze, camera), haze = hazePass.getTextureNode('output').rgb;
+    passes = [hazePass];
     if (rung.ao) {
       scenePass.setMRT(mrt({ output, normal: normalView }));
       const occlusion = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
       occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
-      pipeline.outputNode = fxaa(vec4(graded(lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)).add(haze)), 1)) as unknown as THREE.Node;
+      passes.push(occlusion);
+      const aa = fxaa(vec4(graded(lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)).add(haze)), 1));
+      // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)
+      passes.push({ dispose: () => (aa as unknown as { textureNode: { dispose(): void } }).textureNode.dispose() });
+      pipeline.outputNode = aa as unknown as THREE.Node;
     } else pipeline.outputNode = graded(lit.add(haze)) as THREE.Node;
     layer.replaceChildren(); hits = [];
     room.hits.forEach((h, k) => hitOver(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
@@ -519,6 +530,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       if (s) freeScene(s.group);
       if (room) { freeScene(room.scene); freeScene(room.haze); }
       pipeline?.dispose(); scenePass?.dispose();
+      for (const q of passes) q.dispose();
+      passes = [];
       lastFrame?.dispose(); lastFrame = null;
       s = null; room = null; pipeline = null; scenePass = null; flatten = null; arrived = null;
     },
