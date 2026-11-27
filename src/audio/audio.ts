@@ -14,10 +14,12 @@ import { EngineVoice, ENGINE_SOUNDS } from './engines';
 import { dopplerOf, earOf, heardAt, type Ear } from './hearing';
 import * as sfx from './sfx';
 import { blast, cookOff, sizeOf } from './blast';
-import { gunStartOf, latencyOf, loadClips, playClip, preloadClips } from './clips';
+import { gunStartOf, latencyOf, loadClips, playClip, preloadClips, takesOf } from './clips';
 import { clickOf, latch } from './clicks';
 import { dangerOf, Music } from './music';
 import { onNearMiss } from '../render/nearMiss';
+import { RadioQueue } from './radioQueue';
+import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './radioVoice';
 
 /** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
  * `window.__audio.heard`, never by the game. */
@@ -30,7 +32,7 @@ const note = (name: string) => { HEARD.push(name); if (HEARD.length > 200) HEARD
 const KEPT = 'strike.audio';
 
 /** The buses a sound plays into. */
-export interface Buses { world: GainNode; music: GainNode; panel: GainNode }
+export interface Buses { world: GainNode; music: GainNode; panel: GainNode; radio: GainNode }
 
 /** The audio, once made: hear each frame, and set the volume. */
 export interface GameAudio {
@@ -55,6 +57,8 @@ export interface GameAudio {
   setMuted(isMuted: boolean): void;
   /** Plays the cannot-afford buzz (the panels call it). */
   denied(): void;
+  /** Queues the radio's events of mission `missionId` (src/game/radioEvents.ts), said one at a time as frames pass. */
+  radio(events: readonly RadioEventLike[], missionId: string): void;
 }
 
 /** The volume and mute kept in this browser. */
@@ -70,7 +74,7 @@ function desk(ctx: AudioContext): { buses: Buses; master: GainNode; duck: GainNo
   master.connect(limiter).connect(ctx.destination);
   duck.connect(dull).connect(master);
   const bus = (to: AudioNode, level: number) => { const g = ctx.createGain(); g.gain.value = level; g.connect(to); return g; };
-  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.8), panel: bus(master, 1) }, master, duck, dull };
+  return { buses: { world: bus(duck, 0.9), music: bus(duck, 0.8), panel: bus(master, 1), radio: bus(master, 1) }, master, duck, dull };
 }
 
 /** The game's audio. */
@@ -89,6 +93,8 @@ export function createAudio(): GameAudio {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       started = { ctx, ...desk(ctx) }; setMaster();
       void loadClips(ctx, CLIPS);
+      void loadClips(ctx, VOICE_URLS);
+      radioSet = new RadioSet(ctx, started.buses.radio);
       // The music keeps time on its own clock, also on screens with no frames (the chapter's).
       music = new Music(ctx, started.buses.music); applyScreen();
       setInterval(() => { if (ctx.state === 'running') music?.tick(); }, 100);
@@ -119,6 +125,9 @@ export function createAudio(): GameAudio {
     setMaster(); keep();
   }, { capture: true });
 
+  // The radio: its queue in battle time, the set it plays through, the clip said last by each speaker.
+  const radioQ = new RadioQueue<{ e: RadioEventLike; missionId: string }>(), lastClip = new Map<string, string>();
+  let radioSet: RadioSet | null = null;
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
   // A chunk of debris thrown at the camera (the picture's, src/render/nearMiss.ts): its whoosh, loudest as it passes
@@ -128,6 +137,23 @@ export function createAudio(): GameAudio {
     const ctx = started.ctx, latencyS = Math.min(0.5, (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0));
     sfx.whoosh(ctx, started.buses.world, e.side, sfx.soundTimeOf(ctx.currentTime, e.passAt, lastT, lastSpeed, latencyS));
   });
+  /** Starts the radio's next line at battle time `t`, if one is due: a clip of it (never the one its speaker said
+   * last), the world ducked 4 dB under it; a line with no clip is passed over. */
+  const speak = (ctx: AudioContext, buses: Buses, t: number) => {
+    const set = radioSet;
+    if (!set) return;
+    for (let tries = 0; tries < 8; tries++) {
+      const n = radioQ.next(t, set.isSpeaking);
+      if (!n) return;
+      const { e, missionId } = n.line.event, clip = pickOf(clipsFor(e, missionId, f => takesOf(ctx, f).length > 0), lastClip.get(n.line.speaker) ?? null);
+      const buf = clip ? takesOf(ctx, clip.file)[0] : undefined;
+      if (!clip || !buf) { radioQ.ended(-Infinity); continue; }
+      lastClip.set(n.line.speaker, clip.file); note(`radio:${clip.id}`);
+      set.say(buf, () => { radioQ.ended(lastT); buses.world.gain.setTargetAtTime(0.9, ctx.currentTime, 0.15); });
+      buses.world.gain.setTargetAtTime(0.9 * 0.63, ctx.currentTime, 0.05);
+      return;
+    }
+  };
   return {
     get started() { return started; },
     get music() { return music; },
@@ -138,6 +164,12 @@ export function createAudio(): GameAudio {
     setGround(h) { heightAt = h; },
     screen(sc) { shown = sc; applyScreen(); },
     denied() { if (started) sfx.denied(started.ctx, started.buses.panel); },
+    radio(events, missionId) {
+      for (const e of events) {
+        const speaker = e.by === 'control' ? 'control' : e.by.asset, key = e.is === 'starAtRisk' ? `${speaker}/star/${String(e.star)}` : undefined;
+        radioQ.push({ is: e.is, speaker, priority: e.priority, t: e.t, event: { e, missionId } }, key);
+      }
+    },
     hear(s) {
       const found = cues.next(s);
       if (!started || started.ctx.state !== 'running') return;
@@ -145,6 +177,7 @@ export function createAudio(): GameAudio {
       lastT = s.clock.time; lastSpeed = Math.max(0.1, s.clock.speed);
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
       for (const c of found) play(ctx, buses, ear, c, music);
+      if (!s.clock.isPaused) speak(ctx, buses, s.clock.time);
       music?.setMood({ danger: dangerIn(s) });
       hearPlanes(ctx, buses.world, ear, s, planes, dt);
       column ??= new EngineVoice(ctx, ENGINE_SOUNDS.column!, buses.world);

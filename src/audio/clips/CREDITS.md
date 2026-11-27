@@ -23,3 +23,7 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | launch-b.ogg | (same) | (same) | Public domain | 40.0-43.3 s |
 | loop-a10.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 9.6-11.9 s (a pass between the gun bursts), looped (0.4 s crossfade) |
 | whoosh-a.ogg | https://commons.wikimedia.org/wiki/File:Cars_passing_over_bridge.ogg | Dsw4 | Public domain | 0.7-2.25 s (one close pass), high-passed 180 Hz, compressed |
+
+## Trial, free tier: the radio voices (src/audio/voices)
+
+TRIAL ONLY, never for main or release. Generated with ElevenLabs (elevenlabs.io), premade voices, eleven_multilingual_v2, on the free plan. Free-plan output is non-commercial and must credit ElevenLabs: "Voices generated with ElevenLabs." The lines are the Writer's (radio-lines.md); src/audio/voices/manifest.json lists each clip. A paid month regenerates them for main.
