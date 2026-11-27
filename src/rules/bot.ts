@@ -23,9 +23,10 @@
  */
 import { buy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { isFree, placeUnit } from './ground';
+import { limitsOf } from './pattern';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -35,6 +36,16 @@ function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
   const p = placeIn(s, b, v, t - 2), q = placeIn(s, b, v, t + 6);
   return orderStrike(s, a, w, p, q);
+}
+
+/** A line weapon (a strafe, a stick, a cluster) laid along the column behind `v`, at its least length: from where `v`
+ * will be when the hits land back along its road, over the vehicles following it (the lesson of a road a column
+ * cannot leave: chapter 2's SPIT). Another weapon as strikeReading. */
+function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
+  const shape = w.pattern.shape;
+  if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster')) return strikeReading(s, b, a, w, v);
+  const t = w.toImpact, back = limitsOf(w.pattern).min / Math.max(1, b.column.speed);
+  return orderStrike(s, a, w, placeIn(s, b, v, t), placeIn(s, b, v, t - back));
 }
 
 /** Like strikeAt, but drawn the way the warning says costs the aircraft least (a player reading the hot line): a
@@ -59,23 +70,23 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'idle') return;
   if (given === 'unitsOnly') { fillSpots(s, b, 0); return; }
   if (given === 'defender') fillSpots(s, b, 200);
-  const how = given === 'defender' ? 'aaFirst' : given;
+  const how = given === 'defender' ? 'aaFirst' : given, isLiner = given === 'liner';
   const enemies = running(s);
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
   for (const a of s.fleet) {
     if (!isReady(s, a)) continue;
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
-    if ((how === 'careful' || how === 'aaFirst') && aa.length) {
+    if ((how === 'careful' || how === 'aaFirst' || isLiner) && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
       const w = has(a.weapon) && (a.weapon.guided || a.weapon.pattern.shape === 'salvo') ? a.weapon : null;
-      if (w && (how === 'aaFirst' ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
+      if (w && (how === 'aaFirst' || isLiner ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
       // Careful: an aircraft with no answer to them waits rather than flies into them; aaFirst flies at once.
       if (how === 'careful' && a.pass) continue;
     }
     if (!lead) continue;
     // (A missile that takes only anti-aircraft has nothing to do on the lead.)
     const w = has(a.weapon) && a.weapon.guided?.only !== 'aa' ? a.weapon : null;
-    if (w) { if (how === 'aaFirst') strikeReading(s, b, a, w, lead); else strikeAt(s, b, a, w, lead); }
+    if (w) { if (isLiner) strikeAlong(s, b, a, w, lead); else if (how === 'aaFirst') strikeReading(s, b, a, w, lead); else strikeAt(s, b, a, w, lead); }
   }
   const shop = shopOf(b);
   if (how === 'greedy') {

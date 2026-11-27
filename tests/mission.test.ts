@@ -12,10 +12,10 @@ import { play, type Strategy } from '../src/rules/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { CONDITIONS } from '../src/rules/stars';
-import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+import { CHAPTER_OF, CHAPTERS, MISSIONS, OUTER } from '../src/missions';
 
 const B = balance as unknown as Balance;
-const graph = () => roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+const graph = (area = 'pointalpha-1985') => roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads);
 
 /** Mission `m` played by strategy `how` to its end (or 30 minutes): its outcome. */
 function playOut(m: Mission, how: Strategy) {
@@ -112,6 +112,6 @@ describe('the data', () => {
   });
 
   it('every mission’s entries reach its position by road', () => {
-    for (const m of Object.values(MISSIONS)) expect(() => startMission(graph(), B, m), m.id).not.toThrow();
+    for (const m of Object.values(MISSIONS)) expect(() => startMission(graph(CHAPTER_OF[m.id]?.area), B, m), m.id).not.toThrow();
   });
 });

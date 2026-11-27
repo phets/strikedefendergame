@@ -14,24 +14,27 @@ import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { figureOf, isMet } from '../src/rules/stars';
 import { newTally, watch } from '../src/rules/tally';
 import type { Chapter } from '../src/rules/chapter';
-import { CHAPTERS, MISSIONS } from '../src/missions';
+import { ALL_CHAPTERS, CHAPTERS, MISSIONS } from '../src/missions';
 
 const B = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a));
-const graph = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
-const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender'];
+/** The roads of chapter `c`'s area, read once. */
+const graphs = new Map<string, ReturnType<typeof roadGraph>>();
+const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set(c.area, (g = roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads))); return g; };
+const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner'];
 
 /** One run of mission `m`: won or not, and each condition's figure and whether it was met. */
 export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, withUpgrade: boolean) {
   const had = [...(c.start ?? []), ...(m.expects ?? []), ...(withUpgrade && m.thirdStarNeeds ? [m.thirdStarNeeds] : [])];
-  const { balance: b, battle: s } = startMission(graph, B, { ...m, seed }, had, c.offers), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), B, { ...m, seed }, had, c.offers), t = newTally(s);
   for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0) play(s, b, how); }
   return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)) };
 }
 
 const q = (xs: number[], f: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(f * s.length))]!) : NaN; };
 
-for (const c of CHAPTERS) for (const id of c.missions) {
+// Named missions may be in a chapter not yet played (ALL_CHAPTERS); with none named, the chapters played.
+for (const c of only.length ? Object.values(ALL_CHAPTERS) : CHAPTERS) for (const id of c.missions) {
   if (only.length && !only.includes(id)) continue;
   const m = MISSIONS[id]!;
   console.log(`\n${id}: ${m.stars.map(s => JSON.stringify(s)).join(' ')}; third star needs ${m.thirdStarNeeds ?? '-'}`);

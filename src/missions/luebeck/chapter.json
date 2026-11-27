@@ -1,0 +1,55 @@
+{
+  "id": "luebeck",
+  "area": "luebeck-1985",
+  "patch": "patch-travemuende",
+  "year": 1985,
+  "missions": [
+    "luebeck-1",
+    "luebeck-3"
+  ],
+  "offers": [
+    {
+      "id": "hog-dense",
+      "kind": "upgrade",
+      "price": 400,
+      "asset": "hog",
+      "set": {
+        "weapon.pattern.count": 45
+      },
+      "picto": "ammo"
+    },
+    {
+      "id": "cobra-rounds",
+      "kind": "upgrade",
+      "price": 400,
+      "asset": "cobra",
+      "set": {
+        "weapon.rounds": 6
+      },
+      "picto": "ammo"
+    },
+    {
+      "id": "second-viper",
+      "kind": "upgrade",
+      "price": 500,
+      "adds": "viper",
+      "picto": "aircraft"
+    },
+    {
+      "id": "heavy-rearm",
+      "kind": "upgrade",
+      "price": 500,
+      "asset": "heavy",
+      "set": {
+        "rearm": 30
+      },
+      "picto": "ammo"
+    }
+  ],
+  "pay": {
+    "win": 100,
+    "star": 50,
+    "killShare": 0.02,
+    "unspentShare": 0.05
+  }
+}
