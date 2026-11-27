@@ -1,10 +1,27 @@
 // After `vite build`: the page and its scripts made into one HTML file, dist/strikedefendergame.html, which the owner
 // downloads and opens from disk (docs/HOUSE-RULES.md 5). The area's files are already inside the script as data URLs
 // (vite.config.ts); a page opened from disk is a secure context, so WebGPU works in it.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { leftToFetch } from './packedNames.mjs';
 
 const DIST = 'dist';
+
+// The packed files the bundle still fetches at run time (Vite leaves a file it did not find at build time as a fetch,
+// which a page opened from disk cannot make: the stopwatch's model missing built a page whose battle never started).
+// Only what this build uses is asked for (the look's other files are the look build's, tools/lookGame.mjs). A checkout
+// with no packed/ at all (a reviewer's copy) skips the check, as smoke:owner does; one that has packed/ but lacks a file
+// the bundle needs stops here, naming it and how to get it.
+{
+  const left = [...new Set(readdirSync(join(DIST, 'assets')).filter(f => f.endsWith('.js')).flatMap(f => leftToFetch(readFileSync(join(DIST, 'assets', f), 'utf8'))))].sort();
+  if (left.length && !existsSync('packed')) console.log(`inline: SKIPPED the packed files' check: no packed/ here (this page will fetch ${left.join(', ')} and fail if opened from disk)`);
+  else if (left.length) {
+    console.error(`inline: ${left.length} packed file(s) the page needs are missing here: ${left.join(', ')}.
+Run npm run pack:copy -- <a checkout that has them>, or npm run pack:assets (needs toktx).`);
+    process.exit(1);
+  }
+}
+
 let html = readFileSync(join(DIST, 'index.html'), 'utf8');
 // The Basis transcoder inside the page too (the stopwatch's model has a KTX2 texture, src/ui/stopwatch.ts): a page
 // opened from disk cannot fetch it, so a small script answers the transcoder's two fetches from the page (as the look's
