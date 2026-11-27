@@ -111,6 +111,13 @@ describe('the data', () => {
     }
   });
 
+  it('names every entry and every position for the radio (spoken, spokenAt)', () => {
+    for (const m of Object.values(MISSIONS)) {
+      expect(Object.keys(m.spoken ?? {}).sort(), m.id).toEqual(Object.keys(m.entries).sort());
+      expect(Object.keys(m.spokenAt ?? {}).sort(), m.id).toEqual(['main', ...(m.positions ?? []).map(p => p.id)].sort());
+    }
+  });
+
   it('every mission’s entries reach its position by road', () => {
     for (const m of Object.values(MISSIONS)) expect(() => startMission(graph(CHAPTER_OF[m.id]?.area), B, m), m.id).not.toThrow();
   });
