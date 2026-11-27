@@ -43,7 +43,7 @@ import type { Handover, TableControls, TableOpening, TableScreen } from '../../g
 import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
-import { uploadInSlices, warmInSlices } from '../../render/look/warmUp';
+import { uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
 import { RUNGS } from '../../render/look/quality';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
@@ -508,7 +508,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // frame with the world built every material again, 1.4 s.)
     const worldNow = worldPass!, warm = pipeline!;
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
-    const draw = async (shadows = true) => {
+    const draw = async (shadows = true): Promise<Sent> => {
       const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
       renderer.setRenderTarget(target);
       pipes.updateForRender = r => pipes.getForRender(r, promises);
@@ -519,13 +519,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       // a frame of its own to three's nodes.)
       (renderer as unknown as { _nodes: { nodeFrame: { frameId: number } } })._nodes.nodeFrame.frameId++;
       try { warm.render(); } finally { pipes.updateForRender = own; renderer.setRenderTarget(was); worldNow.scene = worldHolder; }
-      await Promise.all(promises);
+      return { wait: Promise.all(promises) };
     };
     try {
       await warmInSlices(scene, draw, signal, undefined, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
-      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await draw(k === 0); }
+      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
     } finally { target.dispose(); }
     // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
     // writes waited on it, 0.5 to 0.7 s each.)

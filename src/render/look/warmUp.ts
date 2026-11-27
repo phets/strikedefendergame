@@ -44,7 +44,18 @@ const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() 
 
 /** How the warm-up behind another screen spends its frames: the CPU it may take of each, ms, and the most meshes it
  * shows in its first batch (the batches then grow or shrink to fit the budget). */
-export const SLICE = { budgetMs: 6, first: 8, most: 256 } as const;
+export const SLICE = { budgetMs: 6, first: 8, most: 256, inFlight: 4 } as const;
+
+/** What a warm-up's draw may hand back: the wait for the pipelines it asked for (made by the GPU's compiler meanwhile). */
+export interface Sent { wait: Promise<unknown> }
+
+/** Keeps `wait` among the slices whose pipelines are still being made, waiting for the oldest while more than
+ * SLICE.inFlight are (each slice waited for in turn, the warm-ups were the GPU's compiles one after another: some
+ * 10 s of the table's lay-in at a laptop rung, its batches held to a few meshes by the wait counted in their time). */
+async function keepInFlight(pending: Promise<unknown>[], wait: Promise<unknown> | undefined): Promise<void> {
+  if (wait) pending.push(wait);
+  while (pending.length > SLICE.inFlight) await pending.shift();
+}
 
 /** Builds every shader of `scene` behind whatever the page shows (the one-page plan, 2026-11-27: the sand table stays
  * at full frame rate while the battle's world is prepared): the same showing as warmUp, but each frame only a batch of
@@ -52,7 +63,7 @@ export const SLICE = { budgetMs: 6, first: 8, most: 256 } as const;
  * building a draw causes (three's node building, on the main thread) is spread over frames, SLICE.budgetMs at most of
  * each, the batch sized from the last one's time. The draw is the real chain (the shadow pass, the post chain's
  * targets), so what it builds is what the battle uses. Stopped by `signal` (the scene put back as it was). */
-export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>, signal?: AbortSignal, onProgress?: (share: number) => void, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number }> {
+export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void | Sent>, signal?: AbortSignal, onProgress?: (share: number) => void, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number }> {
   const undo: (() => void)[] = [], meshes: THREE.Object3D[] = [];
   scene.traverse(o => {
     if ((o as THREE.Light).isLight) return;
@@ -67,10 +78,11 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
   // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)
   for (const m of meshes) m.visible = false;
   let at = 0, batch: number = SLICE.first, frames = 0, base = 0;
+  const pending: Promise<unknown>[] = [];
   // (`overDraw`: what `draw` costs with nothing of `scene` shown (the sand table's whole chain round its world pass),
   // measured first and left out of each slice's budget: counted in, it held every slice to a few meshes, 1,034 slices
   // and 33 s to lay a world on the table.)
-  if (options.overDraw) { await nextFrame(); const t = performance.now(); await draw(); base = performance.now() - t; }
+  if (options.overDraw) { await nextFrame(); const t = performance.now(); const sent = await draw(); base = performance.now() - t; await sent?.wait; }
   try {
     while (at < meshes.length) {
       signal?.throwIfAborted();
@@ -78,15 +90,17 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
       const end = Math.min(meshes.length, at + batch);
       for (let k = at; k < end; k++) meshes[k]!.visible = true;
       const t = performance.now();
-      await draw();
+      const sent = await draw();
       const ms = Math.max(0, performance.now() - t - base);
       for (let k = at; k < end; k++) meshes[k]!.visible = false;
+      await keepInFlight(pending, sent?.wait);
       at = end;
       frames++;
       onProgress?.(at / meshes.length);
       // (The next batch sized to the budget from this one's time a mesh; doubled at most, never under one.)
       batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, ms)) * batch)));
     }
+    await Promise.all(pending);
     // (No last draw with all shown: every mesh has been drawn in its batch, and one draw of all of it was one frame of
     // seconds, its every buffer sent at once.)
   } finally {
@@ -103,6 +117,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>
  * pipelines), waited for after the scene is put back. */
 export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }): Promise<{ frames: number; meshes: number; longestMs: number }> {
   let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0;
+  const pending: Promise<unknown>[] = [];
   while (total === 0 || at < total) {
     signal.throwIfAborted();
     await nextFrame();
@@ -129,10 +144,11 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
     // (The batch sized by the draw's time alone: the scene's setting and putting back cost the same whatever its size.)
     longest = Math.max(longest, performance.now() - t);
     frames++;
-    await wait;
+    await keepInFlight(pending, wait);
     batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, drawMs)) * batch)));
     if (total === 0) break;
   }
+  await Promise.all(pending);
   return { frames, meshes: total, longestMs: Math.round(longest) };
 }
 
