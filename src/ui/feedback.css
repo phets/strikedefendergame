@@ -47,6 +47,8 @@
 .kit-over .assets { --kit-leave-at: .06s; }
 .kit-over :is(.economy, .wave-strip, .hud) { --kit-leave-at: .12s; }
 .kit-over .objectives { --kit-leave-at: .18s; }
+/* (A star's tag of the battle's last moment goes with the objectives: left alone at the top, it outstayed the HUD.) */
+.kit-over .star-tag { visibility: hidden; transition: visibility 0s linear .48s; }
 
 /* Before the dive has landed (src/ui/feedback.ts hudAway): the HUD unseen, but in its place and all but transparent,
    not off the screen (off it, the browser left its first raster to the arrival: a 102 ms frame); once landed

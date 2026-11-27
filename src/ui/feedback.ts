@@ -35,6 +35,10 @@ export function flash(el: Element | null | undefined, name: string): void {
   requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.getAnimations({ subtree: true }).length) off(); }));
 }
 
+/** How long after the battle's end the HUD has left, ms (feedback.css `kit-over`: the wait, the last unit's delay and
+ * its move): the result screen comes then, not over the plates still leaving. */
+export const HUD_LEAVE_MS = 750;
+
 /** How long the HUD's arrival takes in all, ms (feedback.css: the last unit's delay and its move, a little over). */
 const ARRIVE_MS = 600;
 
