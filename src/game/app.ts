@@ -43,7 +43,7 @@ import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
 import { newRadioWatch, radioEvents } from './radioEvents';
 import { hasWebGpu, pageGpu, type Gpu } from './gpu';
-import type { BattleRun, Handover } from './stage';
+import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stage';
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
 
@@ -152,13 +152,13 @@ function passView(f: PassForecast, w: WeaponSpec): PassView {
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
-export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
+export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' | 'look' = 'map', prepareWorld?: PrepareWorld): void {
   isLookMode = mode === 'look';
   freshBalance(isLookMode);
-  start(makeView, limits, mode === 'look').catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
+  start(makeView, limits, mode === 'look', prepareWorld).catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
 }
 
-async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean): Promise<void> {
+async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean, prepareWorld?: PrepareWorld): Promise<void> {
   // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
@@ -169,15 +169,19 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   // The table's changes in this browser (F2): the page's, over every battle on it.
   balancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
-  const play = beginPlay(BALANCE);
+  const gpu = await pageGpu(), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
+  // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
+  // dive's hand-over (src/game/stage.ts).
+  const play = beginPlay(BALANCE, { gpu, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
   if (!play) return;
-  await runBattle({ gpu: await pageGpu(), makeView, limits, viewDrawsAir, audio }, play);
+  await runBattle(kit, play);
 }
 
 /** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
- * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. */
-export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Promise<BattleRun> {
+ * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
+ * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
+export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
   const { gpu, makeView, limits, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   root.style.display = 'contents';
@@ -214,10 +218,14 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
   // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
   const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
-  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
+  // The view its place's world built behind the table (kept by the world: never freed here), else its own.
+  const isOwnView = !built;
+  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
+  // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
+  if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
@@ -291,7 +299,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   });
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
   // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
-  const panel = pausePanel(pauseActionsOf(audio, clock), root, signal);
+  const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
   // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
   // wave's strip; in the view's overlay where it has one.
   const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal);
@@ -468,6 +476,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   /** The frame asked for, whether the battle has ended (its frames and its prepaint then do nothing), and what settles
    * `begun`. */
   let frameId = 0, isOver = false, onBegun = () => {};
+  /** The last picture the audio heard: heard once more with nothing in it as the battle ends, so its engines stop. */
+  let heard: Parameters<typeof audio.hear>[0] | null = null;
   const begun = new Promise<void>(r => { onBegun = r; });
   /** The first frame: the scene drawn at the battle's start, its clock not run until the HUD has been painted once
    * (prepaint). */
@@ -510,6 +520,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
     if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
     audio.hear(snapshot);
+    heard = snapshot;
     // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
     const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
@@ -555,7 +566,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
         cancelAnimationFrame(frameId);
         scope.abort();
         root.remove();
-        view.dispose();
+        if (isOwnView) view.dispose();
+        if (heard) audio.hear(Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, Array.isArray(v) ? [] : v])) as typeof heard);
         if (window.__strike === hook) delete window.__strike;
       }
       return { camera: { ...camera, at: { ...camera.at } } };
