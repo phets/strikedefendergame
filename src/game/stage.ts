@@ -19,7 +19,7 @@
  */
 import type * as THREE from 'three/webgpu';
 import type { Place } from '../render/look/patchFiles';
-import type { CameraState } from '../render/view';
+import type { CameraState, PositionPose, View } from '../render/view';
 import type { ChapterModel } from './outerModel';
 import type { Gpu } from './gpu';
 
@@ -37,11 +37,17 @@ export interface World {
   progress(): number;
   /** Stops a build (a pick moved on) or frees a world built: its GPU memory and its parts. */
   dispose(): void;
+  /** The battle's view built with it (the look's: src/render/look/lookWorld.ts), which every battle on its place draws
+   * on, and never frees (the world does). Absent where the battle makes its own. */
+  readonly view?: Promise<View>;
 }
 
 /** Builds `place`'s world on `gpu` behind whatever the page is drawing: its work in slices short enough that every
  * frame of the page stays within the frame budget (16.6 ms on the owner's machine), stopped by `signal`. */
-export type PrepareWorld = (gpu: Gpu, place: Place, signal: AbortSignal) => World;
+export type PrepareWorld = (gpu: Gpu, place: Place, signal: AbortSignal, positions?: readonly PositionPose[]) => World;
+
+/** The cross-fade from the sand table's last frame to the battle's first, s: the one seam between them. */
+export const FADE_S = 0.4;
 
 /** The table's dive handed to the battle: the mission, the battle's opening camera as the dive ends on it, its field
  * of view (deg), and the table's last frame (drawn on the shared renderer; the battle cross-fades from it, then the
@@ -71,6 +77,8 @@ export interface TableControls {
    * the moment it settles, never waits half-way). */
   isReady(id: string): boolean;
   whenReady(id: string): Promise<void>;
+  /** How far mission `id`'s world is built, 0 to 1 (the lamp's, while it waits). */
+  progress(id: string): number;
   /** The dive ended: the battle starts on this page from it. */
   play(id: string, from: Handover): void;
   /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
