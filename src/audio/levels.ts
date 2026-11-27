@@ -29,6 +29,8 @@ export const LEVELS: Record<string, Level> = {
   // The heavy bomber's carpet: 20 blasts rolling over 1.6 s, the loudest moment of the game.
   // Its peaks (twenty blasts overlapping) are the one sound meant to reach the master's limiter, which holds them.
   carpet: { loud: [-10, -3], peakMax: 6 },
+  // A missile's launch: ours, and the enemy's (its synthesis with the recording pitched down).
+  'launch-ours': { loud: [-24, -12], peakMax: -1 }, 'aaMissile-rec': { loud: [-24, -12], peakMax: -1 },
   coin: panel, relay: panel, purchase: panel, stamp: panel, waveBeaten: panel, clockTick: panel, starPing: panel,
   positionHit: { loud: [-29, -21], peakMax: -6 }, ready: panel, denied: panel, pause: panel, wave: panel,
   // The battle lost: a stinger, a little over the panels' ticks.

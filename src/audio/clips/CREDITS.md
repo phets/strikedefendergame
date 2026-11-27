@@ -19,3 +19,6 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | fire-arty-a.ogg | https://commons.wikimedia.org/wiki/File:2d_Cavalry_Regiment_Artillery_live-fire_(1000809).webm | U.S. Army Reserve video by Sgt. Addison Shinn | Public domain | 19.9-22.5 s |
 | fire-arty-b.ogg | (same) | (same) | Public domain | 25.45-27.2 s |
 | fire-arty-c.ogg | (same) | (same) | Public domain | 8.5-10.5 s |
+| launch-a.ogg | https://commons.wikimedia.org/wiki/File:FIM-92_Stinger_firing.webm | Lance Cpl. Elias E. Pimentel III and Lance Cpl. Adam C. Henke, USMC | Public domain | 47.0-50.3 s |
+| launch-b.ogg | (same) | (same) | Public domain | 40.0-43.3 s |
+| loop-a10.ogg | https://commons.wikimedia.org/wiki/File:A-10_Exercise_USAF.ogv | SrA Rachel Maxwell, USAF (US government work) | Public domain | 9.6-11.9 s (a pass between the gun bursts), looped (0.4 s crossfade) |
