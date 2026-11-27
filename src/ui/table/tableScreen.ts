@@ -511,27 +511,37 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     seats = fresh.map((q, k) => (k === opened ? { ...q, state: 'locked' } : q));
     return opened;
   };
+  /** A prepare() still running (its build in slices): open() waits for it, so it never finds a half-built table (an
+   * "again" pressed mid-rebuild read a scene not made yet: smoke:owner's "reading 'flags'"). */
+  let preparing: Promise<void> | null = null;
+  /** The table built behind the result, and one frame drawn (prepare). */
+  const prepareNow = async (o: Pick<TableOpening, 'models' | 'focus'>) => {
+    takeOn(o);
+    if (!room) await build();
+    // One frame drawn through the real chain into a target never shown (the look's warm-up, the table's way): its
+    // shaders made and its textures sent now, behind the result, not in open()'s first frame (about 0.2 s).
+    if (room && pipeline && s) {
+      const scene = s;
+      jumpTo(overview(camera.aspect, room.x(at)));
+      scene.show(modelAt(), picked, now); scene.lamp('dark');
+      // (The renderer's own settings left as the battle has them: it still draws behind the result.)
+      const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
+      renderer.setRenderTarget(warm);
+      pipeline.render();
+      renderer.setRenderTarget(null);
+      await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
+      warm.dispose();
+    }
+  };
   const screen: TableScreen = {
     show,
-    async prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
-      takeOn(o);
-      if (!room) await build();
-      // One frame drawn through the real chain into a target never shown (the look's warm-up, the table's way): its
-      // shaders made and its textures sent now, behind the result, not in open()'s first frame (about 0.2 s).
-      if (room && pipeline && s) {
-        const scene = s;
-        jumpTo(overview(camera.aspect, room.x(at)));
-        scene.show(modelAt(), picked, now); scene.lamp('dark');
-        // (The renderer's own settings left as the battle has them: it still draws behind the result.)
-        const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
-        renderer.setRenderTarget(warm);
-        pipeline.render();
-        renderer.setRenderTarget(null);
-        await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
-        warm.dispose();
-      }
+    prepare(o: Pick<TableOpening, 'models' | 'focus'>) {
+      // (One at a time: a second call while one runs waits for that one.)
+      preparing ??= prepareNow(o).finally(() => { preparing = null; });
+      return preparing;
     },
     async open(o: TableOpening) {
+      if (preparing) await preparing;
       const opened = takeOn(o);
       if (!room) await build();
       busy = false; kept = null; view = 'table';
