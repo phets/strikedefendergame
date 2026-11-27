@@ -291,12 +291,13 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   }
 
   let picked: string | null = null, startedAt = 0;
-  const dimmed = new Set<THREE.Material>();
+  /** A model dimmed (too dear: its materials swapped for darkened copies) or put back. */
   const dim = (unit: THREE.Group | null, on: boolean) => unit?.traverse(o => {
-    const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (!mat || !('color' in mat)) return;
-    if (on && !dimmed.has(mat)) { mat.userData.colour ??= mat.color.clone(); mat.color.copy(mat.userData.colour as THREE.Color).multiplyScalar(0.35); dimmed.add(mat); }
-    if (!on && dimmed.has(mat)) { mat.color.copy(mat.userData.colour as THREE.Color); dimmed.delete(mat); }
+    const mesh = o as THREE.Mesh, kept = mesh.userData as { lit?: THREE.Material; dark?: THREE.Material };
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    kept.lit ??= mesh.material;
+    if (on && !kept.dark) { const d = kept.lit.clone() as THREE.MeshStandardMaterial; if (d.color) d.color.multiplyScalar(0.28); kept.dark = d; }
+    mesh.material = on ? kept.dark! : kept.lit;
   });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
   const self: TableScene = {
