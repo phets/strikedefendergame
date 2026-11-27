@@ -66,6 +66,13 @@ describe('a wave’s own time', () => {
       expect(at[n], `wave ${n}`).toBeCloseTo(due, 1);
     });
   });
+  it('stops at the last wave of the list: no endless tail for a slow player, and no next wave shown', () => {
+    const m = { ...MISSIONS['luebeck-3']!, position: { hold: 1e9 } }, c = CHAPTER_OF['luebeck-3']!;
+    const { balance: b, battle: s } = startMission(graph(c.area), B, m, c.start, c.offers);
+    for (let k = 0; k < 30 * 60 * 50; k++) step(s, b);
+    expect(s.sent).toBe(m.waves.list.length);
+    expect(s.nextColumn).toBe(Infinity);
+  });
 });
 
 describe('the win', () => {

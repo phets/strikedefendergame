@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { renderOutput, texture, uniform } from 'three/tsl';
 import type { Area } from '../../area/area';
 import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
@@ -44,7 +45,9 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
-import { warmUp } from './warmUp';
+import { uploadInSlices, warmInSlices, warmUp } from './warmUp';
+import { disposeScene } from '../disposeScene';
+import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
 import type { HudModel } from '../../game/hudModel';
 import balance from '../../balance.json';
@@ -96,14 +99,28 @@ export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promis
 const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, dist: 1500 } as const;
 
 /** The look's view of the game over `area`, drawing into `canvas`. */
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; overlayParts?: readonly THREE.Object3D[] } = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+/** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
+ * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
+ * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
+export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[] }
+
+/** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
+const BUILT_SHARE = 0.5;
+
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null }> {
+  const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
   // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
   const isOwn = !options.renderer;
   const renderer = options.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(window.devicePixelRatio);
-  renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+  // (Behind another screen the canvas's size is that screen's: a resize clears the canvas. The view sizes it on its
+  // first frame, `isSizing`.)
+  let isSizing = !behind;
+  if (isSizing) {
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+  }
   renderer.toneMapping = THREE.AgXToneMapping;
   if (isOwn) await renderer.init();
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
@@ -120,14 +137,21 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     camera.position.set(LOADING.x - Math.sin(LOADING.az) * LOADING.dist * Math.cos(LOADING.el), LOADING.z + Math.sin(LOADING.el) * LOADING.dist, -(LOADING.y - Math.cos(LOADING.az) * LOADING.dist * Math.cos(LOADING.el)));
     camera.lookAt(LOADING.x, LOADING.z, -LOADING.y);
     camera.updateMatrixWorld();
-    await draw();
+    signal?.throwIfAborted();
+    // (Behind another screen nothing is drawn: the canvas is that screen's.)
+    if (!behind) await draw();
     report.firstPicture ??= Math.round(performance.now() - t0);
   };
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}) });
+  // Behind another screen the scene is built a slice a frame (src/game/worldBuild.ts frameSlicer, the Architect's).
+  const slicer = behind ? frameSlicer(signal ?? new AbortController().signal) : null;
+  const progress = options.onProgress ?? (() => {});
+  const look = await lookScene(renderer, { fields: true, edges: true, day: true, area: true, near: true, houses: true, far: true, stage, ...(options.place ? { place: options.place } : {}), ...(slicer ? { step: () => slicer.step() } : {}) });
+  progress(BUILT_SHARE * 0.8);
   // What the game stands over the world (the stopwatch), in the overlay before the warm-up: drawn by it in the real
   // chain, its pipelines and textures made before play (Rendering's agreement with the UI expert, 2026-11-27).
   for (const o of options.overlayParts ?? []) look.overlay.scene.add(o);
   stages.scene = Math.round(performance.now() - t0);
+  signal?.throwIfAborted();
   const { scene, camera: cam, patch } = look;
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
@@ -139,6 +163,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
+  signal?.throwIfAborted();
   const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
@@ -248,6 +273,38 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const shown = cam.clone(), drawing = cam.clone();
   const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / viewH;
   let inFlight = false, lastGpu: number | null = null;
+  /** The cross-fade from the sand table (the one-page seam): its last frame over the battle's, fading over `seconds`, from
+   * the first frame drawn after it is asked for. Laid over the finished picture, untouched by the tone mapping: the
+   * table's frame is finished already. */
+  const fade: { quad: THREE.QuadMesh | null; mat: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, mat: null, at: NaN, seconds: 0.4 };
+  // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
+  const fadeLeft = uniform(1);
+  const fadeOver = () => {
+    if (!fade.quad || !fade.mat) return;
+    const now = performance.now();
+    if (Number.isNaN(fade.at)) fade.at = now;
+    const left = 1 - (now - fade.at) / (fade.seconds * 1000);
+    if (left <= 0) { fade.mat.dispose(); fade.quad = fade.mat = null; return; }
+    fadeLeft.value = left;
+    (report.fadeLog as number[] | undefined)?.push(+left.toFixed(2));
+    fadeOverOnce();
+  };
+  /** The fade's quad drawn once over the canvas at its strength now: as three's own render pipeline draws its last quad,
+   * straight onto the canvas, its colour put out in the shader (with the renderer's tone mapping on, three drew it
+   * through a frame buffer of its own, copied over the battle's picture whole). */
+  const fadeOverOnce = () => {
+    if (!fade.quad) return;
+    const was = renderer.autoClear, target = renderer.getRenderTarget(), tone = renderer.toneMapping, space = renderer.outputColorSpace;
+    renderer.autoClear = false;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+    renderer.setRenderTarget(null);
+    fade.quad.render(renderer);
+    renderer.setRenderTarget(target);
+    renderer.toneMapping = tone;
+    renderer.outputColorSpace = space;
+    renderer.autoClear = was;
+  };
 
   /** The camera placed where the state says, kept above the drawn ground. */
   const place = (s: CameraState) => {
@@ -281,9 +338,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
   let lastConfig = '';
   const applyRung = (r: Rung, scale: number, index: number) => {
-    renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
-    renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
-    measure();
+    // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
+    if (isSizing) {
+      renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
+      renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
+      measure();
+    }
     const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
     if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
     look.sun.castShadow = r.shadows;
@@ -320,6 +380,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; },
     draw(s: Snapshot) {
+      // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
+      if (!isSizing) { isSizing = true; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
@@ -381,10 +443,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { fadeOver(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
-      renderer.setSize(width, height, false);
+      if (isSizing) renderer.setSize(width, height, false);
       cam.aspect = width / Math.max(1, height);
       cam.updateProjectionMatrix();
       look.overlay.camera.aspect = cam.aspect;
@@ -402,7 +464,26 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const ms = await renderer.resolveTimestampsAsync('render');
       return typeof ms === 'number' ? ms : null;
     },
+    crossFade(from, seconds = 0.4) {
+      fade.mat?.dispose();
+      fade.mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+      fade.mat.colorNode = renderOutput(texture(from.texture), THREE.NoToneMapping, THREE.SRGBColorSpace).rgb;
+      fade.mat.opacityNode = fadeLeft;
+      fade.quad = new THREE.QuadMesh(fade.mat);
+      fade.at = NaN;
+      fade.seconds = seconds;
+    },
     dispose() {
+      fade.mat?.dispose();
+      // Everything the look built on the GPU first, while it is all still in the scene (the layers' own dispose takes
+      // their meshes out of it): the scene's every geometry, material, texture and shadow map (the ground, the woods,
+      // the village, the aircraft and vehicle models, the layers), the overlay's, the post chain's targets (the one-page
+      // way back: a trip left about 1 GB, one-page-leak-2026-11-27.md).
+      (look.post as { dispose?(): void } | undefined)?.dispose?.();
+      // (The look scene's own share by its own dispose, the Architect's; the rest, the battle's layers, by the walk.)
+      look.dispose();
+      disposeScene(look.overlay.scene, [], renderer);
+      report.freed = disposeScene(scene, [], renderer);
       units.dispose();
       marks.dispose();
       markers.dispose();
@@ -413,6 +494,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       win?.dispose();
       hit?.remove();
       fx.dispose();
+      boom.dispose();
+      bits.dispose();
       if (isOwn) renderer.dispose();
     },
   };
@@ -425,14 +508,53 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const pipelines = (renderer as unknown as { _pipelines: { _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void } })._pipelines;
   pipelines._releasePipeline = () => {};
   pipelines._releaseProgram = () => {};
+  /** The warm-up behind another screen: each likely rung's shaders built off the screen, a slice a frame, into a target
+   * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
+  async function warmBehind() {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+    // Each slice's pipelines made by the GPU's own compiler in the background (createRenderPipelineAsync), in the very
+    // passes the battle draws with, the slice waiting for them without holding the page: three makes a pipeline that way
+    // only while it is given a list for their promises (its compileAsync does), else at once in the draw, and the draw
+    // waited for the GPU's compiler (setPipeline: a second and more in one frame behind the table).
+    const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
+    const offScreen = async () => {
+      const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
+      renderer.setRenderTarget(target);
+      pipes.updateForRender = r => pipes.getForRender(r, promises);
+      let drawn: Promise<void>;
+      try { drawn = look.render(); } finally { pipes.updateForRender = own; renderer.setRenderTarget(was); }
+      await drawn;
+      await Promise.all(promises);
+    };
+    place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
+    try {
+      // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
+      report.uploaded = await uploadInSlices(renderer, scene, signal, [look.overlay.scene]);
+      stages.uploaded = Math.round(performance.now() - t0);
+      const rungs = likelyRungs(warmFrom);
+      for (const [n, k] of rungs.entries()) {
+        applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
+        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
+        stages[`warmRung${k}`] = Math.round(performance.now() - t0);
+        report[`warmRung${k}`] = r;
+      }
+      // The cross-fade's quad drawn once, unseen (opacity 0, over the canvas as it will be): its pipeline built now, not
+      // on the battle's first frame.
+      const probe = new THREE.RenderTarget(1, 1);
+      view.crossFade?.(probe, 1e-6);
+      if (fade.mat) { fade.at = performance.now(); fadeLeft.value = 0; fadeOverOnce(); fade.mat.dispose(); fade.quad = fade.mat = null; }
+      probe.dispose();
+    } finally { target.dispose(); }
+  }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? startRung);
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
   steadyShadowKeys(scene, keyed);
-  for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
+  if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
+  if (behind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.
   await look.render();

@@ -3,7 +3,8 @@
  * are the audio's own (src/audio/audio.ts keeps them in this browser); the picture's level is one of three rungs of
  * the look's quality ladder (src/render/look/quality.ts), held by the page's `rung` parameter, which the look reads
  * when it starts: so choosing a level loads the page again, and with it the mission; leaving for the chapter and
- * playing the mission again load the page too (as src/game/outerLoop.ts does).
+ * playing the mission again load the page too where the page was opened on a mission (`?mission`); from the sand
+ * table they go back to it on the same page (src/game/outerLoop.ts).
  *
  * @module
  */
@@ -29,15 +30,16 @@ export function addressWith(href: string, name: string, value: string | null): s
   return u.href;
 }
 
-/** The panel's actions over the game's sound and clock. */
-export function pauseActionsOf(sound: { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void }, clock: Clock): PauseActions {
+/** The panel's actions over the game's sound and clock; leaving for the chapter and playing again by `leave` where the
+ * battle runs on the sand table's page (src/game/outerLoop.ts), else by loading the page again. */
+export function pauseActionsOf(sound: { readonly volume: number; setVolume(v: number): void; readonly isMuted: boolean; setMuted(m: boolean): void }, clock: Clock, leave?: { chapter(): void; again(): void }): PauseActions {
   return {
     volume: () => sound.volume, setVolume: v => sound.setVolume(v), isMuted: () => sound.isMuted, setMuted: m => sound.setMuted(m),
     level: () => levelOf(location.search),
     setLevel: k => { location.href = addressWith(location.href, 'rung', String(LEVEL_RUNGS[k] ?? 0)); },
     hold: () => { clock.isPaused = true; },
     resume: () => { clock.isPaused = false; },
-    chapter: () => { location.href = addressWith(location.href, 'mission', null); },
-    again: () => location.reload(),
+    chapter: () => { if (leave) leave.chapter(); else location.href = addressWith(location.href, 'mission', null); },
+    again: () => { if (leave) leave.again(); else location.reload(); },
   };
 }

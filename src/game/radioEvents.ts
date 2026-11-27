@@ -36,7 +36,7 @@ export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 
   | { is: 'kills'; n: number }
   | { is: 'takingFire' } | { is: 'returning'; n: number } | { is: 'ready'; n: number }
   | ({ is: 'down' } & RadioAsset)
-  | { is: 'waveIn'; wave: number; tail: boolean; who: 'column' | 'amphibians'; from: string; mix: Record<string, number>; at: string; inS: number }
+  | { is: 'waveIn'; wave: number; who: 'column' | 'amphibians'; from: string; mix: Record<string, number>; at: string; inS: number }
   | { is: 'aaSpotted'; kind: string; from: string }
   | { is: 'landed'; from: string }
   | { is: 'underAttack'; at: string } | { is: 'positionLost'; at: string }
@@ -255,12 +255,12 @@ function waveEvents(w: RadioWatch, s: Battle, b: Balance, m: Mission): RadioEven
   const out: RadioEvent[] = [], waves = new Map<number, Vehicle[]>();
   for (const v of s.vehicles) waves.set(v.wave, [...(waves.get(v.wave) ?? []), v]);
   for (const [n, vs] of waves) {
-    const lead = vs.reduce((p, q) => (q.along > p.along ? q : p)), r = s.routes[lead.route]!, entry = m.waves.list[n % Math.max(1, m.waves.list.length)]?.entry ?? '', from = m.spoken?.[entry] ?? entry;
+    const lead = vs.reduce((p, q) => (q.along > p.along ? q : p)), r = s.routes[lead.route]!, entry = m.waves.list[n]?.entry ?? '', from = m.spoken?.[entry] ?? entry;
     if (!w.waves.has(n) && lead.along >= 0) {
       w.waves.add(n);
       const mix: Record<string, number> = {};
       for (const v of vs) mix[v.type] = (mix[v.type] ?? 0) + 1;
-      out.push(ev(s.time, 'control', 2, { is: 'waveIn', wave: n + 1, tail: n >= m.waves.list.length, who: r.water !== undefined ? 'amphibians' : 'column', from, mix, at: atOf(m, r.to ?? 0), inS: Math.round(secondsLeft(s, b, lead)) }));
+      out.push(ev(s.time, 'control', 2, { is: 'waveIn', wave: n + 1, who: r.water !== undefined ? 'amphibians' : 'column', from, mix, at: atOf(m, r.to ?? 0), inS: Math.round(secondsLeft(s, b, lead)) }));
       for (const kind of Object.keys(mix).filter(t => b.types[t]?.aa)) out.push(ev(s.time, 'control', 1, { is: 'aaSpotted', kind, from }));
     }
     if (r.water !== undefined && !w.landed.has(n) && lead.along >= r.water) { w.landed.add(n); out.push(ev(s.time, 'control', 2, { is: 'landed', from })); }

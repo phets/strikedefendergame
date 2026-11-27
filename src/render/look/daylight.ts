@@ -122,7 +122,7 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
  * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX by the
  * renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void } {
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; dispose(): void } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // The picture's mood (the lead, 2026-11-26: "on pause the scene visibly changes ... a short hit treatment when the
   // held position takes damage. Cheap at rung 0"): two numbers into the one pass every rung already makes, so no
@@ -145,7 +145,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     return vec4(shut.mul(float(1).sub(band.mul(0.3))).add(vec3(0.06, 0, 0).mul(band)), 1) as unknown as THREE.Node<'vec4'>;
   };
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
-  const ui = overlay ? pass(overlay.scene, overlay.camera).getTextureNode('output') : null;
+  const uiPass = overlay ? pass(overlay.scene, overlay.camera) : null, ui = uiPass ? uiPass.getTextureNode('output') : null;
   /** The grade: richer colour, and contrast round mid-grey (0.18 linear). The contrast is a power round mid-grey, so it
    * steepens the middle without crushing the shade to black (a straight line round 0.18 took 0.05 to 0.02: step 5's
    * black shade under the woods). */
@@ -184,20 +184,40 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)));
   // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
   // written, no occlusion, no TRAA.
-  const plain = pass(scene, camera).getTextureNode('output');
+  const plainPass = pass(scene, camera), plain = plainPass.getTextureNode('output');
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
   // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
   // picture less a quarter of its four neighbours, each a pixel away.
   const texel = vec2(1, 1).div(screenSize), at = (dx: number, dy: number) => plain.sample(screenUV.add(texel.mul(vec2(dx, dy)))).rgb;
   const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
+  /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
+  const made: { dispose(): void }[] = [];
   const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
-    pipeline.outputNode = over(mood(o.traa ? traa(graded, depth, cameraMotion, camera) : o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded)) as THREE.Node;
+    const traaNode = o.traa ? traa(graded, depth, cameraMotion, camera) : null;
+    if (traaNode) made.push(traaNode as unknown as { dispose(): void });
+    // (FXAA reads its input through a render target of its own, kept to be freed with the chain.)
+    const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
+    if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
+    pipeline.outputNode = over(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
-  return { render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure, setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; } };
+  return {
+    render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure, setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; },
+    // Its passes' and nodes' render targets, and the pipeline's quad (the one-page way back frees them all).
+    dispose: () => {
+      for (const n of [scenePass, plainPass, uiPass, gtao, cameraMotion, ...made]) {
+        const it = n as unknown as (Record<string, unknown> & { dispose?(): void; renderTarget?: { dispose(): void } }) | null;
+        it?.dispose?.();
+        it?.renderTarget?.dispose();
+        // (A node's input made a texture of its own, TRAA's and FXAA's: its render target freed too.)
+        for (const v of Object.values(it ?? {})) if ((v as { isRTTNode?: boolean } | null)?.isRTTNode) (v as { dispose(): void }).dispose();
+      }
+      pipeline.dispose();
+    },
+  };
 }

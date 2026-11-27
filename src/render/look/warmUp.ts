@@ -15,6 +15,7 @@
  */
 
 import type * as THREE from 'three/webgpu';
+import { texturesInScene } from '../disposeScene';
 
 /** Shows all of `scene` (but its lights), draws it with `draw` twice, and puts it back. */
 export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Promise<void> {
@@ -38,3 +39,67 @@ export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Pro
 
 /** The next animation frame (or 100 ms, in a hidden tab, where frames stop). */
 const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
+
+/** How the warm-up behind another screen spends its frames: the CPU it may take of each, ms, and the most meshes it
+ * shows in its first batch (the batches then grow or shrink to fit the budget). */
+export const SLICE = { budgetMs: 6, first: 8, most: 256 } as const;
+
+/** Builds every shader of `scene` behind whatever the page shows (the one-page plan, 2026-11-27: the sand table stays
+ * at full frame rate while the battle's world is prepared): the same showing as warmUp, but each frame only a batch of
+ * the meshes not yet drawn is shown and drawn with `draw` (off the screen: the caller's render target), so the shader
+ * building a draw causes (three's node building, on the main thread) is spread over frames, SLICE.budgetMs at most of
+ * each, the batch sized from the last one's time. The draw is the real chain (the shadow pass, the post chain's
+ * targets), so what it builds is what the battle uses. Stopped by `signal` (the scene put back as it was). */
+export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void>, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<{ frames: number; meshes: number }> {
+  const undo: (() => void)[] = [], meshes: THREE.Object3D[] = [];
+  scene.traverse(o => {
+    if ((o as THREE.Light).isLight) return;
+    if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
+    if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
+    const inst = o as THREE.InstancedMesh;
+    if (inst.isInstancedMesh && inst.count === 0) { inst.count = 1; undo.push(() => { inst.count = 0; }); }
+    if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) meshes.push(o);
+  });
+  // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)
+  for (const m of meshes) m.visible = false;
+  let at = 0, batch: number = SLICE.first, frames = 0;
+  try {
+    while (at < meshes.length) {
+      signal?.throwIfAborted();
+      await nextFrame();
+      const end = Math.min(meshes.length, at + batch);
+      for (let k = at; k < end; k++) meshes[k]!.visible = true;
+      const t = performance.now();
+      await draw();
+      const ms = performance.now() - t;
+      for (let k = at; k < end; k++) meshes[k]!.visible = false;
+      at = end;
+      frames++;
+      onProgress?.(at / meshes.length);
+      // (The next batch sized to the budget from this one's time a mesh; doubled at most, never under one.)
+      batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, ms)) * batch)));
+    }
+    // (No last draw with all shown: every mesh has been drawn in its batch, and one draw of all of it was one frame of
+    // seconds, its every buffer sent at once.)
+  } finally {
+    for (const m of meshes) m.visible = true;
+    for (const u of undo.reverse()) u();
+  }
+  return { frames, meshes: meshes.length };
+}
+
+/** Uploads every texture `scene`'s materials hold, one after another, a frame given back once SLICE.budgetMs is spent
+ * (renderer.initTexture: a texture's first upload done here, not inside the first draw that uses it, where all of a
+ * world's came at once: seconds of writeTexture in one frame behind the sand table). Stopped by `signal`. */
+export async function uploadInSlices(renderer: THREE.WebGPURenderer, scene: THREE.Scene, signal?: AbortSignal, extra: readonly THREE.Object3D[] = []): Promise<{ textures: number; frames: number; longestMs: number }> {
+  const all = [...texturesInScene(scene), ...extra.flatMap(o => texturesInScene(o))];
+  let sliceAt = performance.now(), frames = 0, longest = 0;
+  for (const t of all) {
+    signal?.throwIfAborted();
+    const at = performance.now();
+    renderer.initTexture(t);
+    longest = Math.max(longest, performance.now() - at);
+    if (performance.now() - sliceAt >= SLICE.budgetMs) { await nextFrame(); frames++; sliceAt = performance.now(); }
+  }
+  return { textures: all.length, frames, longestMs: Math.round(longest) };
+}

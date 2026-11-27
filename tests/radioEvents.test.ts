@@ -135,19 +135,6 @@ describe('the amphibians, SURF', () => {
   });
 });
 
-describe('the waves past the list, BRIDGE played slowly', () => {
-  const { events, m } = heard('luebeck-3', 'careful', 900);
-
-  it('names the entry the waves past the list come from, marked as the tail', () => {
-    const tail = (of(events, 'waveIn') as Extract<RadioEvent, { is: 'waveIn' }>[]).filter(e => e.tail);
-    expect(tail.length).toBeGreaterThan(0);
-    for (const e of tail) {
-      expect(e.wave).toBeGreaterThan(m.waves.list.length);
-      expect(e.from).toBe(m.spoken![m.waves.list[(e.wave - 1) % m.waves.list.length]!.entry]);
-    }
-  });
-});
-
 describe('the battle nudged', () => {
   const m = MISSIONS['geisa-1']!, c = CHAPTER_OF['geisa-1']!;
   const fresh = () => startMission(graphOf('geisa-1'), B, m, c.start, c.offers);

@@ -14,6 +14,7 @@ import { houseShapesInPieces, type Footprint, type Shapes, type Trim } from './h
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
+import { sharedGeometry } from '../disposeScene';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
@@ -131,7 +132,7 @@ async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<T
     if (!mesh) return;
     const mine = [];
     for (let k = 0; k < at.length / 5; k++) if (at[5 * k + 4] === kind) mine.push(k);
-    const inst = new THREE.InstancedMesh(mesh.geometry, sheet, Math.max(1, mine.length));
+    const inst = new THREE.InstancedMesh(sharedGeometry(mesh.geometry), sheet, Math.max(1, mine.length));
     mine.forEach((k, c) => m.compose(new THREE.Vector3(at[5 * k]!, at[5 * k + 2]!, -at[5 * k + 1]!), q.setFromAxisAngle(up, at[5 * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c));
     inst.count = mine.length;
     inst.castShadow = inst.receiveShadow = true;
