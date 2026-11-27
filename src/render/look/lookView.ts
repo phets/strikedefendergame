@@ -279,6 +279,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const fade: { quad: THREE.QuadMesh | null; mat: THREE.MeshBasicNodeMaterial | null; at: number; seconds: number } = { quad: null, mat: null, at: NaN, seconds: 0.4 };
   // (Its strength a uniform of its own: the material's opacity, set between frames, did not reach the quad's draw.)
   const fadeLeft = uniform(1);
+  // The battle landed (the lead's AAA review, 2026-11-27: the HUD comes in only then, never over the dive): the fade
+  // from the table done, or a battle's first frame where there was none: 'strike:landed' on the window, once a battle
+  // (a new fade, the next battle's, waits for its own end).
+  let landed = false;
+  const land = () => { if (landed || fade.quad) return; landed = true; dispatchEvent(new CustomEvent('strike:landed', { detail: { at: performance.now() } })); };
   const fadeOver = () => {
     if (!fade.quad || !fade.mat) return;
     const now = performance.now();
@@ -443,7 +448,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const submit = performance.now();
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
-      void look.render().then(() => { fadeOver(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void look.render().then(() => { fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -474,6 +479,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       fade.quad = new THREE.QuadMesh(fade.mat);
       fade.at = NaN;
       fade.seconds = seconds;
+      landed = false;
     },
     dispose() {
       fade.mat?.dispose();
