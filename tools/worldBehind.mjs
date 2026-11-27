@@ -94,8 +94,13 @@ try {
       await page.waitForTimeout(3000); seen.push({ at: `freed ${k}`, cardMb: card() });
     }
     console.log(JSON.stringify({ card: seen }));
-    const freed = mem.filter(m => m.at.startsWith('freed')), first = freed[0], lastOne = freed[freed.length - 1];
-    if (first && lastOne && lastOne.mb > first.mb * 1.15 + 20) { console.error(`worldBehind: GPU memory grew over the trips, ${first.mb} -> ${lastOne.mb} MB`); code = 1; }
+    // The gate: freed, the card's memory back where the first free left it, within WORLD_GROW_MB (other processes move it).
+    const freedCard = seen.filter(m => m.at.startsWith('freed') && m.cardMb !== null), most = Number(process.env.WORLD_GROW_MB ?? 150);
+    if (freedCard.length > 1 && freedCard[freedCard.length - 1].cardMb - freedCard[0].cardMb > most) { console.error(`worldBehind: the card's memory grew over the trips, ${freedCard[0].cardMb} -> ${freedCard[freedCard.length - 1].cardMb} MB`); code = 1; }
+    const built = seen.filter(m => m.at.startsWith('built') && m.cardMb !== null);
+    if (built.length && seen[0].cardMb !== null) console.log(JSON.stringify({ worldMb: Math.max(...built.map(b => b.cardMb)) - seen[0].cardMb }));
+    // (three's own counts are not the gate: they count a buffer once for each view of it, a pass's, and never discount
+    // the views of a buffer already destroyed, so they grow where the card's memory does not.)
   }
   const most = Number(process.env.WORLD_MAX_WORST ?? NaN);
   if (!Number.isNaN(most) && r.worst > most) code = 1;
