@@ -37,6 +37,9 @@ const EARLY_S = 2, EARLY_MS = 100;
 /** The longest gap between two of the page's frames allowed from the table's first frame to a battle's first, ms (a
  * frame over the 16.6 ms budget shows as a 33 ms gap at 60 Hz), and the trips to the battle and back after the first. */
 const LATE_MS = 25, TRIPS = 3;
+/** Whether a late frame off the battle fails the check, or is only reported: reported for now (the lead, 2026-11-27:
+ * the table's loading stalls are fixed in their own PR, which sets this back to true; the other gates stay strict). */
+const IS_LATE_GATED = false;
 /** How much the page's JS heap and its GPU textures may grow from the first trip to the last (a leak grows each). */
 const GROWTH = 1.15;
 
@@ -144,7 +147,8 @@ try {
   const watched = await page.evaluate(() => window.__smokeOwner);
   if (watched.sawLoading) errors.push('the loading screen was seen after the table had drawn');
   const late = Math.max(0, ...watched.late);
-  if (late > LATE_MS) errors.push(`a frame came late while no battle drew: ${late} ms between two (${watched.late.length} over ${LATE_MS} ms)`);
+  const lateIs = `a frame came late while no battle drew: ${late} ms between two (${watched.late.length} over ${LATE_MS} ms)`;
+  if (late > LATE_MS) { if (IS_LATE_GATED) errors.push(lateIs); else steps.push(`REPORTED, not gated: ${lateIs}`); }
   // The table's p99 gap (the target is 16.6 ms, as for the battle; only the hard limit above fails the check here, on a
   // machine the other sessions share).
   const gaps = [...watched.gaps].sort((a, b) => a - b), p99 = gaps.length ? gaps[Math.floor(0.99 * (gaps.length - 1))] : 0;
