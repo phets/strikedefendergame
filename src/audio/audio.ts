@@ -17,6 +17,7 @@ import { blast, cookOff, sizeOf } from './blast';
 import { gunStartOf, latencyOf, loadClips, playClip, preloadClips } from './clips';
 import { clickOf, latch } from './clicks';
 import { dangerOf, Music } from './music';
+import { onNearMiss } from '../render/nearMiss';
 
 /** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
  * `window.__audio.heard`, never by the game. */
@@ -119,7 +120,14 @@ export function createAudio(): GameAudio {
   }, { capture: true });
 
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
-  let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false;
+  let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
+  // A chunk of debris thrown at the camera (the picture's, src/render/nearMiss.ts): its whoosh, loudest as it passes
+  // (its game time on the sound's clock, early by the device's latency), panned to its side; none while paused.
+  onNearMiss(e => {
+    if (!started || started.ctx.state !== 'running' || wasPaused) return;
+    const ctx = started.ctx, latencyS = Math.min(0.5, (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0));
+    sfx.whoosh(ctx, started.buses.world, e.side, sfx.soundTimeOf(ctx.currentTime, e.passAt, lastT, lastSpeed, latencyS));
+  });
   return {
     get started() { return started; },
     get music() { return music; },
@@ -134,7 +142,7 @@ export function createAudio(): GameAudio {
       const found = cues.next(s);
       if (!started || started.ctx.state !== 'running') return;
       const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
-      lastT = s.clock.time;
+      lastT = s.clock.time; lastSpeed = Math.max(0.1, s.clock.speed);
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
       for (const c of found) play(ctx, buses, ear, c, music);
       music?.setMood({ danger: dangerIn(s) });

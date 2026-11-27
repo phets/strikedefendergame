@@ -271,3 +271,26 @@ export function starFailed(ctx: BaseAudioContext, out: AudioNode, t = ctx.curren
   tone(ctx, lp, { t, type: 'sawtooth', hz0: 220, hz1: 140, peak: 0.12, attackS: 0.004, decayS: 0.35 });
   tone(ctx, lp, { t: t + 0.02, type: 'sawtooth', hz0: 224, hz1: 142, peak: 0.08, attackS: 0.004, decayS: 0.35 });
 }
+
+/** A chunk of debris whooshing past the camera on screen side `side` (−1 left, 1 right), loudest at `passAt`: rushing
+ * air swelling over `riseS` as its pitch climbs, then torn away fast and falling (its Doppler), swept across to its side. */
+export function whoosh(ctx: BaseAudioContext, to: AudioNode, side: -1 | 1, passAt: number, riseS = 0.7): void {
+  const { white } = noiseOf(ctx), t0 = Math.max(ctx.currentTime, passAt - riseS), end = passAt + 0.45;
+  const src = noise(ctx, white), band = filter(ctx, 'bandpass', 500, 1.4), low = filter(ctx, 'lowpass', 6000), g = ctx.createGain(), pan = ctx.createStereoPanner();
+  band.frequency.setValueAtTime(500, t0); band.frequency.exponentialRampToValueAtTime(2600, passAt); band.frequency.exponentialRampToValueAtTime(700, end);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, passAt - 0.3); g.gain.linearRampToValueAtTime(2.4, passAt); g.gain.exponentialRampToValueAtTime(0.0001, end);
+  pan.pan.setValueAtTime(side * 0.2, t0); pan.pan.linearRampToValueAtTime(side * 0.9, passAt + 0.1);
+  // Its rush driven into a soft clip, so it is loud for its moment and its peaks stay under -1 dBFS.
+  const clip = ctx.createWaveShaper(), curve = new Float32Array(1024);
+  for (let k = 0; k < curve.length; k++) curve[k] = 0.8 * Math.tanh(1.6 * ((k / (curve.length - 1)) * 2 - 1));
+  clip.curve = curve;
+  src.connect(band).connect(low).connect(g).connect(clip).connect(pan).connect(to);
+  src.start(t0, Math.random() * 1.5); src.stop(end + 0.05);
+  src.onended = () => pan.disconnect();
+}
+
+/** Game time `gameAt` on the audio clock, `now` the clock as game time was `gameNow` at `speed`, early by the device's
+ * `latencyS` so it is heard then. */
+export function soundTimeOf(now: number, gameAt: number, gameNow: number, speed: number, latencyS: number): number {
+  return now + (gameAt - gameNow) / Math.max(0.1, speed) - latencyS;
+}
