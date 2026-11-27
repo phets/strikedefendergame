@@ -8,7 +8,6 @@
  * @module
  */
 import { frameSteps, newClock } from '../rules/clock';
-import { clockPlate } from '../ui/clockPlate';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
@@ -18,7 +17,7 @@ import { cuesOf, starsOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
-import { waveStrip } from '../ui/waveStrip';
+import { stopwatch } from '../ui/stopwatch';
 import { feedback } from '../ui/feedback';
 import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
@@ -261,7 +260,6 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   const shop = economyPanel(root.appendChild(document.createElement('div')));
-  const strip = waveStrip(root.appendChild(document.createElement('div')));
   // What the mission's stars ask, live (src/ui/objectives.ts).
   const goals = objectives(root.appendChild(document.createElement('div')), signal);
   // The request tray: an item bought is on its way (the rules take the purchase).
@@ -283,7 +281,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
   // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
   const panel = pausePanel(pauseActionsOf(audio, clock), root, signal);
-  const plate = clockPlate(status, clock, () => panel.toggle(), signal);
+  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
+  // wave's strip; in the view's overlay where it has one.
+  const watch = await stopwatch(status, clock, () => panel.toggle(), gpu.renderer, signal);
+  // (?nowatch: a test switch for the measures, the watch left out of the picture.)
+  if (view.overlay && !new URLSearchParams(location.search).has('nowatch')) watch.attach(view.overlay);
+  signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -503,10 +506,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     list.update(hud.assets);
     shop.update(hud);
     tray.update(hud.shop);
-    strip.update(hud);
     keepTrails();
     // No words: the time, a pause sign, the speed.
-    plate.update(battle.time, isLost(battle));
+    watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
     goals.update(starsOf(hud), orders.isDrawing());

@@ -313,6 +313,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
+    overlay: look.overlay,
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; },
     draw(s: Snapshot) {

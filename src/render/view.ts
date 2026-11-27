@@ -101,6 +101,9 @@ export interface View {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   /** The metres one screen pixel covers at a point of the rules' frame (marks drawn on the ground keep a screen size). */
   metresPerPx(p: { x: number; y: number; z: number }): number;
+  /** What stands over the world in screen space (the stopwatch, the look's aircraft window): a scene and its camera,
+   * drawn over the picture each frame it is drawn. */
+  readonly overlay?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   dispose(): void;
 }
 
@@ -139,19 +142,23 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
   /** The metres one pixel covers at a point of the rules' frame. */
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
 
+  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
   const view: View = {
-    backend,
+    backend, overlay,
     draw(s) {
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();
       units.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       planes.update(s.aircraft, perPx);
       renderer.render(scene, cam);
+      // The overlay over it (the stopwatch): the picture kept, the depth cleared.
+      if (overlay.scene.children.length) { renderer.autoClearColor = false; renderer.render(overlay.scene, overlay.camera); renderer.autoClearColor = true; }
     },
     resize(w, h) {
       renderer.setSize(w, h, false);
       cam.aspect = w / Math.max(1, h);
       cam.updateProjectionMatrix();
+      overlay.camera.aspect = cam.aspect; overlay.camera.updateProjectionMatrix();
     },
     groundAt(px, py) {
       const r = canvas.getBoundingClientRect();
