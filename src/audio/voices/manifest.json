@@ -1,0 +1,4848 @@
+{
+ "about": "The strike game radio clips (radio-lines.md). Each clip: tier (1 first), speaker, event, variant id, display text, file (relative to this folder; same text shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.",
+ "voices": {
+  "hog": "Roger",
+  "viper": "Liam",
+  "pig": "Eric",
+  "buff": "Brian",
+  "weasel": "Chris",
+  "cobra": "Callum",
+  "light": "Will",
+  "heavy": "Adam",
+  "controller": "Matilda"
+ },
+ "clips": [
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Hog one-one, wilco, on my way.",
+   "file": "vo-hog11-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "One-one, on my way.",
+   "file": "vo-hog11-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Hog one-one, inbound.",
+   "file": "vo-hog11-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Viper two-one, wilco, inbound.",
+   "file": "vo-viper21-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Two-one, on the way.",
+   "file": "vo-viper21-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Viper two-one, inbound.",
+   "file": "vo-viper21-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Pig four-one, inbound low.",
+   "file": "vo-pig41-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Four-one, wilco.",
+   "file": "vo-pig41-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Pig four-one, on the way.",
+   "file": "vo-pig41-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Buff three-one, coming round.",
+   "file": "vo-buff31-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Three-one, wilco.",
+   "file": "vo-buff31-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Buff three-one, on our way.",
+   "file": "vo-buff31-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Weasel five-one, hunting.",
+   "file": "vo-weasel51-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Five-one, wilco.",
+   "file": "vo-weasel51-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Weasel five-one, on the way.",
+   "file": "vo-weasel51-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Cobra six-one, moving.",
+   "file": "vo-cobra61-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Six-one, wilco.",
+   "file": "vo-cobra61-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Cobra six-one, on the way.",
+   "file": "vo-cobra61-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Light, fire mission.",
+   "file": "vo-light-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Light, fire mission, out.",
+   "file": "vo-light-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Light, wilco.",
+   "file": "vo-light-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Heavy, fire mission.",
+   "file": "vo-heavy-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Heavy, fire mission, out.",
+   "file": "vo-heavy-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Heavy, wilco.",
+   "file": "vo-heavy-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "One-one, in.",
+   "file": "vo-hog11-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Hog one-one, rolling in.",
+   "file": "vo-hog11-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "One-one, in hot.",
+   "file": "vo-hog11-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "Two-one, in.",
+   "file": "vo-viper21-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Viper two-one, in hot.",
+   "file": "vo-viper21-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "Two-one, rolling in.",
+   "file": "vo-viper21-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "Four-one, in.",
+   "file": "vo-pig41-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Pig four-one, running in.",
+   "file": "vo-pig41-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "Four-one, on the run.",
+   "file": "vo-pig41-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "Three-one, on the run.",
+   "file": "vo-buff31-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Buff three-one, in.",
+   "file": "vo-buff31-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "Three-one, steady.",
+   "file": "vo-buff31-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "Five-one, in.",
+   "file": "vo-weasel51-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Weasel five-one, in.",
+   "file": "vo-weasel51-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "Five-one, got him.",
+   "file": "vo-weasel51-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "Six-one, up.",
+   "file": "vo-cobra61-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Cobra six-one, popping up.",
+   "file": "vo-cobra61-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "Six-one, in.",
+   "file": "vo-cobra61-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Guns, guns.",
+   "file": "vo-hog11-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Guns.",
+   "file": "vo-hog11-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "One-one, guns.",
+   "file": "vo-hog11-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Rifle.",
+   "file": "vo-viper21-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Rifle, rifle.",
+   "file": "vo-viper21-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Two-one, rifle.",
+   "file": "vo-viper21-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Bombs off.",
+   "file": "vo-pig41-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Pickle.",
+   "file": "vo-pig41-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Four-one, bombs off.",
+   "file": "vo-pig41-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Bombs away.",
+   "file": "vo-buff31-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Release.",
+   "file": "vo-buff31-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Three-one, bombs away.",
+   "file": "vo-buff31-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Magnum.",
+   "file": "vo-weasel51-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Magnum, magnum.",
+   "file": "vo-weasel51-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Five-one, magnum.",
+   "file": "vo-weasel51-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Missile away.",
+   "file": "vo-cobra61-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "TOW away.",
+   "file": "vo-cobra61-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Six-one, missile away.",
+   "file": "vo-cobra61-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Shot.",
+   "file": "vo-light-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Shot, over.",
+   "file": "vo-light-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "On the way.",
+   "file": "vo-light-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Shot.",
+   "file": "vo-heavy-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "On the way.",
+   "file": "vo-heavy-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Shot, over.",
+   "file": "vo-heavy-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "One-one, taking fire!",
+   "file": "vo-hog11-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "One-one, hit, still flying.",
+   "file": "vo-hog11-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Hog one-one, I'm hit!",
+   "file": "vo-hog11-hit-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "Two-one, taking fire!",
+   "file": "vo-viper21-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "Two-one, I'm hit!",
+   "file": "vo-viper21-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Viper two-one, hit, hit!",
+   "file": "vo-viper21-hit-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "Four-one, taking fire!",
+   "file": "vo-pig41-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "Four-one, we're hit!",
+   "file": "vo-pig41-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Pig four-one, hit, still going.",
+   "file": "vo-pig41-hit-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "Three-one, missile, we're hit!",
+   "file": "vo-buff31-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "Three-one, taking hits.",
+   "file": "vo-buff31-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Buff three-one, we're hit, still flying.",
+   "file": "vo-buff31-hit-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "Five-one, taking fire!",
+   "file": "vo-weasel51-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "Five-one, I'm hit!",
+   "file": "vo-weasel51-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Weasel five-one, hit!",
+   "file": "vo-weasel51-hit-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "Six-one, taking fire!",
+   "file": "vo-cobra61-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "Six-one, hit, still up.",
+   "file": "vo-cobra61-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Cobra six-one, I'm hit!",
+   "file": "vo-cobra61-hit-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "One-one, off and heading home.",
+   "file": "vo-hog11-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Hog one-one, Winchester, going home.",
+   "file": "vo-hog11-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "One-one, off.",
+   "file": "vo-hog11-rtb-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "Two-one, off, heading home.",
+   "file": "vo-viper21-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Viper two-one, Winchester.",
+   "file": "vo-viper21-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "Two-one, off.",
+   "file": "vo-viper21-rtb-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "Four-one, off, heading home.",
+   "file": "vo-pig41-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Pig four-one, off target.",
+   "file": "vo-pig41-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "Four-one, going home.",
+   "file": "vo-pig41-rtb-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "Three-one, off target, heading home.",
+   "file": "vo-buff31-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Buff three-one, turning for home.",
+   "file": "vo-buff31-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "Three-one, off.",
+   "file": "vo-buff31-rtb-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "Five-one, off, heading home.",
+   "file": "vo-weasel51-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Weasel five-one, Winchester.",
+   "file": "vo-weasel51-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "Five-one, off.",
+   "file": "vo-weasel51-rtb-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "Six-one, Winchester, going back.",
+   "file": "vo-cobra61-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Cobra six-one, moving back.",
+   "file": "vo-cobra61-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "Six-one, off.",
+   "file": "vo-cobra61-rtb-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Hog one-one, rearmed and ready.",
+   "file": "vo-hog11-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "One-one, back up, ready.",
+   "file": "vo-hog11-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Hog one-one, ready.",
+   "file": "vo-hog11-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Viper two-one, rearmed, ready.",
+   "file": "vo-viper21-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Two-one, ready.",
+   "file": "vo-viper21-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Viper two-one, up and ready.",
+   "file": "vo-viper21-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Pig four-one, rearmed, ready.",
+   "file": "vo-pig41-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Four-one, ready.",
+   "file": "vo-pig41-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Pig four-one, loaded up, ready.",
+   "file": "vo-pig41-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Buff three-one, loaded and ready.",
+   "file": "vo-buff31-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Three-one, ready when you are.",
+   "file": "vo-buff31-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Buff three-one, ready.",
+   "file": "vo-buff31-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Weasel five-one, rearmed, ready.",
+   "file": "vo-weasel51-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Five-one, ready to hunt.",
+   "file": "vo-weasel51-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Weasel five-one, ready.",
+   "file": "vo-weasel51-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Cobra six-one, rearmed, ready.",
+   "file": "vo-cobra61-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Six-one, ready.",
+   "file": "vo-cobra61-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Cobra six-one, back up.",
+   "file": "vo-cobra61-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Light, guns up.",
+   "file": "vo-light-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Light, ready to fire.",
+   "file": "vo-light-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Light, up.",
+   "file": "vo-light-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Heavy, guns up.",
+   "file": "vo-heavy-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Heavy, ready.",
+   "file": "vo-heavy-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Heavy, guns up, ready.",
+   "file": "vo-heavy-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good hit, one down.",
+   "file": "vo-hog11-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good hits, two down.",
+   "file": "vo-hog11-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good hits, three down.",
+   "file": "vo-hog11-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good hits, four down.",
+   "file": "vo-hog11-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good hits, five down.",
+   "file": "vo-hog11-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good hits, six down.",
+   "file": "vo-hog11-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good hits, seven down.",
+   "file": "vo-hog11-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good hits, eight down.",
+   "file": "vo-hog11-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good hits, nine down.",
+   "file": "vo-hog11-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good hits, ten down.",
+   "file": "vo-hog11-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "One-one, one down.",
+   "file": "vo-hog11-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "One-one, two down.",
+   "file": "vo-hog11-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "One-one, three down.",
+   "file": "vo-hog11-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "One-one, four down.",
+   "file": "vo-hog11-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "One-one, five down.",
+   "file": "vo-hog11-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "One-one, six down.",
+   "file": "vo-hog11-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "One-one, seven down.",
+   "file": "vo-hog11-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "One-one, eight down.",
+   "file": "vo-hog11-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "One-one, nine down.",
+   "file": "vo-hog11-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "One-one, ten down.",
+   "file": "vo-hog11-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "That's one.",
+   "file": "vo-hog11-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "That's two.",
+   "file": "vo-hog11-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "That's three.",
+   "file": "vo-hog11-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "That's four.",
+   "file": "vo-hog11-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "That's five.",
+   "file": "vo-hog11-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "That's six.",
+   "file": "vo-hog11-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "That's seven.",
+   "file": "vo-hog11-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "That's eight.",
+   "file": "vo-hog11-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "That's nine.",
+   "file": "vo-hog11-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "That's ten.",
+   "file": "vo-hog11-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-hog11-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-hog11-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-hog11-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good hit, one down!",
+   "file": "vo-viper21-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good hits, two down!",
+   "file": "vo-viper21-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good hits, three down!",
+   "file": "vo-viper21-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good hits, four down!",
+   "file": "vo-viper21-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good hits, five down!",
+   "file": "vo-viper21-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good hits, six down!",
+   "file": "vo-viper21-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good hits, seven down!",
+   "file": "vo-viper21-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good hits, eight down!",
+   "file": "vo-viper21-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good hits, nine down!",
+   "file": "vo-viper21-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good hits, ten down!",
+   "file": "vo-viper21-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Two-one, one down.",
+   "file": "vo-viper21-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Two-one, two down.",
+   "file": "vo-viper21-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Two-one, three down.",
+   "file": "vo-viper21-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Two-one, four down.",
+   "file": "vo-viper21-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Two-one, five down.",
+   "file": "vo-viper21-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Two-one, six down.",
+   "file": "vo-viper21-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Two-one, seven down.",
+   "file": "vo-viper21-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Two-one, eight down.",
+   "file": "vo-viper21-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Two-one, nine down.",
+   "file": "vo-viper21-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Two-one, ten down.",
+   "file": "vo-viper21-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "Splash one.",
+   "file": "vo-viper21-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Splash two.",
+   "file": "vo-viper21-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Splash three.",
+   "file": "vo-viper21-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Splash four.",
+   "file": "vo-viper21-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Splash five.",
+   "file": "vo-viper21-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Splash six.",
+   "file": "vo-viper21-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Splash seven.",
+   "file": "vo-viper21-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Splash eight.",
+   "file": "vo-viper21-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Splash nine.",
+   "file": "vo-viper21-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Splash ten.",
+   "file": "vo-viper21-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-viper21-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-viper21-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "viper",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-viper21-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good bombs, one down.",
+   "file": "vo-pig41-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good bombs, two down.",
+   "file": "vo-pig41-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good bombs, three down.",
+   "file": "vo-pig41-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good bombs, four down.",
+   "file": "vo-pig41-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good bombs, five down.",
+   "file": "vo-pig41-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good bombs, six down.",
+   "file": "vo-pig41-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good bombs, seven down.",
+   "file": "vo-pig41-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good bombs, eight down.",
+   "file": "vo-pig41-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good bombs, nine down.",
+   "file": "vo-pig41-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good bombs, ten down.",
+   "file": "vo-pig41-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Four-one, one down.",
+   "file": "vo-pig41-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Four-one, two down.",
+   "file": "vo-pig41-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Four-one, three down.",
+   "file": "vo-pig41-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Four-one, four down.",
+   "file": "vo-pig41-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Four-one, five down.",
+   "file": "vo-pig41-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Four-one, six down.",
+   "file": "vo-pig41-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Four-one, seven down.",
+   "file": "vo-pig41-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Four-one, eight down.",
+   "file": "vo-pig41-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Four-one, nine down.",
+   "file": "vo-pig41-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Four-one, ten down.",
+   "file": "vo-pig41-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "One down.",
+   "file": "vo-pig41-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Two down.",
+   "file": "vo-pig41-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Three down.",
+   "file": "vo-pig41-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Four down.",
+   "file": "vo-pig41-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Five down.",
+   "file": "vo-pig41-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Six down.",
+   "file": "vo-pig41-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Seven down.",
+   "file": "vo-pig41-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Eight down.",
+   "file": "vo-pig41-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Nine down.",
+   "file": "vo-pig41-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Ten down.",
+   "file": "vo-pig41-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-pig41-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-pig41-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "pig",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-pig41-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good bombs, one down.",
+   "file": "vo-buff31-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good bombs, two down.",
+   "file": "vo-buff31-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good bombs, three down.",
+   "file": "vo-buff31-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good bombs, four down.",
+   "file": "vo-buff31-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good bombs, five down.",
+   "file": "vo-buff31-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good bombs, six down.",
+   "file": "vo-buff31-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good bombs, seven down.",
+   "file": "vo-buff31-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good bombs, eight down.",
+   "file": "vo-buff31-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good bombs, nine down.",
+   "file": "vo-buff31-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good bombs, ten down.",
+   "file": "vo-buff31-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Three-one, one down, by the look of it.",
+   "file": "vo-buff31-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Three-one, two down, by the look of it.",
+   "file": "vo-buff31-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Three-one, three down, by the look of it.",
+   "file": "vo-buff31-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Three-one, four down, by the look of it.",
+   "file": "vo-buff31-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Three-one, five down, by the look of it.",
+   "file": "vo-buff31-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Three-one, six down, by the look of it.",
+   "file": "vo-buff31-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Three-one, seven down, by the look of it.",
+   "file": "vo-buff31-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Three-one, eight down, by the look of it.",
+   "file": "vo-buff31-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Three-one, nine down, by the look of it.",
+   "file": "vo-buff31-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Three-one, ten down, by the look of it.",
+   "file": "vo-buff31-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "One down.",
+   "file": "vo-buff31-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Two down.",
+   "file": "vo-buff31-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Three down.",
+   "file": "vo-buff31-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Four down.",
+   "file": "vo-buff31-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Five down.",
+   "file": "vo-buff31-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Six down.",
+   "file": "vo-buff31-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Seven down.",
+   "file": "vo-buff31-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Eight down.",
+   "file": "vo-buff31-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Nine down.",
+   "file": "vo-buff31-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Ten down.",
+   "file": "vo-buff31-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-buff31-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-buff31-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "buff",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-buff31-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good kill.",
+   "file": "vo-weasel51-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good kills, two.",
+   "file": "vo-weasel51-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good kills, three.",
+   "file": "vo-weasel51-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good kills, four.",
+   "file": "vo-weasel51-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good kills, five.",
+   "file": "vo-weasel51-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good kills, six.",
+   "file": "vo-weasel51-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good kills, seven.",
+   "file": "vo-weasel51-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good kills, eight.",
+   "file": "vo-weasel51-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good kills, nine.",
+   "file": "vo-weasel51-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good kills, ten.",
+   "file": "vo-weasel51-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Five-one, launcher down.",
+   "file": "vo-weasel51-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Five-one, two launchers down.",
+   "file": "vo-weasel51-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Five-one, three launchers down.",
+   "file": "vo-weasel51-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Five-one, four launchers down.",
+   "file": "vo-weasel51-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Five-one, five launchers down.",
+   "file": "vo-weasel51-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Five-one, six launchers down.",
+   "file": "vo-weasel51-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Five-one, seven launchers down.",
+   "file": "vo-weasel51-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Five-one, eight launchers down.",
+   "file": "vo-weasel51-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Five-one, nine launchers down.",
+   "file": "vo-weasel51-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Five-one, ten launchers down.",
+   "file": "vo-weasel51-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "That one's quiet.",
+   "file": "vo-weasel51-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Two quiet.",
+   "file": "vo-weasel51-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Three quiet.",
+   "file": "vo-weasel51-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Four quiet.",
+   "file": "vo-weasel51-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Five quiet.",
+   "file": "vo-weasel51-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Six quiet.",
+   "file": "vo-weasel51-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Seven quiet.",
+   "file": "vo-weasel51-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Eight quiet.",
+   "file": "vo-weasel51-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Nine quiet.",
+   "file": "vo-weasel51-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Ten quiet.",
+   "file": "vo-weasel51-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good kills, lots of them.",
+   "file": "vo-weasel51-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "weasel",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-weasel51-killlots-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good hit, one down.",
+   "file": "vo-cobra61-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good hit, two down.",
+   "file": "vo-cobra61-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good hit, three down.",
+   "file": "vo-cobra61-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good hit, four down.",
+   "file": "vo-cobra61-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good hit, five down.",
+   "file": "vo-cobra61-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good hit, six down.",
+   "file": "vo-cobra61-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good hit, seven down.",
+   "file": "vo-cobra61-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good hit, eight down.",
+   "file": "vo-cobra61-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good hit, nine down.",
+   "file": "vo-cobra61-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good hit, ten down.",
+   "file": "vo-cobra61-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Six-one, one down.",
+   "file": "vo-cobra61-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Six-one, two down.",
+   "file": "vo-cobra61-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Six-one, three down.",
+   "file": "vo-cobra61-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Six-one, four down.",
+   "file": "vo-cobra61-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Six-one, five down.",
+   "file": "vo-cobra61-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Six-one, six down.",
+   "file": "vo-cobra61-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Six-one, seven down.",
+   "file": "vo-cobra61-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Six-one, eight down.",
+   "file": "vo-cobra61-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Six-one, nine down.",
+   "file": "vo-cobra61-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Six-one, ten down.",
+   "file": "vo-cobra61-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "Got one.",
+   "file": "vo-cobra61-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Got two.",
+   "file": "vo-cobra61-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Got three.",
+   "file": "vo-cobra61-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Got four.",
+   "file": "vo-cobra61-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Got five.",
+   "file": "vo-cobra61-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Got six.",
+   "file": "vo-cobra61-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Got seven.",
+   "file": "vo-cobra61-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Got eight.",
+   "file": "vo-cobra61-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Got nine.",
+   "file": "vo-cobra61-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Got ten.",
+   "file": "vo-cobra61-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-cobra61-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-cobra61-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "cobra",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-cobra61-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Light, good effect, one down.",
+   "file": "vo-light-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Light, good effect, two down.",
+   "file": "vo-light-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Light, good effect, three down.",
+   "file": "vo-light-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Light, good effect, four down.",
+   "file": "vo-light-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Light, good effect, five down.",
+   "file": "vo-light-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Light, good effect, six down.",
+   "file": "vo-light-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Light, good effect, seven down.",
+   "file": "vo-light-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Light, good effect, eight down.",
+   "file": "vo-light-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Light, good effect, nine down.",
+   "file": "vo-light-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Light, good effect, ten down.",
+   "file": "vo-light-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Light, one down.",
+   "file": "vo-light-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Light, two down.",
+   "file": "vo-light-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Light, three down.",
+   "file": "vo-light-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Light, four down.",
+   "file": "vo-light-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Light, five down.",
+   "file": "vo-light-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Light, six down.",
+   "file": "vo-light-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Light, seven down.",
+   "file": "vo-light-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Light, eight down.",
+   "file": "vo-light-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Light, nine down.",
+   "file": "vo-light-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Light, ten down.",
+   "file": "vo-light-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "One down.",
+   "file": "vo-light-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Two down.",
+   "file": "vo-light-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Three down.",
+   "file": "vo-light-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Four down.",
+   "file": "vo-light-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Five down.",
+   "file": "vo-light-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Six down.",
+   "file": "vo-light-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Seven down.",
+   "file": "vo-light-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Eight down.",
+   "file": "vo-light-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Nine down.",
+   "file": "vo-light-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Ten down.",
+   "file": "vo-light-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-light-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-light-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "light",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-light-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Heavy, good effect, one down.",
+   "file": "vo-heavy-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Heavy, good effect, two down.",
+   "file": "vo-heavy-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Heavy, good effect, three down.",
+   "file": "vo-heavy-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Heavy, good effect, four down.",
+   "file": "vo-heavy-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Heavy, good effect, five down.",
+   "file": "vo-heavy-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Heavy, good effect, six down.",
+   "file": "vo-heavy-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Heavy, good effect, seven down.",
+   "file": "vo-heavy-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Heavy, good effect, eight down.",
+   "file": "vo-heavy-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Heavy, good effect, nine down.",
+   "file": "vo-heavy-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Heavy, good effect, ten down.",
+   "file": "vo-heavy-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Heavy, one down.",
+   "file": "vo-heavy-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Heavy, two down.",
+   "file": "vo-heavy-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Heavy, three down.",
+   "file": "vo-heavy-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Heavy, four down.",
+   "file": "vo-heavy-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Heavy, five down.",
+   "file": "vo-heavy-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Heavy, six down.",
+   "file": "vo-heavy-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Heavy, seven down.",
+   "file": "vo-heavy-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Heavy, eight down.",
+   "file": "vo-heavy-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Heavy, nine down.",
+   "file": "vo-heavy-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Heavy, ten down.",
+   "file": "vo-heavy-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "One down.",
+   "file": "vo-heavy-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "Two down.",
+   "file": "vo-heavy-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "Three down.",
+   "file": "vo-heavy-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "Four down.",
+   "file": "vo-heavy-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "Five down.",
+   "file": "vo-heavy-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "Six down.",
+   "file": "vo-heavy-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "Seven down.",
+   "file": "vo-heavy-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "Eight down.",
+   "file": "vo-heavy-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "Nine down.",
+   "file": "vo-heavy-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "Ten down.",
+   "file": "vo-heavy-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-heavy-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-heavy-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "heavy",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-heavy-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-hog-1",
+   "text": "Hog one-one is down.",
+   "file": "vo-ctl-lost-hog11-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-hog-2",
+   "text": "We've lost Hog one-one.",
+   "file": "vo-ctl-lost-hog11-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-hog-3",
+   "text": "Hog one-one went down.",
+   "file": "vo-ctl-lost-hog11-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-hog-1",
+   "text": "Hog one-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-hog11-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-hog-2",
+   "text": "Hog one-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-hog11-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-hog-3",
+   "text": "Watch Hog one-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-hog11-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-viper-1",
+   "text": "Viper two-one is down.",
+   "file": "vo-ctl-lost-viper21-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-viper-2",
+   "text": "We've lost Viper two-one.",
+   "file": "vo-ctl-lost-viper21-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-viper-3",
+   "text": "Viper two-one went down.",
+   "file": "vo-ctl-lost-viper21-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-viper-1",
+   "text": "Viper two-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-viper21-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-viper-2",
+   "text": "Viper two-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-viper21-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-viper-3",
+   "text": "Watch Viper two-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-viper21-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-pig-1",
+   "text": "Pig four-one is down.",
+   "file": "vo-ctl-lost-pig41-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-pig-2",
+   "text": "We've lost Pig four-one.",
+   "file": "vo-ctl-lost-pig41-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-pig-3",
+   "text": "Pig four-one went down.",
+   "file": "vo-ctl-lost-pig41-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-pig-1",
+   "text": "Pig four-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-pig41-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-pig-2",
+   "text": "Pig four-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-pig41-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-pig-3",
+   "text": "Watch Pig four-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-pig41-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-buff-1",
+   "text": "Buff three-one is down.",
+   "file": "vo-ctl-lost-buff31-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-buff-2",
+   "text": "We've lost Buff three-one.",
+   "file": "vo-ctl-lost-buff31-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-buff-3",
+   "text": "Buff three-one went down.",
+   "file": "vo-ctl-lost-buff31-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-buff-1",
+   "text": "Buff three-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-buff31-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-buff-2",
+   "text": "Buff three-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-buff31-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-buff-3",
+   "text": "Watch Buff three-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-buff31-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-weasel-1",
+   "text": "Weasel five-one is down.",
+   "file": "vo-ctl-lost-weasel51-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-weasel-2",
+   "text": "We've lost Weasel five-one.",
+   "file": "vo-ctl-lost-weasel51-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-weasel-3",
+   "text": "Weasel five-one went down.",
+   "file": "vo-ctl-lost-weasel51-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-weasel-1",
+   "text": "Weasel five-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-weasel51-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-weasel-2",
+   "text": "Weasel five-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-weasel51-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-weasel-3",
+   "text": "Watch Weasel five-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-weasel51-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-cobra-1",
+   "text": "Cobra six-one is down.",
+   "file": "vo-ctl-lost-cobra61-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-cobra-2",
+   "text": "We've lost Cobra six-one.",
+   "file": "vo-ctl-lost-cobra61-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-cobra-3",
+   "text": "Cobra six-one went down.",
+   "file": "vo-ctl-lost-cobra61-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-cobra-1",
+   "text": "Cobra six-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-cobra61-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-cobra-2",
+   "text": "Cobra six-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-cobra61-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-cobra-3",
+   "text": "Watch Cobra six-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-cobra61-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaShilka",
+   "id": "aaShilka-1",
+   "text": "Shilka with that column.",
+   "file": "vo-ctl-aa-shilka-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaShilka",
+   "id": "aaShilka-2",
+   "text": "That column has a Shilka.",
+   "file": "vo-ctl-aa-shilka-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaShilka",
+   "id": "aaShilka-3",
+   "text": "Watch it, a Shilka in that one.",
+   "file": "vo-ctl-aa-shilka-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaSa9",
+   "id": "aaSa9-1",
+   "text": "SA-9 with that column.",
+   "file": "vo-ctl-aa-sa9-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaSa9",
+   "id": "aaSa9-2",
+   "text": "That column has an SA-9.",
+   "file": "vo-ctl-aa-sa9-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaSa9",
+   "id": "aaSa9-3",
+   "text": "Watch it, a missile launcher in that one.",
+   "file": "vo-ctl-aa-sa9-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaBoth",
+   "id": "aaBoth-1",
+   "text": "Shilka and an SA-9 with that column.",
+   "file": "vo-ctl-aa-both-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "aaBoth",
+   "id": "aaBoth-2",
+   "text": "That column has a Shilka and an SA-9.",
+   "file": "vo-ctl-aa-both-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-post-1",
+   "text": "They're at the post!",
+   "file": "vo-ctl-attack-post-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-post-2",
+   "text": "Enemy at the post!",
+   "file": "vo-ctl-attack-post-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-post-3",
+   "text": "The post's under attack!",
+   "file": "vo-ctl-attack-post-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-post-1",
+   "text": "We've lost the post.",
+   "file": "vo-ctl-fallen-post-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-post-2",
+   "text": "The post has fallen.",
+   "file": "vo-ctl-fallen-post-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-post-3",
+   "text": "The post's gone.",
+   "file": "vo-ctl-fallen-post-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-post-1",
+   "text": "They're close to the post.",
+   "file": "vo-ctl-keepout-post-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-post-2",
+   "text": "Half a minute and they're at the post.",
+   "file": "vo-ctl-keepout-post-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-post-3",
+   "text": "One's nearly at the post.",
+   "file": "vo-ctl-keepout-post-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-farm-1",
+   "text": "They're at the farm!",
+   "file": "vo-ctl-attack-farm-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-farm-2",
+   "text": "Enemy at the farm!",
+   "file": "vo-ctl-attack-farm-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-farm-3",
+   "text": "The farm's under attack!",
+   "file": "vo-ctl-attack-farm-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-farm-1",
+   "text": "We've lost the farm.",
+   "file": "vo-ctl-fallen-farm-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-farm-2",
+   "text": "The farm has fallen.",
+   "file": "vo-ctl-fallen-farm-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-farm-3",
+   "text": "The farm's gone.",
+   "file": "vo-ctl-fallen-farm-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-farm-1",
+   "text": "They're close to the farm.",
+   "file": "vo-ctl-keepout-farm-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-farm-2",
+   "text": "Half a minute and they're at the farm.",
+   "file": "vo-ctl-keepout-farm-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-farm-3",
+   "text": "One's nearly at the farm.",
+   "file": "vo-ctl-keepout-farm-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-ferry-1",
+   "text": "They're at the ferry!",
+   "file": "vo-ctl-attack-ferry-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-ferry-2",
+   "text": "Enemy at the ferry!",
+   "file": "vo-ctl-attack-ferry-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-ferry-3",
+   "text": "The ferry's under attack!",
+   "file": "vo-ctl-attack-ferry-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-ferry-1",
+   "text": "We've lost the ferry.",
+   "file": "vo-ctl-fallen-ferry-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-ferry-2",
+   "text": "The ferry has fallen.",
+   "file": "vo-ctl-fallen-ferry-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-ferry-3",
+   "text": "The ferry's gone.",
+   "file": "vo-ctl-fallen-ferry-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-ferry-1",
+   "text": "They're close to the ferry.",
+   "file": "vo-ctl-keepout-ferry-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-ferry-2",
+   "text": "Half a minute and they're at the ferry.",
+   "file": "vo-ctl-keepout-ferry-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-ferry-3",
+   "text": "One's nearly at the ferry.",
+   "file": "vo-ctl-keepout-ferry-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-lighthouse-1",
+   "text": "They're at the lighthouse!",
+   "file": "vo-ctl-attack-lighthouse-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-lighthouse-2",
+   "text": "Enemy at the lighthouse!",
+   "file": "vo-ctl-attack-lighthouse-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-lighthouse-3",
+   "text": "The lighthouse's under attack!",
+   "file": "vo-ctl-attack-lighthouse-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-lighthouse-1",
+   "text": "We've lost the lighthouse.",
+   "file": "vo-ctl-fallen-lighthouse-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-lighthouse-2",
+   "text": "The lighthouse has fallen.",
+   "file": "vo-ctl-fallen-lighthouse-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-lighthouse-3",
+   "text": "The lighthouse's gone.",
+   "file": "vo-ctl-fallen-lighthouse-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-lighthouse-1",
+   "text": "They're close to the lighthouse.",
+   "file": "vo-ctl-keepout-lighthouse-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-lighthouse-2",
+   "text": "Half a minute and they're at the lighthouse.",
+   "file": "vo-ctl-keepout-lighthouse-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-lighthouse-3",
+   "text": "One's nearly at the lighthouse.",
+   "file": "vo-ctl-keepout-lighthouse-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-bridge-1",
+   "text": "They're at the bridge!",
+   "file": "vo-ctl-attack-bridge-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-bridge-2",
+   "text": "Enemy at the bridge!",
+   "file": "vo-ctl-attack-bridge-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-bridge-3",
+   "text": "The bridge's under attack!",
+   "file": "vo-ctl-attack-bridge-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-bridge-1",
+   "text": "We've lost the bridge.",
+   "file": "vo-ctl-fallen-bridge-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-bridge-2",
+   "text": "The bridge has fallen.",
+   "file": "vo-ctl-fallen-bridge-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-bridge-3",
+   "text": "The bridge's gone.",
+   "file": "vo-ctl-fallen-bridge-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-bridge-1",
+   "text": "They're close to the bridge.",
+   "file": "vo-ctl-keepout-bridge-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-bridge-2",
+   "text": "Half a minute and they're at the bridge.",
+   "file": "vo-ctl-keepout-bridge-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-bridge-3",
+   "text": "One's nearly at the bridge.",
+   "file": "vo-ctl-keepout-bridge-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-quay-1",
+   "text": "They're at the quay!",
+   "file": "vo-ctl-attack-quay-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-quay-2",
+   "text": "Enemy at the quay!",
+   "file": "vo-ctl-attack-quay-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "underAttack",
+   "id": "underAttack-quay-3",
+   "text": "The quay's under attack!",
+   "file": "vo-ctl-attack-quay-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-quay-1",
+   "text": "We've lost the quay.",
+   "file": "vo-ctl-fallen-quay-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-quay-2",
+   "text": "The quay has fallen.",
+   "file": "vo-ctl-fallen-quay-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "positionLost",
+   "id": "positionLost-quay-3",
+   "text": "The quay's gone.",
+   "file": "vo-ctl-fallen-quay-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-quay-1",
+   "text": "They're close to the quay.",
+   "file": "vo-ctl-keepout-quay-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-quay-2",
+   "text": "Half a minute and they're at the quay.",
+   "file": "vo-ctl-keepout-quay-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starKeepOut",
+   "id": "starKeepOut-quay-3",
+   "text": "One's nearly at the quay.",
+   "file": "vo-ctl-keepout-quay-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "landing",
+   "id": "landing-1",
+   "text": "They're on the beach!",
+   "file": "vo-ctl-landing-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "landing",
+   "id": "landing-2",
+   "text": "They're ashore!",
+   "file": "vo-ctl-landing-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "landing",
+   "id": "landing-3",
+   "text": "Landing, they're out of the water!",
+   "file": "vo-ctl-landing-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starTempo",
+   "id": "starTempo-1",
+   "text": "Next column's due, and the last one's still moving.",
+   "file": "vo-ctl-tempo-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starTempo",
+   "id": "starTempo-2",
+   "text": "Fifteen seconds to the next column, the last one's still alive.",
+   "file": "vo-ctl-tempo-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starTempo",
+   "id": "starTempo-3",
+   "text": "There's some left from the last one, and the next is due.",
+   "file": "vo-ctl-tempo-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starSpend",
+   "id": "starSpend-1",
+   "text": "Watch the spending.",
+   "file": "vo-ctl-spend-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starSpend",
+   "id": "starSpend-2",
+   "text": "We're near the budget.",
+   "file": "vo-ctl-spend-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starSpend",
+   "id": "starSpend-3",
+   "text": "Easy on the money, we're nearly at the limit.",
+   "file": "vo-ctl-spend-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-1-1",
+   "text": "Column from the south road, two tanks, at the post in about two and a half minutes.",
+   "file": "vo-ctl-wave-geisa-1-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-1-1",
+   "text": "Column from the south road, at the post in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-1-2",
+   "text": "Column from the south road, three tanks, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-1-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-1-2",
+   "text": "Column from the south road, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-1-3",
+   "text": "Column from the south road, two tanks and a Shilka, at the post in about a minute and a half.",
+   "file": "vo-ctl-wave-geisa-1-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-1-3",
+   "text": "Column from the south road, at the post in about a minute and a half.",
+   "file": "vo-ctl-waveshort-geisa-1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-1-4",
+   "text": "Column from the south road, four tanks, at the post in about a minute.",
+   "file": "vo-ctl-wave-geisa-1-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-1-4",
+   "text": "Column from the south road, at the post in about a minute.",
+   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-1-5",
+   "text": "Column from the south road, four tanks, at the post in about a minute.",
+   "file": "vo-ctl-wave-geisa-1-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-1-5",
+   "text": "Column from the south road, at the post in about a minute.",
+   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-2-1",
+   "text": "Column from the south road, two tanks, at the post in about two and a half minutes.",
+   "file": "vo-ctl-wave-geisa-1-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-2-1",
+   "text": "Column from the south road, at the post in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-2-2",
+   "text": "Column from the north-west, three tanks and a Shilka, at the post in about two and a half minutes.",
+   "file": "vo-ctl-wave-geisa-2-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-2-2",
+   "text": "Column from the north-west, at the post in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-2-3",
+   "text": "Column from the south road, three tanks and an SA-9, at the post in about a minute and a half.",
+   "file": "vo-ctl-wave-geisa-2-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-2-3",
+   "text": "Column from the south road, at the post in about a minute and a half.",
+   "file": "vo-ctl-waveshort-geisa-1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-2-4",
+   "text": "Column from the north-west, three tanks, a Shilka and an SA-9, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-2-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-2-4",
+   "text": "Column from the north-west, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-2-5",
+   "text": "Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute.",
+   "file": "vo-ctl-wave-geisa-2-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-2-5",
+   "text": "Column from the south road, at the post in about a minute.",
+   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-2-6",
+   "text": "Column from the north-west, five tanks, a Shilka and two SA-9s, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-2-6.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-2-6",
+   "text": "Column from the north-west, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-1",
+   "text": "Column from the south road, three tanks, at the post in about two and a half minutes.",
+   "file": "vo-ctl-wave-geisa-3-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-1",
+   "text": "Column from the south road, at the post in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-2",
+   "text": "Column out of Geisa, from the east, three tanks and a Shilka, at the farm in about two minutes.",
+   "file": "vo-ctl-wave-geisa-3-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-2",
+   "text": "Column out of Geisa, from the east, at the farm in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-3",
+   "text": "Column from the north-west, four tanks and a Shilka, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-3-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-3",
+   "text": "Column from the north-west, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-4",
+   "text": "Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half.",
+   "file": "vo-ctl-wave-geisa-3-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-4",
+   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-5",
+   "text": "Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute.",
+   "file": "vo-ctl-wave-geisa-2-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-5",
+   "text": "Column from the south road, at the post in about a minute.",
+   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-6",
+   "text": "Column out of Geisa, from the east, five tanks, a Shilka and two SA-9s, at the farm in about a minute and a half.",
+   "file": "vo-ctl-wave-geisa-3-6.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-6",
+   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-3-7",
+   "text": "Column from the north-west, six tanks, two Shilkas and two SA-9s, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-3-7.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-3-7",
+   "text": "Column from the north-west, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-1",
+   "text": "Column from the south road, three tanks and a Shilka, at the post in about two and a half minutes.",
+   "file": "vo-ctl-wave-geisa-4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-1",
+   "text": "Column from the south road, at the post in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-geisa-1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-2",
+   "text": "Column from the north, three tanks and an SA-9, at the farm in about two and a half minutes.",
+   "file": "vo-ctl-wave-geisa-4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-2",
+   "text": "Column from the north, at the farm in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-geisa-4-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-3",
+   "text": "Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half.",
+   "file": "vo-ctl-wave-geisa-3-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-3",
+   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-4",
+   "text": "Column from the north-west, four tanks, a Shilka and an SA-9, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-4-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-4",
+   "text": "Column from the north-west, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-5",
+   "text": "Column from the south road, four tanks, a Shilka and two SA-9s, at the post in about a minute.",
+   "file": "vo-ctl-wave-geisa-4-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-5",
+   "text": "Column from the south road, at the post in about a minute.",
+   "file": "vo-ctl-waveshort-geisa-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-6",
+   "text": "Column from the north, five tanks, a Shilka and two SA-9s, at the farm in about two minutes.",
+   "file": "vo-ctl-wave-geisa-4-6.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-6",
+   "text": "Column from the north, at the farm in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-4-6.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-7",
+   "text": "Column out of Geisa, from the east, five tanks, two Shilkas and two SA-9s, at the farm in about a minute and a half.",
+   "file": "vo-ctl-wave-geisa-4-7.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-7",
+   "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "file": "vo-ctl-waveshort-geisa-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-geisa-4-8",
+   "text": "Column from the north-west, six tanks, two Shilkas and three SA-9s, at the post in about two minutes.",
+   "file": "vo-ctl-wave-geisa-4-8.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-geisa-4-8",
+   "text": "Column from the north-west, at the post in about two minutes.",
+   "file": "vo-ctl-waveshort-geisa-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-1-1",
+   "text": "Column down the Priwall from the border, two tanks, at the ferry in about five minutes.",
+   "file": "vo-ctl-wave-luebeck-1-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-1-1",
+   "text": "Column down the Priwall from the border, at the ferry in about five minutes.",
+   "file": "vo-ctl-waveshort-luebeck-1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-1-2",
+   "text": "Column down the Priwall from the border, three tanks, at the ferry in about four minutes.",
+   "file": "vo-ctl-wave-luebeck-1-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-1-2",
+   "text": "Column down the Priwall from the border, at the ferry in about four minutes.",
+   "file": "vo-ctl-waveshort-luebeck-1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-1-3",
+   "text": "Column down the Priwall from the border, three tanks and a Shilka, at the ferry in about three minutes.",
+   "file": "vo-ctl-wave-luebeck-1-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-1-3",
+   "text": "Column down the Priwall from the border, at the ferry in about three minutes.",
+   "file": "vo-ctl-waveshort-luebeck-1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-1-4",
+   "text": "Column down the Priwall from the border, five tanks, at the ferry in about two and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-1-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-1-4",
+   "text": "Column down the Priwall from the border, at the ferry in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-1-5",
+   "text": "Column down the Priwall from the border, three tanks, at the ferry in about two and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-1-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-1-5",
+   "text": "Column down the Priwall from the border, at the ferry in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-1-6",
+   "text": "Column down the Priwall from the border, four tanks and a Shilka, at the ferry in about two and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-1-6.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-1-6",
+   "text": "Column down the Priwall from the border, at the ferry in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-1-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-1",
+   "text": "Amphibians north of the mole, four BTRs, at the lighthouse in about four and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-2-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-1",
+   "text": "Amphibians north of the mole, at the lighthouse in about four and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-2",
+   "text": "Amphibians in from the bay, two BTRs and two light tanks, at the lighthouse in about two and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-2-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-2",
+   "text": "Amphibians in from the bay, at the lighthouse in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-3",
+   "text": "Amphibians north of the mole, three BTRs and two light tanks, at the lighthouse in about two and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-2-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-3",
+   "text": "Amphibians north of the mole, at the lighthouse in about two and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-4",
+   "text": "Amphibians in from the bay, three light tanks and three BTRs, at the lighthouse in about a minute and a half.",
+   "file": "vo-ctl-wave-luebeck-2-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-4",
+   "text": "Amphibians in from the bay, at the lighthouse in about a minute and a half.",
+   "file": "vo-ctl-waveshort-luebeck-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-5",
+   "text": "Amphibians north of the mole, four light tanks and three BTRs, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-wave-luebeck-2-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-5",
+   "text": "Amphibians north of the mole, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-waveshort-luebeck-2-5.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-6",
+   "text": "Amphibians in from the bay, four light tanks and three BTRs, at the lighthouse in about a minute and a half.",
+   "file": "vo-ctl-wave-luebeck-2-6.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-6",
+   "text": "Amphibians in from the bay, at the lighthouse in about a minute and a half.",
+   "file": "vo-ctl-waveshort-luebeck-2-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-2-7",
+   "text": "Amphibians north of the mole, four light tanks and four BTRs, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-wave-luebeck-2-7.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-2-7",
+   "text": "Amphibians north of the mole, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-waveshort-luebeck-2-5.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-1",
+   "text": "Column from Schlutup, along the south bank, four tanks, at the bridge in over five minutes.",
+   "file": "vo-ctl-wave-luebeck-3-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-1",
+   "text": "Column from Schlutup, along the south bank, at the bridge in over five minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-2",
+   "text": "Column from Schlutup, along the south bank, three tanks, a Shilka and an SA-9, at the bridge in about five minutes.",
+   "file": "vo-ctl-wave-luebeck-3-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-2",
+   "text": "Column from Schlutup, along the south bank, at the bridge in about five minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-3",
+   "text": "Column from Schlutup, along the south bank, four tanks, a Shilka and an SA-9, at the bridge in about four minutes.",
+   "file": "vo-ctl-wave-luebeck-3-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-3",
+   "text": "Column from Schlutup, along the south bank, at the bridge in about four minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-4",
+   "text": "Column from Schlutup, along the south bank, four tanks, a Shilka and two SA-9s, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-3-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-4",
+   "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-5",
+   "text": "Column from Schlutup, along the south bank, six tanks, a Shilka and two SA-9s, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-3-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-5",
+   "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-6",
+   "text": "Column from Schlutup, along the south bank, six tanks, two Shilkas and two SA-9s, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-3-6.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-6",
+   "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-3-7",
+   "text": "Column from Schlutup, along the south bank, seven tanks, two Shilkas and two SA-9s, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-3-7.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-3-7",
+   "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-1",
+   "text": "Column down the Brodten road, five tanks and two Shilkas, at the quay in about four and a half minutes.",
+   "file": "vo-ctl-wave-luebeck-4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-1",
+   "text": "Column down the Brodten road, at the quay in about four and a half minutes.",
+   "file": "vo-ctl-waveshort-luebeck-4-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-2",
+   "text": "Amphibians north of the mole, three BTRs and three light tanks, at the lighthouse in about three minutes.",
+   "file": "vo-ctl-wave-luebeck-4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-2",
+   "text": "Amphibians north of the mole, at the lighthouse in about three minutes.",
+   "file": "vo-ctl-waveshort-luebeck-4-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-3",
+   "text": "Column down the Brodten road, five tanks, a Shilka and an SA-9, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-wave-luebeck-4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-3",
+   "text": "Column down the Brodten road, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-waveshort-luebeck-4-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-4",
+   "text": "Amphibians in from the bay, four light tanks and three BTRs, at the quay in about three minutes.",
+   "file": "vo-ctl-wave-luebeck-4-4.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-4",
+   "text": "Amphibians in from the bay, at the quay in about three minutes.",
+   "file": "vo-ctl-waveshort-luebeck-4-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-5",
+   "text": "Column down the Brodten road, five tanks, two Shilkas and an SA-9, at the quay in about two minutes.",
+   "file": "vo-ctl-wave-luebeck-4-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-5",
+   "text": "Column down the Brodten road, at the quay in about two minutes.",
+   "file": "vo-ctl-waveshort-luebeck-4-5.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-6",
+   "text": "Amphibians north of the mole, four light tanks and three BTRs, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-wave-luebeck-2-5.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-6",
+   "text": "Amphibians north of the mole, at the lighthouse in about two minutes.",
+   "file": "vo-ctl-waveshort-luebeck-2-5.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-7",
+   "text": "Column down the Brodten road, six tanks, two Shilkas and an SA-9, at the lighthouse in about a minute and a half.",
+   "file": "vo-ctl-wave-luebeck-4-7.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-7",
+   "text": "Column down the Brodten road, at the lighthouse in about a minute and a half.",
+   "file": "vo-ctl-waveshort-luebeck-4-7.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "wave",
+   "id": "wave-luebeck-4-8",
+   "text": "Amphibians in from the bay, five light tanks and three BTRs, at the quay in about three minutes.",
+   "file": "vo-ctl-wave-luebeck-4-8.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "controller",
+   "event": "waveShort",
+   "id": "waveShort-luebeck-4-8",
+   "text": "Amphibians in from the bay, at the quay in about three minutes.",
+   "file": "vo-ctl-waveshort-luebeck-4-4.mp3"
+  }
+ ]
+}
