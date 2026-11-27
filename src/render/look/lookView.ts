@@ -31,6 +31,7 @@ import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
 import { booms } from '../units/booms';
+import { debris } from '../units/debris';
 import { recognitionPanels } from '../units/recognitionPanels';
 import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
@@ -156,6 +157,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
   // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
   const boom = booms(scene, heightAt);
+  // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
+  const bits = debris(scene, heightAt);
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
   const shakeCamera = (px: number, s: CameraState) => {
@@ -255,6 +258,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     for (const o of [...(look.parts.wallfoot ?? []), ...(look.parts.hedges ?? [])]) o.visible = r.pieces;
     smokes.setQuality({ lights: r.fireLights, shadows: r.smokeShadows });
     boom.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full');
+    bits.setLevel(r.standInsOnly ? 'least' : r.liteGround ? 'lite' : 'full');
     ROOMS_ON.value = r.rooms ? 1 : 0;
     aircraft3d.setShowOff(r.showOff);
     look.setGroundLite(r.liteGround, r.liteHouses);
@@ -286,6 +290,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
       boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
+      bits.update(s.marks, s.units, s.clock.time, cam);
       // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
       shakeCamera(boom.shake() * (canvas.clientHeight || innerHeight) / 720, s.camera);
       cam.zoom = 1 + 0.02 * boom.punch();
@@ -304,7 +309,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k]); }
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs);
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
