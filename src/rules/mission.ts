@@ -56,8 +56,8 @@ export interface Mission {
   /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
    * the third star's proof play with exactly these, tools/missions.ts). */
   expects?: string[];
-  /** Prepared spots for our ground units: its own replace the table's, which are Geisa's places (src/balance.json);
-   * without its own, the table's. */
+  /** Prepared spots for our ground units, by its own roads (none when absent: the table's are Geisa's places, and a
+   * mission elsewhere fell back to them 6–8 km away, the pacing check of 2026-11-28). */
   spots?: Spot[];
   /** The hi-fi patch it is played on, of its chapter's area (the chapter's `patch` when absent): a chapter may spread
    * its missions over more than one (Lübeck Bay: the Trave mouth and the Herrenbrücke). */
@@ -81,7 +81,7 @@ function wavesOf(b: Balance, m: Mission): WavesSpec {
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
- * fleet and spots; `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
+ * fleet and spots (its own only); `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
  * of `offers` (its chapter's) the upgrades the player has are laid over their rows (src/rules/upgrade.ts). */
 export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): Balance {
   const entries = m.waves.list.map(w => {
@@ -101,7 +101,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return at ?? null;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots ?? [] };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? [] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
