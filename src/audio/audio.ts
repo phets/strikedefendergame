@@ -241,12 +241,13 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
   const late = (p: { x: number; y: number; z: number }) => ctx.currentTime + Math.min(3, heardAt(ear, p, 1).distM / 343);
   switch (c.kind) {
     case 'impact': if (c.radius < 15) gunRip(ctx, b, ear, c.at, late(c.at)); blast(ctx, placed(ctx, b.world, ear, c.at, 500), c.radius, late(c.at)); if (sizeOf(c.radius) !== 'small') hitHard(b, late(c.at)); break;
-    case 'aaMissile': sfx.aaMissile(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
+    // A missile's launch: a real one recorded (src/audio/clips), the enemy's heavier launcher pitched down; its synthesis under it.
+    case 'aaMissile': { const o = placed(ctx, b.world, ear, c.at, 400); sfx.aaMissile(ctx, o, late(c.at)); playClip(ctx, o, 'launch-', { t: late(c.at), rate: 0.7, gain: 0.9 }); break; }
     case 'knockedOut': cookOff(ctx, placed(ctx, b.world, ear, c.at, 400), late(c.at)); break;
     case 'ourShot': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), c.weapon, late(c.at)); break;
     case 'shotDown': sfx.shotDown(ctx, placed(ctx, b.world, ear, c.at, 500), late(c.at)); break;
     case 'crash': blast(ctx, placed(ctx, b.world, ear, c.at, 600), 70, late(c.at)); cookOff(ctx, placed(ctx, b.world, ear, c.at, 600), late(c.at) + 0.3); hitHard(b, late(c.at)); break;
-    case 'ourMissile': sfx.ourShot(ctx, placed(ctx, b.world, ear, c.at, 400), 'tow', late(c.at)); break;
+    case 'ourMissile': { const o = placed(ctx, b.world, ear, c.at, 400); if (!playClip(ctx, o, 'launch-', { t: late(c.at), gain: 0.8 })) sfx.ourShot(ctx, o, 'tow', late(c.at)); break; }
     case 'battery': {
       // The guns beyond the map: their recorded report, dulled by the distance, over the synthesised thud.
       sfx.battery(ctx, b.world, c.heavy);

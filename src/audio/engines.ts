@@ -25,7 +25,7 @@ export interface EngineSound {
 /** Each aircraft model's engines (src/balance.json assets' `model`). */
 export const ENGINE_SOUNDS: Record<string, EngineSound> = {
   // A-10: two TF34 fans, a high whistle over a soft rumble.
-  a10: { clip: { name: 'loop-jet', rate: 1.3, gain: 0.9, synth: 0.6 }, rumbleHz: 320, rumble: 0.35, hissHz: 3600, hissQ: 2, hiss: 0.55, tones: [1150, 2310], tone: 0.05, throbHz: 0, throb: 0, refM: 300, trim: 0.81 },
+  a10: { clip: { name: 'loop-a10', rate: 1, gain: 1.2, synth: 0.5 }, rumbleHz: 320, rumble: 0.35, hissHz: 3600, hissQ: 2, hiss: 0.55, tones: [1150, 2310], tone: 0.05, throbHz: 0, throb: 0, refM: 300, trim: 0.81 },
   // F-16: one big afterburning turbofan, a broad roar.
   f16: { clip: { name: 'loop-jet', rate: 1, gain: 1.3, synth: 0.25 }, rumbleHz: 550, rumble: 1, hissHz: 1500, hissQ: 0.7, hiss: 0.35, tones: [], tone: 0, throbHz: 0, throb: 0, refM: 400, trim: 0.52 },
   // F-111: low and fast, the loudest, a tearing blast.
