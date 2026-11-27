@@ -105,6 +105,23 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   await loadTableKit();
   const s = await buildTable(c, missions, b, m, renderer.shadowMap.enabled);
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.008, 40);
+  // MOCK (mock/map-room only): the map room round the table, `?room`.
+  let roomUpdate: ((t: number) => void) | null = null, roomShot: ((k: number | 'room') => Shot) | null = null, roomUnlock: ((k: number, t: number) => void) | null = null;
+  if (query.has('room')) {
+    const { addRoom, SPACING } = await import('../../mock/room/room'), { CHAPTERS } = await import('../../missions');
+    const next = m.next, seats = [
+      { chapter: c, name: m.name, n: 1, state: 'open' as const },
+      ...CHAPTERS.slice(1).map((ch, k) => ({ chapter: ch, name: ch.name ?? ch.id.toUpperCase(), n: k + 2, state: (next?.isOpen ? 'open' : 'locked') as 'open' | 'locked', stars: m.stars, need: next?.need ?? 8 })),
+      { name: '', n: CHAPTERS.length + 1, state: 'coming' as const }, { name: '', n: CHAPTERS.length + 2, state: 'coming' as const },
+    ];
+    const r = await addRoom(s.scene, seats, b, missions);
+    roomUpdate = r.update; roomUnlock = r.unlock;
+    camera.far = 70;
+    const mid = (SPACING * (seats.length - 1)) / 2;
+    roomShot = k => k === 'room' ? { pos: new THREE.Vector3(mid - 10.6, 4.3, 6.4), look: new THREE.Vector3(mid + 0.4, 1.0, -0.9), fov: 44 }
+      : k > 0 ? { pos: new THREE.Vector3(k * SPACING - 0.1, 3.2, 4.0), look: new THREE.Vector3(k * SPACING, 1.45, -1.0), fov: 42 }
+      : (() => { const o = overview(camera.aspect); o.pos.x += k * SPACING; o.look.x += k * SPACING; return o; })();
+  }
   // The look's grade over the table; MSAA where the rung draws near full size.
   const scenePass = pass(s.scene, camera, { samples: rung.scale >= 0.6 ? 4 : 0 }), pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputNode = graded(scenePass.getTextureNode('output').rgb) as THREE.Node;
@@ -221,12 +238,15 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
     now = held ?? (performance.now() - t0) / 1000;
     place();
     s.update(now);
+    roomUpdate?.(now);
     await pipeline.render();
     placeHits();
   };
   const loop = () => { if (!root.isConnected) { removeEventListener('keydown', onKey); removeEventListener('resize', resize); renderer.dispose(); return; } void frame().then(() => requestAnimationFrame(loop)); };
   Object.assign(hook, {
     pick, dive,
+    room: (k: number | 'room', sec = 2.2) => { if (roomShot) moveTo(roomShot(k), sec); },
+    unlock: (k: number) => roomUnlock?.(k, now),
     project: (x: number, y: number) => { const v = s.world(s.relief.at(x, y, 0, s.relief.mesh.scale.y * EXAGGERATION)).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
     camera: () => ({ dist: camera.position.distanceTo(lookNow) / s.relief.scale, el: Math.asin((camera.position.y - lookNow.y) / camera.position.distanceTo(lookNow)), fov: camera.fov, aspect: camera.aspect, ex: s.relief.mesh.scale.y }),
     at: (sec: number) => { held = sec; },
