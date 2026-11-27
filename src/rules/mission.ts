@@ -47,8 +47,12 @@ export interface Mission {
   /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
    * the third star's proof play with exactly these, tools/missions.ts). */
   expects?: string[];
-  /** Prepared spots for our ground units of its own, added to the table's. */
+  /** Prepared spots for our ground units: its own replace the table's, which are Geisa's places (src/balance.json);
+   * without its own, the table's. */
   spots?: Spot[];
+  /** The hi-fi patch it is played on, of its chapter's area (the chapter's `patch` when absent): a chapter may spread
+   * its missions over more than one (Lübeck Bay: the Trave mouth and the Herrenbrücke). */
+  patch?: string;
   /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
    * the first star, these the second and third). */
   stars: Condition[];
@@ -82,7 +86,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return k + 1;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [...(b.spots ?? []), ...(m.spots ?? [])] };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? b.spots ?? [] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

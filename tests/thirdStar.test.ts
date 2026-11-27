@@ -18,13 +18,15 @@ import { newTally, watch } from '../src/rules/tally';
 import { CHAPTERS, MISSIONS } from '../src/missions';
 import type { Chapter } from '../src/rules/chapter';
 
-const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful'];
-const graph = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
+/** The roads of a chapter's area, read once each. */
+const graphs = new Map<string, ReturnType<typeof roadGraph>>();
+const graphOf = (c: Chapter) => graphs.get(c.area) ?? graphs.set(c.area, roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads)).get(c.area)!;
 
 /** Whether a run of `m` by `how` won with every star, with or without its upgrade. */
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {
   const had = [...(c.start ?? []), ...(m.expects ?? []), ...(up && m.thirdStarNeeds ? [m.thirdStarNeeds] : [])];
-  const { balance: b, battle: s } = startMission(graph, B, { ...m, seed }, had, c.offers), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), B, { ...m, seed }, had, c.offers), t = newTally(s);
   for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);

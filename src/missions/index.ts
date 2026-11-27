@@ -22,5 +22,11 @@ export const CHAPTERS: Chapter[] = OUTER.chapters.map(id => {
   return c.data as Chapter;
 });
 
+/** Every chapter file under this folder by its id, those not yet in `OUTER.chapters` too (a chapter being built). */
+export const ALL_CHAPTERS: Record<string, Chapter> = Object.fromEntries(all.filter(f => f.path.endsWith('/chapter.json')).map(f => [(f.data as Chapter).id, f.data as Chapter]));
+
+/** The chapter each mission is in, by the mission's id (from every chapter file). */
+export const CHAPTER_OF: Record<string, Chapter> = Object.fromEntries(Object.values(ALL_CHAPTERS).flatMap(c => c.missions.map(id => [id, c])));
+
 /** Every mission by its id. */
 export const MISSIONS: Record<string, Mission> = Object.fromEntries(all.filter(f => !f.path.endsWith('/chapter.json')).map(f => [(f.data as Mission).id, f.data as Mission]));
