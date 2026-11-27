@@ -37,7 +37,7 @@
   },
   "waves": {
     "first": 35,
-    "every": 55,
+    "every": 65,
     "list": [
       {
         "entry": "sea-north",
@@ -100,8 +100,7 @@
           "btr60",
           "btr60",
           "btr60"
-        ],
-        "before": 20
+        ]
       },
       {
         "entry": "sea-north",
@@ -114,8 +113,7 @@
           "btr60",
           "btr60",
           "btr60"
-        ],
-        "before": 20
+        ]
       }
     ]
   },
@@ -139,7 +137,7 @@
     },
     {
       "is": "tempo",
-      "n": 3
+      "n": 5
     }
   ],
   "pay": {
