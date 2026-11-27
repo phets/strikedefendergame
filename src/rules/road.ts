@@ -8,7 +8,9 @@
 /** A road to drive: its points (m, the area's frame), the distance along it at each, m, its length, m, and the
  * position it leads to (its index in the battle's positions, src/rules/battle.ts positionsOf; the main one when
  * absent). */
-export interface Route { pts: [number, number][]; cum: number[]; length: number; to?: number }
+export interface Route { pts: [number, number][]; cum: number[]; length: number; to?: number;
+  /** From the sea: how far, m from its start, it runs on the water to its landing (src/rules/water.ts); absent on land. */
+  water?: number }
 
 /** The route along `pts`. */
 export function routeOf(pts: [number, number][]): Route {

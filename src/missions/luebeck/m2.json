@@ -1,0 +1,151 @@
+{
+  "id": "luebeck-2",
+  "name": "SURF",
+  "seed": 52,
+  "pin": [
+    0.55,
+    0.25
+  ],
+  "look": {
+    "hour": 15,
+    "weather": "mist",
+    "camera": "frame"
+  },
+  "position": {
+    "x": 611.4,
+    "y": 2853.8
+  },
+  "entries": {
+    "sea-north": [
+      1055,
+      3615
+    ],
+    "sea-east": [
+      1357,
+      2908
+    ]
+  },
+  "landings": {
+    "sea-north": [
+      830,
+      3347
+    ],
+    "sea-east": [
+      1007,
+      2908
+    ]
+  },
+  "waves": {
+    "first": 35,
+    "every": 55,
+    "list": [
+      {
+        "entry": "sea-north",
+        "mix": [
+          "btr60",
+          "btr60",
+          "btr60",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "mix": [
+          "pt76",
+          "btr60",
+          "btr60",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "pt76",
+          "pt76",
+          "pt76",
+          "btr60",
+          "btr60",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "mix": [
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "pt76",
+          "pt76",
+          "pt76",
+          "pt76",
+          "btr60",
+          "btr60",
+          "btr60"
+        ],
+        "before": 20
+      },
+      {
+        "entry": "sea-north",
+        "mix": [
+          "pt76",
+          "pt76",
+          "pt76",
+          "pt76",
+          "btr60",
+          "btr60",
+          "btr60",
+          "btr60"
+        ],
+        "before": 20
+      }
+    ]
+  },
+  "economy": {
+    "start": 300
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "cobra"
+  ],
+  "stars": [
+    {
+      "is": "thrift",
+      "x": 4200
+    },
+    {
+      "is": "keepOut",
+      "n": 0
+    }
+  ],
+  "pay": {
+    "win": 140,
+    "star": 55
+  },
+  "thirdStarNeeds": "cobra-rounds"
+}
