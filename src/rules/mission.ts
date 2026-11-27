@@ -72,11 +72,12 @@ export interface Mission {
   thirdStarNeeds?: string;
 }
 
-/** The waves as the battle reads them: the mission's mixes, nothing growing past the last. */
+/** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
+ * endless tail: the lead's ruling, 2026-11-28). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
   return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, last: w.list.length, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,

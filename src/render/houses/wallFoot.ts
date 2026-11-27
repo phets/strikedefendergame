@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, float } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { WallFoot } from './houseShapes';
+import { sharedGeometry } from '../disposeScene';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 
 /** The kit atlas's tiling regions (assets/wallfoot/wallfoot_atlas.json: uv u0, v0, u1, v1 as glTF reads them, and the
@@ -50,7 +51,7 @@ export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt:
   for (const [name, list] of Object.entries(placed)) {
     const mesh = kitMesh(name);
     if (!mesh || !list.length) continue;
-    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const inst = new THREE.InstancedMesh(sharedGeometry(mesh.geometry), mesh.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     list.forEach((p, k) => m.compose(new THREE.Vector3(p.x, p.z, -p.y), q.setFromAxisAngle(up, p.turn), new THREE.Vector3(p.scale, p.scale, p.scale)).toArray(inst.instanceMatrix.array as Float32Array, 16 * k));
     inst.castShadow = !name.startsWith('weed');
     inst.receiveShadow = true;
