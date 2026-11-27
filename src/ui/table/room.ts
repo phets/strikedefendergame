@@ -24,7 +24,8 @@ import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
-import { bakedLook, bakedUv, EXAGGERATION, nextFrame, reliefOf, type Relief } from './relief';
+import { SWEEP } from './buildSweep';
+import { bakedLook, bakedUv, makeRelief, nextFrame, type Relief } from './relief';
 import { bunkerDoor, cableTray, cageLamp, chair, crates, droppedCable, extinguisher, filingCabinet, padlock, radioDesk, situationMap, statusBoard, wallClock, type StatusLine } from './roomKit';
 import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
 import { chapterPlaces, TABLE } from './tableScene';
@@ -32,8 +33,12 @@ import { chapterPlaces, TABLE } from './tableScene';
 /** The tables' spacing along the room, m; the back wall's z, the ceiling's height, m. */
 export const SPACING = 4.6;
 const WALL_Z = -3.3, CEILING = 4.8;
-/** The lamps: where the shade hangs (y), their colour (the look's sun: the battle's light) and power; the fill's. */
-const LAMP = { y: 2.85, color: 0xfff1dc, power: 36 } as const, FILL = { sky: 0xc8ccc4, ground: 0x2e261c, power: 0.32 } as const;
+/** The lamps: where the shade hangs (y), their colour (the look's sun: the battle's light), power, cone (its half angle,
+ * rad), penumbra and decay, every table's the same (the shadow lamp moved over the table in focus is one of them, so
+ * focusing a table changes nothing on it but its shadows, faded in); the fill's. */
+const LAMP = { y: 2.85, color: 0xfff1dc, power: 36, angle: 0.8, penumbra: 0.55, decay: 1.6 } as const, FILL = { sky: 0xc8ccc4, ground: 0x2e261c, power: 0.32 } as const;
+/** How long the shadows fade out on the table left and in on the table focused, s each. */
+const SHADOW_HAND_S = 0.45;
 /** The boards' height on the wall (their middle), m: over the lamps' shades as the room's view sees them. */
 const BOARD_Y = 3.9;
 /** The boards' width, m, and how far along the row each hangs from its seat's middle: the room's view (tableScreen.ts
@@ -44,12 +49,9 @@ const BOARD = { w: 2.7, shift: 1.1 } as const;
 const BULB_ON = new THREE.Color(4, 3.6, 3), BULB_OFF = new THREE.Color(0.05, 0.045, 0.04);
 /** The plaster under a locked table's sheet (sRGB), and the dust sheet's cloth. */
 const PLASTER = 0xc6c0b2, CLOTH = 0x6c6553;
-/** A far table's model: its margin to the table's edges, m (it fills the rest, scaled); the plinth's height and the
- * model's body's (before its scale), m; its place in depth, m; its paint's tone (the bake is brighter than the room's
- * paint). */
-const FAR = { margin: 0.25, plinth: 0.045, body: 0.035, z: -0.1, paint: 0.72 } as const;
-/** A far seat's lamp: its cone's half angle (rad) and its power against the full table's lamp (its decay squared). */
-const FAR_LAMP = { angle: 0.72, power: 1.5 } as const;
+/** A locked table's paint's tone (the bake is brighter than the room's paint: buildSweep.ts SWEEP.paint, the open
+ * tables'). */
+const FAR = { paint: SWEEP.paint } as const;
 /** How high at least the model's shape shows under a dust sheet, m (its relief's highest point raised to it). */
 const SHEET_RISE = 0.11;
 /** The unlock's beat, s from its start: the padlock springs and drops, the lamp catches, the sheet comes off, the paint
@@ -78,12 +80,17 @@ export interface Room {
   x(k: number): number;
   /** Over each seat's table, for its hit area in the room's view. */
   hits: readonly THREE.Object3D[];
-  /** Builds the far tables not built yet (before the room's first frame: a far table's painting is a long task, about
-   * 0.1 to 0.2 s, kept behind the loading screen rather than in the room's frames). */
+  /** Builds the locked and coming seats' tables not built yet (before the room's first frame: a relief's making is a
+   * long task, kept behind the loading screen rather than in the room's frames). */
   buildFar(): Promise<void>;
-  /** Sets the full table's model `g` on seat `k` (null: takes it off), its far table hidden while it is there; the
-   * shadow-casting lamp moved over it. */
-  place(k: number, g: THREE.Group | null): void;
+  /** Sets chapter table `g` (tableScene.ts) on seat `k`, as it stands in focus: every open chapter's table is there at
+   * once, so focusing one only moves the camera. A locked seat's is hidden under its sheet's relief until `reveal`. */
+  place(k: number, g: THREE.Group): void;
+  /** Seat `k`'s table shown in place of its locked relief (the unlock's end: the same relief, in the same place). */
+  reveal(k: number): void;
+  /** Seat `k`'s table in focus from time `t`, s: the shadow lamp handed over to it, the shadows faded out on the table
+   * left and in on this one (its light otherwise the same). */
+  focus(k: number, t: number): void;
   /** Plays seat `k`'s unlocking from time `t`, s. */
   unlock(k: number, t: number): void;
   /** Writes the status board again. */
@@ -161,9 +168,8 @@ function hungLamp(on: boolean): { rig: THREE.Group; spot: THREE.SpotLight; bulb:
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, CEILING - LAMP.y, 6), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }));
   const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 16), new THREE.MeshStandardMaterial({ color: 0x2a2c28, roughness: 0.6 }));
   const bulb = new THREE.MeshBasicMaterial({ color: (on ? BULB_ON : BULB_OFF).clone(), toneMapped: false }), bulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), bulb);
-  // (Its pool soft all the way to its edge: a far table's model falls off from its middle into the room's dark, as the
-  // wood round it does; the full table has the shadow lamp, `shadowSpot`.)
-  const spot = new THREE.SpotLight(LAMP.color, on ? LAMP.power * FAR_LAMP.power : 0, 9, FAR_LAMP.angle, 1, 2);
+  // (The shadow lamp's light exactly: over the table in focus, `shadowSpot` stands in for it.)
+  const spot = new THREE.SpotLight(LAMP.color, on ? LAMP.power : 0, 9, LAMP.angle, LAMP.penumbra, LAMP.decay);
   // (The rig hangs from the ceiling's rose: it sways about it.)
   rig.position.set(0, CEILING, 0.1);
   rose.position.y = -0.015; cord.position.y = -(CEILING - LAMP.y) / 2; cap.position.y = -(CEILING - LAMP.y) + 0.12; shade.position.y = -(CEILING - LAMP.y); bulbMesh.position.y = -(CEILING - LAMP.y) - 0.06;
@@ -272,7 +278,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   const tubes = new THREE.DirectionalLight(0xcfd8e0, 0.32);
   tubes.position.set(-3, 5, 5); tubes.target.position.set(0, 0, -1);
   scene.add(tubes, tubes.target);
-  const shadowSpot = new THREE.SpotLight(LAMP.color, LAMP.power, 9, 0.8, 0.55, 1.6);
+  const shadowSpot = new THREE.SpotLight(LAMP.color, LAMP.power, 9, LAMP.angle, LAMP.penumbra, LAMP.decay);
   shadowSpot.castShadow = shadows; shadowSpot.shadow.mapSize.set(1024, 1024); shadowSpot.shadow.bias = -0.0008; shadowSpot.shadow.camera.near = 0.5; shadowSpot.shadow.camera.far = 6;
   scene.add(shadowSpot, shadowSpot.target);
   const alarm = new THREE.PointLight(0xff3b28, 2.4, 7, 2), alarmBulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.35, 0.25), toneMapped: false })), cage = box(0.2, 0.2, 0.12, 0x2a2c28, { r: 0.02 });
@@ -341,33 +347,55 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
   // (A frame drawn between seats, as between the room's other parts: built again behind the result, the room must not
   // hold the page's frames.)
   for (const [k, seat] of seats.entries()) { built.push(seatOf(seat, k)); await nextFrame(); }
-  let fullAt = -1;
+  /** The seat the shadow lamp stands over (-1: none yet); the seat it is being handed to, and when that began. */
+  let fullAt = -1, handTo = -1, handAt = 0;
   /** The far tables' building, one call after another (buildFar). */
   let farQueue: Promise<void> = Promise.resolve();
+  /** Each seat's chapter table, where one is set (place). */
+  const tables: (THREE.Group | null)[] = built.map(() => null);
+  /** The shadow lamp over seat `k`, that seat's own lamp off (the same light, moved), the last seat's own back on. */
+  const lampOver = (k: number) => {
+    const was = built[fullAt];
+    if (was && fullAt !== k) was.spot.intensity = was.seat.state === 'open' ? LAMP.power : 0;
+    fullAt = k;
+    const q = built[k];
+    if (!q) return;
+    shadowSpot.intensity = q.spot.intensity > 0 || q.seat.state === 'open' ? LAMP.power : 0;
+    q.spot.intensity = 0;
+    shadowSpot.position.set(q.x, LAMP.y - 0.08, 0.1); shadowSpot.target.position.set(q.x, 0, 0.05);
+  };
 
   const room: Room = {
     scene, haze, x: xOf, hits: built.map(q => q.hit),
     buildFar() {
-      // (One call at a time: a later call finds the tables an earlier one built, and builds only those still missing,
-      // such as the seat the full table has just left.)
+      // (One call at a time: a later call finds the tables an earlier one built, and builds only those still missing.)
       farQueue = farQueue.then(async () => {
-        for (const [k, q] of built.entries()) {
-          if (q.far.children.length || (k === fullAt && q.seat.state === 'open')) continue;
+        for (const q of built) {
+          if (q.far.children.length || q.seat.state === 'open') continue;
           await farTable(q);
-          q.far.visible = k !== fullAt;
         }
       });
       return farQueue;
     },
     place(k, g) {
-      for (const [j, q] of built.entries()) q.far.visible = j !== k;
-      if (fullAt >= 0 && fullAt !== k) built[fullAt]!.spot.intensity = built[fullAt]!.seat.state === 'open' ? LAMP.power * FAR_LAMP.power : 0;
-      fullAt = k;
-      if (g) { g.position.x = xOf(k); scene.add(g); }
-      // The shadow lamp over the full table, its own lamp's light then off (the same light, moved).
       const q = built[k];
-      if (q) { q.spot.intensity = 0; shadowSpot.position.set(q.x, LAMP.y - 0.08, 0.1); shadowSpot.target.position.set(q.x, 0, 0.05); }
-      shadowSpot.intensity = q && q.seat.state === 'open' ? LAMP.power : 0;
+      if (!q) return;
+      tables[k]?.removeFromParent();
+      tables[k] = g;
+      g.position.x = xOf(k);
+      g.visible = q.seat.state === 'open';
+      q.far.visible = !g.visible;
+      scene.add(g);
+    },
+    reveal(k) {
+      const q = built[k], g = tables[k];
+      if (!q || !g) return;
+      g.visible = true; q.far.visible = false;
+    },
+    focus(k, t) {
+      if (fullAt < 0) { lampOver(k); return; }
+      if (k === fullAt && handTo < 0) return;
+      handTo = k; handAt = t;
     },
     unlock(k, t) { const q = built[k]; if (q && q.seat.state === 'locked') q.unlockAt = t; },
     status: lines => board.show(lines),
@@ -377,19 +405,29 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
         q.lampRig.rotation.z = Math.sin(t * 1.1 + k * 1.7) * 0.012; q.lampRig.rotation.x = Math.sin(t * 0.8 + 1 + k) * 0.008;
         if (q.unlockAt >= 0) unlocking(k, q, t - q.unlockAt);
       }
+      // The shadow lamp's hand-over: the shadows out on the table left, the light moved (the same light), in on the next.
+      if (handTo >= 0) {
+        const u = t - handAt;
+        if (u >= SHADOW_HAND_S && fullAt !== handTo) lampOver(handTo);
+        shadowSpot.shadow.intensity = u < SHADOW_HAND_S ? 1 - u / SHADOW_HAND_S : Math.min(1, (u - SHADOW_HAND_S) / SHADOW_HAND_S);
+        if (u >= 2 * SHADOW_HAND_S) handTo = -1;
+      }
       shadowSpot.position.x = (built[fullAt]?.x ?? 0) + Math.sin(t * 1.1 + fullAt * 1.7) * 0.012 * (CEILING - LAMP.y);
     },
   };
 
-  /** Seat `q`'s far table: its relief (painted when open; plaster under its sheet when locked, the paint swept in by
-   * its unlocking), or a sheet over a lump for a chapter to come. */
+  /** A locked or coming seat's table: a locked chapter's relief, made and set exactly as its chapter's table's (the same
+   * size, place and heights: tableScene.ts buildTable), plaster under its sheet, the paint swept in by its unlocking; or
+   * a sheet over a lump for a chapter to come. */
   async function farTable(q: Built): Promise<void> {
+    const t = new THREE.Group();
+    t.position.set(0, TABLE.top + 0.03, TABLE.reliefZ);
     if (q.seat.chapter) {
-      const c = q.seat.chapter, relief = await reliefOf(c.area, chapterPlaces(c, missions, b), TABLE.relief, 0x5a5548);
+      const c = q.seat.chapter, relief = await makeRelief(c.area, chapterPlaces(c, missions, b), TABLE.relief, 0x5a5548);
       // Plaster to paint, swept from the west along a brushed edge: `edge` below the sheet's start all plaster, 1.3 all paint.
       const map = (relief.mesh.material as THREE.MeshStandardMaterial).map!, edge = uniform(q.seat.state === 'open' ? 1.3 : -0.4, 'float');
       const at = uv().x.mul(0.85).add(uv().y.mul(0.15)).add(mx_noise_float(uv().mul(vec2(14, 7))).mul(0.07));
-      const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0 });
+      const mat = new THREE.MeshStandardNodeMaterial({ roughness: SWEEP.dry, metalness: 0 });
       // Its paint: the area's baked look where it has one (the world as the battle draws it, the main table's look),
       // its cut read off the whole area's picture; else the relief's own painted map.
       const baked = await bakedLook(c.area, ktx2);
@@ -400,33 +438,22 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
       mat.colorNode = mix(color(PLASTER), paint.rgb.mul(FAR.paint), edge.sub(at).div(0.05).clamp(0, 1));
       (relief.mesh.material as THREE.Material).dispose();
       relief.mesh.material = mat;
-      // (No shadows on a far table: cheap, and the full table's lamp would speckle it.)
-      relief.mesh.castShadow = relief.mesh.receiveShadow = false;
-      // Its heights true (the main table's), its cut earth's body under it.
-      relief.mesh.scale.y = 1 / EXAGGERATION;
-      const body = box(relief.w, FAR.body, relief.d, 0x5a5548, { r: 0.004, rough: 0.9 });
-      body.position.y = -FAR.body / 2; body.castShadow = body.receiveShadow = false;
-      const t = new THREE.Group();
-      t.add(body, relief.mesh);
-      q.far.add(...modelOnTable(t, relief.w, relief.d));
+      t.add(relief.mesh);
+      q.far.add(reliefPlinth(relief.d), t);
       q.relief = relief; q.edge = edge;
-      if (q.seat.state === 'locked') { q.sheet = dustSheet(relief, q.seat.n); t.add(q.sheet); }
+      q.sheet = dustSheet(relief, q.seat.n); t.add(q.sheet);
     } else {
-      const t = new THREE.Group();
       q.sheet = dustSheet(null, q.seat.n);
       t.add(q.sheet);
-      q.far.add(...modelOnTable(t, TABLE.relief, 1.05));
+      q.far.add(reliefPlinth(1.05), t);
     }
   }
 
-  /** Model `t` (`w` by `d` m, its foot at y = 0, its body under it) on a far table: scaled to fill the table's top
-   * within its margin, on a plinth; the plinth and the model's group returned. */
-  function modelOnTable(t: THREE.Group, w: number, d: number): THREE.Object3D[] {
-    const k = Math.min((TABLE.w - 2 * FAR.margin) / w, (TABLE.d - 2 * FAR.margin) / d), lift = TABLE.top + FAR.plinth + FAR.body * k;
-    const plinth = box(w * k + 0.1, FAR.plinth, d * k + 0.1, 0x1d1c19, { r: 0.008 });
-    plinth.position.set(0, TABLE.top + FAR.plinth / 2, FAR.z);
-    t.scale.setScalar(k); t.position.set(0, lift, FAR.z);
-    return [plinth, t];
+  /** The plinth under a relief `d` m deep, as the chapter's table has it (tableScene.ts buildTable). */
+  function reliefPlinth(d: number): THREE.Mesh {
+    const plinth = box(TABLE.relief + 0.08, 0.03, d + 0.08, 0x1d1c19, { r: 0.006 });
+    plinth.position.set(0, TABLE.top + 0.015, TABLE.reliefZ);
+    return plinth;
   }
 
   /** Seat `q` (the `k`-th) `u` s into its unlocking. */
@@ -443,7 +470,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
     // The lamp: a tungsten red first, full in about a second, a stutter as it catches.
     const warm = into(UNLOCK.lamp), stutter = u > UNLOCK.lamp[0] && u < UNLOCK.lamp[0] + 0.4 ? (Math.sin(u * 60) > 0.2 ? 1 : 0.3) : 1, w = warm * stutter;
     const power = LAMP.power * warm * warm * stutter;
-    if (k === fullAt) shadowSpot.intensity = power; else q.spot.intensity = power * FAR_LAMP.power;
+    if (k === fullAt) shadowSpot.intensity = power; else q.spot.intensity = power;
     q.bulb.color.setRGB(0.05 + 3.95 * w, 0.045 + 3.555 * warm ** 1.8 * stutter, 0.04 + 2.96 * warm ** 2.6 * stutter);
     q.haze.value = warm * warm * stutter;
     q.cone.visible = q.haze.value > 0.01;
