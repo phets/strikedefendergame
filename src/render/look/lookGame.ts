@@ -15,7 +15,7 @@ import * as THREE from 'three/webgpu';
 import balanceTable from '../../balance.json';
 import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
-import { modelOf, isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
+import { isDown, isReady, newBattle, numberOf, orderStrike, routesOf, speedOf, step, vehiclePlace, type Balance } from '../../rules/battle';
 import { flightAt } from '../../rules/air';
 import { frameSteps, newClock } from '../../rules/clock';
 import { listenCamera } from '../../ui/camera';
@@ -23,6 +23,7 @@ import type { CameraState, UnitPose, UnitShot } from '../view';
 import { startReport } from './report';
 import { createLookView } from './lookView';
 import { airSnapshot } from '../../game/airSnapshot';
+import { egressTracker, flightPoseOf } from '../../game/egress';
 import { hudModel } from '../../game/hudModel';
 
 /** The joint scope's position and entries (the area's frame, m). */
@@ -85,7 +86,7 @@ async function start(): Promise<void> {
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
   const view = await createLookView(area, canvas, { timestamps: true, positions: [{ id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: 1, inside: 0 }] });
-  const air = airSnapshot(area.heightAt);
+  const air = airSnapshot(area.heightAt), egress = egressTracker(area.heightAt);
   /** A view's camera that moves with something each frame (the `pass` view's aircraft), or none. */
   let follow: (() => void) | null = null;
   /** The asset picked (none: the aircraft's window stands slanted; the `facing` view picks it). */
@@ -113,9 +114,9 @@ async function start(): Promise<void> {
     OURS.forEach((o, k) => units.push({ id: `ours${k}`, type: o.type, x: o.x, y: o.y, z: area.heightAt(o.x, o.y), heading: o.heading, turret: 0, gun: 0, speed: 0, number: 900 + k, health: 1, body: balance.column.body, side: 'ours' as const }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
     if (battle.bursts.length !== marks.length) for (const b of battle.bursts.slice(marks.length)) marks.push({ ...b, z: area.heightAt(b.x, b.y) });
-    // The aircraft on their passes (as the game hands them, src/game/app.ts); the trial's flares in a pass's first 8 s
-    // (the game's come with the rules' pose).
-    const flown = battle.flights.map(f => { const p = flightAt(f, battle.time), g = area.heightAt(p.x, p.y); return { id: f.id, asset: f.asset, model: modelOf(battle, f.asset), flares: battle.time - f.t0 < 8, x: p.x, y: p.y, z: g + f.height, ground: g, heading: f.heading, health: 1 }; });
+    // The aircraft on their passes and leaving, as the game hands them (src/game/app.ts, src/game/egress.ts: a gun's dive,
+    // a high bomber drawn low).
+    const flown = [...egress.of(battle), ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
     // (`?fleet=1`: one of each packed type parked in the air over meadow and over woods, for the pictures.)
     const aircraft = FLEET.length ? [...flown, ...FLEET.map(f => ({ ...f, z: area.heightAt(f.x, f.y) + 150, ground: area.heightAt(f.x, f.y) }))] : flown;
     const position = { id: 'p0', x: balance.position.x, y: balance.position.y, radius: balance.position.radius, hold: HOLD ?? Math.max(0, battle.hold / balance.position.hold), inside: HOLD === null ? battle.inside : 2 };
@@ -191,7 +192,7 @@ async function start(): Promise<void> {
       Object.assign(camera, { at: { x: b.x, y: b.y }, az: (10 * Math.PI) / 180, el: 0.55, dist: 360 });
     },
     // An explosion for the pictures (`?boom=<asset id>`, booms.ts): that asset's strike on the lead, the battle run to
-    // half a second before it lands, the camera over its hits; the time it lands kept (window.__look.boomAt) and the
+    // half a second (`?boomlead=`) before it lands, the camera over its hits; the time it lands kept (window.__look.boomAt) and the
     // clock slowed by window.__look.speed(v), so a script catches the flash.
     boom: () => {
       const id = new URLSearchParams(location.search).get('boom') ?? 'hog', asset = balance.assets.find(a => a.id === id) ?? striker();
@@ -204,7 +205,9 @@ async function start(): Promise<void> {
       battle.airHp[asset.id] = asset.pass?.hp ?? 100;
       if (lead) { const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 }); orderStrike(battle, asset, asset.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y }); }
       const k = battle.strikes.at(-1);
-      if (k) for (let t = 0; t < 200 && battle.time < k.at - 0.5; t += 0.25) tick(0.25);
+      // (To half a second before it lands, or `?boomlead=` s: the A-10's dive, from its roll-in.)
+      const leadS = Number(new URLSearchParams(location.search).get('boomlead') ?? 0.5);
+      if (k) for (let t = 0; t < 200 && battle.time < k.at - leadS; t += 0.25) tick(0.25);
       const hits = k?.impacts ?? [], mid = hits.length ? { x: hits.reduce((a, h) => a + h.x, 0) / hits.length, y: hits.reduce((a, h) => a + h.y, 0) / hits.length } : { x: 603, y: -5100 };
       // (From the owner's play distance, about 1,000 m, or `?boomdist=`.)
       Object.assign(camera, { at: mid, az: (10 * Math.PI) / 180, el: 0.6, dist: Number(new URLSearchParams(location.search).get('boomdist') ?? 1000) });
