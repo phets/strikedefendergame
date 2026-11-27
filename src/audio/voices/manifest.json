@@ -1,5 +1,5 @@
 {
- "about": "The strike game radio clips (radio-lines.md). Each clip: tier (1 first), speaker, event, variant id, display text, file (relative to this folder; same text shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.",
+ "about": "The strike game radio clips (tools/voices/lines.mjs, from radio-lines.md and the missions' spoken names). Each clip: tier (1 first), speaker, event, variant id, display text, the text the voice is sent (say, when it differs), urgent (said livelier), file (relative to this folder; same text in the same voice shares a file). Voices: ElevenLabs premade, eleven_multilingual_v2.",
  "voices": {
   "hog": "Roger",
   "viper": "Liam",
@@ -482,6 +482,7 @@
    "event": "weaponsAway",
    "id": "weaponsAway-2",
    "text": "TOW away.",
+   "say": "tow away.",
    "file": "vo-cobra61-away-2.mp3"
   },
   {
@@ -546,6 +547,7 @@
    "event": "takingFire",
    "id": "takingFire-1",
    "text": "One-one, taking fire!",
+   "urgent": true,
    "file": "vo-hog11-hit-1.mp3"
   },
   {
@@ -554,6 +556,7 @@
    "event": "takingFire",
    "id": "takingFire-2",
    "text": "One-one, hit, still flying.",
+   "urgent": true,
    "file": "vo-hog11-hit-2.mp3"
   },
   {
@@ -562,6 +565,7 @@
    "event": "takingFire",
    "id": "takingFire-3",
    "text": "Hog one-one, I'm hit!",
+   "urgent": true,
    "file": "vo-hog11-hit-3.mp3"
   },
   {
@@ -570,6 +574,7 @@
    "event": "takingFire",
    "id": "takingFire-1",
    "text": "Two-one, taking fire!",
+   "urgent": true,
    "file": "vo-viper21-hit-1.mp3"
   },
   {
@@ -578,6 +583,7 @@
    "event": "takingFire",
    "id": "takingFire-2",
    "text": "Two-one, I'm hit!",
+   "urgent": true,
    "file": "vo-viper21-hit-2.mp3"
   },
   {
@@ -586,6 +592,7 @@
    "event": "takingFire",
    "id": "takingFire-3",
    "text": "Viper two-one, hit, hit!",
+   "urgent": true,
    "file": "vo-viper21-hit-3.mp3"
   },
   {
@@ -594,6 +601,7 @@
    "event": "takingFire",
    "id": "takingFire-1",
    "text": "Four-one, taking fire!",
+   "urgent": true,
    "file": "vo-pig41-hit-1.mp3"
   },
   {
@@ -602,6 +610,7 @@
    "event": "takingFire",
    "id": "takingFire-2",
    "text": "Four-one, we're hit!",
+   "urgent": true,
    "file": "vo-pig41-hit-2.mp3"
   },
   {
@@ -610,6 +619,7 @@
    "event": "takingFire",
    "id": "takingFire-3",
    "text": "Pig four-one, hit, still going.",
+   "urgent": true,
    "file": "vo-pig41-hit-3.mp3"
   },
   {
@@ -618,6 +628,7 @@
    "event": "takingFire",
    "id": "takingFire-1",
    "text": "Three-one, missile, we're hit!",
+   "urgent": true,
    "file": "vo-buff31-hit-1.mp3"
   },
   {
@@ -626,6 +637,7 @@
    "event": "takingFire",
    "id": "takingFire-2",
    "text": "Three-one, taking hits.",
+   "urgent": true,
    "file": "vo-buff31-hit-2.mp3"
   },
   {
@@ -634,6 +646,7 @@
    "event": "takingFire",
    "id": "takingFire-3",
    "text": "Buff three-one, we're hit, still flying.",
+   "urgent": true,
    "file": "vo-buff31-hit-3.mp3"
   },
   {
@@ -642,6 +655,7 @@
    "event": "takingFire",
    "id": "takingFire-1",
    "text": "Five-one, taking fire!",
+   "urgent": true,
    "file": "vo-weasel51-hit-1.mp3"
   },
   {
@@ -650,6 +664,7 @@
    "event": "takingFire",
    "id": "takingFire-2",
    "text": "Five-one, I'm hit!",
+   "urgent": true,
    "file": "vo-weasel51-hit-2.mp3"
   },
   {
@@ -658,6 +673,7 @@
    "event": "takingFire",
    "id": "takingFire-3",
    "text": "Weasel five-one, hit!",
+   "urgent": true,
    "file": "vo-weasel51-hit-3.mp3"
   },
   {
@@ -666,6 +682,7 @@
    "event": "takingFire",
    "id": "takingFire-1",
    "text": "Six-one, taking fire!",
+   "urgent": true,
    "file": "vo-cobra61-hit-1.mp3"
   },
   {
@@ -674,6 +691,7 @@
    "event": "takingFire",
    "id": "takingFire-2",
    "text": "Six-one, hit, still up.",
+   "urgent": true,
    "file": "vo-cobra61-hit-2.mp3"
   },
   {
@@ -682,6 +700,7 @@
    "event": "takingFire",
    "id": "takingFire-3",
    "text": "Cobra six-one, I'm hit!",
+   "urgent": true,
    "file": "vo-cobra61-hit-3.mp3"
   },
   {
@@ -3130,6 +3149,7 @@
    "event": "lost",
    "id": "lost-hog-1",
    "text": "Hog one-one is down.",
+   "urgent": true,
    "file": "vo-ctl-lost-hog11-1.mp3"
   },
   {
@@ -3138,6 +3158,7 @@
    "event": "lost",
    "id": "lost-hog-2",
    "text": "We've lost Hog one-one.",
+   "urgent": true,
    "file": "vo-ctl-lost-hog11-2.mp3"
   },
   {
@@ -3146,6 +3167,7 @@
    "event": "lost",
    "id": "lost-hog-3",
    "text": "Hog one-one went down.",
+   "urgent": true,
    "file": "vo-ctl-lost-hog11-3.mp3"
   },
   {
@@ -3178,6 +3200,7 @@
    "event": "lost",
    "id": "lost-viper-1",
    "text": "Viper two-one is down.",
+   "urgent": true,
    "file": "vo-ctl-lost-viper21-1.mp3"
   },
   {
@@ -3186,6 +3209,7 @@
    "event": "lost",
    "id": "lost-viper-2",
    "text": "We've lost Viper two-one.",
+   "urgent": true,
    "file": "vo-ctl-lost-viper21-2.mp3"
   },
   {
@@ -3194,6 +3218,7 @@
    "event": "lost",
    "id": "lost-viper-3",
    "text": "Viper two-one went down.",
+   "urgent": true,
    "file": "vo-ctl-lost-viper21-3.mp3"
   },
   {
@@ -3226,6 +3251,7 @@
    "event": "lost",
    "id": "lost-pig-1",
    "text": "Pig four-one is down.",
+   "urgent": true,
    "file": "vo-ctl-lost-pig41-1.mp3"
   },
   {
@@ -3234,6 +3260,7 @@
    "event": "lost",
    "id": "lost-pig-2",
    "text": "We've lost Pig four-one.",
+   "urgent": true,
    "file": "vo-ctl-lost-pig41-2.mp3"
   },
   {
@@ -3242,6 +3269,7 @@
    "event": "lost",
    "id": "lost-pig-3",
    "text": "Pig four-one went down.",
+   "urgent": true,
    "file": "vo-ctl-lost-pig41-3.mp3"
   },
   {
@@ -3274,6 +3302,7 @@
    "event": "lost",
    "id": "lost-buff-1",
    "text": "Buff three-one is down.",
+   "urgent": true,
    "file": "vo-ctl-lost-buff31-1.mp3"
   },
   {
@@ -3282,6 +3311,7 @@
    "event": "lost",
    "id": "lost-buff-2",
    "text": "We've lost Buff three-one.",
+   "urgent": true,
    "file": "vo-ctl-lost-buff31-2.mp3"
   },
   {
@@ -3290,6 +3320,7 @@
    "event": "lost",
    "id": "lost-buff-3",
    "text": "Buff three-one went down.",
+   "urgent": true,
    "file": "vo-ctl-lost-buff31-3.mp3"
   },
   {
@@ -3322,6 +3353,7 @@
    "event": "lost",
    "id": "lost-weasel-1",
    "text": "Weasel five-one is down.",
+   "urgent": true,
    "file": "vo-ctl-lost-weasel51-1.mp3"
   },
   {
@@ -3330,6 +3362,7 @@
    "event": "lost",
    "id": "lost-weasel-2",
    "text": "We've lost Weasel five-one.",
+   "urgent": true,
    "file": "vo-ctl-lost-weasel51-2.mp3"
   },
   {
@@ -3338,6 +3371,7 @@
    "event": "lost",
    "id": "lost-weasel-3",
    "text": "Weasel five-one went down.",
+   "urgent": true,
    "file": "vo-ctl-lost-weasel51-3.mp3"
   },
   {
@@ -3370,6 +3404,7 @@
    "event": "lost",
    "id": "lost-cobra-1",
    "text": "Cobra six-one is down.",
+   "urgent": true,
    "file": "vo-ctl-lost-cobra61-1.mp3"
   },
   {
@@ -3378,6 +3413,7 @@
    "event": "lost",
    "id": "lost-cobra-2",
    "text": "We've lost Cobra six-one.",
+   "urgent": true,
    "file": "vo-ctl-lost-cobra61-2.mp3"
   },
   {
@@ -3386,6 +3422,7 @@
    "event": "lost",
    "id": "lost-cobra-3",
    "text": "Cobra six-one went down.",
+   "urgent": true,
    "file": "vo-ctl-lost-cobra61-3.mp3"
   },
   {
@@ -3442,6 +3479,7 @@
    "event": "aaSa9",
    "id": "aaSa9-1",
    "text": "SA-9 with that column.",
+   "say": "S-A nine with that column.",
    "file": "vo-ctl-aa-sa9-1.mp3"
   },
   {
@@ -3450,6 +3488,7 @@
    "event": "aaSa9",
    "id": "aaSa9-2",
    "text": "That column has an SA-9.",
+   "say": "That column has an S-A nine.",
    "file": "vo-ctl-aa-sa9-2.mp3"
   },
   {
@@ -3466,6 +3505,7 @@
    "event": "aaBoth",
    "id": "aaBoth-1",
    "text": "Shilka and an SA-9 with that column.",
+   "say": "Shilka and an S-A nine with that column.",
    "file": "vo-ctl-aa-both-1.mp3"
   },
   {
@@ -3474,6 +3514,7 @@
    "event": "aaBoth",
    "id": "aaBoth-2",
    "text": "That column has a Shilka and an SA-9.",
+   "say": "That column has a Shilka and an S-A nine.",
    "file": "vo-ctl-aa-both-2.mp3"
   },
   {
@@ -3482,6 +3523,7 @@
    "event": "underAttack",
    "id": "underAttack-post-1",
    "text": "They're at the post!",
+   "urgent": true,
    "file": "vo-ctl-attack-post-1.mp3"
   },
   {
@@ -3490,6 +3532,7 @@
    "event": "underAttack",
    "id": "underAttack-post-2",
    "text": "Enemy at the post!",
+   "urgent": true,
    "file": "vo-ctl-attack-post-2.mp3"
   },
   {
@@ -3498,6 +3541,7 @@
    "event": "underAttack",
    "id": "underAttack-post-3",
    "text": "The post's under attack!",
+   "urgent": true,
    "file": "vo-ctl-attack-post-3.mp3"
   },
   {
@@ -3554,6 +3598,7 @@
    "event": "underAttack",
    "id": "underAttack-farm-1",
    "text": "They're at the farm!",
+   "urgent": true,
    "file": "vo-ctl-attack-farm-1.mp3"
   },
   {
@@ -3562,6 +3607,7 @@
    "event": "underAttack",
    "id": "underAttack-farm-2",
    "text": "Enemy at the farm!",
+   "urgent": true,
    "file": "vo-ctl-attack-farm-2.mp3"
   },
   {
@@ -3570,6 +3616,7 @@
    "event": "underAttack",
    "id": "underAttack-farm-3",
    "text": "The farm's under attack!",
+   "urgent": true,
    "file": "vo-ctl-attack-farm-3.mp3"
   },
   {
@@ -3626,6 +3673,7 @@
    "event": "underAttack",
    "id": "underAttack-ferry-1",
    "text": "They're at the ferry!",
+   "urgent": true,
    "file": "vo-ctl-attack-ferry-1.mp3"
   },
   {
@@ -3634,6 +3682,7 @@
    "event": "underAttack",
    "id": "underAttack-ferry-2",
    "text": "Enemy at the ferry!",
+   "urgent": true,
    "file": "vo-ctl-attack-ferry-2.mp3"
   },
   {
@@ -3642,6 +3691,7 @@
    "event": "underAttack",
    "id": "underAttack-ferry-3",
    "text": "The ferry's under attack!",
+   "urgent": true,
    "file": "vo-ctl-attack-ferry-3.mp3"
   },
   {
@@ -3698,6 +3748,7 @@
    "event": "underAttack",
    "id": "underAttack-lighthouse-1",
    "text": "They're at the lighthouse!",
+   "urgent": true,
    "file": "vo-ctl-attack-lighthouse-1.mp3"
   },
   {
@@ -3706,6 +3757,7 @@
    "event": "underAttack",
    "id": "underAttack-lighthouse-2",
    "text": "Enemy at the lighthouse!",
+   "urgent": true,
    "file": "vo-ctl-attack-lighthouse-2.mp3"
   },
   {
@@ -3714,6 +3766,7 @@
    "event": "underAttack",
    "id": "underAttack-lighthouse-3",
    "text": "The lighthouse's under attack!",
+   "urgent": true,
    "file": "vo-ctl-attack-lighthouse-3.mp3"
   },
   {
@@ -3770,6 +3823,7 @@
    "event": "underAttack",
    "id": "underAttack-bridge-1",
    "text": "They're at the bridge!",
+   "urgent": true,
    "file": "vo-ctl-attack-bridge-1.mp3"
   },
   {
@@ -3778,6 +3832,7 @@
    "event": "underAttack",
    "id": "underAttack-bridge-2",
    "text": "Enemy at the bridge!",
+   "urgent": true,
    "file": "vo-ctl-attack-bridge-2.mp3"
   },
   {
@@ -3786,6 +3841,7 @@
    "event": "underAttack",
    "id": "underAttack-bridge-3",
    "text": "The bridge's under attack!",
+   "urgent": true,
    "file": "vo-ctl-attack-bridge-3.mp3"
   },
   {
@@ -3842,6 +3898,7 @@
    "event": "underAttack",
    "id": "underAttack-quay-1",
    "text": "They're at the quay!",
+   "urgent": true,
    "file": "vo-ctl-attack-quay-1.mp3"
   },
   {
@@ -3850,6 +3907,7 @@
    "event": "underAttack",
    "id": "underAttack-quay-2",
    "text": "Enemy at the quay!",
+   "urgent": true,
    "file": "vo-ctl-attack-quay-2.mp3"
   },
   {
@@ -3858,6 +3916,7 @@
    "event": "underAttack",
    "id": "underAttack-quay-3",
    "text": "The quay's under attack!",
+   "urgent": true,
    "file": "vo-ctl-attack-quay-3.mp3"
   },
   {
@@ -3914,6 +3973,7 @@
    "event": "landing",
    "id": "landing-1",
    "text": "They're on the beach!",
+   "urgent": true,
    "file": "vo-ctl-landing-1.mp3"
   },
   {
@@ -3922,6 +3982,7 @@
    "event": "landing",
    "id": "landing-2",
    "text": "They're ashore!",
+   "urgent": true,
    "file": "vo-ctl-landing-2.mp3"
   },
   {
@@ -3930,6 +3991,7 @@
    "event": "landing",
    "id": "landing-3",
    "text": "Landing, they're out of the water!",
+   "urgent": true,
    "file": "vo-ctl-landing-3.mp3"
   },
   {
@@ -4098,6 +4160,7 @@
    "event": "wave",
    "id": "wave-geisa-2-3",
    "text": "Column from the south road, three tanks and an SA-9, at the post in about a minute and a half.",
+   "say": "Column from the south road, three tanks and an S-A nine, at the post in about a minute and a half.",
    "file": "vo-ctl-wave-geisa-2-3.mp3"
   },
   {
@@ -4114,6 +4177,7 @@
    "event": "wave",
    "id": "wave-geisa-2-4",
    "text": "Column from the north-west, three tanks, a Shilka and an SA-9, at the post in about two minutes.",
+   "say": "Column from the north-west, three tanks, a Shilka and an S-A nine, at the post in about two minutes.",
    "file": "vo-ctl-wave-geisa-2-4.mp3"
   },
   {
@@ -4130,6 +4194,7 @@
    "event": "wave",
    "id": "wave-geisa-2-5",
    "text": "Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute.",
+   "say": "Column from the south road, four tanks, a Shilka and an S-A nine, at the post in about a minute.",
    "file": "vo-ctl-wave-geisa-2-5.mp3"
   },
   {
@@ -4146,6 +4211,7 @@
    "event": "wave",
    "id": "wave-geisa-2-6",
    "text": "Column from the north-west, five tanks, a Shilka and two SA-9s, at the post in about two minutes.",
+   "say": "Column from the north-west, five tanks, a Shilka and two S-A nines, at the post in about two minutes.",
    "file": "vo-ctl-wave-geisa-2-6.mp3"
   },
   {
@@ -4178,6 +4244,7 @@
    "event": "wave",
    "id": "wave-geisa-3-2",
    "text": "Column out of Geisa, from the east, three tanks and a Shilka, at the farm in about two minutes.",
+   "say": "Column out of Guy-za, from the east, three tanks and a Shilka, at the farm in about two minutes.",
    "file": "vo-ctl-wave-geisa-3-2.mp3"
   },
   {
@@ -4186,6 +4253,7 @@
    "event": "waveShort",
    "id": "waveShort-geisa-3-2",
    "text": "Column out of Geisa, from the east, at the farm in about two minutes.",
+   "say": "Column out of Guy-za, from the east, at the farm in about two minutes.",
    "file": "vo-ctl-waveshort-geisa-3-2.mp3"
   },
   {
@@ -4210,6 +4278,7 @@
    "event": "wave",
    "id": "wave-geisa-3-4",
    "text": "Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, three tanks, a Shilka and an S-A nine, at the farm in about a minute and a half.",
    "file": "vo-ctl-wave-geisa-3-4.mp3"
   },
   {
@@ -4218,6 +4287,7 @@
    "event": "waveShort",
    "id": "waveShort-geisa-3-4",
    "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
    "file": "vo-ctl-waveshort-geisa-3-4.mp3"
   },
   {
@@ -4226,6 +4296,7 @@
    "event": "wave",
    "id": "wave-geisa-3-5",
    "text": "Column from the south road, four tanks, a Shilka and an SA-9, at the post in about a minute.",
+   "say": "Column from the south road, four tanks, a Shilka and an S-A nine, at the post in about a minute.",
    "file": "vo-ctl-wave-geisa-2-5.mp3"
   },
   {
@@ -4242,6 +4313,7 @@
    "event": "wave",
    "id": "wave-geisa-3-6",
    "text": "Column out of Geisa, from the east, five tanks, a Shilka and two SA-9s, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, five tanks, a Shilka and two S-A nines, at the farm in about a minute and a half.",
    "file": "vo-ctl-wave-geisa-3-6.mp3"
   },
   {
@@ -4250,6 +4322,7 @@
    "event": "waveShort",
    "id": "waveShort-geisa-3-6",
    "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
    "file": "vo-ctl-waveshort-geisa-3-4.mp3"
   },
   {
@@ -4258,6 +4331,7 @@
    "event": "wave",
    "id": "wave-geisa-3-7",
    "text": "Column from the north-west, six tanks, two Shilkas and two SA-9s, at the post in about two minutes.",
+   "say": "Column from the north-west, six tanks, two Shilkas and two S-A nines, at the post in about two minutes.",
    "file": "vo-ctl-wave-geisa-3-7.mp3"
   },
   {
@@ -4290,6 +4364,7 @@
    "event": "wave",
    "id": "wave-geisa-4-2",
    "text": "Column from the north, three tanks and an SA-9, at the farm in about two and a half minutes.",
+   "say": "Column from the north, three tanks and an S-A nine, at the farm in about two and a half minutes.",
    "file": "vo-ctl-wave-geisa-4-2.mp3"
   },
   {
@@ -4306,6 +4381,7 @@
    "event": "wave",
    "id": "wave-geisa-4-3",
    "text": "Column out of Geisa, from the east, three tanks, a Shilka and an SA-9, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, three tanks, a Shilka and an S-A nine, at the farm in about a minute and a half.",
    "file": "vo-ctl-wave-geisa-3-4.mp3"
   },
   {
@@ -4314,6 +4390,7 @@
    "event": "waveShort",
    "id": "waveShort-geisa-4-3",
    "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
    "file": "vo-ctl-waveshort-geisa-3-4.mp3"
   },
   {
@@ -4322,6 +4399,7 @@
    "event": "wave",
    "id": "wave-geisa-4-4",
    "text": "Column from the north-west, four tanks, a Shilka and an SA-9, at the post in about two minutes.",
+   "say": "Column from the north-west, four tanks, a Shilka and an S-A nine, at the post in about two minutes.",
    "file": "vo-ctl-wave-geisa-4-4.mp3"
   },
   {
@@ -4338,6 +4416,7 @@
    "event": "wave",
    "id": "wave-geisa-4-5",
    "text": "Column from the south road, four tanks, a Shilka and two SA-9s, at the post in about a minute.",
+   "say": "Column from the south road, four tanks, a Shilka and two S-A nines, at the post in about a minute.",
    "file": "vo-ctl-wave-geisa-4-5.mp3"
   },
   {
@@ -4354,6 +4433,7 @@
    "event": "wave",
    "id": "wave-geisa-4-6",
    "text": "Column from the north, five tanks, a Shilka and two SA-9s, at the farm in about two minutes.",
+   "say": "Column from the north, five tanks, a Shilka and two S-A nines, at the farm in about two minutes.",
    "file": "vo-ctl-wave-geisa-4-6.mp3"
   },
   {
@@ -4370,6 +4450,7 @@
    "event": "wave",
    "id": "wave-geisa-4-7",
    "text": "Column out of Geisa, from the east, five tanks, two Shilkas and two SA-9s, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, five tanks, two Shilkas and two S-A nines, at the farm in about a minute and a half.",
    "file": "vo-ctl-wave-geisa-4-7.mp3"
   },
   {
@@ -4378,6 +4459,7 @@
    "event": "waveShort",
    "id": "waveShort-geisa-4-7",
    "text": "Column out of Geisa, from the east, at the farm in about a minute and a half.",
+   "say": "Column out of Guy-za, from the east, at the farm in about a minute and a half.",
    "file": "vo-ctl-waveshort-geisa-3-4.mp3"
   },
   {
@@ -4386,6 +4468,7 @@
    "event": "wave",
    "id": "wave-geisa-4-8",
    "text": "Column from the north-west, six tanks, two Shilkas and three SA-9s, at the post in about two minutes.",
+   "say": "Column from the north-west, six tanks, two Shilkas and three S-A nines, at the post in about two minutes.",
    "file": "vo-ctl-wave-geisa-4-8.mp3"
   },
   {
@@ -4402,6 +4485,7 @@
    "event": "wave",
    "id": "wave-luebeck-1-1",
    "text": "Column down the Priwall from the border, two tanks, at the ferry in about five minutes.",
+   "say": "Column down the Pree-wall from the border, two tanks, at the ferry in about five minutes.",
    "file": "vo-ctl-wave-luebeck-1-1.mp3"
   },
   {
@@ -4410,6 +4494,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-1-1",
    "text": "Column down the Priwall from the border, at the ferry in about five minutes.",
+   "say": "Column down the Pree-wall from the border, at the ferry in about five minutes.",
    "file": "vo-ctl-waveshort-luebeck-1-1.mp3"
   },
   {
@@ -4418,6 +4503,7 @@
    "event": "wave",
    "id": "wave-luebeck-1-2",
    "text": "Column down the Priwall from the border, three tanks, at the ferry in about four minutes.",
+   "say": "Column down the Pree-wall from the border, three tanks, at the ferry in about four minutes.",
    "file": "vo-ctl-wave-luebeck-1-2.mp3"
   },
   {
@@ -4426,6 +4512,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-1-2",
    "text": "Column down the Priwall from the border, at the ferry in about four minutes.",
+   "say": "Column down the Pree-wall from the border, at the ferry in about four minutes.",
    "file": "vo-ctl-waveshort-luebeck-1-2.mp3"
   },
   {
@@ -4434,6 +4521,7 @@
    "event": "wave",
    "id": "wave-luebeck-1-3",
    "text": "Column down the Priwall from the border, three tanks and a Shilka, at the ferry in about three minutes.",
+   "say": "Column down the Pree-wall from the border, three tanks and a Shilka, at the ferry in about three minutes.",
    "file": "vo-ctl-wave-luebeck-1-3.mp3"
   },
   {
@@ -4442,6 +4530,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-1-3",
    "text": "Column down the Priwall from the border, at the ferry in about three minutes.",
+   "say": "Column down the Pree-wall from the border, at the ferry in about three minutes.",
    "file": "vo-ctl-waveshort-luebeck-1-3.mp3"
   },
   {
@@ -4450,6 +4539,7 @@
    "event": "wave",
    "id": "wave-luebeck-1-4",
    "text": "Column down the Priwall from the border, five tanks, at the ferry in about two and a half minutes.",
+   "say": "Column down the Pree-wall from the border, five tanks, at the ferry in about two and a half minutes.",
    "file": "vo-ctl-wave-luebeck-1-4.mp3"
   },
   {
@@ -4458,6 +4548,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-1-4",
    "text": "Column down the Priwall from the border, at the ferry in about two and a half minutes.",
+   "say": "Column down the Pree-wall from the border, at the ferry in about two and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-1-4.mp3"
   },
   {
@@ -4466,6 +4557,7 @@
    "event": "wave",
    "id": "wave-luebeck-1-5",
    "text": "Column down the Priwall from the border, three tanks, at the ferry in about two and a half minutes.",
+   "say": "Column down the Pree-wall from the border, three tanks, at the ferry in about two and a half minutes.",
    "file": "vo-ctl-wave-luebeck-1-5.mp3"
   },
   {
@@ -4474,6 +4566,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-1-5",
    "text": "Column down the Priwall from the border, at the ferry in about two and a half minutes.",
+   "say": "Column down the Pree-wall from the border, at the ferry in about two and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-1-4.mp3"
   },
   {
@@ -4482,6 +4575,7 @@
    "event": "wave",
    "id": "wave-luebeck-1-6",
    "text": "Column down the Priwall from the border, four tanks and a Shilka, at the ferry in about two and a half minutes.",
+   "say": "Column down the Pree-wall from the border, four tanks and a Shilka, at the ferry in about two and a half minutes.",
    "file": "vo-ctl-wave-luebeck-1-6.mp3"
   },
   {
@@ -4490,6 +4584,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-1-6",
    "text": "Column down the Priwall from the border, at the ferry in about two and a half minutes.",
+   "say": "Column down the Pree-wall from the border, at the ferry in about two and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-1-4.mp3"
   },
   {
@@ -4498,6 +4593,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-1",
    "text": "Amphibians north of the mole, four BTRs, at the lighthouse in about four and a half minutes.",
+   "say": "Amphibians north of the mole, four B-T-Rs, at the lighthouse in about four and a half minutes.",
    "file": "vo-ctl-wave-luebeck-2-1.mp3"
   },
   {
@@ -4514,6 +4610,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-2",
    "text": "Amphibians in from the bay, two BTRs and two light tanks, at the lighthouse in about two and a half minutes.",
+   "say": "Amphibians in from the bay, two B-T-Rs and two light tanks, at the lighthouse in about two and a half minutes.",
    "file": "vo-ctl-wave-luebeck-2-2.mp3"
   },
   {
@@ -4530,6 +4627,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-3",
    "text": "Amphibians north of the mole, three BTRs and two light tanks, at the lighthouse in about two and a half minutes.",
+   "say": "Amphibians north of the mole, three B-T-Rs and two light tanks, at the lighthouse in about two and a half minutes.",
    "file": "vo-ctl-wave-luebeck-2-3.mp3"
   },
   {
@@ -4546,6 +4644,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-4",
    "text": "Amphibians in from the bay, three light tanks and three BTRs, at the lighthouse in about a minute and a half.",
+   "say": "Amphibians in from the bay, three light tanks and three B-T-Rs, at the lighthouse in about a minute and a half.",
    "file": "vo-ctl-wave-luebeck-2-4.mp3"
   },
   {
@@ -4562,6 +4661,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-5",
    "text": "Amphibians north of the mole, four light tanks and three BTRs, at the lighthouse in about two minutes.",
+   "say": "Amphibians north of the mole, four light tanks and three B-T-Rs, at the lighthouse in about two minutes.",
    "file": "vo-ctl-wave-luebeck-2-5.mp3"
   },
   {
@@ -4578,6 +4678,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-6",
    "text": "Amphibians in from the bay, four light tanks and three BTRs, at the lighthouse in about a minute and a half.",
+   "say": "Amphibians in from the bay, four light tanks and three B-T-Rs, at the lighthouse in about a minute and a half.",
    "file": "vo-ctl-wave-luebeck-2-6.mp3"
   },
   {
@@ -4594,6 +4695,7 @@
    "event": "wave",
    "id": "wave-luebeck-2-7",
    "text": "Amphibians north of the mole, four light tanks and four BTRs, at the lighthouse in about two minutes.",
+   "say": "Amphibians north of the mole, four light tanks and four B-T-Rs, at the lighthouse in about two minutes.",
    "file": "vo-ctl-wave-luebeck-2-7.mp3"
   },
   {
@@ -4610,6 +4712,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-1",
    "text": "Column from Schlutup, along the south bank, four tanks, at the bridge in over five minutes.",
+   "say": "Column from Shloo-toop, along the south bank, four tanks, at the bridge in over five minutes.",
    "file": "vo-ctl-wave-luebeck-3-1.mp3"
   },
   {
@@ -4618,6 +4721,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-1",
    "text": "Column from Schlutup, along the south bank, at the bridge in over five minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in over five minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-1.mp3"
   },
   {
@@ -4626,6 +4730,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-2",
    "text": "Column from Schlutup, along the south bank, three tanks, a Shilka and an SA-9, at the bridge in about five minutes.",
+   "say": "Column from Shloo-toop, along the south bank, three tanks, a Shilka and an S-A nine, at the bridge in about five minutes.",
    "file": "vo-ctl-wave-luebeck-3-2.mp3"
   },
   {
@@ -4634,6 +4739,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-2",
    "text": "Column from Schlutup, along the south bank, at the bridge in about five minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in about five minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-2.mp3"
   },
   {
@@ -4642,6 +4748,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-3",
    "text": "Column from Schlutup, along the south bank, four tanks, a Shilka and an SA-9, at the bridge in about four minutes.",
+   "say": "Column from Shloo-toop, along the south bank, four tanks, a Shilka and an S-A nine, at the bridge in about four minutes.",
    "file": "vo-ctl-wave-luebeck-3-3.mp3"
   },
   {
@@ -4650,6 +4757,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-3",
    "text": "Column from Schlutup, along the south bank, at the bridge in about four minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in about four minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-3.mp3"
   },
   {
@@ -4658,6 +4766,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-4",
    "text": "Column from Schlutup, along the south bank, four tanks, a Shilka and two SA-9s, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, four tanks, a Shilka and two S-A nines, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-wave-luebeck-3-4.mp3"
   },
   {
@@ -4666,6 +4775,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-4",
    "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
   },
   {
@@ -4674,6 +4784,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-5",
    "text": "Column from Schlutup, along the south bank, six tanks, a Shilka and two SA-9s, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, six tanks, a Shilka and two S-A nines, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-wave-luebeck-3-5.mp3"
   },
   {
@@ -4682,6 +4793,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-5",
    "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
   },
   {
@@ -4690,6 +4802,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-6",
    "text": "Column from Schlutup, along the south bank, six tanks, two Shilkas and two SA-9s, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, six tanks, two Shilkas and two S-A nines, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-wave-luebeck-3-6.mp3"
   },
   {
@@ -4698,6 +4811,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-6",
    "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
   },
   {
@@ -4706,6 +4820,7 @@
    "event": "wave",
    "id": "wave-luebeck-3-7",
    "text": "Column from Schlutup, along the south bank, seven tanks, two Shilkas and two SA-9s, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, seven tanks, two Shilkas and two S-A nines, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-wave-luebeck-3-7.mp3"
   },
   {
@@ -4714,6 +4829,7 @@
    "event": "waveShort",
    "id": "waveShort-luebeck-3-7",
    "text": "Column from Schlutup, along the south bank, at the bridge in about three and a half minutes.",
+   "say": "Column from Shloo-toop, along the south bank, at the bridge in about three and a half minutes.",
    "file": "vo-ctl-waveshort-luebeck-3-4.mp3"
   },
   {
@@ -4738,6 +4854,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-2",
    "text": "Amphibians north of the mole, three BTRs and three light tanks, at the lighthouse in about three minutes.",
+   "say": "Amphibians north of the mole, three B-T-Rs and three light tanks, at the lighthouse in about three minutes.",
    "file": "vo-ctl-wave-luebeck-4-2.mp3"
   },
   {
@@ -4754,6 +4871,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-3",
    "text": "Column down the Brodten road, five tanks, a Shilka and an SA-9, at the lighthouse in about two minutes.",
+   "say": "Column down the Brodten road, five tanks, a Shilka and an S-A nine, at the lighthouse in about two minutes.",
    "file": "vo-ctl-wave-luebeck-4-3.mp3"
   },
   {
@@ -4770,6 +4888,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-4",
    "text": "Amphibians in from the bay, four light tanks and three BTRs, at the quay in about three minutes.",
+   "say": "Amphibians in from the bay, four light tanks and three B-T-Rs, at the quay in about three minutes.",
    "file": "vo-ctl-wave-luebeck-4-4.mp3"
   },
   {
@@ -4786,6 +4905,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-5",
    "text": "Column down the Brodten road, five tanks, two Shilkas and an SA-9, at the quay in about two minutes.",
+   "say": "Column down the Brodten road, five tanks, two Shilkas and an S-A nine, at the quay in about two minutes.",
    "file": "vo-ctl-wave-luebeck-4-5.mp3"
   },
   {
@@ -4802,6 +4922,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-6",
    "text": "Amphibians north of the mole, four light tanks and three BTRs, at the lighthouse in about two minutes.",
+   "say": "Amphibians north of the mole, four light tanks and three B-T-Rs, at the lighthouse in about two minutes.",
    "file": "vo-ctl-wave-luebeck-2-5.mp3"
   },
   {
@@ -4818,6 +4939,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-7",
    "text": "Column down the Brodten road, six tanks, two Shilkas and an SA-9, at the lighthouse in about a minute and a half.",
+   "say": "Column down the Brodten road, six tanks, two Shilkas and an S-A nine, at the lighthouse in about a minute and a half.",
    "file": "vo-ctl-wave-luebeck-4-7.mp3"
   },
   {
@@ -4834,6 +4956,7 @@
    "event": "wave",
    "id": "wave-luebeck-4-8",
    "text": "Amphibians in from the bay, five light tanks and three BTRs, at the quay in about three minutes.",
+   "say": "Amphibians in from the bay, five light tanks and three B-T-Rs, at the quay in about three minutes.",
    "file": "vo-ctl-wave-luebeck-4-8.mp3"
   },
   {
@@ -4843,6 +4966,468 @@
    "id": "waveShort-luebeck-4-8",
    "text": "Amphibians in from the bay, at the quay in about three minutes.",
    "file": "vo-ctl-waveshort-luebeck-4-4.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Hog one-two, wilco, on my way.",
+   "file": "vo-hog12-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "One-two, on my way.",
+   "file": "vo-hog12-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Hog one-two, inbound.",
+   "file": "vo-hog12-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "One-two, in.",
+   "file": "vo-hog12-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Hog one-two, rolling in.",
+   "file": "vo-hog12-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "One-two, in hot.",
+   "file": "vo-hog12-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Guns, guns.",
+   "file": "vo-hog12-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Guns.",
+   "file": "vo-hog12-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "One-two, guns.",
+   "file": "vo-hog12-away-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "One-two, taking fire!",
+   "urgent": true,
+   "file": "vo-hog12-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "One-two, hit, still flying.",
+   "urgent": true,
+   "file": "vo-hog12-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Hog one-two, I'm hit!",
+   "urgent": true,
+   "file": "vo-hog12-hit-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "One-two, off and heading home.",
+   "file": "vo-hog12-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Hog one-two, Winchester, going home.",
+   "file": "vo-hog12-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "One-two, off.",
+   "file": "vo-hog12-rtb-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Hog one-two, rearmed and ready.",
+   "file": "vo-hog12-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "One-two, back up, ready.",
+   "file": "vo-hog12-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Hog one-two, ready.",
+   "file": "vo-hog12-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Good hit, one down.",
+   "file": "vo-hog12-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Good hits, two down.",
+   "file": "vo-hog12-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Good hits, three down.",
+   "file": "vo-hog12-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Good hits, four down.",
+   "file": "vo-hog12-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Good hits, five down.",
+   "file": "vo-hog12-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Good hits, six down.",
+   "file": "vo-hog12-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Good hits, seven down.",
+   "file": "vo-hog12-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Good hits, eight down.",
+   "file": "vo-hog12-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Good hits, nine down.",
+   "file": "vo-hog12-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Good hits, ten down.",
+   "file": "vo-hog12-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "One-two, one down.",
+   "file": "vo-hog12-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "One-two, two down.",
+   "file": "vo-hog12-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "One-two, three down.",
+   "file": "vo-hog12-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "One-two, four down.",
+   "file": "vo-hog12-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "One-two, five down.",
+   "file": "vo-hog12-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "One-two, six down.",
+   "file": "vo-hog12-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "One-two, seven down.",
+   "file": "vo-hog12-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "One-two, eight down.",
+   "file": "vo-hog12-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "One-two, nine down.",
+   "file": "vo-hog12-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "One-two, ten down.",
+   "file": "vo-hog12-kill10-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-1-3",
+   "text": "That's one.",
+   "file": "vo-hog12-kill1-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-2-3",
+   "text": "That's two.",
+   "file": "vo-hog12-kill2-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-3-3",
+   "text": "That's three.",
+   "file": "vo-hog12-kill3-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-4-3",
+   "text": "That's four.",
+   "file": "vo-hog12-kill4-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-5-3",
+   "text": "That's five.",
+   "file": "vo-hog12-kill5-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-6-3",
+   "text": "That's six.",
+   "file": "vo-hog12-kill6-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-7-3",
+   "text": "That's seven.",
+   "file": "vo-hog12-kill7-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-8-3",
+   "text": "That's eight.",
+   "file": "vo-hog12-kill8-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-9-3",
+   "text": "That's nine.",
+   "file": "vo-hog12-kill9-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-10-3",
+   "text": "That's ten.",
+   "file": "vo-hog12-kill10-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-hog12-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-hog12-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "hog",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-hog12-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-hog-4",
+   "text": "Hog one-two is down.",
+   "urgent": true,
+   "file": "vo-ctl-lost-hog12-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-hog-5",
+   "text": "We've lost Hog one-two.",
+   "urgent": true,
+   "file": "vo-ctl-lost-hog12-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-hog-6",
+   "text": "Hog one-two went down.",
+   "urgent": true,
+   "file": "vo-ctl-lost-hog12-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-hog-4",
+   "text": "Hog one-two's badly hit.",
+   "file": "vo-ctl-nolossrisk-hog12-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-hog-5",
+   "text": "Hog one-two won't take much more.",
+   "file": "vo-ctl-nolossrisk-hog12-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-hog-6",
+   "text": "Watch Hog one-two, he's hurt.",
+   "file": "vo-ctl-nolossrisk-hog12-3.mp3"
   }
  ]
 }
