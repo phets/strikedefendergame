@@ -197,6 +197,10 @@ function lights(scene: THREE.Scene, shadows: boolean): THREE.Group {
   lamp.add(shade, bulb, spot, spot.target);
   const alarm = new THREE.PointLight(0xff3b28, 2, 7, 2);
   alarm.position.set(-3.2, 2.6, -3.0);
+  // A soft wash on the bunker's wall behind the table, so the frame's top is a room, not a void.
+  const wash = new THREE.SpotLight(LIGHT.lamp, 18, 8, 0.9, 0.9, 1.4);
+  wash.position.set(0, 3.4, 1.2); wash.target.position.set(0, 2.2, -3.3);
+  scene.add(wash, wash.target);
   scene.add(lamp, alarm, new THREE.HemisphereLight(LIGHT.sky, LIGHT.ground, 0.45));
   return lamp;
 }
@@ -296,7 +300,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const mesh = o as THREE.Mesh, kept = mesh.userData as { lit?: THREE.Material; dark?: THREE.Material };
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     kept.lit ??= mesh.material;
-    if (on && !kept.dark) { const d = kept.lit.clone() as THREE.MeshStandardMaterial; if (d.color) d.color.multiplyScalar(0.28); kept.dark = d; }
+    if (on && !kept.dark) { const d = kept.lit.clone() as THREE.MeshStandardMaterial; if (d.color) d.color.multiplyScalar(0.12); kept.dark = d; }
     mesh.material = on ? kept.dark! : kept.lit;
   });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
