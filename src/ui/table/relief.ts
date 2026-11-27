@@ -117,11 +117,11 @@ function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, isRows: 
 /** The painted map of `cut`: land colours under a hill shade, the roads and the water drawn over. */
 /** The longest the painting works before it lets the page draw a frame, ms (built behind the result screen, the table
  * must not hold its frames: TableScreen.prepare). */
-const SLICE_MS = 6;
+const SLICE_MS = 4;
 /** A frame's wait: the page draws, then the work goes on. */
 export const nextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()));
 
-async function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): Promise<THREE.CanvasTexture> {
+async function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: Detail): Promise<HTMLCanvasElement> {
   const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
   const px = (x: number, y: number): [number, number] => [((x - cut.x0) / mw) * q.mapW, ((cut.y1 - y) / mh) * q.mapH];
   // The land's colours at the grid's own resolution (a cell a pixel), and the farmland's share, both blurred over about
@@ -198,31 +198,68 @@ async function paintedMap(a: Awaited<ReturnType<typeof readArea>>, cut: Cut, q: 
     const isFar = q.roads.length < 5;
     for (const l of a.water) { const width = l.kind === 'river' ? 5 : !isFar && (l.cls === 'stream' || l.cls === 'canal') ? 2 : 0; if (width && inside(l)) stroke(l, width, '#3f6f8f'); }
     for (const cls of q.roads) for (const r of a.roads) if (r.cls === cls && inside(r)) stroke(r, ROAD_INK[cls]![0], ROAD_INK[cls]![1]);
-  }).texture;
+  }).texture.image as HTMLCanvasElement;
+}
+
+/** A relief as worked out on the CPU: its cut, its heights' range, its mesh's arrays, its painted map. */
+interface Made { cut: Cut; low: number; high: number; pos: Float32Array; uv: Float32Array; idx: Uint32Array; normal: Float32Array; map: HTMLCanvasElement }
+
+/** The reliefs worked out on this page, by area, places, width and detail: the table rebuilt behind a battle's result
+ * makes the same ones again, and their painting (its blur alone about 50 ms in one go) and arrays are kept, not done
+ * again; only their GPU side is made anew (and freed with the table). */
+const MADE = new Map<string, Promise<Made>>();
+
+/** Relief `id` round `places`, `w` m wide, at detail `q`, worked out once per page (MADE). */
+function madeOf(id: string, places: readonly [number, number][], w: number, q: Detail): Promise<Made> {
+  const key = `${id} ${w} ${q.nx}x${q.nz} ${places.map(p => p.join(',')).join(' ')}`;
+  let made = MADE.get(key);
+  if (!made) {
+    made = work(id, places, w, q);
+    MADE.set(key, made);
+    made.catch(() => MADE.delete(key));
+  }
+  return made;
+}
+
+/** Relief `id`'s arrays and painting (madeOf). */
+async function work(id: string, places: readonly [number, number][], w: number, q: Detail): Promise<Made> {
+  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+  const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
+  let low = Infinity, high = -Infinity;
+  for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) { const h = hAt(cut.x0 + (i / (q.nx - 1)) * mw, cut.y1 - (j / (q.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
+  const n = q.nx * q.nz, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array((q.nx - 1) * (q.nz - 1) * 6);
+  let m = 0;
+  for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) {
+    const u = i / (q.nx - 1), v = j / (q.nz - 1), x = cut.x0 + u * mw, y = cut.y1 - v * mh, k = j * q.nx + i;
+    pos[3 * k] = u * w - w / 2; pos[3 * k + 1] = (hAt(x, y) - low) * scale * EXAGGERATION; pos[3 * k + 2] = v * d - d / 2;
+    uv[2 * k] = u; uv[2 * k + 1] = 1 - v;
+    if (i < q.nx - 1 && j < q.nz - 1) { idx.set([k, k + q.nx, k + 1, k + 1, k + q.nx, k + q.nx + 1], m); m += 6; }
+  }
+  // (The normals worked out on a geometry of its own once, kept with the rest.)
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  const normal = (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
+  await nextFrame();
+  return { cut, low, high, pos, uv, idx, normal, map: await paintedMap(a, cut, q) };
 }
 
 /** The relief of area `id` round `places` (m, the area's frame), `w` m wide on the table, with its cut sides in `skirt`,
  * made as finely as `q` says. */
 export async function makeRelief(id: string, places: readonly [number, number][], w: number, skirt: number, q: Detail = FULL): Promise<Relief> {
-  const MESH = q;
-  const a = await areaOf(id), cut = cutRound(places, a.grid), mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
+  const a = await areaOf(id), { cut, low, high, pos, uv, idx, normal, map: canvas } = await madeOf(id, places, w, q);
+  const mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0, scale = w / mw, d = mh * scale;
   const hAt = (x: number, y: number) => heightOn(a.grid, a.heights, x, y);
-  let low = Infinity, high = -Infinity;
-  for (let j = 0; j < MESH.nz; j++) for (let i = 0; i < MESH.nx; i++) { const h = hAt(cut.x0 + (i / (MESH.nx - 1)) * mw, cut.y1 - (j / (MESH.nz - 1)) * mh); low = Math.min(low, h); high = Math.max(high, h); }
-  const yOf = (x: number, y: number) => (hAt(x, y) - low) * scale * EXAGGERATION;
-  const n = MESH.nx * MESH.nz, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx: number[] = [];
-  for (let j = 0; j < MESH.nz; j++) for (let i = 0; i < MESH.nx; i++) {
-    const u = i / (MESH.nx - 1), v = j / (MESH.nz - 1), x = cut.x0 + u * mw, y = cut.y1 - v * mh, k = j * MESH.nx + i;
-    pos.set([u * w - w / 2, yOf(x, y), v * d - d / 2], 3 * k);
-    uv.set([u, 1 - v], 2 * k);
-    if (i < MESH.nx - 1 && j < MESH.nz - 1) idx.push(k, k + MESH.nx, k + 1, k + 1, k + MESH.nx, k + MESH.nx + 1);
-  }
+  // (The kept arrays shared, never written: only the GPU's copies are made again.)
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: await paintedMap(a, cut, q), roughness: 0.8, metalness: 0 }));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0 }));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.add(sides(pos, skirt, q));
   return { roads: a.roads, mesh, w, d, top: (high - low) * scale * EXAGGERATION, scale, cut, at: (x, y, lift = 0, ex = EXAGGERATION) => new THREE.Vector3(((x - cut.x0) / mw) * w - w / 2, (hAt(x, y) - low) * scale * ex + lift, ((cut.y1 - y) / mh) * d - d / 2) };

@@ -103,7 +103,8 @@ export interface View {
   metresPerPx(p: { x: number; y: number; z: number }): number;
   /** Fades from `from` (the sand table's last frame, src/game/stage.ts Handover: what the screen showed, already
    * tone-mapped and encoded) into the battle over `seconds` s, from the next frame drawn (the one-page plan's seam). The
-   * look's; the stand-in cuts. */
+   * look's; the stand-in cuts. Once it is done (or on a battle's first frame with no fade), the look view fires
+   * 'strike:landed' on the window, once a battle: the HUD comes in then, never over the dive. */
   crossFade?(from: THREE.RenderTarget, seconds?: number): void;
   /** What stands over the world in screen space (the stopwatch, the look's aircraft window): a scene and its camera,
    * drawn over the picture each frame it is drawn. */

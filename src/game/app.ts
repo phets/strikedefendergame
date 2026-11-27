@@ -20,7 +20,7 @@ import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
-import { feedback } from '../ui/feedback';
+import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
@@ -29,7 +29,7 @@ import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
 import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
-import { roadGraph } from '../rules/roadGraph';
+import { graphOf } from './roadGraphs';
 import { positionSvg } from '../ui/position';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
@@ -46,11 +46,6 @@ import { hasWebGpu, pageGpu, type Gpu } from './gpu';
 import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stage';
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
-
-/** Each area's road graph once made (the rules read it, never change it): a battle again on the same area does not
- * pay its 86 ms on the dive (smoke:owner's profile, 2026-11-27). */
-const graphs = new WeakMap<object, ReturnType<typeof roadGraph>>();
-const graphOf = (roads: Parameters<typeof roadGraph>[0]) => { let g = graphs.get(roads); if (!g) graphs.set(roads, g = roadGraph(roads)); return g; };
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
@@ -136,6 +131,9 @@ const FALL_S = 4;
 const PREPAINT_MS = 3000;
 /** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
 const PREPAINT_FRAMES = 6;
+/** How long after the dive's fade should have ended the HUD waits for the view's `strike:landed` before arriving
+ * anyway, ms. */
+const LANDED_LATE_MS = 600;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
@@ -190,6 +188,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const { gpu, makeView, limits, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   root.style.display = 'contents';
+  // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
+  hudAway();
   const scope = new AbortController(), signal = scope.signal;
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
@@ -231,6 +231,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
   // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
   if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
+  /** The dive landed: the view's `strike:landed` (Rendering's: the cross-fade over, or a battle without a dive drawn
+   * once). (Its time over, LANDED_LATE_MS after the fade's end, it is taken as landed: a view that never tells it
+   * must not keep the HUD away.) */
+  const landed = new Promise<void>(r => {
+    addEventListener('strike:landed', () => r(), { once: true, signal });
+    setTimeout(r, (from?.lastFrame && view.crossFade ? FADE_S * 1000 : 0) + LANDED_LATE_MS);
+  });
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
@@ -557,7 +564,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
       isFirst = false;
       onBegun();
-      void prepaint().then(() => { if (isOver) return; view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame); });
+      void prepaint().then(() => {
+        if (isOver) return;
+        view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
+        // The HUD painted once: it arrives once the dive has landed.
+        void landed.then(() => { if (!isOver) hudArrive(); });
+      });
       return;
     }
     frameId = requestAnimationFrame(frame);

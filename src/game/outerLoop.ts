@@ -23,9 +23,12 @@ import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen, type ChapterModel } from './outerModel';
 import { tableScreen } from '../ui/table/tableScreen';
 import { loadStopwatch } from '../ui/stopwatch';
+import { HUD_LEAVE_MS } from '../ui/feedback';
 import { pageGpu, type Gpu } from './gpu';
 import { FADE_S, type BattleRun, type Handover, type Place, type PrepareWorld, type TableScreen, type World } from './stage';
-import { worldOf } from './worldBuild';
+import { frameSlicer, worldOf } from './worldBuild';
+import { loadArea } from './loadArea';
+import { prepareGraph } from './roadGraphs';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
@@ -101,6 +104,10 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     if (world && isSamePlace(world.place, place)) return world;
     world?.dispose();
     const made = world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal, positionsOn(place, table, p)), from = performance.now();
+    // The battle's road graph made behind the table with it (src/game/roadGraphs.ts), so the dive does not make it.
+    const graphScope = new AbortController();
+    void loadArea(place.area).then(a => prepareGraph(a.roads, frameSlicer(graphScope.signal))).catch(() => {});
+    made.ready.catch(() => graphScope.abort());
     // Its place and how long it took, for the checks (tools/smokeOwner.mjs), once built.
     made.ready.then(() => { if (world === made) Object.assign(document.body.dataset, { world: `${place.area}/${place.patch}`, worldMs: String(Math.round(performance.now() - from)) }); }, () => {});
     return made;
@@ -227,10 +234,13 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       const after = recordPlay(g, OUTER, c, m.id, played, m.pay);
       saveProgress(store, after);
       const r = resultModel(OUTER, c, m, t, played, g, after);
-      showScreen({ is: 'result', id: m.id, won, stars: r.stars });
-      const shown = host();
-      resultScreen(shown, r, () => onward.again(shown), r.next ? () => onward.next(shown, r.next!) : undefined, () => onward.chapter(shown));
-      onward.shown?.();
+      // The result once the HUD has left (src/ui/feedback.ts): it came over the plates still leaving, two layers at once.
+      setTimeout(() => {
+        showScreen({ is: 'result', id: m.id, won, stars: r.stars });
+        const shown = host();
+        resultScreen(shown, r, () => onward.again(shown), r.next ? () => onward.next(shown, r.next!) : undefined, () => onward.chapter(shown));
+        onward.shown?.();
+      }, HUD_LEAVE_MS);
       return true;
     },
   };

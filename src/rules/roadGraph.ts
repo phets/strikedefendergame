@@ -27,22 +27,39 @@ const lengthOf = (pts: [number, number][]) => pts.reduce((s, p, k) => (k ? s + M
 
 /** The graph of `roads`: every road's points split at each point another road starts or ends on. */
 export function roadGraph(roads: readonly Road[]): RoadGraph {
-  const nodes: { x: number; y: number }[] = [], grid = new Map<string, number[]>();
-  const cell = (x: number, y: number) => `${Math.floor(x / SNAP_M)},${Math.floor(y / SNAP_M)}`;
+  const g = roadGraphInPieces(roads);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+
+/** The roads taken between two yields of `roadGraphInPieces` (well under a millisecond each). */
+const ROADS_PIECE = 200;
+
+/** A grid cell's key, a number (cell coordinates within ±2^20 of the origin, about ±4000 km at SNAP_M: exact). */
+const cellKey = (cx: number, cy: number) => (cx + 1048576) * 2097152 + (cy + 1048576);
+
+/** `roadGraph` in pieces, a yield every ROADS_PIECE roads (the world built behind the sand table makes the battle's
+ * graph so: src/game/roadGraphs.ts). The same graph. */
+export function* roadGraphInPieces(roads: readonly Road[]): Generator<void, RoadGraph, void> {
+  const nodes: { x: number; y: number }[] = [], grid = new Map<number, number[]>();
   /** The node at (x, y), made if none is within SNAP_M. */
   const nodeAt = (x: number, y: number): number => {
     const cx = Math.floor(x / SNAP_M), cy = Math.floor(y / SNAP_M);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of grid.get(`${cx + i},${cy + j}`) ?? []) if (Math.hypot(nodes[k]!.x - x, nodes[k]!.y - y) <= SNAP_M) return k;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of grid.get(cellKey(cx + i, cy + j)) ?? []) if (Math.hypot(nodes[k]!.x - x, nodes[k]!.y - y) <= SNAP_M) return k;
     nodes.push({ x, y });
-    const key = cell(x, y);
-    grid.set(key, [...(grid.get(key) ?? []), nodes.length - 1]);
+    const key = cellKey(cx, cy), here = grid.get(key);
+    if (here) here.push(nodes.length - 1); else grid.set(key, [nodes.length - 1]);
     return nodes.length - 1;
   };
   // Every road's ends are nodes; then a road's inner point on a node splits it there.
-  for (const r of roads) if (r.pts.length > 1) { nodeAt(...r.pts[0]!); nodeAt(...r.pts[r.pts.length - 1]!); }
-  const isNode = (x: number, y: number) => { const cx = Math.floor(x / SNAP_M), cy = Math.floor(y / SNAP_M); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of grid.get(`${cx + i},${cy + j}`) ?? []) if (Math.hypot(nodes[k]!.x - x, nodes[k]!.y - y) <= SNAP_M) return true; return false; };
+  for (const [n, r] of roads.entries()) { if (r.pts.length > 1) { nodeAt(...r.pts[0]!); nodeAt(...r.pts[r.pts.length - 1]!); } if (n % ROADS_PIECE === ROADS_PIECE - 1) yield; }
+  const isNode = (x: number, y: number) => {
+    const cx = Math.floor(x / SNAP_M), cy = Math.floor(y / SNAP_M);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of grid.get(cellKey(cx + i, cy + j)) ?? []) if (Math.hypot(nodes[k]!.x - x, nodes[k]!.y - y) <= SNAP_M) return true;
+    return false;
+  };
   const edges: RoadGraph['edges'] = [];
-  for (const r of roads) {
+  for (const [n, r] of roads.entries()) {
+    if (n % ROADS_PIECE === ROADS_PIECE - 1) yield;
     if (r.pts.length < 2) continue;
     let run: [number, number][] = [r.pts[0]!];
     for (let k = 1; k < r.pts.length; k++) {
