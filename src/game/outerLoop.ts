@@ -2,8 +2,10 @@
  * The outer loop on the page (a video game; OL7, bare): what the page plays, chosen by its address. `?mission=<id>`
  * plays that mission (its file laid over the table, the types the player has unlocked in the shop) and ends it on its
  * outcome with the result screen; `?mission=free` plays today's endless battle (the tests' and the screenshots'); no
- * mission shows the chapter screen (the sand table, src/ui/table). Each screen's control loads the page again with the mission it names, so every
- * mission starts from a fresh page. The progress is saved after every result (src/game/save.ts). Each screen shown is
+ * mission shows the chapter screen (the sand table, src/ui/table). From the sand table every battle is played on the
+ * same page (the one-page plan, src/game/stage.ts): each pick's world prepared behind the table, kept while its place
+ * stays picked; the dive handed to the battle; the result's controls back to the table, which pulls out and dives again.
+ * The plain chapter screen (where the table cannot be drawn) and a `?mission` page load the page again. The progress is saved after every result (src/game/save.ts). Each screen shown is
  * told to its followers (src/game/outerModel.ts `onScreen`: the sound's hook).
  *
  * @module
@@ -19,7 +21,9 @@ import { starsEarned } from '../rules/chapter';
 import { chapterScreen, resultScreen } from '../ui/outer/outerScreens';
 import { chapterModel, resultModel, showScreen, type ChapterModel } from './outerModel';
 import { tableScreen } from '../ui/table/tableScreen';
-import { pageGpu } from './gpu';
+import { pageGpu, type Gpu } from './gpu';
+import type { BattleRun, Handover, Place, PrepareWorld, TableScreen, World } from './stage';
+import { worldOf } from './worldBuild';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
@@ -32,7 +36,22 @@ export interface Play {
   place?: { area: string; patch: string };
   /** The mission played (its radio's names and waves, src/game/radioEvents.ts); absent for the endless battle. */
   mission?: Mission;
+  /** Where the battle runs on the sand table's page: the pause menu's way back to the chapter and the mission again. */
+  leave?: { chapter(): void; again(): void };
 }
+
+/** A battle run on the sand table's page: its play made (laid over the table) once BALANCE is fresh, from the dive. */
+export type RunBattle = (lay: () => Play, from: Handover) => Promise<BattleRun>;
+
+/** What the sand table's page plays its battles with: the page's gpu, how a place's world is prepared (Rendering's,
+ * src/render/look; a world with nothing to build until it is given), how a battle is run (src/game/app.ts). */
+export interface InPage { gpu: Gpu; prepareWorld?: PrepareWorld; run: RunBattle }
+
+/** A world with nothing in it: ready at once (where no preparation is given: the plain view builds its own). */
+const noWorld: PrepareWorld = (_, place, signal) => worldOf(place, {}, signal);
+
+/** Whether two places are the same terrain (their world shared). */
+const isSamePlace = (a: Place, b: Place) => a.area === b.area && a.patch === b.patch;
 
 /** The browser's storage, or a map for this page only where it is refused. */
 function storeOf(): Store {
@@ -54,7 +73,7 @@ const host = () => document.body.appendChild(document.createElement('div'));
 
 /** The chapter screen of the chapter the player is at (the newest open one): the sand table (src/ui/table), its
  * purchases saved as they are made; the plain screen (src/ui/outer/outerScreens.ts) if the table cannot be drawn. */
-function showChapter(store: Store, g: Progress, table: Balance): void {
+function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): void {
   const at = host();
   // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
   // so the table takes it away once it has drawn its own (the owner's "loading bar stuck at 0%", 2026-11-26).
@@ -70,17 +89,44 @@ function showChapter(store: Store, g: Progress, table: Balance): void {
     saveProgress(store, p);
     return chapterModel(p, OUTER, CHAPTERS, MISSIONS, k);
   };
-  // (Until the battle starts on this page, src/game/stage.ts's plan step D: every world counts as ready, and the start
-  // still loads the mission's page. `?slowworld=<s>` makes each pick's world take s seconds, for the start lamp's
-  // pictures.)
-  const slow = Number(new URLSearchParams(location.search).get('slowworld') ?? 0) * 1000, readyAt = new Map<string, number>();
-  const controls = {
-    pick: (id: string) => { if (!readyAt.has(id)) readyAt.set(id, performance.now() + slow); },
-    isReady: (id: string) => performance.now() >= (readyAt.get(id) ?? 0),
-    whenReady: (id: string) => new Promise<void>(r => setTimeout(r, Math.max(0, (readyAt.get(id) ?? 0) - performance.now()))),
-    play: (id: string) => go(id), buy,
+  // The world of the place last picked, kept while its place stays picked; another place's pick lets it go first (one
+  // world alive besides the table: the laptop's memory).
+  let world: World | null = null, screen: TableScreen | null = null;
+  const worldFor = (id: string): World => {
+    const place = placeOf(id);
+    if (world && isSamePlace(world.place, place)) return world;
+    world?.dispose();
+    world = (page?.prepareWorld ?? noWorld)(page!.gpu, place, new AbortController().signal);
+    return world;
   };
-  pageGpu().then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).catch(e => {
+  /** Back on the table from mission `id`'s battle `run`, the result's screen `shown` taken away: the progress read
+   * again, the table pulled out from the battle's last camera, and mission `next` started from it when one is given. */
+  const back = (id: string, run: BattleRun, shown: HTMLElement | null, next?: string) => {
+    const end = run.end();
+    shown?.remove();
+    p = loadProgress(store, CHAPTERS[0]?.start ?? []);
+    showScreen({ is: 'chapter' });
+    void screen!.open({ from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}) });
+  };
+  /** Mission `id` played on this page from the dive's hand-over `from`: the table freed once the battle has drawn. */
+  const playHere = async (id: string, from: Handover) => {
+    let run: BattleRun | null = null;
+    const leave = (shown: HTMLElement | null, next?: string) => { if (run) back(id, run, shown, next); };
+    run = await page!.run(() => playOf(store, p, id, table, {
+      again: shown => leave(shown, id), next: (shown, n) => leave(shown, n), chapter: shown => leave(shown),
+    })!, from);
+    await run.begun;
+    screen!.dispose();
+  };
+  const controls = page ? {
+    pick: (id: string) => void worldFor(id),
+    isReady: (id: string) => worldFor(id).isReady(),
+    whenReady: (id: string) => worldFor(id).ready,
+    progress: (id: string) => worldFor(id).progress(),
+    play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
+    buy,
+  } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => go(id), buy };
+  (page ? Promise.resolve(page.gpu) : pageGpu()).then(gpu => tableScreen(at, CHAPTERS, MISSIONS, table, models(), c.id, controls, gpu)).then(t => { screen = t; }).catch(e => {
     console.error(e);
     document.getElementById('loading')?.remove();
     at.replaceChildren();
@@ -93,9 +139,38 @@ function showChapter(store: Store, g: Progress, table: Balance): void {
 /** The chapter that holds mission `id`. */
 const chapterOf = (id: string): Chapter | undefined => CHAPTERS.find(c => c.missions.includes(id));
 
+/** Where mission `id` is played: its chapter's area and the patch drawn (a mission's own, `patch` in its file, where
+ * its chapter's does not hold it: GAMEPLAY's BRIDGE). */
+function placeOf(id: string): Place {
+  const c = chapterOf(id)!, m = MISSIONS[id] as Mission & { patch?: string };
+  return { area: c.area, patch: m.patch ?? c.patch };
+}
+
+/** The result's and the pause menu's ways on from a battle: each given the result's screen when one is shown (null
+ * from the pause menu). By default they load the page again (a `?mission` page). */
+interface Onward { again(shown: HTMLElement | null): void; next(shown: HTMLElement | null, id: string): void; chapter(shown: HTMLElement | null): void }
+
+/** The ways on of a `?mission` page: each loads the page again. */
+const RELOAD: Onward = { again: () => location.reload(), next: (_, id) => go(id), chapter: () => go() };
+
+/** Mission `id` laid over `table` (changed in place, so the game reads it) at progress `g`, as the page plays it, its
+ * result's controls going on by `onward`; undefined when there is no such mission. */
+function playOf(store: Store, g: Progress, id: string, table: Balance, onward: Onward = RELOAD): Play | undefined {
+  const m = MISSIONS[id], c = chapterOf(id);
+  if (!m || !c) return undefined;
+  Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
+  showScreen({ is: 'mission', id: m.id });
+  // The mission played, for the checks (tools/smokeOwner.mjs): from the table, the page's address does not name it.
+  document.body.dataset.mission = m.id;
+  return {
+    seed: m.seed, mission: m, watch: s => watchMission(store, g, c, m, s, onward), place: placeOf(id), ...(m.look?.camera ? { camera: m.look.camera } : {}),
+    ...(onward === RELOAD ? {} : { leave: { chapter: () => onward.chapter(null), again: () => onward.again(null) } }),
+  };
+}
+
 /** The watch over mission `m`'s battle: its tally kept each step; at its outcome, the play recorded and saved and
  * the result screen shown, once; true from then on. Its stars as the HUD shows them, live (`stars`). */
-function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Battle) {
+function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Battle, onward: Onward) {
   const t = newTally(s);
   let isOver = false;
   /** The mission's waves beaten so far. */
@@ -117,23 +192,21 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
       saveProgress(store, after);
       const r = resultModel(OUTER, c, m, t, played, g, after);
       showScreen({ is: 'result', id: m.id, won, stars: r.stars });
-      resultScreen(host(), r, () => go(m.id), r.next ? () => go(r.next!) : undefined, () => go());
+      const shown = host();
+      resultScreen(shown, r, () => onward.again(shown), r.next ? () => onward.next(shown, r.next!) : undefined, () => onward.chapter(shown));
       return true;
     },
   };
 }
 
 /** What the page plays, from its address: a mission laid over `table` (changed in place, so the game reads it), the
- * endless battle, or the chapter screen shown (undefined: nothing to play). */
-export function beginPlay(table: Balance): Play | undefined {
+ * endless battle, or the chapter screen shown, its battles then played on this page by `page` where it is given
+ * (undefined: nothing to play now). */
+export function beginPlay(table: Balance, page?: InPage): Play | undefined {
   const id = new URLSearchParams(location.search).get('mission');
   if (id === 'free') return { seed: 1985 };
   const store = storeOf(), g = loadProgress(store, CHAPTERS[0]?.start ?? []);
-  const m = id ? MISSIONS[id] : undefined, c = id ? chapterOf(id) : undefined;
-  if (!m || !c) { showChapter(store, g, table); return undefined; }
-  Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
-  showScreen({ is: 'mission', id: m.id });
-  // (A mission's own patch, `patch` in its file, where its chapter's does not hold it: GAMEPLAY's BRIDGE.)
-  const place = { area: c.area, patch: (m as { patch?: string }).patch ?? c.patch };
-  return { seed: m.seed, mission: m, watch: s => watchMission(store, g, c, m, s), place, ...(m.look?.camera ? { camera: m.look.camera } : {}) };
+  const play = id ? playOf(store, g, id, table) : undefined;
+  if (!play) showChapter(store, g, table, page);
+  return play;
 }

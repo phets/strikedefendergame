@@ -32,6 +32,8 @@ export function pageGpu(options: { timestamps?: boolean } = {}): Promise<Gpu> {
     renderer.setSize(innerWidth, innerHeight, false);
     await renderer.init();
     if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
+    // The device's counts, for the checks' memory over several trips (tools/smokeOwner.mjs).
+    (window as { __pageGpu?: { memory(): object } }).__pageGpu = { memory: () => ({ ...renderer.info.memory }) };
     return { canvas, renderer };
   })();
   return made;

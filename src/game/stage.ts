@@ -71,6 +71,8 @@ export interface TableControls {
    * the moment it settles, never waits half-way). */
   isReady(id: string): boolean;
   whenReady(id: string): Promise<void>;
+  /** How far mission `id`'s world is built, 0 to 1 (the lamp's, while it waits). */
+  progress(id: string): number;
   /** The dive ended: the battle starts on this page from it. */
   play(id: string, from: Handover): void;
   /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
