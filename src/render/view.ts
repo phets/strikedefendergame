@@ -1,5 +1,5 @@
 /**
- * The picture's one entry point (agreed with the engine track, 2026-11-25): `createView(area, canvas)` gives `draw`,
+ * The picture's one entry point (agreed with the engine track, 2026-11-25): `createView(area, canvas, hints)` gives `draw`,
  * `resize` and `dispose`. The game hands `draw` a snapshot each frame and never reaches behind it, so the engine
  * track replaces what is drawn here piece by piece without touching the game's code. For now it draws the stand-in
  * (src/render/standin).
@@ -113,11 +113,14 @@ function placeCamera(cam: THREE.PerspectiveCamera, v: CameraState, area: Area): 
 }
 
 /** The picture over `area`, drawing into `canvas`. */
-export async function createView(area: Area, canvas: HTMLCanvasElement): Promise<View> {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
+export async function createView(area: Area, canvas: HTMLCanvasElement, hints: { renderer?: THREE.WebGPURenderer } = {}): Promise<View> {
+  // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
+  const isOwn = !hints.renderer;
+  const renderer = hints.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
-  await renderer.init();
+  renderer.toneMapping = THREE.NoToneMapping;
+  if (isOwn) await renderer.init();
   // WebGPU only (the owner's choice of 2026-11-25): three would fall back to WebGL2; the game does not.
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
   const backend = 'webgpu';
@@ -168,7 +171,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
       planes.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();
-      renderer.dispose();
+      if (isOwn) renderer.dispose();
     },
   };
   view.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);

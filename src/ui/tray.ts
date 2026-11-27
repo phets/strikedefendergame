@@ -42,10 +42,10 @@ function card(i: TrayItem, k: number): string {
 }
 
 /** The request control and its tray, added to the page: `buy(id)` is called when an item's card is pressed. */
-export function requestTray(items: readonly TrayItem[], buy: (id: string) => void) {
+export function requestTray(items: readonly TrayItem[], buy: (id: string) => void, at: HTMLElement = document.body, signal?: AbortSignal) {
   const own = { id: 'kit-tray-sheet', sheet };
-  const tray = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'tray' }));
-  const cap = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'request' }));
+  const tray = at.appendChild(Object.assign(document.createElement('div'), { className: 'tray' }));
+  const cap = at.appendChild(Object.assign(document.createElement('div'), { className: 'request' }));
   useKit(tray, own);
   useKit(cap, own);
   cap.dataset.sound = 'tile';
@@ -76,7 +76,7 @@ export function requestTray(items: readonly TrayItem[], buy: (id: string) => voi
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) open(!isOpen());
     if (e.code === 'Escape') open(false);
-  });
+  }, { signal });
   return {
     /** Each card's look for this frame, from the panels' model's shop (in the items' order): written only when it
      * changes. */

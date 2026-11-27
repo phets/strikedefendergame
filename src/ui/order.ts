@@ -111,7 +111,7 @@ type Px = { x: number; y: number };
 
 /** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame, in the look of the style in use
  * (src/ui/marks.ts). */
-export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec): { draw(): string; isDrawing(): boolean } {
+export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { draw(): string; isDrawing(): boolean } {
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
@@ -120,22 +120,22 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     // the right's bit in buttons), never as a press: it cancels the call being drawn as a right press does.
     if (start && e.button === 2 && (e.buttons & 2)) { cancel(); e.preventDefault(); return; }
     cursor = toGround(e) ?? cursor;
-  });
-  el.addEventListener('pointerleave', () => { if (!start) cursor = null; });
+  }, { signal });
+  el.addEventListener('pointerleave', () => { if (!start) cursor = null; }, { signal });
   // Taken before the camera's own (capture): a right press during the drag cancels it and turns nothing.
   el.addEventListener('pointerdown', e => {
     if (e.button === 2 && start) { cancel(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (e.button !== 0 || c.readiness() < 1) return;
     start = toGround(e);
     if (start) { cursor = start; el.setPointerCapture(e.pointerId); }
-  }, { capture: true });
+  }, { capture: true, signal });
   el.addEventListener('pointerup', e => {
     if (e.button !== 0 || !start) return;
     // The order is the drawing as last shown (its forecast with it), not a point the release may have slipped to.
     c.order(start, cursor ?? toGround(e) ?? start);
     start = null;
-  });
-  window.addEventListener('keydown', e => { if (e.code === 'Escape') cancel(); });
+  }, { signal });
+  window.addEventListener('keydown', e => { if (e.code === 'Escape') cancel(); }, { signal });
 
   /** The marks of the style in use, taken at each drawing. */
   let m: MarkStyle = marksNow();
