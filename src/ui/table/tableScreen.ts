@@ -474,8 +474,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       try { await warmWorld(tw, warmStop.signal); } catch { return; } finally { warmStop = null; }
       warmed.add(tw);
     }
+    // (No map of the static sun drawn here: the warm-up's whole draw left it whole, and it keeps through the battles;
+    // drawn again at each lay-in, it held the first frame 1 to 1.5 s.)
     if (!s || worldOn !== tw || !worldPass) return;
-    tw.shadowsAgain();
     const r = s.relief, pos = r.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, heights = new Float32Array(pos.count);
     for (let k = 0; k < pos.count; k++) { heights[k] = pos.getY(k); pos.setY(k, heights[k]! - WORLD_SINK); }
     pos.needsUpdate = true;
@@ -502,13 +503,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // frame with the world built every material again, 1.4 s.)
     const worldNow = worldPass!, warm = pipeline!;
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
-    const draw = async () => {
+    const draw = async (shadows = true) => {
       const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
       renderer.setRenderTarget(target);
       pipes.updateForRender = r => pipes.getForRender(r, promises);
       worldNow.scene = scene;
       worldDue = true;
-      tw.shadowsAgain();
+      if (shadows) tw.shadowsAgain();
       // (A pass draws once a frame: the table's frame drew this one with the stand-in already, so the warm-up's draw is
       // a frame of its own to three's nodes.)
       (renderer as unknown as { _nodes: { nodeFrame: { frameId: number } } })._nodes.nodeFrame.frameId++;
@@ -518,7 +519,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     try {
       await warmInSlices(scene, draw, signal, undefined, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
-      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await draw(); }
+      // (The static sun's map drawn whole once, by the first: it keeps from then.)
+      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await draw(k === 0); }
     } finally { target.dispose(); }
     // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
     // writes waited on it, 0.5 to 0.7 s each.)
