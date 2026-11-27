@@ -1,0 +1,7 @@
+{
+ "about": "What the strike game's pocket stopwatch (a video game asset, the HUD's clock) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_stopwatch.py", "licence": "the project's own"},
+ "measures": [{"what": "the case 51 mm across (16 size), its proportions: the bezel, the dial, the sub-dial at 0.38 of the radius, the pendant, crown, bow and the left pusher", "from": "the owner's photo of a 1950s Swiss decimal stopwatch"}],
+ "textures": [],
+ "note": "no brand or text taken from the photo; the right-hand pushers are the owner's addition; the scratch map is drawn by a seeded random in gen_stopwatch.py: no image sources"
+}

@@ -57,31 +57,31 @@ try {
   const backend = await page.evaluate(() => window.__strike.backend());
   // No HUD element passes a press to the map: every point of every pane (the status plate, the cards and the gaps
   // between them, the money and the shop row, the chips in the overlay) is the pane's, not the picture's; and a click on
-  // the status plate, with an aircraft ready, orders nothing.
-  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .wave-strip, .objectives:not(.none), .request, .tray.open, .pause.open, .overlay .pane')].flatMap(el => {
+  // the stopwatch, with an aircraft ready, orders nothing.
+  const leaks = await page.evaluate(() => [...document.querySelectorAll('.watch > div, .assets, .economy, .objectives:not(.none), .request, .tray.open, .pause.open, .overlay .pane')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return [];
     return Array.from({ length: 25 }, (_, k) => ({ x: r.left + (0.5 + (k % 5)) * r.width / 5, y: r.top + (0.5 + Math.floor(k / 5)) * r.height / 5 }))
       .filter(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS').map(p => `${el.className.baseVal ?? el.className} at ${Math.round(p.x)},${Math.round(p.y)}`);
   }));
   await page.evaluate(() => window.__strike.pick(0));
-  const plate = await page.evaluate(() => { const r = document.querySelector('.hud .time').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const plate = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   const readyBefore = await page.evaluate(() => window.__strike.isReady());
   await page.mouse.click(plate.x, plate.y);
   await page.mouse.click(plate.x, plate.y);
   const plateOrdered = readyBefore && !(await page.evaluate(() => window.__strike.isReady()));
-  // The plate's three controls: play runs the clock, faster and slower step the speed, play again pauses.
+  // The stopwatch's controls: the crown runs the clock, the pushers step the speed, the crown again pauses.
   const isPausedNow = async () => { const a = await page.evaluate(() => window.__strike.time()); await wait(400); return a === await page.evaluate(() => window.__strike.time()); };
   const press = async sel => { const r = await page.evaluate(q => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await page.mouse.click(r.x, r.y); };
-  const speedShown = async () => { await wait(200); return page.evaluate(() => document.querySelector('.hud .time').textContent.split('×')[1]); };
-  if (!(await isPausedNow())) await press('.hud .play');
-  await press('.hud .play');
+  const speedShown = async () => { await wait(200); return page.evaluate(() => document.querySelector('.watch').dataset.speed); };
+  if (!(await isPausedNow())) await press('[data-watch="crown"]');
+  await press('[data-watch="crown"]');
   const plateRuns = !(await isPausedNow());
-  await press('.hud .faster');
+  await press('[data-watch="faster"]');
   const fasterShown = await speedShown();
-  await press('.hud .slower');
+  await press('[data-watch="slower"]');
   const slowerShown = await speedShown();
-  await press('.hud .play');
+  await press('[data-watch="crown"]');
   const platePauses = await isPausedNow();
   // The core: a strike led onto the column knocks vehicles out. Unpaused at x4; once the column is well on the road,
   // a drag laid where its lead will be when the bombs land.
@@ -165,8 +165,8 @@ try {
   if (kills < 1) fails.push('the strike knocked nothing out');
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
-  if (plateOrdered) fails.push('a click on the status plate ordered a strike');
-  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the plate's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
+  if (plateOrdered) fails.push('a click on the stopwatch ordered a strike');
+  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
   console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, unit placed ${placed === 1}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);

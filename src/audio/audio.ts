@@ -21,6 +21,7 @@ import { dangerOf, Music } from './music';
 import { onNearMiss } from '../render/nearMiss';
 import { RadioQueue } from './radioQueue';
 import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './radioVoice';
+import { WatchSound } from './watch';
 
 /** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
  * `window.__audio.heard`, never by the game. */
@@ -131,6 +132,8 @@ export function createAudio(): GameAudio {
   // The radio: its queue in battle time, the set it plays through, the clip said last by each speaker.
   const radioQ = new RadioQueue<{ e: RadioEventLike; missionId: string }>(), lastClip = new Map<string, string>();
   let radioSet: RadioSet | null = null;
+  // The stopwatch: its presses heard as the page's strike:watch events, its escapement ticked each frame (src/audio/watch.ts).
+  const watch = new WatchSound(() => started && { ctx: started.ctx, bus: started.buses.panel }, window, note);
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
   let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
   // A chunk of debris thrown at the camera (the picture's, src/render/nearMiss.ts): its whoosh, loudest as it passes
@@ -177,6 +180,7 @@ export function createAudio(): GameAudio {
       const found = cues.next(s);
       if (!started || started.ctx.state !== 'running') return;
       const { ctx, buses } = started, ear = earOf(s.camera, heightAt), dt = s.clock.time - lastT;
+      watch.hear(lastT, s.clock.time, s.clock.isPaused);
       lastT = s.clock.time; lastSpeed = Math.max(0.1, s.clock.speed);
       if (s.clock.isPaused !== wasPaused) { wasPaused = s.clock.isPaused; pauseMix(started, wasPaused); }
       for (const c of found) play(ctx, buses, ear, c, music);

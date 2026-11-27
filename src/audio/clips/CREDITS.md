@@ -27,3 +27,10 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | unlock-drop.ogg | https://commons.wikimedia.org/wiki/File:Knock_on_door.wav | (Commons uploader) | CC0 | 1.32-1.57 s (one knock), played lower |
 | unlock-switch.ogg | https://commons.wikimedia.org/wiki/File:342618_spacejoe_lock-1-close-lock-3.wav | spacejoe | CC0 | 0.43-0.58 s, high-passed 400 Hz |
 | unlock-board.ogg | (same) | spacejoe | CC0 | 0.23-0.41 s, high-passed 150 Hz |
+| watch-tick-a.ogg | https://commons.wikimedia.org/wiki/File:Tick2.ogg | Marble Toast | CC0 | 0.70-0.84 s, high-passed 200 Hz |
+| watch-tick-b.ogg | (same) | (same) | CC0 | 1.70-1.84 s, high-passed 200 Hz |
+| watch-tick-c.ogg | (same) | (same) | CC0 | 2.70-2.84 s, high-passed 200 Hz |
+| watch-crown-a.ogg | https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg | natalie | Public domain | 0.09-0.25 s, high-passed 120 Hz (played lower, a firm detent) |
+| watch-crown-b.ogg | (same) | (same) | Public domain | 1.08-1.24 s, high-passed 120 Hz |
+| watch-pusher-a.ogg | (same) | (same) | Public domain | 2.07-2.19 s, high-passed 600 Hz (a lighter snap) |
+| watch-pusher-b.ogg | (same) | (same) | Public domain | 3.08-3.20 s, high-passed 600 Hz |

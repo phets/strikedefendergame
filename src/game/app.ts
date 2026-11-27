@@ -7,8 +7,8 @@
  *
  * @module
  */
+import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock } from '../rules/clock';
-import { clockPlate } from '../ui/clockPlate';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
@@ -18,7 +18,7 @@ import { cuesOf, starsOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
-import { waveStrip } from '../ui/waveStrip';
+import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback } from '../ui/feedback';
 import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
@@ -40,6 +40,7 @@ import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
+import { newRadioWatch, radioEvents } from './radioEvents';
 import { hasWebGpu, pageGpu, type Gpu } from './gpu';
 import type { BattleRun, Handover } from './stage';
 import type { Play } from './outerLoop';
@@ -129,7 +130,7 @@ const PREPAINT_FRAMES = 6;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
-type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string }; renderer?: Gpu['renderer'] }) => Promise<View>;
+type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string }; renderer?: Gpu['renderer']; overlayParts?: readonly Object3D[] }) => Promise<View>;
 
 /** What every battle on the page is made with: the page's gpu, the picture's maker, the camera's limits, whether the
  * view draws the air itself (the look: src/render/units/flightFx.ts), the page's sound. */
@@ -180,6 +181,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
   const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, play.seed);
+  // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
+  const radioWatch = play.mission ? newRadioWatch(battle) : null;
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
   const cash = Number(new URLSearchParams(location.search).get('cash') ?? (window as { __startCash?: number }).__startCash ?? 0);
@@ -204,7 +207,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   };
   audio.setGround((x, y) => area.heightAt(x, y));
   const canvas = gpu.canvas;
-  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer });
+  // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
+  // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
+  const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
+  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
@@ -261,7 +267,6 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   const shop = economyPanel(root.appendChild(document.createElement('div')));
-  const strip = waveStrip(root.appendChild(document.createElement('div')));
   // What the mission's stars ask, live (src/ui/objectives.ts).
   const goals = objectives(root.appendChild(document.createElement('div')), signal);
   // The request tray: an item bought is on its way (the rules take the purchase).
@@ -283,7 +288,11 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
   // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
   const panel = pausePanel(pauseActionsOf(audio, clock), root, signal);
-  const plate = clockPlate(status, clock, () => panel.toggle(), signal);
+  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
+  // wave's strip; in the view's overlay where it has one.
+  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal);
+  if (view.overlay && hasWatch) watch.attach(view.overlay);
+  signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -487,6 +496,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
     view.draw(snapshot);
     // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
+    if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
     audio.hear(snapshot);
     // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
@@ -503,10 +513,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover): Pr
     list.update(hud.assets);
     shop.update(hud);
     tray.update(hud.shop);
-    strip.update(hud);
     keepTrails();
     // No words: the time, a pause sign, the speed.
-    plate.update(battle.time, isLost(battle));
+    watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
     goals.update(starsOf(hud), orders.isDrawing());
