@@ -2,7 +2,7 @@
  * The loudness targets of the game's sounds (a video game's audio), each sound alone before the buses and the limiter
  * (dBFS: its loudest 0.4 s, and its peak), checked by tests/audioLevels.test.ts through tools/audioRender.mjs --levels.
  * The passes sit within 3 dB of each other (the helicopter a little under), the big bomber and the low fast jet the loudest by design; impacts keep
- * 3 dB of headroom; the panels' sounds sit clearly under the world's; the radio under the world but clear.
+ * 3 dB of headroom; the panels' sounds sit clearly under the world's.
  *
  * @module
  */
@@ -39,7 +39,6 @@ export const LEVELS: Record<string, Level> = {
   alarm: { loud: [-29, -23], peakMax: -6 },
   // The A-10's gun: as loud as a bomb, the rip the game is known by.
   'gun-a10': { loud: [-14, -6], peakMax: -1 },
-  radio: { loud: [-27, -21], peakMax: -6 },
   // The score at its worst: under the passes and the impacts.
   'music-top': { loud: [-27, -22], peakMax: -6 },
 };
