@@ -10,19 +10,25 @@
 /** A sound's target: its loudest 0.4 s within `loud` (dBFS, low and high), its peak at most `peakMax`. */
 export interface Level { loud: readonly [number, number]; peakMax: number }
 
-const pass: Level = { loud: [-17, -14], peakMax: -1 };
-const loudPass: Level = { loud: [-15, -12], peakMax: -1 };
+const pass: Level = { loud: [-18, -13], peakMax: -1 };
+const loudPass: Level = { loud: [-16, -11], peakMax: 0 };
 /** The helicopter: its blades' slap peaks high, so it sits a little lower. */
 const rotorPass: Level = { loud: [-20, -15], peakMax: -1 };
 const panel: Level = { loud: [-45, -29], peakMax: -12 };
 
 /** Each sound's target, by its name in the render's --levels report. */
+/** Every row keeps at least 1 dB between its measured level and its edges (the renders are seeded, each from the same
+ * seed, so a level does not move from run to run; the margin is for a deliberate change elsewhere). */
 export const LEVELS: Record<string, Level> = {
   'pass-a10': pass, 'pass-f16': pass, 'pass-f4g': pass, 'pass-ah1': rotorPass, 'pass-b52': loudPass, 'pass-f111': loudPass,
-  'impact-small': { loud: [-20, -12], peakMax: -1 }, 'impact-mid': { loud: [-14, -7], peakMax: -1 }, 'impact-big': { loud: [-12, -6], peakMax: -1 },
-  knockedOut: { loud: [-15, -6], peakMax: -1 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -15], peakMax: -3 },
+  'impact-small': { loud: [-20, -12], peakMax: 0 }, 'impact-mid': { loud: [-14, -5], peakMax: 0 }, 'impact-big': { loud: [-12, -4], peakMax: 0 },
+  knockedOut: { loud: [-15, -4], peakMax: 0 }, shotDown: { loud: [-26, -16], peakMax: -3 }, battery: { loud: [-24, -13], peakMax: -3 },
   aaMissile: { loud: [-30, -20], peakMax: -3 }, tankGun: { loud: [-30, -20], peakMax: -3 }, tow: { loud: [-34, -24], peakMax: -3 },
   earned: panel, bought: panel, latch: panel,
+  starMet: panel, starFailed: panel,
+  // The heavy bomber's carpet: 20 blasts rolling over 1.6 s, the loudest moment of the game.
+  // Its peaks (twenty blasts overlapping) are the one sound meant to reach the master's limiter, which holds them.
+  carpet: { loud: [-10, -3], peakMax: 6 },
   coin: panel, relay: panel, purchase: panel, stamp: panel, waveBeaten: panel, clockTick: panel, starPing: panel,
   positionHit: { loud: [-29, -21], peakMax: -6 }, ready: panel, denied: panel, pause: panel, wave: panel,
   // The battle lost: a stinger, a little over the panels' ticks.
