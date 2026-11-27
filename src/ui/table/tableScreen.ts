@@ -48,6 +48,7 @@ import { RUNGS } from '../../render/look/quality';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
+import { sweepOn, type BuildSweep } from './buildSweep';
 import { EXAGGERATION, nextFrame } from './relief';
 import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
@@ -61,6 +62,9 @@ interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 const MOVE_S = 1.1, ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
 /** The battle's field of view (src/render/view.ts), deg. */
 const BATTLE_FOV = 35;
+/** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's):
+ * most of it: 212 s of 224 at the laptop's rung, the lamp's probe of #213). */
+const BUILD_SHARE = 0.9;
 /** The table's relief as tableCamera reads it. */
 const reliefFrame = (s: TableScene) => ({ mesh: s.relief.mesh, w: s.relief.w, d: s.relief.d, scale: s.relief.scale, low: s.relief.low, exaggeration: EXAGGERATION, cut: s.relief.cut });
 /** The world on the table: how far the relief under the world's square is let down (m on the table), and the world's light
@@ -297,6 +301,17 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const laidIn = () => (isLaidIn() ? Promise.resolve() : new Promise<void>(r => { laidWaiters.push(r); }));
   /** Tells the waiters (laidIn). */
   const tellLaid = () => { const w = laidWaiters; laidWaiters = []; for (const r of w) r(); };
+  /** The relief's sweep of the world's build (buildSweep.ts), and the share of the table's own lay-in done (warmWorld). */
+  let sweep: BuildSweep | null = null, layShare = 0;
+  /** How far the picked mission's world is toward the dive, 0 to 1: its build (BUILD_SHARE of it), then the table's
+   * lay-in where the page lays one; 1 once both are done. */
+  const readiness = (): number => {
+    if (!picked) return 0;
+    const isBuilt = controls.isReady(picked);
+    if (isBuilt && isLaidIn()) return 1;
+    if (!worldsOnTable || worldless) return isBuilt ? 1 : controls.progress(picked);
+    return isBuilt ? BUILD_SHARE + (1 - BUILD_SHARE) * layShare : BUILD_SHARE * controls.progress(picked);
+  };
   /** The post chain's other passes (their render targets freed with it): the haze's, the occlusion's. */
   let passes: { dispose(): void }[] = [];
   /** The chapter whose full table is being built, so a second press does not build it twice. */
@@ -313,10 +328,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const buildFull = async (k: number) => {
     building = k;
     const next = await buildTable(chapters[k]!, missions, b, all[chapters[k]!.id]!);
+    // (Its paint ready for the world's build to sweep across it, before the warm-up builds its shaders.)
+    const swept = await sweepOn(next.relief, chapters[k]!.area, ktx2Loader(renderer)).catch((e: unknown) => { console.error(e); return null; });
     building = null;
     if (!room) { freeScene(next.group); return; }
     if (s) { s.group.removeFromParent(); freeScene(s.group); }
-    s = next;
+    s = next; sweep = swept;
     room.place(k, s.group);
     steadyShadowKeys(room.scene);
     tableHits();
@@ -522,7 +539,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       return { wait: Promise.all(promises) };
     };
     try {
-      await warmInSlices(scene, draw, signal, undefined, { overDraw: true });
+      layShare = 0;
+      await warmInSlices(scene, draw, signal, f => { layShare = f; }, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
       for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
@@ -628,7 +646,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     hook.lamp = lampNow(); hook.view = view;
     // (For the checks: whether a world is laid into the table, or the place has none to lay.)
     (hook as TableHook & { laid?: string }).laid = model ? 'world' : worldless ? 'none' : worldsOnTable ? 'waiting' : 'off';
-    s?.lamp(hook.lamp);
+    // The world's build on the table: its paint swept across the relief, the kept press's blink quickening.
+    const ready = readiness();
+    sweep?.set(ready, now);
+    // (For the checks: how far toward the dive, and how far the sweep shows it (-1: no sweep on this relief).)
+    Object.assign(hook, { toward: ready, swept: sweep?.shown() ?? -1 });
+    s?.lamp(hook.lamp, ready);
     s?.update(now);
     room.update(now);
     if (!model && s && picked && asking !== picked && controls.isReady(picked) && controls.world && worldsOnTable) {
