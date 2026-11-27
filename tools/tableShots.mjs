@@ -30,6 +30,7 @@ async function open(save, query = '') {
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { if (s) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); else localStorage.clear(); sessionStorage.setItem('seeded', '1'); } }, save);
   await page.goto(`${base}?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+  console.log(`tableShots: table built in ${await page.evaluate(() => window.__table.builtMs)} ms`);
   return page;
 }
 const shot = async (page, name) => { await page.screenshot({ path: join(out, name) }); console.log(`tableShots: ${name}`); };

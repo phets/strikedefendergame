@@ -50,7 +50,7 @@ const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17 } as const;
 export interface TableControls { play(id: string): void; buy(id: string): ChapterModel | null }
 
 /** The screen's hook for the pictures and the measures. */
-interface TableHook { ready: boolean; error?: string; rung: number; pick(id: string | null): void; dive(id: string): Promise<Handover | null>; frames(n: number): Promise<{ cpuMs: number; gpuMs: number | null }>; at(s: number): void }
+interface TableHook { ready: boolean; builtMs?: number; error?: string; rung: number; pick(id: string | null): void; dive(id: string): Promise<Handover | null>; frames(n: number): Promise<{ cpuMs: number; gpuMs: number | null }>; at(s: number): void }
 
 /** Eases 0 to 1 (smoother step). */
 const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * v * (v * (6 * v - 15) + 10); };
@@ -85,8 +85,8 @@ function focusOf(s: TableScene, id: string): Shot {
 export async function tableScreen(host: HTMLElement, c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance, m: ChapterModel, controls: TableControls): Promise<{ show(m: ChapterModel): void }> {
   const hook: TableHook = { ready: false, rung: 0, pick: () => {}, dive: async () => null, frames: async () => ({ cpuMs: 0, gpuMs: null }), at: () => {} };
   (window as unknown as { __table: TableHook }).__table = hook;
+  const startedAt = performance.now();
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: 'table-screen' }));
-  root.dataset.smoke = 'chapter';
   root.style.cssText = 'position:fixed;inset:0;background:#07080a;overflow:hidden';
   const canvas = root.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
@@ -245,6 +245,11 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
     },
   });
   await frame();
+  // Drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while the table
+  // is built; and the checks' hook is set (tools/smokeOwner.mjs looks for a drawn screen).
+  document.getElementById('loading')?.remove();
+  root.dataset.smoke = 'chapter';
+  hook.builtMs = Math.round(performance.now() - startedAt);
   hook.ready = true;
   requestAnimationFrame(loop);
   return { show };

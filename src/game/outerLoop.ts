@@ -54,8 +54,7 @@ const host = () => document.body.appendChild(document.createElement('div'));
 function showChapter(store: Store, g: Progress, table: Balance): void {
   const at = host();
   // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
-  // so it would stay over the chapter for good (the owner's "loading bar stuck at 0%", 2026-11-26).
-  document.getElementById('loading')?.remove();
+  // so the table takes it away once it has drawn its own (the owner's "loading bar stuck at 0%", 2026-11-26).
   const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
   let p = g;
   const model = () => chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS));
@@ -68,6 +67,7 @@ function showChapter(store: Store, g: Progress, table: Balance): void {
   };
   tableScreen(at, c, MISSIONS, table, model(), { play: go, buy }).catch(e => {
     console.error(e);
+    document.getElementById('loading')?.remove();
     at.replaceChildren();
     const draw = (m: ChapterModel) => chapterScreen(at, m, go, id => { const m2 = buy(id); if (m2) draw(m2); });
     draw(model());
