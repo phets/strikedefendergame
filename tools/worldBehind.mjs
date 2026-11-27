@@ -46,7 +46,19 @@ try {
   if (trips) {
     const mem = await page.evaluate(async ({ area, patch, trips }) => {
       const { pageGpu } = await import('/src/game/gpu.ts'), { prepareLookWorld } = await import('/src/render/look/lookWorld.ts');
-      const gpu = await pageGpu(), read = () => { const m = gpu.renderer.info.memory, mb = v => Math.round((v ?? 0) / 1e6); return { textures: m.textures, geometries: m.geometries, mb: mb(m.total), tex: mb(m.texturesSize), attr: mb(m.attributesSize), index: mb(m.indexAttributesSize), uniforms: mb(m.uniformBuffersSize), programs: mb(m.programsSize), storage: mb(m.storageAttributesSize) }; };
+      const gpu = await pageGpu();
+      let read = () => { const m = gpu.renderer.info.memory, mb = v => Math.round((v ?? 0) / 1e6); return { textures: m.textures, geometries: m.geometries, mb: mb(m.total), tex: mb(m.texturesSize), attr: mb(m.attributesSize), index: mb(m.indexAttributesSize), uniforms: mb(m.uniformBuffersSize), programs: mb(m.programsSize), storage: mb(m.storageAttributesSize) }; };
+      // The page's real GPU allocations, at the WebGPU API: every buffer and texture made and not yet destroyed, in bytes
+      // (three's own counts count a buffer once for each view of it and never discount the views of one destroyed).
+      const device = gpu.renderer.backend.device, gpuLive = new Map();
+      const track = (obj, bytes, label) => { gpuLive.set(obj, bytes); obj.__label = label; const d = obj.destroy.bind(obj); obj.destroy = () => { gpuLive.delete(obj); d(); }; return obj; };
+      const cb = device.createBuffer.bind(device), ct = device.createTexture.bind(device);
+      device.createBuffer = desc => track(cb(desc), desc.size, `buffer ${desc.label ?? ''} usage ${desc.usage}`);
+      device.createTexture = desc => { const sz = desc.size, w = sz.width ?? sz[0], h = sz.height ?? sz[1] ?? 1, l = sz.depthOrArrayLayers ?? sz[2] ?? 1; return track(ct(desc), w * h * l * 4 * (desc.mipLevelCount > 1 ? 1.33 : 1) * (desc.sampleCount ?? 1), `texture ${desc.label ?? ''} ${w}x${h}x${l} ${desc.format} s${desc.sampleCount ?? 1}${w >= 1000 && desc.format === 'rgba16float' ? ' @' + (new Error().stack ?? '').split(/\n/).slice(3, 12).map(l => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\//, '').replace(/\?[^:]*:/, ':')).join(' < ') : ''}`); };
+      const realMb = () => Math.round([...gpuLive.values()].reduce((a, b) => a + b, 0) / 1e6);
+      window.__realMb = realMb;
+      const read0 = read;
+      read = () => ({ ...read0(), realMb: realMb() });
       const out = [{ at: 'start', ...read() }];
       // (What three uploads gets a 'dispose' listener: those added during a build and never freed after it, listed.)
       const T = await import(performance.getEntriesByType('resource').map(e => e.name).find(n => /deps\/three_webgpu\.js/.test(n)));
@@ -69,6 +81,8 @@ try {
         await new Promise(f => setTimeout(f, 500));
         out.push({ at: `freed ${k}`, ...read(), freed: window.__look?.freed ?? null, post: window.__look?.postFreed ?? null });
         if (k === 1) {
+          const real = {}; for (const [o, b] of gpuLive) { const key = (o.__label ?? '?').replace(/\d{2,}x\d{2,}/, m => m); const r = real[key] ??= { n: 0, mb: 0 }; r.n++; r.mb += b / 1e6; }
+          out.push({ at: 'real left after freed 1', kinds: Object.entries(real).sort((x, y) => y[1].mb - x[1].mb).slice(0, 20).map(([k, v]) => `${v.n} x ${k} = ${v.mb.toFixed(1)} MB`) });
           const kinds = {};
           for (const o of live) {
             if (!o.isTexture) continue;
@@ -94,9 +108,9 @@ try {
       await page.waitForTimeout(3000); seen.push({ at: `freed ${k}`, cardMb: card() });
     }
     console.log(JSON.stringify({ card: seen }));
-    // The gate: freed, the card's memory back where the first free left it, within WORLD_GROW_MB (other processes move it).
-    const freedCard = seen.filter(m => m.at.startsWith('freed') && m.cardMb !== null), most = Number(process.env.WORLD_GROW_MB ?? 150);
-    if (freedCard.length > 1 && freedCard[freedCard.length - 1].cardMb - freedCard[0].cardMb > most) { console.error(`worldBehind: the card's memory grew over the trips, ${freedCard[0].cardMb} -> ${freedCard[freedCard.length - 1].cardMb} MB`); code = 1; }
+    // The gate: freed, the page's real GPU allocations back where the first free left them, within WORLD_GROW_MB.
+    const freedReal = mem.filter(m => m.at.startsWith('freed')), most = Number(process.env.WORLD_GROW_MB ?? 8);
+    if (freedReal.length > 1 && freedReal[freedReal.length - 1].realMb - freedReal[0].realMb > most) { console.error(`worldBehind: the page's GPU allocations grew over the trips, ${freedReal[0].realMb} -> ${freedReal[freedReal.length - 1].realMb} MB`); code = 1; }
     const built = seen.filter(m => m.at.startsWith('built') && m.cardMb !== null);
     if (built.length && seen[0].cardMb !== null) console.log(JSON.stringify({ worldMb: Math.max(...built.map(b => b.cardMb)) - seen[0].cardMb }));
     // (three's own counts are not the gate: they count a buffer once for each view of it, a pass's, and never discount

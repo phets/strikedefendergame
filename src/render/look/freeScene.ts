@@ -25,13 +25,17 @@ export function texturesOf(m: THREE.Material, into = new Set<THREE.Texture>()): 
  * plain houses), and their textures. */
 export function freeScene(roots: readonly THREE.Object3D[], also: readonly THREE.Material[] = []): void {
   const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(also), textures = new Set<THREE.Texture>();
-  for (const root of roots) root.traverse(o => {
+  // (Gathered first, freed after: an object's own dispose() may take others out of the scene mid-walk, a cascade shadow
+  // node its lights.)
+  const objects: THREE.Object3D[] = [];
+  for (const root of roots) root.traverse(o => { objects.push(o); });
+  for (const o of objects) {
     const m = o as THREE.Mesh & { isLight?: boolean };
     if (m.geometry) geometries.add(m.geometry);
     for (const mt of [m.material].flat()) if (mt) materials.add(mt);
     // Lights (their shadows' maps), instanced and batched meshes (their own buffers).
     (o as Holder).dispose?.();
-  });
+  }
   for (const root of roots) { const b = (root as THREE.Scene).background as Holder | null; if (b?.isTexture) textures.add(b as unknown as THREE.Texture); }
   for (const m of materials) texturesOf(m, textures);
   for (const g of geometries) g.dispose();

@@ -50,7 +50,10 @@ export function disposeScene(scene: THREE.Object3D, extra: readonly Freeable[] =
       // (A light's shadow node, and its maps, are freed on the light's 'dispose' event: three's lights have no
       // dispose(). The cascades' own lights are in the scene too, gathered above before the cascade node lets them go.)
       light.dispatchEvent({ type: 'dispose' } as never);
-      const node = (light.shadow as unknown as { shadowNode?: Freeable } | undefined)?.shadowNode;
+      const node = (light.shadow as unknown as { shadowNode?: Freeable & { _shadowNodes?: Freeable[] } } | undefined)?.shadowNode;
+      // (A cascade shadow node's own per-cascade shadow nodes and their maps: three r186's CSMShadowNode.dispose leaves
+      // them, 134 MB of maps a world.)
+      for (const n of node?._shadowNodes ?? []) n.dispose();
       node?.dispose();
       light.shadow?.dispose();
     }

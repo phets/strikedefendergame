@@ -198,7 +198,10 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
     const traaNode = o.traa ? traa(graded, depth, cameraMotion, camera) : null;
     if (traaNode) made.push(traaNode as unknown as { dispose(): void });
-    pipeline.outputNode = over(mood(traaNode ?? (o.fxaa ? (fxaa(vec4(graded, 1)) as unknown as THREE.Node<'vec4'>) : graded))) as THREE.Node;
+    // (FXAA reads its input through a render target of its own, kept to be freed with the chain.)
+    const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
+    if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
+    pipeline.outputNode = over(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
@@ -206,6 +209,15 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   return {
     render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure, setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; },
     // Its passes' and nodes' render targets, and the pipeline's quad (the one-page way back frees them all).
-    dispose: () => { for (const n of [scenePass, plainPass, uiPass, gtao, cameraMotion, ...made]) (n as unknown as { dispose?(): void } | null)?.dispose?.(); pipeline.dispose(); },
+    dispose: () => {
+      for (const n of [scenePass, plainPass, uiPass, gtao, cameraMotion, ...made]) {
+        const it = n as unknown as (Record<string, unknown> & { dispose?(): void; renderTarget?: { dispose(): void } }) | null;
+        it?.dispose?.();
+        it?.renderTarget?.dispose();
+        // (A node's input made a texture of its own, TRAA's and FXAA's: its render target freed too.)
+        for (const v of Object.values(it ?? {})) if ((v as { isRTTNode?: boolean } | null)?.isRTTNode) (v as { dispose(): void }).dispose();
+      }
+      pipeline.dispose();
+    },
   };
 }
