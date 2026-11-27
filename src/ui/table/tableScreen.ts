@@ -247,6 +247,19 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   // The world as the table's model (src/render/look/tableWorld.ts): the chain made with its pass or
   // without; the world shown, its pass and camera, the relief's heights it covers (kept to put back).
   const worldHolder = new THREE.Scene(), worldCam = new THREE.PerspectiveCamera();
+  // Whether the world's pass draws this frame, and the camera it last drew from (its view and projection).
+  let worldDue = true;
+  const lastSeen = new Float64Array(32).fill(NaN);
+  /** Whether `cam` sees the world otherwise than when it was last drawn (its matrices kept then). */
+  const worldMoved = (cam: THREE.PerspectiveCamera): boolean => {
+    const a = cam.matrixWorldInverse.elements, b = cam.projectionMatrix.elements;
+    let moved = false;
+    for (let k = 0; k < 16; k++) {
+      if (!(Math.abs(a[k]! - lastSeen[k]!) <= 1e-9 * Math.max(1, Math.abs(a[k]!)) && Math.abs(b[k]! - lastSeen[16 + k]!) <= 1e-9)) moved = true;
+      lastSeen[k] = a[k]!; lastSeen[16 + k] = b[k]!;
+    }
+    return moved;
+  };
   let worldPass: ReturnType<typeof pass> | null = null;
   let worldOn: TableWorld | null = null, warmStop: AbortController | null = null;
   const warmed = new WeakSet<TableWorld>();
@@ -306,6 +319,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // The world's pass, on an empty stand-in until a world is laid in (its scene swapped then: the chain and every one
     // of its pipelines made once, with the table).
     worldPass = pass(worldHolder, worldCam, { samples: 0 });
+    // (Drawn only on a frame that asks for it (worldDue): the table's camera stands still most of the time, and the
+    // world drawn again each frame cost about 16 ms on the 5080, half the table's frames over 16.6 ms. Its last
+    // picture stays in its targets; the room, the flags, the rings and the lamp's haze, drawn by the other passes,
+    // move every frame.)
+    const drawn = worldPass, own = drawn.getUpdateBeforeType.bind(drawn);
+    drawn.getUpdateBeforeType = () => (worldDue ? own() : 'none');
     // (What the world drew, as 1: its pass's colour is cleared to the renderer's, so it cannot tell.)
     worldPass.setMRT(mrt({ output, cover: vec4(1, 1, 1, 1) }));
     passes.push(worldPass);
@@ -441,6 +460,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     pos.needsUpdate = true;
     worldPass.scene = tw.scene;
     model = { tw, cam: worldCam, heights };
+    lastSeen.fill(NaN);
     canvasWarm = true;
   };
   /** Every shader the world's pass on the table draws with built before it is laid in, off the screen, a slice a
@@ -463,6 +483,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       renderer.setRenderTarget(target);
       pipes.updateForRender = r => pipes.getForRender(r, promises);
       worldNow.scene = scene;
+      worldDue = true;
       tw.shadowsAgain();
       // (A pass draws once a frame: the table's frame drew this one with the stand-in already, so the warm-up's draw is
       // a frame of its own to three's nodes.)
@@ -575,7 +596,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       const id = asking = picked;
       void controls.world(id)?.then(tw => { if (tw && asking === id && s) return showWorld(tw as TableWorld); });
     }
-    if (model && s) { tableCamera(model.cam, camera, reliefFrame(s)); model.tw.update(model.cam); }
+    if (model && s) {
+      tableCamera(model.cam, camera, reliefFrame(s));
+      // (Drawn again when the camera moved (the dive, a pan along the room) or the world was just laid in.)
+      worldDue = worldMoved(model.cam);
+      if (worldDue) model.tw.update(model.cam);
+    }
     // (Once, the world laid in: the table's last quad in its last frame's format, made in the background.)
     if (canvasWarm && model) { canvasWarm = false; warmLastFrame(); }
     // (With the world laid in, any shader still unbuilt (one the warm-up could not reach) is built by the GPU's compiler
