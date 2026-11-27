@@ -47,6 +47,11 @@ import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stag
 import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
 
+/** Each area's road graph once made (the rules read it, never change it): a battle again on the same area does not
+ * pay its 86 ms on the dive (smoke:owner's profile, 2026-11-27). */
+const graphs = new WeakMap<object, ReturnType<typeof roadGraph>>();
+const graphOf = (roads: Parameters<typeof roadGraph>[0]) => { let g = graphs.get(roads); if (!g) graphs.set(roads, g = roadGraph(roads)); return g; };
+
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
 
@@ -188,7 +193,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const scope = new AbortController(), signal = scope.signal;
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
-  const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, play.seed);
+  const battle = newBattle(routesOf(graphOf(area.roads), BALANCE), BALANCE, play.seed);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets

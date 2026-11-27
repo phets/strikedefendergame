@@ -35,8 +35,19 @@ async function roadsOf(id: string): Promise<Road[]> {
   return net.roads;
 }
 
+/** Each area read once on the page (the world behind the table and every battle on it share it; a battle again reads
+ * nothing: smoke:owner's profile of the dive, 2026-11-27). A failed read is forgotten, so the next asks again. */
+const areas = new Map<string, Promise<Area>>();
+
 /** Area `id` (Point Alpha's when none: docs/STRIKE-GAME-PLAN.md). */
-export async function loadArea(id: string = DEFAULT_AREA): Promise<Area> {
+export function loadArea(id: string = DEFAULT_AREA): Promise<Area> {
+  let a = areas.get(id);
+  if (!a) { areas.set(id, a = readArea(id)); a.catch(() => areas.delete(id)); }
+  return a;
+}
+
+/** Reads area `id`'s files and makes it. */
+async function readArea(id: string): Promise<Area> {
   const file = (await (await fetch(fileOf(id, 'ground.json'))).json()) as AreaFile;
   const raw = await gunzip(await (await fetch(fileOf(id, 'ground.bin'))).arrayBuffer());
   return makeArea(file, raw, await roadsOf(id));
