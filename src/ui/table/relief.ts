@@ -282,6 +282,46 @@ function sides(pos: Float32Array, color: number, q: Detail): THREE.Mesh {
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
 }
 
+/** Each area's baked look (the Architect's bake, packed/relief/<area>.ktx2 and .json): the look world drawn straight
+ * down, unlit, over the whole area, the far tables' paint (the main table draws the world itself). None yet for an area:
+ * the far table keeps its painted map. */
+// (Two plain globs: the look build's check of packed names, tools/packedNames.mjs, reads no braces.)
+const BAKED_FILES = {
+  ...import.meta.glob<string>('../../../packed/relief/*.json', { query: '?url', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../../../packed/relief/*.ktx2', { query: '?url', import: 'default', eager: true }),
+};
+const bakedFile = (id: string, ext: 'json' | 'ktx2') => Object.entries(BAKED_FILES).find(([path]) => path.endsWith(`/${id}.${ext}`))?.[1];
+
+/** A baked look: its picture and the box it covers, m in the area's frame. */
+export interface Baked { map: THREE.Texture; box: { x0: number; y0: number; x1: number; y1: number } }
+
+/** The baked looks loaded on this page, by area. */
+const BAKED = new Map<string, Promise<Baked | null>>();
+
+/** Area `id`'s baked look, read with `ktx2` once a page; null where the area has none (or it could not be read). */
+export function bakedLook(id: string, ktx2: { loadAsync(url: string): Promise<THREE.Texture> }): Promise<Baked | null> {
+  let q = BAKED.get(id);
+  if (!q) {
+    const json = bakedFile(id, 'json'), pic = bakedFile(id, 'ktx2');
+    q = !json || !pic ? Promise.resolve(null) : (async () => {
+      // (Its file: { box, width, height, patch }; the box m in the area's frame, the picture's first row its north edge.)
+      const { box } = (await (await fetch(json)).json()) as { box: Baked['box'] };
+      const map = await ktx2.loadAsync(pic);
+      map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+      return { map, box };
+    })().catch(e => { console.error(e); return null; });
+    BAKED.set(id, q);
+  }
+  return q;
+}
+
+/** Where on baked look `b` a relief cut to `cut` reads its paint: the relief's uv (u east, v north: makeRelief) scaled
+ * and moved onto the bake's box, its picture's first row its north edge. */
+export function bakedUv(b: Baked, cut: Cut): { scale: [number, number]; offset: [number, number] } {
+  const bw = b.box.x1 - b.box.x0, bh = b.box.y1 - b.box.y0, mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0;
+  return { scale: [mw / bw, -mh / bh], offset: [(cut.x0 - b.box.x0) / bw, (b.box.y1 - cut.y0) / bh] };
+}
+
 /** A far table's relief of area `id` round `places`, `w` m wide (the map room's other chapters): today made from the
  * area's own files at the far detail; the seam where a small relief baked into each area's package takes over (the
  * Architect's, after the one-page work), the room unchanged. */

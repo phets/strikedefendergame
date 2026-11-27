@@ -137,6 +137,9 @@ try {
     await step(2.2);
     await page.click('[data-chapter="1"]', { force: true });
     await step(3.0, 'room-luebeck');
+    // The room from Lübeck's seat: Geisa's a far table now (its hills, where Lübeck's bay is flat).
+    await page.evaluate(() => window.__table.room());
+    await step(2.6, 'room-from-luebeck');
     console.log(`tableShots: ${k} room frames; view ${await page.evaluate(() => window.__table.view)}`);
     // The room's frame times, the far tables built (the GPU waited for each frame).
     await page.evaluate(() => window.__table.at(null));
