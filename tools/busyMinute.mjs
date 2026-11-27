@@ -80,7 +80,8 @@ try {
   }
   if (acdp) { const { profile } = await acdp.send('HeapProfiler.stopSampling'); writeFileSync(alloc, JSON.stringify(profile)); }
   if (pcdp) { const { profile } = await pcdp.send('Profiler.stop'); writeFileSync(prof, JSON.stringify({ ...profile, busy: { syncAt: r.syncAt, slow: r.slow } })); }
-  const { slow, syncAt, ...shown } = r;
+  const { slow, syncAt: _sync, ...shown } = r;
+  void _sync;
   console.log(JSON.stringify({ size: `${W}x${H}`, ...shown, over: slow.length, errors: errors.slice(0, 3) }));
   const most = Number(process.env.BUSY_MAX_P95 ?? NaN);
   if (!Number.isNaN(most) && r.p95 > most) { console.error(`busyMinute: p95 ${r.p95} ms over ${most} ms`); code = 1; }
