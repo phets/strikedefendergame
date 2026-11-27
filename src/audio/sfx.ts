@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { peakOf, playClip, takesOf } from './clips';
 
 /** A shared noise buffer per context: 2 s of white noise (and its brown, integrated, twin). */
 const noises = new WeakMap<BaseAudioContext, { white: AudioBuffer; brown: AudioBuffer }>();
@@ -270,4 +271,26 @@ export function starFailed(ctx: BaseAudioContext, out: AudioNode, t = ctx.curren
   const lp = filter(ctx, 'lowpass', 900); lp.connect(out); freeAfter(ctx, lp, 2);
   tone(ctx, lp, { t, type: 'sawtooth', hz0: 220, hz1: 140, peak: 0.12, attackS: 0.004, decayS: 0.35 });
   tone(ctx, lp, { t: t + 0.02, type: 'sawtooth', hz0: 224, hz1: 142, peak: 0.08, attackS: 0.004, decayS: 0.35 });
+}
+
+/** How fast the recorded pass plays: a car's rush sped up to a chunk of debris's. */
+const WHOOSH_RATE = 1.35;
+
+/** A chunk of debris whooshing past the camera on screen side `side` (-1 left, 1 right), loudest at `passAt`: a real
+ * close pass recorded (src/audio/clips/whoosh-a, a car over a bridge, sped up), started so its loudest moment lands at
+ * `passAt`, swept across to its side. Silent while the clips are not yet decoded (no synthesis stands in). */
+export function whoosh(ctx: BaseAudioContext, to: AudioNode, side: -1 | 1, passAt: number): void {
+  const take = takesOf(ctx, 'whoosh-')[0];
+  if (!take) return;
+  const t0 = passAt - peakOf(take) / WHOOSH_RATE, pan = ctx.createStereoPanner();
+  pan.pan.setValueAtTime(side * 0.2, Math.max(ctx.currentTime, t0)); pan.pan.linearRampToValueAtTime(side * 0.9, passAt + 0.15);
+  pan.connect(to);
+  freeAfter(ctx, pan, Math.max(0, passAt - ctx.currentTime) + take.duration);
+  playClip(ctx, pan, 'whoosh-', { t: t0, rate: WHOOSH_RATE, gain: 0.8 });
+}
+
+/** Game time `gameAt` on the audio clock, `now` the clock as game time was `gameNow` at `speed`, early by the device's
+ * `latencyS` so it is heard then. */
+export function soundTimeOf(now: number, gameAt: number, gameNow: number, speed: number, latencyS: number): number {
+  return now + (gameAt - gameNow) / Math.max(0.1, speed) - latencyS;
 }

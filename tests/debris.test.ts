@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three/webgpu';
+import { debris } from '../src/render/units/debris';
+import { onNearMiss } from '../src/render/nearMiss';
+import type { UnitPose } from '../src/render/view';
+
+// A video game: the debris thrown by kills, and its guard for a restart (game time going back) and a pause.
+const unit = (id: string, health: number) => ({ id, type: 't72', side: 'theirs', x: 0, y: 0, z: 0, heading: 0, turret: 0, gun: 0, speed: 0, number: 1, health, body: 7 }) as unknown as UnitPose;
+const pieces = (scene: THREE.Scene) => scene.children.reduce((n, o) => n + ((o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 0), 0);
+const looking = () => { const c = new THREE.PerspectiveCamera(35, 16 / 9, 2, 40000); c.position.set(0, 600, 600); c.lookAt(0, 0, 0); c.updateMatrixWorld(); return c; };
+
+describe('the debris', () => {
+  it('throws on a kill, and again on a second run whose vehicle has the same id', () => {
+    const scene = new THREE.Scene(), d = debris(scene, () => 0), cam = looking();
+    d.update([], [unit('v1', 1)], 10, cam);
+    d.update([], [unit('v1', 0)], 10.1, cam);
+    d.update([], [unit('v1', 0)], 10.2, cam);
+    expect(pieces(scene)).toBeGreaterThan(5);
+    // A restart: the clock back to 0, the same vehicle alive, then knocked out again.
+    d.update([], [unit('v1', 1)], 0, cam);
+    expect(pieces(scene)).toBe(0);
+    d.update([], [unit('v1', 0)], 0.1, cam);
+    d.update([], [unit('v1', 0)], 0.2, cam);
+    expect(pieces(scene)).toBeGreaterThan(5);
+  });
+  it('throws no near miss while paused, nor when near misses are off', () => {
+    const off = new THREE.Scene(), d0 = debris(off, () => 0), scene = new THREE.Scene(), d = debris(scene, () => 0, true), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
+    d.update([], [unit('v1', 1)], 5, cam, true);
+    d.update([], [unit('v1', 0)], 5, cam, true);
+    expect(heard).toHaveLength(0);
+    d0.update([], [unit('v3', 1)], 5.1, cam);
+    d0.update([], [unit('v3', 0)], 5.2, cam);
+    expect(heard).toHaveLength(0);
+    d.update([], [unit('v2', 1)], 5.1, cam);
+    d.update([], [unit('v2', 0)], 5.2, cam);
+    stop();
+    expect(heard).toHaveLength(1);
+  });
+});

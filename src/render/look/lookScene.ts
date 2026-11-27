@@ -21,38 +21,26 @@ import { nearGround, type NearGround } from '../ground/nearGround';
 import { areaTrees, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHull } from '../trees/canopyHull';
-import { footprintsAround, footprintsIn, village } from '../houses/village';
+import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
-import networkJson from '../../../areas/pointalpha-1985/network.json?url';
+import { DEFAULT_PLACE, placeFile, type Place } from './patchFiles';
 import balance from '../../balance.json';
-import buildingsBin from '../../../areas/pointalpha-1985/buildings.bin?url';
-import buildingsJson from '../../../areas/pointalpha-1985/buildings.json?url';
-import patchPlots from '../../../areas/pointalpha-1985/patch-geisa/plots.bin?url';
-import patchHedges from '../../../areas/pointalpha-1985/patch-geisa/hedges.bin?url';
 import { hedges, plotTextures } from '../houses/gardens';
-import groundJson from '../../../areas/pointalpha-1985/ground.json?url';
-import groundBin from '../../../areas/pointalpha-1985/ground.bin?url';
-import patchJson from '../../../areas/pointalpha-1985/patch-geisa/patch.json?url';
-import patchHeights from '../../../areas/pointalpha-1985/patch-geisa/heights.bin?url';
-import patchWeights from '../../../areas/pointalpha-1985/patch-geisa/weights.bin?url';
-import patchFields from '../../../areas/pointalpha-1985/patch-geisa/fields.bin?url';
-import patchEdges from '../../../areas/pointalpha-1985/patch-geisa/edges.bin?url';
-import patchEdges2 from '../../../areas/pointalpha-1985/patch-geisa/edges2.bin?url';
-import patchTrees from '../../../areas/pointalpha-1985/patch-geisa/trees.bin?url';
 import colorStrip from '../../../assets/ground/ground-color.jpg?url';
 import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
 import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
 
-/** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E). */
+/** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
+ * round it). */
 export const GEISA = { x: 900, y: -4376 };
 /** The backdrop's half-width round the patch, m. */
 let BACKDROP = 7000;
 /** The haze's colour (the sky near the horizon). */
 const HAZE = 0xb4c6d6;
 
-/** The play area for the full-area measure: 16 × 12 km round Geisa (the area's frame, m). */
-export const PLAY: Box = { x0: GEISA.x - 8000, y0: GEISA.y - 6000, w: 16000, h: 12000 };
+/** The play area for the full-area measure: 16 × 12 km round the patch's middle `mid` (the area's frame, m). */
+const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0: mid.y - 6000, w: 16000, h: 12000 });
 /** The tree files (3D MODELS' assets/trees, packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in
  * trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
 const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
@@ -104,10 +92,10 @@ const bytesOf = async (url: string) => new Uint8Array(await (await fetch(url)).a
 
 /** The field proof's light (a first part of step 4): a sun about 30° high from the south-west, so rows rake and
  * catch it; shadows over the patch; less fill, so the sun's side and the shade's side differ. */
-function lightBySun(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, ground: THREE.Mesh): void {
+function lightBySun(renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, ground: THREE.Mesh, mid: { x: number; y: number }): void {
   const el = (30 * Math.PI) / 180, az = (225 * Math.PI) / 180;
-  sun.position.set(GEISA.x + Math.sin(az) * Math.cos(el) * 5000, 300 + Math.sin(el) * 5000, -(GEISA.y + Math.cos(az) * Math.cos(el) * 5000));
-  sun.target.position.set(GEISA.x, 300, -GEISA.y);
+  sun.position.set(mid.x + Math.sin(az) * Math.cos(el) * 5000, 300 + Math.sin(el) * 5000, -(mid.y + Math.cos(az) * Math.cos(el) * 5000));
+  sun.target.position.set(mid.x, 300, -mid.y);
   scene.add(sun.target);
   sun.intensity = 4;
   sun.castShadow = true;
@@ -144,6 +132,8 @@ export interface PatchStep {
   /** The game's look view: the area's ground round the patch in its materials (farGround.ts), under depth haze
    * (daylight.ts depthHaze), so the patch has no outline. */
   far?: boolean;
+  /** Where it is drawn: an area and its patch (src/render/look/patchFiles.ts); Geisa's when absent. */
+  place?: Place;
   /** Called as the scene is built, after each stage ('ground', 'trees', 'far', 'houses'), with its camera and a call that
    * draws a plain picture of what is built (without the trees' own meshes): the game's look view draws one at each, so
    * the world shows
@@ -184,7 +174,12 @@ const GROUND_BAKE = 2048;
 
 /** The look's scene for step `s`, drawn by `renderer` (WebGPU, its KTX2 loader made). */
 export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): Promise<LookScene> {
+  const at = s.place ?? DEFAULT_PLACE, file = (name: string) => placeFile(at, name);
+  const [patchJson, patchHeights, patchWeights, patchFields, patchEdges, patchEdges2, patchTrees, patchPlots, patchHedges] = ['patch.json', 'heights.bin', 'weights.bin', 'fields.bin', 'edges.bin', 'edges2.bin', 'trees.bin', 'plots.bin', 'hedges.bin'].map(file) as [string, string, string, string, string, string, string, string, string];
+  const [groundJson, groundBin, networkJson, buildingsBin, buildingsJson] = ['ground.json', 'ground.bin', 'network.json', 'buildings.bin', 'buildings.json'].map(file) as [string, string, string, string, string];
   const p = (await (await fetch(patchJson)).json()) as PatchFile, n = p.heights.n;
+  // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
+  const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, PLAY = playBox(mid);
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
   const [color, normal, roughness] = await Promise.all([arrayFromStrip(renderer, colorStrip, 8, true), arrayFromStrip(renderer, normalStrip, 8, false), arrayFromStrip(renderer, roughStrip, 8, false)]);
   const edges = s.edges ? edgeTextures(p, await bytesOf(patchEdges), await bytesOf(patchEdges2)) : undefined;
@@ -203,9 +198,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.position.set(-3000, 4200, 1500);
   scene.add(sun, new THREE.HemisphereLight(0xc4d8f0, 0x5a5040, 1.1));
-  if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(GEISA.x, 300, -GEISA.y));
+  if (s.day) lightTheDay(renderer, scene, sun, ground, new THREE.Vector3(mid.x, 300, -mid.y));
   if (s.day && s.far) depthHaze(scene);
-  else if (s.sun) lightBySun(renderer, scene, sun, ground);
+  else if (s.sun) lightBySun(renderer, scene, sun, ground, mid);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 2, 40000), info: Record<string, unknown> = {};
   let stands: TreeStands | undefined, woods: Forest | undefined;
   const hullFrom = uniform(BANDS.standIn);
@@ -279,11 +274,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       const i = Math.min(en - 1, Math.max(0, Math.round((x - p.box.x0) / es))), j = Math.min(en - 1, Math.max(0, Math.round((y - p.box.y0) / es))), k = 4 * (j * en + i);
       return (eb[k]! - eb[k + 1]!) / 10;
     };
-    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear);
+    const town = townOf(at.patch, (p as { oldTown?: { x: number; y: number } }).oldTown);
+    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town);
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
-    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond);
+    const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town);
     const hg = hedges(new Float32Array((await bytesOf(patchHedges)).buffer));
     scene.add(v.group, hg);
     parts.houses = [v.group];

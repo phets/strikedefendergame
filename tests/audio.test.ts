@@ -143,3 +143,12 @@ describe('audio: the A-10 gun heard as it opens, ahead of its hits', () => {
     expect(latencyOf({})).toBe(0);
   });
 });
+
+describe('audio: a near miss whooshes past as it passes the camera', () => {
+  it('peaks at the chunk\'s pass on the sound\'s clock, early by the device latency', async () => {
+    const { soundTimeOf } = await import('../src/audio/sfx');
+    // Thrown 1.2 s of game time before it passes, the game at 2x: heard 0.6 s from now, started 0.2 s early.
+    expect(soundTimeOf(50, 11.2, 10, 2, 0.2)).toBeCloseTo(50.4, 9);
+    expect(soundTimeOf(50, 11.2, 10, 1, 0)).toBeCloseTo(51.2, 9);
+  });
+});

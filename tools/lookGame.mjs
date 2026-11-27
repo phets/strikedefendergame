@@ -2,13 +2,25 @@
 // dist/strikedefendergame-look.html, which the owner opens from disk in Chrome or Edge. As the engine track's preview
 // of the look (tools/look/preview.mjs, whose shim this is): every file the page loads (the patch's data, the packed
 // models and textures, the Basis transcoder, the trim sheet's description) goes inside the page, gzipped, and a small
-// script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets).
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+// script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
+// rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
+// (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
 const OUT = 'dist/look-game-build';
+// The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
+// game's): said at once, with the way to get them. The page draws a missing vehicle as a box and leaves out a missing
+// house piece (src/render/units/lookUnits.ts, src/render/houses/village.ts), so the build goes on.
+{
+  const src = dir => readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? src(p) : p.endsWith('.ts') ? [p] : []; });
+  const named = new Set(src('src').flatMap(p => [...readFileSync(p, 'utf8').matchAll(/packed\/[\w/.-]+\.(?:glb|ktx2)/g)].map(m => m[0])));
+  const missing = [...named].filter(f => !existsSync(f)).sort();
+  if (missing.length) console.warn(`look game: ${missing.length} packed file(s) the game names are missing here, drawn as boxes or left out: ${missing.join(', ')}. Run npm run pack:assets (needs toktx) or npm run pack:copy -- <a checkout that has them>.`);
+}
 // Every bundled asset inside the script as a data URL (images, fonts, pictograms, whatever the UI adds), as the plain
 // build does: CSS, <img> and @font-face reach them without a fetch, which the shim below cannot answer. Only the big
 // files stay out, in the gzipped payload the shim serves: the packed models and textures and the area's data.
@@ -22,12 +34,25 @@ await build({
 const walk = dir => readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 // The page's own emitted files (the area's data, the models it names), and those it reaches at run time by folder.
 // A file the build already emitted (the same bytes) is named once and its other key points at it.
-const files = {}, alias = {}, emitted = new Map();
+// The area played first (the first chapter's: src/missions/outer.json, its chapter.json), whose files go in the main
+// payload; each other area's files, known by their bytes, in that area's own.
+const firstChapter = JSON.parse(readFileSync('src/missions/outer.json', 'utf8')).chapters[0];
+const FIRST_AREA = JSON.parse(readFileSync(`src/missions/${firstChapter}/chapter.json`, 'utf8')).area;
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const areaOf = new Map();
+for (const id of readdirSync('areas')) if (id !== FIRST_AREA) for (const p of walk(join('areas', id))) areaOf.set(sha(readFileSync(p)), id);
+// (A file the first area has too, the same bytes, stays in the main payload.)
+for (const p of walk(join('areas', FIRST_AREA))) areaOf.delete(sha(readFileSync(p)));
+/** The payloads: the main one (''), and one an area other than the first's; a file the build emitted twice (the same
+ * bytes) is named once in its payload and its other key points at it. */
+const payloads = new Map([['', { files: {}, alias: {}, emitted: new Map() }]]);
 const add = (key, path) => {
-  const bytes = readFileSync(path), same = emitted.get(bytes.length)?.find(e => readFileSync(e.path).equals(bytes));
-  if (same) { alias[key] = same.key; return; }
-  files[key] = gzipSync(bytes, { level: 9 }).toString('base64');
-  if (!key.includes('/')) emitted.set(bytes.length, [...(emitted.get(bytes.length) ?? []), { key, path }]);
+  const bytes = readFileSync(path), group = (!key.includes('/') && areaOf.get(sha(bytes))) || '';
+  if (!payloads.has(group)) payloads.set(group, { files: {}, alias: {}, emitted: new Map() });
+  const g = payloads.get(group), same = g.emitted.get(bytes.length)?.find(e => readFileSync(e.path).equals(bytes));
+  if (same) { g.alias[key] = same.key; return; }
+  g.files[key] = gzipSync(bytes, { level: 9 }).toString('base64');
+  if (!key.includes('/')) g.emitted.set(bytes.length, [...(g.emitted.get(bytes.length) ?? []), { key, path }]);
 };
 // (Emitted files by their hashed names alone: the page names them beside its script, wherever it is opened.)
 for (const p of walk(join(OUT, 'assets'))) if (!p.endsWith('.js')) add(relative(join(OUT, 'assets'), p), p);
@@ -40,9 +65,12 @@ const TYPES = { json: 'application/json', wasm: 'application/wasm', js: 'text/ja
 // The files ride in an inert JSON element (not a script the browser must compile), read on the first fetch, after the
 // loading screen (look/game.html) has painted: so the screen shows at once and the payload is decoded behind it.
 // (Base64 and file names only: nothing in it can close the element.)
-const payload = `<script type="application/json" id="payload">${JSON.stringify({ files, alias })}</script>`;
+const payload = [...payloads].map(([group, g]) => `<script type="application/json" id="payload${group ? `-${group}` : ''}">${JSON.stringify({ files: g.files, alias: g.alias })}</script>`).join('');
+/** Each area payload's keys (names only): the shim reads an area's payload when a fetch names one of them. */
+const areaKeys = Object.fromEntries([...payloads].filter(([group]) => group).map(([group, g]) => [group, [...Object.keys(g.files), ...Object.keys(g.alias)]]));
+const { files, alias } = payloads.get('');
 const shim = `<script>(() => {
-  const TYPES = ${JSON.stringify(TYPES)}, cache = new Map(), real = window.fetch.bind(window);
+  const TYPES = ${JSON.stringify(TYPES)}, AREAS = ${JSON.stringify(areaKeys)}, cache = new Map(), real = window.fetch.bind(window), areas = new Map();
   let table = null;
   // The payload parsed once, after two frames have painted (the loading screen first); its time kept as a stage.
   const read = () => table ??= new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r)))).then(() => {
@@ -51,11 +79,15 @@ const shim = `<script>(() => {
     (window.__loading ??= {}).payload = Math.round(performance.now() - t0);
     return { ...t, keys: [...Object.keys(t.files), ...Object.keys(t.alias)] };
   });
+  // An area's own payload, parsed the first time one of its files is fetched (its time kept as a stage too).
+  const readArea = id => { if (!areas.has(id)) { const t0 = performance.now(), el = document.getElementById('payload-' + id), t = JSON.parse(el.textContent); el.remove(); (window.__loading ??= {})['payload-' + id] = Math.round(performance.now() - t0); areas.set(id, { ...t, keys: [...Object.keys(t.files), ...Object.keys(t.alias)] }); } return areas.get(id); };
   const bytes = (t, key) => { const k = t.alias[key] ?? key; if (!cache.has(k)) cache.set(k, new Response(new Blob([Uint8Array.from(atob(t.files[k]), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return cache.get(k); };
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input.url;
     if (url.startsWith('data:') || url.startsWith('blob:')) return real(input, init);
-    const t = await read(), path = decodeURI(new URL(url, location.href).pathname), k = t.keys.find(k => path.endsWith('/' + k));
+    const main = await read(), path = decodeURI(new URL(url, location.href).pathname), named = k => path.endsWith('/' + k);
+    let t = main, k = main.keys.find(named);
+    if (!k) { const id = Object.keys(AREAS).find(a => AREAS[a].some(named)); if (id) { t = readArea(id); k = t.keys.find(named); } }
     if (!k) return real(input, init);
     return new Response(await bytes(t, k), { headers: { 'Content-Type': TYPES[k.split('.').pop()] ?? 'application/octet-stream' } });
   };
@@ -65,5 +97,5 @@ let html = readFileSync(join(OUT, 'look/game.html'), 'utf8');
 html = html.replace(/<script type="module" crossorigin src="(\.\.\/)?(assets\/[^"]+\.js)"><\/script>/g, (_, _up, file) => `${payload}${shim}<script type="module">${readFileSync(join(OUT, file), 'utf8').replace(/<\/script/g, '<\\/script')}</script>`);
 if (/src="[^"]*assets\//.test(html)) throw new Error('look game: a script was left outside the page');
 writeFileSync('dist/strikedefendergame-look.html', html);
-console.log(`look game: dist/strikedefendergame-look.html, ${(html.length / 1e6).toFixed(1)} MB, ${Object.keys(files).length} files inside, ${Object.keys(alias).length} named twice`);
+console.log(`look game: dist/strikedefendergame-look.html, ${(html.length / 1e6).toFixed(1)} MB, ${Object.keys(files).length} files inside, ${Object.keys(alias).length} named twice; other areas: ${Object.entries(areaKeys).map(([a, k]) => `${a} ${k.length} files`).join(', ') || 'none'}`);
 
