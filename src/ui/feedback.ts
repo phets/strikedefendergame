@@ -35,6 +35,29 @@ export function flash(el: Element | null | undefined, name: string): void {
   requestAnimationFrame(() => requestAnimationFrame(() => { if (!el.getAnimations({ subtree: true }).length) off(); }));
 }
 
+/** How long the HUD's arrival takes in all, ms (feedback.css: the last unit's delay and its move, a little over). */
+const ARRIVE_MS = 600;
+
+/** The HUD held off its edges, without a motion, until the battle's dive has landed (hudArrive): it was popping in over
+ * the half-dived picture. A battle over before (`kit-over`, never taken off: the next battle on the same page had no
+ * plates) is cleared by the arrival. */
+export function hudAway(): void {
+  const root = document.documentElement.classList;
+  root.remove('kit-arrive');
+  root.add('kit-still', 'kit-over');
+}
+
+/** The HUD comes in from its edges, one unit after another (feedback.css `kit-arrive`), about half a second in all. */
+export function hudArrive(): void {
+  const root = document.documentElement.classList;
+  root.remove('kit-still');
+  root.add('kit-arrive');
+  // (Read back, so the units start from their edges with the arrival's motion, not from where they already are.)
+  void document.documentElement.offsetWidth;
+  root.remove('kit-over');
+  setTimeout(() => { if (!root.contains('kit-over')) root.remove('kit-arrive'); }, ARRIVE_MS);
+}
+
 /** A short-lived thing of the kit added to the page, taken out when its own animation ends. */
 function passing(at: HTMLElement, className: string, html: string): HTMLElement {
   const el = at.appendChild(Object.assign(document.createElement('div'), { className, innerHTML: html }));

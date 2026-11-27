@@ -20,7 +20,7 @@ import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
-import { feedback } from '../ui/feedback';
+import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
@@ -190,6 +190,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const { gpu, makeView, limits, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   root.style.display = 'contents';
+  // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
+  hudAway();
   const scope = new AbortController(), signal = scope.signal;
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
@@ -231,6 +233,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
   // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
   if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
+  /** When the dive has landed: the table's last frame faded out (no fade: at once). */
+  const landsAt = performance.now() + (from?.lastFrame && view.crossFade ? FADE_S * 1000 : 0);
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
@@ -557,7 +561,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
       isFirst = false;
       onBegun();
-      void prepaint().then(() => { if (isOver) return; view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame); });
+      void prepaint().then(() => {
+        if (isOver) return;
+        view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
+        // The dive landed (the fade over, the HUD painted once): the HUD arrives.
+        setTimeout(() => { if (!isOver) hudArrive(); }, Math.max(0, landsAt - performance.now()));
+      });
       return;
     }
     frameId = requestAnimationFrame(frame);
