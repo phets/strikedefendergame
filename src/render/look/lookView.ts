@@ -31,6 +31,7 @@ import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
 import { booms } from '../units/booms';
+import { gunFire } from '../units/gunFire';
 import { recognitionPanels } from '../units/recognitionPanels';
 import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
@@ -115,6 +116,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
   // and smoke.ts.
   const fire = unitFire();
+  // A gun pass's muzzle flash and rounds (the A-10's dive: src/game/drawnPass.ts).
+  const guns = gunFire();
   const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
@@ -285,7 +288,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // The trees each band draws (the look smoke checks the woods are drawn: the lead found them bare once).
       if (look.woods) report.trees = { ...look.woods.stats };
       place(s.camera);
-      boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
+      guns.update(s.aircraft, s.clock.time, perPx);
+      boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused, guns.starts());
       // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
       shakeCamera(boom.shake() * (canvas.clientHeight || innerHeight) / 720, s.camera);
       cam.zoom = 1 + 0.02 * boom.punch();
@@ -302,7 +306,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       setMood(s, now);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
-      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k]); }
+      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       loose.length = 0;
       loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs);
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);

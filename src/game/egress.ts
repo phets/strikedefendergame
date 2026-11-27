@@ -8,8 +8,9 @@
  * @module
  */
 import { flightPose, isInBand, type Flight } from '../rules/air';
-import { modelOf, typeOf, vehiclePlace, type Battle } from '../rules/battle';
+import { modelOf, typeOf, vehiclePlace, type Battle, type Fall } from '../rules/battle';
 import type { AircraftPose } from '../render/view';
+import { drawnFlight, drawnLag, gunOpensOf, passLookOf } from './drawnPass';
 
 /** How long an aircraft is drawn leaving after its pass ends, s. */
 export const EGRESS_S = 25;
@@ -19,12 +20,23 @@ export const BREAK_FLARES_S = 7;
 /** How far out, as a share of its reach, an anti-aircraft vehicle sets an aircraft coming in dispensing flares. */
 const FLARE_REACH = 1.3;
 
-/** An aircraft on its pass at battle `s`'s time, as the picture draws it: the rules' place, height, heading and bank
- * (src/rules/air.ts flightPose), its health, and whether it is dispensing flares (for show): coming in within
- * FLARE_REACH of a running anti-aircraft vehicle's reach that can climb to it, or in its break after the release. */
+/** A gun's line for flight `f` while its strike is due (its impacts' first and last along its heading), or none. */
+function gunLineOf(s: Battle, f: Flight, heightAt: (x: number, y: number) => number): AircraftPose['gun'] {
+  const k = s.strikes.find(q => q.flight === f.id);
+  if (!k || !k.impacts.length || passLookOf(s, f) !== 'dive') return undefined;
+  const along = (p: { x: number; y: number }) => Math.sin(f.heading) * p.x + Math.cos(f.heading) * p.y;
+  const a = k.impacts.reduce((m, p) => (along(p) < along(m) ? p : m)), b = k.impacts.reduce((m, p) => (along(p) > along(m) ? p : m));
+  return { from: { x: a.x, y: a.y, z: heightAt(a.x, a.y) }, to: { x: b.x, y: b.y, z: heightAt(b.x, b.y) }, at: k.at };
+}
+
+/** An aircraft on its pass at battle `s`'s time, as the picture draws it (src/game/drawnPass.ts: the rules' path, or a
+ * gun's dive, or a high bomber drawn low), its health, when its gun opens and its line, and whether it is dispensing
+ * flares (for show): coming in within FLARE_REACH of a running anti-aircraft vehicle's reach that can climb to it (the
+ * rules' height), or in its break after the release. */
 export function flightPoseOf(s: Battle, f: Flight, heightAt: (x: number, y: number) => number): AircraftPose {
-  const p = flightPose(f, s.time), g = heightAt(p.x, p.y);
-  const isBreaking = s.time >= f.releaseAt && s.time - f.releaseAt < BREAK_FLARES_S;
+  const p = flightPose(f, s.time), d = drawnFlight(s, f, s.time, heightAt);
+  // (Its break drawn as late as the picture flies behind the rules: src/game/drawnPass.ts.)
+  const broke = f.releaseAt + drawnLag(s, f), isBreaking = s.time >= broke && s.time - broke < BREAK_FLARES_S;
   const isThreatened = s.time < f.releaseAt && s.vehicles.some(v => {
     const aa = typeOf(s.cfg, v).aa;
     if (!aa || v.hp <= 0 || v.along < 0 || !isInBand(aa, p.height)) return false;
@@ -32,13 +44,15 @@ export function flightPoseOf(s: Battle, f: Flight, heightAt: (x: number, y: numb
     return Math.hypot(at.x - p.x, at.y - p.y) <= FLARE_REACH * aa.range;
   });
   const health = (s.airHp[f.asset] ?? 0) / (s.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1);
-  return { id: f.id, asset: f.asset, model: modelOf(s, f.asset), x: p.x, y: p.y, z: g + p.height, ground: g, heading: p.heading, bank: p.bank, health, flares: isBreaking || isThreatened };
+  const gun = gunLineOf(s, f, heightAt), gunOpensAt = gunOpensOf(s, f);
+  return { id: f.id, asset: f.asset, model: modelOf(s, f.asset), x: d.x, y: d.y, z: d.z, ground: heightAt(d.x, d.y), heading: d.heading, bank: d.bank, pitch: d.pitch, health, flares: isBreaking || isThreatened, ...(gunOpensAt !== undefined ? { gunOpensAt } : {}), ...(gun ? { gun } : {}) };
 }
 
 /** The leaving aircraft's poses, frame by frame: keeps each flight last seen, and when one is gone at the end of its
- * pass (not shot down before it), draws it leaving. */
+ * pass (not shot down before it), draws it leaving; one shot down, it keeps where the picture drew it then, for its
+ * fall (`fallFrom`). */
 export function egressTracker(heightAt: (x: number, y: number) => number) {
-  const seen = new Map<string, Flight>(), leaving = new Map<string, Flight>();
+  const seen = new Map<string, Flight>(), leaving = new Map<string, Flight>(), downed = new Map<string, { x: number; y: number; height: number; heading: number }>();
   return {
     /** The poses of the aircraft leaving at battle `s`'s time. */
     of(s: Battle): AircraftPose[] {
@@ -46,6 +60,8 @@ export function egressTracker(heightAt: (x: number, y: number) => number) {
       for (const [id, f] of seen) {
         // Gone at its pass's end: leaving. Gone before it: shot down (the rules take a downed flight away at once).
         if (!now.has(id) && s.time >= f.endAt) leaving.set(id, f);
+        const fall = s.falls.filter(q => q.asset === f.asset && q.t >= f.t0).pop();
+        if (!now.has(id) && s.time < f.endAt && fall) { const d = drawnFlight(s, f, fall.t, heightAt); downed.set(`${fall.asset}:${fall.t}`, { x: d.x, y: d.y, height: d.z - heightAt(d.x, d.y), heading: d.heading }); }
         if (!now.has(id)) seen.delete(id);
       }
       for (const f of s.flights) seen.set(f.id, f);
@@ -54,10 +70,15 @@ export function egressTracker(heightAt: (x: number, y: number) => number) {
         const age = s.time - f.endAt;
         if (age > EGRESS_S || age < 0) { leaving.delete(id); continue; }
         // On along the rules' own path past its end: the break's turn, then straight, climbing.
-        const p = flightPose(f, s.time), g = heightAt(p.x, p.y);
-        poses.push({ id, asset: f.asset, model: modelOf(s, f.asset), x: p.x, y: p.y, z: g + p.height, ground: g, heading: p.heading, bank: p.bank, flares: s.time - f.releaseAt < BREAK_FLARES_S, health: Math.max(0.01, (s.airHp[f.asset] ?? 0) / (s.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1)) });
+        const p = drawnFlight(s, f, s.time, heightAt);
+        poses.push({ id, asset: f.asset, model: modelOf(s, f.asset), x: p.x, y: p.y, z: p.z, ground: heightAt(p.x, p.y), heading: p.heading, bank: p.bank, pitch: p.pitch, ...(gunOpensOf(s, f) !== undefined ? { gunOpensAt: gunOpensOf(s, f) } : {}), flares: s.time - f.releaseAt - drawnLag(s, f) < BREAK_FLARES_S, health: Math.max(0.01, (s.airHp[f.asset] ?? 0) / (s.fleet.find(a => a.id === f.asset)?.pass?.hp ?? 1)) });
       }
       return poses;
+    },
+    /** Where the picture drew the aircraft of fall `fl` when it was shot down (its height over the ground there), or
+     * the rules' place when it was not seen. */
+    fallFrom(fl: Fall): { x: number; y: number; height: number; heading: number } {
+      return downed.get(`${fl.asset}:${fl.t}`) ?? fl;
     },
   };
 }

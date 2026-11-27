@@ -7,8 +7,8 @@
  * @module
  */
 
-import { flightAt, flightHeight } from '../rules/air';
 import { vehiclePlace, type Battle } from '../rules/battle';
+import { drawnFlight } from './drawnPass';
 import { TRAIL_S } from '../ui/threat';
 import type { AaPose, MissilePose, Snapshot, Xyz } from '../render/view';
 
@@ -18,12 +18,12 @@ const MUZZLE = 3;
 /** The air fields' maker: keeps each missile's last place (for its heading and climb) from frame to frame. */
 export function airSnapshot(heightAt: (x: number, y: number) => number) {
   const last = new Map<string, { x: number; y: number; z: number; heading: number; climb: number }>();
-  /** Where flight `id` is now (z above sea level), or null once it is gone. */
+  /** Where flight `id` is drawn now (z above sea level; src/game/drawnPass.ts), or null once it is gone. */
   const flightPlace = (s: Battle, id: string): Xyz | null => {
     const f = s.flights.find(q => q.id === id);
     if (!f) return null;
-    const p = flightAt(f, s.time);
-    return { x: p.x, y: p.y, z: heightAt(p.x, p.y) + flightHeight(f, s.time) };
+    const p = drawnFlight(s, f, s.time, heightAt);
+    return { x: p.x, y: p.y, z: p.z };
   };
   /** Where vehicle `id` fires from (z above sea level), or null. */
   const vehicleFire = (s: Battle, id: string): Xyz | null => {

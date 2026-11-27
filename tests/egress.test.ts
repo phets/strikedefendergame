@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { EGRESS_S, egressTracker } from '../src/game/egress';
-import { flightAt } from '../src/rules/air';
+import { drawnFlight } from '../src/game/drawnPass';
 import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 import { STEP } from '../src/rules/clock';
@@ -22,7 +22,8 @@ describe('the egress', () => {
     // Five seconds past its end: gone from the rules, still drawn, on its line and higher than its pass.
     expect(s.flights).toHaveLength(0);
     expect(seen).toHaveLength(1);
-    const p = flightAt(f, s.time);
+    // (Where the picture flies it: src/game/drawnPass.ts, the gun's dive behind the rules' track.)
+    const p = drawnFlight(s, f, s.time, flat);
     expect(seen[0]!.x).toBeCloseTo(p.x, 6);
     expect(seen[0]!.y).toBeCloseTo(p.y, 6);
     expect(seen[0]!.z).toBeGreaterThan(f.height + 50);
