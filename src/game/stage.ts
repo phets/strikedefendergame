@@ -71,8 +71,9 @@ export interface TableControls {
   whenReady(id: string): Promise<void>;
   /** The dive ended: the battle starts on this page from it. */
   play(id: string, from: Handover): void;
-  /** Buys offer `id`: the chapter's model after it, or null when it cannot be bought. */
-  buy(id: string): ChapterModel | null;
+  /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
+   * it cannot be bought. */
+  buy(id: string, chapter: string): ChapterModel | null;
 }
 
 /** How the table opens after a battle: from the battle's last camera, every chapter's model after the result (by the

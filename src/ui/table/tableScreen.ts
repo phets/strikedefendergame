@@ -1,20 +1,26 @@
 /**
- * The chapter screen as a sand table (a video game; the owner's pick of 2026-11-27): the table's scene
- * (tableScene.ts) drawn on the page's one renderer (src/game/gpu.ts), under the look's own grade
- * (src/render/look/grade.ts), with its camera and its controls. One page from the table to the battle and back (the
- * one-page plan, src/game/stage.ts): nothing here loads a page.
+ * The chapter screen as a map room of sand tables (a video game; the owner's pick of 2026-11-27 and his wish for one
+ * room of every chapter's table): the room (room.ts) with the chapter in play's full table (tableScene.ts) on its
+ * seat, drawn on the page's one renderer (src/game/gpu.ts) under the look's own grade (src/render/look/grade.ts), with
+ * its camera and its controls. One page from the table to the battle and back, and between chapters (the one-page
+ * plan, src/game/stage.ts): nothing here loads a page.
  *
- * - The camera opens over the whole table and drifts; a press on a flag picks its mission and eases the camera to it
- *   (the mission plate shows its stars); Escape, or a press beside everything, goes back over the table. Each pick, and
- *   the suggested mission once at the opening, is told to the outer loop (`controls.pick`), which builds its world.
- * - The start key's lamp says whether the picked mission's world is ready: dark while it is built, lit once it is. The
- *   start key, a second press on the picked flag, Enter or Space, or a mission's number key starts it: at once when
- *   its world is ready; else the press is kept (the lamp blinks) and the start follows the moment it is, never a wait
- *   half-way. The camera dives into the model and ends at the battle's opening camera (src/game/opening.ts), the
- *   heights easing from the model's raise to the real ground's over the last part (agreed with Rendering); its last
- *   frame drawn into a render target, the hand-over goes to the battle in memory (`controls.play`).
- * - After the battle (`open`): the table built again if it was freed, its camera starts where the battle's ended and
- *   pulls out to the mission's flag; with `next`, it then starts that mission (Retry, Next: the lead's ruling).
+ * - **At a table.** The camera opens over the whole table and drifts; a press on a flag picks its mission and eases the
+ *   camera to it (the mission plate shows its stars); Escape, or a press beside everything, goes back over the table.
+ *   Each pick, and the suggested mission once at a table's opening, is told to the outer loop (`controls.pick`), which
+ *   builds its world.
+ * - **The start.** The start key's lamp says whether the picked mission's world is ready: dark while it is built, lit
+ *   once it is. The start key, a second press on the picked flag, Enter or Space, or a mission's number key starts it:
+ *   at once when its world is ready; else the press is kept (the lamp blinks) and the start follows the moment it is,
+ *   never a wait half-way. The camera dives into the model and ends at the battle's opening camera
+ *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part (agreed
+ *   with Rendering); its last frame drawn into a render target, the hand-over goes to the battle in memory.
+ * - **The room.** Escape over a table pulls back to the room: every chapter's table in a row. A press on a table, or
+ *   its number key, goes to it: an open chapter's becomes the full table (its flags, plates and depot built on it, the
+ *   one acceptable wait, seen in the room); a locked one's is looked at under its sheet.
+ * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's flag; a
+ *   chapter the result opened is unlocked in the room (the camera pulled back and pushed in on it: the lamp, the
+ *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next: the lead's ruling).
  * - A press on a desk model buys its offer (when the funds allow).
  *
  * The presses land on plain buttons laid over the picture at each thing's place, moved every frame (the sound's
@@ -26,7 +32,9 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { mrt, normalView, output, pass, vec4 } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { Handover, TableControls, TableOpening, TableScreen } from '../../game/stage';
@@ -38,25 +46,30 @@ import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { EXAGGERATION } from './relief';
+import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
 
 /** A view of the camera: where it stands, what it looks at, its field of view (deg). */
 interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 
-/** How long the camera takes to a mission and back over the table, and the dive, s; the dive's share in which the
- * heights ease to the real ground's, and in which the flags fade. */
-const MOVE_S = 1.1, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
+/** How long the camera takes to a mission and back over the table, to and from the room, and the dive, s; the dive's
+ * share in which the heights ease to the real ground's, and in which the flags fade. */
+const MOVE_S = 1.1, ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
 /** The battle's field of view (src/render/view.ts), deg. */
 const BATTLE_FOV = 35;
-/** The hit areas' sizes round each thing's middle, m on the table: a flag's pennant, an offer's model, the start key. */
-const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17 } as const;
+/** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
+ * the room. */
+const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5 } as const;
+/** Chapters to come shown in the room past the last one made (dust sheets). */
+const TO_COME = 2;
 
 /** The screen's hook for the pictures and the measures. */
 interface TableHook {
-  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp;
+  ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'room' | 'seat';
   pick(id: string | null): void; start(id: string): void; dive(id: string): Promise<Handover | null>;
-  frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number): void;
+  room(): void; seat(k: number): void; unlock(k: number): void;
+  frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
 }
 
@@ -71,11 +84,11 @@ function onTable(s: TableScene, c: CameraState, ex: number): Shot {
   return { pos: s.world(from), look: s.world(at), fov: BATTLE_FOV };
 }
 
-/** The view over the whole table (the shelf along the frame's bottom, the plates at its sides). */
-function overview(aspect: number): Shot {
+/** The view over the whole table at `x` along the room (the shelf along the frame's bottom, the plates at its sides). */
+function overview(aspect: number, x: number): Shot {
   // (A narrower screen stands back, so the plates stay in.)
   const back = Math.max(1, 1.78 / aspect);
-  return { pos: new THREE.Vector3(-0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(-0.08, TABLE.top, -0.02), fov: 40 };
+  return { pos: new THREE.Vector3(x - 0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(x - 0.08, TABLE.top, -0.02), fov: 40 };
 }
 
 /** The view of mission `id`: its flag, the mission plate and the start key in the frame. */
@@ -88,8 +101,37 @@ function focusOf(s: TableScene, id: string): Shot {
   return { pos: look.clone().add(new THREE.Vector3(-0.35, 1.05, 1.55)), look, fov: 40 };
 }
 
-/** Frees what `scene` holds on the GPU: its geometries, materials and their textures. */
-function freeScene(scene: THREE.Scene): void {
+/** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
+ * boards over them (a narrower screen stands back). */
+function roomShot(room: Room, n: number, aspect: number): Shot {
+  const mid = room.x(n - 1) / 2, back = Math.max(1, 1.78 / aspect);
+  // (From beside the first table, looking down the row: the near tables fill the frame's foot, the rest and the end
+  // wall's map close it; no empty floor.)
+  return { pos: new THREE.Vector3(room.x(0) - 4.6 * back, 3.4, 3.9 * back), look: new THREE.Vector3(mid + 2.2, 1.15, -1.1), fov: 46 };
+}
+
+/** The look at seat `k`'s table from the room (a locked one under its sheet, its board over it); `near` closer, for the
+ * end of the unlock's push-in. */
+function seatShot(room: Room, k: number, near = false): Shot {
+  const x = room.x(k);
+  return near ? { pos: new THREE.Vector3(x - 0.7, 2.75, 3.7), look: new THREE.Vector3(x, 1.45, -1.2), fov: 44 } : { pos: new THREE.Vector3(x - 0.9, 2.6, 3.9), look: new THREE.Vector3(x, 1.25, -0.9), fov: 44 };
+}
+
+/** Every opaque shadow caster in `scene` given a tiny alpha test (Rendering's battle fix, lookView.ts steadyShadowKeys):
+ * three copies each caster's alpha test onto its one shadow material, and flipping between zero and not (the plates'
+ * painted faces test their alpha, the boxes and models do not) made every caster after it work its program key out
+ * again, each frame. */
+function steadyShadowKeys(scene: THREE.Object3D): void {
+  scene.traverse(o => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.castShadow) return;
+    for (const m of [mesh.material].flat()) if (m.alphaTest === 0) m.alphaTest = 1e-4;
+  });
+}
+
+/** Frees what `scene` holds on the GPU: its lamps' shadow maps, its geometries, materials and their textures (a model
+ * file's parts kept: they stay for the page). */
+function freeScene(scene: THREE.Object3D): void {
   const textures = new Set<THREE.Texture>();
   scene.traverse(o => {
     // (A lamp's shadow map is a render target of its own.)
@@ -108,19 +150,30 @@ function freeScene(scene: THREE.Scene): void {
     }
   });
   for (const t of textures) t.dispose();
-  // (Emptied too: whatever still holds the scene object then holds nothing heavy.)
+  // (Emptied too: whatever still holds the object then holds nothing heavy.)
   scene.clear();
 }
 
-/** The sand table in `host`, drawn on the page's `gpu`, for chapter `c` (its missions, the table `b` they are laid
- * over), showing model `m`; `controls` what its picks and presses call. */
-export async function tableScreen(host: HTMLElement, c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance, m: ChapterModel, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
-  const hook: TableHook = { ready: false, rung: 0, lamp: 'dark', pick: () => {}, start: () => {}, dive: async () => null, frames: async () => ({ cpuMs: 0, worstMs: 0, gpuMs: null }), at: () => {}, project: () => ({ x: 0, y: 0 }), camera: () => ({ dist: 0, el: 0, fov: 0, aspect: 1, ex: 1 }) };
+/** The room's seats: every chapter in the order of play (open, or locked with the stars got toward it), then the
+ * chapters to come. */
+function seatsOf(chapters: readonly Chapter[], models: Readonly<Record<string, ChapterModel>>): Seat[] {
+  const made = chapters.map((c, k): Seat => {
+    const before = k ? models[chapters[k - 1]!.id]?.next : null, isOpen = k === 0 || !!before?.isOpen;
+    return { chapter: c, n: k + 1, name: models[c.id]?.name ?? c.name ?? c.id.toUpperCase(), state: isOpen ? 'open' : 'locked', ...(before ? { stars: before.stars, need: before.need } : {}) };
+  });
+  return [...made, ...Array.from({ length: TO_COME }, (_, j): Seat => ({ n: chapters.length + j + 1, name: '', state: 'coming' }))];
+}
+
+/** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `b`
+ * they are laid over), each one's model in `models`, chapter `focus` the one at its table; `controls` what its picks
+ * and presses call. */
+export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[], missions: Readonly<Record<string, Mission>>, b: Balance, models: Readonly<Record<string, ChapterModel>>, focus: string, controls: TableControls, gpu: Gpu): Promise<TableScreen> {
+  const hook: TableHook = { ready: false, rung: 0, lamp: 'dark', view: 'table', pick: () => {}, start: () => {}, dive: async () => null, room: () => {}, seat: () => {}, unlock: () => {}, frames: async () => ({ cpuMs: 0, worstMs: 0, gpuMs: null }), at: () => {}, project: () => ({ x: 0, y: 0 }), camera: () => ({ dist: 0, el: 0, fov: 0, aspect: 1, ex: 1 }) };
   (window as unknown as { __table: TableHook }).__table = hook;
   const startedAt = performance.now(), { renderer, canvas } = gpu;
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: 'table-screen' }));
-  // (Over the page's canvas, see-through: the picture is the canvas's; only the hit areas are this screen's.)
-  // (Its own layer, so the page's canvas, added to the page whenever it is made, never covers the presses.)
+  // (Over the page's canvas, see-through: the picture is the canvas's; only the hit areas are this screen's. Its own
+  // layer, so the page's canvas, added to the page whenever it is made, never covers the presses.)
   root.style.cssText = 'position:fixed;inset:0;overflow:hidden;z-index:1';
   if (!canvas.style.position) canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
   const query = new URLSearchParams(location.search), timing = query.has('timing');
@@ -138,39 +191,82 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   takeRenderer();
   ktx2Loader(renderer);
   await loadTableKit();
-  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.008, 40);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.008, 60);
 
-  // The hit areas over the picture (made again with each build of the scene).
+  // The hit areas over the picture: the full table's (made again with each table built), the room's tables'.
   const layer = root.appendChild(Object.assign(document.createElement('div'), { className: 'table-hits' }));
   layer.style.cssText = 'position:absolute;inset:0';
-  let hits: { el: HTMLButtonElement; at: THREE.Object3D; size: number }[] = [];
-  const hitOver = (at: THREE.Object3D, size: number, data: Record<string, string>) => {
+  let hits: { el: HTMLButtonElement; at: THREE.Object3D; size: number; inRoom: boolean }[] = [];
+  const hitOver = (at: THREE.Object3D, size: number, data: Record<string, string>, inRoom = false) => {
     const el = layer.appendChild(document.createElement('button'));
     el.style.cssText = 'position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
     Object.assign(el.dataset, data);
-    hits.push({ el, at, size });
+    hits.push({ el, at, size, inRoom });
     return el;
   };
 
-  // The scene and its post chain: built now, freed after a dive (`dispose`), built again for `open`.
-  let s: TableScene | null = null, scenePass: ReturnType<typeof pass> | null = null, pipeline: THREE.RenderPipeline | null = null;
-  const build = async () => {
-    s = await buildTable(c, missions, b, model, renderer.shadowMap.enabled);
-    scenePass = pass(s.scene, camera, { samples: rung.scale >= 0.6 ? 4 : 0 });
-    pipeline = new THREE.RenderPipeline(renderer);
-    // The look's grade over the table; MSAA where the rung draws near full size.
-    pipeline.outputNode = graded(scenePass.getTextureNode('output').rgb) as THREE.Node;
-    layer.replaceChildren(); hits = [];
+  // The state: every chapter's model, the seats, the chapter at its table (`at`), the view, the mission picked.
+  let all = models, seats = seatsOf(chapters, all), at = Math.max(0, chapters.findIndex(c => c.id === focus));
+  const modelAt = () => all[chapters[at]!.id]!;
+  let view: 'table' | 'room' | 'seat' = 'table';
+  let picked: string | null = modelAt().missions.find(t => t.isNext)?.id ?? null, focused: string | null = null, told: string | null = null;
+
+  // The room, the full table, and the post chain: built now, freed after a dive (`dispose`), built again for `open`.
+  let room: Room | null = null, s: TableScene | null = null, scenePass: ReturnType<typeof pass> | null = null, pipeline: THREE.RenderPipeline | null = null;
+  /** The chapter whose full table is being built, so a second press does not build it twice. */
+  let building: number | null = null;
+  const tableHits = () => {
+    hits = hits.filter(h => { if (h.inRoom) return true; h.el.remove(); return false; });
+    if (!s) return;
     for (const [id, f] of s.flags) hitOver(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
     for (const [id] of s.shelf) hitOver(s.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     hitOver(s.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
+    show(modelAt());
+  };
+  /** The full table of chapter `k` built and set on its seat (the last one freed). */
+  const buildFull = async (k: number) => {
+    building = k;
+    const next = await buildTable(chapters[k]!, missions, b, all[chapters[k]!.id]!);
+    building = null;
+    if (!room) { freeScene(next.group); return; }
+    if (s) { s.group.removeFromParent(); freeScene(s.group); }
+    s = next;
+    room.place(k, s.group);
+    steadyShadowKeys(room.scene);
+    tableHits();
+  };
+  const build = async () => {
+    room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
+    room.status(statusLines());
+    // (GTAO reads the depth single-sampled: with it, FXAA after the grade stands in for MSAA.)
+    scenePass = pass(room.scene, camera, { samples: rung.ao ? 0 : rung.scale >= 0.6 ? 4 : 0 });
+    pipeline = new THREE.RenderPipeline(renderer);
+    // The look's grade over the room; MSAA where the rung draws near full size; ambient occlusion where the rung has it
+    // (the battle's ladder: the strong machines), so the furniture, the models and the sheets sit in the room: half
+    // resolution, 8 samples, reaching 0.6 m, at 70 %.
+    // The lamps' haze drawn on its own and added over the room (room.ts `haze`).
+    const lit = scenePass.getTextureNode('output').rgb, hazePass = pass(room.haze, camera), haze = hazePass.getTextureNode('output').rgb;
+    if (rung.ao) {
+      scenePass.setMRT(mrt({ output, normal: normalView }));
+      const occlusion = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
+      occlusion.resolutionScale = 0.5; occlusion.radius.value = 0.6; occlusion.samples.value = 8;
+      pipeline.outputNode = fxaa(vec4(graded(lit.mul(occlusion.getTextureNode().r.mul(0.7).add(0.3)).add(haze)), 1)) as unknown as THREE.Node;
+    } else pipeline.outputNode = graded(lit.add(haze)) as THREE.Node;
+    layer.replaceChildren(); hits = [];
+    room.hits.forEach((h, k) => hitOver(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
+    await buildFull(at);
+    await room.buildFar();
   };
   const resize = () => { if (!isDrawing) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
+  /** The status board's lines: each chapter's number, name and stars (none locked), the chapters to come. */
+  const statusLines = () => seats.map(q => {
+    const m = q.chapter ? all[q.chapter.id] : undefined;
+    return { n: q.n, name: q.name, stars: q.state === 'open' && m ? m.stars : null, slots: q.state === 'open' && m ? m.slots : null };
+  });
 
   // The camera: from one view to the next, eased; a slow drift once there. `arrived` is called once a move has ended.
-  let model = m, picked: string | null = m.missions.find(t => t.isNext)?.id ?? null, focused: string | null = null, told: string | null = null;
-  let from: Shot = overview(camera.aspect), to: Shot = from, movedAt = 0, moveS = MOVE_S, now = 0, busy = false, isDrawing = false;
+  let from: Shot = overview(camera.aspect, 0), to: Shot = from, movedAt = 0, moveS = MOVE_S, now = 0, busy = false, isDrawing = false;
   /** The press kept for a mission whose world is not ready yet; the last mission played (its flag the way back). */
   let kept: string | null = null, played: string | null = null, lastFrame: THREE.RenderTarget | null = null;
   let flatten: ((u: number) => void) | null = null, arrived: (() => void) | null = null;
@@ -181,7 +277,7 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   };
   const jumpTo = (shot: Shot) => { from = to = shot; camera.position.copy(shot.pos); lookNow.copy(shot.look); };
   const place = () => {
-    const u = ease((now - movedAt) / moveS), drift = u >= 1 && !busy ? 0.012 : 0;
+    const u = ease((now - movedAt) / moveS), drift = u >= 1 && !busy ? (view === 'table' ? 0.012 : 0.03) : 0;
     camera.position.lerpVectors(from.pos, to.pos, u);
     camera.position.x += Math.sin(now * 0.31) * drift; camera.position.y += Math.sin(now * 0.23 + 1) * drift * 0.5;
     lookNow.lerpVectors(from.look, to.look, u);
@@ -195,7 +291,8 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
     const perPx = (p: THREE.Vector3) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(p)) / innerHeight;
     for (const h of hits) {
       h.at.getWorldPosition(w3);
-      const side = h.size / perPx(w3), p = w3.clone().project(camera), shown = !busy && p.z < 1 && h.at.parent?.visible !== false;
+      const side = h.size / perPx(w3), p = w3.clone().project(camera);
+      const shown = !busy && p.z < 1 && h.at.parent?.visible !== false && (h.inRoom ? view === 'room' : view === 'table');
       h.el.style.display = shown ? '' : 'none';
       h.el.style.left = `${((p.x + 1) / 2) * innerWidth - side / 2}px`; h.el.style.top = `${((1 - p.y) / 2) * innerHeight - side / 2}px`;
       h.el.style.width = h.el.style.height = `${side}px`;
@@ -205,24 +302,48 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   // What the presses do.
   /** Tells the outer loop the picked mission (its world built from then), once for each change. */
   const tell = () => { if (picked && picked !== told) { told = picked; controls.pick(picked); } };
+  const tableView = () => overview(camera.aspect, room?.x(at) ?? 0);
   const pick = (id: string | null) => {
     if (!s) return;
-    const t = id ? model.missions.find(q => q.id === id && q.isOpen) : undefined;
+    const t = id ? modelAt().missions.find(q => q.id === id && q.isOpen) : undefined;
     picked = t?.id ?? picked;
     focused = t?.id ?? null;
     if (kept && kept !== picked) kept = null;
-    s.show(model, picked, now);
+    s.show(modelAt(), picked, now);
     tell();
-    moveTo(t ? focusOf(s, t.id) : overview(camera.aspect));
+    view = 'table';
+    moveTo(t ? focusOf(s, t.id) : tableView());
+  };
+  /** Back over the table (from a mission), or out to the room (from over the table). */
+  const back = () => {
+    kept = null;
+    if (view === 'table' && focused) { focused = null; moveTo(tableView()); return; }
+    if (view === 'table' || view === 'seat') { view = 'room'; focused = null; if (room) moveTo(roomShot(room, seats.length, camera.aspect), ROOM_S); }
+  };
+  /** Goes to seat `k`'s table from the room: an open chapter's becomes the full table; a locked one's is looked at. */
+  const toSeat = (k: number) => {
+    const q = seats[k];
+    if (!room || !q || busy) return;
+    if (q.state !== 'open') { view = 'seat'; moveTo(seatShot(room, k), ROOM_S); return; }
+    view = 'table'; focused = null;
+    const isNew = k !== at;
+    if (isNew) {
+      at = k; kept = null;
+      picked = modelAt().missions.find(t => t.isNext)?.id ?? null;
+      tell();
+    }
+    // (Its full table built once the camera is over it: the build's pause, the one acceptable break, falls on a still
+    // view of its far table, then the flags, plates and depot are there.)
+    moveTo(overview(camera.aspect, room.x(k)), ROOM_S, undefined, isNew ? () => { if (building !== k && at === k) void buildFull(k); } : undefined);
   };
   /** Dives into mission `id`'s model: the hand-over once the camera is at the battle's opening camera, its last frame
    * drawn into a render target. */
   const dive = (id: string) => new Promise<Handover | null>(done => {
-    const f = s?.flags.get(id), t = model.missions.find(q => q.id === id && q.isOpen);
+    const f = s?.flags.get(id), t = modelAt().missions.find(q => q.id === id && q.isOpen);
     if (!s || !f?.camera || !t || busy) { done(null); return; }
     const scene = s;
     busy = true; picked = id; kept = null;
-    scene.show(model, id, now);
+    scene.show(modelAt(), id, now);
     moveTo(onTable(scene, f.camera, 1), DIVE_S, u => scene.flatten(EXAGGERATION + (1 - EXAGGERATION) * ease((u - FLATTEN_FROM) / (1 - FLATTEN_FROM)), 1 - ease(u / FADE_TO)), () => {
       place();
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -247,31 +368,34 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   };
   /** Starts mission `id`: at once when its world is ready; else its press kept (the lamp blinks) until it is. */
   const start = (id: string) => {
-    const t = model.missions.find(q => q.id === id && q.isOpen);
-    if (!s || busy || !t) return;
+    const t = modelAt().missions.find(q => q.id === id && q.isOpen);
+    if (!s || busy || !t || view !== 'table') return;
     if (picked !== id) pick(id);
     if (controls.isReady(id)) { void play(id); return; }
     kept = id;
     controls.whenReady(id).then(() => { if (kept === id && isDrawing && !busy) void play(id); }, () => { if (kept === id) kept = null; });
   };
   root.addEventListener('click', e => {
-    const at = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"]');
+    const hit = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter]');
     if (busy) return;
-    if (!at) { focused = null; kept = null; moveTo(overview(camera.aspect)); return; }
-    if (at.dataset.mission) { if (at.dataset.mission === focused) start(focused); else pick(at.dataset.mission); }
-    else if (at.dataset.offer) { const next = controls.buy(at.dataset.offer); if (next) show(next); }
+    if (!hit) { if (view === 'table') { focused = null; kept = null; moveTo(tableView()); } else if (view === 'seat') back(); return; }
+    if (hit.dataset.chapter) toSeat(Number(hit.dataset.chapter));
+    else if (hit.dataset.mission) { if (hit.dataset.mission === focused) start(focused); else pick(hit.dataset.mission); }
+    else if (hit.dataset.offer) { const next = controls.buy(hit.dataset.offer, chapters[at]!.id); if (next) show(next); }
     else if (picked) start(picked);
   });
   const onKey = (e: KeyboardEvent) => {
     if (!isDrawing || busy || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-    if (e.key === 'Escape') { focused = null; kept = null; moveTo(overview(camera.aspect)); }
-    else if ((e.key === 'Enter' || e.key === ' ') && picked) { e.preventDefault(); start(picked); }
-    else { const t = model.missions[Number(e.key) - 1]; if (t?.isOpen) start(t.id); }
+    if (e.key === 'Escape') back();
+    else if (view === 'room') { const k = Number(e.key) - 1; if (k >= 0 && k < seats.length) toSeat(k); }
+    else if (view === 'table' && (e.key === 'Enter' || e.key === ' ') && picked) { e.preventDefault(); start(picked); }
+    else if (view === 'table') { const t = modelAt().missions[Number(e.key) - 1]; if (t?.isOpen) start(t.id); }
   };
   addEventListener('keydown', onKey);
   const show = (next: ChapterModel) => {
-    model = next;
-    s?.show(model, picked, now);
+    all = { ...all, [next.id]: next };
+    s?.show(modelAt(), picked, now);
+    room?.status(statusLines());
     for (const h of hits) if (h.el.dataset.offer) h.el.dataset.sound = next.offers.find(o => o.id === h.el.dataset.offer)?.canBuy ? 'buy' : 'refused';
   };
 
@@ -280,18 +404,29 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   let held: number | null = null;
   const lampNow = (): StartLamp => kept ? 'blink' : picked && controls.isReady(picked) ? 'lit' : 'dark';
   const frame = async () => {
-    if (!s || !pipeline) return;
+    if (!room || !pipeline) return;
     now = held ?? (performance.now() - t0) / 1000;
     place();
-    hook.lamp = lampNow();
-    s.lamp(hook.lamp);
-    s.update(now);
+    hook.lamp = lampNow(); hook.view = view;
+    s?.lamp(hook.lamp);
+    s?.update(now);
+    room.update(now);
     pipeline.render();
     placeHits();
     if (arrived && now - movedAt >= moveS) { const a = arrived; arrived = null; a(); }
   };
-  const loop = () => { if (!isDrawing) return; void frame().then(() => requestAnimationFrame(loop)); };
-  /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running. */
+  /** Each frame's time from the last drawn one, ms (the pictures' measure: the page's own pace, nothing waited for). */
+  const paces: number[] = [];
+  let lastAt = 0;
+  const loop = () => {
+    if (!isDrawing) return;
+    const n = performance.now();
+    if (lastAt) { paces.push(n - lastAt); if (paces.length > 4000) paces.shift(); }
+    lastAt = n;
+    void frame().then(() => requestAnimationFrame(loop));
+  };
+  /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
+   * tables built behind it. */
   const draw = async () => {
     takeRenderer(); resize();
     root.style.display = '';
@@ -299,16 +434,36 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
     await frame();
     requestAnimationFrame(loop);
   };
+  /** Plays seat `k`'s unlocking: the camera out to the room, then pushed in on it while the lamp catches, the sheet comes
+   * off, the paint sweeps and the board clears (the sound's cue on the page: `strike:unlock`); `then` after it. */
+  const unlockBeat = (k: number, then?: () => void) => {
+    if (!room) return;
+    const r = room;
+    view = 'room'; focused = null;
+    moveTo(roomShot(r, seats.length, camera.aspect), ROOM_S, undefined, () => {
+      r.unlock(k, now);
+      dispatchEvent(new CustomEvent('strike:unlock', { detail: { chapter: seats[k]?.chapter?.id ?? null } }));
+      moveTo(seatShot(r, k, true), UNLOCK.end, undefined, () => {
+        seats = seats.map((q, j) => (j === k ? { ...q, state: 'open' } : q));
+        room?.status(statusLines());
+        view = 'seat';
+        then?.();
+      });
+    });
+  };
 
   await build();
-  show(m);
   tell();
-  jumpTo(overview(camera.aspect));
+  jumpTo(tableView());
   Object.assign(hook, {
     pick, start, dive,
+    room: () => { view = 'table'; focused = null; back(); },
+    paces: () => paces.splice(0),
+    seat: toSeat,
+    unlock: (k: number) => unlockBeat(k),
     project: (x: number, y: number) => { const v = s!.world(s!.relief.at(x, y, 0, s!.relief.mesh.scale.y * EXAGGERATION)).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
     camera: () => ({ dist: camera.position.distanceTo(lookNow) / s!.relief.scale, el: Math.asin((camera.position.y - lookNow.y) / camera.position.distanceTo(lookNow)), fov: camera.fov, aspect: camera.aspect, ex: s!.relief.mesh.scale.y }),
-    at: (sec: number) => { held = sec; },
+    at: (sec: number | null) => { held = sec; },
     frames: async (n: number) => {
       let cpu = 0, worst = 0, gpuMs = 0, gpuN = 0;
       for (let k = 0; k < n; k++) {
@@ -325,7 +480,7 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
     },
   });
   await draw();
-  // Drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while the table
+  // Drawn: the look's loading screen (look/game.html) goes only now, so the page is never a black void while the room
   // is built; and the checks' hook is set (tools/smokeOwner.mjs looks for a drawn screen).
   document.getElementById('loading')?.remove();
   root.dataset.smoke = 'chapter';
@@ -335,44 +490,50 @@ export async function tableScreen(host: HTMLElement, c: Chapter, missions: Reado
   const screen: TableScreen = {
     show,
     async open(o: TableOpening) {
-      // (One chapter's table for now: its own model; the map room, after, shows every chapter's and moves to `focus`.)
-      model = o.models[c.id] ?? model;
-      if (!s) await build();
-      busy = false; kept = null;
+      const before = seats;
+      all = o.models;
+      at = Math.max(0, chapters.findIndex(c => c.id === o.focus));
+      // A chapter the result opened is unlocked in the room, not found open: its seat built locked (its stars got of
+      // those needed now full), then played open.
+      const fresh = seatsOf(chapters, all), opened = fresh.findIndex((q, k) => q.state === 'open' && before[k]?.state === 'locked');
+      seats = fresh.map((q, k) => (k === opened ? { ...q, state: 'locked' } : q));
+      if (!room) await build();
+      busy = false; kept = null; view = 'table';
       const back = played && s!.flags.get(played) ? played : null;
-      picked = back ?? model.missions.find(t => t.isNext)?.id ?? picked;
+      picked = back ?? modelAt().missions.find(t => t.isNext)?.id ?? picked;
       focused = picked;
-      show(model);
+      show(modelAt());
       tell();
       // From where the battle's camera ended, out to the mission's flag: the dive backwards.
-      const scene = s!;
+      const scene = s!, next = o.next;
       jumpTo(onTable(scene, o.from, 1));
       scene.flatten(1, 0);
-      const next = o.next;
-      moveTo(picked ? focusOf(scene, picked) : overview(camera.aspect), DIVE_S, u => scene.flatten(1 + (EXAGGERATION - 1) * ease(u / (1 - FLATTEN_FROM)), ease((u - FADE_TO) / (1 - FADE_TO))), next ? () => start(next) : undefined);
+      const after = () => { if (opened >= 0) unlockBeat(opened, next ? () => { toSeat(at); start(next); } : undefined); else if (next) start(next); };
+      moveTo(picked ? focusOf(scene, picked) : tableView(), DIVE_S, u => scene.flatten(1 + (EXAGGERATION - 1) * ease(u / (1 - FLATTEN_FROM)), ease((u - FADE_TO) / (1 - FADE_TO))), after);
       await draw();
     },
     dispose() {
       isDrawing = false;
       root.style.display = 'none';
       layer.replaceChildren(); hits = [];
-      if (s) freeScene(s.scene);
+      if (s) freeScene(s.group);
+      if (room) { freeScene(room.scene); freeScene(room.haze); }
       pipeline?.dispose(); scenePass?.dispose();
       lastFrame?.dispose(); lastFrame = null;
-      s = null; pipeline = null; scenePass = null; flatten = null; arrived = null;
+      s = null; room = null; pipeline = null; scenePass = null; flatten = null; arrived = null;
     },
   };
-  // A trip to the battle and back without the battle (the memory check's): the dive, the table freed, opened again from
-  // the dive's end; the ms the way back took to its first frame, and the renderer's counts after it.
+  // A trip to the battle and back without the battle (the memory check's): the dive, the screen freed, opened again
+  // from the dive's end; the ms the way back took to its first frame, and the renderer's counts after it.
   (hook as TableHook & { trip(id: string): Promise<unknown> }).trip = async (id: string) => {
     const h = await dive(id);
     if (!h) return null;
     played = id; leave();
     screen.dispose();
     const a = performance.now();
-    await screen.open({ from: h.camera, models: { [c.id]: model }, focus: c.id });
+    await screen.open({ from: h.camera, models: all, focus: chapters[at]!.id });
     const mem = renderer.info.memory as { geometries: number; textures: number };
-    return { backMs: Math.round(performance.now() - a), geometries: mem.geometries, textures: mem.textures, heapMb: Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6) };
+    return { backMs: Math.round(performance.now() - a), geometries: mem.geometries, textures: mem.textures };
   };
   return screen;
 }

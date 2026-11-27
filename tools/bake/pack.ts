@@ -141,6 +141,12 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     packImage(from, out, kind);
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
+  // The map room's concrete (the chapter screen: src/ui/table/room.ts), floor and walls.
+  for (const surface of ['floor', 'wall']) for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data']] as const) {
+    const from = `assets/room/${surface}_${name}.png`, out = `packed/room/${surface}_${name}.ktx2`;
+    packImage(from, out, kind);
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
   writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));
   return rows;
 }
