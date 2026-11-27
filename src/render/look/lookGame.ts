@@ -214,7 +214,7 @@ async function start(): Promise<void> {
       // (`?cam=x,y,az,el,dist`: the sand table's hand-over camera, for the battle-look mocks' transition.)
       const cam = new URLSearchParams(location.search).get('cam')?.split(',').map(Number);
       if (cam?.length === 5) Object.assign(camera, { at: { x: cam[0], y: cam[1] }, az: cam[2], el: cam[3], dist: cam[4] });
-      Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; }, gpu: () => view.gpuMs(), waitGpu: () => view.waitGpu() });
+      Object.assign((window as unknown as { __look: Record<string, unknown> }).__look, { boomAt: k?.at ?? null, time: () => battle.time, speed: (v: number) => { clock.speed = v; }, gpu: () => view.gpuMs(), waitGpu: () => view.waitGpu(), project: (x: number, y: number) => view.project({ x, y, z: area.heightAt(x, y) }), camera: () => ({ ...camera, at: { ...camera.at } }) });
     },
     // A pass in flight: a strike ordered on the lead, the camera on the aircraft early in its pass.
     pass: () => {
