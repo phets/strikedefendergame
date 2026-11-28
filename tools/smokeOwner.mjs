@@ -2,7 +2,8 @@
 // tools/lookGame.mjs) opened from disk with no query, as the owner opens it, and played through one mission:
 //   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
 //      as the loading screen does, hides nothing from the page's hit tests);
-//   2. its start cap must start the first mission, whose clock must run;
+//   2. its start cap must start the first mission, whose clock must run; the window resized behind the table and again
+//      in the dive (and in the first "again"'s dive), the stopwatch must be drawn where its hit areas are, in pixels;
 //   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen;
 //   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
 //      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
@@ -68,6 +69,19 @@ const watchPage = page => page.addInitScript(() => {
 });
 
 /** The battle on the page now running: its first frames drawn, its clock moving; the mission it plays. */
+/** The stopwatch, once the HUD has come in, drawn where its hit areas are (tools/watchPixels.mjs; the clock paused for
+ * the two pictures, then run again): a failure or a step noted, `when` saying after what. */
+async function watchOnItsHits(page, when, errors, steps) {
+  await page.waitForFunction(() => document.querySelector('.watch')?.dataset.paused !== undefined, null, { timeout: 30000 });
+  // (Once the HUD has come in: the watch at rest in its corner.)
+  await page.waitForTimeout(2500);
+  await page.keyboard.press('KeyP');
+  const box = await watchDrawnBox(page);
+  await page.keyboard.press('KeyP');
+  if (!box.isOn) errors.push(`the stopwatch is not drawn where its hit areas are, ${when}: drawn ${JSON.stringify(box.drawn)}, hits ${JSON.stringify(box.hits)}`);
+  steps.push(`the stopwatch drawn within ${Math.round(box.gap)} px of its hit areas ${when}`);
+}
+
 async function running(page) {
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
   const t1 = await page.evaluate(() => window.__strike.time());
@@ -127,20 +141,17 @@ try {
   // frame.
   await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 240000 });
   steps.push(`world laid into the table ${((await page.evaluate(() => window.__tableLaidAt - window.__tableShownAt)) / 1000).toFixed(1)} s after its first frame`);
-  // The window resized behind the table (the owner maximises it after opening the file): the battle built behind it
-  // must take the new size, its stopwatch drawn where its hit areas are (src/ui/stopwatch.ts; tools/watchPixels.mjs).
+  // The window resized behind the table (the owner maximises it after opening the file), then again in the middle of
+  // the dive (he switched to fullscreen then): the battle must take each new size, its stopwatch drawn where its hit
+  // areas are, found in the picture's own pixels (src/ui/stopwatch.ts; tools/watchPixels.mjs). Each to another shape:
+  // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
   await page.click('[data-smoke="start"]');
+  await page.waitForTimeout(700);
+  await page.setViewportSize({ width: 1600, height: 720 });
   const { mission, t1, t2 } = await running(page);
-  await page.waitForFunction(() => document.querySelector('.watch')?.dataset.paused !== undefined, null, { timeout: 30000 });
-  // (Once the HUD has come in: the watch at rest in its corner.)
-  await page.waitForTimeout(2500);
-  await page.keyboard.press('KeyP');
-  const watchBox = await watchDrawnBox(page);
-  await page.keyboard.press('KeyP');
-  if (!watchBox.isOn) errors.push(`the stopwatch is not drawn where its hit areas are, after a resize behind the table: drawn ${JSON.stringify(watchBox.drawn)}, hits ${JSON.stringify(watchBox.hits)}`);
-  steps.push(`the stopwatch drawn within ${Math.round(watchBox.gap)} px of its hit areas after a resize behind the table`);
+  await watchOnItsHits(page, 'after resizes behind the table and in the dive', errors, steps);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
   steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
   // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold,
@@ -162,7 +173,10 @@ try {
     const tripAt = Date.now();
     await page.click('[data-smoke="result"] [data-do="again"]');
     await page.waitForFunction(() => !window.__strike, null, { timeout: 30000 });
+    // (The first "again" resized in the middle of its dive, back to the first shape.)
+    if (k === 0) { await page.waitForTimeout(2500); await page.setViewportSize({ width: 1280, height: 720 }); }
     const again = await running(page);
+    if (k === 0) await watchOnItsHits(page, 'after a resize in the dive of "again"', errors, steps);
     tripsTook.push(((Date.now() - tripAt) / 1000).toFixed(1));
     if (again.mission !== mission) errors.push(`"again" played ${again.mission}, not ${mission}`);
     const m = await memoryOf(page);
