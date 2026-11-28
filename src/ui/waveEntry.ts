@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { edgePoint } from './edgeChip';
+import { edgePoint, keptOut, pushOut } from './edgeChip';
 import type { XY } from '../rules/pattern';
 import { portraitOf } from '../render/cards/portraits';
 import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
@@ -36,8 +36,9 @@ export interface WaveEntryView { at: XY; along: XY; inS: number; mix: readonly s
 /** The board: its width on the screen at 1080 px high, px, its lean back from the upright, rad, its distance beside the
  * road over its width and in metres, how far back from the entry over its width; the chevrons' width on the screen,
  * px, their spacing over their width, how many, and how fast they flow, a spacing a second; the seconds under which
- * the rim glows; the edge plate's margin when the board is held on the screen, px. */
-const MARK = { px: 190, lean: 0.5, beside: 0.2, clearM: 35, behind: 0.6, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70 } as const;
+ * the rim glows; the edge plate's margin when the board is held on the screen, px; how far clear of the stopwatch the
+ * board is pushed, px. */
+const MARK = { px: 190, lean: 0.5, beside: 0.2, clearM: 35, behind: 0.6, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70, watchGap: 12 } as const;
 /** The board's drawing in its own frame, units: its width and height, the silhouettes' band's height. */
 const BOARD = { w: 512, h: 340, band: 220 } as const;
 /** The enemy's red, its dark, and the paper's colour. */
@@ -67,12 +68,15 @@ function metresPerPx(c: WaveEntryContext, p: XY, z: number, q: { x: number; y: n
 function chevronsSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: number }, now: number): string {
   const z = c.heightAt(wave.at.x, wave.at.y), mpp = metresPerPx(c, wave.at, z, at);
   const w = MARK.chevronPx * (c.view().h / 1080) * mpp, gap = w * MARK.spacing, d = wave.along, side = { x: d.y, y: -d.x };
-  const flow = (now * MARK.flow) % 1;
+  const flow = (now * MARK.flow) % 1, watch = keptOut();
   let svg = '';
   for (let k = 0; k < MARK.chevrons; k++) {
     const s = (k + flow) * gap, fade = Math.sin(Math.PI * Math.min(1, (k + flow) / MARK.chevrons));
     // A chevron: its tip ahead along the road, its arms back to either side, its notch between them.
     const pt = (a: number, b: number) => { const x = wave.at.x + d.x * (s + a) + side.x * b, y = wave.at.y + d.y * (s + a) + side.y * b; const q = c.project({ x, y, z: c.heightAt(x, y) + 0.5 }); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; };
+    // (None drawn under the stopwatch: the road's chevrons are the page's until they move into the world.)
+    const mid = c.project({ x: wave.at.x + d.x * s, y: wave.at.y + d.y * s, z: c.heightAt(wave.at.x + d.x * s, wave.at.y + d.y * s) });
+    if (watch && mid.x > watch.left && mid.x < watch.right && mid.y > watch.top && mid.y < watch.bottom) continue;
     svg += `<polygon points="${pt(w * 0.5, 0)} ${pt(-w * 0.1, w * 0.5)} ${pt(-w * 0.35, w * 0.5)} ${pt(w * 0.15, 0)} ${pt(-w * 0.35, -w * 0.5)} ${pt(-w * 0.1, -w * 0.5)}" fill="${RED}" fill-opacity="${(0.95 * fade).toFixed(2)}" stroke="${DARK}" stroke-opacity="${(0.7 * fade).toFixed(2)}" stroke-width="1.5"/>`;
   }
   return svg;
@@ -94,8 +98,13 @@ function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: 
   const g = (p: XY, dz: number, dt: number) => c.project({ x: p.x + away.x * dt, y: p.y + away.y * dt, z: c.heightAt(p.x, p.y) + dz });
   const pbl = g(bl, 0, 0), pbr = g(br, 0, 0), ptl = g(bl, tall, back), s1 = g(br, 0, back + h * 0.5), s0 = g(bl, 0, back + h * 0.5);
   if (!pbl.isVisible || !pbr.isVisible || !ptl.isVisible) return '';
-  const matrix = [(pbr.x - pbl.x) / BOARD.w, (pbr.y - pbl.y) / BOARD.w, (pbl.x - ptl.x) / BOARD.h, (pbl.y - ptl.y) / BOARD.h, ptl.x, ptl.y].map(v => v.toFixed(4)).join(' ');
-  const shadow = `<polygon points="${[pbl, pbr, s1, s0].map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="rgba(8,10,6,0.36)" filter="url(#wave-soft)"/>`;
+  // Never under the stopwatch (the lead, 2026-11-28: the board drew over its dial; the world's marks go under it, this
+  // board stays the page's until it moves into the world): its box on the screen, its shadow with it, pushed out of the
+  // watch's the shorter way, MARK.watchGap px clear (src/ui/edgeChip.ts pushOut).
+  const ptr = { x: pbr.x + ptl.x - pbl.x, y: pbr.y + ptl.y - pbl.y }, xs = [pbl.x, pbr.x, ptl.x, ptr.x], ys = [pbl.y, pbr.y, ptl.y, ptr.y];
+  const { w: vw, h: vh } = c.view(), { dx, dy } = pushOut({ left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) }, MARK.watchGap, vw, vh);
+  const matrix = [(pbr.x - pbl.x) / BOARD.w, (pbr.y - pbl.y) / BOARD.w, (pbl.x - ptl.x) / BOARD.h, (pbl.y - ptl.y) / BOARD.h, ptl.x + dx, ptl.y + dy].map(v => v.toFixed(4)).join(' ');
+  const shadow = `<polygon points="${[pbl, pbr, s1, s0].map(p => `${(p.x + dx).toFixed(1)},${(p.y + dy).toFixed(1)}`).join(' ')}" fill="rgba(8,10,6,0.36)" filter="url(#wave-soft)"/>`;
   return shadow + `<g class="pane wave-entry" transform="matrix(${matrix})">${plateSvg(BOARD.w, BOARD.h, BOARD.band, counts, inS, beat, isUrgent)}</g>`;
 }
 
