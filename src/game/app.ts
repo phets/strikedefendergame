@@ -31,6 +31,7 @@ import { balancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { graphOf } from './roadGraphs';
 import { positionSvg } from '../ui/position';
+import { positionMarks } from '../ui/positionMarks';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
@@ -543,6 +544,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
     view.draw(snapshot);
+    // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
+    view.marks?.begin();
     // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
     if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
     audio.hear(snapshot);
@@ -556,7 +559,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     syncGfx();
     const spots = spotViews(), scene = { ...ground, az: () => camera.az };
     const boards = `${waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positions.map(position => positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })).join('')}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
+    // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
+    const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
+    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);

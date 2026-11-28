@@ -6,6 +6,8 @@
  *
  * @module
  */
+import { markLayer, type MarkLayer } from '../marks/markLayer';
+import { markUniforms, type MarkUniforms } from '../marks/markNode';
 import { paced, vertexNormalsInPieces, type Pieces, type Step } from './paced';
 import { freeScene } from './freeScene';
 
@@ -175,6 +177,8 @@ export interface LookScene {
   /** What stands over the finished frame (the day's post chain lays it on: src/render/cards), and the camera it is seen
    * with (its own, wider than the world's, so a slanted pane shows its perspective; at the origin, looking down −Z). */
   overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
+  /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
+  marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
    * switched by the quality ladder). */
   near?: NearGround;
@@ -188,11 +192,14 @@ export interface LookScene {
   /** The scene made ready for a frame from `camera` other than its own (the sand table's view of it): the woods' bands
    * and the hull's reach chosen for it. */
   prepareFor(camera: THREE.PerspectiveCamera): void;
-  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void };
+  post?: { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; setScale(scale: number): void };
   /** Frees it all on the GPU: the scene and the overlay, their materials (the ground's and the houses' twins too) and
    * textures, the post chain (src/render/look/freeScene.ts). The renderer stays (the page's). */
   dispose(): void;
 }
+
+/** How far round the patch the marks are drawn, m. */
+const MARK_MARGIN = 2000;
 
 /** The ground's bake's texels a side (about 1 m each over the 2 km patch). */
 const GROUND_BAKE = 2048;
@@ -243,7 +250,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const parts: Record<string, THREE.Object3D[]> = { ground: [ground] };
   const houseMats: { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[] = [];
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
-  const drawn = s.day ? dayPost(renderer, scene, camera, overlay) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
+  // The marks in the world (src/render/marks), over the patch and MARK_MARGIN round it, laid on by the day's chain.
+  const marks = s.day ? { layer: markLayer({ x0: p.box.x0 - MARK_MARGIN, y0: p.box.y0 - MARK_MARGIN, size: p.box.size + 2 * MARK_MARGIN }), u: markUniforms() } : undefined;
+  // (?marksWorld=0 to 1: how far the marks are matched to the world; ?marksFaint: a hidden mark's strength.)
+  if (marks) { const q = new URLSearchParams(globalThis.location?.search ?? ''); marks.u.world.value = Number(q.get('marksWorld') ?? 0); marks.u.faint.value = Number(q.get('marksFaint') ?? 0.3); }
+  const drawn = s.day ? dayPost(renderer, scene, camera, overlay, marks ? { gpu: marks.layer.gpu, u: marks.u } : undefined) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   // (Plain, not through the post chain: drawn through it they cost about a second more and did not shorten the first
   // frame of the game.)
   // The trees' own meshes are left out of these pictures (the canopy hull still shows the woods): drawn once outside the
@@ -399,7 +410,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     freeScene([scene, overlay.scene], [full, lite, ...houseMats.flatMap(h => [h.full, h.plain])].filter((m): m is THREE.Material => !!m));
     (drawn as { dispose?(): void }).dispose?.();
   };
-  return { scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as { configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void }) : undefined };
+  return { marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

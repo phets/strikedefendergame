@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { MarkLayer } from './marks/markLayer';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
 import { groundMesh } from './standin/ground';
@@ -89,6 +90,9 @@ export interface View {
   /** The backend three draws with: always 'webgpu' (the game requires it). */
   readonly backend: string;
   draw(s: Snapshot): void;
+  /** The marks drawn in the world (src/render/marks), where the view has them: the page adds the frame's shapes between
+   * `begin` and its next `draw`, which sends them with the camera it draws with. */
+  readonly marks?: MarkLayer;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
   /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:

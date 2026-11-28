@@ -190,6 +190,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  // The marks' ground (their faint test under trees and roofs), a slice a frame behind another screen.
+  if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
   // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
@@ -419,11 +421,18 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let applied: { r: Rung; scale: number; index: number } | null = null;
   // (`isWarm`: a rung put on for a warm-up slice and taken off again in the same task (warmMore): the canvas's size,
   // the post chain (set once a rung) and the woods' bands (chosen for the table's camera) left as they are.)
+  const FULL_SIZE_MARKS = new URLSearchParams(location.search).get('marksFull') !== '0';
   const applyRung = (r: Rung, scale: number, index: number, isWarm = false) => {
     if (!isWarm) applied = { r, scale, index };
     // (A pipeline does not depend on the picture's size: the warm-up behind another screen leaves the canvas alone.)
     if (isSizing && !isWarm) {
-      renderer.setPixelRatio((r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio)) * scale);
+      // (On a plain rung (no TRAA, no occlusion, no FXAA: each of those sized to the canvas) the canvas at its full size
+      // and the scene's picture drawn at the rung's scale: the last pass scales it up and draws the marks and the overlay
+      // at the screen's own pixels (else the watch and the marks soft on the laptop); ?marksFull=0 keeps the canvas at the
+      // rung's scale, the fallback if a laptop's last pass costs too much at full size.)
+      const base = r.hiDpi ? window.devicePixelRatio : Math.min(1, window.devicePixelRatio), isPlain = !r.traa && !r.ao && !r.fxaa && !!look.marks && FULL_SIZE_MARKS;
+      look.post?.setScale(isPlain ? scale : 1);
+      renderer.setPixelRatio(isPlain ? base : base * scale);
       renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
       measure();
     }
@@ -513,6 +522,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   };
   const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
     table,
+    ...(look.marks ? { marks: look.marks.layer } : {}),
     /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
     waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
@@ -595,6 +605,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
       renderer.setRenderTarget(battleTarget());
+      // (The page's marks for this frame sent with the camera it is drawn with.)
+      look.marks?.layer.end(cam, rect.width, rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
       void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
