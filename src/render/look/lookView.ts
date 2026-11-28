@@ -477,6 +477,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (Each setOnTable(true) is matched by a setOnTable(false) before the battle draws.)
       const fogged = scene as unknown as { fogNode: unknown };
       onTableCut = on ? box : null;
+      // (Taken by the table: the canvas and the renderer's settings the table's until the battle's next frame takes them
+      // back.)
+      if (on && viewSettings) isSizing = false;
       if (on) {
         tableFog = scene.fog; scene.fog = null; tableFogNode = fogged.fogNode; fogged.fogNode = null; wasStill = still.isOn(); still.setOn(true);
         const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size };
@@ -518,7 +521,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     restartTiming() { lastFrameAt = 0; ladder.restart(); },
     draw(s: Snapshot) {
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
-      if (!isSizing) { isSizing = true; if (own) put(own); viewSettings = settingsOf(); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
+      // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
+      // the renderer for itself (its rung's size, its shadows and exposure), and the battle drawn with them on a laptop
+      // rung was the wrong size and built every material again.)
+      if (!isSizing) { isSizing = true; const mine = own ?? viewSettings; if (mine) put(mine); viewSettings = settingsOf(); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
