@@ -5,11 +5,12 @@ It writes canopy.glb and chute_ground.glb there.
 
 - canopy.glb (glTF Y-up, metres, real size): one rigid piece, `canopy`, a rectangular ram-air wing of nine cells, about
   8.1 m across its arch and 3.4 m in chord, its leading edge forward (-Z) with the cells' open mouths; its lines gathering
-  through a small slider into one riser bundle that ends at the origin, the canopy about 5.6 m above it. Two brakes, `brake_L` and `brake_R`: the
+  in cascades to a small slider low down, then one riser bundle to the origin, the canopy about 5.6 m above it. Two brakes, `brake_L` and `brake_R`: the
   trailing edge of the three outer cells each side, each node's origin on its hinge with its own +X along it, turned
   positive to pull the trailing edge down (a turn to that side). No jumper, no person anywhere.
-- chute_ground.glb: `chute_1`..`chute_3`, three crumpled white canopies flat on the ground (about 4 by 6 m), each with a
-  tangle of lines, their origins on the ground at their middle.
+- chute_ground.glb: `chute_1`..`chute_3`, three collapsed white ram-air canopies on the ground, long crumpled strips
+  (7.6 to 8.6 m by about 2 m) with the cells' rib creases, one end lifted, their lines snaking off past the -X end;
+  their origins on the ground at their middle.
 
 @module
 """
@@ -26,7 +27,9 @@ CHORD = 3.4
 THICK = 0.16                       # of the chord
 BRAKE_FROM = 0.72                  # the brakes' hinge, as a fraction of the chord
 BRAKE_CELLS = 3                    # each side
-SLIDER_Z = 1.6
+SLIDER_Z = 0.55                   # the slider rests low, just above the riser bundle
+SLIDER = (0.20, 0.16)             # its size, m: a small square
+LOAD_RIBS = (0, 2, 4, 5, 7, 9)    # the ribs that carry lines
 
 
 def material(name, base, rough, metal=0.0):
@@ -146,39 +149,40 @@ def canopy_glb(path):
     for p in me_tmp.polygons:
         p.material_index = 1
     bm.from_mesh(me_tmp); bpy.data.meshes.remove(me_tmp)
-    # the lines: from the risers at the confluence to four points along each rib's lower surface (A, B, C, D)
+    # the lines, as a real canopy's: on the load-bearing ribs only, each rib's four attachment points (A to D) joined in
+    # pairs by short cascades a metre under the canopy, two main lines a rib down to the slider; the slider small and low,
+    # just above the confluence; one riser bundle from there to the origin. (No jumper, and nothing that reads as one.)
     lines = bmesh.new()
-    # (No jumper, and nothing that reads as one: the lines gather through the slider into a single riser bundle down to
-    # the confluence, the origin; no pack, no pair of risers.)
-    link = mathutils.Vector((0.0, 0.0, SLIDER_Z - 0.35))
 
     def cord(a, b, r=0.012, m=0):
-        d = b - a; ln = d.length; d.normalize()
+        d = b - a; d.normalize()
         q = mathutils.Vector((0, 0, 1)).rotation_difference(d).to_matrix()
         ring_a = [lines.verts.new(a + q @ mathutils.Vector((r * math.cos(t), r * math.sin(t), 0))) for t in (0, 2.094, 4.189)]
         ring_b = [lines.verts.new(b + q @ mathutils.Vector((r * math.cos(t), r * math.sin(t), 0))) for t in (0, 2.094, 4.189)]
         for k in range(3):
             j = (k + 1) % 3
-            f = lines.faces.new([ring_a[k], ring_a[j], ring_b[j], ring_b[k]]); f.material_index = m
-    for c in range(CELLS + 1):
-        side = -1 if c < CELLS / 2 else 1
-        for u in (0.06, 0.30, 0.55, 0.85):
-            top = section_point(c, u, -THICK * 0.30, 0)
-            # each line runs through the slider's ring near the bottom
-            sl = mathutils.Vector((0.32 * (c - CELLS / 2) / (CELLS / 2), 0.25 * (0.45 - u), SLIDER_Z))
-            cord(sl, top)
-        for u in (0.06, 0.85):
-            sl = mathutils.Vector((0.32 * (c - CELLS / 2) / (CELLS / 2), 0.25 * (0.45 - u), SLIDER_Z))
-            cord(link, sl, r=0.010)
-    cord(mathutils.Vector((0.0, 0.0, 0.0)), link, r=0.022)
+            lines.faces.new([ring_a[k], ring_a[j], ring_b[j], ring_b[k]]).material_index = m
+    corner = lambda sx, sy: mathutils.Vector((sx * SLIDER[0] / 2, sy * SLIDER[1] / 2, SLIDER_Z))
+    for c in LOAD_RIBS:
+        sx = -1 if c < CELLS / 2 else 1
+        for pair, sy in (((0.06, 0.30), 1), ((0.55, 0.85), -1)):
+            tops = [section_point(c, u, -THICK * 0.30, 0) for u in pair]
+            mid = (tops[0] + tops[1]) / 2
+            knot = mid + (corner(sx, sy) - mid).normalized() * 1.1        # where the cascade joins its main line
+            for t in tops:
+                cord(knot, t, r=0.010)
+            cord(corner(sx, sy), knot, r=0.014)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cord(mathutils.Vector((0.0, 0.0, 0.0)), corner(sx, sy), r=0.018)
     me_tmp = bpy.data.meshes.new("tmp"); lines.to_mesh(me_tmp); lines.free()
     for p in me_tmp.polygons:
         p.material_index = 2
     bm.from_mesh(me_tmp); bpy.data.meshes.remove(me_tmp)
-    # the slider: a small square of cloth where the lines gather
+    # the slider: a small square of cloth resting at the bottom of the lines, its grommets at its corners
     sb = bmesh.new()
-    sq = [(-0.36, -0.30), (0.36, -0.30), (0.36, 0.30), (-0.36, 0.30)]
-    sb.faces.new([sb.verts.new((x, y, SLIDER_Z)) for x, y in sq]); sb.faces.new([sb.verts.new((x, y, SLIDER_Z - 0.01)) for x, y in sq[::-1]])
+    sq = [(-SLIDER[0] / 2, -SLIDER[1] / 2), (SLIDER[0] / 2, -SLIDER[1] / 2), (SLIDER[0] / 2, SLIDER[1] / 2), (-SLIDER[0] / 2, SLIDER[1] / 2)]
+    sb.faces.new([sb.verts.new((x, y, SLIDER_Z + 0.01)) for x, y in sq]); sb.faces.new([sb.verts.new((x, y, SLIDER_Z)) for x, y in sq[::-1]])
     me_tmp = bpy.data.meshes.new("tmp"); sb.to_mesh(me_tmp); sb.free()
     for p in me_tmp.polygons:
         p.material_index = 4
@@ -215,63 +219,66 @@ def canopy_glb(path):
 
 
 def chute_glb(path):
+    """Three collapsed ram-air canopies: each a long crumpled strip (the canopy's span laid out, its chord bunched), the
+    cells' rib creases across it, wrinkles, one end lifted where air is caught, the lines snaking off to one end."""
     scene_reset()
     roots = []
     for k in range(3):
         rng = np.random.default_rng(130 + k)
         bm = bmesh.new()
-        W, L = 4.2 + 0.4 * k, 6.0 - 0.3 * k
-        RINGS, SEGS = 12, 48
-        ang = rng.uniform(0, math.pi, 4); amp = rng.uniform(0.05, 0.11, 4); frq = rng.uniform(2.2, 5.5, 4)
-        rim = rng.uniform(0.72, 1.0, 10)
+        L, NX, NY = 7.6 + 0.5 * k, 48, 10
+        width = [1.7 + 0.7 * rng.random() for _ in range(7)]            # the bunched chord, varying along the strip
+        bend = rng.uniform(-0.8, 0.8); lift_at = rng.choice([-1, 1]) * rng.uniform(0.25, 0.4); lift_h = rng.uniform(0.35, 0.55)
+        cell = L / CELLS
+        ph = rng.uniform(0, 6, 6)
 
-        def r_of(th):
-            t = (th % (2 * math.pi)) / (2 * math.pi) * 10; a_ = int(t) % 10; b_ = (a_ + 1) % 10; f_ = t - int(t)
-            f_ = f_ * f_ * (3 - 2 * f_)                         # a smooth outline between the rim's samples
-            return rim[a_] * (1 - f_) + rim[b_] * f_
-
-        def height(x, y, edge):
-            h = 0.0
-            for q in range(4):
-                d = x * math.cos(ang[q]) + y * math.sin(ang[q])
-                h += amp[q] * max(0.0, math.sin(d * frq[q] + 1.7 * q)) ** 4      # sharp-topped folds
-            return 0.012 + (h + 0.025 * math.sin(7.3 * x + 2.1) * math.sin(6.1 * y)) * (1 - edge ** 2)
-        cen = bm.verts.new((0, 0, height(0, 0, 0)))
-        rings = []
-        for i in range(1, RINGS + 1):
-            e = i / RINGS; ring = []
-            for j in range(SEGS):
-                th = 2 * math.pi * j / SEGS; rr = r_of(th) * e
-                x, y = rr * math.cos(th) * W / 2, rr * math.sin(th) * L / 2
-                ring.append(bm.verts.new((x, y, height(x, y, e) if i < RINGS else 0.01)))
-            rings.append(ring)
-        for j in range(SEGS):
-            bm.faces.new([cen, rings[0][j], rings[0][(j + 1) % SEGS]])
-        for i in range(RINGS - 1):
-            for j in range(SEGS):
-                jj = (j + 1) % SEGS
-                bm.faces.new([rings[i][j], rings[i + 1][j], rings[i + 1][jj], rings[i][jj]])
+        def w_at(s_):                                                   # the strip's width at s_ (0..1 along it)
+            t = s_ * 6; a_ = int(min(t, 5.999)); f_ = t - a_; f_ = f_ * f_ * (3 - 2 * f_)
+            return width[a_] * (1 - f_) + width[a_ + 1] * f_
+        V = []
+        for i in range(NX + 1):
+            s_ = i / NX; x = (s_ - 0.5) * L
+            yc = bend * math.sin(math.pi * s_)                         # the strip lies in a gentle curve
+            row = []
+            for j in range(NY + 1):
+                t = j / NY - 0.5; w = w_at(s_)
+                y = yc + t * w
+                edge = abs(t) * 2                                       # 0 on the middle line, 1 at the long edges
+                rib = 0.13 * (0.5 + 0.5 * math.cos(2 * math.pi * x / cell)) ** 4      # the ribs' creases, ridged
+                wr = 0.08 * math.sin(3.1 * x + ph[0] + 2.0 * t) * math.sin(4.3 * t + ph[1]) + 0.045 * math.sin(7.7 * x + 5.1 * t + ph[2])
+                lift = lift_h * math.exp(-((x / L - lift_at) / 0.09) ** 2) * (1 - edge ** 2)   # caught air, one end
+                h = 0.012 + max(0.0, (rib + wr + 0.06) * (1 - edge ** 3) + lift)
+                row.append(bm.verts.new((x, y, h)))
+            V.append(row)
+        for i in range(NX):
+            for j in range(NY):
+                bm.faces.new([V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]])
         uv = bm.loops.layers.uv.verify()
         for f in bm.faces:
             for lp in f.loops:
-                lp[uv].uv = (lp.vert.co.x / W + 0.5, lp.vert.co.y / L + 0.5)
-        # the lines: from the -Y edge, wandering, gathering into one bundle beyond it
-        tie = mathutils.Vector((rng.uniform(-0.6, 0.6), -L / 2 - rng.uniform(2.0, 3.0), 0.02))
-        for c in range(9):
-            th = -math.pi / 2 + rng.uniform(-0.9, 0.9)
-            a = mathutils.Vector((r_of(th) * math.cos(th) * W / 2 * 0.97, r_of(th) * math.sin(th) * L / 2 * 0.97, 0.02))
-            pts = [a + (tie - a) * (t / 6) + mathutils.Vector((rng.normal(0, 0.25) * math.sin(math.pi * t / 6), rng.normal(0, 0.15) * math.sin(math.pi * t / 6), 0)) for t in range(7)]
+                lp[uv].uv = (lp.vert.co.x / L + 0.5, lp.vert.co.y / 3 + 0.5)
+        # the lines: from points along the lower long edge, snaking off past the -X end into one bundle
+        tie = mathutils.Vector((-L / 2 - rng.uniform(2.5, 3.5), rng.uniform(-1.5, 0.0), 0.02))
+        for c in range(8):
+            s_ = 0.08 + 0.84 * c / 7
+            a = V[int(s_ * NX)][0].co.copy(); a.z = 0.02
+            pts = []
+            for t in range(9):
+                f_ = t / 8
+                p = a.lerp(tie, f_ ** 0.8)
+                p += mathutils.Vector((0, 0.35 * math.sin(f_ * 9 + c) * math.sin(math.pi * f_), 0))
+                pts.append(p)
             for p0, p1 in zip(pts, pts[1:]):
                 d = (p1 - p0); side = mathutils.Vector((-d.y, d.x, 0)).normalized() * 0.012
                 f = bm.faces.new([bm.verts.new(p0 - side), bm.verts.new(p1 - side), bm.verts.new(p1 + side), bm.verts.new(p0 + side)])
                 f.material_index = 1
-        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
         for f in bm.faces:
+            f.normal_update()
             if f.normal.z < 0:
                 f.normal_flip()
         o = obj(f"chute_{k + 1}", bm, ["nylon", "cord"])
-        o.location = (k * 8.0, 0, 0)
-        o["about"] = "a collapsed canopy flat on the ground, its lines off its -Y end; origin on the ground at its middle"
+        o.location = (0, k * 6.0, 0)
+        o["about"] = "a collapsed ram-air canopy lying along X, its lines snaking off past its -X end; origin on the ground at its middle"
         roots.append(o)
     export(path, roots)
 
