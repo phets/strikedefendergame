@@ -7,9 +7,10 @@
  *   a small stop square at a stopped column's head; fewer, then none, when the column is a few px long on the screen.
  * - **Drawing** (an asset picked and the pointer over the map, pressed or not): for each column whose head will be near
  *   the pattern, the time strip on its road from its tail now to its head's place at T (the rules' forecast,
- *   src/game/columns.ts), faint at the vehicles and strong at the ghosts; the chevrons run out along it and flow to
- *   the head's ghost; at each vehicle's place at T its ghost, its own side-on silhouette, filled when the pattern will
- *   hit it there and hollow when not, popping as it comes under; ghosts closer than their width merge into one with a
+ *   src/game/columns.ts), thin and quiet, the path to the ghosts; the chevrons run out along it and flow to the head's
+ *   ghost; at each vehicle's place at T its ghost, its own side-on silhouette, solid in its threat's colour with a
+ *   light rim and a dark drop, over the call's pattern (cut away under it), at full strength and popping when the
+ *   pattern will hit it there, a little quieter when not; ghosts closer than their width merge into one with a
  *   count; the head's ghost carries the column's count; a column that stops before T ends at a bar across its road.
  *   Columns far from the pattern keep their chevrons only, dimmed.
  * - After the release the strips stay 0.4 s and fade over 0.3 s; the chevrons slide back.
@@ -38,11 +39,13 @@ export interface ColumnInks { enemy: string; gun: string; missile: string }
 /** The chevrons: size, gap and start past the head (px), how many; drawing: their spacing (px) and the seconds a
  * spacing flows, the slide out and back (ms); a column shorter than `few` px keeps two, shorter than `none` none. */
 const CHEVRON = { px: 9, gap: 7, from: 4, count: 3, every: 12, flowS: 0.6, outMs: 200, backMs: 150, few: 20, none: 10 } as const;
-/** The strip: the road's width (m), its least width (px), its strength at the vehicles and at the ghosts. */
-const STRIP = { metres: 7, px: 5, from: 0.08, to: 0.45 } as const;
-/** The ghosts: width at 1080 px of screen height and least (px); closer than `merge` of their width they merge; the
- * pop (scale, ms) and its ring (px, ms); the hollow's band (px) and strength. */
-const GHOST = { px: 26, least: 18, merge: 0.8, popScale: 1.35, popMs: 220, ringPx: 22, ringMs: 300, hollow: 1.5, hollowAlpha: 0.7 } as const;
+/** The strip: its width (m), its least width (px), its strength at the vehicles and at the ghosts: quiet, the path to
+ * the ghosts (the lead's review of #273: the ghosts are the loudest thing while drawing). */
+const STRIP = { metres: 3, px: 2.5, from: 0.06, to: 0.3 } as const;
+/** The ghosts: length at 1080 px of screen height and least (px; the lead: at least 22 at 1366 × 768); closer than
+ * `merge` of their length they merge; the pop (scale, ms) and its ring (px, ms); a ghost outside the call's strength;
+ * its light rim and its dark drop (px grown, the drop's fall, px). */
+const GHOST = { px: 40, least: 26, merge: 0.8, popScale: 1.35, popMs: 220, ringPx: 22, ringMs: 300, outside: 0.72, rim: 1, rimRgb: '238,242,246', rimAlpha: 0.55, drop: 2.5, fall: 2, red: '225,35,20' } as const;
 /** After the release: the strips held, then faded (ms); a column whose head's ghost is further than `near` pattern
  * lengths (and at least `least` m) from the call keeps only its chevrons, at `dim`. */
 const AFTER = { holdMs: 400, fadeMs: 300 } as const, NEAR = { lengths: 2, least: 150, dim: 0.35 } as const;
@@ -50,8 +53,10 @@ const AFTER = { holdMs: 400, fadeMs: 300 } as const, NEAR = { lengths: 2, least:
 /** The marks of the enemy's columns, keeping what moves from frame to frame (the ghosts' pops, the slides). */
 export function columnMarker() {
   let aimAt = -1, endedAt = -Infinity, last: ColumnAim | null = null, released = false;
-  const inside = new Map<string, number>();
+  const inside = new Map<string, number>(), holes: Hole[] = [];
   return {
+    /** The boxes the ghosts took this frame (px). */
+    holes: (): readonly Hole[] => holes,
     /** T as last drawn (the columns are worked out for it while the strips linger), s. */
     inS: () => last?.inS ?? 0,
     /** The call was ordered (the strips linger after it). */
@@ -61,6 +66,7 @@ export function columnMarker() {
       if (aim && aimAt < 0) { aimAt = now; released = false; }
       if (!aim && aimAt >= 0) { aimAt = -1; endedAt = now; }
       if (aim) last = aim;
+      holes.length = 0;
       const shown = aim ?? last, since = now - endedAt;
       // How far out the drawing's marks are: 0 to 1 sliding out, held, then back; after a release held out (strips and
       // ghosts lingering) while they fade.
@@ -68,7 +74,7 @@ export function columnMarker() {
       const strength = aim ? 1 : released ? 1 - Math.min(1, Math.max(0, since - AFTER.holdMs) / AFTER.fadeMs) : out;
       for (const col of columns) {
         const ink = inkOf(col.vehicles[0]!, inks), near = shown && strength > 0 && isNear(col, shown);
-        if (near) drawn(layer, c, col, shown, ink, inks, { out: ease(out), strength, now, inside });
+        if (near) drawn(layer, c, col, shown, ink, inks, { out: ease(out), strength, now, inside, holes });
         else chevrons(layer, c, col, ink, shown && strength > 0 ? NEAR.dim : 1);
       }
     },
@@ -101,13 +107,17 @@ function chevrons(layer: MarkLayer, c: ColumnContext, col: Column, rgb: string, 
 
 /** A chevron on the road `d` m along it, `size` m long, pointing the way the road runs. */
 function chevron(layer: MarkLayer, col: Column, d: number, size: number, ink: { rgb: string; alpha: number; keep?: boolean }): void {
+  // (Pointing the way the column drives: forward along its route, a narrow V so its way reads at a glance.)
   const p = col.at(Math.min(col.length, d)), f = ahead(p.heading), n = { x: -f.y, y: f.x }, h = size / 2;
-  const tip = { x: p.x + f.x * h, y: p.y + f.y * h }, arm = (s: number): Pt => ({ x: p.x - f.x * h + n.x * h * s, y: p.y - f.y * h + n.y * h * s });
+  const tip = { x: p.x + f.x * h, y: p.y + f.y * h }, arm = (s: number): Pt => ({ x: p.x - f.x * h + n.x * h * 0.75 * s, y: p.y - f.y * h + n.y * h * 0.75 * s });
   layer.ground.polyline([arm(1), tip, arm(-1)], { ...ink, width: 2.2, casing: 1, under: 0.6 });
 }
 
 /** What moves while drawing: the slide (0 to 1), the strength, the page's clock (ms), when each ghost came under. */
-interface Motion { out: number; strength: number; now: number; inside: Map<string, number> }
+interface Motion { out: number; strength: number; now: number; inside: Map<string, number>; holes: Hole[] }
+
+/** A box on the screen a ghost takes (px): the call's SVG pattern is cut away there, so the ghost is over it. */
+export interface Hole { x0: number; y0: number; x1: number; y1: number }
 
 /** A column near the call while drawing: its strip, its flowing chevrons, its ghosts. */
 function drawn(layer: MarkLayer, c: ColumnContext, col: Column, aim: ColumnAim, rgb: string, inks: ColumnInks, m: Motion): void {
@@ -146,17 +156,24 @@ function ghosts(layer: MarkLayer, c: ColumnContext, col: Column, aim: ColumnAim,
   }
 }
 
-/** One ghost: the silhouette facing its way along the road, filled (all under), half (some) or hollow (none); its pop
- * and ring as it comes under; its count when merged; the column's count over the head's. */
+/** One ghost: the silhouette facing its way along the road, solid, at full strength under the call; its pop and ring
+ * as it comes under; its count when merged; the column's count over the head's; its box kept for the cut. */
 function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: ColumnInks, m: Motion, count: number): void {
-  const v = g.vehicles[0]!, rgb = inkOf(v, inks), key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
+  // (Armour's ghost in a deeper red than the enemy's line colour: painted into the world, a light red greys under the
+  // tone map, and the ghost must stay the loudest thing while drawing.)
+  const v = g.vehicles[0]!, rgb = v.kind ? inkOf(v, inks) : GHOST.red, key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
   if (none) m.inside.delete(key); else if (!m.inside.has(key)) m.inside.set(key, m.now);
   const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - ease(age / GHOST.popMs)) : 1;
   // (Held 3 m over the ground: the road is drawn a little above it, and an anchor under its surface would be hidden.)
   const anchor = layer.anchorAt({ ...lift(c, g.at), z: c.heightAt(g.at.x, g.at.y) + 3 }), f = ahead(g.at.heading), q2 = c.project(lift(c, { x: g.at.x + f.x * 5, y: g.at.y + f.y * 5 }));
-  const flip = q2.x < g.px.x, at = { x: 0, y: -px * 0.3 }, alpha = m.strength;
-  const fill = { rgb, alpha: (all ? 1 : 0.55) * alpha, casing: 1, under: 0.9, vital: true, keep: true }, hollow = { rgb, alpha: GHOST.hollowAlpha * alpha, hollow: GHOST.hollow, vital: true, keep: true };
-  const drawnOk = none ? layer.screen.picture(at, v.type, { px: px * pop, flip, ink: hollow }, anchor) : layer.screen.picture(at, v.type, { px: px * pop, flip, ink: fill }, anchor) && (all || layer.screen.picture(at, v.type, { px: px * pop, flip, ink: hollow }, anchor));
+  const flip = q2.x < g.px.x, at = { x: 0, y: -px * 0.3 }, alpha = m.strength, size = px * pop;
+  // A solid silhouette in its threat's colour: a soft dark drop under it, a light rim round it; under the call at full
+  // strength (and popping as it comes under), outside a little quieter; some of a merged ghost under, between.
+  const strength = (none ? GHOST.outside : all ? 1 : (1 + GHOST.outside) / 2) * alpha;
+  layer.screen.picture({ x: at.x, y: at.y + GHOST.fall }, v.type, { px: size, flip, bold: GHOST.drop, ink: { rgb: '0,0,0', alpha: 0.7 * strength, vital: true, keep: true } }, anchor);
+  layer.screen.picture(at, v.type, { px: size, flip, bold: GHOST.rim, ink: { rgb: GHOST.rimRgb, alpha: GHOST.rimAlpha * strength, vital: true, keep: true } }, anchor);
+  const drawnOk = layer.screen.picture(at, v.type, { px: size, flip, ink: { rgb, alpha: strength, vital: true, keep: true } }, anchor);
+  m.holes.push({ x0: g.px.x - size * 0.6, y0: g.px.y + at.y - size * 0.45, x1: g.px.x + size * 0.6, y1: g.px.y + at.y + size * 0.4 });
   // (No silhouette yet in the atlas: a plain mark in its place.)
   if (!drawnOk) layer.screen.disc(at, px / 4, none ? { rgb, alpha: 0.5 * alpha } : { rgb, alpha, casing: 1, under: 0.9 }, anchor);
   if (age < GHOST.ringMs) layer.screen.arc(at, (GHOST.ringPx * age) / GHOST.ringMs, 0, 1, { rgb, alpha: (1 - age / GHOST.ringMs) * alpha, width: 2, keep: true }, anchor);

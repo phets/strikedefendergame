@@ -69,7 +69,7 @@ export interface MarkLayer {
     text(at: Pt, text: string, set: TextSet & { ink: Ink }, anchor?: number): void; glyph(at: Pt, name: string, set: { px: number; ink: Ink; face?: TextSet['face'] }, anchor?: number): void;
     /** A picture of the atlas (faces.ts loadPictures) centred on `at`, `px` wide (its longer side), mirrored by `flip`;
      * false when the atlas has not got it (the caller draws something plainer). */
-    picture(at: Pt, name: string, set: { px: number; flip?: boolean; ink: Ink }, anchor?: number): boolean;
+    picture(at: Pt, name: string, set: { px: number; flip?: boolean; bold?: number; ink: Ink }, anchor?: number): boolean;
   };
   /** A point in the world (m, z up) the screen's shapes are held to: faint where the scene hides it. -1 when full. */
   anchorAt(p: { x: number; y: number; z: number }): number;
@@ -162,6 +162,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
         const cell = atlas.cells.get(`pic:${name}`), half = (set.px * CELL) / PICTURE_PX / 2;
         if (!cell) return false;
         add(1, KIND.glyph, [at.x - half, at.y - half, at.x + half, at.y + half, set.flip ? cell.u1 : cell.u0, cell.v0, set.flip ? cell.u0 : cell.u1, cell.v1], set.ink, anchor);
+        // (Grown by `bold` px: a rim or a shadow under the silhouette itself.)
+        if (set.bold && shapes.length) shapes[shapes.length - 1]!.bold = set.bold;
         return true;
       },
     },

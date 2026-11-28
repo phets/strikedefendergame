@@ -167,8 +167,9 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // The world's match: the haze toward the horizon's colour, the grade's richer, steeper colour, a least strength.
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
   const matched = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
-  // (A kept mark pushed against the pause's drain, so it comes out of it as it went in.)
-  const kept = select(isKeep, mix(vec3(dot(matched, vec3(0.299, 0.587, 0.114))), matched, u.undrainSat).max(0).mul(u.undrainGain), matched);
+  // (A kept mark pushed against the pause's drain, so it comes out of it as it went in; held within the screen's colours,
+  // or the tone map turns what goes past white.)
+  const kept = select(isKeep, mix(vec3(dot(matched, vec3(0.299, 0.587, 0.114))), matched, u.undrainSat).mul(u.undrainGain).clamp(0, 1), matched);
   const rgb = s.paint ? s.paint(kept) : kept;
   const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
   // Into the run; laid on at its last shape (a lone shape is a run of one).

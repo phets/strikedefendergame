@@ -73,6 +73,8 @@ export interface OrderContext {
   others?(): XY[];
   /** Screen points (px) the countdown window keeps clear of besides those: the "!" over a pass under fire. */
   crowdPx?(): Px[];
+  /** Boxes on the screen (px) the call's pattern is cut away from: the enemy's ghosts, drawn in the world, stay over it. */
+  holes?(): readonly { x0: number; y0: number; x1: number; y1: number }[];
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, the seconds to impact, its asset's
    * callsign, and its own weapon (its pattern's shape is drawn by it, not by the weapon picked now). */
   pending(): { laid: Laid; aims: XY[]; inS: number; name?: string; weapon?: WeaponSpec }[];
@@ -267,6 +269,13 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     return svg + count(mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14, tag);
   };
   const fx = (q: Px) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+  /** `svg` with the holes cut out of it (a mask: white kept, the holes black), so what the world draws there shows. */
+  const cut = (svg: string) => {
+    const holes = c.holes?.() ?? [];
+    if (!holes.length) return svg;
+    const { w, h } = c.view(), boxes = holes.map(b => `<rect x="${b.x0.toFixed(1)}" y="${b.y0.toFixed(1)}" width="${(b.x1 - b.x0).toFixed(1)}" height="${(b.y1 - b.y0).toFixed(1)}" rx="4" fill="#000"/>`).join('');
+    return `<mask id="order-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#fff"/>${boxes}</mask><g mask="url(#order-holes)">${svg}</g>`;
+  };
 
   /** A pass on the ground: thin and cool where safe, thick and red under fire, a line from each vehicle that reaches it
    * to its stretch, and the hit points it would lose on a dark plate by its first red stretch (a cross: shot down). */
@@ -346,7 +355,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
             + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="${ink(k.launch)}" stroke="#000"/>`;
         }
         if (taken) svg += targetRing(taken, 1, inS, name);
-        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, inS, name, 'drawn');
+        else svg += cut(pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, inS, name, 'drawn'));
         if (laid.isAtMax) svg += stroke(m, `path d="${line([offset(laid.start, laid.heading, laid.length, 0), end])}"`, { rgb: k.rgb, alpha: 0.35, width: 1, dash: k.tether });
         // The press, locked as the pattern's start (the lane has its own A there).
         if (k.shape !== 'lane') svg += stroke(m, `path d="${path(ring(start, RING_PX), true)}"`, { rgb: k.rgb, width: k.ring });
