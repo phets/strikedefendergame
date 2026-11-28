@@ -22,7 +22,7 @@ import * as THREE from 'three/webgpu';
 import type { ChapterModel, MissionTile, OfferTile } from '../../game/outerModel';
 import { openingCamera } from '../../game/opening';
 import type { CameraState } from '../../render/view';
-import { gltfLoader } from '../../render/look/ktx2';
+import { deskModel, loaded } from './deskModel';
 import { MODEL_OF } from '../../render/units/modelIds';
 import { positionsOf, routesOf, type Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
@@ -79,46 +79,9 @@ const LAMP_LIT = new THREE.Color(2.2, 0.35, 0.9), LAMP_DARK = new THREE.Color(0.
  * nears ready; from `near` ready on, its light `brighter` times as bright. */
 const BLINK_HZ = { slow: 1, fast: 5, near: 0.85, brighter: 1.7 } as const;
 
-/** Each model file as loaded, kept for the page (the table is built again after every battle, from clones: their
- * geometries and materials the file's, freed on the GPU with the table and sent again when drawn). */
-const LOADED = new Map<string, Promise<THREE.Group>>();
-/** Model file `url`'s scene, loaded once a page. */
-function loaded(url: string): Promise<THREE.Group> {
-  let q = LOADED.get(url);
-  if (!q) {
-    // (Its meshes marked shared, and so every clone's: the table frees none of them, tableScreen.ts `freeScene`.)
-    q = gltfLoader().loadAsync(url).then(g => { g.scene.traverse(o => { o.userData.shared = true; }); return g.scene; });
-    LOADED.set(url, q); q.catch(() => LOADED.delete(url));
-  }
-  return q;
-}
-
 /** Each area's road graph and each mission's routes on it, made once a page (src/rules/roadGraph.ts, battle.ts). */
 const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map<string, ReturnType<typeof routesOf>>();
 
-/** Packed model `id` (an aircraft or a gun of the game), its longest side `length` m, standing on y = 0 with its middle
- * over the origin; its gear up when it is an aircraft. Null when the game has no such model. */
-async function deskModel(id: string, length: number): Promise<THREE.Group | null> {
-  const url = MODELS[id];
-  if (!url) return null;
-  const root = (await loaded(url)).clone(true), g = new THREE.Group();
-  for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
-  root.traverse(o => {
-    if ((o.userData as { hiddenByDefault?: boolean }).hiddenByDefault) o.visible = false;
-    const mesh = o as THREE.Mesh;
-    if (mesh.isMesh) { mesh.castShadow = true; if ((mesh.material as THREE.Material).name.endsWith('muzzle_flash')) o.visible = false; }
-    const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
-    if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
-  });
-  root.updateMatrixWorld(true);
-  const b = new THREE.Box3();
-  root.traverse(o => { let shown = (o as THREE.Mesh).isMesh === true; for (let q: THREE.Object3D | null = o; q && shown; q = q.parent) shown = q.visible; if (shown) b.expandByObject(o); });
-  const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = length / Math.max(size.x, size.z);
-  root.position.set(-c.x * k, -b.min.y * k, -c.z * k);
-  root.scale.setScalar(k);
-  g.add(root);
-  return g;
-}
 /** The walnut stands, the battle shelf's own (3D models' packed/props/stands.glb): the owner's "wood everywhere". */
 const STANDS = new URL('../../../packed/props/stands.glb', import.meta.url).href;
 /** The ring inlay's colours on a depot stand: near-black enamel, gold once the offer is bought. */
@@ -141,7 +104,6 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
   inlay.material = ring; (inlay.userData as { dark?: THREE.Material }).dark = ring;
   return { stand, ring, seat: part('seat').position.y };
 }
-const MODELS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m102.glb', '../../../packed/vehicles/m110.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
 /** The model, the unit's short name and what an upgrade adds (a pictogram's name, or "+1") of offer `o`. */
 function offerLook(o: OfferTile): { model?: string; name: string; adds: string } {
