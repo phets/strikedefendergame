@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { hudModel } from '../src/game/hudModel';
 import { buy, newBattle, step, type Balance } from '../src/rules/battle';
+import { earlyBonus, isCallOpen } from '../src/rules/earlyCall';
 import { routeOf } from '../src/rules/road';
 
 // A video game: what the panels show, as data apart from how it is drawn.
@@ -25,6 +26,19 @@ describe('the panels’ model', () => {
     const m = hudModel(s, B, { picked: 0, isDrawing: true, forecastLoss: 30 }, clock);
     expect(m.assets[0]!.weapon.isSpending).toBe(true);
     expect(m.assets[0]!.hp).toEqual({ now: 100, max: 100, after: 70 });
+  });
+  it('tells the wave card whether the next wave may be called early and what it would pay (src/rules/earlyCall.ts)', () => {
+    const s = newBattle([route], B, 1), picks = { picked: 0, isDrawing: false, forecastLoss: null };
+    const open = hudModel(s, B, picks, clock).next!;
+    expect(open.canCall).toBe(isCallOpen(s, B));
+    expect(open.canCall).toBe(true);
+    expect(open.callBonus).toBe(earlyBonus(s, B));
+    expect(open.callBonus).toBeGreaterThan(0);
+    // A wave on the field: no call, nothing to pay.
+    for (let k = 0; k < (B.waves!.first + 2) * 50; k++) step(s, B);
+    const shut = hudModel(s, B, picks, clock).next!;
+    expect(shut.canCall).toBe(false);
+    expect(shut.callBonus).toBe(0);
   });
   it('shows a bought asset arriving, then in the fleet', () => {
     const s = newBattle([route], B, 1);

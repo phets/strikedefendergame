@@ -43,7 +43,7 @@ describe('the feedback’s cues', () => {
     expect(cuesOf(m, { ...m, isOver: true }, met)).toEqual([{ is: 'over' }]);
   });
   it('ticks each second of the last ten before a wave, and not before', () => {
-    const m = model(), met = new Set(m.assets.map(a => a.spec.id)), at = { x: 0, y: 0 }, next = (inS: number) => ({ ...m, next: { at, inS, mix: [] } });
+    const m = model(), met = new Set(m.assets.map(a => a.spec.id)), at = { x: 0, y: 0 }, next = (inS: number) => ({ ...m, next: { at, inS, mix: [], canCall: false, callBonus: 0 } });
     expect(cuesOf(next(9.02), next(8.98), met)).toEqual([{ is: 'waveTick', inS: 9 }]);
     expect(cuesOf(next(8.98), next(8.96), met)).toEqual([]);
     expect(cuesOf(next(12.02), next(11.98), met)).toEqual([]);
