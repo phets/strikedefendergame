@@ -13,7 +13,7 @@ const out = process.argv[2], id = process.argv[3] ?? 'geisa-1', query = process.
 const [W, H] = (process.argv[5] ?? '1280x720').split('x').map(Number);
 if (!out) throw new Error('diveShots: node tools/diveShots.mjs <out folder> [mission] [query] [WxH]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5393, strictPort: false, host: '127.0.0.1' } });
+const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5393, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
 await server.listen();
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
