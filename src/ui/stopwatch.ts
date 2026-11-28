@@ -1,8 +1,12 @@
 /**
  * The battle's stopwatch (a video game's HUD; the owner's pick of 2026-11-27, placement A): a 1950s decimal stopwatch,
- * 3D MODELS' model (packed/props/stopwatch.glb), held still in the top-right corner of the view, turned toward the
- * screen's middle, drawn in the view's overlay scene (the look's post chain composites it over the world; the stand-in
- * view draws it after its scene). It replaces the clock plate and the wave's strip.
+ * 3D MODELS' model (packed/props/stopwatch.glb), held still in the top-right corner of the view. It replaces the clock
+ * plate and the wave's strip.
+ *
+ * - **Its own camera** (the owner's note of 2026-11-28): a narrow one looking straight at it draws it into a picture of
+ *   its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
+ *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera stretched the
+ *   model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
  *
  * - **The main hand** sweeps the game time: one turn ten game minutes, the dial's 0 to 9 the minutes, its hundred ticks
  *   six seconds each. **The window** at six o'clock prints the time; **the red figure** left of the centre the speed.
@@ -31,10 +35,15 @@ import { SOON_S, TURN_S, watchLook, type WatchLook } from './stopwatchLook';
 
 /** The model's file (3D MODELS': assets/props/stopwatch, packed). */
 const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;
-/** Where the watch stands in the overlay camera's view: its depth (m), its height as a share of the view's (bow and
- * pushers included), the margin from the top and right edges (a share of the view's height), and its turn toward the
- * screen's middle (rad about x, y). */
-const PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.06, turn: -0.17 } as const;
+/** Where the watch stands on the screen: its card's depth in the overlay camera's frame (m), its height as a share of the
+ * view's (bow and pushers included), the margin from the top and right edges (a share of the view's height), and its
+ * turn toward the screen's middle (rad about x, y, z: so slight that its face stays a true circle, about 0.3 % out). */
+const PLACE = { depth: 1, share: 0.34, margin: 0.025, tilt: 0.05, turn: -0.08, roll: 0.04 } as const;
+/** The watch's own camera (the owner's note of 2026-11-28: the overlay's wide camera stretched it into an oval in its
+ * corner): narrow, looking straight at it, its field of view in degrees; the picture's multisampling (a clean rim). */
+const OWN = { fov: 18, samples: 4 } as const;
+/** How far a hand turns before the watch's picture is drawn again, rad (about a third of a pixel at its tip). */
+const HAND_STEP = 0.002;
 /** How far the watch comes down each frame as the HUD arrives (from 1, up out of the frame, to 0: about a third of a
  * second at 60 frames a second, with the plates; feedback.css `kit-arrive`). */
 const LAND_STEP = 0.05;
@@ -153,19 +162,64 @@ async function buildStopwatch(renderer: THREE.WebGPURenderer) {
     m.map = art.texture; m.color.set(0xffffff); m.envMapIntensity = glare; m.emissiveMap = art.texture; m.emissive.set(0xffffff); m.emissiveIntensity = 0.5; m.needsUpdate = true;
   }
   ((node('crystal') as THREE.Mesh).material as THREE.MeshStandardMaterial).envMapIntensity = 0.35;
+  // (Its glass blended over the dial without thinning the picture's coverage: plain blending lowered the alpha under it
+  // to about 0.8, and the world and the marks showed through the face.)
+  root.traverse(o => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    if (!m?.transparent) return;
+    Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  });
   const main = node('hand_main'), subHand = node('hand_sub'), parts = Object.fromEntries(Object.entries(PARTS).map(([k, n]) => [k, node(n)])) as Record<Part, THREE.Object3D>;
   const rest = new Map(Object.values(parts).map(o => [o, o.position.clone()]));
-  // The watch's group: turned toward the middle, scaled and placed in the overlay camera's frame each resize.
-  const watch = new THREE.Group(), turn = new THREE.Group();
-  turn.rotation.set(PLACE.tilt, PLACE.turn, 0.04);
-  turn.add(root); watch.add(turn);
-  const box = new THREE.Box3().setFromObject(turn), mid = box.getCenter(new THREE.Vector3());
-  turn.position.copy(mid).multiplyScalar(-1);
+  // The watch in its own scene, before its own narrow camera looking straight at it: drawn into a picture of its own
+  // (multisampled: a clean rim), which a flat card in the overlay shows in the screen's corner. A card square to the
+  // overlay camera keeps its picture's shape wherever it stands, so the face stays round.
+  const own = new THREE.Scene(), turn = new THREE.Group();
+  turn.rotation.set(PLACE.tilt, PLACE.turn, PLACE.roll);
+  turn.add(root); own.add(turn);
+  const box = new THREE.Box3().setFromObject(turn), size = box.getSize(new THREE.Vector3());
+  turn.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+  const half = Math.tan((OWN.fov * Math.PI) / 360), dist = size.y / 2 / half + size.z / 2;
+  const camera = new THREE.PerspectiveCamera(OWN.fov, size.x / size.y, dist / 10, dist * 10);
+  camera.position.set(0, 0, dist);
+  // (Its frame fitted to the box at the box's front, where the bow and the pushers stand.)
+  camera.fov = (2 * Math.atan(size.y / 2 / (dist - size.z / 2)) * 180) / Math.PI; camera.updateProjectionMatrix();
+  const picture = new THREE.RenderTarget(64, 64, { samples: OWN.samples, type: THREE.HalfFloatType, depthBuffer: true });
+  // The card: its pivot at its top middle, the bow (it swings on it as it comes down).
+  const plane = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0);
+  // (A WebGPU target's rows run from its top: the card reads it upside down unless its v is turned over.)
+  const uvs = plane.getAttribute('uv') as THREE.BufferAttribute;
+  for (let k = 0; k < uvs.count; k++) uvs.setY(k, 1 - uvs.getY(k));
+  const card = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: picture.texture, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  card.renderOrder = 10;
   // (In front of the overlay's camera until it is placed: the view's warm-up draws it, so it must not be culled.)
-  watch.position.set(0, 0, -PLACE.depth); watch.scale.setScalar(6);
+  const group = new THREE.Group();
+  group.add(card); card.position.set(0, 0, -PLACE.depth); card.scale.setScalar(0.3);
   const look0 = watchLook(0, 1, false, false, { wave: 0, next: null });
   dial.redraw(p => drawDial(p, look0)); subArt.redraw(p => drawSub(p, look0));
-  return { group: watch, turn, dial, subArt, main, subHand, parts, rest, travel, box, mid, env };
+  const model = { group, card, own, camera, picture, aspect: size.x / size.y, renderer, dial, subArt, main, subHand, parts, rest, travel, env };
+  // Drawn once here, behind the table, at its size on this screen (placeWatch): its pipelines and its targets are made
+  // before the battle (drawn first at the battle's landing, it cost that frame about 34 ms).
+  const hPx = Math.round(PLACE.share * innerHeight), dpr = devicePixelRatio || 1;
+  picture.setSize(Math.max(1, Math.round(hPx * model.aspect * dpr)), Math.max(1, Math.round(hPx * dpr)));
+  drawPicture(model);
+  return model;
+}
+
+/** The watch drawn into its picture by its own camera (the renderer's target, clear colour and shadows put back after). */
+function drawPicture(m: { own: THREE.Scene; camera: THREE.Camera; picture: THREE.RenderTarget; renderer: THREE.WebGPURenderer }): void {
+  const r = m.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+  // (Shadows off while it is drawn: its materials are keyed by the renderer's shadow setting, which the table and the
+  // battle set differently, and every one of them was built again on the battle's first frame, about 35 ms.)
+  const shadows = r.shadowMap.enabled;
+  r.shadowMap.enabled = false;
+  r.setRenderTarget(m.picture);
+  r.setClearColor(0x000000, 0);
+  r.clear();
+  r.render(m.own, m.camera);
+  r.setRenderTarget(was);
+  r.setClearColor(clear, alpha);
+  r.shadowMap.enabled = shadows;
 }
 
 /** The stopwatch's model as loaded (loadStopwatch). */
@@ -176,44 +230,35 @@ export type StopwatchModel = Awaited<ReturnType<typeof buildStopwatch>>;
 export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
-  const { group: watch, dial, subArt, main, subHand, parts, rest, travel, box, mid } = model;
+  const { card, camera: ownCamera, picture, aspect, dial, subArt, main, subHand, parts, rest, travel } = model;
   let camera: THREE.PerspectiveCamera | null = null;
-  /** The watch's box on the screen, CSS px: the map's edge chips keep out of it (src/ui/edgeChip.ts). */
+  /** The watch's box on the screen, CSS px (its card's, at rest): the map's edge chips keep out of it
+   * (src/ui/edgeChip.ts). */
   const keepOut = { left: 0, top: 0, right: 0, bottom: 0 };
-  /** The watch placed in the overlay camera's view: its height a share of the view's, its box inside the top-right
-   * corner with a margin, at 1280 × 720 and wider. */
+  /** How far up the card stands as it leaves, CSS px; whether the picture must be drawn again. */
+  let lift = 0, isStale = true;
+  /** The watch placed: its picture sized to its box on the screen in device pixels (one texel a pixel: crisp), its card
+   * square to the overlay camera at the top-right corner with a margin. */
   const placeWatch = () => {
     if (!camera) return;
-    const h = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), w = h * camera.aspect;
-    watch.position.set(w / 2 - h * 0.2, h / 2 - h * 0.2, -PLACE.depth);
-    // (Facing the camera before its own turn: the overlay's wide camera stretches whatever stands square in its corner.)
-    watch.lookAt(camera.position);
-    // Sized and moved by its box as the camera sees it (its near side larger in perspective): its height the share of
-    // the view's, its top and right edges the margin inside the view's.
-    for (let pass = 0; pass < 3; pass++) {
-      const b = screenBox();
-      if (!pass) watch.scale.multiplyScalar(PLACE.share / Math.max(1e-6, (b.y1 - b.y0) / 2));
-      const s = screenBox(), m = PLACE.margin * 2;
-      watch.position.x += ((1 - m) - s.x1) / 2 * w;
-      watch.position.y += ((1 - m) - s.y1) / 2 * h;
-      watch.lookAt(camera.position);
-    }
-    // Its box on the screen, for whatever must keep clear of it (the map's edge chips), as CSS px on the page's root.
-    const s = screenBox(), px = (x: number, y: number) => [((x + 1) / 2) * innerWidth, ((1 - y) / 2) * innerHeight];
-    const [l, t] = px(s.x0, s.y1), [r, bt] = px(s.x1, s.y0);
-    Object.assign(keepOut, { left: l!, top: t!, right: r!, bottom: bt! });
+    // (The screen's own pixels, not the renderer's: a low quality rung draws the world at fewer, never the watch.)
+    const dpr = devicePixelRatio || 1, hPx = Math.round(PLACE.share * innerHeight), wPx = Math.round(hPx * aspect);
+    const right = innerWidth - Math.round(PLACE.margin * innerHeight), top = Math.round(PLACE.margin * innerHeight);
+    Object.assign(keepOut, { left: right - wPx, top, right, bottom: top + hPx });
+    const pw = Math.max(1, Math.round(wPx * dpr)), ph = Math.max(1, Math.round(hPx * dpr));
+    if (picture.width !== pw || picture.height !== ph) { picture.setSize(pw, ph); isStale = true; }
     // (Set only once the watch is placed: a box of nothing at the corner would push the chips off the top left.)
     setKeepOut(keepOut);
   };
-  /** The watch's box on the screen, in the overlay camera's normalised coordinates (-1 to 1). */
-  const screenBox = () => {
-    watch.updateMatrixWorld(true);
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let k = 0; k < 8; k++) {
-      corner.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).sub(mid).applyMatrix4(watch.matrixWorld).project(camera!);
-      x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x); y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
-    }
-    return { x0, y0, x1, y1 };
+  /** The card where the watch stands now (lifted as it leaves, swung on its bow as it lands), in the overlay camera's
+   * frame (its origin, looking down −Z): a CSS px is `k` m at the card's depth. */
+  const placeCard = (swing: number) => {
+    if (!camera) return;
+    const k = (2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, innerHeight);
+    const w = keepOut.right - keepOut.left, h = keepOut.bottom - keepOut.top;
+    card.position.set((keepOut.left + w / 2 - innerWidth / 2) * k, (innerHeight / 2 - keepOut.top + lift) * k, -PLACE.depth);
+    card.scale.set(w * k, h * k, 1);
+    card.rotation.set(0, 0, swing);
   };
 
   // The presses: buttons over the parts, the keys; a part sinks; each press told to the page.
@@ -243,16 +288,15 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
     // (Escape is the pause panel's own key: the pusher only sinks with it.)
     if (e.code === 'Escape') press('menu');
   }, { signal });
-  const v = new THREE.Vector3(), corner = new THREE.Vector3();
+  const v = new THREE.Vector3();
   /** The buttons and the block laid over the parts and the watch on the screen. */
   const placeHits = () => {
     if (!camera) return;
-    watch.updateMatrixWorld(true);
-    const toScreen = (p: THREE.Vector3) => { p.project(camera!); return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight }; };
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let k = 0; k < 8; k++) { corner.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).sub(mid).applyMatrix4(watch.matrixWorld); const s = toScreen(corner); x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }
-    Object.assign(block.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
-    const side = Math.max(28, (x1 - x0) * 0.16);
+    const { left, top, right, bottom } = keepOut, w = right - left, h = bottom - top, y0 = top - lift;
+    // (A part's place in the watch's own picture, then on its card.)
+    const toScreen = (p: THREE.Vector3) => { p.project(ownCamera); return { x: left + ((p.x + 1) / 2) * w, y: y0 + ((1 - p.y) / 2) * h }; };
+    Object.assign(block.style, { left: `${left}px`, top: `${y0}px`, width: `${w}px`, height: `${h}px` });
+    const side = Math.max(28, w * 0.16);
     for (const { b, part } of buttons) {
       const s = toScreen(parts[part].getWorldPosition(v));
       Object.assign(b.style, { left: `${s.x - side / 2}px`, top: `${s.y - side / 2}px`, width: `${side}px`, height: `${side}px` });
@@ -267,14 +311,15 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   let second = -1, next = -2, speed = -1, stopped = false, scale = -1, wave = -1;
   return {
     /** Places the watch in a view's overlay (its camera; the view put the model in its scene before its warm-up). */
-    attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!watch.parent) overlay.scene.add(watch); placedW = 0; },
-    /** Takes it out of the overlay, before the view frees its overlay's scene (the model, its paintings and its
-     * reflection stay for the page's next battle: loadStopwatch), its parts at rest and the watch back where the next
-     * view's warm-up sees it. */
+    attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },
+    /** Takes it out of the overlay, before the view frees its overlay's scene (the model, its paintings, its picture
+     * and its reflection stay for the page's next battle: loadStopwatch), its parts at rest and its card back where
+     * the next view's warm-up sees it. */
     dispose() {
-      setKeepOut(null); watch.removeFromParent(); host.replaceChildren();
+      setKeepOut(null); model.group.removeFromParent(); host.replaceChildren();
       for (const [o, at] of rest) o.position.copy(at);
-      watch.position.set(0, 0, -PLACE.depth); watch.rotation.set(0, 0, 0); watch.scale.setScalar(6);
+      card.position.set(0, 0, -PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
+      drawPicture(model);
     },
     /** The watch for this frame: game time `time`, the battle lost or not, the panels' model's wave and next. */
     update(time: number, isLost: boolean, m: Pick<HudModel, 'wave' | 'next'>) {
@@ -286,14 +331,15 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
         second = Math.floor(time); next = nextS; speed = clock.speed; stopped = isStopped; scale = sc; wave = m.wave;
         const w = watchLook(time, clock.speed, clock.isPaused, isLost, m), key = `${w.time} ${nextS} ${w.speed} ${w.isStopped} ${w.scale} ${w.wave}`;
         if (key !== shown) {
-          shown = key;
+          shown = key; isStale = true;
           dial.redraw(p => drawDial(p, w));
           subArt.redraw(p => drawSub(p, w));
           host.dataset.time = w.time; host.dataset.speed = w.speed.slice(1); host.dataset.paused = `${w.isStopped}`;
         }
       }
-      main.rotation.z = -((time % TURN_S) / TURN_S) * Math.PI * 2;
-      subHand.rotation.z = -((toNext ?? 0) / sc) * Math.PI * 2;
+      const mainAt = -((time % TURN_S) / TURN_S) * Math.PI * 2, subAt = -((toNext ?? 0) / sc) * Math.PI * 2;
+      // (The picture drawn again only once a hand has moved enough to show: a third of a pixel at its tip.)
+      if (Math.abs(mainAt - main.rotation.z) > HAND_STEP || Math.abs(subAt - subHand.rotation.z) > HAND_STEP) { main.rotation.z = mainAt; subHand.rotation.z = subAt; isStale = true; }
       // The countdown's last seconds, told once each (Sound's tick-tick).
       const s = toNext !== null && toNext <= SOON_S && !isStopped ? Math.ceil(toNext) : -1;
       if (s > 0 && s !== ticked) dispatchEvent(new CustomEvent('strike:watch', { detail: { part: 'countdown', seconds: s } }));
@@ -303,6 +349,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
         if (u >= 1 && !q.isDown) continue;
         q.isDown = u < 1;
         q.o.position.copy(q.at).add(v.set(0, -(q.isDown ? Math.sin(u * Math.PI) * travel : 0), 0).applyQuaternion(q.o.quaternion));
+        isStale = true;
       }
       // Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts hudAway,
       // `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave.
@@ -312,10 +359,14 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || leaving !== was)) {
         placedW = innerWidth; placedH = innerHeight;
         placeWatch();
-        watch.position.y += leaving * leaving * 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360) * 0.6;
+        lift = leaving * leaving * innerHeight * 0.6;
         // (Swinging on its bow as it comes down: a turn that dies out as it lands.)
-        if (!isAway) watch.rotateZ(Math.sin(leaving * Math.PI * 2.5) * leaving * 0.3);
+        placeCard(isAway ? 0 : Math.sin(leaving * Math.PI * 2.5) * leaving * 0.3);
         placeHits();
+      }
+      if (isStale && camera) {
+        isStale = false;
+        drawPicture(model);
       }
     },
   };
