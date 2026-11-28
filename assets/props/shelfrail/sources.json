@@ -1,7 +1,7 @@
 {
  "about": "What the strike game's unit shelf rail (a video game asset, the battle HUD) is made from.",
  "model": {"by": "the strike game's own build: tools/gen_shelf.py", "licence": "the project's own"},
- "measures": [{"what": "the sizes: stand pitch 0.32, counters 0.035 across and 0.006 thick in five stacks of ten, pins 0.12, up to four stars", "from": "the UI expert's brief of 2026-11-28, after the lead's review"}],
+ "measures": [{"what": "the sizes: stand pitch 0.32, counters 0.035 across and 0.006 thick in five stacks of ten, pins 0.15 (the lead's round-3 review), up to four stars", "from": "the UI expert's brief of 2026-11-28, after the lead's review"}],
  "textures": [{"files": "shelf_wood_*.png", "from": "the local SINNON generator, project strike-room, asset amjfxrhp v1 (custom texture, seed 7)", "licence": "generated for the project"},
               {"files": "shelf_cork_*.png", "from": "the local SINNON generator, project strike-room, asset ag2sbg5x v1 (custom texture, seed 7)", "licence": "generated for the project"}],
  "note": "prep_textures.py resizes the cork to 512, warms its albedo and packs both ORM maps"

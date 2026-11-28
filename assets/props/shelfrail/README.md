@@ -17,7 +17,7 @@ anywhere: the game paints the cards and the pennants' glyphs.
 |---|---|---|
 | `shelf_bay` | 0.32 (one stand pitch) | `rail` (wood and felt); `tag`, a brass card frame on the lip with a cream card, 0.130 × 0.024. The stand stands at the bay's origin |
 | `shelf_end_money` | 0.26, closed on its left (−X) | `rail`; `tray`, brass, with five wells (their floors in the tray's extras, `wells`); `money_tag` on the lip, 0.110 × 0.024 |
-| `shelf_end_stars` | 0.26, closed on its right (+X) | `rail`; `cork`, 0.21 × 0.05 × 0.012; `pin_1`..`pin_4`, brass, 0.120 from the cork's top to the head's centre; `star_tag_1`..`star_tag_4`, small cream cards leaning on the cork's front |
+| `shelf_end_stars` | 0.26, closed on its right (+X) | `rail`; `cork`, 0.21 × 0.05 × 0.012; `pin_1`..`pin_4`, brass, 0.150 from the cork's top to the head's centre; `star_tag_1`..`star_tag_4`, small cream cards leaning on the cork's front |
 
   - and the loose pieces the game clones:
 

@@ -256,7 +256,7 @@ bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.0015, segments=2, affect="EDGE
 planar_uv(bm, [0], CORK_UV)
 obj("cork", bm, ["cork"], loc=(0, 0.030, 0), parent=stars, angle=50)
 px = [cw / PINS * (i - (PINS - 1) / 2) for i in range(PINS)]
-PIN_H = 0.120
+PIN_H = 0.150
 for i, x in enumerate(px):
     bm = bmesh.new()
     revolve(bm, [(0.0, -0.006), (0.0011, -0.006), (0.0011, PIN_H - 0.003), (0.0, PIN_H - 0.003)], n=10, flip=True)
@@ -349,7 +349,7 @@ for i, v in enumerate(pen.data.vertices):
 # ---------------------------------------------------------------- the export (Y-up), then names and materials fixed
 for o, about in ((bay, "one stand's slot: the stand at the origin; tag: its card UVs 0..1 (U along +X, V up)"),
                  (money, "tray: the wells' floors in its extras (glTF x, y, z); stacks of counters 0.006 apart"),
-                 (stars, "pennants run up pin_N from the cork's top to its head (0.120); star_tag_N: card UVs 0..1")):
+                 (stars, "pennants run up pin_N from the cork's top to its head (0.150); star_tag_N: card UVs 0..1")):
     o["about"] = about
 bpy.ops.object.select_all(action="DESELECT")
 for o in col.objects:
