@@ -450,6 +450,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   if (RUNGS[firstRung]?.liteGround) await look.prepareGroundLite();
   const ladder = qualityLadder(applyRung, firstRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
   let lastFrameAt = 0, drawnAt = 0;
+  /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
+  const fitted = { w: -1, h: -1, ratio: 0 };
   // The slow frames after the first (the owner: "big almost 10s freezes always before explosions"): each over SLOW ms,
   // with the battle's time it was drawn at; the look smoke fails on any over its limit.
   const slow: { ms: number; at: number }[] = [];
@@ -524,7 +526,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
       // the renderer for itself (its rung's size, its shadows and exposure), and the battle drawn with them on a laptop
       // rung was the wrong size and built every material again.)
-      if (!isSizing) { isSizing = true; const mine = own ?? viewSettings; if (mine) put(mine); viewSettings = settingsOf(); host = own = null; renderer.setPixelRatio(window.devicePixelRatio); ladder.reapply(); }
+      if (!isSizing) { isSizing = true; const mine = own ?? viewSettings; if (mine) put(mine); viewSettings = settingsOf(); host = own = null; fitted.w = -1; }
+      // (The window's size read every frame, not trusted to a resize event: one during the table's dive or the hand-over
+      // came while the table held the canvas and the battle's listener was not yet on, and the battle stayed at the old
+      // size, its picture stretched to the new window (the owner's fullscreen mid-dive: the watch's hit areas 70 to 110 px
+      // off the watch drawn).)
+      const fitW = canvas.clientWidth || innerWidth, fitH = canvas.clientHeight || innerHeight;
+      if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); ladder.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: cam.aspect }; }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
