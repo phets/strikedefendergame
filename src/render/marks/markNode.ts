@@ -12,7 +12,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, atan, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
+import { Fn, If, Loop, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
 import { ANCHORS, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
 
 type F = THREE.Node<'float'>;
@@ -21,6 +21,8 @@ type V3 = THREE.Node<'vec3'>;
 
 /** A point seen this much over the ground's height is something in front (a tree, a roof, a hill), m. */
 const GROUND_OVER = 3;
+/** How far round the pixel its four depth samples vote, CSS px (besides the depth's own texel). */
+const VOTE_PX = 1.5;
 /** The glow's strength at the stroke's edge. */
 const GLOW = 0.35;
 /** The world match: the haze's distance to 63 % and its most (the world's depthHaze), the horizon's colour on the
@@ -57,24 +59,29 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   return Fn(() => {
     const col = vec3(color).toVar();
-    // (The depth drawn below the canvas's size (`depthScale` of it): the nearest of its four texels round the pixel, so
-    // at a tree's or a roof's edge the thing in front wins and no mark is laid on its scaled-up edge.)
-    const step = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer);
-    const d = min(min(depth.sample(screenUV.add(step.mul(vec2(-1, -1)))).x, depth.sample(screenUV.add(step.mul(vec2(1, -1)))).x), min(depth.sample(screenUV.add(step.mul(vec2(-1, 1)))).x, depth.sample(screenUV.add(step.mul(vec2(1, 1)))).x));
-    // The ground's marks.
-    If(d.lessThan(0.999999), () => {
-      const ndc = vec2(screenUV.x.mul(2).sub(1), float(1).sub(screenUV.y.mul(2)));
-      const w4 = u.inverse.mul(vec4(ndc, d, 1)), seen = w4.xyz.div(w4.w), p = vec3(seen).toVar(), fade = float(1).toVar();
-      // The ground under the pixel: the ray carried from the point seen to the ground's height, twice (the second step
-      // corrects the first's slope). Something in front where the point seen stands over the ground by more than
-      // GROUND_OVER and a texel of the depth (drawn below the canvas's size, a texel's error is that much height).
-      const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02), over = seen.y.sub(heightAt(seen.x, seen.z.negate()));
-      const ground = seen.add(ray.mul(over.div(down))).toVar();
-      ground.addAssign(ray.mul(ground.y.sub(heightAt(ground.x, ground.z.negate())).div(down)));
-      const texel = length(seen.sub(u.eye)).mul(u.perPx).div(depthScale);
-      If(over.greaterThan(texel.mul(2).add(GROUND_OVER)), () => { fade.assign(0); p.assign(ground); });
-      // (Below the canvas's size, the ground point always: the point seen is a neighbouring texel's.)
-      If(depthScale.lessThan(0.999), () => { p.assign(ground); });
+    // Four depth samples round the pixel (a texel of a depth drawn below the canvas's size, and VOTE_PX more): each one's
+    // point seen tested for something in front of the ground (over the ground's height by more than GROUND_OVER and a
+    // texel of the depth's error); the share of them hidden eased into how hidden the pixel's marks are, so at a wood's
+    // ragged edge a stroke turns hidden as a whole, not pixel by pixel.
+    const ndc = vec2(screenUV.x.mul(2).sub(1), float(1).sub(screenUV.y.mul(2)));
+    const reach = vec2(0.5, 0.5).div(u.view.mul(depthScale)).div(u.cssToBuffer).add(vec2(VOTE_PX, VOTE_PX).div(u.view));
+    const hiddenShare = float(0).toVar(), far = float(0).toVar(), near = float(1).toVar();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const uv = screenUV.add(reach.mul(vec2(sx, sy))), di = depth.sample(uv).x;
+      const wi = u.inverse.mul(vec4(uv.x.mul(2).sub(1), float(1).sub(uv.y.mul(2)), di, 1)), pi = wi.xyz.div(wi.w);
+      const overI = pi.y.sub(heightAt(pi.x, pi.z.negate())), texelI = length(pi.sub(u.eye)).mul(u.perPx).div(depthScale);
+      hiddenShare.addAssign(select(di.lessThan(0.999999).and(overI.greaterThan(texelI.mul(2).add(GROUND_OVER))), float(0.25), float(0)));
+      far.assign(select(di.lessThan(0.999999), max(far, di), far)); near.assign(min(near, di));
+    }
+    // The ground's marks, where any of the four sees the world.
+    If(near.lessThan(0.999999), () => {
+      // The ground under the pixel: its own ray, from its farthest sample (the ground's, where any is), carried to the
+      // ground's height twice (the second step corrects the first's slope).
+      const w4 = u.inverse.mul(vec4(ndc, far, 1)), seen = w4.xyz.div(w4.w);
+      const ray = normalize(seen.sub(u.eye)), down = max(ray.y.negate(), 0.02);
+      const p = seen.add(ray.mul(seen.y.sub(heightAt(seen.x, seen.z.negate())).div(down))).toVar();
+      p.addAssign(ray.mul(p.y.sub(heightAt(p.x, p.z.negate())).div(down)));
+      const fade = float(1).sub(smoothstep(0.3, 0.7, hiddenShare));
       // (The ground a CSS px to the right and a px down moves the point by: at a grazing view a stroke across the view is
       // squashed, so its width is measured across it on the screen, not by one size of a px.)
       const onPlane = (at: V2) => { const w = u.inverse.mul(vec4(at, 0.5, 1)), dir = w.xyz.div(w.w).sub(u.eye).normalize(); const r = u.eye.add(dir.mul(p.y.sub(u.eye.y).div(select(dir.y.abs().lessThan(1e-4), float(-1e-4), dir.y)))); return vec2(r.x, r.z.negate()); };
@@ -125,7 +132,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   });
   // Hidden: a vital mark faint (the ground's `faint`, the screen's `faintGlyph`) and its solid strokes dashed (the
   // convention for hidden); the rest not drawn.
-  const isHidden = shown.lessThan(0.5), seen = select(isHidden, select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0)), float(1));
+  const isHidden = shown.lessThan(0.5), hidden = select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0)), seen = mix(hidden, float(1), shown);
   const dashOn = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.x), dashOff = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.y);
   // Dashed: each dash a capsule with round ends (the SVG's round caps: a short dash a round dot), its distance from the
   // pixel in px along the line and across it, so a dot stays round at a grazing view.

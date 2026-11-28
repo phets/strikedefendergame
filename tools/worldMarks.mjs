@@ -1,7 +1,8 @@
 // The marks in the 3D world pictured (a video game; src/render/marks): the look's page served by vite (closed at the
 // end), headless on the GPU, a save with Geisa done; Lübeck 1's battle, its position's mark pictured from the battle's
 // own camera, then from near and far (2× crops round its centre), tilted low over the ground (the hills, woods and roofs
-// in front), paused, and turned away (the chip at the screen's edge); the frames' times read over two seconds of each.
+// in front), paused, turned away (the chip at the screen's edge) and panned under the watch (no mark on its dial: it
+// fails else); the frames' times read over two seconds of each.
 //
 // (UNCAPPED=1: the frames not held to the screen's refresh, their times the work's own.)
 //
@@ -12,6 +13,9 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { createServer } from 'vite';
 
+/** The watch's dial at 1280 × 720 (src/ui/stopwatch.ts's corner), and the most phosphor-green pixels allowed on it (the
+ * dial's own green tick: none of the style's phosphor). */
+const WATCH = { left: 1110, top: 95, width: 130, height: 100 }, WATCH_GREEN = 20;
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1';
 if (!out) throw new Error('worldMarks: node tools/worldMarks.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
@@ -59,6 +63,20 @@ try {
   await shot('low'); await crop('low');
   await drag('right', 300, 360, 1200, 360);
   await shot('turned');
+  // The position under the watch (the middle button's drag pans it there): no mark may be drawn on the watch's dial
+  // (WATCH, at 1280 × 720): its phosphor-green pixels there counted, at most WATCH_GREEN.
+  await page.evaluate(() => window.__strike.lookAtPosition(1100));
+  await page.waitForTimeout(600);
+  const at = await page.evaluate(() => window.__strike.positionAt(0));
+  if (at) { await page.mouse.move(at.x, at.y); await page.mouse.down({ button: 'middle' }); await page.mouse.move(1165, 175, { steps: 20 }); await page.mouse.up({ button: 'middle' }); }
+  await shot('watch');
+  await sharp(join(out, 'watch.png')).extract({ left: 960, top: 0, width: 320, height: 320 }).resize(640, 640, { kernel: 'nearest' }).toFile(join(out, 'watch-crop.png'));
+  const { data } = await sharp(join(out, 'watch.png')).extract(WATCH).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let green = 0;
+  for (let k = 0; k < data.length; k += 3) if (data[k + 1] > 190 && data[k] < 140 && data[k + 1] - data[k + 2] > 50) green++;
+  report.watchGreen = green;
+  console.log(`worldMarks: the watch's dial holds ${green} phosphor-green pixels (at most ${WATCH_GREEN})`);
+  if (green > WATCH_GREEN) { report.errors.push(`marks drawn over the watch (${green} green pixels on its dial)`); code = 1; }
 } finally {
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
   await browser.close();
