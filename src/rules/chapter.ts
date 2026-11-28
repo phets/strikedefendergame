@@ -39,9 +39,25 @@ export interface OuterRules {
 
 /** Something a chapter offers for the currency: an aircraft or battery type (by its row's id in src/balance.json
  * `assets`), or an upgrade between missions (its own id, the asset row it changes and the figures it sets there by
- * their path, src/rules/upgrade.ts, or another of an asset on the flight line from every mission's start, `adds`, and
- * its pictogram's id for the screens, `picto`), and its price. */
-export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; adds?: string; picto?: string }
+ * their path, src/rules/upgrade.ts, or another of an asset on the flight line from every mission's start, `adds`), and
+ * its price. An upgrade's sign on the screens comes from what it does (`signOf`), never from a name in the file. */
+export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; adds?: string }
+
+/** The sign (a pictogram's name, src/ui/glyphs) of each figure an upgrade can set, by its path in the asset's row:
+ * one more pass of the weapon, a denser pattern, a tougher airframe, a quicker turnaround. */
+export const SIGN_OF_PATH: Readonly<Record<string, string>> = { 'weapon.rounds': 'rounds', 'weapon.pattern.count': 'dense', 'pass.hp': 'armour', rearm: 'rearm' };
+
+/** The sign of an upgrade on the screens, from what it does: `aircraft` for another of an asset (`adds`), else the
+ * sign of the figure it sets (SIGN_OF_PATH). Undefined for an offer that is not an upgrade. Throws on an effect with no
+ * sign yet, or one setting figures of different signs, so an offer moved or changed in a chapter's file never shows a
+ * wrong or borrowed sign. */
+export function signOf(o: Offer): string | undefined {
+  if (o.kind !== 'upgrade') return undefined;
+  if (o.adds) return 'aircraft';
+  const paths = Object.keys(o.set ?? {}), signs = new Set(paths.map(path => SIGN_OF_PATH[path]));
+  if (!paths.length || signs.has(undefined) || signs.size !== 1) throw new Error(`offer ${o.id}: no single sign for what it sets (${paths.join(', ') || 'nothing'}); give each path one in SIGN_OF_PATH, src/rules/chapter.ts`);
+  return [...signs][0]!;
+}
 
 /** A chapter's file: its area and patch, its year (for the screens), the types a new game starts with (`start`, the first chapter's), its
  * missions in order (by id), its offers, and its pay: for a first win, for

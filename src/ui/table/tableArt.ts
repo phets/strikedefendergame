@@ -20,11 +20,8 @@ export const INK = { dark: '#23201a', light: '#ebe6d0', phos: '#7dff7a', red: '#
 export const FACE = { name: 'kit-stencil', num: 'kit-mono', seg: 'kit-segments', digits: 'kit-digits' } as const;
 
 const GLYPH_FILES = import.meta.glob<string>('../glyphs/*.svg', { query: '?raw', import: 'default', eager: true });
-/** The upgrades' own pictograms (the chapter screen's: src/ui/outer/outerScreens.ts), and the plain upgrade's. */
+/** The plain upgrade's pictogram (the upgrades' own signs are files among src/ui/glyphs: rounds, dense, armour, rearm). */
 const UPGRADES: Readonly<Record<string, string>> = {
-  ammo: '<path d="M6 21V10c0-3 1-5 2-7 1 2 2 4 2 7v11zM14 21V10c0-3 1-5 2-7 1 2 2 4 2 7v11zM6 16h4M14 16h4"/>',
-  blast: '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="5.6"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
-  bomb: '<path d="M12 21c-2.6-2.4-4-5.4-4-9 0-2.4 1.4-4.6 4-6 2.6 1.4 4 3.6 4 6 0 3.6-1.4 6.6-4 9zM9 6l-1.6-3.2h9.2L15 6M8.4 13.5h7.2"/>',
   upgrade: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>',
 };
 /** Each pictogram drawn white at 192 px, by name. */

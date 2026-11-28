@@ -129,6 +129,16 @@ function offerLook(o: OfferTile): { model?: string; name: string; adds: string }
   return { ...(model ? { model } : {}), name: unit.toUpperCase(), adds: o.picto === 'aircraft' ? '+1' : hasGlyph(o.picto ?? '') ? o.picto! : 'upgrade' };
 }
 
+/** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
+ * length: back, to the side and a little lower, in echelon. */
+const ECHELON = { back: 0.55, side: 0.5, down: 0.12 } as const;
+
+/** The enamel plate set into a stand's front with an upgrade's sign: the tag's paper, its ink, unlit. */
+function drawBadge(p: Pen, sign: string): void {
+  p.ground('#e3d9bc', 0.08, 3);
+  p.glyph(sign, p.w / 2, p.h / 2, p.w * 0.74, INK.dark);
+}
+
 /** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
 function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
   const ground = !t.isOpen ? '#6d6c63' : picked ? INK.cerise : INK.blue, ink = '#fbf6e6', h = p.h;
@@ -183,7 +193,7 @@ function drawTag(p: Pen, o: OfferTile, k: number): void {
   p.ground('#e3d9bc', 0.08, k + 11);
   p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: look.adds ? 330 : 520 });
   const after = 34 + Math.min(look.adds ? 330 : 520, p.measure(look.name, 78));
-  if (look.adds === '+1') p.text('+1', after, 62, 70, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, after + 34, 58, 70, INK.dark);
+  if (look.adds === '+1') p.text('+1', after, 62, 70, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, after + 46, 56, 96, INK.dark);
   if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }
   else p.text(`${o.price}`, p.w - 24, 142, 118, ink, FACE.num, 'right');
 }
@@ -299,13 +309,27 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const o = m.offers[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.014, 24), new THREE.MeshStandardMaterial({ color: 0x54523f, roughness: 0.45, metalness: 0.4 }));
     base.position.set(x, y + 0.007, SHELF.z - 0.06); base.castShadow = true;
-    const unit = look.model ? await deskModel(look.model, look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82)).catch(() => null) : null, spin = new THREE.Group();
+    // (Another aircraft, "+1", stands as a pair, each the same size: smaller, one would read as farther or a lesser type.)
+    const isPair = look.adds === '+1', length = (look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82)) * (isPair ? 0.72 : 1);
+    const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
     spin.position.set(x, y, SHELF.z - 0.06);
+    const wing = unit && isPair ? await deskModel(look.model!, length).catch(() => null) : null;
+    if (unit && wing) {
+      for (const c of [...unit.children]) { c.position.x -= ECHELON.side * length / 2; c.position.z += ECHELON.back * length / 2; }
+      wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, -ECHELON.back * length / 2);
+      unit.add(wing);
+    }
     if (unit) { unit.position.y = isGun ? 0.014 : 0.13; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
     if (unit && !isGun) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.13, 6), base.material); rod.position.set(x, y + 0.07, SHELF.z - 0.06); scene.add(rod); dressing.push(rod); }
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
+    // An upgrade's sign (not another aircraft's: the pair says it) on an enamel plate set into the stand's front.
+    if (look.adds && look.adds !== '+1') {
+      const badge = face(0.044, 0.044, paint(128, 128, p => drawBadge(p, look.adds)).texture);
+      badge.position.set(x, y + 0.024, SHELF.z - 0.06 + 0.064); badge.rotation.x = -0.5;
+      scene.add(badge); dressing.push(badge);
+    }
     const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
     lampMesh.position.set(x + 0.045, y + 0.016, SHELF.z - 0.03);
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
