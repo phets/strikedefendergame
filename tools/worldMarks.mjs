@@ -13,9 +13,9 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { createServer } from 'vite';
 
-/** The watch's dial at 1280 × 720 (src/ui/stopwatch.ts's corner), and the most phosphor-green pixels allowed on it (the
- * dial's own green tick: none of the style's phosphor). */
-const WATCH = { left: 1110, top: 95, width: 130, height: 100 }, WATCH_GREEN = 20;
+/** The watch's case at 1280 × 720 (src/ui/stopwatch.ts's corner: its middle and radius, the rim and case included),
+ * and the most phosphor-green pixels allowed on it (none of the style's phosphor is the watch's own). */
+const WATCH = { x: 1168, y: 170, r: 78 }, WATCH_GREEN = 20;
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1';
 if (!out) throw new Error('worldMarks: node tools/worldMarks.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
@@ -69,13 +69,20 @@ try {
   await page.waitForTimeout(600);
   const at = await page.evaluate(() => window.__strike.positionAt(0));
   if (at) { await page.mouse.move(at.x, at.y); await page.mouse.down({ button: 'middle' }); await page.mouse.move(1165, 175, { steps: 20 }); await page.mouse.up({ button: 'middle' }); }
+  // (The page's SVG overlay hidden for this picture: what is judged is the canvas's.)
+  await page.evaluate(() => { const o = document.querySelector('.overlay'); if (o) o.style.visibility = 'hidden'; });
   await shot('watch');
+  await page.evaluate(() => { const o = document.querySelector('.overlay'); if (o) o.style.visibility = ''; });
   await sharp(join(out, 'watch.png')).extract({ left: 960, top: 0, width: 320, height: 320 }).resize(640, 640, { kernel: 'nearest' }).toFile(join(out, 'watch-crop.png'));
-  const { data } = await sharp(join(out, 'watch.png')).extract(WATCH).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(join(out, 'watch.png')).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   let green = 0;
-  for (let k = 0; k < data.length; k += 3) if (data[k + 1] > 190 && data[k] < 140 && data[k + 1] - data[k + 2] > 50) green++;
+  for (let y = WATCH.y - WATCH.r; y <= WATCH.y + WATCH.r; y++) for (let x = WATCH.x - WATCH.r; x <= WATCH.x + WATCH.r; x++) {
+    if ((x - WATCH.x) ** 2 + (y - WATCH.y) ** 2 > WATCH.r ** 2) continue;
+    const k = (y * info.width + x) * 3;
+    if (data[k + 1] > 190 && data[k] < 140 && data[k + 1] - data[k + 2] > 50) green++;
+  }
   report.watchGreen = green;
-  console.log(`worldMarks: the watch's dial holds ${green} phosphor-green pixels (at most ${WATCH_GREEN})`);
+  console.log(`worldMarks: the watch's case holds ${green} phosphor-green pixels (at most ${WATCH_GREEN})`);
   if (green > WATCH_GREEN) { report.errors.push(`marks drawn over the watch (${green} green pixels on its dial)`); code = 1; }
 } finally {
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
