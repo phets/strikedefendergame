@@ -19,18 +19,20 @@
  *
  * - `defender`: plays as `aaFirst` but fills the prepared spots with ground units first (an anti-tank team, then a
  *   tank, by turns), then buys as `aaFirst` does;
- * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win).
+ * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win);
+ * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
  *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
  * @module
  */
 import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { callEarly } from './earlyCall';
 import { isFree, placeUnit } from './ground';
 import { limitsOf } from './pattern';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -74,7 +76,8 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'idle') return;
   if (given === 'unitsOnly') { fillSpots(s, b, 0); return; }
   if (given === 'defender') fillSpots(s, b, 200);
-  const how = given === 'defender' ? 'aaFirst' : given, isLiner = given === 'liner';
+  if (given === 'caller') callEarly(s, b);
+  const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   const enemies = running(s);
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
   for (const a of s.fleet) {

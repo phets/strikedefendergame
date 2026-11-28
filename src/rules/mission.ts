@@ -48,8 +48,9 @@ export interface Mission {
   /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
    * amphibious types come in at them. */
   landings?: Record<string, [number, number]>;
-  /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs. */
-  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number };
+  /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
+   * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
+  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number };
@@ -77,7 +78,7 @@ export interface Mission {
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
   return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, last: w.list.length, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, last: w.list.length, early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
