@@ -193,7 +193,12 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
 export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
   const { gpu, makeView, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
-  root.style.display = 'contents';
+  // (Over the whole view, letting presses through to the map: the stopwatch's outline masks it, src/ui/stopwatch.ts,
+  // and a mask reaches its fixed layers only when it covers the view, Chrome's way; each layer keeps its own presses.)
+  root.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+  // (Each layer under it takes its presses as before: the property is inherited, so the layers are given it back, at no
+  // weight, so any rule of their own still decides.)
+  if (!document.getElementById('battle-presses')) document.head.append(Object.assign(document.createElement('style'), { id: 'battle-presses', textContent: ':where(.battle > *) { pointer-events: auto; }' }));
   // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
   hudAway();
   const scope = new AbortController(), signal = scope.signal;
@@ -250,7 +255,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
-  const status = root.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
+  // (The stopwatch's host outside the battle's layers: they are masked by its outline, src/ui/stopwatch.ts, and its
+  // presses must not be.)
+  const status = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
@@ -323,7 +330,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
   // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
   // wave's strip; in the view's overlay where it has one.
-  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal);
+  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
   if (view.overlay && hasWatch) watch.attach(view.overlay);
   signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
@@ -606,6 +613,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
         cancelAnimationFrame(frameId);
         scope.abort();
         root.remove();
+        status.remove();
         if (isOwnView) view.dispose();
         if (heard) audio.hear(Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, Array.isArray(v) ? [] : v])) as typeof heard);
         if (window.__strike === hook) delete window.__strike;
