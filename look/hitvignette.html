@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- The hit vignette's sheet (3D Models' preview, a video game asset): each shelf aircraft in the vignette at 12 moments
+     of its 1.2 s loop, drawn `px` tall (?px=40), over the battle's ground grey-green; ?cell=<px> the cell's height. The
+     way the vignette is put together here (the model under `mount` at length 1, `puff_anchor` at its smoke_1) is the
+     way the game does it. -->
+<html><head><meta charset="utf-8"><title>Hit vignette</title>
+<style>body{margin:0;background:#6f7a60;font:11px system-ui;color:#111}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { gltfLoader, ktx2Loader } from '../src/render/look/ktx2';
+
+const q = new URLSearchParams(location.search), PX = Number(q.get('px') ?? 40), CELL_W = Math.round(PX * 1.5);
+const TYPES = (q.get('types') ?? 'a10,f16,f111,f4g,b52,ah1').split(','), STEPS = 12, LOOP = 1.2, LABEL = 44;
+const canvas = document.getElementById('c'), W = LABEL + CELL_W * STEPS, H = PX * TYPES.length;
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
+await renderer.init();
+ktx2Loader(renderer);
+const load = url => gltfLoader().loadAsync(url);
+const vignetteFile = await load('../packed/props/hitvignette.glb');
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(2, 4, 3); scene.add(sun);
+// The camera: 3/4 from behind and above (the bank reads), framing the vignette's whole reach.
+const camera = new THREE.PerspectiveCamera(22, CELL_W / PX, 0.1, 50);
+camera.position.set(1.65, 1.1, 2.3); camera.lookAt(0, 0.02, 0);
+
+/** The vignette dressed with aircraft `id`: its packed model under `mount`, its smoke_1 the puff's anchor. */
+async function dressed(id) {
+  const v = vignetteFile.scene.clone(true);
+  const plane = (await load(`../packed/aircraft/${id}.glb`)).scene;
+  plane.traverse(o => { if (/^(middle|far|muzzle_flash)$|_disc/.test(o.name)) o.visible = false; });
+  const box = new THREE.Box3().setFromObject(plane.getObjectByName('near')), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const k = 1 / Math.max(size.x, size.z);
+  plane.scale.setScalar(k); plane.position.copy(mid).multiplyScalar(-k);
+  const mount = v.getObjectByName('mount'); mount.add(plane);
+  const smoke = plane.getObjectByName('smoke_1');
+  if (smoke) v.getObjectByName('puff_anchor').position.copy(smoke.position).sub(mid).multiplyScalar(k);
+  const mixer = new THREE.AnimationMixer(v); mixer.clipAction(vignetteFile.animations.find(a => a.name === 'hit')).play();
+  scene.add(v); v.visible = false;
+  return { v, mixer };
+}
+const rows = [];
+for (const id of TYPES) rows.push(await dressed(id));
+renderer.clear();
+rows.forEach(({ v, mixer }, r) => {
+  v.visible = true;
+  for (let s = 0; s < STEPS; s++) {
+    mixer.setTime((s / STEPS) * LOOP);
+    const x = LABEL + s * CELL_W, y = r * PX;
+    renderer.setViewport(x, y, CELL_W, PX); renderer.setScissor(x, y, CELL_W, PX); renderer.setScissorTest(true);
+    renderer.render(scene, camera);
+  }
+  v.visible = false;
+});
+const labels = document.createElement('div');
+labels.style.cssText = `position:absolute;left:0;top:0;width:${LABEL}px`;
+labels.innerHTML = TYPES.map(t => `<div style="height:${PX}px;line-height:${PX}px;padding-left:4px">${t}</div>`).join('');
+document.body.append(labels);
+window.__ready = true;
+</script></body></html>
