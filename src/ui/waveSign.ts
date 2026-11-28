@@ -112,6 +112,14 @@ export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; came
         edgeOf(at, vw, vh);
       }
     },
+    /** Its pipelines built on `renderer` before the battle's first step (the printed plate's material is long: built on
+     * its first frame it froze the battle's start, 135 ms): in the world's lights, and in the overlay's. */
+    async warm(renderer: THREE.WebGPURenderer): Promise<void> {
+      const cam = new THREE.PerspectiveCamera(), world = props.parent ?? props;
+      root.visible = edge.visible = true;
+      await Promise.all([renderer.compileAsync(root, cam, world as THREE.Scene), overlay ? renderer.compileAsync(edge, overlay.camera, overlay.scene) : null]).catch(() => undefined);
+      root.visible = edge.visible = false;
+    },
     /** Takes the sign out of the world and the overlay, and its press out of the page. */
     dispose() { root.removeFromParent(); edge.removeFromParent(); button.remove(); board.texture.dispose(); },
   };
