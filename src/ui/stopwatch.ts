@@ -16,8 +16,9 @@
  * - **The sub-dial**, between the 0 and the centre, counts the next wave down: its scale printed for the countdown (30,
  *   60, 120 s), its hand at 0 as the wave comes in, its last five seconds in red; the wave's number in its window.
  * - **Paused**, the hands stop and the dial dims.
- * - **The crown** pauses and resumes (P, Space); **the pusher at two** goes faster (]), **at four** slower ([); **the
- *   pusher at ten** opens the pause panel (Escape). Each part sinks when pressed, by the pointer or its key; each press
+ * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (the
+ *   owner, 2026-11-28; ] sets fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
+ *   pause panel (Escape). Each part sinks when pressed, by the pointer or its key; each press
  *   is told to the page (`strike:watch`, for Sound), and so is each of the countdown's last five seconds.
  *
  * The presses land on plain buttons laid over the parts' places on the screen (the sound's `data-sound`, the checks'
@@ -30,7 +31,7 @@ import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { HudModel } from '../game/hudModel';
 import { gltfLoader, ktx2Loader } from '../render/look/ktx2';
-import { nextSpeed, type Clock } from '../rules/clock';
+import { nextSpeed, toggledSpeed, type Clock } from '../rules/clock';
 import { FACE, INK, loadTableKit, paint, Pen, type Painted } from './table/tableArt';
 import { setKeepOut } from './edgeChip';
 import { isHudAway } from './feedback';
@@ -316,14 +317,16 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   const act = (part: Part) => {
     press(part);
     if (part === 'crown') clock.isPaused = !clock.isPaused;
-    if (part === 'faster') clock.speed = nextSpeed(clock.speed, 1);
+    // (Normal and fast only, one toggle: the pusher at two; ] sets fast and [ normal, whatever was set.)
+    if (part === 'faster') clock.speed = toggledSpeed(clock.speed);
     if (part === 'slower') clock.speed = nextSpeed(clock.speed, -1);
     if (part === 'menu') menu();
   };
   const block = host.appendChild(document.createElement('div'));
   block.style.cssText = 'position:absolute;pointer-events:auto';
   block.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
-  const buttons = (Object.keys(PARTS) as Part[]).map(part => {
+  // (No button over the pusher at four: one toggle, the pusher at two; [ still sinks it.)
+  const buttons = (Object.keys(PARTS) as Part[]).filter(part => part !== 'slower').map(part => {
     const b = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
     b.style.cssText = 'position:absolute;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
     Object.assign(b.dataset, { watch: part, sound: part === 'crown' ? 'watch-crown' : 'watch-pusher' });
@@ -333,7 +336,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
   addEventListener('keydown', e => {
     if (e.code === 'KeyP' || e.code === 'Space') { e.preventDefault(); act('crown'); }
     if (e.code === 'BracketLeft') act('slower');
-    if (e.code === 'BracketRight') act('faster');
+    if (e.code === 'BracketRight') { press('faster'); clock.speed = nextSpeed(clock.speed, 1); }
     // (Escape is the pause panel's own key: the pusher only sinks with it.)
     if (e.code === 'Escape') press('menu');
   }, { signal });
