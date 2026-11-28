@@ -38,13 +38,16 @@ try {
   await page.waitForFunction(aa => !!window.__strike.leadIn(0, aa), AA, { timeout: 420000, polling: 500 });
   // (More of the column on the road, then the camera brought over its lead's place at the impact.)
   await page.waitForTimeout(Number(process.env.RUN_MS ?? 15000));
+  // (PICK=c130: the C-130 bought and arrived, a drop's call drawn in place of the A-10's.)
+  const PICK = process.env.PICK ?? 'hog';
+  if (PICK !== 'hog') { await page.evaluate(id => { window.__strike.setMoney(9999); window.__strike.buyNow(id); }, PICK); await page.waitForTimeout(800); }
   await page.keyboard.press('Space');
-  await page.evaluate(aa => { window.__strike.setMoney(9999); window.__strike.pickType('hog'); const p = window.__strike.leadIn(5, aa); if (p) window.__strike.lookAtPoint(p.x, p.y, Number(new URLSearchParams(location.search).get('shotDist') ?? 700)); }, AA);
+  await page.evaluate(([aa, pick]) => { window.__strike.setMoney(9999); window.__strike.pickType(pick); const p = window.__strike.leadIn(5, aa); if (p) window.__strike.lookAtPoint(p.x, p.y, Number(new URLSearchParams(location.search).get('shotDist') ?? 700)); }, [AA, PICK]);
   await page.waitForTimeout(1500);
   const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const tick = () => { const n = performance.now(); g.push(n - last); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ mean: +(g.reduce((a, b) => a + b, 0) / g.length).toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), worst: +g[g.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }), ms);
   // (Over an anti-aircraft vehicle: the camera is over its place at the impact, so the call is drawn across the
   // screen's middle.)
-  const ahead = AA ? { a: { x: 590, y: 360 }, b: { x: 690, y: 360 } } : await page.evaluate(() => window.__strike.aheadOfLead());
+  const ahead = AA || PICK !== 'hog' ? { a: { x: 590, y: 360 }, b: { x: 690, y: 360 } } : await page.evaluate(() => window.__strike.aheadOfLead());
   const mid = { x: (ahead.a.x + ahead.b.x) / 2, y: (ahead.a.y + ahead.b.y) / 2 };
   const shot = async (name, wait = 500, timed = true) => {
     await page.waitForTimeout(wait);

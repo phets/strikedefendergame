@@ -36,7 +36,8 @@ import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
 import { threatSign } from '../ui/threatSign';
 import { columnsOf } from './columns';
-import { columnAimOf, signThreatOf, watchBox } from './aimView';
+import { columnAimOf, dropViewOf, signThreatOf, watchBox } from './aimView';
+import { dropMarks } from '../ui/dropMarks';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
 import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
@@ -107,6 +108,8 @@ declare global {
       /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
        * null (for the columns' pictures). */
       leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
+      /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
+      buyNow(id: string): boolean;
       /** The world's marks last sent: how many of each kind (the marks' checks). */
       markKinds(): Record<string, number>;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
@@ -518,6 +521,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
       return n;
     },
+    buyNow(id) { const a = BALANCE.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(BALANCE, w).aa)); if (!v) return null; const p = placeIn(battle, BALANCE, v, seconds); return { x: p.x, y: p.y }; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
@@ -644,7 +648,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     if (view.marks) {
       const aim = orders.aim(), now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
-      columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim ? columnAimOf(aim) : null, inks, now);
+      // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
+      const drop = weapon().drop;
+      columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
+      if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
     }
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;

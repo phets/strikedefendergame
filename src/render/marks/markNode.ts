@@ -98,7 +98,10 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, atlas, paint });
+        // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)
+        const w0 = u.inverse.mul(vec4(ndc, depth.sample(screenUV).x, 1)), own = w0.xyz.div(w0.w);
+        const roof = { at: vec2(own.x, own.z.negate()), over: own.y.sub(heightAt(own.x, own.z.negate())), mpp: length(own.sub(u.eye)).mul(u.perPx) };
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, atlas, paint, roof });
       });
     });
     // The screen's, over them.
@@ -109,7 +112,9 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
 }
 
 /** The textures a tile's shapes are read from. */
-interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; atlas: THREE.TextureNode; paint?: ((rgb: V3) => V3) | undefined }
+interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; atlas: THREE.TextureNode; paint?: ((rgb: V3) => V3) | undefined;
+  /** The ground's pass: the pixel's own point (m), how far over the ground it is, and the metres a px covers there. */
+  roof?: { at: V2; over: F; mpp: F } }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -140,10 +145,13 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   const [dist, along, normal] = shapeDistance(t0, t1, t2, q, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
   const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4);
-  const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph);
+  const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
+  const isDome = kind.greaterThan(KIND.dome - 0.5);
   const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), isKeep = t0.y.greaterThan(15.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)));
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
+  // (A building's own faces: never faint, they are what is seen.)
+  If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)), () => { shown.assign(1); });
   If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
     const a = textureLoad(s.anchors.value, ivec2(anchor, int(0)));
     If(s.depth.sample(a.xy).x.lessThan(a.z.sub(0.00002)), () => { shown.assign(0); });
@@ -158,7 +166,12 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
   // (A hollow glyph, its casing given less than 0: only a band that wide inside its edge, in its colour.)
   const hollow = t4.z.negate().max(0), isHollow = isGlyph.and(hollow.greaterThan(0));
-  const cover = select(isHollow, clamp(float(0.5).sub(abs(dpx.add(hollow.mul(0.5))).sub(hollow.mul(0.5))), 0, 1), select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1)));
+  const cover = select(isHollow, clamp(float(0.5).sub(abs(dpx.add(hollow.mul(0.5))).sub(hollow.mul(0.5))), 0, 1), select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1))).toVar();
+  // (A soft disc, `metres` given: its fill fades in over that many metres inside its edge, the light round a house.)
+  If(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0)), () => { cover.assign(clamp(dist.negate().div(t2.y.mul(2)), 0, 1)); });
+  if (s.roof) roofCover(t0, t1, t2, s.roof, cover);
+  // (A dome's edge, its width given: a band that wide inside its outline.)
+  If(isDome.and(t2.x.greaterThan(0)), () => { const edge = t2.x.mul(2); cover.assign(clamp(edge.sub(abs(dpx.add(edge))).add(0.5), 0, 1)); });
   // (A text's casing is its dark outline, t4.z px out from its edge.)
   const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w).mul(select(isHollow, float(0), float(1))), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
   // The glow (the style's, where it has one): a falloff on the distance already worked out, the stroke's width again at
@@ -167,8 +180,9 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // The world's match: the haze toward the horizon's colour, the grade's richer, steeper colour, a least strength.
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
   const matched = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
-  // (A kept mark pushed against the pause's drain, so it comes out of it as it went in.)
-  const kept = select(isKeep, mix(vec3(dot(matched, vec3(0.299, 0.587, 0.114))), matched, u.undrainSat).max(0).mul(u.undrainGain), matched);
+  // (A kept mark pushed against the pause's drain, so it comes out of it as it went in; held within the screen's colours,
+  // or the tone map turns what goes past white.)
+  const kept = select(isKeep, mix(vec3(dot(matched, vec3(0.299, 0.587, 0.114))), matched, u.undrainSat).mul(u.undrainGain).clamp(0, 1), matched);
   const rgb = s.paint ? s.paint(kept) : kept;
   const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
   // Into the run; laid on at its last shape (a lone shape is a run of one).
@@ -181,6 +195,19 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
     col.assign(mix(col, vec3(0), run.casing));
     col.assign(mix(col, run.rgb, run.cover));
     run.glow.assign(0); run.casing.assign(0); run.cover.assign(0);
+  });
+}
+
+/** A building's own faces (a roof shape: its outline's box, centre t0.zw, half sizes t1.xy, turned by t1.zw's cos and
+ * sin): where the pixel's own point lies inside it and over the ground, filled, or (t2.x px given) only its edge, a
+ * band that wide inside the outline; `cover` set to that. */
+function roofCover(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, roof: NonNullable<Sources['roof']>, cover: F): void {
+  If(t0.x.greaterThan(KIND.roof - 0.5).and(t0.x.lessThan(KIND.roof + 0.5)), () => {
+    const d = roof.at.sub(vec2(t0.z, t0.w)), local = vec2(d.x.mul(t1.z).add(d.y.mul(t1.w)), d.y.mul(t1.z).sub(d.x.mul(t1.w)));
+    const e = abs(local).sub(vec2(t1.x, t1.y)), inside = length(max(e, 0)).add(min(max(e.x, e.y), 0)).div(roof.mpp.max(1e-4)), edge = t2.x.mul(2);
+    // (Its roof's faces only: over half its height, t2.y m (its walls below show through untouched).)
+    const over = select(roof.over.greaterThan(max(t2.y, 1)), float(1), float(0));
+    cover.assign(select(edge.greaterThan(0), clamp(edge.sub(abs(inside.add(edge))).add(0.5), 0, 1), clamp(float(0.5).sub(inside), 0, 1)).mul(over));
   });
 }
 
@@ -212,8 +239,13 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE
     const outside = length(max(a.sub(q), q.sub(b)).max(0));
     dist.assign(float(0.5).sub(atlas.sample(uv).level(float(0)).x).mul(2 * RADIUS).mul(size.x.div(CELL)).add(outside));
   });
+  // A dome (a canopy): its rim's middle a, its half width and height b (px); the half ellipse over the rim.
+  If(kind.greaterThan(KIND.dome - 0.5), () => {
+    const e = q.sub(a).div(b.max(1e-3)), ellipse = length(e).sub(1).mul(min(b.x, b.y));
+    dist.assign(max(ellipse, q.y.sub(a.y)));
+  });
   // A quadratic curve from a to c pulled toward b.
-  If(kind.greaterThan(KIND.quad - 0.5), () => {
+  If(kind.greaterThan(KIND.quad - 0.5).and(kind.lessThan(KIND.quad + 0.5)), () => {
     const [d, t] = quadNearest(a, b, c, q);
     dist.assign(length(d));
     along.assign(t.mul(length(b.sub(a)).add(length(c.sub(b)))).mul(0.5).add(t.mul(length(c.sub(a))).mul(0.5)));

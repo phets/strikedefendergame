@@ -537,6 +537,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
+    footprint: k => look.footprint?.(k) ?? null,
     /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
     waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
