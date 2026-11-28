@@ -12,7 +12,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, atan, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, screenUV, select, step, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
+import { Fn, If, Loop, atan, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
 import { ANCHORS, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
 
 type F = THREE.Node<'float'>;
@@ -127,9 +127,12 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // convention for hidden); the rest not drawn.
   const isHidden = shown.lessThan(0.5), seen = select(isHidden, select(isVital, select(t0.y.mod(2).greaterThan(0.5), u.faintGlyph, u.faint), float(0)), float(1));
   const dashOn = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.x), dashOff = select(isHidden.and(t4.x.lessThanEqual(0)), float(4), t4.y);
-  const dash = select(dashOn.greaterThan(0), step(along.div(onward).mod(dashOn.add(dashOff)), dashOn), float(1));
-  const cover = select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(abs(dpx)).add(0.5), 0, 1).mul(dash));
-  const casing = select(isFill, float(0), clamp(half.add(t4.z).sub(abs(dpx)).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5))).mul(dash));
+  // Dashed: each dash a capsule with round ends (the SVG's round caps: a short dash a round dot), its distance from the
+  // pixel in px along the line and across it, so a dot stays round at a grazing view.
+  const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
+  const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
+  const cover = select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1));
+  const casing = select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5))));
   // The glow (the style's, where it has one): a falloff on the distance already worked out, the stroke's width again at
   // GLOW of its strength, in place of the SVG's blur, so it is drawn at every rung.
   const glow = select(isFill, float(0), abs(dpx).sub(half).max(0).div(half.max(1)).negate().exp().mul(t2.w).mul(GLOW).mul(dash));
