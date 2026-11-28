@@ -22,12 +22,17 @@
  * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win);
  * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
  *
+ * Any of them may also chase a mission's stars (`chase`, before `play`): it calls early for a star that counts calls,
+ * and lets the waves pile up for a star that counts waves at once.
+ *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
  * @module
  */
 import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { callEarly } from './earlyCall';
+import type { Condition } from './stars';
+import type { Tally } from './tally';
 import { isFree, placeUnit } from './ground';
 import { limitsOf } from './pattern';
 
@@ -135,6 +140,29 @@ function fillSpots(s: Battle, b: Balance, reserve: number): void {
     if (!r || s.money < r.price + reserve) return;
     placeUnit(s, r.id, sp.id);
   }
+}
+
+/** How far the enemy's lead may be from its route's end while a bot daring `overlap` holds its strikes, m. */
+export const DARE_SAFE_M = 700;
+
+/** The waves with a vehicle running past its entry now. */
+function wavesOnMap(s: Battle): number {
+  let n = 0, last = -1;
+  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0 && v.wave !== last) { n++; last = v.wave; }
+  return n;
+}
+
+/** A bot chasing the stars of its mission, called once a second before `play`: it calls early for a star that counts
+ * calls (`early`), and for one that counts waves at once (`overlap`, not yet met) holds its strikes while fewer waves
+ * are on the map and the enemy's lead is more than DARE_SAFE_M from its route's end (a player letting a wave live, not
+ * one who loses the position for it); with nothing on the map it plays (shops). Returns whether to play this second. */
+export function chase(s: Battle, b: Balance, stars: readonly Condition[], t: Tally): boolean {
+  if (stars.some(c => c.is === 'early')) callEarly(s, b);
+  const dare = stars.find(c => c.is === 'overlap');
+  if (!dare || t.overlap >= dare.n || wavesOnMap(s) >= dare.n) return true;
+  let left = Infinity;
+  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0) left = Math.min(left, s.routes[v.route]!.length - v.along);
+  return left === Infinity || left <= DARE_SAFE_M;
 }
 
 /** Where the bot plays from: the vehicle's place now (for the tests' prints). */

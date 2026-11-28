@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
 import { STEP } from '../src/rules/clock';
+import { chase, DARE_SAFE_M } from '../src/rules/bot';
 import { callEarly, earlyBonus, EARLY_MIN_S, isCallOpen } from '../src/rules/earlyCall';
 import { routeOf } from '../src/rules/road';
 import { starsOf } from '../src/rules/stars';
@@ -114,5 +115,25 @@ describe('the stars early and overlap', () => {
     runTo(s, T, 90, t);
     expect(t.overlap).toBe(3);
     expect(starsOf(t, [{ is: 'overlap', n: 3 }, { is: 'overlap', n: 4 }])).toEqual([true, false]);
+  });
+});
+
+describe('a bot chasing the stars (the missions’ sizing, tests/thirdStar.test.ts)', () => {
+  it('calls early for an early star; plays with no dare', () => {
+    const s = newBattle([route], T, 1), t = newTally(s);
+    expect(chase(s, T, [{ is: 'early', n: 1 }], t)).toBe(true);
+    expect(s.called).toEqual([0]);
+    expect(chase(s, T, [], t)).toBe(true);
+  });
+
+  it('for an overlap dare holds its strikes while one wave is on the map and its lead is far from the end', () => {
+    const b = withWaves({ every: 1000 }), s = newBattle([route], b, 1), t = newTally(s), dare = [{ is: 'overlap' as const, n: 2 }];
+    // Nothing on the map: it plays (shops).
+    expect(chase(s, b, dare, t)).toBe(true);
+    runTo(s, b, 25, t);
+    expect(chase(s, b, dare, t)).toBe(false);
+    // The lead within DARE_SAFE_M of its route's end (10 m/s on 1,000 m): it strikes, the position first.
+    runTo(s, b, 20 + (1000 - DARE_SAFE_M) / 10 + 1, t);
+    expect(chase(s, b, dare, t)).toBe(true);
   });
 });

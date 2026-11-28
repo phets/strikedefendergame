@@ -160,11 +160,11 @@
   "stars": [
     {
       "is": "thrift",
-      "x": 4100
+      "x": 4200
     },
     {
-      "is": "hold",
-      "x": 95
+      "is": "overlap",
+      "n": 2
     }
   ],
   "pay": {

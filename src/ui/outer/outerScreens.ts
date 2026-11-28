@@ -77,7 +77,9 @@ const GLYPHS = Object.fromEntries(Object.entries({
 }).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]).concat([['upgrade', UPGRADE]])) as Record<'again' | 'chapter' | 'cond-aircraft' | 'cond-airdefence' | 'cond-line' | 'cond-multi' | 'cond-position' | 'cond-thrift' | 'cond-time' | 'cross' | 'currency' | 'lock' | 'next' | 'play' | 'tick' | 'upgrade', string>;
 
 /** The pictogram of each star condition. */
-const CONDITION: Readonly<Record<string, keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi' };
+const CONDITION: Readonly<Record<string, keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi',
+  // Stand-ins until the UI expert draws their own: the early call is about time, waves at once about many.
+  early: 'cond-time', overlap: 'cond-multi' };
 
 /** A star as the screens show it (the model's `StarView`): its id, its pictogram's key, its short label, what it
  * needs, the figure reached (the best so far before a mission, this run's after it; none when there is none), and
