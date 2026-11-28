@@ -58,7 +58,7 @@ try {
       await page.screenshot({ path: join(out, 'stopwatch-paused-corner.png'), clip: { x: 980, y: 0, width: 300, height: 300 } });
       await click('crown'); const resumed = await read();
       await click('faster'); const faster = await read();
-      await click('slower'); const slower = await read();
+      await click('faster'); const slower = await read();
       await page.keyboard.press('KeyP'); await page.waitForTimeout(250); const keyP = await read();
       await page.keyboard.press('Space'); await page.waitForTimeout(250); const keySpace = await read();
       await page.keyboard.press('BracketRight'); await page.waitForTimeout(200); const keyFaster = await read();
