@@ -114,6 +114,9 @@ export interface View {
   /** What stands over the world in screen space (the stopwatch, the look's aircraft window): a scene and its camera,
    * drawn over the picture each frame it is drawn. */
   readonly overlay?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
+  /** What the page stands in the world, lit and hidden by it as the scene is (the next wave's board): a group in the
+   * scene's frame (three's: the rules' (x, y, z) at (x, z, −y)), drawn each frame it is drawn. */
+  readonly props?: THREE.Group;
   dispose(): void;
 }
 

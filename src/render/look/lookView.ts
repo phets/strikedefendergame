@@ -187,6 +187,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: cam, patch } = look;
+  // What the page stands in the world (View.props): the next wave's board.
+  const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
@@ -543,6 +545,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     overlay: look.overlay,
+    props,
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
     draw(s: Snapshot) {

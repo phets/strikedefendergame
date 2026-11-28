@@ -13,6 +13,8 @@ import * as THREE from 'three/webgpu';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
+import { waveSign } from '../ui/waveSign';
+import { callEarly } from '../rules/earlyCall';
 import { approachOf, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, starsOf, type Cue, type StarView } from './cues';
@@ -94,6 +96,8 @@ declare global {
       lookAtPosition(dist: number): void;
       /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
       lookAtPoint(x: number, y: number, dist: number): void;
+      /** Puts the camera over the next wave's entry, from `dist` m (the wave sign's pictures); false when there is none. */
+      lookAtEntry(dist: number): boolean;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
        * screen; our units placed. */
       lookAtSpot(id: string, dist?: number): void;
@@ -313,6 +317,11 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
   // must not be.
   const shelfHost = document.body.appendChild(document.createElement('div'));
+  // The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls
+  // the wave early (paused too); the page's drawn board otherwise.
+  const aaKinds = Object.fromEntries(Object.entries(BALANCE.types).flatMap(([id, t]) => (t.aa ? [[id, t.aa.kind]] : []))) as Record<string, 'gun' | 'missile'>;
+  const sign = view.props ? waveSign(view.props, view.overlay, aaKinds, shelfHost, () => { callEarly(battle, BALANCE); }, signal) : null;
+  signal.addEventListener('abort', () => sign?.dispose());
   const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
@@ -487,6 +496,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
+    lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
@@ -585,7 +595,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // known to be strong (the look's rung, read as it moves).
     syncGfx();
     const spots = spotViews(), scene = { ...ground, az: () => camera.az };
-    const boards = `${waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
+    sign?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks);
+    const boards = `${sign ? '' : waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
     if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
