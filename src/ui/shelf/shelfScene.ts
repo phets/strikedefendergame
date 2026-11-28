@@ -26,8 +26,11 @@ export const SHELF = { pitch: 0.32, stands: 6, money: 0.27, stars: 0.26, unit: 1
 export const SHELF_W = SHELF.money + SHELF.stands * SHELF.pitch + SHELF.stars;
 /** Stand `k`'s middle along the shelf, m. */
 export const standX = (k: number): number => -SHELF_W / 2 + SHELF.money + SHELF.pitch / 2 + k * SHELF.pitch;
-/** A stand's height to its seat (the rod's top for an aircraft, the base's top for a gun), m: their files' seats. */
-export const SEAT = { air: 0.057, gun: 0.016 } as const;
+/** A stand's height to its seat (the rod's top for an aircraft, the base's top for a gun), m: read from their file's
+ * `seat` nodes as the shelf loads (these until then). */
+export const SEAT = { air: 0.057, gun: 0.016 };
+/** The pips' least width on the shelf, m: a file's smaller beads drawn up to it (a pixel at the shelf's size otherwise). */
+const PIP_W = 0.009;
 
 /** One kind of stand's parts: its group, its wood (darkened when its unit is lost), the ring's fill and colour (TSL
  * uniforms), its pips, its band, its rod (an aircraft's), its shells (a gun's). */
@@ -84,6 +87,7 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
   const money = put('shelf_end_money', -SHELF_W / 2 + 0.14), stars = put('shelf_end_stars', SHELF_W / 2 - 0.13);
   for (const o of [...partsNamed(money, /^money_tag$/), ...partsNamed(stars, /^(pin|star_tag)_\d$/)]) o.visible = false;
   const felt = findMaterial(shelf, 'felt'), walnut = findMaterial(shelf, 'wood');
+  for (const kind of ['air', 'gun'] as const) { const seat = partsNamed(standsFile.getObjectByName(`stand_${kind}`)!, /^seat$/)[0]; if (seat) SEAT[kind] = seat.position.y; }
   const stands = Array.from({ length: SHELF.stands }, (_, k) => {
     const bay = put('shelf_bay', standX(k)), tag = partsNamed(bay, /^tag$/)[0]!;
     const air = standOf(standsFile, 'stand_air', k), gun = standOf(standsFile, 'stand_gun', k);
@@ -148,8 +152,8 @@ function standOf(file: THREE.Group, name: string, k: number): StandParts {
   group.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   const wood = ownMaterials(group, /^wood/);
   const pips = partsNamed(group, /^pip_\d$/) as THREE.Mesh[];
-  // (Their pips are 4 mm across: a pixel at the shelf's size on the screen; drawn 2.5 times that to be read.)
-  pips.forEach(p => { p.material = (p.material as THREE.Material).clone(); p.scale.setScalar(2.5); });
+  const pipW = pips[0] ? new THREE.Box3().setFromObject(pips[0]).getSize(new THREE.Vector3()).x : PIP_W;
+  pips.forEach(p => { p.material = (p.material as THREE.Material).clone(); p.scale.setScalar(Math.max(1, PIP_W / Math.max(1e-4, pipW))); });
   const fill = uniform(0), tint = uniform(new THREE.Color(0xfff6e6));
   const inlay = partsNamed(group, /^ring$/)[0] as THREE.Mesh, was = inlay.material as THREE.MeshStandardMaterial;
   const lit = step(uv().x, fill);
