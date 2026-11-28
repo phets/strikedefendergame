@@ -7,5 +7,6 @@
  },
  "width": 2048,
  "height": 1308,
- "patch": "patch-geisa"
+ "patch": "patch-geisa",
+ "lit": 0.3
 }

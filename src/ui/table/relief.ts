@@ -300,7 +300,7 @@ function sides(pos: Float32Array, color: number, q: Detail): THREE.Mesh {
 }
 
 /** Each area's baked look (the Architect's bake, packed/relief/<area>.ktx2 and .json): the look world drawn straight
- * down, unlit, over the whole area, the far tables' paint (the main table draws the world itself). None yet for an area:
+ * down, lit as the day is, over the whole area, the far tables' paint and the main table's round the world laid in. None yet for an area:
  * the far table keeps its painted map. */
 // (Two plain globs: the look build's check of packed names, tools/packedNames.mjs, reads no braces.)
 const BAKED_FILES = {
@@ -309,8 +309,16 @@ const BAKED_FILES = {
 };
 const bakedFile = (id: string, ext: 'json' | 'ktx2') => Object.entries(BAKED_FILES).find(([path]) => path.endsWith(`/${id}.${ext}`))?.[1];
 
-/** A baked look: its picture and the box it covers, m in the area's frame. */
-export interface Baked { map: THREE.Texture; box: { x0: number; y0: number; x1: number; y1: number } }
+/** A baked look: its picture, the box it covers (m in the area's frame), and its paint: what its picture is multiplied
+ * by to be the table's albedo (a bake lit as the day is, at `lit` of its light: lifted back to the world laid in, its
+ * light times WORLD_GAIN; an unlit one, the old paint's tone). */
+export interface Baked { map: THREE.Texture; box: { x0: number; y0: number; x1: number; y1: number }; paint: number; isLit: boolean }
+
+/** The share of the world's own light it keeps on the sand table, under the lamp's (tableScreen.ts's world laid in, and a
+ * lit bake's paint round it). */
+export const WORLD_GAIN = 0.55;
+/** An unlit bake's paint (the old far tables' tone). */
+const UNLIT_PAINT = 0.72;
 
 /** The baked looks loaded on this page, by area. */
 const BAKED = new Map<string, Promise<Baked | null>>();
@@ -321,11 +329,11 @@ export function bakedLook(id: string, ktx2: { loadAsync(url: string): Promise<TH
   if (!q) {
     const json = bakedFile(id, 'json'), pic = bakedFile(id, 'ktx2');
     q = !json || !pic ? Promise.resolve(null) : (async () => {
-      // (Its file: { box, width, height, patch }; the box m in the area's frame, the picture's first row its north edge.)
-      const { box } = (await (await fetch(json)).json()) as { box: Baked['box'] };
+      // (Its file: { box, width, height, patch, lit }; the box m in the area's frame, the picture's first row its north edge.)
+      const { box, lit } = (await (await fetch(json)).json()) as { box: Baked['box']; lit?: number };
       const map = await ktx2.loadAsync(pic);
       map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-      return { map, box };
+      return { map, box, paint: lit ? WORLD_GAIN / lit : UNLIT_PAINT, isLit: !!lit };
     })().catch(e => { console.error(e); return null; });
     BAKED.set(id, q);
   }

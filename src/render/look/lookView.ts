@@ -484,6 +484,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const table: TableWorld = {
     scene,
     box: patch.box,
+    reach: look.reach,
     setOnTable(on, box) {
       // (Each setOnTable(true) is matched by a setOnTable(false) before the battle draws.)
       const fogged = scene as unknown as { fogNode: unknown };

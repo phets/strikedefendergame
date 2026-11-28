@@ -435,7 +435,7 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
       if (baked) map.dispose();
       // (The bake is an unlit picture, brighter than the room's paint: toned down, so the lamp's pool and its falloff
       // read across it as across the wood, not a flat print on the desk.)
-      mat.colorNode = mix(color(PLASTER), paint.rgb.mul(FAR.paint), edge.sub(at).div(0.05).clamp(0, 1));
+      mat.colorNode = mix(color(PLASTER), paint.rgb.mul(baked ? baked.paint : FAR.paint), edge.sub(at).div(0.05).clamp(0, 1));
       (relief.mesh.material as THREE.Material).dispose();
       relief.mesh.material = mat;
       t.add(relief.mesh);
