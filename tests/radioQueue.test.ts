@@ -30,6 +30,26 @@ describe('the radio queue', () => {
     expect(q.next(0, false)?.line.t).toBe(0); q.ended(1);
     expect(q.next(7, false)?.line.t).toBe(7);
   });
+  it('keeps a burst alive at x4: lives and gaps are real seconds', () => {
+    const q = new RadioQueue();
+    q.push(line('weaponsAway', 2, 0)); q.push(line('kills', 2, 0, 'viper-1'));
+    expect(q.next(0, false, 4)?.line.is).toBe('weaponsAway');
+    q.ended(6); // a 1.5 s clip heard at x4: 6 s of battle
+    expect(q.next(6, false, 4)).toBeNull(); // the 0.4 s gap, in real time
+    expect(q.next(8, false, 4)?.line.is).toBe('kills'); // 2 real s old, inside its 5 s life
+  });
+  it('drops a line older than its real life at x4', () => {
+    const q = new RadioQueue();
+    q.push(line('weaponsAway', 2, 0, 'hog-1')); q.next(0, true, 4);
+    expect(q.next(9, false, 4)).toBeNull(); // 2.25 real s, past 2
+  });
+  it('spaces a speaker in real time at x4', () => {
+    const q = new RadioQueue();
+    q.next(0, false, 4);
+    q.push(line('takingFire', 1, 0)); q.push(line('takingFire', 1, 20)); q.push(line('takingFire', 1, 25));
+    expect(q.next(0, false, 4)?.line.t).toBe(0); q.ended(1);
+    expect(q.next(25, false, 4)?.line.t).toBe(25); // 20 s of battle is 5 real s, inside 6; 25 is 6.25
+  });
   it('lets only a priority 1 line cut one speaking', () => {
     const q = new RadioQueue();
     q.push(line('checkIn', 3, 0)); q.next(0, false);
