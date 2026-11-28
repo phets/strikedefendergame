@@ -19,7 +19,7 @@
 import { edgePoint, keptOut, pushOut } from './edgeChip';
 import type { XY } from '../rules/pattern';
 import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
-import { boardFilters, layoutOf, mixSvg, SIZE, type BoardTime, type Count, type Layout } from './waveBoard';
+import { layoutOf, mixSvg, SIZE, type BoardTime, type Count, type Layout } from './waveBoard';
 
 /** What drawing the marker needs of the page: the camera's heading (rad, clockwise from north) among it. */
 export interface WaveEntryContext {
@@ -39,12 +39,9 @@ export interface WaveEntryView { at: XY; along: XY; inS: number; mix: readonly s
  * the rim glows; the edge plate's margin when the board is held on the screen, px; how far clear of the stopwatch the
  * board is pushed, px. */
 const MARK = { lean: 0.5, beside: 0.2, clearM: 35, behind: 0.6, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70, watchGap: 12 } as const;
-/** The board's drawing in its own frame, units: its height and its silhouettes' band's (its width follows its layout,
- * src/ui/waveBoard.ts SIZE); how long it takes to swing up and to fold flat, s; the edge plate's height over the
- * board's. */
-const BOARD = { h: 340, band: 220, up: 0.35, fold: 0.3, edge: 0.85 } as const;
-/** The board's width in its own frame for layout `l`, units. */
-const widthOf = (l: Layout): number => (BOARD.h * l.wPx) / SIZE.h;
+/** The board's motion and its edge plate: how long it takes to swing up and to fold flat, s; the edge plate's size over
+ * the board's. (Its size and drawing: src/ui/waveBoard.ts.) */
+const BOARD = { up: 0.35, fold: 0.3, edge: 0.85 } as const;
 /** The board shown now (its wave's key, when it swung up, s on the page's clock, its wave) and the one folding away
  * (its wave, when it went), and the clock's last reading (a battle after another starts afresh). */
 let shown: { key: string; at: number; wave: WaveEntryView } | null = null, folding: { wave: WaveEntryView; at: number } | null = null, lastNow = 0;
@@ -63,7 +60,7 @@ export function waveEntrySvg(c: WaveEntryContext, wave: WaveEntryView | null, no
   }
   if (shown && wave) shown.wave = wave;
   if (folding && now - folding.at > BOARD.fold) folding = null;
-  const defs = `<defs><filter id="wave-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><filter id="wave-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>${boardFilters()}</defs>`;
+  const defs = `<defs><filter id="wave-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><filter id="wave-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter></defs>`;
   let svg = defs + (isConsole() ? consoleDefs() : '');
   if (folding) svg += standing(c, folding.wave, now, { gone: now - folding.at });
   if (wave && shown) svg += standing(c, wave, now, { shown: now - shown.at });
@@ -122,7 +119,7 @@ function chevronsSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; 
 function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: number }, l: Layout, t: BoardTime, lean: number): string {
   const z = c.heightAt(wave.at.x, wave.at.y), mpp = metresPerPx(c, wave.at, z, at);
   const az = c.az(), right = { x: Math.cos(az), y: -Math.sin(az) }, away = { x: Math.sin(az), y: Math.cos(az) };
-  const W = widthOf(l), w = l.wPx * (c.view().h / 1080) * mpp, h = (w * BOARD.h) / W;
+  const W = l.W, w = l.W * SIZE.px * (c.view().h / 1080) * mpp, h = (w * l.H) / W;
   // Beside the road, off the lane the first call is drawn on (a newcomer found it standing over the road mid-screen):
   // to the side of the road's way in that is the screen's right, MARK.clearM m and a share of its width clear of it,
   // and back toward the map's edge by MARK.behind of its width, so the road ahead of the entry stays open.
@@ -139,16 +136,16 @@ function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: 
   // watch's the shorter way, MARK.watchGap px clear (src/ui/edgeChip.ts pushOut).
   const ptr = { x: pbr.x + ptl.x - pbl.x, y: pbr.y + ptl.y - pbl.y }, xs = [pbl.x, pbr.x, ptl.x, ptr.x], ys = [pbl.y, pbr.y, ptl.y, ptr.y];
   const { w: vw, h: vh } = c.view(), { dx, dy } = pushOut({ left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) }, MARK.watchGap, vw, vh);
-  const matrix = [(pbr.x - pbl.x) / W, (pbr.y - pbl.y) / W, (pbl.x - ptl.x) / BOARD.h, (pbl.y - ptl.y) / BOARD.h, ptl.x + dx, ptl.y + dy].map(v => v.toFixed(4)).join(' ');
+  const matrix = [(pbr.x - pbl.x) / W, (pbr.y - pbl.y) / W, (pbl.x - ptl.x) / l.H, (pbl.y - ptl.y) / l.H, ptl.x + dx, ptl.y + dy].map(v => v.toFixed(4)).join(' ');
   const shadow = `<polygon points="${[pbl, pbr, s1, s0].map(p => `${(p.x + dx).toFixed(1)},${(p.y + dy).toFixed(1)}`).join(' ')}" fill="rgba(8,10,6,0.36)" filter="url(#wave-soft)"/>`;
-  return shadow + `<g class="pane wave-entry" transform="matrix(${matrix})">${plateSvg(W, BOARD.h, BOARD.band, l, t)}</g>`;
+  return shadow + `<g class="pane wave-entry" transform="matrix(${matrix})">${plateSvg(W, l.H, l.band, l, t)}</g>`;
 }
 
 /** The plate's drawing, `w` × `h` units, its silhouettes' band `band` high over its countdown strip. */
 function plateSvg(w: number, h: number, band: number, l: Layout, t: BoardTime): string {
   if (isConsole()) return consolePlateSvg(w, h, band, l, t);
   const { inS, beat } = t, isUrgent = inS < MARK.urgentS;
-  const rim = isUrgent ? 10 + 6 * beat : 6 + 4 * beat, sil = mixSvg(16, 16, w - 32, band - 16, l, 'bold {px}px monospace', t);
+  const rim = isUrgent ? 10 + 6 * beat : 6 + 4 * beat, sil = mixSvg(16, 16, w - 32, l, 'bold {px}px monospace', t);
   const s = Math.ceil(inS), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   return (isUrgent ? `<rect x="-20" y="-20" width="${w + 40}" height="${h + 40}" rx="30" fill="${RED}" opacity="${(0.25 + 0.45 * beat).toFixed(2)}" filter="url(#wave-glow)"/>` : '')
     // Its thickness, its plate (a warning plate's dull red over dark), its silhouettes' field.
@@ -164,17 +161,17 @@ function plateSvg(w: number, h: number, band: number, l: Layout, t: BoardTime): 
 
 /** The plate at the screen's edge toward an entry off the screen, its arrow pointing to it. */
 function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boolean }, l: Layout, t: BoardTime): string {
-  const { w: vw, h: vh } = c.view(), W = widthOf(l);
+  const { w: vw, h: vh } = c.view(), W = l.W;
   // The same board scaled down, never laid out again; held in by its own size and its arrow's, so the arrow stays on
   // the screen.
-  const scale = (BOARD.edge * SIZE.h * (vh / 1080)) / BOARD.h, pw = W * scale, ph = BOARD.h * scale, r = Math.hypot(pw, ph) / 2 + 6, m = r + 26;
+  const scale = BOARD.edge * SIZE.px * (vh / 1080), pw = W * scale, ph = l.H * scale, r = Math.hypot(pw, ph) / 2 + 6, m = r + 26;
   let dx = at.x - vw / 2, dy = at.y - vh / 2;
   if (!at.isVisible) { dx = -dx; dy = -dy; }
   const { x, y } = edgePoint(dx, dy, vw, vh, m), a = Math.atan2(dy, dx);
   // The arrow out of the plate toward the entry, beating.
   const tip = r + 14 + 6 * t.beat, arrow = [[tip, 0], [r - 4, 14], [r - 4, -14]].map(([u, v]) => `${(x + Math.cos(a) * u! - Math.sin(a) * v!).toFixed(1)},${(y + Math.sin(a) * u! + Math.cos(a) * v!).toFixed(1)}`).join(' ');
   return `<g class="pane wave-entry"><polygon points="${arrow}" fill="${RED}"/>`
-    + `<g transform="translate(${(x - pw / 2).toFixed(1)},${(y - ph / 2).toFixed(1)}) scale(${scale.toFixed(4)})">${plateSvg(W, BOARD.h, BOARD.band, l, t)}</g></g>`;
+    + `<g transform="translate(${(x - pw / 2).toFixed(1)},${(y - ph / 2).toFixed(1)}) scale(${scale.toFixed(4)})">${plateSvg(W, l.H, l.band, l, t)}</g></g>`;
 }
 
 /** The plate as a console module (the `console` style, src/ui/consoleBoard.ts): a dark bezel, the wave's vehicles red
@@ -182,7 +179,7 @@ function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boo
  * seconds, the bezel's rim beating red. */
 function consolePlateSvg(w: number, h: number, band: number, l: Layout, t: BoardTime): string {
   const { inS, beat } = t, isUrgent = inS < MARK.urgentS;
-  const inset = 18, sil = mixSvg(inset, inset, w - 2 * inset, band - inset, l, "{px}px Kit, 'Share Tech Mono', monospace", t);
+  const inset = 18, sil = mixSvg(inset, inset, w - 2 * inset, l, "{px}px Kit, 'Share Tech Mono', monospace", t);
   const s = Math.ceil(inS), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const rim = `rgba(255,68,51,${(0.35 + 0.65 * beat).toFixed(2)})`;
   return bezel(w, h, inset, rim) + sil + scanLines(inset, inset, w - 2 * inset, band - inset)
