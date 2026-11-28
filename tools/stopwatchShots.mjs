@@ -64,7 +64,7 @@ try {
       await page.keyboard.press('BracketRight'); await page.waitForTimeout(200); const keyFaster = await read();
       await page.keyboard.press('BracketLeft'); await page.waitForTimeout(200); const keySlower = await read();
       await click('menu'); const menuOpen = await page.evaluate(() => !!document.querySelector('.pause.open'));
-      const ok = before.paused === 'false' && paused.paused === 'true' && resumed.paused === 'false' && faster.speed === '2' && slower.speed === '1' && keyP.paused === 'true' && keySpace.paused === 'false' && keyFaster.speed === '2' && keySlower.speed === '1' && menuOpen;
+      const ok = before.paused === 'false' && paused.paused === 'true' && resumed.paused === 'false' && faster.speed === '4' && slower.speed === '1' && keyP.paused === 'true' && keySpace.paused === 'false' && keyFaster.speed === '4' && keySlower.speed === '1' && menuOpen;
       console.log(`stopwatchShots: presses ${ok ? 'ok' : 'FAILED'}: crown ${paused.paused}/${resumed.paused}, pushers ×${faster.speed}/×${slower.speed}, P ${keyP.paused}, Space ${keySpace.paused}, ] ×${keyFaster.speed}, [ ×${keySlower.speed}, menu ${menuOpen}; told: ${events.join(' ')}`);
       if (!ok) failed = true;
       await page.close();

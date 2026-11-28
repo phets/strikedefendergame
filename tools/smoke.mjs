@@ -205,7 +205,7 @@ try {
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
   if (plateOrdered) fails.push('a click on the stopwatch ordered a strike');
-  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1' || !menuOpens) fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}, menu ${menuOpens}`);
+  if (!plateRuns || !platePauses || fasterShown !== '4' || slowerShown !== '1' || !menuOpens) fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}, menu ${menuOpens}`);
   if (!watchBox.isOn) fails.push(`the stopwatch is not drawn where its hit areas are: drawn ${JSON.stringify(watchBox.drawn)}, hits ${JSON.stringify(watchBox.hits)}`);
   if (notOnPart.length) fails.push(`a stopwatch part's button is not where the part shows: ${notOnPart.join('; ')}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
