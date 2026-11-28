@@ -380,7 +380,7 @@ export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 
 /** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts). */
-const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
+export const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };

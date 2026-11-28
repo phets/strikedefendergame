@@ -71,13 +71,22 @@ export interface OrderContext {
   /** Where the other marks stand on the ground (the positions, the spots, the enemy's groups), for the style whose
    * countdown window keeps clear of them. */
   others?(): XY[];
+  /** Screen points (px) the countdown window keeps clear of besides those: the "!" over a pass under fire. */
+  crowdPx?(): Px[];
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, the seconds to impact, its asset's
    * callsign, and its own weapon (its pattern's shape is drawn by it, not by the weapon picked now). */
   pending(): { laid: Laid; aims: XY[]; inS: number; name?: string; weapon?: WeaponSpec }[];
   /** The passes ordered and still in the air, each with what it will cost (the rules' forecast), to draw as a pass being
    * drawn is: while the clock is paused, so several orders queued in one pause can each be read; none otherwise. */
   inFlight(): PassView[];
+  /** The time to impact and the threat to the pass are drawn in the world (src/ui/columnMarks.ts, threatSign.ts): no
+   * lead marks and no pass line here while a call is drawn. */
+  inWorld?: boolean;
 }
+
+/** The call being drawn, pressed or only aimed (the pointer over the map with the asset ready): as laid, its outline
+ * (null: a line or a point), the vehicle a guided weapon takes, its seconds to impact, its pass's forecast. */
+export interface Aim { laid: Laid; outline: XY[] | null; target: XY | null; inS: number; pass: PassView | null; radius: number }
 
 /** A pass as the order draws it: where it comes in and leaves, its heading, the stretches under fire (m along it from
  * where it comes in) with the vehicles that reach them, the hit points it would lose, whether it would be shot down,
@@ -111,7 +120,7 @@ type Px = { x: number; y: number };
 
 /** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame, in the look of the style in use
  * (src/ui/marks.ts). */
-export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { draw(): string; isDrawing(): boolean } {
+export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { draw(): string; isDrawing(): boolean; aim(): Aim | null } {
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
@@ -299,6 +308,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
 
   return {
     isDrawing: () => !!start,
+    aim() {
+      const from = start ?? (cursor && c.readiness() >= 1 ? cursor : null);
+      if (!from) return null;
+      const w = weapon(), end = start ? cursor ?? start : from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
+      return { laid, outline: outlineOf(w.pattern, laid), target: w.guided ? c.target(from) : null, inS: pass?.impactIn ?? w.toImpact, pass, radius: w.radius };
+    },
     draw() {
       m = marksNow();
       const k = m.call, e = m.enemy;
@@ -307,11 +322,11 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       // The ordered calls: one shows its countdown's window (the one under the pointer, else the newest; none while
       // another call is drawn), the others a tag. The windows keep clear of the other marks and of each other's calls.
       const pending = c.pending(), ends = pending.map(q => [on(q.laid.start), on(offset(q.laid.start, q.laid.heading, q.laid.length, 0))] as const), pointer = cursor ? on(cursor) : null;
-      crowd = [...(c.others?.() ?? []).map(on), ...ends.map(([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))];
+      crowd = [...(c.others?.() ?? []).map(on), ...ends.map(([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })), ...(c.crowdPx?.() ?? [])];
       const touched = pointer ? ends.findIndex(([a, b]) => toSegment(pointer, a, b) < TOUCH_PX) : -1, shown = start ? -1 : touched >= 0 ? touched : pending.length - 1;
       pending.forEach((q, j) => { svg += pattern(q.laid, q.aims, k.pending, q.inS, q.name ?? '', `${q.laid.start.x} ${q.laid.start.y}`, j !== shown, q.weapon); });
       if (start) {
-        for (const v of c.vehiclesIn(weapon().toImpact)) {
+        if (!c.inWorld) for (const v of c.vehiclesIn(weapon().toImpact)) {
           const a = on(v.now), z = on(v.then);
           if (!z.isVisible) continue;
           svg += seg(m, a, z, { rgb: e.leadLine, alpha: 0.25, width: 1 }) + stroke(m, `circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="6"`, { rgb: e.lead, alpha: 0.95, width: 2 });
@@ -320,7 +335,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
         const pass = c.forecast(start, end);
         // Our own units under it: a warning ring round each, and what it would lose on a plate (a cross: destroyed).
         for (const f of c.friendly(start, end)) svg += warning(on(f.at), `${f.isDown ? '✕ ' : ''}−${Math.round(f.loss)}`, `${f.at.x} ${f.at.y}`);
-        if (pass) svg += passSvg(pass);
+        if (pass && !c.inWorld) svg += passSvg(pass);
         // A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.
         const taken = weapon().guided ? c.target(start) : null, inS = pass?.impactIn ?? weapon().toImpact, name = c.callsign?.() ?? '';
         // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away

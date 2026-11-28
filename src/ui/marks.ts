@@ -92,7 +92,7 @@ const CONSOLE: MarkStyle = {
   count: { shape: 'window', rgb: AMBER, core: AMBER_CORE, size: 30, tag: 14, format: 'seconds' },
   pass: { rgb: GREEN, width: 1.6, dash: '3 7', chevrons: true, hot: RED, hotWidth: 5, link: RED, loss: RED_CORE, lossEdge: RED },
   warn: { shape: 'hazard', rgb: AMBER, ink: AMBER_CORE, edge: AMBER, width: 2.6 },
-  enemy: { group: true, march: 0.9, bandFill: 0.1, bandWidth: 1.5, bandAlpha: 0.7, bandUnder: 0.4, rgb: RED, core: RED_CORE, lead: RED, leadLine: RED, gun: RED, missile: RED, markEdge: '40,0,0', ring: 2, ringThreat: 2.6, reach: 0.03, reachThreat: 0.07 },
+  enemy: { group: true, march: 0.9, bandFill: 0.1, bandWidth: 1.5, bandAlpha: 0.7, bandUnder: 0.4, rgb: RED, core: RED_CORE, lead: RED, leadLine: RED, gun: '255,170,40', missile: '190,110,255', markEdge: '40,0,0', ring: 2, ringThreat: 2.6, reach: 0.03, reachThreat: 0.07 },
   air: { tracer: AMBER_CORE, trail: '240,240,240', smoke: '60,60,60', ownTrail: GREEN_CORE, head: GREEN_CORE, headEdge: GREEN, flash: '255,240,190' },
   chip: { ours: '14,70,40', lost: '90,16,10', ink: GREEN_CORE, arc: GREEN, plane: GREEN, planeDark: '4,26,14', planeInk: GREEN_CORE },
 };
