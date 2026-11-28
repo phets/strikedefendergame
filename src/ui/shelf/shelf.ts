@@ -22,7 +22,9 @@ import type { AssetView } from '../../game/hudModel';
 import { MODEL_OF } from '../../render/units/modelIds';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
+import type { StarView } from '../../game/starView';
 import { painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
+import { moneyEnd, starsEnd } from './shelfEnds';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
@@ -39,7 +41,8 @@ export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
 
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it. */
 export async function loadShelf(renderer: THREE.WebGPURenderer) {
-  const { scene, stands } = await shelfScene(renderer);
+  const { scene, stands, money, stars, shelf } = await shelfScene(renderer);
+  const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
   const picture = new THREE.RenderTarget(64, 64, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -55,7 +58,7 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
   const card = new THREE.Mesh(plane, cardMat);
   card.renderOrder = 9;
   const group = new THREE.Group(); group.add(card);
-  const model = { scene, stands, camera, picture, card, group, renderer };
+  const model = { scene, stands, ends, camera, picture, card, group, renderer };
   // Its pipelines built here, behind the table, not on the battle's first frame.
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   drawShelf(model);
@@ -158,10 +161,11 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     /** Places the shelf in a view's overlay (its camera; the card in its scene). */
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },
     rebuild,
-    /** Each stand's look for this frame, from the panels' model: no words. */
-    update(views: readonly AssetView[]) {
+    /** Each stand's look for this frame, and the money's and the stars' ends, from the panels' model: no words. */
+    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[] }) {
       const now = performance.now() / 1000;
-      let key = '', isMoving = false;
+      let key = '', isMoving = model.ends.money.show(purse.money, now);
+      isMoving = model.ends.stars.show(purse.stars, now) || isMoving;
       slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], now) || isMoving; key += `${s.ringKey}|`; });
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.
       const was = away;

@@ -52,10 +52,10 @@ export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D
 }
 
 /** The parts of a file's group named `name`, or `name_<n>` (three's loader makes repeated names unique). */
-const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
+export const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
 /** Every mesh's materials under `o` named `name`, each cloned (its own for this stand, its colour kept as
  * `userData.base`) and put back. */
-function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
+export function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
   const own: THREE.MeshStandardMaterial[] = [];
   o.traverse(q => {
     const mesh = q as THREE.Mesh;
@@ -67,7 +67,7 @@ function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMateri
 }
 
 /** The shelf's scene: its lights, 3D Models' shelf, the stands; returns them for the shelf to dress. */
-export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[] }> {
+export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[]; money: THREE.Object3D; stars: THREE.Object3D; shelf: THREE.Group }> {
   const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.45;
@@ -97,7 +97,7 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
     tag.position.set(...(TAG.middle.map(v => v * (1 - TAG.scale)) as [number, number, number]));
     return { air, gun, socket, tag, label: printer(tag) };
   });
-  return { scene, stands };
+  return { scene, stands, money, stars, shelf };
 }
 
 /** The tag card's size, px (their card: 130 × 23 mm, u along it, v from its top edge down), its colour (the file's
@@ -105,33 +105,43 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
  * the file's, about its middle (the file's 23 mm card is 8 px high on the screen: its print unread), and that middle, m. */
 const TAG = { w: 1024, h: 181, card: '#cbbf9f', ink: '#14120e', name: 150, key: 96, scale: 1.5, middle: [0, -0.003, 0.165] } as const;
 
-/** How to print on bay tag `tag`: its card given a canvas of its own, a callsign printed across it in the kit's
- * stencil, its key number small at its left edge (a label). */
-function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
-  const canvas = Object.assign(document.createElement('canvas'), { width: TAG.w, height: TAG.h }), map = new THREE.CanvasTexture(canvas);
+/** A card of the file's (`tag`, its `tag_card` material) made to take print: a canvas of `w` × `h` px as its map, lit by
+ * the room only (the file's card glows a little, which washed its print out). Returns the canvas's pen, the card's
+ * colour and ink, and `commit` to show what was drawn. */
+export function cardCanvas(tag: THREE.Object3D, w: number, h: number) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
-  const [card] = ownMaterials(tag, /^tag_card$/);
-  // (Lit by the room only: the file's card glows a little, which washed its print out.)
-  if (card) { card.map = map; card.color.set(0xffffff); card.emissive.set(0x000000); card.emissiveMap = null; card.roughness = 0.85; card.metalness = 0; }
+  for (const card of ownMaterials(tag, /^tag_card$/)) { card.map = map; card.color.set(0xffffff); card.emissive.set(0x000000); card.emissiveMap = null; card.roughness = 0.85; card.metalness = 0; }
+  const g = canvas.getContext('2d')!;
+  return {
+    g, card: TAG.card, ink: TAG.ink,
+    /** Text `t` printed in ink at (`x`, `y`), no wider than `max` (the kit's digits are a lighter cut than its
+     * capitals: stroked as well, to one weight `weight` px). */
+    print(t: string, x: number, y: number, max?: number, weight = 7) { g.fillText(t, x, y, max); g.lineWidth = weight; g.strokeText(t, x, y, max); },
+    commit() { map.needsUpdate = true; },
+  };
+}
+
+/** How to print on bay tag `tag`: a callsign printed across it in the kit's stencil, its key number small at its left
+ * edge (a label). */
+function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
+  const pen = cardCanvas(tag, TAG.w, TAG.h), g = pen.g;
   let printed = '';
   return async (callsign, key) => {
     if (printed === `${key}${callsign}`) return;
     printed = `${key}${callsign}`;
     await kitFace();
-    const g = canvas.getContext('2d')!;
     g.fillStyle = TAG.card; g.fillRect(0, 0, TAG.w, TAG.h);
     g.fillStyle = g.strokeStyle = TAG.ink; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    // (The kit's digits are a lighter cut than its capitals: each print stroked as well, to one weight.)
-    const ink = (t: string, x: number, y: number, max?: number) => { g.fillText(t, x, y, max); g.lineWidth = 7; g.strokeText(t, x, y, max); };
-    g.font = `${TAG.key}px Kit`; g.textAlign = 'center'; ink(String(key), 62, TAG.h / 2 + 6);
+    g.font = `${TAG.key}px Kit`; g.textAlign = 'center'; pen.print(String(key), 62, TAG.h / 2 + 6);
     g.fillRect(120, 26, 6, TAG.h - 52);
-    g.font = `${TAG.name}px Kit`; ink(callsign.toUpperCase(), (124 + TAG.w - 40) / 2, TAG.h / 2 + 6, TAG.w - 200);
-    map.needsUpdate = true;
+    g.font = `${TAG.name}px Kit`; pen.print(callsign.toUpperCase(), (124 + TAG.w - 40) / 2, TAG.h / 2 + 6, TAG.w - 200);
+    pen.commit();
   };
 }
 
 /** The kit's stencil face loaded (the page adds it on its own time, src/ui/kit.ts): waited for up to 10 s. */
-async function kitFace(): Promise<void> {
+export async function kitFace(): Promise<void> {
   const isIn = () => [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Kit' && f.status === 'loaded');
   for (let k = 0; k < 50 && !isIn(); k++) await new Promise(r => setTimeout(r, 200));
   await document.fonts.load(`${TAG.name}px Kit`, 'HOG 0123456789').catch(() => undefined);
