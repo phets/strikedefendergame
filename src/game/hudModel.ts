@@ -11,6 +11,7 @@
  */
 import { isFree } from '../rules/ground';
 import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { earlyBonus, isCallOpen } from '../rules/earlyCall';
 import type { StarView } from './starView';
 
 /** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done;
@@ -42,8 +43,10 @@ export interface HudModel {
   money: number;
   /** The waves sent so far (the current wave's number). */
   wave: number;
-  /** The next wave: where it comes in, its seconds to come, its vehicles; none once the battle is lost. */
-  next: { at: { x: number; y: number }; inS: number; mix: string[] } | null;
+  /** The next wave: where it comes in, its seconds to come, its vehicles, and the early call (src/rules/earlyCall.ts):
+   * whether it may be called now (the field clear, more than EARLY_MIN_S to come) and what calling it now would pay (0
+   * when it may not; the wave card's time strip turns gold and pressable while `canCall`); none once the battle is lost. */
+  next: { at: { x: number; y: number }; inS: number; mix: string[]; canCall: boolean; callBonus: number } | null;
   /** Each wave in play (sent, not yet beaten): where its foremost running vehicle is (its entry before any has come
    * in), that vehicle's type and how many of the wave still run. Its chip holds on it until it is beaten. */
   inPlay: { wave: number; at: { x: number; y: number }; type: string; left: number }[];
@@ -141,7 +144,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     money: s.money,
     wave: s.sent,
     inPlay,
-    next: b.waves && !isLost(s) && first && Number.isFinite(s.nextColumn) ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
+    next: b.waves && !isLost(s) && first && Number.isFinite(s.nextColumn) ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent), canCall: isCallOpen(s, b), callBonus: earlyBonus(s, b) } : null,
     shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i), short: Math.max(0, i.price - s.money) })), ...unitItems(s, b, p.spot ?? null)],
     hold: Math.max(0, s.hold / Math.max(1e-9, b.position.hold)), beaten: s.beaten.length, isOver: isLost(s) || !!p.isEnded,
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
