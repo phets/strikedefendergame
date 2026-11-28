@@ -41,3 +41,8 @@ src/audio/voices/*.mp3: generated with ElevenLabs (elevenlabs.io) on a paid plan
 premade voices (Roger, Liam, Eric, Brian, Chris, Callum, Will, Adam, Matilda) and eleven_multilingual_v2. The lines are
 the Writer's (radio-lines.md), and src/audio/voices/manifest.json lists each clip (tools/voices/README.md).
 "Voices generated with ElevenLabs."
+
+**For now (the owner's choice, 2026-11-28):** the 135 clips in src/audio/voices are the Writer's FREE-PLAN trial,
+merged so that the owner's private test builds play the radio. Free-plan output is non-commercial and must carry the
+credit above. These clips are for the private, unreleased builds only: the paid month regenerates every clip
+before any release, commercial or public, and replaces these.
