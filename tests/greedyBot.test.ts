@@ -1,31 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { lookBalance, newBattle, shopOf, type Balance } from '../src/rules/battle';
-import { play } from '../src/rules/bot';
+import { play, valueOf } from '../src/rules/bot';
 import { routeOf } from '../src/rules/road';
 
-// A video game's scripted player: the greedy bot saves up for the dearest thing its own play can use, and never buys
-// what it would not use (the BRIDGE trace of 2026-11-28: WEASELs bought and never flown).
+// A video game's scripted player: the greedy bot saves up for the best value for money among what its own play can
+// use, and never buys what it would not use (the BRIDGE trace of 2026-11-28: WEASELs bought and never flown).
 const B = lookBalance(balance as unknown as Balance), route = routeOf([[3000, 0], [0, 0]]);
 const isAaOnly = (asset: string) => B.assets.find(a => a.id === asset)?.weapon.guided?.only === 'aa';
 const usable = shopOf(B).filter(i => !isAaOnly(i.asset)), aaOnly = shopOf(B).filter(i => isAaOnly(i.asset));
-const dearest = [...usable].sort((p, q) => q.price - p.price)[0]!;
+const best = [...usable].sort((p, q) => valueOf(B, q.asset) / q.price - valueOf(B, p.asset) / p.price)[0]!;
 
 describe('the greedy bot', () => {
   it('has something to save for, and the table has an anti-aircraft-only missile it must not buy', () => {
-    expect(dearest.price).toBeGreaterThan(0);
+    expect(best.price).toBeGreaterThan(0);
+    for (const i of aaOnly) expect(valueOf(B, i.asset)).toBe(0);
     expect(aaOnly.length).toBeGreaterThan(0);
   });
 
-  it('buys nothing while the money covers only cheaper things, then the dearest it can use', () => {
+  it('buys nothing while the money falls short of the best value, then that', () => {
     const s = newBattle([route], B, 1);
-    s.money = dearest.price - 1;
+    s.money = best.price - 1;
     play(s, B, 'greedy');
     expect(s.arriving).toEqual([]);
-    expect(s.money).toBe(dearest.price - 1);
-    s.money = dearest.price;
+    expect(s.money).toBe(best.price - 1);
+    s.money = best.price;
     play(s, B, 'greedy');
-    expect(s.arriving.map(r => r.asset.id.replace(/-.*/, ''))).toEqual([dearest.asset]);
+    expect(s.arriving.map(r => r.asset.id.replace(/-.*/, ''))).toEqual([best.asset]);
   });
 
   it('never buys a missile that takes only anti-aircraft, whatever the money', () => {

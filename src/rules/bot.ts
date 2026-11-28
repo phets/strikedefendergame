@@ -7,9 +7,11 @@
  * - `careful`: anti-aircraft first (artillery on them, missiles on them), then bombs on the column's lead where it will be;
  *   buys a light and a heavy artillery battery, a WEASEL once a missile launcher is seen, then the aircraft it has
  *   fewest of while a flight slot is free, keeping a reserve;
- * - `greedy`: bombs the column's lead whatever covers it, and saves up for the dearest thing its own play can use (no
- *   missile that takes only anti-aircraft: it never strikes those), buying nothing cheaper meanwhile (the trace of
- *   2026-11-28: buying the dearest thing it could at once, it filled BRIDGE with WEASELs it never flew);
+ * - `greedy`: bombs the column's lead whatever covers it, and saves up for the best value for money among what its
+ *   own play can use (`valueOf`: the damage it can deliver a minute, per unit of price; never a missile that takes
+ *   only anti-aircraft, since it never strikes those), buying nothing else meanwhile. The owner, 2026-11-28: "This is a
+ *   stupid tactic, not a greedy one", of the old greedy, which bought the dearest thing it could at once and filled
+ *   BRIDGE with WEASELs it never flew;
  * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
@@ -92,9 +94,10 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   }
   const shop = shopOf(b);
   if (how === 'greedy') {
-    // The dearest item it would use that has a place free (canBuy at no price: the money is what it saves for).
-    const dear = shop.filter(i => b.assets.find(a => a.id === i.asset)?.weapon.guided?.only !== 'aa' && canBuy(s, { ...i, price: 0 })).sort((p, q) => q.price - p.price)[0];
-    if (dear && s.money >= dear.price) buy(s, dear.id);
+    // The best value for money it would use, among the items with a place free (canBuy at no price: the money is what
+    // it saves for).
+    const best = shop.filter(i => canBuy(s, { ...i, price: 0 })).map(i => ({ i, v: valueOf(b, i.asset) / Math.max(1, i.price) })).filter(q => q.v > 0).sort((p, q) => q.v - p.v)[0]?.i;
+    if (best && s.money >= best.price) buy(s, best.id);
   } else {
     // A battery of each kind first, a WEASEL once a missile launcher is seen, then the aircraft it has fewest of,
     // keeping a reserve to buy back a lost one.
@@ -106,6 +109,17 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
   }
+}
+
+/** What an asset is worth to a bot that strikes the column's lead: the damage it can deliver a minute, its weapon's
+ * damage times its hits a release (the pattern's count, and the vehicles at the column's gap one hit's radius reaches)
+ * times its rounds, over a sortie (a pass a round, `turn` s apart, then the rearm). 0 for a missile that takes only
+ * anti-aircraft (it never strikes those) and for an asset the table does not have. */
+export function valueOf(b: Balance, asset: string): number {
+  const a = b.assets.find(q => q.id === asset);
+  if (!a || a.weapon.guided?.only === 'aa') return 0;
+  const w = a.weapon, hits = ('count' in w.pattern ? w.pattern.count : 1) * Math.max(1, (2 * w.radius) / b.column.gap);
+  return (60 * w.damage * hits * w.rounds) / Math.max(1, w.rounds * a.turn + a.rearm);
 }
 
 /** Fills the free field spots with ground units while the money covers one and `reserve` more: an anti-tank team
