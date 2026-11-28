@@ -27,8 +27,7 @@ describe('the roster', () => {
     expect(shopOf(SHIPPED).map(i => i.asset)).toEqual(SHIPPED.assets.map(a => a.id));
   });
   it('names each aircraft’s 3D model, kept by its copies and by one shot down', () => {
-    // (The C-130 flies the B-52's model as a stand-in until its own arrives.)
-    expect(SHIPPED.assets.filter(a => a.pass).map(a => a.model)).toEqual(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1', 'b52']);
+    expect(SHIPPED.assets.filter(a => a.pass).map(a => a.model)).toEqual(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1', 'c130']);
     const s = newBattle([route], { ...SHIPPED, fleet: { start: ['viper', 'viper'] } }, 1);
     expect(s.fleet.map(a => modelOf(s, a.id))).toEqual(['f16', 'f16']);
     s.fleet = [];

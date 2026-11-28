@@ -11,7 +11,7 @@ import type { AircraftPose } from '../view';
 
 /** The model each aircraft type flies (src/balance.json assets' ids; a copy's id is its template's and a number), for
  * poses without the roster's `model`. */
-export const MODEL_OF: Readonly<Record<string, string>> = { hog: 'a10', viper: 'f16', pig: 'f111', weasel: 'f4g', buff: 'b52', cobra: 'ah1', c130: 'b52' };
+export const MODEL_OF: Readonly<Record<string, string>> = { hog: 'a10', viper: 'f16', pig: 'f111', weasel: 'f4g', buff: 'b52', cobra: 'ah1', c130: 'c130' };
 
 /** The model id an aircraft pose is drawn by: its own `model`, else its asset's type's (MODEL_OF), else none. */
 export function modelOf(a: AircraftPose): string | undefined {
