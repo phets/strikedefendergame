@@ -12,7 +12,7 @@ over a pass under fire. The aircraft is not in the file: the game parents the pi
 Blender, headless, every path absolute:
   blender -b --factory-startup --python gen_hitvignette.py -- <out.glb>
 """
-import bpy, bmesh, sys, math, random
+import bpy, bmesh, json, math, os, random, struct, sys
 from mathutils import Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1:][0]
@@ -65,7 +65,9 @@ def lump(name, r, seed, m, spikes=0, rough=0.22):
 # ---------------------------------------------------------------- the parts (Blender: -Y is glTF +Z, i.e. the tail)
 root = obj("vignette")
 mount = obj("mount", parent=root)
+mount.rotation_mode = "YXZ"                                       # roll about the body first, then the pitch, then the heading
 anchor = obj("puff_anchor", parent=mount, loc=(0, -0.45, 0.02))  # a stand-in place: the game moves it to smoke_1
+obj("damage_anchor", parent=mount, loc=(0.14, 0.04, 0.02))      # where burst 1 hits, the right wing root: the extra smoke or flame
 puffs = [obj(f"puff_{k}", lump(f"puff_{k}", 0.055, 5 + k, SMOKE, rough=0.2), parent=anchor) for k in (1, 2, 3)]
 BURSTS = [  # where (around the mount), its size, when it pops (s)
     ((0.38, 0.26, 0.18), 0.12, 0.00),
@@ -79,62 +81,145 @@ for k, (at, r, t0) in enumerate(BURSTS, 1):
     bursts.append((b, f, t0))
 
 
-# ---------------------------------------------------------------- the clip
+# ---------------------------------------------------------------- the clips
+LOST = 1.6
+
+
 def key(o, path, t, v):
     setattr(o, path, v); o.keyframe_insert(data_path=path, frame=round(t * FPS))
 
 
-def pop(o, t0, grow, hold, shrink, peak=1.0):
-    """Scale 0 until t0, up to `peak` by t0+grow, held, down to 0 by the end of `shrink`."""
+def pop(o, t0, grow, hold, shrink, end, peak=1.0):
+    """Scale 0 until t0, up to `peak` by t0+grow, held, down to 0 by the end of `shrink`, 0 at `end`."""
     z = (1e-4,) * 3
-    key(o, "scale", 0, z); key(o, "scale", max(0, t0 - 1 / FPS), z) if t0 > 0 else None
+    key(o, "scale", 0, z)
+    if t0 > 0:
+        key(o, "scale", t0 - 1 / FPS, z)
     key(o, "scale", t0 + grow, (peak,) * 3); key(o, "scale", t0 + grow + hold, (peak * 1.12,) * 3)
-    key(o, "scale", t0 + grow + hold + shrink, z); key(o, "scale", LOOP, z)
+    key(o, "scale", t0 + grow + hold + shrink, z); key(o, "scale", end, z)
 
 
-for b, f, t0 in bursts:
-    pop(b, t0, 0.05, 0.14, 0.22)
-    pop(f, t0, 0.02, 0.02, 0.05, 1.3)
-# The jolt and the bank: knocked up and right by burst 1, rolled 30 degrees, the nose dropped; settled by 1.0 s.
-for t, loc, rot in ((0.00, (0, 0, 0), (0, 0, 0)),
-                    (0.07, (0, 0, 0), (0, 0, 0)),
-                    (0.11, (-0.05, 0, 0.05), (math.radians(-8), math.radians(-20), 0)),
-                    (0.30, (-0.03, 0, 0.02), (math.radians(-6), math.radians(-40), math.radians(5))),
-                    (0.36, (-0.035, 0, 0.025), (math.radians(-7), math.radians(-34), math.radians(4))),   # burst 2's shudder
-                    (0.62, (-0.02, 0, 0.0), (math.radians(-3), math.radians(-22), math.radians(2))),
-                    (1.00, (0, 0, 0), (0, 0, 0)), (LOOP, (0, 0, 0), (0, 0, 0))):
-    key(mount, "location", t, loc); key(mount, "rotation_euler", t, rot)
-# The smoke from the exhaust: three small puffs out one after another from 0.12 s, each drifting back and up as it
-# grows, the last gone by 1.15 s (a short trail, not a ball).
-for k, p in enumerate(puffs):
-    t0 = 0.12 + 0.12 * k
-    for t, sc_, loc in ((0.0, 1e-4, (0, 0, 0)), (t0 - 0.01, 1e-4, (0, 0, 0)), (t0 + 0.06, 1.0, (0, -0.05, 0.0)),
-                        (t0 + 0.45, 1.7, (0, -0.30, 0.05)), (min(t0 + 0.8, 1.15), 1e-4, (0, -0.42, 0.08)), (LOOP, 1e-4, (0, 0, 0))):
-        key(p, "scale", t, (sc_,) * 3); key(p, "location", t, loc)
-for o in [mount] + puffs + [x for b, f, _ in bursts for x in (b, f)]:
-    for fc in o.animation_data.action.fcurves if hasattr(o.animation_data.action, "fcurves") else []:
-        for kp in fc.keyframe_points:
-            kp.interpolation = "BEZIER"
-
-bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_animations=True,
-                          export_animation_mode="SCENE", export_frame_range=True, export_force_sampling=True,
-                          export_apply=False, export_materials="EXPORT")
+def puff_keys(t_first, every, life, end, big=1.7):
+    """The smoke from the exhaust: three small puffs out one after another, each drifting back and up as it grows."""
+    for k, p in enumerate(puffs):
+        t0 = t_first + every * k
+        for t, sc_, loc in ((0.0, 1e-4, (0, 0, 0)), (t0 - 0.01, 1e-4, (0, 0, 0)), (t0 + 0.06, 1.0, (0, -0.05, 0.0)),
+                            (t0 + life * 0.55, big, (0, -0.30, 0.05)), (min(t0 + life, end - 0.05), 1e-4, (0, -0.42, 0.08)), (end, 1e-4, (0, 0, 0))):
+            key(p, "scale", t, (sc_,) * 3); key(p, "location", t, loc)
 
 
-def one_clip(path):
-    """The exporter's animations (one per object's action) merged into the one clip `hit`, by patching the GLB's JSON."""
-    import json, struct
+def rad(*a):
+    return tuple(math.radians(x) for x in a)
+
+
+def hit():
+    """The loop: burst 1 by the nose's right, the jolt and a 40 degree bank, bursts 2 and 3, settled by 1.0 s."""
+    for b, f, t0 in bursts:
+        pop(b, t0, 0.05, 0.14, 0.22, LOOP); pop(f, t0, 0.02, 0.02, 0.05, LOOP, 1.3)
+    for t, loc, rot in ((0.00, (0, 0, 0), (0, 0, 0)), (0.07, (0, 0, 0), (0, 0, 0)),
+                        (0.11, (-0.05, 0, 0.05), rad(-8, -20, 0)), (0.30, (-0.03, 0, 0.02), rad(-6, -40, 5)),
+                        (0.36, (-0.035, 0, 0.025), rad(-7, -34, 4)),                    # burst 2's shudder
+                        (0.62, (-0.02, 0, 0.0), rad(-3, -22, 2)), (1.00, (0, 0, 0), (0, 0, 0)), (LOOP, (0, 0, 0), (0, 0, 0))):
+        key(mount, "location", t, loc); key(mount, "rotation_euler", t, rot)
+    puff_keys(0.12, 0.12, 0.8, LOOP)
+    return LOOP
+
+
+def lost():
+    """Once: burst 1 and the jolt, then it rolls over the hit wing and falls, nose down, out of the r 1.3 sphere."""
+    for (b, f, t0), at in zip(bursts, (0.0, 0.18, 0.40)):
+        pop(b, at, 0.05, 0.14, 0.22, LOST); pop(f, at, 0.02, 0.02, 0.05, LOST, 1.3)
+    for t, loc, rot in ((0.00, (0, 0, 0), (0, 0, 0)), (0.07, (0, 0, 0), (0, 0, 0)),
+                        (0.12, (-0.05, 0, 0.06), rad(-6, -30, 0)), (0.45, (0.02, 0.05, -0.10), rad(-25, -110, 10)),
+                        (0.90, (0.10, 0.15, -0.65), rad(-50, -190, 20)), (1.30, (0.18, 0.22, -1.55), rad(-65, -250, 25)),
+                        (LOST, (0.22, 0.25, -2.40), rad(-75, -290, 30))):
+        key(mount, "location", t, loc); key(mount, "rotation_euler", t, rot)
+    puff_keys(0.10, 0.10, 0.7, LOST, big=2.2)
+    return LOST
+
+
+def clear():
+    for o in sc.objects:
+        o.animation_data_clear()
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    mount.location = (0, 0, 0); mount.rotation_euler = (0, 0, 0)
+
+
+def reach(end):
+    """The farthest any part goes from the root over 0..end s, the aircraft taken as a 1 x 1 x 0.3 box on the mount."""
+    proxy = [Vector((x, y, z)) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.15, 0.15)]
+    far = 0.0
+    for fr in range(0, round(end * FPS) + 1):
+        sc.frame_set(fr)
+        pts = [mount.matrix_world @ p for p in proxy]
+        for o in sc.objects:
+            if o.type == "MESH" and min(o.matrix_world.to_scale()) > 1e-3:
+                pts += [o.matrix_world @ v.co for v in o.data.vertices]
+        far = max(far, max(p.length for p in pts))
+    return far
+
+
+def export(path, end):
+    sc.frame_end = round(end * FPS)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_animations=True,
+                              export_animation_mode="SCENE", export_frame_range=True, export_force_sampling=True,
+                              export_apply=False, export_materials="EXPORT")
+
+
+def read(path):
     raw = open(path, "rb").read()
-    n = struct.unpack_from("<I", raw, 12)[0]; g = json.loads(raw[20:20 + n]); rest = raw[20 + n:]
-    clip = {"name": "hit", "channels": [], "samplers": [], "extras": {"loop": LOOP, "fps": FPS}}
-    for a in g.get("animations", []):
-        base = len(clip["samplers"]); clip["samplers"] += a["samplers"]
-        clip["channels"] += [dict(c, sampler=c["sampler"] + base) for c in a["channels"]]
-    g["animations"] = [clip]
-    js = json.dumps(g, separators=(",", ":")).encode(); js += b" " * ((4 - len(js) % 4) % 4)
-    body = struct.pack("<I", len(js)) + b"JSON" + js + rest
+    n = struct.unpack_from("<I", raw, 12)[0]; g = json.loads(raw[20:20 + n])
+    m = struct.unpack_from("<I", raw, 20 + n)[0]
+    return g, bytearray(raw[28 + n:28 + n + m])
+
+
+def pad(b, fill):
+    b.extend(fill * ((4 - len(b) % 4) % 4))
+
+
+def write(path, g, bin_):
+    pad(bin_, b"\0"); g["buffers"][0]["byteLength"] = len(bin_)
+    js = bytearray(json.dumps(g, separators=(",", ":")).encode()); pad(js, b" ")
+    body = struct.pack("<I", len(js)) + b"JSON" + bytes(js) + struct.pack("<I", len(bin_)) + b"BIN\0" + bytes(bin_)
     open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
 
 
-one_clip(OUT)
+def one_clip(g, name, end):
+    """The exporter's animations (one per object's action) merged into the one clip `name`."""
+    clip = {"name": name, "channels": [], "samplers": [], "extras": {"length": end, "fps": FPS, "loop": name == "hit"}}
+    for a in g.get("animations", []):
+        base = len(clip["samplers"]); clip["samplers"] += a["samplers"]
+        clip["channels"] += [dict(c, sampler=c["sampler"] + base) for c in a["channels"]]
+    return clip
+
+
+def merge(into, frm, clip):
+    """Clip `clip` of file `frm` (the same nodes, in the same order) added to file `into`, its keyframes' data copied."""
+    g, b = into; g2, b2 = frm
+    done = {}
+    for smp in clip["samplers"]:
+        for k_ in ("input", "output"):
+            i = smp[k_]
+            if i not in done:
+                a = dict(g2["accessors"][i]); bv = dict(g2["bufferViews"][a["bufferView"]])
+                pad(b, b"\0"); o0 = bv.get("byteOffset", 0)
+                bv["byteOffset"] = len(b); b.extend(b2[o0:o0 + bv["byteLength"]])
+                g["bufferViews"].append(bv); a["bufferView"] = len(g["bufferViews"]) - 1
+                g["accessors"].append(a); done[i] = len(g["accessors"]) - 1
+            smp[k_] = done[i]
+    g["animations"].append(clip)
+
+
+tmp = OUT + ".lost.glb"
+end_hit = hit(); far_hit = reach(end_hit); export(OUT, end_hit)
+clear()
+end_lost = lost(); far_lost = reach(0.30); export(tmp, end_lost)
+sc.frame_set(round(end_lost * FPS)); mount_out = mount.matrix_world.translation.length
+A, B = read(OUT), read(tmp)
+A[0]["animations"] = [one_clip(A[0], "hit", end_hit)]
+merge(A, B, one_clip(B[0], "lost", end_lost))
+write(OUT, *A)
+os.remove(tmp)
+print("reach: hit %.2f, lost's first 0.3 s %.2f (sphere 1.3); lost ends with the mount %.2f from the root" % (far_hit, far_lost, mount_out))
 print("triangles", sum(len(o.data.polygons) for o in sc.objects if o.type == "MESH"))
