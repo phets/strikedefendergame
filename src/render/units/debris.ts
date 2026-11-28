@@ -21,6 +21,8 @@ import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { LoosePuff } from './smoke';
 import { announceNearMiss } from '../nearMiss';
 import { uploadUsed } from '../uploadUsed';
+import balance from '../../balance.json';
+import { heaviestShellM, type Balance } from '../../rules/battle';
 
 /** The pieces: how many a kill and a big blast throw (at the full level), the most at once, the pull down, m/s², the
  * bounce kept, the ground's slide (its speed's share lost each second), how long a piece lies, s, how long it sinks
@@ -34,9 +36,12 @@ export const DEBRIS = { kill: 16, blast: 6, most: 420, g: 9.8, bounce: 0.35, sli
 export const NEAR = { every: 25, centre: 0.45, size: 2.6, rise: 0.75, ahead: 70, side: 8, speed: 160, beside: 4, hideM: 3 } as const;
 /** A hot piece: how long it glows, s, its glow's colour at its hottest, and the share of the pieces thrown hot. */
 const HOT = { s: 1.8, glow: [3.2, 1.1, 0.25], share: 0.6 } as const;
-/** How fast the pieces are thrown, m/s: the least and its spread, a kill's and a big blast's (out past the fireball,
- * which is 60 m and more across). */
+/** How fast the pieces are thrown, m/s: the least and its spread, a kill's and a big blast's (out past the fireball of
+ * a blast the heaviest shell's radius or more, BIG_M). */
 const SPEED = { kill: [30, 40], blast: [28, 34] } as const;
+/** A big blast, m: the heaviest shell's radius or more (the 203 mm and the heaviest bombs) throws pieces at the camera
+ * (src/rules/battle.ts heaviestShellM: it follows the balance table). */
+const BIG_M = heaviestShellM(balance as unknown as Balance);
 /** The quality ladder's levels: the share of the pieces thrown. */
 const SHARE = { full: 1, lite: 0.5, least: 0.25 } as const;
 /** The pieces' colours: metal (dark olive steel, burnt), wheel rubber, earth; and their smoke's. */
@@ -233,7 +238,7 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
         const h = landed[k]!;
         if (h.radius < 30 || time - h.t > 2) continue;
         blast(h, time);
-        if (h.radius >= 60 && isRunning) nearMiss(h, time, camera);
+        if (h.radius >= BIG_M && isRunning) nearMiss(h, time, camera);
       }
       taken = landed.length;
       puffs.length = 0;

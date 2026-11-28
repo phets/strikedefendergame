@@ -6,5 +6,7 @@
   "aaQuick": { "label": "AA DOWN", "picto": "cond-airdefence" },
   "tempo": { "label": "TEMPO", "picto": "cond-time" },
   "thrift": { "label": "SPEND", "picto": "cond-thrift" },
-  "multiKill": { "label": "MULTI", "picto": "cond-multi" }
+  "multiKill": { "label": "MULTI", "picto": "cond-multi" },
+  "early": { "label": "EARLY", "picto": "cond-time" },
+  "overlap": { "label": "AT ONCE", "picto": "cond-line" }
 }
