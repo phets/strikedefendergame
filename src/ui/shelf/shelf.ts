@@ -22,7 +22,7 @@ import type { AssetView } from '../../game/hudModel';
 import { MODEL_OF } from '../../render/units/modelIds';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
-import { painted, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
+import { painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
@@ -39,7 +39,7 @@ export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
 
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it. */
 export async function loadShelf(renderer: THREE.WebGPURenderer) {
-  const { scene, stands } = shelfScene(renderer);
+  const { scene, stands } = await shelfScene(renderer);
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
   const picture = new THREE.RenderTarget(64, 64, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -172,9 +172,9 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
 
   /** Stand `st` (slot `s`, index `k`) for asset view `a` at time `now`; whether it moves (the picked bob). */
   function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, now: number): boolean {
-    const unit = s.unit, state = a?.state.kind ?? 'idle';
-    // An empty slot: its bare socket only (room to buy); a stand for a unit that exists.
-    st.group.visible = !!a; st.socket.visible = !a;
+    const unit = s.unit, state = a?.state.kind ?? 'idle', p = partsOf(st, s.isGun);
+    // An empty bay: its recess only (room to buy); a stand, the aircraft's or the gun's, for a unit that exists.
+    st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.socket.visible = !a;
     let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down' && !(a.state.kind === 'ready' && a.state.isAway), storesShown = 1;
     if (a?.state.kind === 'inbound') { s.firstIn = Math.max(s.firstIn, a.state.inS); ring = 1 - a.state.inS / Math.max(1e-6, s.firstIn); onStand = false; } else s.firstIn = 0;
     // (Away exactly while its aircraft is in the world; on its stand only for the real rearm: the rules' own phases.)
@@ -184,12 +184,15 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
     const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}`;
     if (ringKey !== s.ringKey) {
-      setRing(st, ring, kind);
+      setRing(p, ring, kind);
       const lost = state === 'down';
-      st.band.visible = lost; st.rod.visible = !s.isGun && !lost;
-      st.wood.color.setScalar(lost ? 0.13 : 1);
+      p.band.visible = lost; if (p.rod) p.rod.visible = !lost;
+      p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
       const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
-      st.pips.forEach((p, j) => { p.visible = !lost && j < Math.min(6, most); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
+      p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
+      // (A gun's rack: its shells back one by one as it reloads, none once it is lost.)
+      const shells = Math.ceil(storesShown * p.shells.length);
+      p.shells.forEach((q, j) => { q.visible = !lost && j < shells; });
       s.ringKey = ringKey;
     }
     if (unit) {

@@ -1,29 +1,42 @@
 /**
  * The unit shelf's own scene (a video game; the owner's design of 2026-11-28, docs in the lead's notes,
- * unit-shelf-brief.md): a varnished walnut rail with a felt top, six stands on it, lit by the room's lamp from above
- * and the left. Each stand: a turned wooden base with a ring inlay (the time a unit is away or reloading), a row of
- * pips (its rounds), a short rod for an aircraft, a mourning band when its unit is lost. The geometry is a stand-in
- * until 3D Models' shelf and stands (their stands file in props, and the shelf's own) replace it; its parts' names are
- * theirs.
+ * unit-shelf-brief.md): 3D Models' walnut shelf (their shelf file in props: six bays between the money end at the left
+ * and the stars end at the right) with their turned stands on it (their stands file), lit by the room's lamp from
+ * above and the left. Each stand: a walnut base with a ring inlay (the time a unit is away or reloading, filled along
+ * its own turn), a row of pips (its rounds), a brass rod for an aircraft, a rack of shells for a gun, a mourning band
+ * when its unit is lost. An empty bay: a shallow felt-lined recess in a thin walnut collar, room to buy.
  *
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { color, float, mix, step, uniform, uv } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loaded } from '../table/deskModel';
 
-/** The shelf's measures, m (the depot's units): its stands' pitch and how many, the depth, an aircraft's rod, a unit's
- * desk length over the pitch, the stand's base radius, the ends' width (money and stars, later). */
-export const SHELF = { pitch: 0.3, stands: 6, depth: 0.32, rod: 0.04, unit: 1.22, base: 0.062, end: 0.36 } as const;
+/** 3D Models' files: the shelf's modules and the stands. */
+const FILES = {
+  shelf: new URL('../../../packed/props/shelf.glb', import.meta.url).href,
+  stands: new URL('../../../packed/props/stands.glb', import.meta.url).href,
+} as const;
+
+/** The shelf's measures, m (their files'): a bay's width and how many, the money end's and the stars end's widths, a
+ * unit's desk length over a bay, the stand's base radius. */
+export const SHELF = { pitch: 0.32, stands: 6, money: 0.27, stars: 0.26, unit: 1.14, base: 0.055 } as const;
 /** The shelf's whole width, m. */
-export const SHELF_W = SHELF.stands * SHELF.pitch + 2 * SHELF.end + 0.05;
+export const SHELF_W = SHELF.money + SHELF.stands * SHELF.pitch + SHELF.stars;
 /** Stand `k`'s middle along the shelf, m. */
-export const standX = (k: number): number => -SHELF_W / 2 + 0.025 + SHELF.end + SHELF.pitch / 2 + k * SHELF.pitch;
-/** A stand's height to its seat (the rod's top for an aircraft, the base's top for a gun), m. */
-export const SEAT = { air: 0.014 + 0.006 + SHELF.rod + 0.002, gun: 0.021 } as const;
+export const standX = (k: number): number => -SHELF_W / 2 + SHELF.money + SHELF.pitch / 2 + k * SHELF.pitch;
+/** A stand's height to its seat (the rod's top for an aircraft, the base's top for a gun), m: their files' seats. */
+export const SEAT = { air: 0.057, gun: 0.016 } as const;
 
-/** One stand's parts: its group, its base's material (darkened when its unit is lost), its ring's two arcs (away:
- * white; reloading: amber), its pips, its band, its rod. */
-export interface Stand { group: THREE.Group; wood: THREE.MeshStandardMaterial; ring: THREE.Mesh; pips: THREE.Mesh[]; band: THREE.Mesh; rod: THREE.Object3D; socket: THREE.Mesh }
+/** One kind of stand's parts: its group, its wood (darkened when its unit is lost), the ring's fill and colour (TSL
+ * uniforms), its pips, its band, its rod (an aircraft's), its shells (a gun's). */
+export interface StandParts {
+  group: THREE.Object3D; wood: THREE.MeshStandardMaterial[]; fill: { value: number }; tint: { value: THREE.Color };
+  pips: THREE.Mesh[]; band: THREE.Object3D; rod: THREE.Object3D | null; shells: THREE.Object3D[];
+}
+/** One bay: its aircraft stand and its gun stand (one shown, by its unit), and its empty recess. */
+export interface Stand { air: StandParts; gun: StandParts; socket: THREE.Group }
 
 /** A canvas texture painted by `draw`, `w` × `h` px, repeated `rx` × `ry`. */
 export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1): THREE.CanvasTexture {
@@ -34,32 +47,24 @@ export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D
   return t;
 }
 
-/** A seeded noise for the wood and the felt (the same shelf every page). */
-const noise = () => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
-
-/** The walnut's grain and the felt's nap, painted once. */
-function materials() {
-  const r = noise();
-  const grain = painted(1024, 128, g => {
-    g.fillStyle = '#4a2c17'; g.fillRect(0, 0, 1024, 128);
-    for (let k = 0; k < 140; k++) {
-      const y = r() * 128, a = 0.05 + r() * 0.12;
-      g.strokeStyle = r() < 0.5 ? `rgba(30,15,6,${a})` : `rgba(120,72,36,${a})`; g.lineWidth = 0.5 + r() * 2; g.beginPath(); g.moveTo(0, y);
-      for (let x = 0; x <= 1024; x += 32) g.lineTo(x, y + Math.sin(x / 90 + k) * 3 + (r() - 0.5) * 1.5);
-      g.stroke();
-    }
-  }, 2, 1);
-  const nap = painted(256, 256, g => { g.fillStyle = '#23352a'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 9000; k++) { g.fillStyle = r() < 0.5 ? 'rgba(10,20,14,.35)' : 'rgba(60,90,70,.25)'; g.fillRect(r() * 256, r() * 256, 1, 1); } }, 8, 2);
-  return {
-    walnut: new THREE.MeshPhysicalMaterial({ map: grain, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
-    felt: new THREE.MeshStandardMaterial({ map: nap, roughness: 1 }),
-    brass: new THREE.MeshStandardMaterial({ color: 0x6d5a34, roughness: 0.45, metalness: 1 }),
-  };
+/** The parts of a file's group named `name`, or `name_<n>` (three's loader makes repeated names unique). */
+const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
+/** Every mesh's materials under `o` named `name`, each cloned (its own for this stand, its colour kept as
+ * `userData.base`) and put back. */
+function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
+  const own: THREE.MeshStandardMaterial[] = [];
+  o.traverse(q => {
+    const mesh = q as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const list = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(m => { if (!name.test(m.name)) return m; const c = m.clone() as THREE.MeshStandardMaterial; c.userData.base = c.color.clone(); own.push(c); return c; });
+    mesh.material = Array.isArray(mesh.material) ? list : list[0]!;
+  });
+  return own;
 }
 
-/** The shelf's scene: its lights, the rail and its felt, the stands; returns them for the shelf to dress. */
-export function shelfScene(renderer: THREE.WebGPURenderer): { scene: THREE.Scene; stands: Stand[] } {
-  const scene = new THREE.Scene(), m = materials();
+/** The shelf's scene: its lights, 3D Models' shelf, the stands; returns them for the shelf to dress. */
+export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[] }> {
+  const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.45;
   scene.add(new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6));
@@ -68,41 +73,81 @@ export function shelfScene(renderer: THREE.WebGPURenderer): { scene: THREE.Scene
   lamp.position.set(-1.4, 2.2, 1.6); lamp.target.position.set(0.2, 0, -0.05);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 6; lamp.shadow.bias = -0.0003; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 6;
   scene.add(lamp, lamp.target);
-  const put = (o: THREE.Mesh, x: number, y: number, z: number) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
-  const W = SHELF_W, D = SHELF.depth;
-  put(new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, D), m.walnut), 0, -0.025, 0);
-  put(new THREE.Mesh(new THREE.BoxGeometry(W - 0.05, 0.008, D - 0.06), m.felt), 0, 0.004, -0.005);
-  put(new THREE.Mesh(new THREE.CapsuleGeometry(0.014, W - 0.03, 4, 12).rotateZ(Math.PI / 2), m.walnut), 0, 0.012, D / 2 - 0.012);
-  put(new THREE.Mesh(new THREE.BoxGeometry(W, 0.04, 0.03), m.walnut), 0, 0.012, -D / 2 + 0.015);
-  const stands = Array.from({ length: SHELF.stands }, (_, k) => stand(scene, k, m));
+  const put = (name: string, x: number) => {
+    const o = shelf.getObjectByName(name)!.clone(true);
+    o.position.set(x, 0, 0); o.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
+    scene.add(o); return o;
+  };
+  // The money end at the left, flush with the first bay (its rail runs −0.14 to 0.13 of its middle), the stars end
+  // at the right (−0.13 to 0.13); their dressing (counters, pennants, pins, tags) is the money's and the stars' to show.
+  const money = put('shelf_end_money', -SHELF_W / 2 + 0.14), stars = put('shelf_end_stars', SHELF_W / 2 - 0.13);
+  for (const o of [...partsNamed(money, /^money_tag$/), ...partsNamed(stars, /^(pin|star_tag)_\d$/)]) o.visible = false;
+  const felt = findMaterial(shelf, 'felt'), walnut = findMaterial(shelf, 'wood');
+  const stands = Array.from({ length: SHELF.stands }, (_, k) => {
+    put('shelf_bay', standX(k));
+    const air = standOf(standsFile, 'stand_air', k), gun = standOf(standsFile, 'stand_gun', k);
+    scene.add(air.group, gun.group);
+    const socket = recess(felt, walnut); socket.position.set(standX(k), 0, -0.02); scene.add(socket);
+    return { air, gun, socket };
+  });
   return { scene, stands };
 }
 
-/** Stand `k`: a turned wooden base with its ring inlay and pips, a short brass rod, a band (hidden). */
-function stand(scene: THREE.Scene, k: number, m: ReturnType<typeof materials>): Stand {
-  const group = new THREE.Group(), wood = m.walnut.clone() as THREE.MeshStandardMaterial;
-  group.position.set(standX(k), 0.014, -0.02);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(SHELF.base, SHELF.base + 0.008, 0.012, 48), wood); base.castShadow = base.receiveShadow = true; group.add(base);
-  const inlay = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.054, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x15140f, roughness: 0.7 })); inlay.position.y = 0.0062; group.add(inlay);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.042, 0.053, 64, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); ring.position.y = 0.0075; ring.visible = false; group.add(ring);
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, SHELF.rod, 10), m.brass); rod.position.y = 0.006 + SHELF.rod / 2; group.add(rod);
-  const pips = Array.from({ length: 6 }, (_, j) => {
-    const a = Math.PI / 2 + (j - 2.5) * 0.3, p = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 10), new THREE.MeshStandardMaterial({ color: 0x14130e, roughness: 0.5, emissive: 0x000000 }));
-    p.position.set(Math.cos(a) * 0.066, 0.002, Math.sin(a) * 0.066); group.add(p); return p;
-  });
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.004, 0.028), new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 0.95 })); band.position.y = 0.0085; band.rotation.y = 0.6; band.visible = false; group.add(band);
-  scene.add(group);
-  // An empty slot: a bare socket let into the felt (room to buy), no stand.
-  const socket = new THREE.Mesh(new THREE.CircleGeometry(SHELF.base * 0.9, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x101810, roughness: 1 }));
-  socket.position.set(standX(k), 0.0085, -0.02); socket.receiveShadow = true; scene.add(socket);
-  return { group, wood, ring, pips, band, rod, socket };
+/** The first material named `name` in `o`. */
+function findMaterial(o: THREE.Object3D, name: string): THREE.MeshStandardMaterial | null {
+  let found: THREE.MeshStandardMaterial | null = null;
+  o.traverse(q => { const m = (q as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) if (!found && x.name === name) found = x as THREE.MeshStandardMaterial; });
+  return found;
 }
 
-/** Sets stand `s`'s ring to `share` of a turn (0: none), white while away, amber while reloading. */
-export function setRing(s: Stand, share: number, kind: 'away' | 'reload'): void {
-  s.ring.visible = share > 0;
-  if (!s.ring.visible) return;
-  s.ring.geometry.dispose();
-  s.ring.geometry = new THREE.RingGeometry(0.042, 0.053, 64, 1, Math.PI / 2 - share * Math.PI * 2, share * Math.PI * 2).rotateX(-Math.PI / 2);
-  (s.ring.material as THREE.MeshBasicMaterial).color.set(kind === 'away' ? 0xfff6e6 : 0xffb340).multiplyScalar(1.5);
+/** Bay `k`'s stand of file group `name`: its own wood, pips and ring, the ring filled by a TSL share along its U (from
+ * 12 o'clock, clockwise); its band hidden. */
+function standOf(file: THREE.Group, name: string, k: number): StandParts {
+  const group = file.getObjectByName(name)!.clone(true);
+  group.position.set(standX(k), 0, -0.02); group.visible = false;
+  group.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  const wood = ownMaterials(group, /^wood/);
+  const pips = partsNamed(group, /^pip_\d$/) as THREE.Mesh[];
+  // (Their pips are 4 mm across: a pixel at the shelf's size on the screen; drawn 2.5 times that to be read.)
+  pips.forEach(p => { p.material = (p.material as THREE.Material).clone(); p.scale.setScalar(2.5); });
+  const fill = uniform(0), tint = uniform(new THREE.Color(0xfff6e6));
+  const inlay = partsNamed(group, /^ring$/)[0] as THREE.Mesh, was = inlay.material as THREE.MeshStandardMaterial;
+  const lit = step(uv().x, fill);
+  const ring = new THREE.MeshStandardNodeMaterial({ roughness: was.roughness, metalness: was.metalness });
+  ring.colorNode = mix(color(was.color), color(0x000000), lit);
+  ring.emissiveNode = tint.mul(lit).mul(float(1.5));
+  inlay.material = ring;
+  const band = partsNamed(group, /^band$/)[0]!; band.visible = false;
+  return { group, wood, fill, tint, pips, band, rod: partsNamed(group, /^rod$/)[0] ?? null, shells: partsNamed(group, /^shell_\d$/) };
+}
+
+/** An empty bay's recess: a shallow felt-lined dish, darker toward its rim (the lamp falling into it), in a thin
+ * walnut collar standing just proud of the felt. */
+function recess(felt: THREE.MeshStandardMaterial | null, walnut: THREE.MeshStandardMaterial | null): THREE.Group {
+  const g = new THREE.Group(), r = SHELF.base;
+  const shade = painted(128, 128, c => {
+    const gr = c.createRadialGradient(64, 64, 8, 64, 64, 64);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.7, '#c8c8c8'); gr.addColorStop(0.93, '#5a5a5a'); gr.addColorStop(1, '#2a2a2a');
+    c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
+  });
+  shade.colorSpace = THREE.NoColorSpace; shade.wrapS = shade.wrapT = THREE.ClampToEdgeWrapping;
+  const lining = new THREE.MeshStandardMaterial({ color: felt ? felt.color.clone().multiplyScalar(0.72) : 0x1b2a20, map: felt?.map ?? null, roughness: 1, aoMap: shade, aoMapIntensity: 1 });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(r * 0.96, 48).rotateX(-Math.PI / 2), lining);
+  floor.position.y = 0.0006; floor.receiveShadow = true;
+  // (The dish's wall: a short inward cone from the collar down to the floor, felt, catching the lamp on its far side.)
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.97, r * 0.9, 0.003, 48, 1, true), new THREE.MeshStandardMaterial({ color: lining.color, map: lining.map, roughness: 1, side: THREE.BackSide }));
+  wall.position.y = 0.0018; wall.receiveShadow = true;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0026, 10, 64).rotateX(Math.PI / 2), walnut ?? new THREE.MeshStandardMaterial({ color: 0x4a2c17, roughness: 0.4 }));
+  collar.position.y = 0.0016; collar.castShadow = collar.receiveShadow = true;
+  g.add(floor, wall, collar); g.visible = false;
+  return g;
+}
+
+/** The parts of stand `s` shown for its unit: the gun's stand for a gun, the aircraft's otherwise. */
+export const partsOf = (s: Stand, isGun: boolean): StandParts => (isGun ? s.gun : s.air);
+
+/** Sets stand parts `p`'s ring to `share` of a turn (0: none), white while away, amber while reloading. */
+export function setRing(p: StandParts, share: number, kind: 'away' | 'reload'): void {
+  p.fill.value = share;
+  p.tint.value.set(kind === 'away' ? 0xfff6e6 : 0xffb340);
 }
