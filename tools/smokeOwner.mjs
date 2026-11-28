@@ -128,7 +128,9 @@ try {
   page.on('requestfailed', r => errors.push(`failed request: ${r.url().slice(0, 160)} (${r.failure()?.errorText ?? '?'})`));
   await watchPage(page);
   // (SMOKE_QUERY=rung=6: the page asked for one rung, a laptop's.)
-  await page.goto(`${pathToFileURL(file).href}${process.env.SMOKE_QUERY ? `?${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  // (The checks' fast clock, ?testSpeed=8, src/game/app.ts: the battles left to be lost end at ×8, as before the player's
+  // speeds became ×1 and ×4.)
+  await page.goto(`${pathToFileURL(file).href}?testSpeed=8${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
   if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }

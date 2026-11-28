@@ -61,9 +61,11 @@ describe('our ground units', () => {
     expect(lead!.isHalted).toBe(true);
     expect(Math.hypot(at.x - spot.x, at.y - spot.y)).toBeLessThanOrEqual(reach + 1);
     expect(Math.hypot(at.x - spot.x, at.y - spot.y)).toBeGreaterThan(reach - b.column.speed * 0.1);
-    // Queued: each a gap behind the one ahead, none passing.
-    expect(lead!.along - second!.along).toBeGreaterThanOrEqual(b.column.gap - 1e-6);
-    expect(second!.along - third!.along).toBeGreaterThanOrEqual(b.column.gap - 1e-6);
+    // Jammed behind the halted lead: each closed up to the jam behind the one ahead, none passing (a crowd made by our
+    // emplacement; src/rules/ground.ts queueMoves).
+    const jam = b.column.jam ?? b.column.gap / 2;
+    expect(lead!.along - second!.along).toBeCloseTo(jam, 6);
+    expect(second!.along - third!.along).toBeCloseTo(jam, 6);
     expect(third!.isHalted).toBe(true);
     // The unit falls to their fire; they drive on.
     run(s, b, 25);

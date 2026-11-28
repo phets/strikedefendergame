@@ -8,7 +8,7 @@
  * @module
  */
 import type { Object3D } from 'three/webgpu';
-import { frameSteps, newClock } from '../rules/clock';
+import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
@@ -518,13 +518,16 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** The first frame: the scene drawn at the battle's start, its clock not run until the HUD has been painted once
    * (prepaint). */
   let isFirst = true;
+  /** The checks' fast clock (?testSpeed=N): fast play runs at N instead of the player's ×4, so a check's battles left
+   * to be lost end sooner. Never on the watch nor the keys: the clock's speed stays ×4, only its frames are stretched. */
+  const testFast = Number(new URLSearchParams(location.search).get('testSpeed')) || 0;
   const frame = (now: number) => {
     if (isOver) return;
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     // The battle stops where it is lost: the position fallen, the clock held.
     if (isLost(battle)) clock.isPaused = true;
-    const n = isFirst ? 0 : frameSteps(clock, dt);
+    const n = isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
     for (let k = 0; k < n; k++) {
       step(battle, BALANCE);
       // A mission ends on its outcome: the clock held, the result screen up.
