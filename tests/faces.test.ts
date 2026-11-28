@@ -58,6 +58,24 @@ describe('the faces', () => {
   });
 });
 
+describe('a mixed string', () => {
+  it('gives every character of a stencil tag with numerals a cell and an advance, in order', () => {
+    const atlas = emptyAtlas();
+    fillAtlas(atlas, boxes);
+    const text = 'HOG 2-12', placed = layoutText(atlas, text, { face: 'stencil', px: 32 }), drawn = [...text].filter(c => c !== ' ');
+    expect(placed).toHaveLength(drawn.length);
+    placed.forEach((g, k) => {
+      const char = drawn[k]!, cell = atlas.cells.get(`stencil${char}`) ?? atlas.cells.get(`digits${char}`);
+      expect(g.cell).toBe(cell);
+      expect(g.cell.advance).toBeGreaterThan(0);
+      if (k) expect(g.x0).toBeGreaterThan(placed[k - 1]!.x0);
+    });
+    // (The 2 is the numerals' own, after the space's room.)
+    expect(placed[3]!.cell).toBe(atlas.cells.get('digits2'));
+    expect(placed[3]!.x0 - placed[2]!.x0).toBeCloseTo(32, 6);
+  });
+});
+
 describe('a board printed on a surface', () => {
   it('writes its text, lines and curves, and sends them again only when they changed', () => {
     const atlas = emptyAtlas();
