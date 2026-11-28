@@ -109,6 +109,8 @@ declare global {
       /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
        * when the picked weapon would land): its press and its release (for the smoke's drag). */
       aheadOfLead(seconds?: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+      /** Where each of the stopwatch's parts shows on the screen, CSS px (src/ui/stopwatch.ts partsOnScreen). */
+      watchParts(): Record<string, { x: number; y: number }> | null;
     };
   }
 }
@@ -484,6 +486,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       view.crossFade(rt, seconds);
       return true;
     },
+    watchParts: () => watch.partsOnScreen(),
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }

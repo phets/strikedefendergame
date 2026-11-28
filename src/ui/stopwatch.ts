@@ -321,6 +321,20 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       card.position.set(0, 0, -PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
       drawPicture(model);
     },
+    /** Where each part shows on the screen, CSS px, found through its card as drawn (its own transform and the overlay
+     * camera's), not through the hit areas' placing: the checks press there with the real pointer. */
+    partsOnScreen(): Record<Part, { x: number; y: number }> | null {
+      if (!camera) return null;
+      card.updateMatrixWorld(true); camera.updateMatrixWorld();
+      const at = {} as Record<Part, { x: number; y: number }>;
+      for (const part of Object.keys(PARTS) as Part[]) {
+        // (The part in its picture, 0 to 1 from the top left; that point on the card, its top middle the origin.)
+        const p = parts[part].getWorldPosition(v).project(ownCamera), u = (p.x + 1) / 2, w = (1 - p.y) / 2;
+        const q = v.set(u - 0.5, -w, 0).applyMatrix4(card.matrixWorld).project(camera);
+        at[part] = { x: ((q.x + 1) / 2) * innerWidth, y: ((1 - q.y) / 2) * innerHeight };
+      }
+      return at;
+    },
     /** The watch for this frame: game time `time`, the battle lost or not, the panels' model's wave and next. */
     update(time: number, isLost: boolean, m: Pick<HudModel, 'wave' | 'next'>) {
       const now = performance.now(), toNext = m.next ? Math.max(0, m.next.inS) : null;
