@@ -4,9 +4,9 @@
  * entry is off screen"), with no words (docs/HOUSE-RULES.md 0b):
  *
  * - **at the entry**: a warning board standing beside the road, in the scene's perspective, leaning back with its face
- *   to the camera, its shadow on the ground: the wave's vehicles as dark silhouettes (src/render/cards/portraits.ts,
- *   drawn side-on) with each type's count, over its countdown stamped on a paper strip; its red rim beats faster as
- *   the wave nears and glows in its last seconds;
+ *   to the camera, its shadow on the ground: the wave's mix with only the threat standing out (its face:
+ *   src/ui/waveBoard.ts), over its countdown on a paper strip; its red rim beats faster as the wave nears and glows in
+ *   its last seconds. It swings up on its stand when the wave is announced and folds flat as the wave enters;
  * - **on the road**: red chevrons painted along it from the entry inward, flowing in the way the column will come;
  * - **off the screen**: a small plate held inside the screen's edge toward the entry, an arrow pointing to it, the
  *   countdown and the mix.
@@ -18,9 +18,8 @@
  */
 import { edgePoint, keptOut, pushOut } from './edgeChip';
 import type { XY } from '../rules/pattern';
-import { portraitOf } from '../render/cards/portraits';
 import { bezel, CONSOLE, consoleDefs, isConsole, scanLines, segments } from './consoleBoard';
-import { marksNow } from './marks';
+import { boardFilters, layoutOf, mixSvg, SIZE, type BoardTime, type Count, type Layout } from './waveBoard';
 
 /** What drawing the marker needs of the page: the camera's heading (rad, clockwise from north) among it. */
 export interface WaveEntryContext {
@@ -34,32 +33,65 @@ export interface WaveEntryContext {
  * types, and which of them are air defence and of what kind (src/balance.json types[].aa). */
 export interface WaveEntryView { at: XY; along: XY; inS: number; mix: readonly string[]; aa?: Readonly<Record<string, 'gun' | 'missile'>> }
 
-/** One type in the wave: its id, how many, its air defence's kind (null: armour). */
-interface Count { type: string; n: number; kind: 'gun' | 'missile' | null }
-
-/** The board: its width on the screen at 1080 px high, px, its lean back from the upright, rad, its distance beside the
+/** The board: its lean back from the upright, rad, its distance beside the
  * road over its width and in metres, how far back from the entry over its width; the chevrons' width on the screen,
  * px, their spacing over their width, how many, and how fast they flow, a spacing a second; the seconds under which
  * the rim glows; the edge plate's margin when the board is held on the screen, px; how far clear of the stopwatch the
  * board is pushed, px. */
-const MARK = { px: 190, lean: 0.5, beside: 0.2, clearM: 35, behind: 0.6, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70, watchGap: 12 } as const;
-/** The board's drawing in its own frame, units: its width and height, the silhouettes' band's height. */
-const BOARD = { w: 512, h: 340, band: 220 } as const;
+const MARK = { lean: 0.5, beside: 0.2, clearM: 35, behind: 0.6, chevronPx: 60, spacing: 1.6, chevrons: 4, flow: 0.8, urgentS: 10, margin: 70, watchGap: 12 } as const;
+/** The board's drawing in its own frame, units: its height and its silhouettes' band's (its width follows its layout,
+ * src/ui/waveBoard.ts SIZE); how long it takes to swing up and to fold flat, s; the edge plate's height over the
+ * board's. */
+const BOARD = { h: 340, band: 220, up: 0.35, fold: 0.3, edge: 0.85 } as const;
+/** The board's width in its own frame for layout `l`, units. */
+const widthOf = (l: Layout): number => (BOARD.h * l.wPx) / SIZE.h;
+/** The board shown now (its wave's key, when it swung up, s on the page's clock, its wave) and the one folding away
+ * (its wave, when it went), and the clock's last reading (a battle after another starts afresh). */
+let shown: { key: string; at: number; wave: WaveEntryView } | null = null, folding: { wave: WaveEntryView; at: number } | null = null, lastNow = 0;
 /** The enemy's red, its dark, and the paper's colour. */
 const RED = '#d03a2a', DARK = '#2a0c08', PAPER = '#e8dcb8';
 
 /** The next wave's marker as SVG for this frame, `now` the page's clock (s, for the beat and the flow). */
 export function waveEntrySvg(c: WaveEntryContext, wave: WaveEntryView | null, now: number): string {
-  if (!wave) return '';
+  // A new wave's board swings up; the one before folds flat as its wave enters (nothing carried over a gap of frames).
+  if (now - lastNow > 1) { shown = null; folding = null; }
+  lastNow = now;
+  const key = wave ? `${wave.at.x}|${wave.at.y}|${wave.mix.join(',')}` : null;
+  if (key !== (shown?.key ?? null)) {
+    if (shown) folding = { wave: shown.wave, at: now };
+    shown = wave && key ? { key, at: now, wave } : null;
+  }
+  if (shown && wave) shown.wave = wave;
+  if (folding && now - folding.at > BOARD.fold) folding = null;
+  const defs = `<defs><filter id="wave-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><filter id="wave-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>${boardFilters()}</defs>`;
+  let svg = defs + (isConsole() ? consoleDefs() : '');
+  if (folding) svg += standing(c, folding.wave, now, { gone: now - folding.at });
+  if (wave && shown) svg += standing(c, wave, now, { shown: now - shown.at });
+  return svg;
+}
+
+/** One wave's marker: its board at the entry with the road's chevrons, or its plate at the screen's edge; swinging up
+ * (`shown` s ago) or folding flat (`gone` s ago). */
+function standing(c: WaveEntryContext, wave: WaveEntryView, now: number, when: { shown?: number; gone?: number }): string {
   const z = c.heightAt(wave.at.x, wave.at.y), at = c.project({ x: wave.at.x, y: wave.at.y, z });
   const { w: vw, h: vh } = c.view(), m = MARK.margin;
   const isOn = at.isVisible && at.x >= m && at.x <= vw - m && at.y >= m && at.y <= vh - m;
   const counts: Count[] = [...wave.mix.reduce((n, t) => n.set(t, (n.get(t) ?? 0) + 1), new Map<string, number>())].map(([type, n]) => ({ type, n, kind: wave.aa?.[type] ?? null }));
   // The beat: once every 2 s far off, four times a second at the end; a glow in the last seconds.
   const inS = Math.max(0, wave.inS), rate = 0.5 + 3.5 * Math.max(0, 1 - inS / 40), beat = 0.5 + 0.5 * Math.sin(now * rate * 2 * Math.PI);
-  const isUrgent = inS < MARK.urgentS;
-  const defs = `<defs><filter id="wave-sil"><feFlood flood-color="${DARK}"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="wave-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter><filter id="wave-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>${(['gun', 'missile', 'armour'] as const).map(k => `<filter id="wave-${k}"><feFlood flood-color="${tones()[k]}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`).join('')}</defs>`;
-  return defs + (isConsole() ? consoleDefs() : '') + (isOn ? chevronsSvg(c, wave, at, now) + boardSvg(c, wave, at, counts, inS, beat, isUrgent) : edgeSvg(c, at, counts, inS, beat));
+  const t: BoardTime = { shown: when.shown ?? 9, inS, beat }, l = layoutOf(counts);
+  if (when.gone !== undefined) return isOn ? boardSvg(c, wave, at, l, t, leanOf(when)) : '';
+  return isOn ? chevronsSvg(c, wave, at, now) + boardSvg(c, wave, at, l, t, leanOf(when)) : edgeSvg(c, at, l, t);
+}
+
+/** The board's lean back from the upright, rad: swinging up from flat with a settle, standing, folding flat. */
+function leanOf(when: { shown?: number; gone?: number }): number {
+  const flat = Math.PI / 2 - 0.02;
+  if (when.gone !== undefined) { const u = Math.min(1, when.gone / BOARD.fold); return MARK.lean + (flat - MARK.lean) * u * u; }
+  const s = when.shown ?? 9, u = Math.min(1, s / BOARD.up), eased = 1 - (1 - u) ** 3;
+  // (A settle past it and back, dying out over a quarter of a second.)
+  const settle = s > BOARD.up && s < BOARD.up + 0.25 ? 0.12 * Math.sin(((s - BOARD.up) / 0.25) * Math.PI * 2) * (1 - (s - BOARD.up) / 0.25) : 0;
+  return flat + (MARK.lean - flat) * eased - settle;
 }
 
 /** The metres a pixel covers at `p` (projected `q`), across the view. */
@@ -87,10 +119,10 @@ function chevronsSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; 
 }
 
 /** The warning board beside the road at the entry. */
-function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: number }, counts: readonly Count[], inS: number, beat: number, isUrgent: boolean): string {
+function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: number }, l: Layout, t: BoardTime, lean: number): string {
   const z = c.heightAt(wave.at.x, wave.at.y), mpp = metresPerPx(c, wave.at, z, at);
   const az = c.az(), right = { x: Math.cos(az), y: -Math.sin(az) }, away = { x: Math.sin(az), y: Math.cos(az) };
-  const w = MARK.px * (c.view().h / 1080) * mpp, h = (w * BOARD.h) / BOARD.w;
+  const W = widthOf(l), w = l.wPx * (c.view().h / 1080) * mpp, h = (w * BOARD.h) / W;
   // Beside the road, off the lane the first call is drawn on (a newcomer found it standing over the road mid-screen):
   // to the side of the road's way in that is the screen's right, MARK.clearM m and a share of its width clear of it,
   // and back toward the map's edge by MARK.behind of its width, so the road ahead of the entry stays open.
@@ -98,7 +130,7 @@ function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: 
   const off = w * (0.5 + MARK.beside) + MARK.clearM, back0 = w * MARK.behind;
   const mx = wave.at.x + across.x * sign * off - wave.along.x * back0, my = wave.at.y + across.y * sign * off - wave.along.y * back0;
   const bl = { x: mx - (right.x * w) / 2, y: my - (right.y * w) / 2 }, br = { x: mx + (right.x * w) / 2, y: my + (right.y * w) / 2 };
-  const back = Math.sin(MARK.lean) * h, tall = Math.cos(MARK.lean) * h;
+  const back = Math.sin(lean) * h, tall = Math.cos(lean) * h;
   const g = (p: XY, dz: number, dt: number) => c.project({ x: p.x + away.x * dt, y: p.y + away.y * dt, z: c.heightAt(p.x, p.y) + dz });
   const pbl = g(bl, 0, 0), pbr = g(br, 0, 0), ptl = g(bl, tall, back), s1 = g(br, 0, back + h * 0.5), s0 = g(bl, 0, back + h * 0.5);
   if (!pbl.isVisible || !pbr.isVisible || !ptl.isVisible) return '';
@@ -107,15 +139,16 @@ function boardSvg(c: WaveEntryContext, wave: WaveEntryView, at: { x: number; y: 
   // watch's the shorter way, MARK.watchGap px clear (src/ui/edgeChip.ts pushOut).
   const ptr = { x: pbr.x + ptl.x - pbl.x, y: pbr.y + ptl.y - pbl.y }, xs = [pbl.x, pbr.x, ptl.x, ptr.x], ys = [pbl.y, pbr.y, ptl.y, ptr.y];
   const { w: vw, h: vh } = c.view(), { dx, dy } = pushOut({ left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) }, MARK.watchGap, vw, vh);
-  const matrix = [(pbr.x - pbl.x) / BOARD.w, (pbr.y - pbl.y) / BOARD.w, (pbl.x - ptl.x) / BOARD.h, (pbl.y - ptl.y) / BOARD.h, ptl.x + dx, ptl.y + dy].map(v => v.toFixed(4)).join(' ');
+  const matrix = [(pbr.x - pbl.x) / W, (pbr.y - pbl.y) / W, (pbl.x - ptl.x) / BOARD.h, (pbl.y - ptl.y) / BOARD.h, ptl.x + dx, ptl.y + dy].map(v => v.toFixed(4)).join(' ');
   const shadow = `<polygon points="${[pbl, pbr, s1, s0].map(p => `${(p.x + dx).toFixed(1)},${(p.y + dy).toFixed(1)}`).join(' ')}" fill="rgba(8,10,6,0.36)" filter="url(#wave-soft)"/>`;
-  return shadow + `<g class="pane wave-entry" transform="matrix(${matrix})">${plateSvg(BOARD.w, BOARD.h, BOARD.band, counts, inS, beat, isUrgent)}</g>`;
+  return shadow + `<g class="pane wave-entry" transform="matrix(${matrix})">${plateSvg(W, BOARD.h, BOARD.band, l, t)}</g>`;
 }
 
 /** The plate's drawing, `w` × `h` units, its silhouettes' band `band` high over its countdown strip. */
-function plateSvg(w: number, h: number, band: number, counts: readonly Count[], inS: number, beat: number, isUrgent: boolean): string {
-  if (isConsole()) return consolePlateSvg(w, h, band, counts, inS, beat, isUrgent);
-  const rim = isUrgent ? 10 + 6 * beat : 6 + 4 * beat, sil = mixSvg(16, 16, w - 32, band - 16, counts, 'bold {px}px monospace');
+function plateSvg(w: number, h: number, band: number, l: Layout, t: BoardTime): string {
+  if (isConsole()) return consolePlateSvg(w, h, band, l, t);
+  const { inS, beat } = t, isUrgent = inS < MARK.urgentS;
+  const rim = isUrgent ? 10 + 6 * beat : 6 + 4 * beat, sil = mixSvg(16, 16, w - 32, band - 16, l, 'bold {px}px monospace', t);
   const s = Math.ceil(inS), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   return (isUrgent ? `<rect x="-20" y="-20" width="${w + 40}" height="${h + 40}" rx="30" fill="${RED}" opacity="${(0.25 + 0.45 * beat).toFixed(2)}" filter="url(#wave-glow)"/>` : '')
     // Its thickness, its plate (a warning plate's dull red over dark), its silhouettes' field.
@@ -124,62 +157,34 @@ function plateSvg(w: number, h: number, band: number, counts: readonly Count[], 
     + `<rect x="16" y="16" width="${w - 32}" height="${band - 16}" rx="6" fill="#1c0d0a"/>${sil}`
     // The countdown stamped on a paper strip.
     + `<rect x="16" y="${band + 8}" width="${w - 32}" height="${h - band - 24}" rx="6" fill="${PAPER}"/>`
-    + `<text x="${w / 2}" y="${band + (h - band) / 2 + 24}" text-anchor="middle" fill="${isUrgent ? '#a01a10' : '#1d1f16'}" style="font:bold 72px monospace">${clock}</text>`;
+    // (Held by a clip at its middle.)
+    + `<rect x="${w / 2 - 34}" y="${band + 2}" width="68" height="16" rx="4" fill="#8a8f92" stroke="#3a3f42" stroke-width="2"/>`
+    + `<text x="${w / 2}" y="${band + (h - band) / 2 + 24}" text-anchor="middle" fill="${isUrgent ? '#a01a10' : '#1d1f16'}" style="font:bold ${Math.min(72, (w - 40) / 3.2).toFixed(0)}px monospace">${clock}</text>`;
 }
 
 /** The plate at the screen's edge toward an entry off the screen, its arrow pointing to it. */
-function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boolean }, counts: readonly Count[], inS: number, beat: number): string {
-  const { w: vw, h: vh } = c.view();
-  // Held in by its own size and its arrow's, so the arrow stays on the screen.
-  const scale = (0.24 * vh) / 1080, pw = 512 * scale, ph = 340 * scale, r = Math.hypot(pw, ph) / 2 + 6, m = r + 26;
+function edgeSvg(c: WaveEntryContext, at: { x: number; y: number; isVisible: boolean }, l: Layout, t: BoardTime): string {
+  const { w: vw, h: vh } = c.view(), W = widthOf(l);
+  // The same board scaled down, never laid out again; held in by its own size and its arrow's, so the arrow stays on
+  // the screen.
+  const scale = (BOARD.edge * SIZE.h * (vh / 1080)) / BOARD.h, pw = W * scale, ph = BOARD.h * scale, r = Math.hypot(pw, ph) / 2 + 6, m = r + 26;
   let dx = at.x - vw / 2, dy = at.y - vh / 2;
   if (!at.isVisible) { dx = -dx; dy = -dy; }
   const { x, y } = edgePoint(dx, dy, vw, vh, m), a = Math.atan2(dy, dx);
   // The arrow out of the plate toward the entry, beating.
-  const tip = r + 14 + 6 * beat, arrow = [[tip, 0], [r - 4, 14], [r - 4, -14]].map(([u, v]) => `${(x + Math.cos(a) * u! - Math.sin(a) * v!).toFixed(1)},${(y + Math.sin(a) * u! + Math.cos(a) * v!).toFixed(1)}`).join(' ');
+  const tip = r + 14 + 6 * t.beat, arrow = [[tip, 0], [r - 4, 14], [r - 4, -14]].map(([u, v]) => `${(x + Math.cos(a) * u! - Math.sin(a) * v!).toFixed(1)},${(y + Math.sin(a) * u! + Math.cos(a) * v!).toFixed(1)}`).join(' ');
   return `<g class="pane wave-entry"><polygon points="${arrow}" fill="${RED}"/>`
-    + `<g transform="translate(${(x - pw / 2).toFixed(1)},${(y - ph / 2).toFixed(1)}) scale(${scale.toFixed(4)})">${plateSvg(512, 340, 220, counts, inS, beat, inS < MARK.urgentS)}</g></g>`;
+    + `<g transform="translate(${(x - pw / 2).toFixed(1)},${(y - ph / 2).toFixed(1)}) scale(${scale.toFixed(4)})">${plateSvg(W, BOARD.h, BOARD.band, l, t)}</g></g>`;
 }
 
 /** The plate as a console module (the `console` style, src/ui/consoleBoard.ts): a dark bezel, the wave's vehicles red
  * phosphor silhouettes with their counts on dark glass, the countdown amber in a seven-segment window, red in its last
  * seconds, the bezel's rim beating red. */
-function consolePlateSvg(w: number, h: number, band: number, counts: readonly Count[], inS: number, beat: number, isUrgent: boolean): string {
-  const inset = 18, sil = mixSvg(inset, inset, w - 2 * inset, band - inset, counts, "{px}px Kit, 'Share Tech Mono', monospace");
+function consolePlateSvg(w: number, h: number, band: number, l: Layout, t: BoardTime): string {
+  const { inS, beat } = t, isUrgent = inS < MARK.urgentS;
+  const inset = 18, sil = mixSvg(inset, inset, w - 2 * inset, band - inset, l, "{px}px Kit, 'Share Tech Mono', monospace", t);
   const s = Math.ceil(inS), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const rim = `rgba(255,68,51,${(0.35 + 0.65 * beat).toFixed(2)})`;
   return bezel(w, h, inset, rim) + sil + scanLines(inset, inset, w - 2 * inset, band - inset)
-    + segments(inset + 30, band + 6, w - 2 * inset - 60, h - band - 24, clock, isUrgent ? CONSOLE.red : CONSOLE.amber);
-}
-
-/** The colours of the wave's kinds, as the world's marks have them in the style in use (src/ui/marks.ts): the gun's
- * amber, the missile's violet, the armour's red. */
-function tones(): Record<'gun' | 'missile' | 'armour', string> {
-  const e = marksNow().enemy;
-  return { gun: `rgb(${e.gun})`, missile: `rgb(${e.missile})`, armour: `rgb(${e.rgb})` };
-}
-
-/** The wave's mix in a `w` × `h` field at (x, y) (the owner's pick, playtest 2026-11-28, Gameplay's board B: only the
- * threat stands out): each air-defence type first and large, in its colour, its reach as a dashed arc over it (a gun's
- * short dashes, a missile's long), its count when more than one; then the armour, one small silhouette (its most
- * numerous type) under its count. With no air defence, the armour has the field. `font` is the face, {px} its size. */
-function mixSvg(x: number, y: number, w: number, h: number, counts: readonly Count[], font: string): string {
-  const tone = tones(), aa = counts.filter(c => c.kind), armour = counts.filter(c => !c.kind);
-  const total = armour.reduce((n, c) => n + c.n, 0), lead = [...armour].sort((a, b) => b.n - a.n)[0];
-  const aaW = aa.length ? Math.min(w * 0.5, (w * 0.72) / aa.length) : 0, restX = x + aaW * aa.length, restW = w - aaW * aa.length;
-  const sil = (type: string, sx: number, sy: number, sw: number, sh: number, filter: string) => { const url = portraitOf(type); return url ? `<image href="${url}" x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" filter="url(#wave-${filter})" preserveAspectRatio="xMidYMid meet"/>` : ''; };
-  const text = (tx: number, ty: number, size: number, fill: string, t: string) => `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${fill}" style="font:${font.replace('{px}', String(Math.round(size)))}">${t}</text>`;
-  let svg = '';
-  aa.forEach((c, k) => {
-    const cx = x + aaW * (k + 0.5), r = Math.min(aaW * 0.46, h * 0.5), base = y + h * 0.92, colour = tone[c.kind!];
-    svg += `<path d="M${(cx - r).toFixed(1)},${base.toFixed(1)} A${r.toFixed(1)},${r.toFixed(1)} 0 0 1 ${(cx + r).toFixed(1)},${base.toFixed(1)}" fill="none" stroke="${colour}" stroke-width="${(h * 0.035).toFixed(1)}" stroke-linecap="round" stroke-dasharray="${c.kind === 'gun' ? `${h * 0.03} ${h * 0.05}` : `${h * 0.1} ${h * 0.05}`}"/>`;
-    svg += sil(c.type, cx - r * 0.92, base - h * 0.56, r * 1.84, h * 0.54, c.kind!);
-    if (c.n > 1) svg += text(cx + r * 1.02, y + h * 0.24, h * 0.24, colour, `${c.n}`);
-  });
-  if (lead) {
-    const big = !aa.length, cx = restX + restW / 2, sw = Math.min(restW * (big ? 0.62 : 0.8), big ? w * 0.5 : w * 0.3);
-    svg += text(big ? cx + sw * 0.62 : cx, big ? y + h * 0.62 : y + h * 0.46, h * (big ? 0.36 : 0.38), tone.armour, `${total}`);
-    svg += sil(lead.type, big ? cx - sw * 0.75 : cx - sw / 2, big ? y + h * 0.3 : y + h * 0.55, sw, big ? h * 0.5 : h * 0.36, 'armour');
-  }
-  return svg;
+    + segments(inset + Math.min(30, w * 0.06), band + 6, w - 2 * inset - Math.min(60, w * 0.12), h - band - 24, clock, isUrgent ? CONSOLE.red : CONSOLE.amber);
 }
