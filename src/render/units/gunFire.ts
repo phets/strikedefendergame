@@ -27,6 +27,9 @@ export function gunFire() {
   const rounds: FxExtra['rounds'][number][] = [], flashes: FxExtra['flashes'][number][] = [];
   const lerp = (a: Xyz, b: Xyz, f: number): Xyz => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
   return {
+    /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
+     * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
+    restart() { lines.clear(); },
     /** The rounds and muzzle flashes this frame (flightFx.ts's `extra`). */
     extra: { rounds, sparks: [], trails: [], flashes } as FxExtra,
     /** Where each gun line being fired starts (its first hit), for the hits to walk away from the aircraft. */
