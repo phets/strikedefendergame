@@ -1,7 +1,8 @@
 /**
- * The marks drawn in the chain's last pass (a video game; markLayer.ts holds the shapes): over the finished picture
- * (graded, tone-mapped, in the screen's colours), so a mark is the style's own colour and as sharp as the pixels, after
- * TRAA, the blur and the pause's draining; each pixel looks at the shapes of its tile only.
+ * The marks painted into the world (a video game; markLayer.ts holds the shapes): laid on the scene's colour before the
+ * grade (daylight.ts), so they are lit, drained, blurred and antialiased with the world, `paint` taking the style's
+ * screen colours into its light; with no `paint`, laid as given (in the screen's colours). Each pixel looks at the
+ * shapes of its tile only.
  *
  * - The ground's: the pixel's point rebuilt from the scene's depth (on the drawn slope); one more than GROUND_OVER m over
  *   the ground's height is a tree's, a roof's or a hill's in front: the ray carried down to the ground under it and a
@@ -51,14 +52,16 @@ export function markUniforms() {
 /** The last pass's numbers (markUniforms). */
 export type MarkUniforms = ReturnType<typeof markUniforms>;
 
-/** `color` (the finished picture, the screen's colours) with the marks of `gpu` laid on, the scene's depth `depth` (its
- * texture node) read for the ground's points and the anchors. */
-export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE.TextureNode, depthScale: F): V3 {
+/** `color` with the marks of `gpu` laid on, the scene's depth `depth` (its texture node, drawn at `depthScale` of the
+ * view) read for the ground's points and the anchors; `paint` takes a mark's screen colour into `color`'s. */
+export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE.TextureNode, depthScale: F, paint?: (rgb: V3) => V3): V3 {
   const shapes = texture(gpu.shapes), heads = texture(gpu.heads), list = texture(gpu.list), anchors = texture(gpu.anchors), heights = texture(gpu.heights);
   const box = vec3(gpu.box.x0, gpu.box.y0, gpu.box.size);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   return Fn(() => {
-    const col = vec3(color).toVar();
+    // (Painted into the world's light: laid in a display-like space, the light's square root and more, so a faint fill
+    // over dark water stays faint as it did over the screen's colours, and taken back to light after.)
+    const col = vec3(paint ? vec3(color).max(0).pow(vec3(1 / 2.2)) : color).toVar();
     // Four depth samples round the pixel (a texel of a depth drawn below the canvas's size, and VOTE_PX more): each one's
     // point seen tested for something in front of the ground (over the ground's height by more than GROUND_OVER and a
     // texel of the depth's error); the share of them hidden eased into how hidden the pixel's marks are, so at a wood's
@@ -90,18 +93,18 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth });
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, paint });
       });
     });
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
-    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth });
-    return col;
+    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, paint });
+    return paint ? col.max(0).pow(vec3(2.2)) : col;
   })() as V3;
 }
 
 /** The textures a tile's shapes are read from. */
-interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode }
+interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; paint?: ((rgb: V3) => V3) | undefined }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -145,7 +148,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   const glow = select(isFill, float(0), abs(dpx).sub(half).max(0).div(half.max(1)).negate().exp().mul(t2.w).mul(GLOW).mul(dash));
   // The world's match: the haze toward the horizon's colour, the grade's richer, steeper colour, a least strength.
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
-  const rgb = mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze));
+  const matched = mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), rgb = s.paint ? s.paint(matched) : matched;
   const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor));
   col.assign(mix(col, rgb, glow.mul(strength)));
   col.assign(mix(col, vec3(0), casing.mul(seen)));
