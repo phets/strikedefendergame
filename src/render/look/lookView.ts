@@ -46,7 +46,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
-import { uploadInSlices, warmInSlices, warmShown, warmUp } from './warmUp';
+import { uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from './warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
@@ -706,7 +706,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     // (The pipelines waited for with the host's settings back on: they take frames, and the host's frames drawn
     // meanwhile with the view's own settings on (a laptop rung's table without shadows, the world with them) made the
     // table build its every material again each frame: 190 s to lay a world in at ?rung=5.)
-    const offScreen = async () => {
+    const offScreen = async (): Promise<Sent> => {
       const promises: Promise<unknown>[] = [];
       await asOwn(async () => {
         const was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender;
@@ -716,7 +716,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         try { drawn = look.render(); } finally { pipes.updateForRender = ownPipes; renderer.setRenderTarget(was); }
         await drawn;
       });
-      await Promise.all(promises);
+      return { wait: Promise.all(promises) };
     };
     place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {

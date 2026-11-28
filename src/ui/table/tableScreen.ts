@@ -43,7 +43,7 @@ import type { Handover, TableControls, TableOpening, TableScreen } from '../../g
 import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
-import { uploadInSlices, warmInSlices } from '../../render/look/warmUp';
+import { uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
 import { RUNGS } from '../../render/look/quality';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
@@ -232,6 +232,17 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = GRADE.exposure;
     renderer.shadowMap.enabled = rung.shadows || rung.staticShadows;
+    tableSettings = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, space: renderer.outputColorSpace };
+  };
+  /** The renderer's settings the table draws with (takeRenderer's), and its draws held to them (`asTable`): three keys
+   * every object it draws to them, and a world built behind the table left the battle's on across its own waits (a
+   * texture's load, a decode), so the table's frames in between built the room's every material again (the toy tanks,
+   * the aircraft, the chain's quad: 25 frames over 20 ms while the lamp was dark at rung 4). */
+  let tableSettings = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, space: renderer.outputColorSpace };
+  const asTable = (draw: () => void) => {
+    const was = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, space: renderer.outputColorSpace };
+    renderer.toneMapping = tableSettings.tone; renderer.toneMappingExposure = tableSettings.exposure; renderer.shadowMap.enabled = tableSettings.shadows; renderer.outputColorSpace = tableSettings.space;
+    try { draw(); } finally { renderer.toneMapping = was.tone; renderer.toneMappingExposure = was.exposure; renderer.shadowMap.enabled = was.shadows; renderer.outputColorSpace = was.space; }
   };
   takeRenderer();
   ktx2Loader(renderer);
@@ -557,7 +568,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // frame with the world built every material again, 1.4 s.)
     const worldNow = worldPass!, warm = pipeline!;
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
-    const draw = async (shadows = true) => {
+    const draw = async (shadows = true): Promise<Sent> => {
       const was = renderer.getRenderTarget(), promises: Promise<unknown>[] = [], own = pipes.updateForRender;
       renderer.setRenderTarget(target);
       pipes.updateForRender = r => pipes.getForRender(r, promises);
@@ -568,14 +579,14 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       // a frame of its own to three's nodes.)
       (renderer as unknown as { _nodes: { nodeFrame: { frameId: number } } })._nodes.nodeFrame.frameId++;
       try { warm.render(); } finally { pipes.updateForRender = own; renderer.setRenderTarget(was); worldNow.scene = worldHolder; }
-      await Promise.all(promises);
+      return { wait: Promise.all(promises) };
     };
     try {
       layShare = 0;
       await warmInSlices(scene, draw, signal, f => { layShare = f; }, { overDraw: true });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
-      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await draw(k === 0); }
+      for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
     } finally { target.dispose(); }
     // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
     // writes waited on it, 0.5 to 0.7 s each.)
@@ -727,9 +738,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     if (model) {
       const own = tablePipes.updateForRender;
       tablePipes.updateForRender = r => tablePipes.getForRender(r, lateBuilds);
-      try { pipeline.render(); } finally { tablePipes.updateForRender = own; }
+      try { asTable(() => pipeline!.render()); } finally { tablePipes.updateForRender = own; }
       lateBuilds.length = 0;
-    } else pipeline.render();
+    } else asTable(() => pipeline!.render());
     placeHits();
     if (arrived && now - movedAt >= moveS) { const a = arrived; arrived = null; a(); }
   };
