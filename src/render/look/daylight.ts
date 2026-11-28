@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { convertToTexture, densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, densityFogFactor, mix, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -209,7 +209,10 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const finished = over(lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))));
     // (The marks over the tone-mapped picture: the chain's colour transform done here, so their colours are the style's.)
     pipeline.outputColorTransform = !marks;
-    pipeline.outputNode = (marks ? vec4(marksOver(marks.gpu, marks.u, renderOutput(finished).rgb, (o.ao || o.traa ? depth : plainDepth!) as THREE.TextureNode, o.ao || o.traa ? float(1) : lowScale), 1) : finished) as THREE.Node;
+    // (Under the overlay: where the watch covers the picture (its alpha) the marks are taken off again, so the watch is
+    // over them as it is over the world.)
+    const shown = renderOutput(finished).rgb, marked = marks ? marksOver(marks.gpu, marks.u, shown, (o.ao || o.traa ? depth : plainDepth!) as THREE.TextureNode, o.ao || o.traa ? float(1) : lowScale) : null;
+    pipeline.outputNode = (marked ? vec4(ui ? mix(marked, shown, ui.a) : marked, 1) : finished) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
