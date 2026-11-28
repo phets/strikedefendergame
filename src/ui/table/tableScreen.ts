@@ -74,6 +74,9 @@ const LANDING_S = 0.8, TILT = { table: 8, battle: 4 } as const;
 /** The lamp's share of the world's light (1 on the table, 0 landed), and the table's tilt-shift blur now. */
 const LAMP = uniform(1), TABLE_BLUR = uniform(TILT.table as number);
 const WORLD_GAIN = 0.55;
+/** The most lamp light the world takes from the relief under it, per channel (its lamp-lit colour over its own): a
+ * highlight's far more, the lamp's pool on matte paint under it. */
+const LIGHT_MAX = 2.5;
 /** How much of the world laid in is drawn over the table's bake (0 to 1), and how long its fade takes, s (the lead: 0.4 s
  * or more, never a switch). */
 const WORLD_FADE = uniform(0), WORLD_FADE_S = 0.5;
@@ -400,7 +403,10 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     const markAt = scenePass.getTextureNode('albedo').a, onTop = step(RELIEF_MARK - 0.25, markAt).mul(step(markAt, RELIEF_MARK + 0.25));
     const near = step(0.5, w.getTextureNode('cover').r).mul(onTop);
     // (Lamp-lit on the table; over the dive's last 0.8 s, LAMP to 0, its own sun's light, the battle's.)
-    const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), roomNow.div(albedo.max(0.02)).mul(WORLD_GAIN), LAMP));
+    // (The lamp's light read off the relief, held under LIGHT_MAX: the varnish's highlight over its dark paint (the woods)
+    // made the light many times the lamp's, and the woods under it flashed white in the dive.)
+    const lampLight = roomNow.div(albedo.max(0.05)).min(vec3(LIGHT_MAX, LIGHT_MAX, LIGHT_MAX));
+    const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP));
     // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
     const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
     // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
