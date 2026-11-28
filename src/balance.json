@@ -409,7 +409,7 @@
         },
         "toImpact": 8,
         "scatter": 18,
-        "radius": 60,
+        "radius": 40,
         "damage": 150,
         "rounds": 1
       }

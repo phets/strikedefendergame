@@ -7,17 +7,23 @@
  *
  * @module
  */
+import balance from '../balance.json';
+import { heaviestShellM, type Balance } from '../rules/battle';
 import { playClip } from './clips';
 import { filter, freeAfter, noise, noiseOf } from './sfx';
 
+/** The heaviest blast, m: the heaviest shell's radius (src/rules/battle.ts heaviestShellM: it follows the balance table,
+ * so the 203 mm always sounds the biggest). */
+const LARGE_M = heaviestShellM(balance as unknown as Balance);
+
 /** An explosion's size class, from its blast radius, m: a gun's hit, a bomb or missile, the heaviest. */
 export function sizeOf(radius: number): 'small' | 'medium' | 'large' {
-  return radius < 15 ? 'small' : radius < 50 ? 'medium' : 'large';
+  return radius < 15 ? 'small' : radius < LARGE_M ? 'medium' : 'large';
 }
 
-/** How much of a size class's stack plays: 0.35 a gun's hit to 1.6 the heaviest. */
+/** How much of a size class's stack plays: 0.35 a gun's hit to 1.6 the heaviest (every large blast at the full 1.6). */
 function scaleOf(radius: number): number {
-  return Math.max(0.35, Math.min(1.6, radius / 35));
+  return radius >= LARGE_M ? 1.6 : Math.max(0.35, Math.min(1.6, radius / 35));
 }
 
 /** A shaper that adds odd harmonics to a low tone (the thump heard on small speakers). */
