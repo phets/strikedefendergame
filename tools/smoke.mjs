@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
+import { watchDrawnBox } from './watchPixels.mjs';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
@@ -73,7 +74,16 @@ try {
   const plateOrdered = readyBefore && !(await page.evaluate(() => window.__strike.isReady()));
   // The stopwatch's controls: the crown runs the clock, the pushers step the speed, the crown again pauses.
   const isPausedNow = async () => { const a = await page.evaluate(() => window.__strike.time()); await wait(400); return a === await page.evaluate(() => window.__strike.time()); };
-  const press = async sel => { const r = await page.evaluate(q => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await page.mouse.click(r.x, r.y); };
+  // (Pressed with the real pointer where each part SHOWS, found through the watch's card as drawn, not through its hit
+  // areas: whatever stands topmost there must be that part's own button.)
+  const notOnPart = [];
+  const press = async sel => {
+    const part = sel.match(/data-watch="(\w+)"/)[1];
+    const at = await page.evaluate(q => { const p = window.__strike.watchParts()?.[q]; if (!p) return null; const top = document.elementFromPoint(p.x, p.y); return { ...p, top: top?.dataset?.watch ?? `${top?.tagName}.${top?.className}` }; }, part);
+    if (!at) { notOnPart.push(`${part}: not placed`); return; }
+    if (at.top !== part) notOnPart.push(`${part}: ${at.top} at ${Math.round(at.x)},${Math.round(at.y)}`);
+    await page.mouse.click(at.x, at.y);
+  };
   const speedShown = async () => { await wait(200); return page.evaluate(() => document.querySelector('.watch').dataset.speed); };
   if (!(await isPausedNow())) await press('[data-watch="crown"]');
   await press('[data-watch="crown"]');
@@ -84,6 +94,16 @@ try {
   const slowerShown = await speedShown();
   await press('[data-watch="crown"]');
   const platePauses = await isPausedNow();
+  // The watch found in the picture's own pixels, its box against its hit areas' (tools/watchPixels.mjs).
+  const watchBox = await watchDrawnBox(page);
+  // The pusher at ten opens the pause panel, and closes it again.
+  await press('[data-watch="menu"]');
+  await wait(250);
+  const menuOpens = await page.evaluate(() => !!document.querySelector('.pause.open'));
+  await page.keyboard.press('Escape');
+  await wait(250);
+  // (Left paused, as the strike below expects.)
+  if (!(await isPausedNow())) await page.keyboard.press('KeyP');
   // The core: a strike led onto the column knocks vehicles out. Unpaused at x4; once the column is well on the road,
   // a drag laid where its lead will be when the bombs land.
   await page.keyboard.press('KeyP');
@@ -167,7 +187,9 @@ try {
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
   if (plateOrdered) fails.push('a click on the stopwatch ordered a strike');
-  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
+  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1' || !menuOpens) fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}, menu ${menuOpens}`);
+  if (!watchBox.isOn) fails.push(`the stopwatch is not drawn where its hit areas are: drawn ${JSON.stringify(watchBox.drawn)}, hits ${JSON.stringify(watchBox.hits)}`);
+  if (notOnPart.length) fails.push(`a stopwatch part's button is not where the part shows: ${notOnPart.join('; ')}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
   console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, unit placed ${placed === 1}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
