@@ -106,7 +106,7 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[] }
+export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[] }
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
@@ -189,6 +189,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const { scene, camera: cam, patch } = look;
   // What the page stands in the world (View.props): the next wave's board.
   const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
+  // (And what it will stand there, in it for the warm-up: built in the real chain, not on the battle's first frame.)
+  for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));

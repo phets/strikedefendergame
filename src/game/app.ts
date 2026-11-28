@@ -322,7 +322,6 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const aaKinds = Object.fromEntries(Object.entries(BALANCE.types).flatMap(([id, t]) => (t.aa ? [[id, t.aa.kind]] : []))) as Record<string, 'gun' | 'missile'>;
   const sign = view.props ? waveSign(view.props, view.overlay, aaKinds, shelfHost, () => { callEarly(battle, BALANCE); }, signal) : null;
   signal.addEventListener('abort', () => sign?.dispose());
-  const signWarm = sign?.warm(gpu.renderer) ?? Promise.resolve();
   const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
@@ -622,7 +621,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
       isFirst = false;
       onBegun();
-      void Promise.all([prepaint(), signWarm]).then(() => {
+      void prepaint().then(() => {
         if (isOver) return;
         view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
         // The HUD painted once: it arrives once the dive has landed.

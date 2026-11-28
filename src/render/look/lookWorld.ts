@@ -10,6 +10,7 @@
  *
  * @module
  */
+import { signParts } from '../../ui/waveSign';
 import type { Gpu } from '../../game/gpu';
 import { loadArea } from '../../game/loadArea';
 import type { Place, World } from '../../game/stage';
@@ -36,11 +37,15 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
     const watch = new URLSearchParams(location.search).has('nowatch') ? null : await loadStopwatch(gpu.renderer);
+    // (So too the next wave's sign, src/ui/waveSign.ts: its world plate and its edge plate, shown for the warm-up.)
+    const sign = signParts();
+    sign.root.visible = sign.edge.visible = true;
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
-      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, ...(watch ? { overlayParts: [watch.group] } : {}) });
+      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), sign.edge], propParts: [sign.root] });
     } finally {
       watch?.group.removeFromParent();
+      sign.root.removeFromParent(); sign.edge.removeFromParent(); sign.root.visible = sign.edge.visible = false;
     }
     // (Freed while its last step ran: let it go now.)
     if (isFreed) { v.dispose(); throw new DOMException('the world was freed', 'AbortError'); }

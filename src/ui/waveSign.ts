@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, uv, vec3 } from 'three/tsl';
-import { printBoard, printOn } from '../render/marks/printOn';
+import { printBoard, printOn, type PrintBoard } from '../render/marks/printOn';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { edgePoint, keptOut } from './edgeChip';
 import { countsOf, printFace, rowsOf, stripBox, URGENT_S } from './waveFace';
@@ -50,9 +50,17 @@ const PLATE_RGB = (() => { const c = new THREE.Color(STEEL.plate); return vec3(c
 /** The chevrons' red and dark. */
 const CHEVRON = { rgb: '208,58,42', dark: '42,12,8' } as const;
 
-/** The sign in `props` (the world's, View.props) and, off the screen, in `overlay`; its strip's presses in `host`;
- * `call()` asked for when the gold strip is pressed. */
-export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined, aa: Readonly<Record<string, 'gun' | 'missile'>>, host: HTMLElement, call: () => void, signal: AbortSignal) {
+/** The sign's parts, made once a page: its face's board, its world group (`root`, the plate swung on `swing`) and its
+ * edge plate (`edge`, its arrow). The world's build puts them in its warm-up (src/render/look/lookWorld.ts), so their
+ * pipelines are made in the real chain before play: the printed plate built on its first frame froze the battle's
+ * start (135 ms). */
+export interface SignParts { board: PrintBoard; root: THREE.Group; swing: THREE.Group; plate: THREE.Mesh; edge: THREE.Group; edgePlate: THREE.Mesh; arrow: THREE.Mesh }
+let parts: SignParts | undefined;
+/** The page's sign parts. */
+export const signParts = (): SignParts => (parts ??= makeParts());
+
+/** The sign's parts made. */
+function makeParts(): SignParts {
   const board = printBoard(96), face = printOn(board, uv(), PLATE_RGB);
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.78, metalness: 0.15 });
   // (Lit by the scene, and a little by itself: its print reads in a valley's shade.)
@@ -65,13 +73,21 @@ export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; came
   back.position.set(0, SIGN.post + 0.5, -0.025);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, SIGN.post + 0.5, 10), new THREE.MeshStandardMaterial({ color: STEEL.post, roughness: 0.6, metalness: 0.4 }));
   post.position.set(0, (SIGN.post + 0.5) / 2, -0.06);
-  for (const m of [plate, back, post]) { m.castShadow = true; swing.add(m); }
-  props.add(root);
+  for (const m of [plate, back, post]) { m.castShadow = true; m.frustumCulled = false; swing.add(m); }
   // The edge plate: the same face, in the overlay, and its arrow.
   const edge = new THREE.Group(), edgePlate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
   const arrow = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.62, 0, 0), new THREE.Vector3(0.5, 0.1, 0), new THREE.Vector3(0.5, -0.1, 0)]), new THREE.MeshBasicMaterial({ color: 0xd03a2a, side: THREE.DoubleSide, depthTest: false }));
   edge.add(edgePlate, arrow); edge.visible = false; edgePlate.renderOrder = arrow.renderOrder = 7;
-  overlay?.scene.add(edge);
+  edgePlate.frustumCulled = arrow.frustumCulled = false;
+  return { board, root, swing, plate, edge, edgePlate, arrow };
+}
+
+/** The sign in `props` (the world's, View.props) and, off the screen, in `overlay`; its strip's presses in `host`;
+ * `call()` asked for when the gold strip is pressed. */
+export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined, aa: Readonly<Record<string, 'gun' | 'missile'>>, host: HTMLElement, call: () => void, signal: AbortSignal) {
+  const { board, root, swing, plate, edge, edgePlate, arrow } = signParts();
+  root.visible = edge.visible = false;
+  props.add(root); overlay?.scene.add(edge);
   // The strip's press: a plain button over it on the screen, while the call is open.
   const button = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
   button.style.cssText = 'position:fixed;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none;z-index:3';
@@ -112,16 +128,8 @@ export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; came
         edgeOf(at, vw, vh);
       }
     },
-    /** Its pipelines built on `renderer` before the battle's first step (the printed plate's material is long: built on
-     * its first frame it froze the battle's start, 135 ms): in the world's lights, and in the overlay's. */
-    async warm(renderer: THREE.WebGPURenderer): Promise<void> {
-      const cam = new THREE.PerspectiveCamera(), world = props.parent ?? props;
-      root.visible = edge.visible = true;
-      await Promise.all([renderer.compileAsync(root, cam, world as THREE.Scene), overlay ? renderer.compileAsync(edge, overlay.camera, overlay.scene) : null]).catch(() => undefined);
-      root.visible = edge.visible = false;
-    },
-    /** Takes the sign out of the world and the overlay, and its press out of the page. */
-    dispose() { root.removeFromParent(); edge.removeFromParent(); button.remove(); board.texture.dispose(); },
+    /** Takes the sign out of the world and the overlay (its parts the page's, kept), and its press out of the page. */
+    dispose() { root.removeFromParent(); edge.removeFromParent(); button.remove(); },
   };
 
   /** The button laid over the time strip of `mesh` (a plate, its square on its own uv), on the screen. */
