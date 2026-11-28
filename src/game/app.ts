@@ -110,6 +110,10 @@ declare global {
       /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
        * when the picked weapon would land): its press and its release (for the smoke's drag). */
       aheadOfLead(seconds?: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+      /** Where each of the stopwatch's parts shows on the screen, CSS px (src/ui/stopwatch.ts partsOnScreen). */
+      watchParts(): Record<string, { x: number; y: number }> | null;
+      /** Shows or hides the stopwatch's card (the checks' picture of its own pixels). */
+      watchShown(on: boolean): void;
     };
   }
 }
@@ -338,6 +342,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked, pickedFor: (performance.now() - pickedAt) / 1000, choices, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
+  // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
+  // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
+  view.resize(innerWidth, innerHeight);
 
   /** Each missile's track as it flew (for its lingering smoke), and when it hit (for its flash), by its id. */
   const trails = new Map<string, { pts: { x: number; y: number; z: number; t: number }[]; ended: number | null }>();
@@ -485,6 +492,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       view.crossFade(rt, seconds);
       return true;
     },
+    watchParts: () => watch.partsOnScreen(),
+    watchShown: on => watch.setShown(on),
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
