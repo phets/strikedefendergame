@@ -2,9 +2,10 @@
  * The tally (a video game's rules): what a battle's star conditions need counted (src/rules/stars.ts), gathered by
  * watching the battle from outside its step. `newTally` is taken at the battle's start and `watch` is called after
  * every `step` (src/rules/battle.ts); the tally only reads the battle and never changes it, so a battle watched is the
- * same battle. Seven figures: the hold left, the enemy vehicles that entered the position, the aircraft shot down, the
- * longest an anti-aircraft vehicle lived on the map, the waves beaten before the next entered, the money spent, and
- * the strikes by how many vehicles each knocked out.
+ * same battle. Nine figures: the hold left, the enemy vehicles that entered the position, the aircraft shot down, the
+ * longest an anti-aircraft vehicle lived on the map, the waves beaten before the next entered, the money spent, the
+ * strikes by how many vehicles each knocked out, the waves called early (src/rules/earlyCall.ts), and the most waves
+ * on the map at once.
  *
  * A strike is read from outside as the knock-outs that fall within STRIKE_WINDOW of the first of them: the battle
  * does not say which strike knocked a vehicle out, so two strikes landing inside one window count as one.
@@ -40,6 +41,10 @@ export interface Tally {
   tempo: number;
   /** The money spent in the shop. */
   spent: number;
+  /** The waves called early. */
+  early: number;
+  /** The most waves on the map at once: waves with a vehicle running past its entry in the same step. */
+  overlap: number;
   /** The strikes closed so far by the vehicles each knocked out: `strikes[k]` strikes knocked out exactly `k`. */
   strikes: number[];
   /** The strike still open (its window not yet past): the vehicles it has knocked out (0: none open) and when its
@@ -67,7 +72,7 @@ export interface Tally {
 /** A tally for battle `s`, taken at its start (before the first step and the first purchase). A strike's window is
  * `window` s. */
 export function newTally(s: Battle, window = STRIKE_WINDOW): Tally {
-  const t: Tally = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, strikes: [], open: 0, openAt: 0, seen: { window, start: s.money, income: 0, earned: s.earned.length, beaten: s.beaten.length, kills: s.kills, lost: s.lost, onAt: [], flags: [] } };
+  const t: Tally = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, strikes: [], open: 0, openAt: 0, seen: { window, start: s.money, income: 0, earned: s.earned.length, beaten: s.beaten.length, kills: s.kills, lost: s.lost, onAt: [], flags: [] } };
   readHold(t, s, s.cfg);
   return t;
 }
@@ -79,6 +84,7 @@ export function watch(t: Tally, s: Battle, b: Balance): void {
   readVehicles(t, s, b);
   readAircraft(t, s);
   readWaves(t, s);
+  readOverlap(t, s);
   readMoney(t, s);
   readKills(t, s);
 }
@@ -130,6 +136,15 @@ function readAircraft(t: Tally, s: Battle): void {
  * sent in the same step as the one before it falls came first: the battle sends before it pays). */
 function readWaves(t: Tally, s: Battle): void {
   for (; t.seen.beaten < s.beaten.length; t.seen.beaten++) if (s.beaten[t.seen.beaten] === s.sent - 1) t.tempo++;
+  t.early = s.called.length;
+}
+
+/** The waves on the map now, kept as the most so far: a wave counts while one of its vehicles runs past its entry.
+ * The battle keeps its vehicles in the order sent, a wave's together, so the waves are counted as they change. */
+function readOverlap(t: Tally, s: Battle): void {
+  let n = 0, last = -1;
+  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0 && v.wave !== last) { n++; last = v.wave; }
+  if (n > t.overlap) t.overlap = n;
 }
 
 /** The money spent: what the battle started with and has earned since (its `earned` list), less what is in hand. */
