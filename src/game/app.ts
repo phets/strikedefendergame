@@ -255,6 +255,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
+  // (Which of the wave types are air defence, and of what kind: the next wave's board shows them first, src/ui/waveEntry.ts.)
+  const aaKinds = Object.fromEntries(Object.entries(BALANCE.types).flatMap(([id, t]) => (t.aa ? [[id, t.aa.kind]] : []))) as Record<string, 'gun' | 'missile'>;
   // (The stopwatch's host outside the battle's layers: they are masked by its outline, src/ui/stopwatch.ts, and its
   // presses must not be.)
   const status = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
@@ -559,7 +561,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     heard = snapshot;
     // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
-    const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
+    const wave = hud.next ? { ...hud.next, aa: aaKinds, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
     // The overlay: the boards standing in the scene (the wave's, the economy's marks, a spot's choices), then the marks
     // over the scene in the look of the style in use (src/ui/marks.ts), in one group: one glow, where the machine is
     // known to be strong (the look's rung, read as it moves).
