@@ -18,6 +18,8 @@ Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha w
    wherever that reads and plays better.
 4. **The check:** `npm run check` (lint, types and build, the rules' tests, a headless smoke), under 3 minutes. It
    runs in the pre-push hook (`npm run hooks` installs it). Never skip hooks, never force-push.
+   At merge the lead runs `npm run check:merge`: the check, then `check:offbattle` (tools/offBattle.mjs: the sand
+   table's frames off the battle, best of three smoke:owner round trips, about 11 minutes), which pushes never wait for.
 5. **The preview:** `npm run preview` builds the game as one HTML file, `dist/strikedefendergame.html`, with the area
    inside it. It publishes the file as the pre-release `preview-<branch>`, with the link in the pull request. The
    owner downloads it and opens it in Chrome or Edge. The check opens that same file from disk.

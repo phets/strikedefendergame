@@ -1,0 +1,178 @@
+{
+  "id": "luebeck-2",
+  "name": "SURF",
+  "seed": 52,
+  "pin": [
+    0.55,
+    0.25
+  ],
+  "look": {
+    "hour": 15,
+    "weather": "mist",
+    "camera": "frame"
+  },
+  "position": {
+    "x": 611.4,
+    "y": 2853.8
+  },
+  "entries": {
+    "sea-north": [
+      1055,
+      3615
+    ],
+    "sea-east": [
+      1357,
+      2908
+    ]
+  },
+  "landings": {
+    "sea-north": [
+      830,
+      3347
+    ],
+    "sea-east": [
+      1007,
+      2908
+    ]
+  },
+  "waves": {
+    "first": 35,
+    "every": 65,
+    "list": [
+      {
+        "entry": "sea-north",
+        "mix": [
+          "btr60",
+          "btr60",
+          "btr60",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "mix": [
+          "pt76",
+          "btr60",
+          "btr60",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "pt76",
+          "pt76",
+          "pt76",
+          "btr60",
+          "btr60",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "mix": [
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76"
+        ]
+      },
+      {
+        "entry": "sea-east",
+        "mix": [
+          "pt76",
+          "pt76",
+          "pt76",
+          "pt76",
+          "btr60",
+          "btr60",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "sea-north",
+        "mix": [
+          "pt76",
+          "pt76",
+          "pt76",
+          "pt76",
+          "btr60",
+          "btr60",
+          "btr60",
+          "btr60"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 300
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "spots": [
+    {
+      "id": "l1",
+      "x": 557,
+      "y": 2944,
+      "heading": 0.529,
+      "kind": "field"
+    },
+    {
+      "id": "l2",
+      "x": 818,
+      "y": 2991,
+      "heading": 0.398,
+      "kind": "field"
+    },
+    {
+      "id": "l3",
+      "x": 925,
+      "y": 2900,
+      "heading": -1.161,
+      "kind": "field"
+    }
+  ],
+  "expects": [
+    "heavy",
+    "viper"
+  ],
+  "stars": [
+    {
+      "is": "thrift",
+      "x": 4200
+    },
+    {
+      "is": "tempo",
+      "n": 5
+    }
+  ],
+  "pay": {
+    "win": 140,
+    "star": 55
+  },
+  "thirdStarNeeds": "light-rearm",
+  "spoken": {
+    "sea-north": "north of the mole",
+    "sea-east": "in from the bay"
+  },
+  "spokenAt": {
+    "main": "the lighthouse"
+  }
+}

@@ -18,6 +18,8 @@ import * as THREE from 'three/webgpu';
 import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, float } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { WallFoot } from './houseShapes';
+import { sharedGeometry } from '../disposeScene';
+import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 
 /** The kit atlas's tiling regions (assets/wallfoot/wallfoot_atlas.json: uv u0, v0, u1, v1 as glTF reads them, and the
  * metres a tile covers). */
@@ -38,23 +40,25 @@ function seeded(seed: number): () => number {
 }
 
 /** The wall-foot layer over `feet`, on the drawn ground; `roadAt` the distance to the nearest road's edge. */
-export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Promise<{ group: THREE.Group; counts: Record<string, number> }> {
+export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number> }> {
   const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group();
   const kitMesh = (name: string) => { const n = gltf.scene.getObjectByName(name); return ((n as THREE.Mesh)?.isMesh ? n : n?.getObjectsByProperty('isMesh', true)[0]) as THREE.Mesh | undefined; };
   const sheet = kitMesh('step_1')!.material as THREE.MeshStandardMaterial;
-  group.add(apron(feet, groundAt, roadAt, sheet), dampBand(feet, groundAt));
+  group.add(await paced(apron(feet, groundAt, roadAt, sheet), step), await paced(dampBand(feet, groundAt), step));
   const placed = place(feet, groundAt);
+  await step?.();
   const counts: Record<string, number> = {};
   for (const [name, list] of Object.entries(placed)) {
     const mesh = kitMesh(name);
     if (!mesh || !list.length) continue;
-    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const inst = new THREE.InstancedMesh(sharedGeometry(mesh.geometry), mesh.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     list.forEach((p, k) => m.compose(new THREE.Vector3(p.x, p.z, -p.y), q.setFromAxisAngle(up, p.turn), new THREE.Vector3(p.scale, p.scale, p.scale)).toArray(inst.instanceMatrix.array as Float32Array, 16 * k));
     inst.castShadow = !name.startsWith('weed');
     inst.receiveShadow = true;
     inst.computeBoundingSphere();
     group.add(inst);
     counts[name] = list.length;
+    await step?.();
   }
   return { group, counts };
 }
@@ -108,9 +112,10 @@ function place(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
 
 /** A strip along every wall's foot, out to `width(f)` m, sectioned at most every 0.75 m along to follow the ground, lifted
  * `lift` m; per point its metres along and out, and how far across it is (0 at the wall, 1 at its edge). */
-function footStrip(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, width: (f: WallFoot) => number, lift: number, extra?: (f: WallFoot) => number[]): THREE.BufferGeometry {
+function* footStrip(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, width: (f: WallFoot) => number, lift: number, extra?: (f: WallFoot) => number[]): Pieces<THREE.BufferGeometry> {
   const pos: number[] = [], tile: number[] = [], across: number[] = [], more: number[] = [], idx: number[] = [];
-  for (const f of feet) {
+  for (const [k0, f] of feet.entries()) {
+    if (k0 % 200 === 199) yield;
     const w = width(f);
     if (w <= 0.05) continue;
     const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), n = Math.max(1, Math.ceil(len / 0.75)), e = extra?.(f) ?? [];
@@ -132,12 +137,13 @@ function footStrip(feet: readonly WallFoot[], groundAt: (x: number, y: number) =
   geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
   if (extra) geo.setAttribute('aRegion', new THREE.Float32BufferAttribute(more, 4));
   geo.setIndex(idx);
-  geo.computeBoundingSphere();
+  yield;
+  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   return geo;
 }
 
 /** The apron: gravel, or an old-town street front's slabs, on the kit's atlas. */
-function apron(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt: ((x: number, y: number) => number) | undefined, sheet: THREE.MeshStandardMaterial): THREE.Mesh {
+function* apron(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt: ((x: number, y: number) => number) | undefined, sheet: THREE.MeshStandardMaterial): Pieces<THREE.Mesh> {
   const paved = (f: WallFoot) => f.street && f.oldTown;
   const width = (f: WallFoot) => {
     if (!paved(f)) return DRIP_STRIP;
@@ -145,7 +151,7 @@ function apron(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
     return Math.min(PAVEMENT, (roadAt ? roadAt(mx, my) : PAVEMENT + ROAD_ROOM) - ROAD_ROOM);
   };
   const region = (f: WallFoot) => { const r = paved(f) ? REGION.slabs : REGION.gravel; return [...r.uv.slice(0, 2), r.uv[2] - r.uv[0], r.metres]; };
-  const geo = footStrip(feet, groundAt, width, LIFT.apron, region);
+  const geo = yield* footStrip(feet, groundAt, width, LIFT.apron, region);
   const reg = attribute<'vec4'>('aRegion', 'vec4'), t = attribute<'vec2'>('aTile', 'vec2'), across = attribute<'float'>('aAcross', 'float');
   const flat = vec2(reg.x.add(t.x.div(reg.w).mul(reg.z)), reg.y.add(t.y.div(reg.w).mul(reg.z)));
   const uv = vec2(reg.x.add(fract(t.x.div(reg.w)).mul(reg.z)), reg.y.add(fract(t.y.div(reg.w)).mul(reg.z)));
@@ -162,8 +168,8 @@ function apron(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
 }
 
 /** The damp band: the ground darkened from the wall's foot out, fading to nothing at DAMP m. */
-function dampBand(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number): THREE.Mesh {
-  const geo = footStrip(feet, groundAt, () => DAMP, LIFT.damp), across = attribute<'float'>('aAcross', 'float');
+function* dampBand(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number): Pieces<THREE.Mesh> {
+  const geo = yield* footStrip(feet, groundAt, () => DAMP, LIFT.damp), across = attribute<'float'>('aAcross', 'float');
   // Damp soil, alpha-hashed over the ground (TRAA resolves the dither into a soft fade), lit as the ground is.
   const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 1, alphaHash: true, color: new THREE.Color(DAMP_SOIL[0], DAMP_SOIL[1], DAMP_SOIL[2]).convertSRGBToLinear() });
   mat.opacityNode = float(1).sub(smoothstep(0, 1, across)).pow(1.6).mul(DAMP_DARK);

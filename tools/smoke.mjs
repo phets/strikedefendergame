@@ -2,10 +2,12 @@
 // headless Chrome on the GPU with no WebGPU flag; it passes when the game starts on WebGPU, its clock runs, P pauses
 // it, the picture is not blank, a strike drawn over where the column will be knocks a vehicle out, and the page
 // logs no error.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
+import { domOverWatch, watchDrawnBox } from './watchPixels.mjs';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
@@ -15,7 +17,7 @@ const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).ev
   return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
 });
 // The endless battle (`?mission=free`, src/game/outerLoop.ts); without it the page opens on the chapter screen.
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free`;
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free&testSpeed=8`;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
@@ -29,7 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !isBrowserNoise(m.text())) errors.push(m.text()); });
   // The seconds from opening the file to the game drawing and running (the first playable frames).
   const opened = Date.now();
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
@@ -57,32 +59,52 @@ try {
   const backend = await page.evaluate(() => window.__strike.backend());
   // No HUD element passes a press to the map: every point of every pane (the status plate, the cards and the gaps
   // between them, the money and the shop row, the chips in the overlay) is the pane's, not the picture's; and a click on
-  // the status plate, with an aircraft ready, orders nothing.
-  const leaks = await page.evaluate(() => [...document.querySelectorAll('.hud, .assets, .economy, .wave-strip, .objectives:not(.none), .request, .tray.open, .pause.open, .overlay .pane')].flatMap(el => {
+  // the stopwatch, with an aircraft ready, orders nothing.
+  const leaks = await page.evaluate(() => [...document.querySelectorAll('.watch > div, .assets, .economy, .objectives:not(.none), .request, .tray.open, .pause.open, .overlay .pane')].flatMap(el => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return [];
     return Array.from({ length: 25 }, (_, k) => ({ x: r.left + (0.5 + (k % 5)) * r.width / 5, y: r.top + (0.5 + Math.floor(k / 5)) * r.height / 5 }))
       .filter(p => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS').map(p => `${el.className.baseVal ?? el.className} at ${Math.round(p.x)},${Math.round(p.y)}`);
   }));
   await page.evaluate(() => window.__strike.pick(0));
-  const plate = await page.evaluate(() => { const r = document.querySelector('.hud .time').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const plate = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   const readyBefore = await page.evaluate(() => window.__strike.isReady());
   await page.mouse.click(plate.x, plate.y);
   await page.mouse.click(plate.x, plate.y);
   const plateOrdered = readyBefore && !(await page.evaluate(() => window.__strike.isReady()));
-  // The plate's three controls: play runs the clock, faster and slower step the speed, play again pauses.
+  // The stopwatch's controls: the crown runs the clock, the pushers step the speed, the crown again pauses.
   const isPausedNow = async () => { const a = await page.evaluate(() => window.__strike.time()); await wait(400); return a === await page.evaluate(() => window.__strike.time()); };
-  const press = async sel => { const r = await page.evaluate(q => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await page.mouse.click(r.x, r.y); };
-  const speedShown = async () => { await wait(200); return page.evaluate(() => document.querySelector('.hud .time').textContent.split('×')[1]); };
-  if (!(await isPausedNow())) await press('.hud .play');
-  await press('.hud .play');
+  // (Pressed with the real pointer where each part SHOWS, found through the watch's card as drawn, not through its hit
+  // areas: whatever stands topmost there must be that part's own button.)
+  const notOnPart = [];
+  const press = async sel => {
+    const part = sel.match(/data-watch="(\w+)"/)[1];
+    const at = await page.evaluate(q => { const p = window.__strike.watchParts()?.[q]; if (!p) return null; const top = document.elementFromPoint(p.x, p.y); return { ...p, top: top?.dataset?.watch ?? `${top?.tagName}.${top?.className}` }; }, part);
+    if (!at) { notOnPart.push(`${part}: not placed`); return; }
+    if (at.top !== part) notOnPart.push(`${part}: ${at.top} at ${Math.round(at.x)},${Math.round(at.y)}`);
+    await page.mouse.click(at.x, at.y);
+  };
+  const speedShown = async () => { await wait(200); return page.evaluate(() => document.querySelector('.watch').dataset.speed); };
+  if (!(await isPausedNow())) await press('[data-watch="crown"]');
+  await press('[data-watch="crown"]');
   const plateRuns = !(await isPausedNow());
-  await press('.hud .faster');
+  // (Normal and fast, one toggle: the pusher at two, pressed twice.)
+  await press('[data-watch="faster"]');
   const fasterShown = await speedShown();
-  await press('.hud .slower');
+  await press('[data-watch="faster"]');
   const slowerShown = await speedShown();
-  await press('.hud .play');
+  await press('[data-watch="crown"]');
   const platePauses = await isPausedNow();
+  // The watch found in the picture's own pixels, its box against its hit areas' (tools/watchPixels.mjs).
+  const watchBox = await watchDrawnBox(page);
+  // The pusher at ten opens the pause panel, and closes it again.
+  await press('[data-watch="menu"]');
+  await wait(250);
+  const menuOpens = await page.evaluate(() => !!document.querySelector('.pause.open'));
+  await page.keyboard.press('Escape');
+  await wait(250);
+  // (Left paused, as the strike below expects.)
+  if (!(await isPausedNow())) await page.keyboard.press('KeyP');
   // The core: a strike led onto the column knocks vehicles out. Unpaused at x4; once the column is well on the road,
   // a drag laid where its lead will be when the bombs land.
   await page.keyboard.press('KeyP');
@@ -154,7 +176,34 @@ try {
   const spotPoint = await page.evaluate(() => window.__strike.spotAt('s1'));
   if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); const board = await page.evaluate(() => { const b = document.querySelector('.overlay [data-buy="antitank"]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }); if (board) await page.mouse.click(board.x, board.y); }
   const placed = await page.evaluate(() => window.__strike.unitsPlaced());
+  // Nothing the page draws shows over the stopwatch (the owner: "EVERYTHING ... has to be behind the watch"), in the
+  // worst cases, paused: the camera moved until the position's ring and flag, then a prepared spot's marks (the
+  // owner's picture: two spots over the dial at 7 and 8 o'clock), stand under the watch's lower left, and the watch read
+  // in the picture's own pixels each time (tools/watchPixels.mjs).
+  if (!(await isPausedNow())) await page.keyboard.press('KeyP');
+  const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), wb = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  /** The camera moved until `where` (a world point, seen through `seen`, its place on the screen) stands at (fx, fy)
+   * of the watch's box (a Jacobian from two small steps, then Newton's steps). */
+  const bringUnder = async (where, seen, fx, fy) => {
+    const aim = { x: wb.x + wb.w * fx, y: wb.y + wb.h * fy }, look = async a => { await page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [a, 900]); await page.waitForTimeout(120); return page.evaluate(seen); };
+    let camAt = { x: where.x, y: where.y };
+    for (let k = 0; k < 6; k++) {
+      const s0 = await look(camAt), sx = await look({ x: camAt.x + 40, y: camAt.y }), sy = await look({ x: camAt.x, y: camAt.y + 40 });
+      if (!s0 || !sx || !sy) break;
+      const a = (sx.x - s0.x) / 40, c = (sx.y - s0.y) / 40, bq = (sy.x - s0.x) / 40, dq = (sy.y - s0.y) / 40, det = a * dq - bq * c, ex = aim.x - s0.x, ey = aim.y - s0.y;
+      if (Math.hypot(ex, ey) < 6 || Math.abs(det) < 1e-9) break;
+      camAt = { x: camAt.x + (dq * ex - bq * ey) / det, y: camAt.y + (-c * ex + a * ey) / det };
+    }
+    await look(camAt);
+    await page.waitForTimeout(600);
+  };
+  await bringUnder(table.position, () => window.__strike.positionAt(0), 0.3, 0.7);
+  const overWatch = await domOverWatch(page, 'dist/smoke-over-watch');
+  await bringUnder(table.spots[0], () => window.__strike.spotAt('s1'), 0.25, 0.65);
+  const spotsOverWatch = await domOverWatch(page, 'dist/smoke-over-watch-spot');
   const fails = [];
+  if (!spotsOverWatch.isClear) fails.push(`the page draws over the stopwatch, a spot under it: ${spotsOverWatch.over} of its ${spotsOverWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(spotsOverWatch.mask)})`);
+  if (!overWatch.isClear) fails.push(`the page draws over the stopwatch: ${overWatch.over} of its ${overWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(overWatch.mask)})`);
   if (placed !== 1) fails.push(`a ground unit could not be placed on a spot (point ${JSON.stringify(spotPoint)}, units ${placed})`);
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   // (About 28 % with the woods drawn, 0.2 % with them missing.)
@@ -165,8 +214,10 @@ try {
   if (kills < 1) fails.push('the strike knocked nothing out');
   if (shown === null || flown === null || !(shown > 0) || Math.abs(shown - flown) > 1e-6) fails.push(`the warning was not what happened: shown ${shown}, lost ${flown}`);
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
-  if (plateOrdered) fails.push('a click on the status plate ordered a strike');
-  if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1') fails.push(`the plate's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}`);
+  if (plateOrdered) fails.push('a click on the stopwatch ordered a strike');
+  if (!plateRuns || !platePauses || fasterShown !== '4' || slowerShown !== '1' || !menuOpens) fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}, menu ${menuOpens}`);
+  if (!watchBox.isOn) fails.push(`the stopwatch is not drawn where its hit areas are: drawn ${JSON.stringify(watchBox.drawn)}, hits ${JSON.stringify(watchBox.hits)}`);
+  if (notOnPart.length) fails.push(`a stopwatch part's button is not where the part shows: ${notOnPart.join('; ')}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
   console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, unit placed ${placed === 1}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);

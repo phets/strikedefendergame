@@ -1,0 +1,54 @@
+{
+  "id": "luebeck",
+  "name": "LÜBECK BAY",
+  "area": "luebeck-1985",
+  "patch": "patch-travemuende",
+  "year": 1985,
+  "missions": [
+    "luebeck-1",
+    "luebeck-2",
+    "luebeck-3",
+    "luebeck-4"
+  ],
+  "offers": [
+    {
+      "id": "hog-dense",
+      "kind": "upgrade",
+      "price": 400,
+      "asset": "hog",
+      "set": {
+        "weapon.pattern.count": 60
+      }
+    },
+    {
+      "id": "light-rearm",
+      "kind": "upgrade",
+      "price": 400,
+      "asset": "light",
+      "set": {
+        "rearm": 8
+      }
+    },
+    {
+      "id": "second-viper",
+      "kind": "upgrade",
+      "price": 500,
+      "adds": "viper"
+    },
+    {
+      "id": "hog-armour",
+      "kind": "upgrade",
+      "price": 450,
+      "asset": "hog",
+      "set": {
+        "pass.hp": 250
+      }
+    }
+  ],
+  "pay": {
+    "win": 100,
+    "star": 50,
+    "killShare": 0.02,
+    "unspentShare": 0.05
+  }
+}

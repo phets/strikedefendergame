@@ -1,0 +1,176 @@
+{
+  "id": "luebeck-3",
+  "name": "BRIDGE",
+  "seed": 53,
+  "pin": [
+    0.25,
+    0.78
+  ],
+  "patch": "patch-herrenbruecke",
+  "look": {
+    "hour": 18,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        -6646,
+        -3811
+      ],
+      "dist": 2000,
+      "az": -0.429
+    }
+  },
+  "position": {
+    "x": -5969.3,
+    "y": -3501.6
+  },
+  "entries": {
+    "schlutup": [
+      -7370,
+      -4081
+    ]
+  },
+  "waves": {
+    "first": 35,
+    "every": 60,
+    "list": [
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9"
+        ]
+      },
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "sa9",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schlutup",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 300
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "weasel"
+  ],
+  "stars": [
+    {
+      "is": "noLoss",
+      "n": 1
+    },
+    {
+      "is": "tempo",
+      "n": 3
+    }
+  ],
+  "pay": {
+    "win": 150,
+    "star": 55
+  },
+  "thirdStarNeeds": "second-viper",
+  "spots": [
+    {
+      "id": "b1",
+      "x": -6025,
+      "y": -3633,
+      "heading": -0.705,
+      "kind": "field"
+    },
+    {
+      "id": "b2",
+      "x": -6092,
+      "y": -3689,
+      "heading": -0.581,
+      "kind": "field"
+    }
+  ],
+  "spoken": {
+    "schlutup": "from Schlutup, along the south bank"
+  },
+  "spokenAt": {
+    "main": "the bridge"
+  }
+}

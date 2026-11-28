@@ -7,8 +7,10 @@
 
 /** One step of the rules, s (50 Hz). */
 export const STEP = 1 / 50;
-/** The speeds the player may set. */
-export const SPEEDS = [0.5, 1, 2, 4, 8] as const;
+/** The speeds the player may set: real time and four times it, one toggle (the owner, 2026-11-28, after a new player's
+ * playtest: the other speeds were never found or needed). The rules never read the speed; it is only how many steps a
+ * frame takes. */
+export const SPEEDS = [1, 4] as const;
 /** Never more steps than this in one frame: a long stall (a dragged window) is not caught up all at once. */
 const MAX_STEPS = 40;
 
@@ -31,8 +33,11 @@ export function frameSteps(c: Clock, dt: number): number {
 /** The share of the next step already owed, 0 to 1: the picture draws between the last two steps by it. */
 export const betweenSteps = (c: Clock): number => Math.min(1, c.owed / STEP);
 
-/** The next speed up or down the list (SPEEDS), held at its ends. */
+/** The next speed up or down the list (SPEEDS), held at its ends; a speed not on it counts as real time. */
 export function nextSpeed(speed: number, dir: 1 | -1): number {
   const k = SPEEDS.findIndex(s => s === speed);
-  return SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (k < 0 ? 1 : k) + dir))]!;
+  return SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (k < 0 ? 0 : k) + dir))]!;
 }
+
+/** The other speed: four times real time from real time, real time from anything else (the watch's one toggle). */
+export const toggledSpeed = (speed: number): number => (speed === SPEEDS[0] ? SPEEDS[1] : SPEEDS[0]);

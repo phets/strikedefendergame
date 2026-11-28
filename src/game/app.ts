@@ -7,29 +7,31 @@
  *
  * @module
  */
-import balanceTable from '../balance.json';
-import { frameSteps, newClock } from '../rules/clock';
-import { clockPlate } from '../ui/clockPlate';
+import type { Object3D } from 'three/webgpu';
+import { frameSteps, newClock, SPEEDS } from '../rules/clock';
+import * as THREE from 'three/webgpu';
 import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
-import { approachOf, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type Balance, type PassForecast, type WeaponSpec } from '../rules/battle';
-import { assetList } from '../ui/assets';
+import { approachOf, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, starsOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
-import { waveStrip } from '../ui/waveStrip';
-import { feedback } from '../ui/feedback';
+import { loadStopwatch, stopwatch } from '../ui/stopwatch';
+import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S, type EnemyGroup } from '../ui/threat';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
 import { flightAt, flightEnd, flightHeight } from '../rules/air';
-import { balancePanel, loadKept } from '../ui/balancePanel';
-import { roadGraph } from '../rules/roadGraph';
+import { balancePanel } from '../ui/balancePanel';
+import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
+import { graphOf } from './roadGraphs';
 import { positionSvg } from '../ui/position';
+import { positionMarks } from '../ui/positionMarks';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
@@ -38,17 +40,17 @@ import { egressTracker, flightPoseOf } from './egress';
 import { drawnFlight } from './drawnPass';
 import type { CameraState, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
+import { limitsForPlace } from './cameraBox';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
 import { createAudio } from '../audio/audio';
+import { newRadioWatch, radioEvents } from './radioEvents';
+import { hasWebGpu, pageGpu, type Gpu } from './gpu';
+import { FADE_S, type BattleRun, type Handover, type PrepareWorld } from './stage';
+import type { Play } from './outerLoop';
 import { onScreen } from './outerModel';
 
 /** The one position's id (the rules have one position a battle for now; the snapshot's list has room for more). */
 const POSITION_ID = 'p0';
-
-/** The balance table (docs/HOUSE-RULES.md 3). */
-const BALANCE = structuredClone(balanceTable) as unknown as Balance;
-// The table as changed in this browser with F2 (src/ui/balancePanel.ts), laid over the shipped one.
-loadKept(BALANCE as unknown as Record<string, unknown>);
 
 /** What the smoke check reads and does (window.__strike). */
 declare global {
@@ -79,6 +81,15 @@ declare global {
       aaAt(type?: string): { x: number; y: number } | null;
       /** Puts the camera over the first column's lead, or over the position from `dist` m. */
       lookAtLead(): void;
+      /** For the seam's pictures (tools/fadeShots.mjs): the view cross-faded from a frame of one colour over `seconds`, as
+       * from the sand table's last frame; false when the view has no cross-fade (the stand-in). */
+      fadeFrom(color: number, seconds: number): boolean;
+      /** For the frame-time check (tools/busyMinute.mjs): asset type `template`'s weapon struck at once on the first
+       * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
+       * when no vehicle is on the map. */
+      strikeLead(template: string): boolean;
+      /** The enemy vehicles on the map and running now. */
+      onMap(): number;
       lookAtPosition(dist: number): void;
       /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
       lookAtPoint(x: number, y: number, dist: number): void;
@@ -99,14 +110,12 @@ declare global {
       /** The screen points of a drawing over the first column's lead where it will be in `seconds` (by default
        * when the picked weapon would land): its press and its release (for the smoke's drag). */
       aheadOfLead(seconds?: number): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+      /** Where each of the stopwatch's parts shows on the screen, CSS px (src/ui/stopwatch.ts partsOnScreen). */
+      watchParts(): Record<string, { x: number; y: number }> | null;
+      /** Shows or hides the stopwatch's card (the checks' picture of its own pixels). */
+      watchShown(on: boolean): void;
     };
   }
-}
-
-/** Whether this browser can draw with WebGPU: the API, and an adapter for this machine's graphics. */
-async function hasWebGpu(): Promise<boolean> {
-  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-  try { return !!(await gpu?.requestAdapter()); } catch { return false; }
 }
 
 /** The page shown where WebGPU is missing. */
@@ -128,10 +137,20 @@ const FALL_S = 4;
 const PREPAINT_MS = 3000;
 /** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
 const PREPAINT_FRAMES = 6;
+/** How long after the dive's fade should have ended the HUD waits for the view's `strike:landed` before arriving
+ * anyway, ms. */
+const LANDED_LATE_MS = 600;
 
 /** A picture's maker: over `area`, into `canvas`; `hints` what it can build before play (the positions, known at the
  * start: the look builds its things then, with the shaders, src/render/look/lookView.ts). */
-type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string } }) => Promise<View>;
+type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasElement, hints?: { positions?: readonly PositionPose[]; place?: { area: string; patch: string }; renderer?: Gpu['renderer']; overlayParts?: readonly Object3D[] }) => Promise<View>;
+
+/** What every battle on the page is made with: the page's gpu, the picture's maker, the camera's limits, whether the
+ * view draws the air itself (the look: src/render/units/flightFx.ts), the page's sound. */
+export interface BattleKit { gpu: Gpu; makeView: MakeView; limits: CameraLimits; viewDrawsAir: boolean; audio: ReturnType<typeof createAudio> }
+
+/** Whether the page draws the look (its own figures laid over the table: src/game/pageBalance.ts). */
+let isLookMode = false;
 
 /** A pass's forecast as the order draws it (src/ui/order.ts PassView), for weapon `w`. */
 function passView(f: PassForecast, w: WeaponSpec): PassView {
@@ -142,13 +161,13 @@ function passView(f: PassForecast, w: WeaponSpec): PassView {
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
  * its camera held to `limits`. A plain page says so where WebGPU is missing, or where the game cannot start. */
-export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' | 'look' = 'map'): void {
-  // The look plays with its own figures laid over the table (src/balance.json look).
-  if (mode === 'look') Object.assign(BALANCE.column, BALANCE.look?.column ?? {});
-  start(makeView, limits, mode === 'look').catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
+export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' | 'look' = 'map', prepareWorld?: PrepareWorld): void {
+  isLookMode = mode === 'look';
+  freshBalance(isLookMode);
+  start(makeView, limits, mode === 'look', prepareWorld).catch(e => { document.body.textContent = `The game could not start: ${String(e)}`; console.error(e); });
 }
 
-async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean): Promise<void> {
+async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean, prepareWorld?: PrepareWorld): Promise<void> {
   // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
   // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
@@ -157,11 +176,49 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const audio = createAudio();
   onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
-  const play = beginPlay(BALANCE);
+  // The table's changes in this browser (F2): the page's, over every battle on it.
+  balancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
+  const gpu = await pageGpu(), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
+  // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
+  // dive's hand-over (src/game/stage.ts).
+  const play = beginPlay(BALANCE, { gpu, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
   if (!play) return;
+  await runBattle(kit, play);
+}
+
+/** The unit shelf's model on each renderer, made once a page (src/ui/shelf/shelf.ts). */
+const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
+/** The unit shelf's model on `renderer`, made once a page. */
+function shelfOf(renderer: Parameters<typeof loadShelf>[0]): Promise<ShelfModel> {
+  let m = SHELVES.get(renderer);
+  if (!m) { m = loadShelf(renderer); SHELVES.set(renderer, m); }
+  return m;
+}
+
+/** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
+ * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
+ * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
+ * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
+export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
+  const { gpu, makeView, viewDrawsAir, audio } = kit;
+  const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
+  // (Over the whole view, letting presses through to the map: the stopwatch's outline masks it, src/ui/stopwatch.ts,
+  // and a mask reaches its fixed layers only when it covers the view, Chrome's way; each layer keeps its own presses.)
+  root.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+  // (Each layer under it takes its presses as before: the property is inherited, so the layers are given it back, at no
+  // weight, so any rule of their own still decides.)
+  if (!document.getElementById('battle-presses')) document.head.append(Object.assign(document.createElement('style'), { id: 'battle-presses', textContent: ':where(.battle > *) { pointer-events: auto; }' }));
+  // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
+  hudAway();
+  const scope = new AbortController(), signal = scope.signal;
   // The mission's area (its chapter's), fetched alone: another chapter's costs nothing here.
   const area = await loadArea(play.place?.area);
-  const battle = newBattle(routesOf(roadGraph(area.roads), BALANCE), BALANCE, play.seed);
+  // The camera held over this mission's own patch (src/game/cameraBox.ts), not the page's first patch: a Lübeck
+  // mission's camera held to Geisa's box left the map at the first pan.
+  const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
+  const battle = newBattle(routesOf(graphOf(area.roads), BALANCE), BALANCE, play.seed);
+  // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
+  const radioWatch = play.mission ? newRadioWatch(battle) : null;
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
   // window.__startCash (tools/previewCash.mjs), so every type can be bought in the first minutes.
   const cash = Number(new URLSearchParams(location.search).get('cash') ?? (window as { __startCash?: number }).__startCash ?? 0);
@@ -185,13 +242,32 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     picked = k;
   };
   audio.setGround((x, y) => area.heightAt(x, y));
-  const canvas = document.body.appendChild(document.createElement('canvas'));
-  const view = await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}) });
-  // The opening camera: the mission's (src/game/opening.ts), else on the first wave's entry toward the position.
-  const camera: CameraState = openingCamera(BALANCE, battle.routes, play.camera);
-  const input = listenCamera(canvas, camera, limits);
+  const canvas = gpu.canvas;
+  // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
+  // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
+  const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
+  // The unit shelf (src/ui/shelf/shelf.ts): its scene and picture made once a page, as the watch's.
+  const shelfModel = await shelfOf(gpu.renderer);
+  // The view its place's world built behind the table (kept by the world: never freed here), else its own.
+  const isOwnView = !built;
+  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
+  // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
+  // wave's entry toward the position.
+  const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
+  // From the table's last frame to the battle's first, the only seam (FADE_S; the table frees its frame after it).
+  if (from?.lastFrame) view.crossFade?.(from.lastFrame, FADE_S);
+  /** The dive landed: the view's `strike:landed` (Rendering's: the cross-fade over, or a battle without a dive drawn
+   * once). (Its time over, LANDED_LATE_MS after the fade's end, it is taken as landed: a view that never tells it
+   * must not keep the HUD away.) */
+  const landed = new Promise<void>(r => {
+    addEventListener('strike:landed', () => r(), { once: true, signal });
+    setTimeout(r, (from?.lastFrame && view.crossFade ? FADE_S * 1000 : 0) + LANDED_LATE_MS);
+  });
+  const input = listenCamera(canvas, camera, limits, signal);
   const clock = newClock();
-  const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
+  const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
+  // (The stopwatch's host outside the battle's layers: they are masked by its outline, src/ui/stopwatch.ts, and its
+  // presses must not be.)
   const status = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
   const orders = listenOrders(canvas, {
@@ -227,14 +303,16 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       if (flightsCache.key !== key) flightsCache = { key, value: forecastFlights(battle, BALANCE).flatMap(f => { const a = battle.fleet.find(q => q.id === f.flight.asset); return a ? [passView(f, a.weapon)] : []; }) };
       return flightsCache.value;
     },
-  }, weapon);
-  balancePanel(BALANCE as unknown as Record<string, unknown>, balanceTable);
+  }, weapon, signal);
   let forecastCache: { key: string; value: ReturnType<Parameters<typeof listenOrders>[1]['forecast']> } = { key: '', value: null };
   /** Our units the drawing would hurt, as last forecast, by the drawing and the time. */
   let friendlyCache: { key: string; value: { at: { x: number; y: number }; loss: number; isDown: boolean }[] } = { key: '', value: [] };
   /** The passes in the air as last forecast, by the time and the flights then. */
   let flightsCache: { key: string; value: PassView[] } = { key: '', value: [] };
-  const list = assetList(document.body.appendChild(document.createElement('div')), cardsOf(), pickAsset);
+  // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
+  // must not be.
+  const shelfHost = document.body.appendChild(document.createElement('div'));
+  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
@@ -242,12 +320,11 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
-  const shop = economyPanel(document.body.appendChild(document.createElement('div')));
-  const strip = waveStrip(document.body.appendChild(document.createElement('div')));
+  const shop = economyPanel(root.appendChild(document.createElement('div')));
   // What the mission's stars ask, live (src/ui/objectives.ts).
-  const goals = objectives(document.body.appendChild(document.createElement('div')));
+  const goals = objectives(root.appendChild(document.createElement('div')), signal);
   // The request tray: an item bought is on its way (the rules take the purchase).
-  const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id));
+  const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id), root, signal);
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
   overlay.addEventListener('pointerdown', e => {
     const board = (e.target as Element).closest<SVGElement>('[data-buy]');
@@ -263,8 +340,15 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     pickedAt = performance.now();
   });
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
-  const panel = pausePanel(pauseActionsOf(audio, clock));
-  const plate = clockPlate(status, clock, () => panel.toggle());
+  // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
+  const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
+  // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
+  // wave's strip; in the view's overlay where it has one.
+  const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
+  if (view.overlay && hasWatch) watch.attach(view.overlay);
+  if (view.overlay) list.attach(view.overlay);
+  signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
+  signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
@@ -280,7 +364,10 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const choices = isPicked && !u ? (BALANCE.units ?? []).filter(r => r.fits === sp.kind).map(r => ({ row: r.id, model: r.model, price: r.price, isAffordable: battle.money >= r.price && battle.hold > 0 })) : undefined;
     return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked, pickedFor: (performance.now() - pickedAt) / 1000, choices, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
   });
-  window.addEventListener('resize', () => view.resize(innerWidth, innerHeight));
+  window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
+  // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
+  // since, and its cameras' aspects stale: the world stretched and the watch's card off its hit areas.)
+  view.resize(innerWidth, innerHeight);
 
   /** Each missile's track as it flew (for its lingering smoke), and when it hit (for its flash), by its id. */
   const trails = new Map<string, { pts: { x: number; y: number; z: number; t: number }[]; ended: number | null }>();
@@ -352,11 +439,11 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   const motions = feedback(() => {
     const e = battle.earned[battle.earned.length - 1], q = e ? view.project({ x: e.x, y: e.y, z: area.heightAt(e.x, e.y) }) : null;
     return q?.isVisible ? { x: q.x, y: q.y } : null;
-  });
+  }, root);
   /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
   let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
-  window.__strike = {
+  const hook: NonNullable<Window['__strike']> = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
@@ -407,20 +494,54 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     unitShots: () => battle.unitShots.length,
     lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(BALANCE, u).shot, age: battle.time - q.t } : null; },
     halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
+    onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
+    strikeLead(template) {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = BALANCE.assets.find(q => q.id === template);
+      if (!lead || !t) return false;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-busy`, template: t.id }; battle.fleet.push(a); }
+      if (a.pass) battle.airHp[a.id] = a.pass.hp;
+      battle.readyAt[a.id] = 0;
+      battle.rounds[a.id] = { [a.weapon.id]: 99 };
+      const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
+      return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
+    },
+    fadeFrom(color, seconds) {
+      if (!view.crossFade) return false;
+      const rt = new THREE.RenderTarget(Math.max(1, canvas.width), Math.max(1, canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      // (Filled with the colour as the screen shows it, as the table's last frame is: its components unconverted.)
+      r.setRenderTarget(rt); r.setClearColor(new THREE.Color().setHex(color, THREE.LinearSRGBColorSpace), 1); r.clear(); r.setRenderTarget(was); r.setClearColor(clear, alpha);
+      view.crossFade(rt, seconds);
+      return true;
+    },
+    watchParts: () => watch.partsOnScreen(),
+    watchShown: on => watch.setShown(on),
     lookAtLead() {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 0);
       if (lead) { const p = vehiclePlace(battle, lead); camera.at = { x: p.x, y: p.y }; }
     },
   };
+  window.__strike = hook;
+  /** The frame asked for, whether the battle has ended (its frames and its prepaint then do nothing), and what settles
+   * `begun`. */
+  let frameId = 0, isOver = false, onBegun = () => {};
+  /** The last picture the audio heard: heard once more with nothing in it as the battle ends, so its engines stop. */
+  let heard: Parameters<typeof audio.hear>[0] | null = null;
+  const begun = new Promise<void>(r => { onBegun = r; });
   /** The first frame: the scene drawn at the battle's start, its clock not run until the HUD has been painted once
    * (prepaint). */
   let isFirst = true;
+  /** The checks' fast clock (?testSpeed=N): fast play runs at N instead of the player's ×4, so a check's battles left
+   * to be lost end sooner. Never on the watch nor the keys: the clock's speed stays ×4, only its frames are stretched. */
+  const testFast = Number(new URLSearchParams(location.search).get('testSpeed')) || 0;
   const frame = (now: number) => {
+    if (isOver) return;
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     // The battle stops where it is lost: the position fallen, the clock held.
     if (isLost(battle)) clock.isPaused = true;
-    const n = isFirst ? 0 : frameSteps(clock, dt);
+    const n = isFirst ? 0 : frameSteps(clock, testFast && clock.speed === SPEEDS[1] ? (dt * testFast) / SPEEDS[1] : dt);
     for (let k = 0; k < n; k++) {
       step(battle, BALANCE);
       // A mission ends on its outcome: the clock held, the result screen up.
@@ -449,8 +570,12 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
     view.draw(snapshot);
+    // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
+    view.marks?.begin();
     // The audio hears what the picture is handed (src/audio/audio.ts): it decides nothing.
+    if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
     audio.hear(snapshot);
+    heard = snapshot;
     // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
     const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
@@ -460,16 +585,17 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
     syncGfx();
     const spots = spotViews(), scene = { ...ground, az: () => camera.az };
     const boards = `${waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positions.map(position => positionSvg(ground, { ...position, time: battle.time, isInWorld: positionInWorld })).join('')}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
+    // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
+    const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
+    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     list.update(hud.assets);
     shop.update(hud);
     tray.update(hud.shop);
-    strip.update(hud);
     keepTrails();
     // No words: the time, a pause sign, the speed.
-    plate.update(battle.time, isLost(battle));
+    watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
     goals.update(starsOf(hud), orders.isDrawing());
@@ -481,12 +607,39 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
       // The battle's first step only once the HUD is painted: its first raster held the first frames of play by about
       // 300 ms (the look's file, 2026-11-26), now spent before the clock runs, the view's frame timing started after it.
       isFirst = false;
-      void prepaint().then(() => { view.restartTiming?.(); last = performance.now(); requestAnimationFrame(frame); });
+      onBegun();
+      void prepaint().then(() => {
+        if (isOver) return;
+        view.restartTiming?.(); last = performance.now(); frameId = requestAnimationFrame(frame);
+        // The HUD painted once: it arrives once the dive has landed.
+        void landed.then(() => { if (!isOver) hudArrive(); });
+      });
       return;
     }
-    requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  // (The view's timing and its quality choice started afresh before the first frame: on the one-page game's "again" the
+  // view last drew the battle before, behind its result, and the first frame read as some 4 s long stepped the rung
+  // down; the next rung's shaders, never warmed, stepped it down again, to rung 4, the first "again" taking 30 s.)
+  view.restartTiming?.();
+  frameId = requestAnimationFrame(frame);
+  return {
+    begun,
+    camera: () => ({ ...camera, at: { ...camera.at } }),
+    end() {
+      if (!isOver) {
+        isOver = true;
+        cancelAnimationFrame(frameId);
+        scope.abort();
+        root.remove();
+        status.remove();
+        if (isOwnView) view.dispose();
+        if (heard) audio.hear(Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, Array.isArray(v) ? [] : v])) as typeof heard);
+        if (window.__strike === hook) delete window.__strike;
+      }
+      return { camera: { ...camera, at: { ...camera.at } } };
+    },
+  };
 }
 
 /** The HUD painted once (the first-frame freeze, 2026-11-26: the browser's first raster of the HUD's page cost about

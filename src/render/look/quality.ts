@@ -132,6 +132,12 @@ export function qualityLadder(apply: (rung: Rung, scale: number, index: number) 
       }
       if (Math.abs(scale - lastScale) > 0.04) { lastScale = scale; sinceChange = TARGET.settle - 1; apply(RUNGS[rung]!, scale, rung); }
     },
+    /** A battle starting on a view that drew one before (the one-page game's "again"): judged afresh, as its first was,
+     * its first frames settling before any move. (Judged on as it stood, the second battle's first frames, timed from the
+     * last battle's last (some 4 s before, behind its result), read as far too slow and stepped a rung down; the
+     * rung's shaders, never warmed, held the next frames seconds each and stepped it down again, to rung 4: the first
+     * "again" took 30 s, the lead's 31 to 32.) */
+    restart() { ema = 16; sinceChange = fastFor = 0; },
     /** The rung now (with its probe, at its scale) put into the picture again (after the loading's warm-up of others). */
     reapply() { const p = PROBES[probe]; apply(p ? p.flip(RUNGS[rung]!) : RUNGS[rung]!, scale, rung); },
     /** The rung now and its resolution scale. */

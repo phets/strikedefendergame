@@ -11,7 +11,7 @@ import type { Tally } from '../src/rules/tally';
 import { MISSIONS } from '../src/missions';
 
 /** A tally with these figures (the rest at their start). */
-const tally = (o: Partial<Tally>): Tally => ({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, strikes: [], open: 0, openAt: 0, ...o } as unknown as Tally);
+const tally = (o: Partial<Tally>): Tally => ({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, strikes: [], open: 0, openAt: 0, ...o } as unknown as Tally);
 
 describe('each condition kind on screen', () => {
   const cases: [Condition, string, Partial<Tally>, string][] = [
@@ -23,6 +23,8 @@ describe('each condition kind on screen', () => {
     [{ is: 'tempo', n: 5 }, '≥ 5 WAVES', { tempo: 3 }, '3 WAVES'],
     [{ is: 'thrift', x: 500 }, '≤ $500', { spent: 300 }, '$300'],
     [{ is: 'multiKill', n: 5, k: 3 }, '5 × 3+', { strikes: [0, 0, 0, 2] }, '2 × 3+'],
+    [{ is: 'early', n: 4 }, '≥ 4 EARLY', { early: 2 }, '2 EARLY'],
+    [{ is: 'overlap', n: 3 }, '≥ 3 AT ONCE', { overlap: 2 }, '2 AT ONCE'],
   ];
   for (const [c, target, figures, now] of cases) {
     it(`${c.is}: target ${target}, now ${now}`, () => {

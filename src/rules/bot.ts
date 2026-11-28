@@ -7,7 +7,11 @@
  * - `careful`: anti-aircraft first (artillery on them, missiles on them), then bombs on the column's lead where it will be;
  *   buys a light and a heavy artillery battery, a WEASEL once a missile launcher is seen, then the aircraft it has
  *   fewest of while a flight slot is free, keeping a reserve;
- * - `greedy`: bombs the column's lead whatever covers it, and buys the dearest thing it can whenever it can;
+ * - `greedy`: bombs the column's lead whatever covers it, and saves up for the best value for money among what its
+ *   own play can use (`valueOf`: the damage it can deliver a minute, per unit of price; never a missile that takes
+ *   only anti-aircraft, since it never strikes those), buying nothing else meanwhile. The owner, 2026-11-28: "This is a
+ *   stupid tactic, not a greedy one", of the old greedy, which bought the dearest thing it could at once and filled
+ *   BRIDGE with WEASELs it never flew;
  * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
@@ -15,17 +19,20 @@
  *
  * - `defender`: plays as `aaFirst` but fills the prepared spots with ground units first (an anti-tank team, then a
  *   tank, by turns), then buys as `aaFirst` does;
- * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win).
+ * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win);
+ * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
  *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
  * @module
  */
-import { buy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { callEarly } from './earlyCall';
 import { isFree, placeUnit } from './ground';
+import { limitsOf } from './pattern';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -35,6 +42,16 @@ function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
   const p = placeIn(s, b, v, t - 2), q = placeIn(s, b, v, t + 6);
   return orderStrike(s, a, w, p, q);
+}
+
+/** A line weapon (a strafe, a stick, a cluster) laid along the column behind `v`, at its least length: from where `v`
+ * will be when the hits land back along its road, over the vehicles following it (the lesson of a road a column
+ * cannot leave: chapter 2's SPIT). Another weapon as strikeReading. */
+function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
+  const shape = w.pattern.shape;
+  if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster')) return strikeReading(s, b, a, w, v);
+  const t = w.toImpact, back = limitsOf(w.pattern).min / Math.max(1, b.column.speed);
+  return orderStrike(s, a, w, placeIn(s, b, v, t), placeIn(s, b, v, t - back));
 }
 
 /** Like strikeAt, but drawn the way the warning says costs the aircraft least (a player reading the hot line): a
@@ -59,28 +76,31 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'idle') return;
   if (given === 'unitsOnly') { fillSpots(s, b, 0); return; }
   if (given === 'defender') fillSpots(s, b, 200);
-  const how = given === 'defender' ? 'aaFirst' : given;
+  if (given === 'caller') callEarly(s, b);
+  const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   const enemies = running(s);
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
   for (const a of s.fleet) {
     if (!isReady(s, a)) continue;
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
-    if ((how === 'careful' || how === 'aaFirst') && aa.length) {
+    if ((how === 'careful' || how === 'aaFirst' || isLiner) && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
       const w = has(a.weapon) && (a.weapon.guided || a.weapon.pattern.shape === 'salvo') ? a.weapon : null;
-      if (w && (how === 'aaFirst' ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
+      if (w && (how === 'aaFirst' || isLiner ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
       // Careful: an aircraft with no answer to them waits rather than flies into them; aaFirst flies at once.
       if (how === 'careful' && a.pass) continue;
     }
     if (!lead) continue;
     // (A missile that takes only anti-aircraft has nothing to do on the lead.)
     const w = has(a.weapon) && a.weapon.guided?.only !== 'aa' ? a.weapon : null;
-    if (w) { if (how === 'aaFirst') strikeReading(s, b, a, w, lead); else strikeAt(s, b, a, w, lead); }
+    if (w) { if (isLiner) strikeAlong(s, b, a, w, lead); else if (how === 'aaFirst') strikeReading(s, b, a, w, lead); else strikeAt(s, b, a, w, lead); }
   }
   const shop = shopOf(b);
   if (how === 'greedy') {
-    const dear = [...shop].sort((p, q) => q.price - p.price).find(i => i.price <= s.money);
-    if (dear) buy(s, dear.id);
+    // The best value for money it would use, among the items with a place free (canBuy at no price: the money is what
+    // it saves for).
+    const best = shop.filter(i => canBuy(s, { ...i, price: 0 })).map(i => ({ i, v: valueOf(b, i.asset) / Math.max(1, i.price) })).filter(q => q.v > 0).sort((p, q) => q.v - p.v)[0]?.i;
+    if (best && s.money >= best.price) buy(s, best.id);
   } else {
     // A battery of each kind first, a WEASEL once a missile launcher is seen, then the aircraft it has fewest of,
     // keeping a reserve to buy back a lost one.
@@ -92,6 +112,17 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
     const item = shop.find(i => i.id === want);
     if (item && s.money >= item.price + 200) buy(s, want);
   }
+}
+
+/** What an asset is worth to a bot that strikes the column's lead: the damage it can deliver a minute, its weapon's
+ * damage times its hits a release (the pattern's count, and the vehicles at the column's gap one hit's radius reaches)
+ * times its rounds, over a sortie (a pass a round, `turn` s apart, then the rearm). 0 for a missile that takes only
+ * anti-aircraft (it never strikes those) and for an asset the table does not have. */
+export function valueOf(b: Balance, asset: string): number {
+  const a = b.assets.find(q => q.id === asset);
+  if (!a || a.weapon.guided?.only === 'aa') return 0;
+  const w = a.weapon, hits = ('count' in w.pattern ? w.pattern.count : 1) * Math.max(1, (2 * w.radius) / b.column.gap);
+  return (60 * w.damage * hits * w.rounds) / Math.max(1, w.rounds * a.turn + a.rearm);
 }
 
 /** Fills the free field spots with ground units while the money covers one and `reserve` more: an anti-tank team

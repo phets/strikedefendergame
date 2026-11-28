@@ -1,8 +1,9 @@
 /**
- * The last star needs its upgrade (a video game; OL5, the owner: "Gaining the last star must require an upgrade that
- * can only be bought by farming a couple of times"): for every mission that names one (thirdStarNeeds), the scripted
- * players with the types the mission expects never get every star without the upgrade, and the best of them gets every
- * star in at least half of its runs with it. A few seeds each; tools/missions.ts prints the full tables.
+ * The last star needs its upgrade, as a pacing check (a video game; OL5, the owner: "Gaining the last star must require
+ * an upgrade that can only be bought by farming a couple of times", and of 2026-11-27: "They're not rules, they're
+ * guidelines for the game's pacing"): for every mission that names one (thirdStarNeeds), at least half the scripted
+ * players with the types the mission expects never get every star without the upgrade (strong or lucky play may), and
+ * the best of them gets every star in at least half of its runs with it. A few seeds each; tools/missions.ts prints the full tables.
  *
  * @module
  */
@@ -18,13 +19,15 @@ import { newTally, watch } from '../src/rules/tally';
 import { CHAPTERS, MISSIONS } from '../src/missions';
 import type { Chapter } from '../src/rules/chapter';
 
-const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful'];
-const graph = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
+const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
+/** The roads of a chapter's area, read once each. */
+const graphs = new Map<string, ReturnType<typeof roadGraph>>();
+const graphOf = (c: Chapter) => graphs.get(c.area) ?? graphs.set(c.area, roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads)).get(c.area)!;
 
 /** Whether a run of `m` by `how` won with every star, with or without its upgrade. */
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {
   const had = [...(c.start ?? []), ...(m.expects ?? []), ...(up && m.thirdStarNeeds ? [m.thirdStarNeeds] : [])];
-  const { balance: b, battle: s } = startMission(graph, B, { ...m, seed }, had, c.offers), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), B, { ...m, seed }, had, c.offers), t = newTally(s);
   for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);
@@ -39,7 +42,10 @@ describe('the last star', () => {
     if (!m.thirdStarNeeds) continue;
     it(`of ${id} needs ${m.thirdStarNeeds}`, () => {
       const rate = (how: Strategy, up: boolean) => Array.from({ length: SEEDS }, (_, k) => allStars(m, c, how, m.seed + k, up)).filter(Boolean).length;
-      for (const how of STRATEGIES) expect(rate(how, false), `${how} without`).toBe(0);
+      // A pacing check, not a hard rule (the owner, 2026-11-27: "guidelines for the game's pacing"): most players need the
+      // upgrade, so at least half the scripted players never get every star without it, though strong or lucky play may.
+      const without = STRATEGIES.map(how => rate(how, false));
+      expect(without.filter(n => n === 0).length, `without: ${without.join(' ')}`).toBeGreaterThanOrEqual(STRATEGIES.length / 2);
       expect(Math.max(...STRATEGIES.map(how => rate(how, true)))).toBeGreaterThanOrEqual(SEEDS / 2);
     }, 120_000);
   }

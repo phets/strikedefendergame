@@ -2,7 +2,7 @@
  * The money loop on screen, with no sentences (docs/HOUSE-RULES.md 0b):
  *
  * - the money, always in view at the top right: the kit's counter (src/ui/kit.ts), counting up, flaring when a sum
- *   arrives (the wave's number is the wave's strip, src/ui/waveStrip.ts);
+ *   arrives (the wave's number is on the stopwatch's sub-dial, src/ui/stopwatch.ts);
  * - each sum earned rising from where it was earned (a wreck, or the position for a wave's bonus) and fading;
  * - (the shop is the request tray, src/ui/tray.ts);
  * - the next wave at the map's edge where it will come in: an icon for each vehicle type with its count, and the

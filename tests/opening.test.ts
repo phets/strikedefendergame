@@ -12,7 +12,7 @@ import { positionsOf, type Balance } from '../src/rules/battle';
 import { roadGraph } from '../src/rules/roadGraph';
 import { startMission } from '../src/rules/mission';
 import { openingCamera } from '../src/game/opening';
-import { MISSIONS } from '../src/missions';
+import { CHAPTER_OF, MISSIONS } from '../src/missions';
 
 const B = balance as unknown as Balance;
 const g = roadGraph(JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')).roads);
@@ -38,6 +38,12 @@ describe('the opening camera', () => {
       expect(cam.at.y).toBeLessThanOrEqual(Math.max(...ys, entry[1]) + 50);
     }
     expect(b.dist).toBeGreaterThan(a.dist);
-    for (const m of Object.values(MISSIONS)) expect(m.look?.camera, m.id).toBe('frame');
+    for (const m of Object.values(MISSIONS)) {
+      if (m.look?.camera === 'frame') continue;
+      // A mission names its own camera only when its way in is too long for the frame, which would stand at its 2 km
+      // limit with the position off the screen's edge (chapter 2's SPIT and BRIDGE).
+      const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', { balance: mb, battle: ms } = startMission(roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads), B, m);
+      expect(openingCamera(mb, ms.routes, 'frame').dist, m.id).toBe(2000);
+    }
   });
 });

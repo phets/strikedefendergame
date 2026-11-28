@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { boundingSphereInPieces, drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { abs, clamp, cos, float, Fn, fract, If, int, ivec2, mix, mx_noise_float, mx_noise_vec3, normalize, normalWorld, positionWorld, select, sin, smoothstep, textureLoad, transformNormalToView, vec2, vec3 } from 'three/tsl';
@@ -101,10 +102,16 @@ const HEDGE_SIZE = { height: [1.1, 1.7], width: [0.75, 0.95], wander: 0.12, ever
  * hedge, its cross-section PROFILE swept along it, mitred at its corners, its height and width wandering a little; its
  * leaves from noise in the world (the owner: bushes on the grid's cell edges made "this awful staircase effect"). */
 export function hedges(bin: Float32Array): THREE.Mesh {
+  return drain(hedgesInPieces(bin));
+}
+
+/** `hedges` in pieces (src/render/look/paced.ts): a yield between runs and through its normals. The same hedges. */
+export function* hedgesInPieces(bin: Float32Array): Pieces<THREE.Mesh> {
   const pos: number[] = [], idx: number[] = [], P = PROFILE.length;
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let k = 0; k < bin.length;) {
+  for (let k = 0, run = 0; k < bin.length; run++) {
+    if (run % 4 === 3) yield;
     const count = bin[k++]!, pts: number[][] = [];
     for (let j = 0; j < count; j++, k += 3) pts.push([bin[k]!, bin[k + 1]!, bin[k + 2]!]);
     if (pts.length < 2) continue;
@@ -142,8 +149,9 @@ export function hedges(bin: Float32Array): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
+  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   const leaf = positionWorld.mul(11);
   const tone = mx_noise_float(leaf).mul(0.5).add(0.5), clump = mx_noise_float(positionWorld.mul(1.3)).mul(0.5).add(0.5);

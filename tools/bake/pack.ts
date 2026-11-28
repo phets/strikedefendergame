@@ -22,7 +22,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { delimiter, dirname, join } from 'node:path';
 
@@ -115,7 +115,13 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
-  // The near-miss debris's wreck parts (plate, wheel, hatch) on one 512 set; the albedo's alpha is the tears' hot mask.
+  // The battle shelf's rail, its money and stars ends (depot units): walnut and cork from SINNON, normals UASTC.
+  await model('packed/props/shelf.glb', ['assets/props/shelfrail/shelf.glb'], 'uastc', ['albedo', 'normal', 'orm'].flatMap(m => [`assets/props/shelfrail/shelf_wood_${m}.png`, `assets/props/shelfrail/shelf_cork_${m}.png`]));
+  // The HUD's pocket stopwatch: real size, its one chrome scratch map at 512 (drawn about 180 px tall).
+  await model('packed/props/stopwatch.glb', ['assets/props/stopwatch/stopwatch.glb'], 'etc1s', ['assets/props/stopwatch/stopwatch_orm.png'], 512);
+  // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
+  await model('packed/props/stands.glb', ['assets/props/shelf/stands.glb'], 'uastc', ['assets/props/shelf/stands_orm.png', ...['albedo', 'normal', 'orm'].map(m => `assets/props/shelf/stands_wood_${m}.png`)], 512);
+  // The near-miss debris's wreck parts (plate, wheel, hatch) on one 512 set; the tears' hot mask is the vertex attribute _HOT.
   await model('packed/debris/wreck.glb', ['assets/debris/wreck.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/debris/wreck_${m}.png`), 512);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
@@ -139,6 +145,19 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data'], ['weather', 'data']] as const) {
     const from = `assets/houses/trim_${name}.png`, out = `packed/houses/trim_${name}.ktx2`;
     packImage(from, out, kind);
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
+  // The map room's concrete (the chapter screen: src/ui/table/room.ts), floor and walls.
+  for (const surface of ['floor', 'wall']) for (const [name, kind] of [['albedo', 'colour'], ['normal', 'normal'], ['orm', 'data']] as const) {
+    const from = `assets/room/${surface}_${name}.png`, out = `packed/room/${surface}_${name}.ktx2`;
+    packImage(from, out, kind);
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
+  // The map room's far tables' pictures (tools/bake/relief.mjs: each area's look world from above), and their boxes.
+  for (const name of existsSync('assets/relief') ? readdirSync('assets/relief').filter(f => f.endsWith('.png')) : []) {
+    const area = name.slice(0, -4), from = `assets/relief/${name}`, out = `packed/relief/${area}.ktx2`;
+    packImage(from, out, 'colour');
+    copyFileSync(`assets/relief/${area}.json`, `packed/relief/${area}.json`);
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
   writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));

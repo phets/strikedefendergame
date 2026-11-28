@@ -1,11 +1,12 @@
 /**
- * The picture's one entry point (agreed with the engine track, 2026-11-25): `createView(area, canvas)` gives `draw`,
+ * The picture's one entry point (agreed with the engine track, 2026-11-25): `createView(area, canvas, hints)` gives `draw`,
  * `resize` and `dispose`. The game hands `draw` a snapshot each frame and never reaches behind it, so the engine
  * track replaces what is drawn here piece by piece without touching the game's code. For now it draws the stand-in
  * (src/render/standin).
  *
  * @module
  */
+import type { MarkLayer } from './marks/markLayer';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
 import { groundMesh } from './standin/ground';
@@ -89,10 +90,14 @@ export interface View {
   /** The backend three draws with: always 'webgpu' (the game requires it). */
   readonly backend: string;
   draw(s: Snapshot): void;
+  /** The marks drawn in the world (src/render/marks), where the view has them: the page adds the frame's shapes between
+   * `begin` and its next `draw`, which sends them with the camera it draws with. */
+  readonly marks?: MarkLayer;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
   /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:
-   * src/game/app.ts prepaint) is not counted as a slow frame. */
+   * src/game/app.ts prepaint) is not counted as a slow frame; called as each battle starts, it also lets the quality
+   * choice settle afresh (a battle after another on the same view is judged as the first was). */
   restartTiming?(): void;
   resize(w: number, h: number): void;
   /** The ground under a screen point (CSS px), the rules' frame, or null. */
@@ -101,6 +106,14 @@ export interface View {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   /** The metres one screen pixel covers at a point of the rules' frame (marks drawn on the ground keep a screen size). */
   metresPerPx(p: { x: number; y: number; z: number }): number;
+  /** Fades from `from` (the sand table's last frame, src/game/stage.ts Handover: what the screen showed, already
+   * tone-mapped and encoded) into the battle over `seconds` s, from the next frame drawn (the one-page plan's seam). The
+   * look's; the stand-in cuts. Once it is done (or on a battle's first frame with no fade), the look view fires
+   * 'strike:landed' on the window, once a battle: the HUD comes in then, never over the dive. */
+  crossFade?(from: THREE.RenderTarget, seconds?: number): void;
+  /** What stands over the world in screen space (the stopwatch, the look's aircraft window): a scene and its camera,
+   * drawn over the picture each frame it is drawn. */
+  readonly overlay?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   dispose(): void;
 }
 
@@ -113,11 +126,14 @@ function placeCamera(cam: THREE.PerspectiveCamera, v: CameraState, area: Area): 
 }
 
 /** The picture over `area`, drawing into `canvas`. */
-export async function createView(area: Area, canvas: HTMLCanvasElement): Promise<View> {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
+export async function createView(area: Area, canvas: HTMLCanvasElement, hints: { renderer?: THREE.WebGPURenderer; overlayParts?: readonly THREE.Object3D[] } = {}): Promise<View> {
+  // (The page's renderer when it hands one, src/game/gpu.ts: kept when the view is freed.)
+  const isOwn = !hints.renderer;
+  const renderer = hints.renderer ?? new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, false);
-  await renderer.init();
+  renderer.toneMapping = THREE.NoToneMapping;
+  if (isOwn) await renderer.init();
   // WebGPU only (the owner's choice of 2026-11-25): three would fall back to WebGL2; the game does not.
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
   const backend = 'webgpu';
@@ -136,19 +152,24 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
   /** The metres one pixel covers at a point of the rules' frame. */
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / Math.max(1, canvas.clientHeight);
 
+  const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
+  for (const o of hints.overlayParts ?? []) overlay.scene.add(o);
   const view: View = {
-    backend,
+    backend, overlay,
     draw(s) {
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();
       units.update(s.units, s.bursts, s.marks, s.clock.time, perPx);
       planes.update(s.aircraft, perPx);
       renderer.render(scene, cam);
+      // The overlay over it (the stopwatch): the picture kept, the depth cleared.
+      if (overlay.scene.children.length) { renderer.autoClearColor = false; renderer.render(overlay.scene, overlay.camera); renderer.autoClearColor = true; }
     },
     resize(w, h) {
       renderer.setSize(w, h, false);
       cam.aspect = w / Math.max(1, h);
       cam.updateProjectionMatrix();
+      overlay.camera.aspect = cam.aspect; overlay.camera.updateProjectionMatrix();
     },
     groundAt(px, py) {
       const r = canvas.getBoundingClientRect();
@@ -168,7 +189,7 @@ export async function createView(area: Area, canvas: HTMLCanvasElement): Promise
       planes.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();
-      renderer.dispose();
+      if (isOwn) renderer.dispose();
     },
   };
   view.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);

@@ -17,8 +17,8 @@ describe('a flight’s slab', () => {
     expect(look).toEqual({ state: 'ready', seconds: '', done: 0, pips: Array(hog.weapon.rounds).fill('on'), hp: { keep: 1, lose: 0 } });
   });
   it('shows the wait as a sweep with whole seconds, and m:ss from 100 s', () => {
-    expect(slabLook(view({ kind: 'rearming', inS: 47.2, done: 0.4 }))).toMatchObject({ state: 'wait', seconds: '48', done: 0.4 });
-    expect(slabLook(view({ kind: 'rearming', inS: 130, done: 0.1 })).seconds).toBe('2:10');
+    expect(slabLook(view({ kind: 'rearming', inS: 47.2, done: 0.4, phase: 'reloading' }))).toMatchObject({ state: 'wait', seconds: '48', done: 0.4 });
+    expect(slabLook(view({ kind: 'rearming', inS: 130, done: 0.1, phase: 'reloading' })).seconds).toBe('2:10');
     expect(slabLook(view({ kind: 'arriving', inS: 3, done: 1.4 }))).toMatchObject({ state: 'arriving', seconds: '3', done: 1 });
   });
   it('shows a strike on its way by its seconds, with no sweep', () => {

@@ -17,9 +17,11 @@
 
 import * as THREE from 'three/webgpu';
 import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
+import { sharedGeometry } from '../disposeScene';
+import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { AreaTrees } from './areaForest';
 import { loadTree, type TreeFile } from './treeStands';
-import { uploadUsed } from '../uploadUsed';
+import { set4, uploadUsed } from '../uploadUsed';
 
 /** The bands' outer distances, m. */
 // The bands the full-area measure chose (its first run, 140 / 1000 / 1600 / 4000 m, took 17.6 and 24.3 ms over the
@@ -56,9 +58,10 @@ class BandMeshes {
   constructor(private readonly group: THREE.Group, private readonly parts: TreeFile['near'], private readonly shadows: boolean, private capacity = 1024) { this.make(); }
   /** The meshes made for the capacity. */
   private make(): void {
-    for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
+    // (Each mesh on a geometry of its own, freed with it: its instance buffers go too, disposeScene.ts sharedGeometry.)
+    for (const m of this.meshes) { this.group.remove(m); m.dispose(); m.geometry.dispose(); }
     this.meshes = this.parts.map(p => {
-      const mesh = new THREE.InstancedMesh(p.geometry, p.material, this.capacity);
+      const mesh = new THREE.InstancedMesh(sharedGeometry(p.geometry), p.material, this.capacity);
       mesh.frustumCulled = false;
       mesh.castShadow = this.shadows;
       mesh.receiveShadow = true;
@@ -95,12 +98,14 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ m
   // (Mipmapped: unfiltered, a far stand-in's few pixels each picked one texel of the picture, its sunlit tops
   // sparkling as pale wisps in the haze.)
   const rt = new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const tone = renderer.toneMapping;
+  // (The renderer put back as it was found: it is the page's, and another screen may be drawing with it.)
+  const tone = renderer.toneMapping, was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setRenderTarget(rt);
   renderer.setClearColor(0x000000, 0);
   await renderer.renderAsync(scene, cam);
-  renderer.setRenderTarget(null);
+  renderer.setRenderTarget(was);
+  renderer.setClearColor(clear, alpha);
   renderer.toneMapping = tone;
   // Each picture scaled to the same mean brightness (CROWN, linear), so a beech's stand-in and a spruce's sit beside
   // the middle trees as they do (the first pictures, lit as rendered, came out pale).
@@ -127,7 +132,7 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   const local = positionLocal;
   mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
   const px = texture(pic.map, uv());
-  mat.colorNode = px.rgb.mul(pic.gain * STAND_IN_LIGHT);
+  mat.colorNode = BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT);
   mat.opacityNode = px.a;
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
@@ -144,8 +149,11 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
 export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls: readonly string[], groundAt: (x: number, y: number) => number): Promise<Forest> {
   const files = await Promise.all(urls.map(loadTree)), group = new THREE.Group();
   const near = files.map(f => new BandMeshes(group, f.near, true, 2048));
-  const middle = files.map(f => new BandMeshes(group, f.middle, true, 16384));
-  const middleFar = files.map(f => new BandMeshes(group, f.middle, false, 16384));
+  // (The middle bands start at a quarter of their old size and grow when they must (BandMeshes.set): three sends a
+  // band's whole instance buffer each time the woods are chosen again, so its size, not its use, is what each choice
+  // costs; at 16,384 trees a mesh the dive's choices queued a megabyte a mesh.)
+  const middle = files.map(f => new BandMeshes(group, f.middle, true, 4096));
+  const middleFar = files.map(f => new BandMeshes(group, f.middle, false, 4096));
   const pics: { map: THREE.Texture; height: number; width: number; gain: number }[] = [];
   for (const f of files) pics.push(await picture(renderer, f));
   let standCap = 65536;
@@ -166,7 +174,10 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
   let budgetShare = 1, standInsOnly = false;
   const update = (camera: THREE.PerspectiveCamera) => {
     camera.getWorldDirection(dir);
-    if (camera.position.distanceTo(last) < RECHOOSE && dir.angleTo(lastDir) < RETURN) return;
+    // (The move and the turn that choose again grow with the camera's height: its bands are as wide, and from the
+    // table's or the dive's kilometres up a few metres moved every frame chose all the woods again each frame, 20 ms.)
+    const high = Math.max(1, (camera.position.y - groundAt(camera.position.x, -camera.position.z)) / 250);
+    if (camera.position.distanceTo(last) < RECHOOSE * high && dir.angleTo(lastDir) < RETURN * Math.min(high, 4)) return;
     last.copy(camera.position);
     lastDir.copy(dir);
     const alt = Math.max(0, camera.position.y - groundAt(camera.position.x, -camera.position.z));
@@ -210,7 +221,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
         if (band === 'standIn') {
           const i = counts.standIn[v]!++;
           if (4 * (i + 1) > feet[v]!.length) feet[v] = grow(feet[v]!, 4 * (i + 1));
-          feet[v]!.set([trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!, s], 4 * i);
+          set4(feet[v]!, 4 * i, trees[6 * k]!, trees[6 * k + 2]!, -trees[6 * k + 1]!, s);
           continue;
         }
         const i = counts[band][v]!++;
@@ -227,7 +238,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     }
     const need = Math.max(...counts.standIn);
     if (need > standCap) {
-      for (const st of stand) { group.remove(st.mesh); st.mesh.dispose(); }
+      for (const st of stand) { group.remove(st.mesh); st.mesh.dispose(); st.mesh.geometry.dispose(); (st.mesh.material as THREE.Material).dispose(); }
       standCap = Math.ceil(need * 1.5);
       stand = pics.map(p => standIns(group, p, standCap));
     }

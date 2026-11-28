@@ -12,11 +12,13 @@
       "t72"
     ],
     "gap": 45,
+    "jam": 22,
     "speed": 12,
     "body": 14,
     "every": 60,
     "firstAt": 3,
-    "edge": 150
+    "edge": 150,
+    "waterShare": 0.5
   },
   "types": {
     "t72": {
@@ -49,6 +51,26 @@
         "floor": 100
       },
       "reward": 300
+    },
+    "pt76": {
+      "hp": 100,
+      "reward": 80,
+      "ground": {
+        "range": 250,
+        "damage": 45,
+        "reload": 3
+      },
+      "amphibious": true
+    },
+    "btr60": {
+      "hp": 80,
+      "reward": 40,
+      "ground": {
+        "range": 200,
+        "damage": 20,
+        "reload": 2
+      },
+      "amphibious": true
     }
   },
   "waves": {
@@ -95,6 +117,7 @@
     ],
     "bonus": 150,
     "bonusGrowth": 50,
+    "early": 1,
     "pace": {
       "start": 0.5,
       "waves": 3
@@ -386,7 +409,7 @@
         },
         "toImpact": 8,
         "scatter": 18,
-        "radius": 60,
+        "radius": 40,
         "damage": 150,
         "rounds": 1
       }
@@ -458,5 +481,5 @@
       "kind": "field"
     }
   ],
-  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two beside each road in (s1, s2 the southern, through the woods; s3, s4 the western), on open ground (no tree within 8 m, no building within 20 m: patch-geisa trees.bin, buildings.bin), the forward one of each with a clear view up its road toward the entry, their entrance facing the road (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. The T-72's reach (280 m) is short so the halt and the queue happen on the map in front of the unit; the anti-tank team outranges it (500 m), the tank matches it (280 m). column.edge: how far onto the map (m along its road) a vehicle is before it fights or is fired at, so nothing fights at the map's edge. Faked figures, for play."
+  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two beside each road in (s1, s2 the southern, through the woods; s3, s4 the western), on open ground (no tree within 8 m, no building within 20 m: patch-geisa trees.bin, buildings.bin), the forward one of each with a clear view up its road toward the entry, their entrance facing the road (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. The T-72's reach (280 m) is short so the halt and the queue happen on the map in front of the unit; the anti-tank team outranges it (500 m), the tank matches it (280 m). column.edge: how far onto the map (m along its road) a vehicle is before it fights or is fired at, so nothing fights at the map's edge. Faked figures, for play. types pt76 (the PT-76 light tank) and btr60 (the BTR-60PB carrier), amphibious (src/rules/water.ts, chapter 2's landings): slow in water (column.waterShare, a third when absent), leaving it only at a beach; the PT-76 a weaker gun than the T-72's, the BTR-60 a machine gun. Faked figures, for play."
 }

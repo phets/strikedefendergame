@@ -21,7 +21,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
-import { uploadUsed } from '../uploadUsed';
+import { set4, uploadUsed } from '../uploadUsed';
 
 /** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
 const MAX = 4000;
@@ -100,7 +100,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     mesh.setMatrixAt(n, m);
     life[n] = f;
     seed[n] = sdv;
-    tint.set([c[0]!, c[1]!, c[2]!, density], n * 4);
+    set4(tint, n * 4, c[0]!, c[1]!, c[2]!, density);
     // Its shadow: on the ground under it, moved away from the sun by its height.
     const h = Math.max(0, z - ground), k = sunDir.y > 0.1 ? h / sunDir.y : 0;
     const gx = x - sunDir.x * k, gy = y + sunDir.z * k;
@@ -110,6 +110,9 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     n++;
   };
   return {
+    /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
+     * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
+    restart() { burning.clear(); },
     /** The dust of every hit in `landed` younger than DUST.s at `time`, and the fire and smoke of every wreck in
      * `units`, each smoke pot's stream in `signals`, and the puffs `loose` as placed, turned to `camera`. */
     update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = [], loose: readonly LoosePuff[] = []) {

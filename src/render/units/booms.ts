@@ -33,7 +33,7 @@ import { attribute, float, mix, mx_noise_float, smoothstep, uv, vec3 } from 'thr
 import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
 import { WIND, type LoosePuff } from './smoke';
-import { uploadUsed } from '../uploadUsed';
+import { set4, uploadUsed } from '../uploadUsed';
 
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
@@ -176,17 +176,16 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const isStruck = kind === 'gun' && lastUnits.some(u => u.health > 0 && Math.hypot(u.x - h.x, u.y - h.y) < GUN.struck);
       kept.set(k === 0 ? key0 : `${key0}:${k}`, { x: h.x, y: h.y, z: heightAt(h.x, h.y), t: t0 + k * SIZE[kind].gap * (0.8 + 0.4 * seed), kind, seed, isStruck });
     });
-    // (Every hit of the group marked as seen, whether drawn as itself or folded into the wall.)
-    for (const h of group) seen.add(`${h.t}:${h.x}:${h.y}`);
   };
-  const seen = new Set<string>();
+  // How many of the landed hits have been taken (they only ever grow at their end; a restart starts them again).
+  let taken = 0;
 
   /** A sprite of layer `L` turned to the camera at `at` (three's frame), `size` m across, its tint. */
   const sprite = (L: ReturnType<typeof layer>, at: THREE.Vector3, size: number, a: number, b: number, c: number, w: number, camera: THREE.Camera) => {
     if (L.n >= L.max || w <= 0.003) return;
     m.compose(at, camera.quaternion, s3.set(size, size, 1));
     L.mesh.setMatrixAt(L.n, m);
-    L.tint.set([a, b, c, w], L.n * 4);
+    set4(L.tint, L.n * 4, a, b, c, w);
     L.n++;
   };
   /** A flat quad of layer `L` lying on the ground at (x, y), `rad` m in radius, its tint. */
@@ -194,7 +193,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     if (L.n >= L.max || w <= 0.003) return;
     m.compose(p.set(x, heightAt(x, y) + 0.4, -y), q.identity(), s3.set(2 * rad, 1, 2 * rad));
     L.mesh.setMatrixAt(L.n, m);
-    L.tint.set([a, b, c, w], L.n * 4);
+    set4(L.tint, L.n * 4, a, b, c, w);
     L.n++;
   };
 
@@ -203,7 +202,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     if (L.n >= L.max || wt <= 0.003 || h <= 0.05) return;
     m.compose(foot.setY(foot.y + h / 2), camera.quaternion, s3.set(w, h, 1));
     L.mesh.setMatrixAt(L.n, m);
-    L.tint.set([a, b, c, wt], L.n * 4);
+    set4(L.tint, L.n * 4, a, b, c, wt);
     L.n++;
   };
   /** A gun's hit `b`, `age` s after it struck: its dirt fountain shooting up and falling back, its spark burst, its low
@@ -324,12 +323,16 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       for (const L of layers) L.n = 0;
       lastUnits = units;
       // (Game time gone back, a restart: what was seen is forgotten, so the new run's kills and hits are drawn.)
-      if (time < lastTime - 0.5) { seen.clear(); seenDead.clear(); kept.clear(); }
+      if (time < lastTime - 0.5 || landed.length < taken) { taken = 0; seenDead.clear(); kept.clear(); }
       lastTime = time;
-      // New hits, by their strike (all that burst in the same step).
-      const byStep = new Map<number, BurstPose[]>();
-      for (const h of landed) if (time - h.t < KEEP_S && !seen.has(`${h.t}:${h.x}:${h.y}`)) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]);
-      for (const g of byStep.values()) add(g, gunStarts);
+      // New hits since the last frame (the landed hits' end: no key built nor kept for each hit every frame, which was
+      // most of the garbage left in a busy minute's old space, tools/busyMinute.mjs), by their strike.
+      if (landed.length > taken) {
+        const byStep = new Map<number, BurstPose[]>();
+        for (let k = taken; k < landed.length; k++) { const h = landed[k]!; if (time - h.t < KEEP_S) byStep.set(h.t, [...(byStep.get(h.t) ?? []), h]); }
+        taken = landed.length;
+        for (const g of byStep.values()) add(g, gunStarts);
+      }
       // A vehicle knocked out pops again a moment later, then burns under a tall thin column.
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);

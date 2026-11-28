@@ -1,0 +1,141 @@
+{
+  "id": "luebeck-1",
+  "name": "SPIT",
+  "seed": 51,
+  "pin": [
+    0.7,
+    0.42
+  ],
+  "look": {
+    "hour": 9,
+    "weather": "clear",
+    "camera": {
+      "at": [
+        791,
+        2158
+      ],
+      "dist": 2000,
+      "az": -3.08
+    }
+  },
+  "position": {
+    "x": 28.5,
+    "y": 2205.1
+  },
+  "entries": {
+    "east": [
+      1516.7,
+      2087
+    ]
+  },
+  "waves": {
+    "first": 40,
+    "every": 75,
+    "list": [
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "east",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 20
+      }
+    ]
+  },
+  "economy": {
+    "start": 250
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper"
+  ],
+  "stars": [
+    {
+      "is": "thrift",
+      "x": 1900
+    },
+    {
+      "is": "multiKill",
+      "n": 1,
+      "k": 4
+    }
+  ],
+  "pay": {
+    "win": 120,
+    "star": 50
+  },
+  "thirdStarNeeds": "hog-dense",
+  "spots": [
+    {
+      "id": "p1",
+      "x": 225,
+      "y": 2134,
+      "heading": 0.207,
+      "kind": "field"
+    },
+    {
+      "id": "p2",
+      "x": 635,
+      "y": 2159,
+      "heading": -3.056,
+      "kind": "field"
+    }
+  ],
+  "spoken": {
+    "east": "down the Priwall from the border"
+  },
+  "spokenAt": {
+    "main": "the ferry"
+  }
+}

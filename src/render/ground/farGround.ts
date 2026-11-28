@@ -11,9 +11,11 @@
  *
  * @module
  */
+import { boundingSphereInPieces, drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
-import { attribute, cos, float, floor, fract, int, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { attribute, cos, float, floor, fract, int, luminance, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
 
 type F = THREE.Node<'float'>;
@@ -65,14 +67,21 @@ const ROAD_COLOR = { asphalt: [0.05, 0.05, 0.052], gravel: [0.2, 0.18, 0.15], ea
 /** The network's roads beyond the patch (the patch draws its own; they overlap in its outer BLEND m), as ribbons on the
  * far ground, their edges soft. */
 export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
+  return drain(farRoadsInPieces(roads, grid, patch, surfaceAt));
+}
+
+/** `farRoads` in pieces (src/render/look/paced.ts): a yield every few dozen roads and through its bounds; out to `reach`
+ * m round the patch's middle (REACH; the map room's relief bake, the whole area). */
+export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, reach = REACH): Pieces<THREE.Mesh> {
   const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2;
   const pos: number[] = [], col: number[] = [], across: number[] = [], idx: number[] = [];
-  for (const r of roads) {
+  for (const [nr, r] of roads.entries()) {
+    if (nr % 40 === 39) yield;
     const paved = r.surface !== 'unpaved' && r.cls !== 'track', c = r.cls === 'track' ? ROAD_COLOR.earth : paved ? ROAD_COLOR.asphalt : ROAD_COLOR.gravel;
     const half = Math.max(1.5, (r.width ?? 4) / 2);
     for (let k = 1; k < r.pts.length; k++) {
       const [ax, ay] = r.pts[k - 1]!, [bx, by] = r.pts[k]!, len = Math.hypot(bx - ax, by - ay);
-      if (len < 0.01 || outside((ax + bx) / 2, (ay + by) / 2) < -BLEND || Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > REACH) continue;
+      if (len < 0.01 || outside((ax + bx) / 2, (ay + by) / 2) < -BLEND || Math.hypot((ax + bx) / 2 - cx, (ay + by) / 2 - cy) > reach) continue;
       const nx = -(by - ay) / len, ny = (bx - ax) / len, n = Math.max(1, Math.ceil(len / ROAD_EVERY)), base = pos.length / 3;
       for (let j = 0; j <= n; j++) for (const a of [-1, 1]) {
         const x = ax + ((bx - ax) * j) / n + nx * half * a, y = ay + ((by - ay) * j) / n + ny * half * a;
@@ -89,7 +98,8 @@ export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchF
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
   geo.setIndex(idx);
-  geo.computeBoundingSphere();
+  yield;
+  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   // (Drawn further toward the eye than the far ground itself, which is offset too.)
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   mat.opacityNode = float(1).sub(smoothstep(0.6, 1, attribute<'float'>('aAcross', 'float').abs()));
@@ -105,13 +115,20 @@ export interface FarGrid { x0: number; y0: number; step: number; nx: number; ny:
 /** The far ground round `patch`, on the grid, drawn with the ground's colour textures `colors`; `surfaceAt` the patch's
  * drawn surface (bilinear; clamped to its box outside it). */
 export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture): THREE.Mesh {
+  return drain(farGroundInPieces(grid, patch, surfaceAt, colors));
+}
+
+/** `farGround` in pieces (src/render/look/paced.ts): a yield every few rows and through its normals and bounds; out to
+ * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area), and over the patch too where
+ * `isWhole` (the bake draws the whole area in this one paint). */
+export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false): Pieces<THREE.Mesh> {
   const b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2, height = farHeight(grid, patch, surfaceAt);
   const outside = outsideOf(patch);
-  const i0 = Math.max(0, Math.floor((cx - REACH - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + REACH - grid.x0) / grid.step));
-  const j0 = Math.max(0, Math.floor((cy - REACH - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + REACH - grid.y0) / grid.step));
+  const i0 = Math.max(0, Math.floor((cx - reach - grid.x0) / grid.step)), i1 = Math.min(grid.nx - 1, Math.ceil((cx + reach - grid.x0) / grid.step));
+  const j0 = Math.max(0, Math.floor((cy - reach - grid.y0) / grid.step)), j1 = Math.min(grid.ny - 1, Math.ceil((cy + reach - grid.y0) / grid.step));
   const w = i1 - i0 + 1, h = j1 - j0 + 1;
   const pos = new Float32Array(w * h * 3), wa = new Float32Array(w * h * 4), wb = new Float32Array(w * h * 2), idx: number[] = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  for (let j = 0; j < h; j++, j % 8 === 0 ? yield : 0) for (let i = 0; i < w; i++) {
     const k = (j0 + j) * grid.nx + i0 + i, v = j * w + i, x = grid.x0 + (i0 + i) * grid.step, y = grid.y0 + (j0 + j) * grid.step, d = outside(x, y);
     // On the patch: its own surface (a hair over it); beyond: farHeight.
     const z = d <= 0 ? surfaceAt(x, y) + 0.08 : height(x, y);
@@ -120,15 +137,16 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
     wa.set(cw.slice(0, 4), 4 * v);
     wb.set(cw.slice(4, 6), 2 * v);
     // Cells wholly deeper in the patch than BLEND are left out.
-    if (i < w - 1 && j < h - 1 && Math.max(d, outside(x + grid.step, y + grid.step), outside(x + grid.step, y), outside(x, y + grid.step)) > -BLEND) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
+    if (i < w - 1 && j < h - 1 && (isWhole || Math.max(d, outside(x + grid.step, y + grid.step), outside(x + grid.step, y), outside(x, y + grid.step)) > -BLEND)) idx.push(v, v + 1, v + w, v + 1, v + w + 1, v + w);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aWa', new THREE.BufferAttribute(wa, 4));
   geo.setAttribute('aWb', new THREE.BufferAttribute(wb, 2));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
+  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
   // Blended, not alpha-hashed: the hash is fixed per place, so with a still camera its dither showed as speckle.
   // (Drawn a little toward the eye: where the patch's own ground stands a few centimetres above it, along the patch's
   // edge, the patch showed through as a dark line down the edge.)
@@ -141,7 +159,18 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
     // the haze made the far villages' ground white mist.)
     .add(mix(meadow, groundSample(colors, 3, east, north), 0.3).mul(0.8).mul(B.x)).add(vec3(0.05, 0.075, 0.085).mul(B.y));
   const total = A.x.add(A.y).add(A.z).add(A.w).add(B.x).add(B.y).max(0.001);
-  mat.colorNode = color.div(total);
+  // (The painted model (battleLook.ts): the far ground in the table's paints by the same weights.)
+  const P = (m: number) => vec3(...PAINT[m]!);
+  // (Its farmland painted field by field, as the patch's: each field its tone, some green with a crop, its furrows the
+  // made-up fields' own light and shade; one flat cream read as unpainted plaster.)
+  const furrows = luminance(farm).div(luminance(mix(soil, meadow, 0.5)).max(0.001)).clamp(0.82, 1.15);
+  const farmPaint = mix(P(1), P(0).mul(1.05), step(float(0.72), crops.pick)).mul(crops.pick.mul(0.3).add(0.84)).mul(furrows);
+  // (The woods' paint by a smoothed, wandering share: the 30 m cells' weights, blended across their triangles, drew
+  // every wood's edge as a stair of 30 m steps; cut at a half through noise it runs as a painted line.)
+  const woodLine = smoothstep(float(0.4), float(0.6), A.z.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22)));
+  const rest: V = P(0).mul(A.x).add(farmPaint.mul(A.y)).add(P(5).mul(A.w)).add(P(7).mul(B.x)).add(P(6).mul(B.y));
+  const painted: V = mix(rest.div(total.sub(A.z).max(0.001)), P(2), woodLine);
+  mat.colorNode = BATTLE_LOOK === 'painted' ? painted.mul(reliefShade(normalWorldGeometry)) : color.div(total);
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
   const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
   // (Wholly opaque outside the patch: nothing lies under it there.)
@@ -154,7 +183,8 @@ export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number
   const farmShare = A.y.div(total), inside = step(outOf(crops.middle).add(crops.pick.mul(120)), float(-60)).mul(step(out, float(0)));
   // (A made-up field is drawn whole or not at all; the other land dissolves into the patch as before.)
   const dissolve = smoothstep(float(-BLEND), float(-BLEND * 0.15), out.add(mx_noise_float(vec2(east, north).mul(0.012)).mul(60)));
-  mat.opacityNode = mix(dissolve, float(1).sub(inside), farmShare).max(step(float(0), out));
+  // (Opaque everywhere where it is drawn whole: the relief bake shows it alone, the patch's ground left out.)
+  mat.opacityNode = isWhole ? float(1) : mix(dissolve, float(1).sub(inside), farmShare).max(step(float(0), out));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;

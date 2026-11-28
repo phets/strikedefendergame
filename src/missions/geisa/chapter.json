@@ -1,5 +1,6 @@
 {
   "id": "geisa",
+  "name": "GEISA",
   "area": "pointalpha-1985",
   "patch": "patch-geisa",
   "year": 1985,
@@ -51,15 +52,13 @@
       "asset": "hog",
       "set": {
         "weapon.rounds": 3
-      },
-      "picto": "ammo"
+      }
     },
     {
       "id": "second-hog",
       "kind": "upgrade",
       "price": 500,
-      "adds": "hog",
-      "picto": "aircraft"
+      "adds": "hog"
     }
   ],
   "pay": {

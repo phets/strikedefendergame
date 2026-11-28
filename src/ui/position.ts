@@ -13,6 +13,7 @@
  *
  * @module
  */
+import { edgePoint } from './edgeChip';
 import { appear, ink, line, marksNow, mix, stroke, tint, type MarkStyle } from './marks';
 import { catchBox } from './pane';
 import { LINE_MARGIN, screenLine } from './screenLine';
@@ -102,8 +103,8 @@ function edgeMarker(m: MarkStyle, p: { x: number; y: number; isVisible: boolean 
   // Behind the camera the projection mirrors: the direction is turned round.
   let dx = p.x - w / 2, dy = p.y - h / 2;
   if (!p.isVisible) { dx = -dx; dy = -dy; }
-  const edge = 34, k = Math.min((w / 2 - edge) / Math.max(1e-6, Math.abs(dx)), (h / 2 - edge) / Math.max(1e-6, Math.abs(dy)));
-  const x = w / 2 + dx * k, y = h / 2 + dy * k, a = Math.atan2(dy, dx), r = 15;
+  // (Out of the stopwatch's box: src/ui/edgeChip.ts.)
+  const { x, y } = edgePoint(dx, dy, w, h, 34), a = Math.atan2(dy, dx), r = 15;
   const tip = `${x + Math.cos(a) * (r + 11)},${y + Math.sin(a) * (r + 11)} ${x + Math.cos(a + 0.5) * r},${y + Math.sin(a + 0.5) * r} ${x + Math.cos(a - 0.5) * r},${y + Math.sin(a - 0.5) * r}`;
   const colour = ink(isLost ? m.chip.lost : m.chip.ours), pen = ink(m.chip.ink);
   // The rim's state: an arc round the chip, as long as the hold left.

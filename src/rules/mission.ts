@@ -39,16 +39,30 @@ export interface Mission {
   positions?: (Position & { id: string })[];
   /** Its entries by name (m, the area's frame). */
   entries: Record<string, [number, number]>;
-  /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs. */
-  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number };
+  /** What the radio's controller calls each entry (src/game/radioEvents.ts; the Writer's radio-lines.md): "from the
+   * south road", said after "Column" or "Amphibians". One per entry. */
+  spoken?: Record<string, string>;
+  /** What the controller calls each position held: `main` the main one, else a position's id ("the post", "the
+   * farm"). */
+  spokenAt?: Record<string, string>;
+  /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
+   * amphibious types come in at them. */
+  landings?: Record<string, [number, number]>;
+  /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
+   * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
+  waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
   fleet?: { start?: string[]; slots?: number; batteries?: number };
   /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
    * the third star's proof play with exactly these, tools/missions.ts). */
   expects?: string[];
-  /** Prepared spots for our ground units of its own, added to the table's. */
+  /** Prepared spots for our ground units, by its own roads (none when absent: the table's are Geisa's places, and a
+   * mission elsewhere fell back to them 6–8 km away, the pacing check of 2026-11-28). */
   spots?: Spot[];
+  /** The hi-fi patch it is played on, of its chapter's area (the chapter's `patch` when absent): a chapter may spread
+   * its missions over more than one (Lübeck Bay: the Trave mouth and the Herrenbrücke). */
+  patch?: string;
   /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
    * the first star, these the second and third). */
   stars: Condition[];
@@ -59,15 +73,16 @@ export interface Mission {
   thirdStarNeeds?: string;
 }
 
-/** The waves as the battle reads them: the mission's mixes, nothing growing past the last. */
+/** The waves as the battle reads them: the mission's mixes, and none past its last (a slow player is not fed an
+ * endless tail: the lead's ruling, 2026-11-28). */
 function wavesOf(b: Balance, m: Mission): WavesSpec {
   const w = m.waves;
   return { first: w.first, every: w.every, before: w.list.map(q => q.before ?? w.every), mixes: w.list.map(q => q.mix), growth: [], bonus: w.bonus ?? b.waves?.bonus ?? 0,
-    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
+    bonusGrowth: w.bonusGrowth ?? b.waves?.bonusGrowth ?? 0, last: w.list.length, early: w.early ?? b.waves?.early ?? 0, ...(b.waves?.pace ? { pace: b.waves.pace } : {}) };
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
- * fleet and spots; `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
+ * fleet and spots (its own only); `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
  * of `offers` (its chapter's) the upgrades the player has are laid over their rows (src/rules/upgrade.ts). */
 export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): Balance {
   const entries = m.waves.list.map(w => {
@@ -81,8 +96,13 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (k < 0) throw new Error(`mission ${m.id}: no position ${w.to}`);
     return k + 1;
   });
+  const landings = m.waves.list.map(w => {
+    const at = m.landings?.[w.entry];
+    if (at) for (const t of w.mix) if (!b.types[t]?.amphibious) throw new Error(`mission ${m.id}: ${t} cannot come in from the sea`);
+    return at ?? null;
+  });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [...(b.spots ?? []), ...(m.spots ?? [])] };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? [] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach

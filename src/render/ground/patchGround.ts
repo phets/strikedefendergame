@@ -9,12 +9,15 @@
  *
  * @module
  */
+import { stripPixels } from './stripPixels';
+import { drain, vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
-import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract } from 'three/tsl';
+import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 
 /** patch.json as the baker writes it. */
 export interface PatchFile {
@@ -32,43 +35,28 @@ const NORMAL_STRENGTH = 1.0;
 
 /** The patch's heights as a mesh, three's axes. */
 export function patchMesh(p: PatchFile, heights: Float32Array): THREE.BufferGeometry {
+  return drain(patchMeshInPieces(p, heights));
+}
+
+/** `patchMesh` in pieces (src/render/look/paced.ts): its heights set and its normals made a stretch at a time. */
+export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
   const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   // The plane's rows run from its far (north) edge; the heights' from the south.
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!);
+  for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) pos.setY(r * n + c, heights[(n - 1 - r) * n + c]!); if (r % 128 === 127) yield; }
   geo.translate(p.box.x0 + size / 2, 0, -(p.box.y0 + size / 2));
-  geo.computeVertexNormals();
+  yield;
+  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
   return geo;
-}
-
-/** The mip chain of `layers` square RGBA8 images (`side` px, stacked in `data`), each level a box filter of the one
- * before, every level's layers stacked as the GPU upload wants them. */
-export function mipChain(data: Uint8Array, side: number, layers: number): { data: Uint8Array; width: number; height: number }[] {
-  const out = [{ data, width: side, height: side }];
-  for (let s = side; s > 1;) {
-    const prev = out.at(-1)!.data, half = s >> 1, next = new Uint8Array(half * half * 4 * layers);
-    for (let l = 0; l < layers; l++) {
-      const src = l * s * s * 4, dst = l * half * half * 4;
-      for (let y = 0; y < half; y++) for (let x = 0; x < half; x++) for (let c = 0; c < 4; c++) {
-        const a = src + ((2 * y) * s + 2 * x) * 4 + c, b = a + s * 4;
-        next[dst + (y * half + x) * 4 + c] = (prev[a]! + prev[a + 4]! + prev[b]! + prev[b + 4]! + 2) >> 2;
-      }
-    }
-    out.push({ data: next, width: half, height: half });
-    s = half;
-  }
-  return out;
 }
 
 /** A strip of `layers` square images stacked top to bottom (one image file) as a texture array with its whole mip
  * chain. three r186's WebGPU backend uploads only the first level of a DataArrayTexture, and its own mipmap pass gave
  * flat colours here; so three makes the texture with room for every level, and the levels made on the CPU (mipChain)
  * are then written into it on the GPU, layer by layer. */
-export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean): Promise<THREE.DataArrayTexture> {
-  const bmp = await createImageBitmap(await (await fetch(url)).blob());
-  const side = bmp.width, canvas = new OffscreenCanvas(side, side * layers), ctx = canvas.getContext('2d')!;
-  ctx.drawImage(bmp, 0, 0);
-  const data = new Uint8Array(ctx.getImageData(0, 0, side, side * layers).data.buffer);
+export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string, layers: number, isColor: boolean, step?: Step): Promise<THREE.DataArrayTexture> {
+  // (Read and filtered off the page's thread: src/render/ground/stripPixels.ts.)
+  const chain = await stripPixels(await (await fetch(url)).blob(), layers), side = chain[0]!.width, data = chain[0]!.data;
   const tex = new THREE.DataArrayTexture(data, side, side, layers);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -77,8 +65,11 @@ export async function arrayFromStrip(renderer: THREE.WebGPURenderer, url: string
   tex.anisotropy = 16;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
+  // (Each upload in a slice of its own behind the sand table: three arrays of 33 MB in one frame held it.)
+  await step?.();
   renderer.initTexture(tex);
-  writeMips(renderer, tex, mipChain(data, side, layers), layers);
+  await step?.();
+  writeMips(renderer, tex, chain, layers);
   return tex;
 }
 
@@ -142,8 +133,11 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const wa = textureBicubicLevel(texture(w[0], wuv), float(0)), wb = textureBicubicLevel(texture(w[1], wuv), float(0));
   const weight = [wa.r, wa.g, wa.b, wa.a, wb.r, wb.g, wb.b, wb.a];
   const at = vec2(east, north), layers = [0, 1, 2, 3, 4, 5, 6, 7], uvA = (m: number) => at.div(TILE_M[m]!);
-  const sample = (m: number) => groundSample(arrays.color, m, east, north);
+  // (The painted model (battleLook.ts): each material one flat paint, a plaster grain from its texture's brightness.)
+  const sample = (m: number) => (BATTLE_LOOK === 'painted' ? vec3(...PAINT[m]!).mul(luminance(groundSample(arrays.color, m, east, north)).mul(0.6).add(0.85)) : groundSample(arrays.color, m, east, north));
   // The farm layer (index 1): the fields' own look over its soil when the patch has fields (step 2), else the soil.
+  // (In the painted look too, in its paints: field by field, each its own tone and its furrows' direction; without, the
+  // farmland was one flat cream, plaster left unpainted.)
   const farm = fields ? fieldLook(fields, p, east, north, sample(1), sample(0)) : null;
   const layerColor = (m: number) => (m === 1 && farm ? farm.color : sample(m));
   const color = layers.map(m => layerColor(m).mul(weight[m]!)).reduce((a, b) => a.add(b));
@@ -160,12 +154,15 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // From step 4: the shadows of fair-weather clouds drifting over the ground, a few hundred metres across.
   const cloud = smoothstep(float(0.12), float(0.42), mx_noise_float(vec3(east.div(650).add(3.1), north.div(650), 21)));
   const ground = hard ? hard.color : natural;
-  mat.colorNode = cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
+  // (The painted model (battleLook.ts): the table's relief shading, and its fields painted block by block, about 220 by 160 m.)
+  const block = fract(mx_noise_float(vec3(east.div(220).floor(), north.div(160).floor(), 5)).mul(43.7)).mul(0.2).add(0.9);
+  const painted = ground.mul(mix(float(1), block, weight[1]!)).mul(reliefShade(normalWorldGeometry));
+  mat.colorNode = BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
   // The river shines (the sun's glint on it): low roughness where the water is.
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), float(0.06), hard.wet) : rough.clamp(0.7, 1);
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
-  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(NORMAL_STRENGTH);
+  let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(BATTLE_LOOK === 'painted' ? 0.15 : NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
   // The fields' relief (rows, tracks, lodging: their slope east and north) tilts the ground against its rise.
   if (farm) tilt = tilt.add(vec3(farm.tilt.x.negate(), float(0), farm.tilt.y).mul(weight[1]!));

@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { Xyz } from '../view';
+import { sharedGeometry } from '../disposeScene';
 
 /** An aircraft as the picture is handed it: where (m; z its true height above sea level), its heading (rad, clockwise
  * from north), the ground under it (m), its hit points left as a share. */
@@ -53,7 +54,7 @@ export function aircraftLayer(scene: THREE.Scene, layer = 0, arrow = true) {
   // The drop line: a thin upright box from the ground to the aircraft, scaled to the height each frame.
   const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xdfe9f5, transparent: true, opacity: 0.45 }), MAX);
   // Its shadow: the same arrowhead flat on the ground under it, dark.
-  const shadows = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
+  const shadows = new THREE.InstancedMesh(sharedGeometry(geo), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }), MAX);
   planes.frustumCulled = false; drops.frustumCulled = false; shadows.frustumCulled = false;
   for (const o of [planes, drops, shadows]) o.layers.set(layer);
   // (Without the arrowhead where a model flies in its place: the drop line and the shadow kept; `update`'s `isModelled`

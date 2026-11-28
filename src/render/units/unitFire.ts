@@ -96,6 +96,9 @@ export function unitFire() {
     else if (age - flight < FLASH.life) flashes.push({ at: to, age: (age - flight) / FLASH.life, px: FLASH.hit * 0.7 });
   };
   return {
+    /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
+     * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
+    restart() { seen.clear(); raisedIds.clear(); raisedAt.length = 0; },
     /** The fire's rounds, trails and flashes this frame (flightFx.ts). */
     extra: { rounds, sparks, trails, flashes } as FxExtra,
     /** The back-blast and muzzle dust this frame (smoke.ts). */

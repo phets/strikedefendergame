@@ -21,6 +21,8 @@ import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { LoosePuff } from './smoke';
 import { announceNearMiss } from '../nearMiss';
 import { uploadUsed } from '../uploadUsed';
+import balance from '../../balance.json';
+import { heaviestShellM, type Balance } from '../../rules/battle';
 
 /** The pieces: how many a kill and a big blast throw (at the full level), the most at once, the pull down, m/s², the
  * bounce kept, the ground's slide (its speed's share lost each second), how long a piece lies, s, how long it sinks
@@ -34,9 +36,12 @@ export const DEBRIS = { kill: 16, blast: 6, most: 420, g: 9.8, bounce: 0.35, sli
 export const NEAR = { every: 25, centre: 0.45, size: 2.6, rise: 0.75, ahead: 70, side: 8, speed: 160, beside: 4, hideM: 3 } as const;
 /** A hot piece: how long it glows, s, its glow's colour at its hottest, and the share of the pieces thrown hot. */
 const HOT = { s: 1.8, glow: [3.2, 1.1, 0.25], share: 0.6 } as const;
-/** How fast the pieces are thrown, m/s: the least and its spread, a kill's and a big blast's (out past the fireball,
- * which is 60 m and more across). */
+/** How fast the pieces are thrown, m/s: the least and its spread, a kill's and a big blast's (out past the fireball of
+ * a blast the heaviest shell's radius or more, BIG_M). */
 const SPEED = { kill: [30, 40], blast: [28, 34] } as const;
+/** A big blast, m: the heaviest shell's radius or more (the 203 mm and the heaviest bombs) throws pieces at the camera
+ * (src/rules/battle.ts heaviestShellM: it follows the balance table). */
+const BIG_M = heaviestShellM(balance as unknown as Balance);
 /** The quality ladder's levels: the share of the pieces thrown. */
 const SHARE = { full: 1, lite: 0.5, least: 0.25 } as const;
 /** The pieces' colours: metal (dark olive steel, burnt), wheel rubber, earth; and their smoke's. */
@@ -83,7 +88,9 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
   // (The smoke puffs pooled: filled in place each frame.)
   const pool2 = Array.from({ length: PUFF_MOST }, (_, k): LoosePuff => ({ x: 0, y: 0, z: 0, size: 1, f: 0, colour: COLOUR.smoke, density: 0.7, seed: (k * 0.618) % 1 }));
   const puffs: LoosePuff[] = [];
-  const seenDead = new Set<string>(), seenHits = new Map<string, number>();
+  const seenDead = new Set<string>();
+  // How many of the landed hits have been taken.
+  let taken = 0;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), axis = new THREE.Vector3(), c = new THREE.Color();
   const right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), cam = new THREE.Vector3(), ndc = new THREE.Vector3();
   let share: number = SHARE.full, last = NaN, lastNear = -Infinity, next = 0;
@@ -221,19 +228,19 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
      * `camera`; `isPaused`: no near miss is thrown. */
     update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused = false) {
       // (Game time gone back, a restart: what was seen and what flies are forgotten, so the new run's kills throw.)
-      if (time < last - 0.5) { seenDead.clear(); seenHits.clear(); for (const pc of pool) pc.isOn = false; lastNear = -Infinity; }
+      if (time < last - 0.5 || landed.length < taken) { seenDead.clear(); taken = 0; for (const pc of pool) pc.isOn = false; lastNear = -Infinity; }
       const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
       last = time;
       const isRunning = !isPaused && dt > 0;
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
-      for (const h of landed) {
-        const key = `${h.t}:${h.x}:${h.y}`;
-        if (h.radius < 30 || seenHits.has(key) || time - h.t > 2) continue;
-        seenHits.set(key, h.t);
+      // (Only the hits landed since the last frame: they grow at their end.)
+      for (let k = taken; k < landed.length; k++) {
+        const h = landed[k]!;
+        if (h.radius < 30 || time - h.t > 2) continue;
         blast(h, time);
-        if (h.radius >= 60 && isRunning) nearMiss(h, time, camera);
+        if (h.radius >= BIG_M && isRunning) nearMiss(h, time, camera);
       }
-      for (const [key, t] of seenHits) if (time - t > 3) seenHits.delete(key);
+      taken = landed.length;
       puffs.length = 0;
       cam.setFromMatrixPosition(camera.matrixWorld);
       let nc = 0, nw = 0;

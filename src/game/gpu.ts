@@ -1,0 +1,40 @@
+/**
+ * The page's one canvas and one WebGPU renderer (a video game; the one-page plan of 2026-11-27): the sand table, the
+ * map room and the battle draw through the same device, so the laptop's integrated graphics hold one device's memory
+ * and nothing is handed between pages. Each screen keeps its own scene and post chain and sets what it needs on the
+ * renderer when it starts drawing (its tone mapping, its pixel ratio); the renderer is never disposed while the page
+ * lives.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+
+/** The page's canvas (on the page, behind every screen's panels) and its renderer, initialised. */
+export interface Gpu { readonly canvas: HTMLCanvasElement; readonly renderer: THREE.WebGPURenderer }
+
+/** Whether this browser can draw with WebGPU: the API, and an adapter for this machine's graphics. */
+export async function hasWebGpu(): Promise<boolean> {
+  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  try { return !!(await gpu?.requestAdapter()); } catch { return false; }
+}
+
+/** The page's gpu once made (one a page). */
+let made: Promise<Gpu> | null = null;
+
+/** The page's gpu, made on the first call: a canvas over the whole window and its renderer (no MSAA: the look's post
+ * chain antialiases; GPU timestamps only where `timestamps`, the trial pages: on some integrated chips' drivers they
+ * cost). Fails where the renderer is not WebGPU's (three would fall back to WebGL2; the game does not). */
+export function pageGpu(options: { timestamps?: boolean } = {}): Promise<Gpu> {
+  made ??= (async () => {
+    const canvas = document.body.appendChild(document.createElement('canvas'));
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(innerWidth, innerHeight, false);
+    await renderer.init();
+    if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('WebGPU is required');
+    // The device's counts, for the checks' memory over several trips (tools/smokeOwner.mjs).
+    (window as { __pageGpu?: { memory(): object } }).__pageGpu = { memory: () => ({ ...renderer.info.memory }) };
+    return { canvas, renderer };
+  })();
+  return made;
+}
