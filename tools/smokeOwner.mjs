@@ -19,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
+import { watchDrawnBox } from './watchPixels.mjs';
 
 if (!existsSync('packed')) {
   console.log('smoke:owner SKIPPED: no packed/ here (npm run pack:assets), so the look file cannot be built');
@@ -126,8 +127,20 @@ try {
   // frame.
   await page.waitForFunction(() => window.__tableLaidAt !== undefined, null, { timeout: 240000 });
   steps.push(`world laid into the table ${((await page.evaluate(() => window.__tableLaidAt - window.__tableShownAt)) / 1000).toFixed(1)} s after its first frame`);
+  // The window resized behind the table (the owner maximises it after opening the file): the battle built behind it
+  // must take the new size, its stopwatch drawn where its hit areas are (src/ui/stopwatch.ts; tools/watchPixels.mjs).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(500);
   await page.click('[data-smoke="start"]');
   const { mission, t1, t2 } = await running(page);
+  await page.waitForFunction(() => document.querySelector('.watch')?.dataset.paused !== undefined, null, { timeout: 30000 });
+  // (Once the HUD has come in: the watch at rest in its corner.)
+  await page.waitForTimeout(2500);
+  await page.keyboard.press('KeyP');
+  const watchBox = await watchDrawnBox(page);
+  await page.keyboard.press('KeyP');
+  if (!watchBox.isOn) errors.push(`the stopwatch is not drawn where its hit areas are, after a resize behind the table: drawn ${JSON.stringify(watchBox.drawn)}, hits ${JSON.stringify(watchBox.hits)}`);
+  steps.push(`the stopwatch drawn within ${Math.round(watchBox.gap)} px of its hit areas after a resize behind the table`);
   await page.screenshot({ path: 'dist/smoke-owner-battle.png' });
   steps.push(`${mission} running (${t1.toFixed(2)} -> ${t2.toFixed(2)} s)`);
   // The battle's start is smooth: no frame over EARLY_MS in its first EARLY_S of battle time (Rendering's threshold,

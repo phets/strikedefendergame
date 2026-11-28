@@ -254,10 +254,13 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
    * frame (its origin, looking down −Z): a CSS px is `k` m at the card's depth. */
   const placeCard = (swing: number) => {
     if (!camera) return;
-    const k = (2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, innerHeight);
+    // (Across and down each by its own share of the view, through the camera's own aspect: the card lands on the hit
+    // areas' box even if the camera's aspect is not the window's, as when the window was resized while the battle was
+    // built behind the sand table and the owner's hotspots stood off the watch.)
+    const viewH = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, innerHeight), kx = (viewH * camera.aspect) / Math.max(1, innerWidth);
     const w = keepOut.right - keepOut.left, h = keepOut.bottom - keepOut.top;
-    card.position.set((keepOut.left + w / 2 - innerWidth / 2) * k, (innerHeight / 2 - keepOut.top + lift) * k, -PLACE.depth);
-    card.scale.set(w * k, h * k, 1);
+    card.position.set((keepOut.left + w / 2 - innerWidth / 2) * kx, (innerHeight / 2 - keepOut.top + lift) * ky, -PLACE.depth);
+    card.scale.set(w * kx, h * ky, 1);
     card.rotation.set(0, 0, swing);
   };
 
@@ -321,6 +324,8 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       card.position.set(0, 0, -PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
       drawPicture(model);
     },
+    /** Shows or hides the watch's card (the checks: the watch's own pixels, from two pictures with and without it). */
+    setShown(on: boolean) { card.visible = on; },
     /** Where each part shows on the screen, CSS px, found through its card as drawn (its own transform and the overlay
      * camera's), not through the hit areas' placing: the checks press there with the real pointer. */
     partsOnScreen(): Record<Part, { x: number; y: number }> | null {

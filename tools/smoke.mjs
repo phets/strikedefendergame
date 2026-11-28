@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
+import { watchDrawnBox } from './watchPixels.mjs';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
@@ -93,6 +94,8 @@ try {
   const slowerShown = await speedShown();
   await press('[data-watch="crown"]');
   const platePauses = await isPausedNow();
+  // The watch found in the picture's own pixels, its box against its hit areas' (tools/watchPixels.mjs).
+  const watchBox = await watchDrawnBox(page);
   // The pusher at ten opens the pause panel, and closes it again.
   await press('[data-watch="menu"]');
   await wait(250);
@@ -185,6 +188,7 @@ try {
   if (leaks.length) fails.push(`a HUD element passes presses to the map: ${leaks.slice(0, 6).join('; ')}`);
   if (plateOrdered) fails.push('a click on the stopwatch ordered a strike');
   if (!plateRuns || !platePauses || fasterShown !== '2' || slowerShown !== '1' || !menuOpens) fails.push(`the stopwatch's controls: runs ${plateRuns}, pauses ${platePauses}, faster ×${fasterShown}, slower ×${slowerShown}, menu ${menuOpens}`);
+  if (!watchBox.isOn) fails.push(`the stopwatch is not drawn where its hit areas are: drawn ${JSON.stringify(watchBox.drawn)}, hits ${JSON.stringify(watchBox.hits)}`);
   if (notOnPart.length) fails.push(`a stopwatch part's button is not where the part shows: ${notOnPart.join('; ')}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
