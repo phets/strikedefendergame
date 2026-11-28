@@ -129,7 +129,7 @@ export function createAudio(): GameAudio {
     setMaster(); keep();
   }, { capture: true });
 
-  // The radio: its queue in battle time, the set it plays through, the clip said last by each speaker.
+  // The radio: its queue (told battle time and speed, it waits in real time), the set it plays through, the clip said last by each speaker.
   const radioQ = new RadioQueue<{ e: RadioEventLike; missionId: string }>(), lastClip = new Map<string, string>();
   let radioSet: RadioSet | null = null;
   // The stopwatch: its presses heard as the page's strike:watch events, its escapement ticked each frame (src/audio/watch.ts).
@@ -149,7 +149,7 @@ export function createAudio(): GameAudio {
     const set = radioSet;
     if (!set) return;
     for (let tries = 0; tries < 8; tries++) {
-      const n = radioQ.next(t, set.isSpeaking);
+      const n = radioQ.next(t, set.isSpeaking, lastSpeed);
       if (!n) return;
       const { e, missionId } = n.line.event, clip = pickOf(clipsFor(e, missionId, f => takesOf(ctx, f).length > 0), lastClip.get(n.line.speaker) ?? null);
       const buf = clip ? takesOf(ctx, clip.file)[0] : undefined;
