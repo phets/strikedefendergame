@@ -28,6 +28,13 @@ These are the published figures. No drawing was traced; the cards show the model
 
 The MERDC four-colour verdant pattern, as on the M1, with its patches a little smaller for the small gun.
 
+## Damage
+
+- **`m102_damage.png`:** the scorched gun's mask (1024, linear), on the same layout as the albedo, with the aircraft's
+  rule: R holes, G soot, B scorch. Each texel shows its channel once the damage passes its value (levels 0.33, 0.66
+  and 1.0); 1 never shows. `m102.json` (`damage`) holds the rule.
+- **Smoke:** the points are in `assets/attach.json`. The packed model carries them as `smoke_1` ... under its root.
+
 ## Making it again
 
 ```
@@ -38,3 +45,9 @@ blender -b --factory-startup -P assets/vehicles/tools/adopt_ground.py -- assets/
 The ground adoption tool gains `mud`: the heights in metres where the mud starts and where it is full. The default,
 [1.15, 0.25], keeps every earlier vehicle unchanged. The M102 stands low, so it uses [0.45, 0.05]; otherwise the mud
 would cover it all.
+
+The damage mask is baked apart from the adoption, so bake it again after adopting the gun again:
+
+```
+blender -b --factory-startup -P assets/vehicles/tools/damage_mask.py -- <absolute path to assets/vehicles/m102/m102.glb> <absolute path to assets/vehicles/m102/m102_damage.png> 1024 1.0
+```

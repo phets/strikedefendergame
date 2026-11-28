@@ -1,0 +1,115 @@
+{
+ "about": "Where a unit's smoke comes from (a video game asset): each model's smoke points, glTF metres in the model's own frame (x right, y up, z back; the root is the identity). tools/bake/pack.ts adds them to the packed model as empty nodes smoke_1, smoke_2 ... under its root, extras {\"attach\": \"smoke\"}; smoke_1 first, the one to use when only one is drawn. The source models are not changed.",
+ "models": {
+  "a10": {
+   "smoke": [
+    [
+     -1.52,
+     0.66,
+     5.6
+    ],
+    [
+     1.52,
+     0.66,
+     5.6
+    ]
+   ],
+   "where": "the two engines' exhausts, left then right"
+  },
+  "f16": {
+   "smoke": [
+    [
+     0,
+     0.55,
+     7.0
+    ]
+   ],
+   "where": "the nozzle"
+  },
+  "f111": {
+   "smoke": [
+    [
+     -0.6,
+     0.3,
+     10.0
+    ],
+    [
+     0.6,
+     0.3,
+     10.0
+    ]
+   ],
+   "where": "the two nozzles, left then right"
+  },
+  "f4g": {
+   "smoke": [
+    [
+     -0.5,
+     -0.3,
+     6.9
+    ],
+    [
+     0.5,
+     -0.3,
+     6.9
+    ]
+   ],
+   "where": "the two nozzles, left then right"
+  },
+  "b52": {
+   "smoke": [
+    [
+     -9.5,
+     -1.9,
+     -6.5
+    ],
+    [
+     9.5,
+     -1.9,
+     -6.5
+    ],
+    [
+     -18.5,
+     -2.1,
+     -0.6
+    ],
+    [
+     18.5,
+     -2.1,
+     -0.6
+    ]
+   ],
+   "where": "the inboard pods' exhausts, left then right, then the outboard pods'"
+  },
+  "ah1": {
+   "smoke": [
+    [
+     0,
+     0.95,
+     0.85
+    ]
+   ],
+   "where": "the engine's exhaust stub behind the mast"
+  },
+  "m102": {
+   "smoke": [
+    [
+     0,
+     1.15,
+     0.0
+    ]
+   ],
+   "where": "the cradle over the trunnions"
+  },
+  "m110": {
+   "smoke": [
+    [
+     0.6,
+     2.2,
+     -1.8
+    ]
+   ],
+   "where": "the engine deck, front right"
+  }
+ }
+}
