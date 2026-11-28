@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { loadFaces } from '../marks/faces';
 import { markLayer, type MarkLayer } from '../marks/markLayer';
 import { markUniforms, type MarkUniforms } from '../marks/markNode';
 import { paced, vertexNormalsInPieces, type Pieces, type Step } from './paced';
@@ -255,6 +256,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // The marks in the world (src/render/marks), over the patch and MARK_MARGIN round it, laid on by the day's chain.
   const marks = s.day ? { layer: markLayer({ x0: p.box.x0 - MARK_MARGIN, y0: p.box.y0 - MARK_MARGIN, size: p.box.size + 2 * MARK_MARGIN }), u: markUniforms() } : undefined;
   // (?marksWorld=0 to 1: how far the marks are matched to the world; ?marksFaint: a hidden mark's strength.)
+  // (The marks' text from the faces' atlas, drawn as the fonts arrive: text waits for it, nothing else does.)
+  if (marks) void loadFaces();
   if (marks) { const q = new URLSearchParams(globalThis.location?.search ?? ''); marks.u.world.value = Number(q.get('marksWorld') ?? 0); marks.u.faint.value = Number(q.get('marksFaint') ?? 0.3); }
   const drawn = s.day ? dayPost(renderer, scene, camera, overlay, marks ? { gpu: marks.layer.gpu, u: marks.u } : undefined) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   // (Plain, not through the post chain: drawn through it they cost about a second more and did not shorten the first
