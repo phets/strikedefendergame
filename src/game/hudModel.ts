@@ -14,9 +14,12 @@ import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type As
 import { earlyBonus, isCallOpen } from '../rules/earlyCall';
 import type { StarView } from './starView';
 
-/** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done);
+/** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done;
+ * `returning` while its aircraft is still in the world, flying out or turning between passes, the share its flight's;
+ * `reloading` once it is back, from its landing to ready, a battery's whole rearm); ready, perhaps still in the world
+ * (`isAway`: ready again before its last flight is back, a long run-out and a short turn);
  * on its way after a purchase (seconds left, share done); shot down; or idle (the battle is lost). */
-export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number } | { kind: 'arriving'; inS: number; done: number } | { kind: 'down' } | { kind: 'idle' };
+export type AssetState = { kind: 'ready'; isAway?: boolean } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number; phase: 'returning' | 'reloading' } | { kind: 'arriving'; inS: number; done: number } | { kind: 'down' } | { kind: 'idle' };
 
 /** One asset as the player is shown it. */
 export interface AssetView {
@@ -97,7 +100,17 @@ function stateOf(s: Battle, a: AssetSpec): AssetState {
     const v = s.vehicles.find(q => q.id === m.target), t = v ? vehiclePlace(s, v) : null;
     return { kind: 'inbound', inS: m.at && t ? Math.hypot(t.x - m.at.x, t.y - m.at.y, m.at.z) / g.speed : m.launchAt - s.time + g.standOff / g.speed };
   }
-  return isReady(s, a) ? { kind: 'ready' } : { kind: 'rearming', inS: (s.readyAt[a.id] ?? 0) - s.time, done: readiness(s, a) };
+  // Still in the world (the unit shelf shows it away, src/ui/shelf): its latest flight on the map, or turning between
+  // passes.
+  const f = s.flights.filter(q => q.asset === a.id).reduce<typeof s.flights[number] | undefined>((m, q) => (!m || q.endAt > m.endAt ? q : m), undefined);
+  if (isReady(s, a)) return f ? { kind: 'ready', isAway: true } : { kind: 'ready' };
+  const isTurning = Object.values(s.rounds[a.id] ?? {}).some(n => n > 0);
+  if (f) return { kind: 'rearming', inS: f.endAt - s.time, done: Math.min(1, Math.max(0, (s.time - f.t0) / Math.max(1e-6, f.endAt - f.t0))), phase: 'returning' };
+  if (isTurning) return { kind: 'rearming', inS: (s.readyAt[a.id] ?? 0) - s.time, done: readiness(s, a), phase: 'returning' };
+  // Reloading from its landing to ready (a battery, never in the air, its whole rearm).
+  const from = s.landedAt?.[a.id], readyAt = s.readyAt[a.id] ?? 0;
+  const done = from !== undefined && from < readyAt ? Math.min(1, Math.max(0, (s.time - from) / (readyAt - from))) : readiness(s, a);
+  return { kind: 'rearming', inS: readyAt - s.time, done, phase: 'reloading' };
 }
 
 /** The panels' model for this frame (the module comment). */
