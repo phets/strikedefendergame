@@ -14,7 +14,7 @@ import { isFree, placesNear, PLACE_REACH, placeUnit, rowOf, unitPlace } from '..
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
 import { approachOf, cloneBattle, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
-import { assetList } from '../ui/assets';
+import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, starsOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economyPanel, economySvg } from '../ui/economy';
@@ -190,6 +190,15 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   await runBattle(kit, play);
 }
 
+/** The unit shelf's model on each renderer, made once a page (src/ui/shelf/shelf.ts). */
+const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
+/** The unit shelf's model on `renderer`, made once a page. */
+function shelfOf(renderer: Parameters<typeof loadShelf>[0]): Promise<ShelfModel> {
+  let m = SHELVES.get(renderer);
+  if (!m) { m = loadShelf(renderer); SHELVES.set(renderer, m); }
+  return m;
+}
+
 /** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
  * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
@@ -244,6 +253,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
   // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
   const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
+  // The unit shelf (src/ui/shelf/shelf.ts): its scene and picture made once a page, as the watch's.
+  const shelfModel = await shelfOf(gpu.renderer);
   // The view its place's world built behind the table (kept by the world: never freed here), else its own.
   const isOwnView = !built;
   const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
@@ -305,7 +316,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   let friendlyCache: { key: string; value: { at: { x: number; y: number }; loss: number; isDown: boolean }[] } = { key: '', value: [] };
   /** The passes in the air as last forecast, by the time and the flights then. */
   let flightsCache: { key: string; value: PassView[] } = { key: '', value: [] };
-  const list = assetList(root.appendChild(document.createElement('div')), cardsOf(), pickAsset, signal);
+  // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
+  // must not be.
+  const shelfHost = document.body.appendChild(document.createElement('div'));
+  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
@@ -339,6 +353,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // wave's strip; in the view's overlay where it has one.
   const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
   if (view.overlay && hasWatch) watch.attach(view.overlay);
+  if (view.overlay) list.attach(view.overlay);
+  signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
   signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
   const unitShotsOf = () => battle.unitShots.flatMap(q => {

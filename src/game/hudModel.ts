@@ -11,11 +11,15 @@
  */
 import { isFree } from '../rules/ground';
 import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { earlyBonus, isCallOpen } from '../rules/earlyCall';
 import type { StarView } from './starView';
 
-/** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done);
+/** An asset's state: ready; its strike on the way (seconds to impact); turning or rearming (seconds left, share done;
+ * `returning` while its aircraft is still in the world, flying out or turning between passes, the share its flight's;
+ * `reloading` once it is back, from its landing to ready, a battery's whole rearm); ready, perhaps still in the world
+ * (`isAway`: ready again before its last flight is back, a long run-out and a short turn);
  * on its way after a purchase (seconds left, share done); shot down; or idle (the battle is lost). */
-export type AssetState = { kind: 'ready' } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number } | { kind: 'arriving'; inS: number; done: number } | { kind: 'down' } | { kind: 'idle' };
+export type AssetState = { kind: 'ready'; isAway?: boolean } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number; phase: 'returning' | 'reloading' } | { kind: 'arriving'; inS: number; done: number } | { kind: 'down' } | { kind: 'idle' };
 
 /** One asset as the player is shown it. */
 export interface AssetView {
@@ -39,8 +43,10 @@ export interface HudModel {
   money: number;
   /** The waves sent so far (the current wave's number). */
   wave: number;
-  /** The next wave: where it comes in, its seconds to come, its vehicles; none once the battle is lost. */
-  next: { at: { x: number; y: number }; inS: number; mix: string[] } | null;
+  /** The next wave: where it comes in, its seconds to come, its vehicles, and the early call (src/rules/earlyCall.ts):
+   * whether it may be called now (the field clear, more than EARLY_MIN_S to come) and what calling it now would pay (0
+   * when it may not; the wave card's time strip turns gold and pressable while `canCall`); none once the battle is lost. */
+  next: { at: { x: number; y: number }; inS: number; mix: string[]; canCall: boolean; callBonus: number } | null;
   /** Each wave in play (sent, not yet beaten): where its foremost running vehicle is (its entry before any has come
    * in), that vehicle's type and how many of the wave still run. Its chip holds on it until it is beaten. */
   inPlay: { wave: number; at: { x: number; y: number }; type: string; left: number }[];
@@ -95,7 +101,17 @@ function stateOf(s: Battle, a: AssetSpec): AssetState {
     const v = s.vehicles.find(q => q.id === m.target), t = v ? vehiclePlace(s, v) : null;
     return { kind: 'inbound', inS: m.at && t ? Math.hypot(t.x - m.at.x, t.y - m.at.y, m.at.z) / g.speed : m.launchAt - s.time + g.standOff / g.speed };
   }
-  return isReady(s, a) ? { kind: 'ready' } : { kind: 'rearming', inS: (s.readyAt[a.id] ?? 0) - s.time, done: readiness(s, a) };
+  // Still in the world (the unit shelf shows it away, src/ui/shelf): its latest flight on the map, or turning between
+  // passes.
+  const f = s.flights.filter(q => q.asset === a.id).reduce<typeof s.flights[number] | undefined>((m, q) => (!m || q.endAt > m.endAt ? q : m), undefined);
+  if (isReady(s, a)) return f ? { kind: 'ready', isAway: true } : { kind: 'ready' };
+  const isTurning = Object.values(s.rounds[a.id] ?? {}).some(n => n > 0);
+  if (f) return { kind: 'rearming', inS: f.endAt - s.time, done: Math.min(1, Math.max(0, (s.time - f.t0) / Math.max(1e-6, f.endAt - f.t0))), phase: 'returning' };
+  if (isTurning) return { kind: 'rearming', inS: (s.readyAt[a.id] ?? 0) - s.time, done: readiness(s, a), phase: 'returning' };
+  // Reloading from its landing to ready (a battery, never in the air, its whole rearm).
+  const from = s.landedAt?.[a.id], readyAt = s.readyAt[a.id] ?? 0;
+  const done = from !== undefined && from < readyAt ? Math.min(1, Math.max(0, (s.time - from) / (readyAt - from))) : readiness(s, a);
+  return { kind: 'rearming', inS: readyAt - s.time, done, phase: 'reloading' };
 }
 
 /** The panels' model for this frame (the module comment). */
@@ -129,7 +145,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
     money: s.money,
     wave: s.sent,
     inPlay,
-    next: b.waves && !isLost(s) && first && Number.isFinite(s.nextColumn) ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent) } : null,
+    next: b.waves && !isLost(s) && first && Number.isFinite(s.nextColumn) ? { at: { x: first[0], y: first[1] }, inS: s.nextColumn - s.time, mix: waveMix(b.waves, s.sent), canCall: isCallOpen(s, b), callBonus: earlyBonus(s, b) } : null,
     shop: [...shopOf(b).map(i => ({ id: i.id, price: i.price, isAffordable: canBuy(s, i), short: Math.max(0, i.price - s.money) })), ...unitItems(s, b, p.spot ?? null)],
     hold: Math.max(0, s.hold / Math.max(1e-9, b.position.hold)), beaten: s.beaten.length, isOver: isLost(s) || !!p.isEnded,
     time: s.time, speed: clock.speed, isPaused: clock.isPaused, isLost: isLost(s),
