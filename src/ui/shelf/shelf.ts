@@ -19,29 +19,26 @@ import * as THREE from 'three/webgpu';
 import { float, texture, toneMapping } from 'three/tsl';
 import type { AssetSpec } from '../../rules/battle';
 import type { AssetView } from '../../game/hudModel';
-import { MODEL_OF } from '../../render/units/modelIds';
 import { deskModel } from '../table/deskModel';
 import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
-import { painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
+import { drawPicture, isGunOf, modelOf, painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
 import { moneyEnd, starsEnd } from './shelfEnds';
+import type { StoreItem, StoreView } from './shelfStore';
+import { storeUi } from './storeUi';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
 const PLACE = { share: 0.15, aspect: 5.95, left: 6, bottom: 2, depth: 1 } as const;
 /** The picked aircraft's hold over its stand: how high, m; its bank, rad; its bob, m and per second. */
 const HOLD = { up: 0.08, bank: -0.26, bob: 0.006, rate: 1.3 } as const;
-/** The guns' models by battery (the cards' own). */
-const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
-/** A unit's model id from its asset's id (`hog-2` a second HOG). */
-const modelOf = (a: AssetSpec): string | undefined => { const t = a.id.replace(/-\d+$/, ''); return a.model ?? MODEL_OF[t] ?? PIECE_OF[t]; };
 
 /** The shelf as loaded on a renderer: its scene, camera, picture, card and stands (loadShelf). */
 export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
 
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it. */
 export async function loadShelf(renderer: THREE.WebGPURenderer) {
-  const { scene, stands, money, stars, shelf } = await shelfScene(renderer);
+  const { scene, stands, money, stars, shelf, standsFile } = await shelfScene(renderer);
   const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
@@ -58,20 +55,15 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
   const card = new THREE.Mesh(plane, cardMat);
   card.renderOrder = 9;
   const group = new THREE.Group(); group.add(card);
-  const model = { scene, stands, ends, camera, picture, card, group, renderer };
+  const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer };
   // Its pipelines built here, behind the table, not on the battle's first frame.
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   drawShelf(model);
   return model;
 }
 
-/** The shelf drawn into its picture by its own camera (the renderer's target, clear colour and shadows put back). */
-function drawShelf(m: ShelfModel): void {
-  const r = m.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), shadows = r.shadowMap.enabled, tone = r.toneMapping;
-  r.shadowMap.enabled = true;
-  r.setRenderTarget(m.picture); r.setClearColor(0x000000, 0); r.clear(); r.render(m.scene, m.camera);
-  r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
-}
+/** The shelf drawn into its picture by its own camera. */
+const drawShelf = (m: ShelfModel): void => drawPicture(m.renderer, m.picture, m.scene, m.camera);
 
 /** A soft smoke trail (hidden until its unit is damaged). */
 function smokeOf(): THREE.Group {
@@ -85,9 +77,10 @@ function smokeOf(): THREE.Group {
 /** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke. */
 interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean }
 
-/** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed. Returns how
- * to place it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
-export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, signal: AbortSignal) {
+/** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
+ * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
+ * it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
+export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void }, signal: AbortSignal) {
   host.className = 'shelf';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { stands, card, camera: own, picture } = model;
@@ -103,9 +96,13 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     const b = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
     b.style.cssText = 'position:absolute;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
     b.dataset.stand = String(k);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k < assets.length) pick(k); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k < assets.length) pick(k); else store.toggle(); });
     return b;
   });
+  // The store, from an empty stand (or R while one is empty).
+  const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal);
+  model.group.add(store.card);
+  addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && assets.length < stands.length) store.toggle(); }, { signal });
   addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < Math.min(assets.length, stands.length)) pick(k); }, { signal });
   const v = new THREE.Vector3();
   /** The shelf placed: its picture sized to its box in the screen's pixels, its card at the bottom left, the presses. */
@@ -125,12 +122,15 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   };
   /** The card where the shelf stands now, `drop` px below its place (as the HUD comes and goes), in the overlay
    * camera's frame (its origin, looking down −Z), through the camera's own aspect. */
-  const placeCard = (drop: number) => {
+  const placeCard = (drop: number) => put(card, rect.left, rect.top + drop, rect.w, rect.h);
+  /** Card `c` over the screen's box (`left`, `top`, `w`, `h`), px, in the overlay camera's frame (its origin, looking
+   * down -Z), through the camera's own aspect. */
+  function put(c: THREE.Object3D, left: number, top: number, w: number, h: number): void {
     if (!camera) return;
     const viewH = 2 * PLACE.depth * Math.tan((camera.fov * Math.PI) / 360), ky = viewH / Math.max(1, innerHeight), kx = (viewH * camera.aspect) / Math.max(1, innerWidth);
-    card.position.set((rect.left - innerWidth / 2) * kx, (innerHeight / 2 - rect.top - rect.h - drop) * ky, -PLACE.depth);
-    card.scale.set(rect.w * kx, rect.h * ky, 1);
-  };
+    c.position.set((left - innerWidth / 2) * kx, (innerHeight / 2 - top - h) * ky, -PLACE.depth);
+    c.scale.set(w * kx, h * ky, 1);
+  }
   /** The stands made to follow `list`: each asset on its stand in order, its desk model loaded once. */
   const rebuild = (list: readonly AssetSpec[]) => {
     assets = list;
@@ -144,7 +144,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       // (Its tag: the callsign the marks write, an aircraft's whole name, a battery's first word; its key number.)
       void stands[k]!.label(a.pass ? a.name : a.name.split(' ')[0]!, k + 1).then(() => { isStale = true; });
       if (!id) return;
-      s.isGun = !!PIECE_OF[a.id.replace(/-\d+$/, '')];
+      s.isGun = isGunOf(a);
       void deskModel(id, SHELF.pitch * (s.isGun ? 0.95 : SHELF.unit)).then(g => {
         if (!g || s.id !== a.id || signal.aborted) return;
         s.unit = g; g.traverse(o => { if (/^(mk20|mk82|m117|agm|tow_|shell_)/.test(o.name)) s.stores.push(o); });
@@ -162,7 +162,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },
     rebuild,
     /** Each stand's look for this frame, and the money's and the stars' ends, from the panels' model: no words. */
-    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[] }) {
+    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[]; shop: readonly StoreView[] }) {
       const now = performance.now() / 1000;
       let key = '', isMoving = model.ends.money.show(purse.money, now);
       isMoving = model.ends.stars.show(purse.stars, now) || isMoving;
@@ -172,9 +172,10 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + PLACE.bottom + 4)); }
       if (isStale || isMoving || key !== shown) { shown = key; isStale = false; drawShelf(model); }
+      if (camera) store.update(purse.shop, assets.length < stands.length, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
-    dispose() { model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); s.smoke.removeFromParent(); }); },
+    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); s.smoke.removeFromParent(); }); },
   };
 
   /** Stand `st` (slot `s`, index `k`) for asset view `a` at time `now`; whether it moves (the picked bob). */

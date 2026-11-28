@@ -12,12 +12,21 @@ import * as THREE from 'three/webgpu';
 import { color, float, mix, step, uniform, uv } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loaded } from '../table/deskModel';
+import type { AssetSpec } from '../../rules/battle';
+import { MODEL_OF } from '../../render/units/modelIds';
 
 /** 3D Models' files: the shelf's modules and the stands. */
 const FILES = {
   shelf: new URL('../../../packed/props/shelf.glb', import.meta.url).href,
   stands: new URL('../../../packed/props/stands.glb', import.meta.url).href,
 } as const;
+
+/** The guns' models by battery (the cards' own). */
+const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
+/** A unit's model id from its asset's id (`hog-2` a second HOG). */
+export const modelOf = (a: AssetSpec): string | undefined => { const t = a.id.replace(/-\d+$/, ''); return a.model ?? MODEL_OF[t] ?? PIECE_OF[t]; };
+/** Whether asset `a` is a battery's gun (on a gun's stand, not an aircraft's). */
+export const isGunOf = (a: AssetSpec): boolean => !!PIECE_OF[a.id.replace(/-\d+$/, '')];
 
 /** The shelf's measures, m (their files'): a bay's width and how many, the money end's and the stars end's widths, a
  * unit's desk length over a bay, the stand's base radius. */
@@ -66,17 +75,30 @@ export function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandar
   return own;
 }
 
-/** The shelf's scene: its lights, 3D Models' shelf, the stands; returns them for the shelf to dress. */
-export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[]; money: THREE.Object3D; stars: THREE.Object3D; shelf: THREE.Group }> {
-  const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+/** `scene` drawn by `camera` into `picture` on `r` (the renderer's target, clear colour and shadows put back). */
+export function drawPicture(r: THREE.WebGPURenderer, picture: THREE.RenderTarget, scene: THREE.Scene, camera: THREE.Camera): void {
+  const was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), shadows = r.shadowMap.enabled, tone = r.toneMapping;
+  r.shadowMap.enabled = true;
+  r.setRenderTarget(picture); r.setClearColor(0x000000, 0); r.clear(); r.render(scene, camera);
+  r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
+}
+
+/** Scene `scene` lit as the room is: environment `env`, a sky, and the room's lamp, warm, from above and the left,
+ * soft shadows of the models on the felt. */
+export function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
+  scene.environment = env;
   scene.environmentIntensity = 0.45;
   scene.add(new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6));
-  // The room's lamp: warm, from above and the left, soft shadows of the models on the felt.
   const lamp = new THREE.SpotLight(0xffe6c0, 9, 0, 0.8, 0.6, 1.2);
   lamp.position.set(-1.4, 2.2, 1.6); lamp.target.position.set(0.2, 0, -0.05);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 6; lamp.shadow.bias = -0.0003; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 6;
   scene.add(lamp, lamp.target);
+}
+
+/** The shelf's scene: its lights, 3D Models' shelf, the stands; returns them for the shelf to dress. */
+export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[]; money: THREE.Object3D; stars: THREE.Object3D; shelf: THREE.Group; standsFile: THREE.Group }> {
+  const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
+  lightRoom(scene, new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture);
   const put = (name: string, x: number) => {
     const o = shelf.getObjectByName(name)!.clone(true);
     o.position.set(x, 0, 0); o.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
@@ -90,14 +112,14 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
   for (const kind of ['air', 'gun'] as const) { const seat = partsNamed(standsFile.getObjectByName(`stand_${kind}`)!, /^seat$/)[0]; if (seat) SEAT[kind] = seat.position.y; }
   const stands = Array.from({ length: SHELF.stands }, (_, k) => {
     const bay = put('shelf_bay', standX(k)), tag = partsNamed(bay, /^tag$/)[0]!;
-    const air = standOf(standsFile, 'stand_air', k), gun = standOf(standsFile, 'stand_gun', k);
+    const air = standOf(standsFile, 'stand_air', standX(k)), gun = standOf(standsFile, 'stand_gun', standX(k));
     scene.add(air.group, gun.group);
     const socket = recess(felt, walnut); socket.position.set(standX(k), 0, -0.02); scene.add(socket);
     tag.visible = false; tag.scale.setScalar(TAG.scale);
     tag.position.set(...(TAG.middle.map(v => v * (1 - TAG.scale)) as [number, number, number]));
     return { air, gun, socket, tag, label: printer(tag) };
   });
-  return { scene, stands, money, stars, shelf };
+  return { scene, stands, money, stars, shelf, standsFile };
 }
 
 /** The tag card's size, px (their card: 130 × 23 mm, u along it, v from its top edge down), its colour (the file's
@@ -154,11 +176,11 @@ function findMaterial(o: THREE.Object3D, name: string): THREE.MeshStandardMateri
   return found;
 }
 
-/** Bay `k`'s stand of file group `name`: its own wood, pips and ring, the ring filled by a TSL share along its U (from
+/** A stand of file group `name` at `x` along the shelf: its own wood, pips and ring, the ring filled by a TSL share along its U (from
  * 12 o'clock, clockwise); its band hidden. */
-function standOf(file: THREE.Group, name: string, k: number): StandParts {
+export function standOf(file: THREE.Group, name: string, x: number): StandParts {
   const group = file.getObjectByName(name)!.clone(true);
-  group.position.set(standX(k), 0, -0.02); group.visible = false;
+  group.position.set(x, 0, -0.02); group.visible = false;
   group.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   const wood = ownMaterials(group, /^wood/);
   const pips = partsNamed(group, /^pip_\d$/) as THREE.Mesh[];
