@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
+import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 import { KIND, LIST_ROW, markLayer, SHAPE_ROW, TEXELS, TILES } from '../src/render/marks/markLayer';
 
 // A video game's marks drawn in the 3D world (src/render/marks/markLayer.ts): the frame's shapes written for the last
@@ -69,6 +70,39 @@ describe('the marks in the world', () => {
     expect(layer.pick({ x: 50, y: 60 }, { x: 1200, y: 1000 }, 2)).toBe('chip');
     expect(layer.pick({ x: 500, y: 500 }, { x: 1205, y: 1000 }, 2)).toBe('ring');
     expect(layer.pick({ x: 500, y: 500 }, { x: 1100, y: 1000 }, 2)).toBeNull();
+  });
+
+  it('sets text as one glyph a character, held to its anchor, its cell written in place of a width', () => {
+    const atlas = emptyAtlas();
+    fillAtlas(atlas, () => ({ alpha: new Float32Array(CELL * CELL).fill(1), advance: 16 }));
+    const layer = markLayer(box, atlas);
+    layer.begin();
+    const a = layer.anchorAt({ x: 3200, y: 3200, z: 0 });
+    layer.screen.text({ x: 0, y: 0 }, '42', { face: 'digits', px: 32, align: 'centre', ink: { rgb: '255,179,64', casing: 1.5, pulse: true, id: 'count' } }, a);
+    layer.end(camera(), 1280, 720);
+    const d = layer.gpu.shapes.image.data as Float32Array, cell = atlas.cells.get('digits4')!;
+    expect(d[0]).toBe(KIND.glyph);
+    // (Space 1, the screen, and 4, the pulse.)
+    expect(d[1]).toBe(5);
+    expect(d[2]).toBeCloseTo(640 - 16 - 8, 3);
+    expect(d[6]).toBeCloseTo(cell.u0, 6);
+    expect(d[8]).toBeCloseTo(cell.u1, 6);
+    expect(layer.gpu.atlas).toBe(atlas.texture);
+    expect(layer.pick({ x: 641, y: 360 }, null, 1)).toBe('count');
+  });
+
+  it('draws a polyline as segments that carry how far along it each starts, and a curve with its pull', () => {
+    const layer = markLayer(box);
+    layer.begin();
+    layer.ground.polyline([{ x: 100, y: 100 }, { x: 400, y: 100 }, { x: 400, y: 500 }], { rgb: '255,255,255', width: 2, dash: [10, 8] });
+    layer.ground.quad({ x: 1000, y: 1000 }, { x: 1100, y: 1000 }, { x: 1200, y: 1000 }, { rgb: '0,0,255', width: 2, id: 'dome' });
+    layer.end(camera(), 1280, 720);
+    const d = layer.gpu.shapes.image.data as Float32Array, row = TEXELS * 4;
+    expect([d[0], d[6], d[row], d[row + 6]]).toEqual([KIND.segment, 0, KIND.segment, 300]);
+    // (A straight curve bent a hair, so the shader's closed form holds.)
+    expect(d[2 * row]).toBe(KIND.quad);
+    expect(d[2 * row + 5]).not.toBe(1000);
+    expect(layer.pick({ x: 0, y: 0 }, { x: 1150, y: 1002 }, 2)).toBe('dome');
   });
 
   it('sends the textures again only when the frame changed', () => {

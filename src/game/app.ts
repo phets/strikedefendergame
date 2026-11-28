@@ -32,6 +32,7 @@ import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { graphOf } from './roadGraphs';
 import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
+import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
@@ -596,6 +597,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     const boards = `${waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
+    if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }

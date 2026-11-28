@@ -60,5 +60,24 @@
     1.0
    ]
   }
+ },
+ "damage": {
+  "channels": {
+   "R": "holes",
+   "G": "soot",
+   "B": "scorch"
+  },
+  "levels": [
+   0.33,
+   0.66,
+   1.0
+  ],
+  "rule": "a texel's channel shows at damage level d (0 to 1) when d > its value; 1 never shows (levels 1, 2, 3 are d = 0.33, 0.66, 1.0)",
+  "image": "m110_damage.png",
+  "size": 1024,
+  "about": "The damage mask on the same layout (linear), the aircraft's rule: soot and scorch darken the paint, holes drawn dark. Baked by assets/vehicles/tools/damage_mask.py (zones 1.0 per metre), not by the adoption: bake it again after adopting the gun again."
+ },
+ "smoke": {
+  "about": "Its smoke points are in assets/attach.json; the packed model carries them as smoke_1 ... under its root."
  }
 }
