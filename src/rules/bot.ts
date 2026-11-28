@@ -20,19 +20,21 @@
  * - `defender`: plays as `aaFirst` but drops paratroopers first (`dropTeams`: a C-130 bought, then drops on the houses
  *   ahead of the next column; the owner's paratroopers of 2026-11-28 replaced the prepared spots and their units). Before, it filled the spots (an anti-tank team, then a
  *   tank, by turns), then buys as `aaFirst` does;
- * - `unitsOnly`: never strikes; drops paratroopers whenever it can (ground forces alone must never win).
+ * - `unitsOnly`: never strikes; drops paratroopers whenever it can (ground forces alone must never win);
+ * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
  *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
  * @module
  */
 import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { callEarly } from './earlyCall';
 import { isFree } from './ground';
 import { limitsOf } from './pattern';
 import { placeAlong } from './road';
 
 /** A way to play. */
-export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner';
+export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller';
 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
@@ -76,7 +78,8 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'idle') return;
   if (given === 'unitsOnly') { dropTeams(s, b, 0); return; }
   if (given === 'defender') dropTeams(s, b, 200);
-  const how = given === 'defender' ? 'aaFirst' : given, isLiner = given === 'liner';
+  if (given === 'caller') callEarly(s, b);
+  const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   const enemies = running(s);
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
   for (const a of s.fleet) {

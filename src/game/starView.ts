@@ -33,6 +33,8 @@ export function targetText(c: Condition): string {
     case 'tempo': return `≥ ${c.n} WAVES`;
     case 'thrift': return `≤ $${c.x}`;
     case 'multiKill': return `${c.n} × ${c.k}+`;
+    case 'early': return `≥ ${c.n} EARLY`;
+    case 'overlap': return `≥ ${c.n} AT ONCE`;
   }
 }
 
@@ -47,6 +49,8 @@ export function nowText(c: Condition, t: Tally): string {
     case 'tempo': return `${f} WAVES`;
     case 'thrift': return `$${f}`;
     case 'multiKill': return `${strikesOf(t, c.k)} × ${c.k}+`;
+    case 'early': return `${f} EARLY`;
+    case 'overlap': return `${f} AT ONCE`;
   }
 }
 
@@ -54,11 +58,11 @@ export function nowText(c: Condition, t: Tally): string {
  * its own figure decides: met if its target held to the end, failed if not (on a loss no star is granted, the win's
  * view is failed and the pips stay empty, but a condition kept is shown kept). While the mission goes on: a figure that only grows fails a "at most" the moment it passes it
  * (money spent, vehicles in, aircraft lost, an anti-air vehicle's life) and meets an "at least" the moment it reaches
- * it (waves on time, multi-kills); the hold only falls, so it fails once under its target. */
+ * it (waves on time, multi-kills, early calls, waves at once); the hold only falls, so it fails once under its target. */
 export function stateOf(c: Condition, t: Tally, standing: Standing): StarView['state'] {
   const met = isMet(t, c);
   if (standing !== 'on') return met ? 'met' : 'failed';
-  if (c.is === 'tempo' || c.is === 'multiKill') return met ? 'met' : 'open';
+  if (c.is === 'tempo' || c.is === 'multiKill' || c.is === 'early' || c.is === 'overlap') return met ? 'met' : 'open';
   return met ? 'open' : 'failed';
 }
 
