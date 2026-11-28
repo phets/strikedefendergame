@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
-import { dropPlan, isFree, placesNear, PLACE_REACH } from '../src/rules/ground';
+import { dropPlan, dropTargets, isFree, placesNear, PLACE_REACH } from '../src/rules/ground';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules: paratroopers from a C-130 (the owner, 2026-11-28). One straight road of 3 km from the east to
@@ -20,8 +20,8 @@ const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < se
 
 describe('paratroopers', () => {
   it('a battle’s places are the area’s houses within reach of its routes', () => {
-    const spots = placesNear([route], [[1000, 100], [1000, PLACE_REACH + 50], [5000, 0]], PLACE_REACH);
-    expect(spots).toEqual([{ id: 'h0', x: 1000, y: 100, heading: 0, kind: 'building' }]);
+    const spots = placesNear([route], [[1000, 100, 7], [1000, PLACE_REACH + 50, 8], [5000, 0, 9]], PLACE_REACH);
+    expect(spots).toEqual([{ id: 'h0', x: 1000, y: 100, heading: 0, kind: 'building', building: 7 }]);
   });
 
   it('a drop lands each team on its own free roof, at the drop’s cost, and they hold the houses', () => {
@@ -58,6 +58,8 @@ describe('paratroopers', () => {
     const plan = dropPlan(s, b, [{ x: 1000, y: 0 }, { x: 1000, y: 0 }], DROP, 0);
     expect(plan!.map(p => p.id)).toEqual(['h0', 'h1']);
     expect(dropPlan(s, b, [{ x: 1000, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 0 }], DROP, 0)).toBeNull();
+    // Which team finds no house, for the page to mark it on the refused line.
+    expect(dropTargets(s, b, [{ x: 1000, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 0 }], DROP, 0).map(p => p?.id ?? null)).toEqual(['h0', 'h1', null]);
     // Out of reach once the scatter is kept in hand.
     expect(dropPlan(s, b, [{ x: 1500, y: -DROP.glide + 5 }], DROP, 10)).toBeNull();
   });

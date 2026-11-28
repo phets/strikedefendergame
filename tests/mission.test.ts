@@ -121,13 +121,14 @@ describe('the data', () => {
 
   it('takes its building places for paratroopers from its area, near its own routes (the owner, 2026-11-28)', () => {
     for (const m of Object.values(MISSIONS)) {
-      const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', places = (JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number][] }).places;
+      const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', places = (JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
       const { balance: b, battle: s } = startMission(graph(area), B, m, undefined, [], places);
       // Enough houses near its roads to drop on, every one a building of the area within reach of a route.
       expect(b.spots!.length, m.id).toBeGreaterThan(20);
       for (const q of b.spots!) {
         expect(q.kind).toBe('building');
-        expect(places[Number(q.id.slice(1))]).toEqual([q.x, q.y]);
+        // Its place and its building (the picture draws that building's outline).
+        expect(places[Number(q.id.slice(1))]).toEqual([q.x, q.y, q.building]);
         expect(Math.min(...s.routes.flatMap(r => r.pts.map(([x, y]) => Math.hypot(x - q.x, y - q.y)))), `${m.id} ${q.id}`).toBeLessThan(PLACE_REACH + 200);
       }
     }

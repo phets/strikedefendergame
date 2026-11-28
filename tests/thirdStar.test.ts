@@ -24,7 +24,7 @@ const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Str
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => graphs.get(c.area) ?? graphs.set(c.area, roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads)).get(c.area)!;
 /** The building places of a chapter's area (paratroopers' houses: tools/bake/houses.ts). */
-const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number][] }).places;
+const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
 
 /** Whether a run of `m` by `how` won with every star, with or without its upgrade. */
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {

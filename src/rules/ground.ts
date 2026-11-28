@@ -27,7 +27,9 @@ export interface UnitRow { id: string; name: string; model: string; shot: 'tow' 
 
 /** A prepared spot (the mission's data): its id, its middle (m, the area's frame), the way its entrance faces (rad,
  * clockwise from north) and its kind (a dug-in field position, or a building to hold). */
-export interface Spot { id: string; x: number; y: number; heading: number; kind: 'field' | 'building' }
+export interface Spot { id: string; x: number; y: number; heading: number; kind: 'field' | 'building';
+  /** A house's index in its area's buildings (buildings.json: the picture draws its outline), when known. */
+  building?: number }
 
 /** An enemy vehicle type's fire on the ground (src/balance.json `types[].ground`): its reach, m, its damage a shot and
  * the time between shots, s. */
@@ -47,11 +49,11 @@ export const PLACE_REACH = 300;
 /** The building places of a battle (the owner's paratroopers, 2026-11-28): of the area's places (the middles of the
  * buildings near its roads: the area's houses.json, tools/bake/houses.ts), those within `reach` m of one of the battle's
  * routes, as building spots each named by its place's index (`h<k>`), so a battle and its picture name them alike. */
-export function placesNear(routes: readonly Route[], places: readonly (readonly [number, number])[], reach: number): Spot[] {
+export function placesNear(routes: readonly Route[], places: readonly (readonly [number, number, number?])[], reach: number): Spot[] {
   const pts: [number, number][] = [];
   for (const r of routes) for (let d = 0; d <= r.length; d += reach / 4) { let i = r.cum.findIndex(v => v >= d); if (i < 1) i = 1; const a = r.pts[i - 1]!, q = r.pts[i]!, f = (d - r.cum[i - 1]!) / Math.max(1e-9, r.cum[i]! - r.cum[i - 1]!); pts.push([a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f]); }
   const out: Spot[] = [];
-  places.forEach(([x, y], k) => { if (pts.some(([px, py]) => Math.abs(px - x) <= reach && Math.abs(py - y) <= reach && Math.hypot(px - x, py - y) <= reach)) out.push({ id: `h${k}`, x, y, heading: 0, kind: 'building' }); });
+  places.forEach(([x, y, building], k) => { if (pts.some(([px, py]) => Math.abs(px - x) <= reach && Math.abs(py - y) <= reach && Math.hypot(px - x, py - y) <= reach)) out.push({ id: `h${k}`, x, y, heading: 0, kind: 'building', ...(building !== undefined ? { building } : {}) }); });
   return out;
 }
 
@@ -60,19 +62,24 @@ export function placesNear(routes: readonly Route[], places: readonly (readonly 
  * less the drop's scatter so the team surely reaches it, not taken by a team before it; null when any team would find
  * none (the drop may not be released there). The page draws the same answer while a drop line is drawn. */
 export function dropPlan(s: Battle, b: Balance, aims: readonly XY[], drop: { glide: number }, scatter = 0): Spot[] | null {
-  const taken = new Set<string>(), plan: Spot[] = [], reach = Math.max(0, drop.glide - scatter);
-  for (const p of aims) {
+  const each = dropTargets(s, b, aims, drop, scatter);
+  return each.every(sp => sp) ? (each as Spot[]) : null;
+}
+
+/** Each team's house for a drop over `aims`, as dropPlan chooses it, or null for a team that would find none: the
+ * page marks that team on a refused line (the UI expert, 2026-11-28). */
+export function dropTargets(s: Battle, b: Balance, aims: readonly XY[], drop: { glide: number }, scatter = 0): (Spot | null)[] {
+  const taken = new Set<string>(), reach = Math.max(0, drop.glide - scatter);
+  return aims.map(p => {
     let best: Spot | null = null, bestD = reach;
     for (const sp of b.spots ?? []) {
       if (sp.kind !== 'building' || taken.has(sp.id) || !isFree(s, sp.id)) continue;
       const d = Math.hypot(sp.x - p.x, sp.y - p.y);
       if (d <= bestD) { best = sp; bestD = d; }
     }
-    if (!best) return null;
-    taken.add(best.id);
-    plan.push(best);
-  }
-  return plan;
+    if (best) taken.add(best.id);
+    return best;
+  });
 }
 
 /** A paratroop team landing at `p` (the owner's paratroopers, 2026-11-28; nothing moves on the ground: all its movement

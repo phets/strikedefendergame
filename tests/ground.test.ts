@@ -128,7 +128,7 @@ describe('our ground units', () => {
   });
   it('never win alone: paratroopers dropped from the start and with every kill’s pay after, the position still falls', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), SHIPPED);
-    const places = (JSON.parse(readFileSync('areas/pointalpha-1985/houses.json', 'utf8')) as { places: [number, number][] }).places;
+    const places = (JSON.parse(readFileSync('areas/pointalpha-1985/houses.json', 'utf8')) as { places: [number, number, number][] }).places;
     const b: Balance = { ...SHIPPED, spots: placesNear(routes, places, PLACE_REACH) };
     for (const seed of [3, 4]) {
       const s = newBattle(routes, b, seed), c130 = b.assets.find(a => a.weapon.drop)!;

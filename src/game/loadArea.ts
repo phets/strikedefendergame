@@ -36,11 +36,11 @@ async function roadsOf(id: string): Promise<Road[]> {
 }
 
 /** Area `id`'s building places for paratroopers (houses.json, tools/bake/houses.ts), or none if it has no file. */
-async function placesOf(id: string): Promise<[number, number][]> {
+async function placesOf(id: string): Promise<[number, number, number][]> {
   const url = areaFile(id, 'houses.json');
   if (!url) return [];
-  const f = (await (await fetch(url)).json()) as { version: string; places: [number, number][] };
-  if (f.version !== 'houses-1') throw new Error(`the area's places are format ${f.version}; this game reads houses-1`);
+  const f = (await (await fetch(url)).json()) as { version: string; places: [number, number, number][] };
+  if (f.version !== 'houses-2') throw new Error(`the area's places are format ${f.version}; this game reads houses-2`);
   return f.places;
 }
 

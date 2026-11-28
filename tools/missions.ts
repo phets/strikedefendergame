@@ -22,7 +22,7 @@ const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = proce
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set(c.area, (g = roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads))); return g; };
 /** The building places of a chapter's area (paratroopers' houses: tools/bake/houses.ts). */
-const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number][] }).places;
+const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
 const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner'];
 
 /** One run of mission `m`: won or not, and each condition's figure and whether it was met. */

@@ -32,8 +32,9 @@ export interface Area {
   readonly frame: AreaFile['frame'];
   readonly extent: { x0: number; y0: number; x1: number; y1: number };
   readonly roads: readonly Road[];
-  /** The middles of its buildings where paratroopers can land (houses.json, tools/bake/houses.ts; none when absent). */
-  readonly places: readonly (readonly [number, number])[];
+  /** The middles of its buildings where paratroopers can land, each with its index in the area's buildings
+   * (houses.json, tools/bake/houses.ts; none when absent). */
+  readonly places: readonly (readonly [number, number, number?])[];
   readonly credits: readonly string[];
   /** The decoded heights, m, row by row from the south (the picture's ground mesh reads them). */
   readonly heights: Float32Array;
@@ -60,7 +61,7 @@ export function decodeGrid(grid: Grid, raw: Uint8Array): { heights: Float32Array
 }
 
 /** The area from its file, its grid's gunzipped bytes, its roads and its building places. */
-export function makeArea(file: AreaFile, raw: Uint8Array, roads: Road[] = [], places: readonly (readonly [number, number])[] = []): Area {
+export function makeArea(file: AreaFile, raw: Uint8Array, roads: Road[] = [], places: readonly (readonly [number, number, number?])[] = []): Area {
   const g = file.grid, { heights, classes } = decodeGrid(g, raw);
   const isOn = (fx: number, fy: number) => fx >= 0 && fy >= 0 && fx <= g.nx - 1 && fy <= g.ny - 1;
   return {

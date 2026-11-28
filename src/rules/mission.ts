@@ -105,7 +105,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
  * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = [], places: readonly (readonly [number, number])[] = []): { balance: Balance; battle: Battle } {
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = [], places: readonly (readonly [number, number, number?])[] = []): { balance: Balance; battle: Battle } {
   const balance = missionBalance(b, m, unlocked, offers), routes = routesOf(g, balance);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
   balance.spots = placesNear(routes, places, PLACE_REACH);
