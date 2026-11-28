@@ -78,12 +78,15 @@ describe('waves, money and the shop', () => {
   }, 120000);
   it('no runaway: a greedy player on the real roads does not snowball (money in hand and fleet stay bounded)', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
+    // It saves for what it would buy, so money in hand climbs to that price at most (bounded here by the dearest it can
+    // use), and no further than a step's income past it.
+    const saving = Math.max(...shopOf(B).filter(i => B.assets.find(a => a.id === i.asset)?.weapon.guided?.only !== 'aa').map(i => i.price));
     for (const seed of [11, 12]) {
       const s = newBattle(routes, B, seed);
       let most = 0;
       for (let k = 0; k < 15 * 60 * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) { play(s, B, 'greedy'); most = Math.max(most, s.money); } }
       expect(s.fleet.length, `seed ${seed}`).toBeLessThanOrEqual(8);
-      expect(most, `seed ${seed}`).toBeLessThan(1500);
+      expect(most, `seed ${seed}`).toBeLessThan(saving + 400);
     }
   }, 60000);
 });

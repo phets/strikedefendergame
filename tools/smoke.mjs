@@ -17,7 +17,7 @@ const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).ev
   return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
 });
 // The endless battle (`?mission=free`, src/game/outerLoop.ts); without it the page opens on the chapter screen.
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free`;
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free&testSpeed=8`;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
