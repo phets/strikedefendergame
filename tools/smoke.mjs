@@ -2,12 +2,12 @@
 // headless Chrome on the GPU with no WebGPU flag; it passes when the game starts on WebGPU, its clock runs, P pauses
 // it, the picture is not blank, a strike drawn over where the column will be knocks a vehicle out, and the page
 // logs no error.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { chromium } from 'playwright';
-import { watchDrawnBox } from './watchPixels.mjs';
+import { domOverWatch, watchDrawnBox } from './watchPixels.mjs';
 
 // The very file the owner opens: dist/strikedefendergame.html from disk (npm run build makes it).
 // SMOKE_FILE=dist/strikedefendergame-look.html checks the game on the look the same way.
@@ -175,7 +175,25 @@ try {
   const spotPoint = await page.evaluate(() => window.__strike.spotAt('s1'));
   if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); const board = await page.evaluate(() => { const b = document.querySelector('.overlay [data-buy="antitank"]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }); if (board) await page.mouse.click(board.x, board.y); }
   const placed = await page.evaluate(() => window.__strike.unitsPlaced());
+  // Nothing the page draws shows over the stopwatch (the owner: "EVERYTHING ... has to be behind the watch"), in the
+  // worst case: paused, the camera moved until the position's ring and its flag stand under the watch (its middle a
+  // little below and left of the watch's), then the watch read in the picture's own pixels (tools/watchPixels.mjs).
+  if (!(await isPausedNow())) await page.keyboard.press('KeyP');
+  const pos = JSON.parse(readFileSync('src/balance.json', 'utf8')).position, wb = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const aim = { x: wb.x + wb.w * 0.3, y: wb.y + wb.h * 0.7 }, seenAt = async a => { await page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [a, 900]); await page.waitForTimeout(120); return page.evaluate(() => window.__strike.positionAt(0)); };
+  let camAt = { x: pos.x, y: pos.y };
+  for (let k = 0; k < 6; k++) {
+    const s0 = await seenAt(camAt), sx = await seenAt({ x: camAt.x + 40, y: camAt.y }), sy = await seenAt({ x: camAt.x, y: camAt.y + 40 });
+    if (!s0 || !sx || !sy) break;
+    const a = (sx.x - s0.x) / 40, c = (sx.y - s0.y) / 40, bq = (sy.x - s0.x) / 40, dq = (sy.y - s0.y) / 40, det = a * dq - bq * c, ex = aim.x - s0.x, ey = aim.y - s0.y;
+    if (Math.hypot(ex, ey) < 6 || Math.abs(det) < 1e-9) break;
+    camAt = { x: camAt.x + (dq * ex - bq * ey) / det, y: camAt.y + (-c * ex + a * ey) / det };
+  }
+  await seenAt(camAt);
+  await page.waitForTimeout(600);
+  const overWatch = await domOverWatch(page, 'dist/smoke-over-watch');
   const fails = [];
+  if (!overWatch.isClear) fails.push(`the page draws over the stopwatch: ${overWatch.over} of its ${overWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(overWatch.mask)})`);
   if (placed !== 1) fails.push(`a ground unit could not be placed on a spot (point ${JSON.stringify(spotPoint)}, units ${placed})`);
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   // (About 28 % with the woods drawn, 0.2 % with them missing.)

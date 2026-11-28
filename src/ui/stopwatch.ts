@@ -7,6 +7,9 @@
  *   its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
  *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera stretched the
  *   model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
+ * - **In front of everything** (the owner, 2026-11-28: "EVERYTHING except the debris ... has to be behind the
+ *   watch"): the page's battle layers are masked by its outline, read back from its picture once per size, so no
+ *   plate, card, chip, label or mark the page draws ever shows over it; the world's marks are drawn under it.
  *
  * - **The main hand** sweeps the game time: one turn ten game minutes, the dial's 0 to 9 the minutes, its hundred ticks
  *   six seconds each. **The window** at six o'clock prints the time; **the red figure** left of the centre the speed.
@@ -227,10 +230,10 @@ export type StopwatchModel = Awaited<ReturnType<typeof buildStopwatch>>;
 
 /** The stopwatch `model` in `host`, acting on `clock` (`menu` opens the pause panel), listening for its keys until
  * `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */
-export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal) {
+export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = []) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
-  const { card, camera: ownCamera, picture, aspect, dial, subArt, main, subHand, parts, rest, travel } = model;
+  const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, main, subHand, parts, rest, travel } = model;
   let camera: THREE.PerspectiveCamera | null = null;
   /** The watch's box on the screen, CSS px (its card's, at rest): the map's edge chips keep out of it
    * (src/ui/edgeChip.ts). */
@@ -246,7 +249,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
     const right = innerWidth - Math.round(PLACE.margin * innerHeight), top = Math.round(PLACE.margin * innerHeight);
     Object.assign(keepOut, { left: right - wPx, top, right, bottom: top + hPx });
     const pw = Math.max(1, Math.round(wPx * dpr)), ph = Math.max(1, Math.round(hPx * dpr));
-    if (picture.width !== pw || picture.height !== ph) { picture.setSize(pw, ph); isStale = true; }
+    if (picture.width !== pw || picture.height !== ph) { picture.setSize(pw, ph); isStale = true; outlineFor = ''; }
     // (Set only once the watch is placed: a box of nothing at the corner would push the chips off the top left.)
     setKeepOut(keepOut);
   };
@@ -262,6 +265,49 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
     card.position.set((keepOut.left + w / 2 - innerWidth / 2) * kx, (innerHeight / 2 - keepOut.top + lift) * ky, -PLACE.depth);
     card.scale.set(w * kx, h * ky, 1);
     card.rotation.set(0, 0, swing);
+    maskUnder();
+  };
+  /** The watch's outline as a picture (its picture's coverage, read back once per size), for the page's mask. */
+  let outline = '', outlineFor = '', reading = '';
+  const readOutline = async () => {
+    const key = `${picture.width}x${picture.height}`;
+    if (reading === key || outlineFor === key) return;
+    reading = key;
+    const { width: w, height: h } = picture;
+    const px = (await renderer.readRenderTargetPixelsAsync(picture, 0, 0, w, h)) as Uint16Array;
+    if (reading !== key || signal.aborted) return;
+    const canvas = new OffscreenCanvas(w, h), data = new ImageData(w, h);
+    // (Its rows run from its top, as a WebGPU target's do, each padded to 256 bytes, a copy's rule; its alpha the
+    // coverage.)
+    const row = px.length === w * h * 4 ? w * 4 : (Math.ceil((w * 8) / 256) * 256) / 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.data[(y * w + x) * 4 + 3] = Math.round(Math.min(1, THREE.DataUtils.fromHalfFloat(px[y * row + x * 4 + 3]!)) * 255);
+    canvas.getContext('2d')!.putImageData(data, 0, 0);
+    // (A data address, not a blob's: a mask's picture is fetched as another origin's, and the page opened from disk, as
+    // the owner opens it, has none, so a blob's was refused and the mask did nothing.)
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    const url = await new Promise<string>(done => { const f = new FileReader(); f.onload = () => done(String(f.result)); f.readAsDataURL(blob); });
+    if (signal.aborted) return;
+    outline = url; outlineFor = key; reading = '';
+    maskUnder();
+  };
+  /** The page's battle layers (`under`: every plate, card, chip, label and mark the page draws) hidden wherever the
+   * watch stands: its outline cut out of them, one mask for all (the owner, 2026-11-28: "EVERYTHING ... has to be
+   * behind the watch"). The mask is in each layer's own box, laid over the whole view; nothing outside its layers is
+   * clipped. */
+  const maskUnder = () => {
+    for (const el of under) {
+      const s = el.style;
+      if (!outline) { s.maskImage = ''; continue; }
+      const r = el.getBoundingClientRect(), ox = -r.left, oy = -r.top;
+      s.maskImage = `url(${outline}), linear-gradient(#000 0 0)`;
+      s.maskPosition = `${keepOut.left + ox}px ${keepOut.top - lift + oy}px, ${ox}px ${oy}px`;
+      s.maskSize = `${keepOut.right - keepOut.left}px ${keepOut.bottom - keepOut.top}px, ${innerWidth}px ${innerHeight}px`;
+      s.maskRepeat = 'no-repeat';
+      // (The outline taken out of the whole view: what it covers hidden, partly at its soft rim; the layers' fixed
+      // parts stand outside their own box, so nothing is clipped to it.)
+      s.maskComposite = 'exclude';
+      s.maskClip = 'no-clip';
+    }
   };
 
   // The presses: buttons over the parts, the keys; a part sinks; each press told to the page.
@@ -320,6 +366,9 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
      * the next view's warm-up sees it. */
     dispose() {
       setKeepOut(null); model.group.removeFromParent(); host.replaceChildren();
+      reading = ''; outlineFor = '';
+      for (const el of under) el.style.maskImage = '';
+      outline = '';
       for (const [o, at] of rest) o.position.copy(at);
       card.position.set(0, 0, -PLACE.depth); card.rotation.set(0, 0, 0); card.scale.setScalar(0.3);
       drawPicture(model);
@@ -386,6 +435,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       if (isStale && camera) {
         isStale = false;
         drawPicture(model);
+        if (outlineFor !== `${picture.width}x${picture.height}`) void readOutline();
       }
     },
   };
