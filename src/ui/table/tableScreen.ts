@@ -227,6 +227,17 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = GRADE.exposure;
     renderer.shadowMap.enabled = rung.shadows || rung.staticShadows;
+    tableSettings = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, space: renderer.outputColorSpace };
+  };
+  /** The renderer's settings the table draws with (takeRenderer's), and its draws held to them (`asTable`): three keys
+   * every object it draws to them, and a world built behind the table left the battle's on across its own waits (a
+   * texture's load, a decode), so the table's frames in between built the room's every material again (the toy tanks,
+   * the aircraft, the chain's quad: 25 frames over 20 ms while the lamp was dark at rung 4). */
+  let tableSettings = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, space: renderer.outputColorSpace };
+  const asTable = (draw: () => void) => {
+    const was = { tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, space: renderer.outputColorSpace };
+    renderer.toneMapping = tableSettings.tone; renderer.toneMappingExposure = tableSettings.exposure; renderer.shadowMap.enabled = tableSettings.shadows; renderer.outputColorSpace = tableSettings.space;
+    try { draw(); } finally { renderer.toneMapping = was.tone; renderer.toneMappingExposure = was.exposure; renderer.shadowMap.enabled = was.shadows; renderer.outputColorSpace = was.space; }
   };
   takeRenderer();
   ktx2Loader(renderer);
@@ -685,9 +696,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     if (model) {
       const own = tablePipes.updateForRender;
       tablePipes.updateForRender = r => tablePipes.getForRender(r, lateBuilds);
-      try { pipeline.render(); } finally { tablePipes.updateForRender = own; }
+      try { asTable(() => pipeline!.render()); } finally { tablePipes.updateForRender = own; }
       lateBuilds.length = 0;
-    } else pipeline.render();
+    } else asTable(() => pipeline!.render());
     placeHits();
     if (arrived && now - movedAt >= moveS) { const a = arrived; arrived = null; a(); }
   };
