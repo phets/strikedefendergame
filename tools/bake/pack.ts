@@ -115,6 +115,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  // The battle shelf's rail, its money and stars ends (depot units): walnut and cork from SINNON, normals UASTC.
+  await model('packed/props/shelf.glb', ['assets/props/shelfrail/shelf.glb'], 'uastc', ['albedo', 'normal', 'orm'].flatMap(m => [`assets/props/shelfrail/shelf_wood_${m}.png`, `assets/props/shelfrail/shelf_cork_${m}.png`]));
   // The HUD's pocket stopwatch: real size, its one chrome scratch map at 512 (drawn about 180 px tall).
   await model('packed/props/stopwatch.glb', ['assets/props/stopwatch/stopwatch.glb'], 'etc1s', ['assets/props/stopwatch/stopwatch_orm.png'], 512);
   // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
