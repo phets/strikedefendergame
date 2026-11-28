@@ -479,15 +479,25 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const tableHid: THREE.Object3D[] = [];
   /** The table's cut while on the table (warmMore puts the world back on it after each slice); null in the battle. */
   let onTableCut: { x0: number; y0: number; x1: number; y1: number } | undefined | null = null;
+  /** Whether the world is on the table now (setOnTable's last). */
+  let isOnTable = false;
   cut.clippingPlanes = cutPlanes;
   const gather = () => { for (const o of [...scene.children]) if (o !== cut && !(o as THREE.Light).isLight) cut.add(o); scene.add(cut); };
   const table: TableWorld = {
     scene,
     box: patch.box,
     setOnTable(on, box) {
-      // (Each setOnTable(true) is matched by a setOnTable(false) before the battle draws.)
+      // (Once each way: a second setOnTable(true) without a false between saved the table's own state (no fog, the
+      // static sun on, nothing hidden) as the battle's, and the battle after "again" came back with its sky and the
+      // ground beyond the far ground still hidden (a white sky, the terrain ending in a straight cut). Asked again, only
+      // the cut is moved.)
       const fogged = scene as unknown as { fogNode: unknown };
       onTableCut = on ? box : null;
+      if (on === isOnTable) {
+        if (on) { const b = box ?? { x0: patch.box.x0, y0: patch.box.y0, x1: patch.box.x0 + patch.box.size, y1: patch.box.y0 + patch.box.size }; cutPlanes[0]!.constant = -b.x0; cutPlanes[1]!.constant = b.x1; cutPlanes[2]!.constant = b.y1; cutPlanes[3]!.constant = -b.y0; }
+        return;
+      }
+      isOnTable = on;
       // (Taken by the table: the canvas and the renderer's settings the table's until the battle's next frame takes them
       // back.)
       if (on && viewSettings) isSizing = false;
@@ -536,7 +546,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
       // the renderer for itself (its rung's size, its shadows and exposure), and the battle drawn with them on a laptop
       // rung was the wrong size and built every material again.)
-      if (!isSizing) { isSizing = true; const mine = own ?? viewSettings; if (mine) put(mine); viewSettings = settingsOf(); host = own = null; fitted.w = -1; }
+      // (The world taken back from the table too, whatever the table did: the battle never draws with the table's cut,
+      // its hidden sky and ground, or its static sun.)
+      if (!isSizing) { isSizing = true; if (isOnTable) table.setOnTable(false); const mine = own ?? viewSettings; if (mine) put(mine); viewSettings = settingsOf(); host = own = null; fitted.w = -1; }
       // (The window's size read every frame, not trusted to a resize event: one during the table's dive or the hand-over
       // came while the table held the canvas and the battle's listener was not yet on, and the battle stayed at the old
       // size, its picture stretched to the new window (the owner's fullscreen mid-dive: the watch's hit areas 70 to 110 px

@@ -3,14 +3,14 @@
 // page served by vite (closed at the end), headless on the GPU, a save with Lübeck's first mission open; Lübeck 1 played
 // from a fresh load, its first settled frame pictured from a fixed camera, then played to its result at the top speed
 // and "again" pressed AGAINS times, each battle's first settled frame pictured from the same camera and compared with
-// the fresh one: a mean difference over FRAME_DIFF of 255 (the sky band's, or the whole picture's) fails. Every WebGPU
+// the fresh one (the quality rung each was drawn at printed: a battle the automatic ladder stepped down is not a fault): a mean difference over FRAME_DIFF of 255 (the sky band's, or the whole picture's) fails. Every WebGPU
 // error the page's device raises and its loss fail too. The time from the press of "again" to the battle's first frame
 // (the table's pull-out, its wait and its dive) is printed with the device's live texture and buffer bytes.
 //
 // `G` presses of the quality key in the first battle put it on another rung than the table's (the laptop: its table on
 // rung 4, the adapter's, its battle stepped by the ladder to another), the rung kept for every "again".
 //
-//   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [G, 0]
+//   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [G, 0] [mission, luebeck-1]
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -22,7 +22,7 @@ import { createServer } from 'vite';
 const FRAME_DIFF = 1;
 /** The sky's band at 1280 x 720 once the camera is tilted to the horizon, px. */
 const SKY = { left: 0, top: 0, width: 1280, height: 140 };
-const out = process.argv[2], query = process.argv[3] ?? 'rung=4', agains = Number(process.argv[4] ?? 3), presses = Number(process.argv[5] ?? 0);
+const out = process.argv[2], query = process.argv[3] ?? 'rung=4', agains = Number(process.argv[4] ?? 3), presses = Number(process.argv[5] ?? 0), mission = process.argv[6] ?? 'luebeck-1';
 if (!out) throw new Error('againCheck: node tools/againCheck.mjs <out folder> [query] [agains]');
 mkdirSync(out, { recursive: true });
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
@@ -30,7 +30,7 @@ await server.listen();
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
+const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2'].map(id => [id, won])) };
 const fails = [];
 /** The mean difference of two pictures, of 255 per channel. */
 async function differenceOf(a, b, region) {
@@ -42,7 +42,7 @@ async function differenceOf(a, b, region) {
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => fails.push(`page error: ${e}`));
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`againCheck: console: ${m.text().slice(0, 300)}`); });
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`againCheck: console: ${m.text().slice(0, 400)}`); });
   // The device's errors and loss, and its live bytes (textures and buffers made less those destroyed).
   await page.addInitScript(() => {
     const g = globalThis, A = g.GPUAdapter?.prototype, D = g.GPUDevice?.prototype;
@@ -73,7 +73,7 @@ try {
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
-  const mb = () => page.evaluate(() => ({ mb: Math.round((globalThis.__gpu?.bytes ?? 0) / 1e6), peakMb: Math.round((globalThis.__gpu?.peak ?? 0) / 1e6) }));
+  const mb = () => page.evaluate(() => ({ mb: Math.round((globalThis.__gpu?.bytes ?? 0) / 1e6), peakMb: Math.round((globalThis.__gpu?.peak ?? 0) / 1e6), rung: window.__look?.rung ?? null }));
   /** The battle running: its camera tilted to the horizon, held paused, pictured as `name`. */
   const settle = async name => {
     await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
@@ -93,9 +93,9 @@ try {
     await page.waitForSelector('[data-smoke="result"]', { timeout: 400000 });
     await page.waitForTimeout(1500);
   };
-  await page.evaluate(m => window.__table.pick(m), 'luebeck-1');
+  await page.evaluate(m => window.__table.pick(m), mission);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
-  await page.evaluate(m => window.__table.start(m), 'luebeck-1');
+  await page.evaluate(m => window.__table.start(m), mission);
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   for (let k = 0; k < presses; k++) { await page.keyboard.press('g'); await page.waitForTimeout(300); }
   const fresh = await settle('fresh');
