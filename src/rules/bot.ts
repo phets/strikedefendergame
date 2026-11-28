@@ -7,7 +7,9 @@
  * - `careful`: anti-aircraft first (artillery on them, missiles on them), then bombs on the column's lead where it will be;
  *   buys a light and a heavy artillery battery, a WEASEL once a missile launcher is seen, then the aircraft it has
  *   fewest of while a flight slot is free, keeping a reserve;
- * - `greedy`: bombs the column's lead whatever covers it, and buys the dearest thing it can whenever it can;
+ * - `greedy`: bombs the column's lead whatever covers it, and saves up for the dearest thing its own play can use (no
+ *   missile that takes only anti-aircraft: it never strikes those), buying nothing cheaper meanwhile (the trace of
+ *   2026-11-28: buying the dearest thing it could at once, it filled BRIDGE with WEASELs it never flew);
  * - `aaFirst`: the anti-aircraft first with whatever can reach it from where it cannot shoot back (artillery, a missile),
  *   and every other asset ready bombs the column's lead at once (no aircraft held back); it reads the warning drawn
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
@@ -21,7 +23,7 @@
  *
  * @module
  */
-import { buy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { isFree, placeUnit } from './ground';
 import { limitsOf } from './pattern';
 
@@ -90,8 +92,9 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   }
   const shop = shopOf(b);
   if (how === 'greedy') {
-    const dear = [...shop].sort((p, q) => q.price - p.price).find(i => i.price <= s.money);
-    if (dear) buy(s, dear.id);
+    // The dearest item it would use that has a place free (canBuy at no price: the money is what it saves for).
+    const dear = shop.filter(i => b.assets.find(a => a.id === i.asset)?.weapon.guided?.only !== 'aa' && canBuy(s, { ...i, price: 0 })).sort((p, q) => q.price - p.price)[0];
+    if (dear && s.money >= dear.price) buy(s, dear.id);
   } else {
     // A battery of each kind first, a WEASEL once a missile launcher is seen, then the aircraft it has fewest of,
     // keeping a reserve to buy back a lost one.
