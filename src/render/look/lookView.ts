@@ -249,6 +249,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
+  /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
+   * back at 0, the same ids again; the owner's restart after a strike drew the last battle's contrail as a white tube). */
+  const restartLayers = () => { fx.restart(); guns.restart(); fire.restart(); smokes.restart(); };
   // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
   const boom = booms(scene, heightAt);
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
@@ -540,7 +543,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     backend: 'webgpu',
     overlay: look.overlay,
     listen(on) { picks = on; },
-    restartTiming() { lastFrameAt = 0; ladder.restart(); },
+    restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
     draw(s: Snapshot) {
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
       // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
@@ -556,6 +559,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const fitW = canvas.clientWidth || innerWidth, fitH = canvas.clientHeight || innerHeight;
       if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); ladder.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: cam.aspect }; }
       stages.firstDraw ??= Math.round(performance.now() - t0);
+      // (Its clock gone back, whatever the route to it (the pause menu's restart, the result's "again", the table): the
+      // layers started again too.)
+      if (s.clock.time < drawnAt - 0.25) restartLayers();
       // One frame in flight at a time (the post chain renders asynchronously): a draw asked for meanwhile changes nothing,
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
       // owner at 3 fps: "the symbology lags the 3d view").

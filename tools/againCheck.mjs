@@ -10,6 +10,8 @@
 // `G` presses of the quality key in the first battle put it on another rung than the table's (the laptop: its table on
 // rung 4, the adapter's, its battle stepped by the ladder to another), the rung kept for every "again".
 //
+// AGAIN_ROUTE=pause: each again by the owner's steps of 2026-11-28 (a strike flown, then the pause menu's "again").
+//
 //   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [G, 0] [mission, luebeck-1]
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -100,12 +102,28 @@ try {
   for (let k = 0; k < presses; k++) { await page.keyboard.press('g'); await page.waitForTimeout(300); }
   const fresh = await settle('fresh');
   console.log(`againCheck: fresh battle ${JSON.stringify(await mb())}`);
+  /** The owner's route (AGAIN_ROUTE=pause): the A-10 strikes the column's lead and its pass is let land, then the
+   * pause menu's "again" is held (its cap acts on a hold). */
+  const pauseRestart = async k => {
+    // (The column on the map first (a strike needs its lead in), the A-10 sent at it and seen in the air: the restart
+    // while it flies, its trail still kept.)
+    for (let k = 0; k < 2; k++) await page.keyboard.press(']');
+    await page.waitForFunction(() => window.__strike.strikeLead('hog'), null, { timeout: 120000, polling: 500 });
+    await page.waitForFunction(() => window.__strike.lookAtPlane(900), null, { timeout: 60000, polling: 250 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: join(out, `strike-${k}.png`) });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.pause .again', { state: 'visible', timeout: 10000 });
+    const box = await page.locator('.pause .again').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up();
+  };
   for (let k = 1; k <= agains; k++) {
-    await toResult();
+    if (process.env.AGAIN_ROUTE !== 'pause') await toResult();
     const t0 = Date.now();
-    await page.evaluate(() => { globalThis.__againFrames = window.__strike ? -1 : 0; });
-    await page.click('[data-smoke="result"] [data-do="again"]');
-    await page.waitForFunction(() => window.__strike && window.__strike.frames() > 0, null, { timeout: 300000, polling: 100 });
+    await page.evaluate(() => { globalThis.__oldStrike = window.__strike; });
+    if (process.env.AGAIN_ROUTE === 'pause') await pauseRestart(k);
+    else await page.click('[data-smoke="result"] [data-do="again"]');
+    await page.waitForFunction(() => window.__strike && window.__strike !== globalThis.__oldStrike && window.__strike.frames() > 0, null, { timeout: 300000, polling: 100 });
     const toBattle = Date.now() - t0;
     const file = await settle(`again-${k}`);
     const sky = await differenceOf(fresh, file, SKY), whole = await differenceOf(fresh, file);
