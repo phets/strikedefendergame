@@ -110,6 +110,9 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     n++;
   };
   return {
+    /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
+     * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
+    restart() { burning.clear(); },
     /** The dust of every hit in `landed` younger than DUST.s at `time`, and the fire and smoke of every wreck in
      * `units`, each smoke pot's stream in `signals`, and the puffs `loose` as placed, turned to `camera`. */
     update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = [], loose: readonly LoosePuff[] = []) {

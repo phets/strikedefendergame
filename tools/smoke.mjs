@@ -88,9 +88,10 @@ try {
   if (!(await isPausedNow())) await press('[data-watch="crown"]');
   await press('[data-watch="crown"]');
   const plateRuns = !(await isPausedNow());
+  // (Normal and fast, one toggle: the pusher at two, pressed twice.)
   await press('[data-watch="faster"]');
   const fasterShown = await speedShown();
-  await press('[data-watch="slower"]');
+  await press('[data-watch="faster"]');
   const slowerShown = await speedShown();
   await press('[data-watch="crown"]');
   const platePauses = await isPausedNow();

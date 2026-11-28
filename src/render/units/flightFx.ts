@@ -181,6 +181,9 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     }
   };
   return {
+    /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
+     * again; kept, the last battle's points were drawn in the new one, a white tube across the sky). */
+    restart() { missiles.clear(); planes.clear(); aims.clear(); flares.length = 0; lastPop.clear(); },
     /** Draws the snapshot's missiles, the aircraft's trails, the guns' fire and the anti-aircraft missiles; and `extra`,
      * placed by its caller (the anti-aircraft's searching rounds, ranging trails and their flashes: aaReach.ts). */
     update(s: Snapshot, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number, extra?: FxExtra) {
