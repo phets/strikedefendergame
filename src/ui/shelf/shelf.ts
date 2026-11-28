@@ -16,6 +16,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { float, texture, toneMapping } from 'three/tsl';
 import type { AssetSpec } from '../../rules/battle';
 import type { AssetView } from '../../game/hudModel';
 import { MODEL_OF } from '../../render/units/modelIds';
@@ -40,13 +41,18 @@ export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
 export async function loadShelf(renderer: THREE.WebGPURenderer) {
   const { scene, stands } = shelfScene(renderer);
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
-  camera.position.set(0, 1.35, 2.22); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
+  camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
   const picture = new THREE.RenderTarget(64, 64, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
   const plane = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
   const uvs = plane.getAttribute('uv') as THREE.BufferAttribute;
   // (A WebGPU target's rows run from its top: the card reads it upside down unless its v is turned over.)
   for (let k = 0; k < uvs.count; k++) uvs.setY(k, 1 - uvs.getY(k));
-  const card = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: picture.texture, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  // (Tone-mapped on the card: a render into a target is linear, and the shelf wants the room's filmic warmth.)
+  const cardMat = new THREE.MeshBasicNodeMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const shot = texture(picture.texture);
+  cardMat.colorNode = toneMapping(THREE.ACESFilmicToneMapping, float(1), shot.rgb);
+  cardMat.opacityNode = shot.a;
+  const card = new THREE.Mesh(plane, cardMat);
   card.renderOrder = 9;
   const group = new THREE.Group(); group.add(card);
   const model = { scene, stands, camera, picture, card, group, renderer };
@@ -59,7 +65,7 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
 /** The shelf drawn into its picture by its own camera (the renderer's target, clear colour and shadows put back). */
 function drawShelf(m: ShelfModel): void {
   const r = m.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), shadows = r.shadowMap.enabled, tone = r.toneMapping;
-  r.shadowMap.enabled = true; r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.shadowMap.enabled = true;
   r.setRenderTarget(m.picture); r.setClearColor(0x000000, 0); r.clear(); r.render(m.scene, m.camera);
   r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
 }
@@ -167,19 +173,21 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   /** Stand `st` (slot `s`, index `k`) for asset view `a` at time `now`; whether it moves (the picked bob). */
   function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, now: number): boolean {
     const unit = s.unit, state = a?.state.kind ?? 'idle';
-    let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down', storesShown = 1;
+    // An empty slot: its bare socket only (room to buy); a stand for a unit that exists.
+    st.group.visible = !!a; st.socket.visible = !a;
+    let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down' && !(a.state.kind === 'ready' && a.state.isAway), storesShown = 1;
     if (a?.state.kind === 'inbound') { s.firstIn = Math.max(s.firstIn, a.state.inS); ring = 1 - a.state.inS / Math.max(1e-6, s.firstIn); onStand = false; } else s.firstIn = 0;
     // (Away exactly while its aircraft is in the world; on its stand only for the real rearm: the rules' own phases.)
     if (a?.state.kind === 'rearming') {
       if (a.state.phase === 'returning') { ring = a.state.done; onStand = false; } else { kind = 'reload'; ring = a.state.done; storesShown = ring; }
     }
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
-    const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}`;
+    const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}`;
     if (ringKey !== s.ringKey) {
       setRing(st, ring, kind);
       const lost = state === 'down';
       st.band.visible = lost; st.rod.visible = !s.isGun && !lost;
-      st.wood.color.setScalar(lost ? 0.25 : 1);
+      st.wood.color.setScalar(lost ? 0.13 : 1);
       const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
       st.pips.forEach((p, j) => { p.visible = !lost && j < Math.min(6, most); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
       s.ringKey = ringKey;

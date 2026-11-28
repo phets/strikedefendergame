@@ -23,7 +23,7 @@ export const SEAT = { air: 0.014 + 0.006 + SHELF.rod + 0.002, gun: 0.021 } as co
 
 /** One stand's parts: its group, its base's material (darkened when its unit is lost), its ring's two arcs (away:
  * white; reloading: amber), its pips, its band, its rod. */
-export interface Stand { group: THREE.Group; wood: THREE.MeshStandardMaterial; ring: THREE.Mesh; pips: THREE.Mesh[]; band: THREE.Mesh; rod: THREE.Object3D }
+export interface Stand { group: THREE.Group; wood: THREE.MeshStandardMaterial; ring: THREE.Mesh; pips: THREE.Mesh[]; band: THREE.Mesh; rod: THREE.Object3D; socket: THREE.Mesh }
 
 /** A canvas texture painted by `draw`, `w` × `h` px, repeated `rx` × `ry`. */
 export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1): THREE.CanvasTexture {
@@ -92,7 +92,10 @@ function stand(scene: THREE.Scene, k: number, m: ReturnType<typeof materials>): 
   });
   const band = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.004, 0.028), new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 0.95 })); band.position.y = 0.0085; band.rotation.y = 0.6; band.visible = false; group.add(band);
   scene.add(group);
-  return { group, wood, ring, pips, band, rod };
+  // An empty slot: a bare socket let into the felt (room to buy), no stand.
+  const socket = new THREE.Mesh(new THREE.CircleGeometry(SHELF.base * 0.9, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x101810, roughness: 1 }));
+  socket.position.set(standX(k), 0.0085, -0.02); socket.receiveShadow = true; scene.add(socket);
+  return { group, wood, ring, pips, band, rod, socket };
 }
 
 /** Sets stand `s`'s ring to `share` of a turn (0: none), white while away, amber while reloading. */

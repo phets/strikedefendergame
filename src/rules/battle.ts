@@ -164,6 +164,9 @@ export interface Battle {
   strikes: Strike[];
   /** The aircraft on their passes now. */
   flights: Flight[];
+  /** When each aircraft's last flight left the world (by asset id), s: the picture's ring of its reload runs from it;
+   * the rules decide nothing by it. */
+  landedAt?: Record<string, number>;
   /** Each aircraft asset's hit points left (by asset id); destroyed at 0. */
   airHp: Record<string, number>;
   /** The missiles fired so far, and which guns fire at which flight this step (vehicle id to flight id). */
@@ -423,6 +426,7 @@ export function step(s: Battle, b: Balance): void {
   // (Counted by aircraft: one aircraft with two passes in the air is one aircraft lost.)
   s.lost += new Set(s.flights.filter(f => downed.has(f.id)).map(f => f.asset)).size;
   for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightPose(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: p.heading, height: p.height, speed: f.speed, t: s.time, asset: f.asset }); }
+  for (const f of s.flights) if (!downed.has(f.id) && s.time >= f.endAt) (s.landedAt ??= {})[f.asset] = f.endAt;
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   // An aircraft shot down leaves the fleet (it can be bought again).
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
