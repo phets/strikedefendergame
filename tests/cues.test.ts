@@ -19,7 +19,7 @@ describe('the feedback’s cues', () => {
   });
   it('says a flight is ready again after its wait, not as a first', () => {
     const m = model(), id = m.assets[0]!.spec.id, met = new Set([id, m.assets[1]!.spec.id]);
-    const waiting = { ...m, assets: [{ ...m.assets[0]!, state: { kind: 'rearming' as const, inS: 3, done: 0.9 } }, ...m.assets.slice(1)] };
+    const waiting = { ...m, assets: [{ ...m.assets[0]!, state: { kind: 'rearming' as const, inS: 3, done: 0.9, phase: 'reloading' as const } }, ...m.assets.slice(1)] };
     expect(cuesOf(waiting, m, met)).toEqual([{ is: 'ready', id, isFirst: false }]);
   });
   it('says what was bought as it sets off, and lights it up as a first when it arrives', () => {

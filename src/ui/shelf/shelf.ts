@@ -6,8 +6,8 @@
  *
  * - **Picking:** a press on a unit's stand or its number key (1–6). The picked aircraft lifts off its stand and holds
  *   above it, banking and bobbing; the picked gun raises its barrel.
- * - **Away** (its strike on the way, the first part of its turn back, or bought and on its way): the stand empty, its
- *   ring filling white with the time until it is back. **Reloading** (the rest of the turn): the model on its stand,
+ * - **Away** (its strike on the way, its aircraft still in the world, or bought and on its way): the stand empty, its
+ *   ring filling white. **Reloading** (back, the rules' rearm): the model on its stand,
  *   its ring filling amber, its stores coming back one by one. **Rounds:** the pips on the stand's front, lit for each
  *   left. **Damaged:** smoke from the model. **Lost:** the stand dark, a black band across it, no model.
  *
@@ -26,8 +26,6 @@ import { painted, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
 const PLACE = { share: 0.15, aspect: 5.95, left: 6, bottom: 2, depth: 1 } as const;
-/** The share of a turn back spent flying home (away); the rest is the reload on the stand (Gameplay may expose it). */
-const HOME = 0.6;
 /** The picked aircraft's hold over its stand: how high, m; its bank, rad; its bob, m and per second. */
 const HOLD = { up: 0.08, bank: -0.26, bob: 0.006, rate: 1.3 } as const;
 /** The guns' models by battery (the cards' own). */
@@ -171,9 +169,9 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     const unit = s.unit, state = a?.state.kind ?? 'idle';
     let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down', storesShown = 1;
     if (a?.state.kind === 'inbound') { s.firstIn = Math.max(s.firstIn, a.state.inS); ring = 1 - a.state.inS / Math.max(1e-6, s.firstIn); onStand = false; } else s.firstIn = 0;
+    // (Away exactly while its aircraft is in the world; on its stand only for the real rearm: the rules' own phases.)
     if (a?.state.kind === 'rearming') {
-      const d = a.state.done;
-      if (d < HOME) { ring = d / HOME; onStand = false; } else { kind = 'reload'; ring = (d - HOME) / (1 - HOME); storesShown = ring; }
+      if (a.state.phase === 'returning') { ring = a.state.done; onStand = false; } else { kind = 'reload'; ring = a.state.done; storesShown = ring; }
     }
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
     const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}`;
