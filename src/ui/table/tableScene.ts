@@ -195,7 +195,7 @@ function drawTag(p: Pen, o: OfferTile, k: number): void {
   const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
   p.ground('#e3d9bc', 0.08, k + 11);
   p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: 520 });
-  if (look.adds === '+1') p.text('+1', 30, 168, 104, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, 88, 136, 112, INK.dark);
+  if (look.adds === '+1') p.text('+1', 30, 176, 118, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, 94, 140, 128, INK.dark);
   if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }
   else p.text(`${o.price}`, p.w - 24, 142, 118, ink, FACE.num, 'right');
 }
