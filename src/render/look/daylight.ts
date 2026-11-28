@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { convertToTexture, densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, densityFogFactor, mix, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -206,10 +206,15 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     // (FXAA reads its input through a render target of its own, kept to be freed with the chain.)
     const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
     if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
-    const finished = over(lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))));
-    // (The marks over the tone-mapped picture: the chain's colour transform done here, so their colours are the style's.)
+    const world = lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))), finished = over(world);
+    // (With marks, in their order, each over the last: the world tone-mapped, the marks (the ground's, then the
+    // glyphs), then the overlay (the watch), tone-mapped on its own and laid last with its real pixels, so nothing but
+    // what draws after it is in front of it. Its opaque pixels come out as tone-mapped with the world; only its edges'
+    // blend is done after the tone map instead of before.)
     pipeline.outputColorTransform = !marks;
-    pipeline.outputNode = (marks ? vec4(marksOver(marks.gpu, marks.u, renderOutput(finished).rgb, (o.ao || o.traa ? depth : plainDepth!) as THREE.TextureNode, o.ao || o.traa ? float(1) : lowScale), 1) : finished) as THREE.Node;
+    const marked = marks ? marksOver(marks.gpu, marks.u, renderOutput(world).rgb, (o.ao || o.traa ? depth : plainDepth!) as THREE.TextureNode, o.ao || o.traa ? float(1) : lowScale) : null;
+    const watch = ui ? renderOutput(vec4(ui.rgb.div(ui.a.max(1e-4)), 1)).rgb : null;
+    pipeline.outputNode = (marked ? vec4(watch ? mix(marked, watch, ui!.a) : marked, 1) : finished) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
