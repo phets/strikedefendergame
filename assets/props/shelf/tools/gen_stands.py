@@ -26,12 +26,13 @@ OUT = os.path.abspath(OUT)
 SEG = 72                       # round parts' segments
 R_BASE = 0.055                 # the base's foot
 R_BAND = 0.0537                # the base's upright band, where the pips sit
-Z_PIP = 0.0070                 # the pips' row height
+Z_PIP = 0.0103                 # the pips' row height: the middle of the upright band (UI's ask: 10 mm pips)
 R_RING = (0.0404, 0.0496)      # the ring inlay's inner and outer radius
-Z_RING = 0.0126                # the inlay's face, 1.4 mm below the rim
-Z_TOP = 0.0160                 # the base's boss top
+Z_RING = 0.0191                # the inlay's face, 1.4 mm below the rim
+Z_TOP = 0.0225                 # the base's boss top
 ROD = 0.040                    # the rod's length above the boss
-PIP_STEP = 12.0                # degrees between pips
+PIP_STEP = 15.0                # degrees between pips (14 mm apart along the band)
+R_PIP = 0.0050                 # a pip bead's radius: 10 mm across
 GUN_AT = 0.32                  # where stand_gun stands in the file (one stand pitch along +X), for viewing only
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -146,14 +147,14 @@ def stand(name, at, with_rod):
     # the base: a turned, varnished walnut plinth: a foot bead, the pips' band, a darker end-grain rim, the ring's groove
     bm = bmesh.new()
     prof = [(0.0, 0.0), (0.0540, 0.0), (R_BASE, 0.0006), (R_BASE + 0.0003, 0.0016), (R_BASE, 0.0026), (R_BAND, 0.0032),
-            (R_BAND, 0.0108), (0.0541, 0.0114), (0.0543, 0.0122), (0.0537, 0.0132), (0.0520, 0.0140), (0.0498, 0.0140),
-            (R_RING[1], Z_RING - 0.0002), (R_RING[0], Z_RING - 0.0002), (0.0402, 0.0140), (0.0388, 0.0146),
+            (R_BAND, 0.0173), (0.0541, 0.0179), (0.0543, 0.0187), (0.0537, 0.0197), (0.0520, 0.0205), (0.0498, 0.0205),
+            (R_RING[1], Z_RING - 0.0002), (R_RING[0], Z_RING - 0.0002), (0.0402, 0.0205), (0.0388, 0.0211),
             (0.0360, Z_TOP), (0.0060, Z_TOP), (0.0, Z_TOP)]
     mats = [W, W, W, W, W, W, E, E, E, E, E, W, W, W, W, W, W, W]
     revolve(bm, prof, mats=mats, flip=True)
     for a in pip_angles():                           # a dark socket round each pip
         t = bmesh.new()
-        revolve(t, [(0.0021, 0.0), (0.0026, 0.0004), (0.0030, 0.0003), (0.0030, -0.0006)], n=16, mats=K)
+        revolve(t, [(R_PIP, 0.0), (R_PIP + 0.0006, 0.0006), (R_PIP + 0.0012, 0.0005), (R_PIP + 0.0012, -0.0006)], n=20, mats=K)
         r = math.radians(a)
         aimed(t, (R_BAND * math.sin(r), R_BAND * math.cos(r), Z_PIP), (math.sin(r), math.cos(r), 0))
         merge(bm, t)
@@ -177,7 +178,7 @@ def stand(name, at, with_rod):
     for k, a in enumerate(pip_angles()):
         r = math.radians(a); c = (R_BAND * math.sin(r), R_BAND * math.cos(r), Z_PIP)
         bm = bmesh.new()
-        revolve(bm, [(0.0, 0.0018)] + [(0.0021 * math.sin(t), 0.0018 * math.cos(t)) for t in np.linspace(0.25, math.pi / 2, 4)] + [(0.0021, -0.0004), (0.0, -0.0004)], n=16)
+        revolve(bm, [(0.0, 0.0028)] + [(R_PIP * math.sin(t), 0.0028 * math.cos(t)) for t in np.linspace(0.25, math.pi / 2, 4)] + [(R_PIP, -0.0006), (0.0, -0.0006)], n=16)
         aimed(bm, (0, 0, 0), (math.sin(r), math.cos(r), 0))
         uv = bm.loops.layers.uv.verify()
         for f in bm.faces:
@@ -187,7 +188,7 @@ def stand(name, at, with_rod):
 
     # the mourning band: black crepe hugging the upright band, its knot at the front-left
     bm = bmesh.new()
-    ro, ri, z0, z1 = 0.0559, 0.0548, 0.0024, 0.0120
+    ro, ri, z0, z1 = 0.0559, 0.0548, 0.0024, 0.0185
     revolve(bm, [(ri, z1), (ro - 0.0003, z1), (ro, z1 - 0.0006), (ro + 0.0002, (z0 + z1) / 2), (ro, z0 + 0.0006), (ro - 0.0003, z0), (ri, z0)], n=96)
     for v in bm.verts:                               # the crepe's soft pleats round the band
         r = math.hypot(v.co.x, v.co.y)
