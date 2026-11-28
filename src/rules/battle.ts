@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { groundFire, hurtUnits, queueMoves, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { groundFire, hurtUnits, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
@@ -86,6 +86,9 @@ export interface Balance {
    * the radius of a vehicle's body, m (a hit's area touching it hurts it; one size for every type), and when they
    * come, s. */
   column: { types: string[]; gap: number; speed: number; body: number; every: number; firstAt: number;
+    /** How close a vehicle comes behind a stopped one, m: a column halted by our unit or at our position jams up to
+     * it (src/rules/ground.ts queueMoves); half the gap when absent. Driving, a column keeps the whole gap. */
+    jam?: number;
     /** How far onto the map, m along its road, a vehicle is before it fights our ground units or they fire at it
      * (src/rules/ground.ts EDGE_M when absent). */
     edge?: number;
@@ -359,7 +362,7 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehic
 }
 
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
-export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && !v.isHalted && v.along >= 0 && v.along < s.routes[v.route]!.length - v.slot * b.column.gap * 0.5 ? driveSpeed(b, v) * (isAfloat(s.routes[v.route]!, v.along) ? shareOf(b) : 1) : 0);
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && !v.isHalted && v.along >= 0 && v.along < s.routes[v.route]!.length ? driveSpeed(b, v) * (isAfloat(s.routes[v.route]!, v.along) ? shareOf(b) : 1) : 0);
 
 /** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
@@ -394,17 +397,23 @@ export function step(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
     const route = s.sent % s.routes.length, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
-    types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: -k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
+    // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
+    // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
+    let tail = b.column.gap;
+    const road = roadsOf(s.routes);
+    for (const v of s.vehicles) if (v.hp > 0 && road[v.route] === road[route]) tail = Math.min(tail, v.along);
+    const first = Math.min(0, tail - b.column.gap);
+    types.forEach((type, k) => s.vehicles.push({ id: `c${s.sent}-${k}`, type, route, slot: k, along: first - k * b.column.gap, hp: b.types[type]?.hp ?? 100, reloadAt: 0, wave: s.sent }));
     s.sent++;
     s.nextColumn = b.waves?.last !== undefined && s.sent >= b.waves.last ? Infinity : s.nextColumn + (b.waves?.before?.[s.sent] ?? b.waves?.every ?? b.column.every);
   }
   // The assets bought join the fleet when they arrive.
   for (const r of s.arriving.filter(q => q.at <= s.time)) join(s, r.asset);
   s.arriving = s.arriving.filter(q => q.at > s.time);
-  // Each stops at the road's end behind the one before it in its column, so a column fills the position; one fighting
-  // our units halts, and the column queues behind it (src/rules/ground.ts).
+  // Convoy spacing (src/rules/ground.ts queueMoves): no vehicle passes another, each keeps the gap behind the one
+  // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
   for (const v of s.vehicles) v.isHalted = false;
-  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length - v.slot * b.column.gap * 0.5, aheadIn(s, b, v, STEP)), v => vehiclePlace(s, v));
+  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, STEP)), v => vehiclePlace(s, v));
   wearHolds(s, b);
   fireAa(s, b);
   groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; pay(s, v); });
