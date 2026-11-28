@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import balance from '../src/balance.json';
+import { sizeOf } from '../src/audio/blast';
+import { heaviestShellM, type Balance } from '../src/rules/battle';
+
+// A video game's presentation follows its balance table: "the biggest blast" is the heaviest shell's radius, so a
+// change to the 203 mm (60 -> 40 m, 2026-11-28) keeps it sounding and throwing like the biggest.
+const B = balance as unknown as Balance;
+
+describe('the heaviest shell', () => {
+  it('is the largest radius among the artillery (the assets that fly no pass)', () => {
+    const heavy = B.assets.find(a => a.id === 'heavy')!;
+    expect(heaviestShellM(B)).toBe(heavy.weapon.radius);
+    expect(heaviestShellM({ assets: [{ ...heavy, weapon: { ...heavy.weapon, radius: 55 } }] })).toBe(55);
+  });
+
+  it('sounds large, and the blast just under it medium', () => {
+    const m = heaviestShellM(B);
+    expect(sizeOf(m)).toBe('large');
+    expect(sizeOf(m - 1)).toBe('medium');
+    expect(sizeOf(10)).toBe('small');
+  });
+});

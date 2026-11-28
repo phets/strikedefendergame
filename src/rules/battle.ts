@@ -50,7 +50,14 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
 export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
   /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:
    * no end (the balance tables' endless waves). */
-  last?: number }
+  last?: number;
+  /** The early call's bonus, as a share of the skipped seconds' worth of the next wave's bonus (src/rules/earlyCall.ts);
+   * absent or 0: no call. */
+  early?: number }
+
+/** The heaviest shell's blast radius, m: the largest of the artillery's (the assets that fly no pass). The picture and
+ * the sound measure "the biggest blast" by it, so they follow the table (the heavy's 60 -> 40 m, 2026-11-28). */
+export const heaviestShellM = (b: Pick<Balance, 'assets'>): number => Math.max(0, ...b.assets.filter(a => !a.pass).map(a => a.weapon.radius));
 
 /** A shop item: another of an asset (by its template's id), its price, and how long it takes to arrive, s (the asset's
  * row's; shopOf). */
@@ -164,6 +171,9 @@ export interface Battle {
   strikes: Strike[];
   /** The aircraft on their passes now. */
   flights: Flight[];
+  /** When each aircraft's last flight left the world (by asset id), s: the picture's ring of its reload runs from it;
+   * the rules decide nothing by it. */
+  landedAt?: Record<string, number>;
   /** Each aircraft asset's hit points left (by asset id); destroyed at 0. */
   airHp: Record<string, number>;
   /** The missiles fired so far, and which guns fire at which flight this step (vehicle id to flight id). */
@@ -210,6 +220,8 @@ export interface Battle {
   earned: { x: number; y: number; amount: number; t: number }[];
   /** The waves beaten. */
   beaten: number[];
+  /** The waves called early (src/rules/earlyCall.ts), by number. */
+  called: number[];
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -229,7 +241,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [] };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [] };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -423,6 +435,7 @@ export function step(s: Battle, b: Balance): void {
   // (Counted by aircraft: one aircraft with two passes in the air is one aircraft lost.)
   s.lost += new Set(s.flights.filter(f => downed.has(f.id)).map(f => f.asset)).size;
   for (const f of s.flights.filter(q => downed.has(q.id))) { const p = flightPose(f, s.time); s.falls.push({ x: p.x, y: p.y, heading: p.heading, height: p.height, speed: f.speed, t: s.time, asset: f.asset }); }
+  for (const f of s.flights) if (!downed.has(f.id) && s.time >= f.endAt) (s.landedAt ??= {})[f.asset] = f.endAt;
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   // An aircraft shot down leaves the fleet (it can be bought again).
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);

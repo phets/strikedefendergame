@@ -19,7 +19,7 @@ describe('the feedback’s cues', () => {
   });
   it('says a flight is ready again after its wait, not as a first', () => {
     const m = model(), id = m.assets[0]!.spec.id, met = new Set([id, m.assets[1]!.spec.id]);
-    const waiting = { ...m, assets: [{ ...m.assets[0]!, state: { kind: 'rearming' as const, inS: 3, done: 0.9 } }, ...m.assets.slice(1)] };
+    const waiting = { ...m, assets: [{ ...m.assets[0]!, state: { kind: 'rearming' as const, inS: 3, done: 0.9, phase: 'reloading' as const } }, ...m.assets.slice(1)] };
     expect(cuesOf(waiting, m, met)).toEqual([{ is: 'ready', id, isFirst: false }]);
   });
   it('says what was bought as it sets off, and lights it up as a first when it arrives', () => {
@@ -43,7 +43,7 @@ describe('the feedback’s cues', () => {
     expect(cuesOf(m, { ...m, isOver: true }, met)).toEqual([{ is: 'over' }]);
   });
   it('ticks each second of the last ten before a wave, and not before', () => {
-    const m = model(), met = new Set(m.assets.map(a => a.spec.id)), at = { x: 0, y: 0 }, next = (inS: number) => ({ ...m, next: { at, inS, mix: [] } });
+    const m = model(), met = new Set(m.assets.map(a => a.spec.id)), at = { x: 0, y: 0 }, next = (inS: number) => ({ ...m, next: { at, inS, mix: [], canCall: false, callBonus: 0 } });
     expect(cuesOf(next(9.02), next(8.98), met)).toEqual([{ is: 'waveTick', inS: 9 }]);
     expect(cuesOf(next(8.98), next(8.96), met)).toEqual([]);
     expect(cuesOf(next(12.02), next(11.98), met)).toEqual([]);
