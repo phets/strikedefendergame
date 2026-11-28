@@ -1,8 +1,9 @@
 /**
  * The look world pictured from straight above, unlit (a video game; the map room's far tables, src/ui/table/relief.ts):
  * a place's look scene (lookScene.ts: its ground's paint, roads, water, woods and houses as the battle draws them)
- * drawn by an orthographic camera over its area's whole box, lit by an even light alone (no sun, shadows, fog or tone
- * mapping), so the picture is the world's albedo and the room's own lamps light it as they light the main table. Run by
+ * drawn by an orthographic camera over its area's whole box, lit as the battle's day is (its sun, sky and the terrain's
+ * shadows; no fog or tone mapping) at LIT of its strength: the table's world laid in and the bake round it under one
+ * light (the room's lamps then light both alike). Run by
  * tools/bake/relief.mjs in a headless browser, offline; nothing of the game imports it.
  *
  * @module
@@ -15,7 +16,10 @@ import { ktx2Loader } from './ktx2';
 import { lookScene } from './lookScene';
 
 /** The picture's box in the area's frame, m, and its size, px. */
-export interface ReliefPicture { box: { x0: number; y0: number; x1: number; y1: number }; width: number; height: number; png: string }
+export interface ReliefPicture { box: { x0: number; y0: number; x1: number; y1: number }; width: number; height: number; lit: number; png: string }
+
+/** The share of the day's light the picture is drawn with (its brightest sunlit fields under a byte's 1). */
+export const LIT = 0.3;
 
 /** `place`'s look world over its area's box, `long` px on its longer side, as a PNG (base64). */
 export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPicture> {
@@ -31,10 +35,22 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   const reach = Math.max(...[[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, y]) => Math.hypot(x! - mx, y! - my))) + 100;
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
   const w = box.x1 - box.x0, h = box.y1 - box.y0, width = w >= h ? long : Math.round((long * w) / h), height = w >= h ? Math.round((long * h) / w) : long;
-  // Unlit: every light out, one even light of π (three's ambient light gives albedo / π per unit), no fog, no shadows.
-  const { scene } = look;
-  scene.traverse(o => { if ((o as THREE.Light).isLight) o.visible = false; });
-  scene.add(new THREE.AmbientLight(0xffffff, Math.PI));
+  // Lit as the world is (the lead, 2026-11-28: the sand table's bake and the world laid into it under one light, so
+  // the table has one grading and the edge of the world laid in is only a change of detail): the day's sun, its sky's
+  // fill and the terrain's own shadows, over the whole box (one map, not the battle's cascades), every light at LIT of
+  // its strength so the picture fits a byte (the table lifts it back: src/ui/table/relief.ts bakedLook); no fog.
+  const { scene, sun } = look;
+  scene.traverse(o => { const l = o as THREE.Light; if (l.isLight) l.intensity *= LIT; });
+  (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = undefined;
+  const middle = new THREE.Vector3((box.x0 + box.x1) / 2, 0, -(box.y0 + box.y1) / 2), toSun = sun.position.clone().sub(sun.target.position).normalize();
+  sun.target.position.copy(middle);
+  sun.position.copy(middle).addScaledVector(toSun, 20000);
+  const half = Math.hypot(box.x1 - box.x0, box.y1 - box.y0) / 2 + 500;
+  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 45000 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 2;
+  sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
   scene.fog = null;
   (scene as unknown as { fogNode: unknown }).fogNode = null;
   scene.background = null;
@@ -51,7 +67,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   cam.lookAt((box.x0 + box.x1) / 2, 0, -(box.y0 + box.y1) / 2);
   cam.updateMatrixWorld();
   look.woods?.update(cam as unknown as THREE.PerspectiveCamera);
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.NoToneMapping;
   const target = new THREE.RenderTarget(width, height, { samples: 4 });
   target.texture.colorSpace = THREE.SRGBColorSpace;
@@ -71,5 +87,5 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   target.dispose();
   look.dispose();
   renderer.dispose();
-  return { box, width, height, png: btoa(s) };
+  return { box, width, height, lit: LIT, png: btoa(s) };
 }

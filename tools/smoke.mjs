@@ -17,7 +17,7 @@ const clearOfPanes = ({ a, b }) => Array.from({ length: 9 }, (_, k) => k / 8).ev
   return !!el && (el.tagName === 'CANVAS' || !!el.closest('svg'));
 });
 // The endless battle (`?mission=free`, src/game/outerLoop.ts); without it the page opens on the chapter screen.
-const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free`;
+const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame.html')).href}?mission=free&testSpeed=8`;
 // The installed Chrome in its new headless mode, on the GPU, muted, never throttled (as phets/merge's tools/dev/browser.mjs).
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({
@@ -88,9 +88,10 @@ try {
   if (!(await isPausedNow())) await press('[data-watch="crown"]');
   await press('[data-watch="crown"]');
   const plateRuns = !(await isPausedNow());
+  // (Normal and fast, one toggle: the pusher at two, pressed twice.)
   await press('[data-watch="faster"]');
   const fasterShown = await speedShown();
-  await press('[data-watch="slower"]');
+  await press('[data-watch="faster"]');
   const slowerShown = await speedShown();
   await press('[data-watch="crown"]');
   const platePauses = await isPausedNow();
@@ -176,23 +177,32 @@ try {
   if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); const board = await page.evaluate(() => { const b = document.querySelector('.overlay [data-buy="antitank"]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }); if (board) await page.mouse.click(board.x, board.y); }
   const placed = await page.evaluate(() => window.__strike.unitsPlaced());
   // Nothing the page draws shows over the stopwatch (the owner: "EVERYTHING ... has to be behind the watch"), in the
-  // worst case: paused, the camera moved until the position's ring and its flag stand under the watch (its middle a
-  // little below and left of the watch's), then the watch read in the picture's own pixels (tools/watchPixels.mjs).
+  // worst cases, paused: the camera moved until the position's ring and flag, then a prepared spot's marks (the
+  // owner's picture: two spots over the dial at 7 and 8 o'clock), stand under the watch's lower left, and the watch read
+  // in the picture's own pixels each time (tools/watchPixels.mjs).
   if (!(await isPausedNow())) await page.keyboard.press('KeyP');
-  const pos = JSON.parse(readFileSync('src/balance.json', 'utf8')).position, wb = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-  const aim = { x: wb.x + wb.w * 0.3, y: wb.y + wb.h * 0.7 }, seenAt = async a => { await page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [a, 900]); await page.waitForTimeout(120); return page.evaluate(() => window.__strike.positionAt(0)); };
-  let camAt = { x: pos.x, y: pos.y };
-  for (let k = 0; k < 6; k++) {
-    const s0 = await seenAt(camAt), sx = await seenAt({ x: camAt.x + 40, y: camAt.y }), sy = await seenAt({ x: camAt.x, y: camAt.y + 40 });
-    if (!s0 || !sx || !sy) break;
-    const a = (sx.x - s0.x) / 40, c = (sx.y - s0.y) / 40, bq = (sy.x - s0.x) / 40, dq = (sy.y - s0.y) / 40, det = a * dq - bq * c, ex = aim.x - s0.x, ey = aim.y - s0.y;
-    if (Math.hypot(ex, ey) < 6 || Math.abs(det) < 1e-9) break;
-    camAt = { x: camAt.x + (dq * ex - bq * ey) / det, y: camAt.y + (-c * ex + a * ey) / det };
-  }
-  await seenAt(camAt);
-  await page.waitForTimeout(600);
+  const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), wb = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  /** The camera moved until `where` (a world point, seen through `seen`, its place on the screen) stands at (fx, fy)
+   * of the watch's box (a Jacobian from two small steps, then Newton's steps). */
+  const bringUnder = async (where, seen, fx, fy) => {
+    const aim = { x: wb.x + wb.w * fx, y: wb.y + wb.h * fy }, look = async a => { await page.evaluate(([p, d]) => window.__strike.lookAtPoint(p.x, p.y, d), [a, 900]); await page.waitForTimeout(120); return page.evaluate(seen); };
+    let camAt = { x: where.x, y: where.y };
+    for (let k = 0; k < 6; k++) {
+      const s0 = await look(camAt), sx = await look({ x: camAt.x + 40, y: camAt.y }), sy = await look({ x: camAt.x, y: camAt.y + 40 });
+      if (!s0 || !sx || !sy) break;
+      const a = (sx.x - s0.x) / 40, c = (sx.y - s0.y) / 40, bq = (sy.x - s0.x) / 40, dq = (sy.y - s0.y) / 40, det = a * dq - bq * c, ex = aim.x - s0.x, ey = aim.y - s0.y;
+      if (Math.hypot(ex, ey) < 6 || Math.abs(det) < 1e-9) break;
+      camAt = { x: camAt.x + (dq * ex - bq * ey) / det, y: camAt.y + (-c * ex + a * ey) / det };
+    }
+    await look(camAt);
+    await page.waitForTimeout(600);
+  };
+  await bringUnder(table.position, () => window.__strike.positionAt(0), 0.3, 0.7);
   const overWatch = await domOverWatch(page, 'dist/smoke-over-watch');
+  await bringUnder(table.spots[0], () => window.__strike.spotAt('s1'), 0.25, 0.65);
+  const spotsOverWatch = await domOverWatch(page, 'dist/smoke-over-watch-spot');
   const fails = [];
+  if (!spotsOverWatch.isClear) fails.push(`the page draws over the stopwatch, a spot under it: ${spotsOverWatch.over} of its ${spotsOverWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(spotsOverWatch.mask)})`);
   if (!overWatch.isClear) fails.push(`the page draws over the stopwatch: ${overWatch.over} of its ${overWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(overWatch.mask)})`);
   if (placed !== 1) fails.push(`a ground unit could not be placed on a spot (point ${JSON.stringify(spotPoint)}, units ${placed})`);
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
