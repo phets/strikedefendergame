@@ -5,14 +5,14 @@
 //
 // (UNCAPPED=1: the frames not held to the screen's refresh, their times the work's own.)
 //
-//   node tools/worldMarks.mjs <out folder> [query, rung=4]
+//   node tools/worldMarks.mjs <out folder> [query, rung=4] [mission, luebeck-1]
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { createServer } from 'vite';
 
-const out = process.argv[2], query = process.argv[3] ?? 'rung=4';
+const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1';
 if (!out) throw new Error('worldMarks: node tools/worldMarks.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
@@ -30,9 +30,9 @@ try {
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
-  await page.evaluate(m => window.__table.pick(m), 'luebeck-1');
+  await page.evaluate(m => window.__table.pick(m), mission);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
-  await page.evaluate(m => window.__table.start(m), 'luebeck-1');
+  await page.evaluate(m => window.__table.start(m), mission);
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
   await page.keyboard.press('Space');
   await page.waitForTimeout(2500);
