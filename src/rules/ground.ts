@@ -11,6 +11,7 @@
  */
 import type { XY } from './pattern';
 import type { Balance, Battle, Vehicle } from './battle';
+import type { Route } from './road';
 
 /** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
 export interface UnitShot { unit: string; target: string; t: number }
@@ -107,23 +108,44 @@ export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, kno
   }
 }
 
-/** The vehicles' moves this step along their roads with the halt and the queue: a fighting vehicle stays; one behind a
- * halted vehicle on its road comes no closer than `gap` to it, and if held there waits too, so the column queues back
- * from the fight. `move(v)` is where `v` would be (m along its road) with nothing in its way. */
+/** The vehicles' moves this step along their roads, as convoys (the owner, 2026-11-28: "Such crowding should only be
+ * created artificially using the fixed emplacements"): no vehicle passes another on its road; each keeps at least
+ * `column.gap` behind the one ahead while that one drives, and closes up to `column.jam` only behind one that is
+ * stopped, then stops too, so a halt jams the column back from it. Only our emplacements stop a vehicle: fighting
+ * one of our units (it stays), or the road's end at our position. A vehicle closer than its gap to the one ahead (it
+ * just drove off) waits where it is, never backs up. `move(v)` is where `v` would be (m along its road) with nothing
+ * in its way, its road's end at most. */
 export function queueMoves(s: Battle, b: Balance, move: (v: Vehicle) => number, place: (v: Vehicle) => XY): void {
-  const gap = b.column.gap, byRoute = new Map<number, Vehicle[]>();
-  for (const v of s.vehicles) if (v.hp > 0) (byRoute.get(v.route) ?? byRoute.set(v.route, []).get(v.route)!).push(v);
+  const gap = b.column.gap, jam = b.column.jam ?? gap / 2, road = roadsOf(s.routes), byRoute = new Map<number, Vehicle[]>();
+  for (const v of s.vehicles) if (v.hp > 0) { const r = road[v.route]!; (byRoute.get(r) ?? byRoute.set(r, []).get(r)!).push(v); }
   for (const list of byRoute.values()) {
-    // Foremost first: a halt ahead holds everyone behind it.
-    list.sort((p, q) => q.along - p.along);
-    let block: number | null = null;
+    // Foremost first (the earlier sent first where two stand level): what is ahead holds everyone behind it.
+    list.sort((p, q) => q.along - p.along || p.wave - q.wave || p.slot - q.slot);
+    let ahead: number | null = null, isAheadStopped = false;
     for (const v of list) {
-      if (s.units.length && isFighting(s, b, v, place(v))) { v.isHalted = true; block = v.along; continue; }
-      const free = move(v);
-      if (block !== null && free > block - gap) { v.along = Math.max(v.along, Math.min(free, block - gap)); v.isHalted = true; block = v.along; }
-      else v.along = free;
+      if (s.units.length && isFighting(s, b, v, place(v))) { v.isHalted = true; ahead = v.along; isAheadStopped = true; continue; }
+      const free = move(v), limit = ahead === null ? Infinity : ahead - (isAheadStopped ? jam : gap), end = s.routes[v.route]!.length;
+      if (free > limit) {
+        v.along = Math.max(v.along, limit);
+        // Held behind a stopped one: stopped too (the jam runs back); behind a driving one: it follows at its gap.
+        v.isHalted = isAheadStopped;
+      } else v.along = free;
+      ahead = v.along;
+      isAheadStopped = v.isHalted === true || v.along >= end;
     }
   }
+}
+
+/** Each route's road: the index of the first route that runs the same road (the same start, end and length; a
+ * mission makes one route a wave, so its waves from one entry are separate routes on one road). Kept by routes list. */
+const ROADS = new WeakMap<readonly Route[], number[]>();
+export function roadsOf(routes: readonly Route[]): number[] {
+  let road = ROADS.get(routes);
+  if (road) return road;
+  const same = (p: Route, q: Route) => Math.abs(p.length - q.length) < 0.5 && p.pts[0]![0] === q.pts[0]![0] && p.pts[0]![1] === q.pts[0]![1] && p.pts.at(-1)![0] === q.pts.at(-1)![0] && p.pts.at(-1)![1] === q.pts.at(-1)![1];
+  road = routes.map((r, i) => routes.findIndex((q, j) => j <= i && same(q, r)));
+  ROADS.set(routes, road);
+  return road;
 }
 
 /** Our units an area hurts: each unit in place within `radius` of `p` (its body `body` m round its spot) loses hit
