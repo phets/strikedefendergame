@@ -25,6 +25,7 @@ import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit } from '../kit';
 import consoleSheet from '../styles/console.outer.css?inline';
 import againGlyph from '../glyphs/again.svg?raw';
+import armourGlyph from '../glyphs/armour.svg?raw';
 import chapterGlyph from '../glyphs/chapter.svg?raw';
 import condAircraftGlyph from '../glyphs/cond-aircraft.svg?raw';
 import condAirdefenceGlyph from '../glyphs/cond-airdefence.svg?raw';
@@ -35,9 +36,12 @@ import condThriftGlyph from '../glyphs/cond-thrift.svg?raw';
 import condTimeGlyph from '../glyphs/cond-time.svg?raw';
 import crossGlyph from '../glyphs/cross.svg?raw';
 import currencyGlyph from '../glyphs/currency.svg?raw';
+import denseGlyph from '../glyphs/dense.svg?raw';
 import lockGlyph from '../glyphs/lock.svg?raw';
 import nextGlyph from '../glyphs/next.svg?raw';
 import playGlyph from '../glyphs/play.svg?raw';
+import rearmGlyph from '../glyphs/rearm.svg?raw';
+import roundsGlyph from '../glyphs/rounds.svg?raw';
 import tickGlyph from '../glyphs/tick.svg?raw';
 import sheet from './outer.css?inline';
 import { useOuterPlates } from './outerPlates';
@@ -59,12 +63,9 @@ const onMap = (meta: MapMeta, [x, y]: readonly [number, number]): [number, numbe
 /** The model (the baked portraits' key, src/ui/kit.ts `data-art`) of the portrait at `url`. */
 const artOf = (url: string | undefined) => Object.keys(PORTRAITS).find(k => PORTRAITS[k] === url) ?? '';
 
-/** An upgrade's pictogram by its offer's `picto` (rounds, a wider burst, a heavier bomb); `upgrade` for any other. */
-const PICTOS: Readonly<Record<string, string>> = {
-  ammo: '<path d="M6 21V10c0-3 1-5 2-7 1 2 2 4 2 7v11zM14 21V10c0-3 1-5 2-7 1 2 2 4 2 7v11zM6 16h4M14 16h4"/>',
-  blast: '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="5.6"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
-  bomb: '<path d="M12 21c-2.6-2.4-4-5.4-4-9 0-2.4 1.4-4.6 4-6 2.6 1.4 4 3.6 4 6 0 3.6-1.4 6.6-4 9zM9 6l-1.6-3.2h9.2L15 6M8.4 13.5h7.2"/>',
-};
+/** An upgrade's pictogram by its sign (src/rules/chapter.ts signOf): one more pass, a denser pattern, a tougher
+ * airframe, a quicker turnaround; another aircraft is its portrait with +1. */
+const PICTOS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries({ rounds: roundsGlyph, dense: denseGlyph, armour: armourGlyph, rearm: rearmGlyph }).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]));
 
 /** An upgrade's pictogram (a card with a plus) until each has its own. */
 const UPGRADE = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>';

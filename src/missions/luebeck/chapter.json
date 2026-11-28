@@ -18,8 +18,7 @@
       "asset": "hog",
       "set": {
         "weapon.pattern.count": 60
-      },
-      "picto": "ammo"
+      }
     },
     {
       "id": "light-rearm",
@@ -28,15 +27,13 @@
       "asset": "light",
       "set": {
         "rearm": 8
-      },
-      "picto": "ammo"
+      }
     },
     {
       "id": "second-viper",
       "kind": "upgrade",
       "price": 500,
-      "adds": "viper",
-      "picto": "aircraft"
+      "adds": "viper"
     },
     {
       "id": "hog-armour",
@@ -45,8 +42,7 @@
       "asset": "hog",
       "set": {
         "pass.hp": 250
-      },
-      "picto": "aircraft"
+      }
     }
   ],
   "pay": {
