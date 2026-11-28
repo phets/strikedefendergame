@@ -116,6 +116,7 @@
     ],
     "bonus": 150,
     "bonusGrowth": 50,
+    "early": 1,
     "pace": {
       "start": 0.5,
       "waves": 3
