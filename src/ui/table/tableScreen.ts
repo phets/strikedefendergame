@@ -130,6 +130,10 @@ function focusOf(s: TableScene, id: string): Shot {
   return { pos: look.clone().add(new THREE.Vector3(-0.35, 1.05, 1.55)), look, fov: 40 };
 }
 
+/** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
+ * between `least` (the dive's end, at the model's ground) and `most`. */
+const NEAR = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
+
 /** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
  * boards over them (a narrower screen stands back). */
 function roomShot(room: Room, n: number, aspect: number): Shot {
@@ -250,7 +254,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   takeRenderer();
   ktx2Loader(renderer);
   await loadTableKit();
-  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.008, 60);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR.least, 60);
 
   // The hit areas over the picture: the full table's (made again with each table built), the room's tables'.
   const layer = root.appendChild(Object.assign(document.createElement('div'), { className: 'table-hits' }));
@@ -458,6 +462,10 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     lookNow.lerpVectors(from.look, to.look, u);
     camera.lookAt(lookNow);
     camera.fov = from.fov + (to.fov - from.fov) * u;
+    // (The near plane a share of the camera's height over the model's top: 8 mm only where the dive needs it, at the
+    // model's ground; at 8 mm everywhere, the depth's precision at the back wall was some 0.5 mm, the boards' faces
+    // 0.5 mm off their frames, and they fought on the owner's laptop.)
+    camera.near = THREE.MathUtils.clamp((camera.position.y - TABLE.top - NEAR.model) * NEAR.share, NEAR.least, NEAR.most);
     camera.updateProjectionMatrix();
     flatten?.(Math.min(1, (now - movedAt) / moveS));
   };
