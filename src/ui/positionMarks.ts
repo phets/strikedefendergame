@@ -64,8 +64,13 @@ function reticle(layer: MarkLayer, m: MarkStyle, c: PositionContext, s: Position
   layer.screen.segment({ x: 0, y: -6 }, { x: 0, y: top }, { ...pen, width: 1.6, dash: [5, 4] }, anchor);
   layer.screen.rect({ x: 0, y: top - 16 }, { x: 22, y: 16 }, 3, { rgb: '0,26,10', alpha: 0.62 * a, vital: true }, anchor);
   layer.screen.rect({ x: 0, y: top - 16 }, { x: 22, y: 16 }, 3, { ...pen, width: 2.4 }, anchor);
-  layer.screen.triangle({ x: -8, y: top - 27 }, { x: 9, y: top - 21.5 }, { x: -8, y: top - 16 }, { rgb, alpha: 0.7 * a, vital: true }, anchor);
-  layer.screen.segment({ x: -8, y: top - 6 }, { x: -8, y: top - 27 }, { ...pen, width: 2.4 }, anchor);
+  // The flag, as the SVG's: its pole and its pennant filled and outlined at the box's width.
+  const flag: Pt[] = [{ x: -8, y: top - 27 }, { x: 9, y: top - 21.5 }, { x: -8, y: top - 16 }];
+  // (The outline first, its dark under-stroke with it, the fill over: else the under-stroke darkens the small pennant.)
+  layer.screen.segment({ x: -8, y: top - 6 }, flag[0]!, { ...pen, width: 2.4 }, anchor);
+  layer.screen.segment(flag[0]!, flag[1]!, { ...pen, width: 2.4 }, anchor);
+  layer.screen.segment(flag[1]!, flag[2]!, { ...pen, width: 2.4 }, anchor);
+  layer.screen.triangle(flag[0]!, flag[1]!, flag[2]!, { rgb, alpha: 0.7 * a, vital: true }, anchor);
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
     const x = sx * 28, y = top - 16 + sy * 21;
     layer.screen.segment({ x, y }, { x, y: y - sy * 6 }, { ...pen, width: 1.4 }, anchor);
