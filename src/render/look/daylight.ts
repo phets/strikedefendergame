@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { convertToTexture, densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -26,6 +26,8 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 // step 6: "rich but natural", not acid meadows and orange roofs).
 import { GRADE, graded as gradeOf } from './grade';
 import { lookGrade } from './battleLook';
+import type { MarkGpu } from '../marks/markLayer';
+import { marksOver, type MarkUniforms } from '../marks/markNode';
 
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
 export const SUN = { el: 38, az: 200 } as const;
@@ -121,9 +123,9 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
 
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
- * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX by the
- * renderer at the end. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; dispose(): void } {
+ * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX at the end;
+ * then `marks` (src/render/marks), in the screen's colours, over the finished picture. */
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }, marks?: { gpu: MarkGpu; u: MarkUniforms }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; setScale(scale: number): void; dispose(): void } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // The picture's mood (the lead, 2026-11-26: "on pause the scene visibly changes ... a short hit treatment when the
   // held position takes damage. Cheap at rung 0"): two numbers into the one pass every rung already makes, so no
@@ -167,7 +169,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const world = viewProjInverse.mul(vec4(ndc, depth.sample(screenUV).x, 1));
   const last = viewProjLast.mul(vec4(world.xyz.div(world.w), 1));
   const cameraMotion = convertToTexture(vec4(ndc.sub(last.xy.div(last.w)), 0, 1));
-  const viewProj = new THREE.Matrix4();
+  const viewProj = new THREE.Matrix4(), size = new THREE.Vector2();
   let hasLast = false;
   /** This frame's matrices set (before TRAA jitters the projection), the last frame's kept. */
   const track = () => {
@@ -185,11 +187,13 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)));
   // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
   // written, no occlusion, no TRAA.
-  const plainPass = pass(scene, camera), plain = plainPass.getTextureNode('output');
+  const plainPass = pass(scene, camera), plain = plainPass.getTextureNode('output'), plainDepth = marks ? plainPass.getTextureNode('depth') : null;
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
   // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
   // picture less a quarter of its four neighbours, each a pixel away.
-  const texel = vec2(1, 1).div(screenSize), at = (dx: number, dy: number) => plain.sample(screenUV.add(texel.mul(vec2(dx, dy)))).rgb;
+  // (The plain chain's picture may be drawn below the canvas's size (`setScale`): the last pass, the marks and the
+  // overlay at the canvas's own, its picture scaled up there. Its pixel's size in the picture's texels: `lowTexel`.)
+  const lowScale = uniform(1), texel = vec2(1, 1).div(screenSize.mul(lowScale)), at = (dx: number, dy: number) => plain.sample(screenUV.add(texel.mul(vec2(dx, dy)))).rgb;
   const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
   /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
   const made: { dispose(): void }[] = [];
@@ -202,14 +206,19 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     // (FXAA reads its input through a render target of its own, kept to be freed with the chain.)
     const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
     if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
-    pipeline.outputNode = over(lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded)))) as THREE.Node;
+    const finished = over(lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded))));
+    // (The marks over the tone-mapped picture: the chain's colour transform done here, so their colours are the style's.)
+    pipeline.outputColorTransform = !marks;
+    pipeline.outputNode = (marks ? vec4(marksOver(marks.gpu, marks.u, renderOutput(finished).rgb, (o.ao || o.traa ? depth : plainDepth!) as THREE.TextureNode, o.ao || o.traa ? float(1) : lowScale), 1) : finished) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
   return {
-    render: async () => { track(); pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
+    render: async () => { track(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
     setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; },
+    // (The plain chain's picture drawn at `scale` of the canvas: the low rungs' full-size marks and overlay.)
+    setScale: scale => { lowScale.value = scale; plainPass.setResolutionScale(scale); },
     // Its passes' and nodes' render targets, and the pipeline's quad (the one-page way back frees them all).
     dispose: () => {
       for (const n of [scenePass, plainPass, uiPass, gtao, cameraMotion, ...made]) {
