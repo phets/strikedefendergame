@@ -9,7 +9,7 @@ There is no text anywhere: the game paints the ring and lights the pips.
 ## The file
 
 - **`stands.glb`:**
-  - glTF Y-up, metres in the depot table's units: the base is 0.110 across (radius 0.055) and 0.016 high, the rod 0.040,
+  - glTF Y-up, metres in the depot table's units: the base is 0.110 across (radius 0.055) and 0.0225 high, the rod 0.040,
     so a 0.30 desk aircraft dwarfs it, as the lead's review asked;
   - each stand stands on y = 0 with its axis on its node's origin, its front (the pips) towards +Z, the camera's side;
   - two top-level nodes, `stand_air` at the origin and `stand_gun` one stand pitch (0.32) along +X, for viewing only:
@@ -17,16 +17,16 @@ There is no text anywhere: the game paints the ring and lights the pips.
 
 | Node | What | Triangles | Moves / switched |
 |---|---|---|---|
-| `base` | the turned walnut plinth: a foot bead, the pips' band, a darker end-grain rim, the ring's groove, the pips' dark sockets | 3,024 | darken it for a lost unit (multiply the base colour by about 0.13) |
+| `base` | the turned walnut plinth: a foot bead, the pips' band (14 mm high), a darker end-grain rim, the ring's groove, the pips' dark sockets | 3,168 | darken it for a lost unit (multiply the base colour by about 0.13) |
 | `ring` | the inlay in the groove, radius 0.0404 to 0.0496 | 144 | the game draws the timing ring on it |
-| `pip_1`..`pip_6` | dark glass beads on the front, left to right seen from the front | 160 each | lit by the game; hidden past a type's maximum |
+| `pip_1`..`pip_6` | dark glass beads 10 mm across, 15° apart on the front arc, left to right seen from the front | 160 each | lit by the game; hidden past a type's maximum |
 | `band` | the mourning band: pleated black crepe round the base, a rosette with two ribbon tails at the front-left | 1,568 | shown only for a lost unit (it covers the pips: hide them) |
 | `rod` | `stand_air` only: the aged brass rod and its cup, any heading | 432 | |
 | `seat` | an empty: where the model's middle sits (`stand_air`: the cup's top; `stand_gun`: the boss's top) | | |
 | `rack` | `stand_gun` only: a walnut strip behind the base with four collars | 748 | |
 | `shell_1`..`shell_4` | `stand_gun` only: 105 mm rounds standing in the rack, brass case and olive shell, origin at the foot | 520 each | shown and hidden one by one |
 
-- **Totals:** `stand_air` 6,128 triangles, `stand_gun` 8,524 (14,652 in the file).
+- **Totals:** `stand_air` 6,272 triangles, `stand_gun` 8,668 (14,940 in the file).
 - **The ring's UVs:** U is the angle from 12 o'clock (-Z, the back), clockwise seen from above, 0 to 1; V runs across
   the ring, 0 inside and 1 outside. The stands' `extras` say so too.
 - **Materials:**
