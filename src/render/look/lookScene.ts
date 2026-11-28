@@ -177,6 +177,8 @@ export interface LookScene {
   /** What stands over the finished frame (the day's post chain lays it on: src/render/cards), and the camera it is seen
    * with (its own, wider than the world's, so a slanted pane shows its perspective; at the origin, looking down −Z). */
   overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
+  /** How far round the patch's middle the world's far ground reaches (a square), m: what the sand table shows of it. */
+  reach: number;
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -410,7 +412,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     freeScene([scene, overlay.scene], [full, lite, ...houseMats.flatMap(h => [h.full, h.plain])].filter((m): m is THREE.Material => !!m));
     (drawn as { dispose?(): void }).dispose?.();
   };
-  return { marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
