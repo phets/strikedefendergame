@@ -157,8 +157,10 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
 
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
   for (const o of hints.overlayParts ?? []) overlay.scene.add(o);
+  // What the page stands in the world (the next wave's sign), as the look's view has it.
+  const props = new THREE.Group(); scene.add(props);
   const view: View = {
-    backend, overlay,
+    backend, overlay, props,
     draw(s) {
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();

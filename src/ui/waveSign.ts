@@ -125,8 +125,16 @@ export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; came
         if (wave.canCall && up === 1) place(button, c, plate);
       } else if (overlay) {
         root.visible = false;
-        edgeOf(at, vw, vh);
+        const e = edgeOf(at, vw, vh);
+        // (The call pressed on the edge plate's strip as on the sign's.)
+        if (e && wave.canCall && up === 1) { const b = stripBox(); Object.assign(button.style, { display: 'block', left: `${e.x + (b.x0 - 0.5) * e.side}px`, top: `${e.y + (b.y0 - 0.5) * e.side}px`, width: `${(b.x1 - b.x0) * e.side}px`, height: `${(b.y1 - b.y0) * e.side}px` }); }
       }
+    },
+    /** The screen point of the gold strip's press (CSS px), or null while the call is closed or not on the screen. */
+    callAt(): { x: number; y: number } | null {
+      if (button.style.display !== 'block') return null;
+      const r = button.getBoundingClientRect();
+      return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
     },
     /** Takes the sign out of the world and the overlay (its parts the page's, kept), and its press out of the page. */
     dispose() { root.removeFromParent(); edge.removeFromParent(); button.remove(); },
@@ -144,9 +152,10 @@ export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; came
     Object.assign(b.style, { display: 'block', left: `${Math.min(...xs)}px`, top: `${Math.min(...ys)}px`, width: `${Math.max(...xs) - Math.min(...xs)}px`, height: `${Math.max(...ys) - Math.min(...ys)}px` });
   }
 
-  /** The edge plate: held inside the screen's edge toward the entry at `at`, its arrow pointing there. */
-  function edgeOf(at: { x: number; y: number; isVisible: boolean }, vw: number, vh: number): void {
-    if (!overlay) return;
+  /** The edge plate: held inside the screen's edge toward the entry at `at`, its arrow pointing there; its middle and
+   * side on the screen, px. */
+  function edgeOf(at: { x: number; y: number; isVisible: boolean }, vw: number, vh: number): { x: number; y: number; side: number } | null {
+    if (!overlay) return null;
     const ph = SIGN.edgePx * (vh / 1080), r = (ph * Math.SQRT2) / 2 + 8;
     let dx = at.x - vw / 2, dy = at.y - vh / 2;
     if (!at.isVisible) { dx = -dx; dy = -dy; }
@@ -156,6 +165,7 @@ export function waveSign(props: THREE.Group, overlay: { scene: THREE.Scene; came
     edge.position.set((p.x - vw / 2) * k, (vh / 2 - p.y) * k, -depth);
     edgePlate.scale.setScalar(ph * k);
     arrow.scale.setScalar(ph * k * 1.25); arrow.rotation.z = -a;
+    return { x: p.x, y: p.y, side: ph };
   }
 }
 

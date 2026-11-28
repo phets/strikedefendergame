@@ -98,6 +98,9 @@ declare global {
       lookAtPoint(x: number, y: number, dist: number): void;
       /** Puts the camera over the next wave's entry, from `dist` m (the wave sign's pictures); false when there is none. */
       lookAtEntry(dist: number): boolean;
+      /** The screen point of the wave board's call (its time strip, gold and pressable while the early call is open), or
+       * null while it is closed or not pressable (Gameplay's smoke step presses it, phets/strikedefendergame#270). */
+      waveCallAt(): { x: number; y: number } | null;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
        * screen; our units placed. */
       lookAtSpot(id: string, dist?: number): void;
@@ -496,6 +499,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
+    waveCallAt: () => sign?.callAt() ?? null,
     lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
