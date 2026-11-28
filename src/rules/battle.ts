@@ -52,6 +52,10 @@ export interface WavesSpec { first: number; every: number; before?: number[]; mi
    * no end (the balance tables' endless waves). */
   last?: number }
 
+/** The heaviest shell's blast radius, m: the largest of the artillery's (the assets that fly no pass). The picture and
+ * the sound measure "the biggest blast" by it, so they follow the table (the heavy's 60 -> 40 m, 2026-11-28). */
+export const heaviestShellM = (b: Pick<Balance, 'assets'>): number => Math.max(0, ...b.assets.filter(a => !a.pass).map(a => a.weapon.radius));
+
 /** A shop item: another of an asset (by its template's id), its price, and how long it takes to arrive, s (the asset's
  * row's; shopOf). */
 export interface ShopItem { id: string; asset: string; price: number; delay: number }
