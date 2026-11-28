@@ -137,7 +137,10 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       if (s.unit) { model.scene.remove(s.unit); s.unit = null; }
       Object.assign(s, { id: a?.id ?? '', stores: [], ringKey: '', firstIn: 0, isBuilt: false });
       const id = a ? modelOf(a) : undefined;
-      if (!a || !id) return;
+      if (!a) return;
+      // (Its tag: the callsign the marks write, an aircraft's whole name, a battery's first word; its key number.)
+      void stands[k]!.label(a.pass ? a.name : a.name.split(' ')[0]!, k + 1).then(() => { isStale = true; });
+      if (!id) return;
       s.isGun = !!PIECE_OF[a.id.replace(/-\d+$/, '')];
       void deskModel(id, SHELF.pitch * (s.isGun ? 0.95 : SHELF.unit)).then(g => {
         if (!g || s.id !== a.id || signal.aborted) return;
@@ -174,7 +177,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, now: number): boolean {
     const unit = s.unit, state = a?.state.kind ?? 'idle', p = partsOf(st, s.isGun);
     // An empty bay: its recess only (room to buy); a stand, the aircraft's or the gun's, for a unit that exists.
-    st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.socket.visible = !a;
+    st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.socket.visible = !a; st.tag.visible = !!a;
     let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down' && !(a.state.kind === 'ready' && a.state.isAway), storesShown = 1;
     if (a?.state.kind === 'inbound') { s.firstIn = Math.max(s.firstIn, a.state.inS); ring = 1 - a.state.inS / Math.max(1e-6, s.firstIn); onStand = false; } else s.firstIn = 0;
     // (Away exactly while its aircraft is in the world; on its stand only for the real rearm: the rules' own phases.)

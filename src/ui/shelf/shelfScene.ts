@@ -35,8 +35,9 @@ export interface StandParts {
   group: THREE.Object3D; wood: THREE.MeshStandardMaterial[]; fill: { value: number }; tint: { value: THREE.Color };
   pips: THREE.Mesh[]; band: THREE.Object3D; rod: THREE.Object3D | null; shells: THREE.Object3D[];
 }
-/** One bay: its aircraft stand and its gun stand (one shown, by its unit), and its empty recess. */
-export interface Stand { air: StandParts; gun: StandParts; socket: THREE.Group }
+/** One bay: its aircraft stand and its gun stand (one shown, by its unit), its empty recess, and its tag on the rail's
+ * front (shown for a unit: its callsign printed on it, `label`). */
+export interface Stand { air: StandParts; gun: StandParts; socket: THREE.Group; tag: THREE.Object3D; label(callsign: string, key: number): Promise<void> }
 
 /** A canvas texture painted by `draw`, `w` × `h` px, repeated `rx` × `ry`. */
 export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1): THREE.CanvasTexture {
@@ -84,13 +85,52 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
   for (const o of [...partsNamed(money, /^money_tag$/), ...partsNamed(stars, /^(pin|star_tag)_\d$/)]) o.visible = false;
   const felt = findMaterial(shelf, 'felt'), walnut = findMaterial(shelf, 'wood');
   const stands = Array.from({ length: SHELF.stands }, (_, k) => {
-    put('shelf_bay', standX(k));
+    const bay = put('shelf_bay', standX(k)), tag = partsNamed(bay, /^tag$/)[0]!;
     const air = standOf(standsFile, 'stand_air', k), gun = standOf(standsFile, 'stand_gun', k);
     scene.add(air.group, gun.group);
     const socket = recess(felt, walnut); socket.position.set(standX(k), 0, -0.02); scene.add(socket);
-    return { air, gun, socket };
+    tag.visible = false; tag.scale.setScalar(TAG.scale);
+    tag.position.set(...(TAG.middle.map(v => v * (1 - TAG.scale)) as [number, number, number]));
+    return { air, gun, socket, tag, label: printer(tag) };
   });
   return { scene, stands };
+}
+
+/** The tag card's size, px (their card: 130 × 23 mm, u along it, v from its top edge down), its colour (the file's
+ * card, toned down from its white), its ink, the callsign's and the key number's sizes, px; the tag drawn larger than
+ * the file's, about its middle (the file's 23 mm card is 8 px high on the screen: its print unread), and that middle, m. */
+const TAG = { w: 1024, h: 181, card: '#cbbf9f', ink: '#14120e', name: 150, key: 96, scale: 1.5, middle: [0, -0.003, 0.165] } as const;
+
+/** How to print on bay tag `tag`: its card given a canvas of its own, a callsign printed across it in the kit's
+ * stencil, its key number small at its left edge (a label). */
+function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
+  const canvas = Object.assign(document.createElement('canvas'), { width: TAG.w, height: TAG.h }), map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
+  const [card] = ownMaterials(tag, /^tag_card$/);
+  // (Lit by the room only: the file's card glows a little, which washed its print out.)
+  if (card) { card.map = map; card.color.set(0xffffff); card.emissive.set(0x000000); card.emissiveMap = null; card.roughness = 0.85; card.metalness = 0; }
+  let printed = '';
+  return async (callsign, key) => {
+    if (printed === `${key}${callsign}`) return;
+    printed = `${key}${callsign}`;
+    await kitFace();
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = TAG.card; g.fillRect(0, 0, TAG.w, TAG.h);
+    g.fillStyle = g.strokeStyle = TAG.ink; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    // (The kit's digits are a lighter cut than its capitals: each print stroked as well, to one weight.)
+    const ink = (t: string, x: number, y: number, max?: number) => { g.fillText(t, x, y, max); g.lineWidth = 7; g.strokeText(t, x, y, max); };
+    g.font = `${TAG.key}px Kit`; g.textAlign = 'center'; ink(String(key), 62, TAG.h / 2 + 6);
+    g.fillRect(120, 26, 6, TAG.h - 52);
+    g.font = `${TAG.name}px Kit`; ink(callsign.toUpperCase(), (124 + TAG.w - 40) / 2, TAG.h / 2 + 6, TAG.w - 200);
+    map.needsUpdate = true;
+  };
+}
+
+/** The kit's stencil face loaded (the page adds it on its own time, src/ui/kit.ts): waited for up to 10 s. */
+async function kitFace(): Promise<void> {
+  const isIn = () => [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Kit' && f.status === 'loaded');
+  for (let k = 0; k < 50 && !isIn(); k++) await new Promise(r => setTimeout(r, 200));
+  await document.fonts.load(`${TAG.name}px Kit`, 'HOG 0123456789').catch(() => undefined);
 }
 
 /** The first material named `name` in `o`. */
