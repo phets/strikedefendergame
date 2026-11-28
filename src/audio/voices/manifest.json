@@ -9,7 +9,8 @@
   "cobra": "Callum",
   "light": "Will",
   "heavy": "Adam",
-  "controller": "Matilda"
+  "controller": "Matilda",
+  "para": "George"
  },
  "clips": [
   {
@@ -206,6 +207,30 @@
   },
   {
    "tier": 1,
+   "speaker": "para",
+   "event": "checkIn",
+   "id": "checkIn-1",
+   "text": "Herk seven-one, wilco, jumpers aboard.",
+   "file": "vo-herk71-checkin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "checkIn",
+   "id": "checkIn-2",
+   "text": "Seven-one, on the way.",
+   "file": "vo-herk71-checkin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "checkIn",
+   "id": "checkIn-3",
+   "text": "Herk seven-one, inbound.",
+   "file": "vo-herk71-checkin-3.mp3"
+  },
+  {
+   "tier": 1,
    "speaker": "hog",
    "event": "rollingIn",
    "id": "rollingIn-1",
@@ -347,6 +372,30 @@
    "id": "rollingIn-3",
    "text": "Six-one, in.",
    "file": "vo-cobra61-rollin-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "rollingIn",
+   "id": "rollingIn-1",
+   "text": "Seven-one, doors open.",
+   "file": "vo-herk71-rollin-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "rollingIn",
+   "id": "rollingIn-2",
+   "text": "Herk seven-one, on the run-in.",
+   "file": "vo-herk71-rollin-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "rollingIn",
+   "id": "rollingIn-3",
+   "text": "Seven-one, stand by.",
+   "file": "vo-herk71-rollin-3.mp3"
   },
   {
    "tier": 1,
@@ -543,6 +592,30 @@
   },
   {
    "tier": 1,
+   "speaker": "para",
+   "event": "weaponsAway",
+   "id": "weaponsAway-1",
+   "text": "Stick away.",
+   "file": "vo-herk71-away-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "weaponsAway",
+   "id": "weaponsAway-2",
+   "text": "Green light, stick away.",
+   "file": "vo-herk71-away-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "weaponsAway",
+   "id": "weaponsAway-3",
+   "text": "Seven-one, stick away.",
+   "file": "vo-herk71-away-3.mp3"
+  },
+  {
+   "tier": 1,
    "speaker": "hog",
    "event": "takingFire",
    "id": "takingFire-1",
@@ -704,6 +777,33 @@
    "file": "vo-cobra61-hit-3.mp3"
   },
   {
+   "tier": 1,
+   "speaker": "para",
+   "event": "takingFire",
+   "id": "takingFire-1",
+   "text": "Seven-one, taking fire!",
+   "urgent": true,
+   "file": "vo-herk71-hit-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "takingFire",
+   "id": "takingFire-2",
+   "text": "Seven-one, we're hit!",
+   "urgent": true,
+   "file": "vo-herk71-hit-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "takingFire",
+   "id": "takingFire-3",
+   "text": "Herk seven-one, hit, still flying.",
+   "urgent": true,
+   "file": "vo-herk71-hit-3.mp3"
+  },
+  {
    "tier": 3,
    "speaker": "hog",
    "event": "returning",
@@ -846,6 +946,30 @@
    "id": "returning-3",
    "text": "Six-one, off.",
    "file": "vo-cobra61-rtb-3.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "returning",
+   "id": "returning-1",
+   "text": "Seven-one, jumpers gone, heading home.",
+   "file": "vo-herk71-rtb-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "returning",
+   "id": "returning-2",
+   "text": "Herk seven-one, empty, going home.",
+   "file": "vo-herk71-rtb-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "returning",
+   "id": "returning-3",
+   "text": "Seven-one, off.",
+   "file": "vo-herk71-rtb-3.mp3"
   },
   {
    "tier": 1,
@@ -1038,6 +1162,30 @@
    "id": "ready-3",
    "text": "Heavy, guns up, ready.",
    "file": "vo-heavy-ready-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "ready",
+   "id": "ready-1",
+   "text": "Herk seven-one, next stick aboard, ready.",
+   "file": "vo-herk71-ready-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "ready",
+   "id": "ready-2",
+   "text": "Seven-one, ready.",
+   "file": "vo-herk71-ready-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "ready",
+   "id": "ready-3",
+   "text": "Herk seven-one, loaded and ready.",
+   "file": "vo-herk71-ready-3.mp3"
   },
   {
    "tier": 1,
@@ -2881,6 +3029,190 @@
   },
   {
    "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-1-1",
+   "text": "Chalk one, one down.",
+   "file": "vo-chalk1-kill1-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-2-1",
+   "text": "Chalk one, two down.",
+   "file": "vo-chalk1-kill2-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-3-1",
+   "text": "Chalk one, three down.",
+   "file": "vo-chalk1-kill3-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-4-1",
+   "text": "Chalk one, four down.",
+   "file": "vo-chalk1-kill4-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-5-1",
+   "text": "Chalk one, five down.",
+   "file": "vo-chalk1-kill5-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-6-1",
+   "text": "Chalk one, six down.",
+   "file": "vo-chalk1-kill6-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-7-1",
+   "text": "Chalk one, seven down.",
+   "file": "vo-chalk1-kill7-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-8-1",
+   "text": "Chalk one, eight down.",
+   "file": "vo-chalk1-kill8-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-9-1",
+   "text": "Chalk one, nine down.",
+   "file": "vo-chalk1-kill9-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-10-1",
+   "text": "Chalk one, ten down.",
+   "file": "vo-chalk1-kill10-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-1-2",
+   "text": "Got one.",
+   "file": "vo-chalk1-kill1-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-2-2",
+   "text": "Got two.",
+   "file": "vo-chalk1-kill2-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-3-2",
+   "text": "Got three.",
+   "file": "vo-chalk1-kill3-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-4-2",
+   "text": "Got four.",
+   "file": "vo-chalk1-kill4-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-5-2",
+   "text": "Got five.",
+   "file": "vo-chalk1-kill5-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-6-2",
+   "text": "Got six.",
+   "file": "vo-chalk1-kill6-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-7-2",
+   "text": "Got seven.",
+   "file": "vo-chalk1-kill7-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-8-2",
+   "text": "Got eight.",
+   "file": "vo-chalk1-kill8-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-9-2",
+   "text": "Got nine.",
+   "file": "vo-chalk1-kill9-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-10-2",
+   "text": "Got ten.",
+   "file": "vo-chalk1-kill10-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-lots-1",
+   "text": "Good hits, lots of them down.",
+   "file": "vo-chalk1-killlots-1.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-lots-2",
+   "text": "Lots of them down.",
+   "file": "vo-chalk1-killlots-2.mp3"
+  },
+  {
+   "tier": 3,
+   "speaker": "para",
+   "event": "kills",
+   "id": "kills-more-1",
+   "text": "More down.",
+   "file": "vo-chalk1-killmore-1.mp3"
+  },
+  {
+   "tier": 1,
    "speaker": "heavy",
    "event": "kills",
    "id": "kills-1-1",
@@ -3448,6 +3780,57 @@
    "id": "starNoLoss-cobra-3",
    "text": "Watch Cobra six-one, he's hurt.",
    "file": "vo-ctl-nolossrisk-cobra61-3.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-para-1",
+   "text": "Herk seven-one is down.",
+   "urgent": true,
+   "file": "vo-ctl-lost-herk71-1.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-para-2",
+   "text": "We've lost Herk seven-one.",
+   "urgent": true,
+   "file": "vo-ctl-lost-herk71-2.mp3"
+  },
+  {
+   "tier": 1,
+   "speaker": "controller",
+   "event": "lost",
+   "id": "lost-para-3",
+   "text": "Herk seven-one went down.",
+   "urgent": true,
+   "file": "vo-ctl-lost-herk71-3.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-para-1",
+   "text": "Herk seven-one's badly hit.",
+   "file": "vo-ctl-nolossrisk-herk71-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-para-2",
+   "text": "Herk seven-one won't take much more.",
+   "file": "vo-ctl-nolossrisk-herk71-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "controller",
+   "event": "starNoLoss",
+   "id": "starNoLoss-para-3",
+   "text": "Watch Herk seven-one, he's hurt.",
+   "file": "vo-ctl-nolossrisk-herk71-3.mp3"
   },
   {
    "tier": 1,
@@ -4966,6 +5349,30 @@
    "id": "waveShort-luebeck-4-8",
    "text": "Amphibians in from the bay, at the quay in about three minutes.",
    "file": "vo-ctl-waveshort-luebeck-4-4.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "para",
+   "event": "inHouse",
+   "id": "inHouse-1",
+   "text": "Chalk one, in the house.",
+   "file": "vo-chalk1-inhouse-1.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "para",
+   "event": "inHouse",
+   "id": "inHouse-2",
+   "text": "We're in the house.",
+   "file": "vo-chalk1-inhouse-2.mp3"
+  },
+  {
+   "tier": 2,
+   "speaker": "para",
+   "event": "inHouse",
+   "id": "inHouse-3",
+   "text": "Chalk one, house is ours.",
+   "file": "vo-chalk1-inhouse-3.mp3"
   },
   {
    "tier": 1,
