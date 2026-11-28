@@ -1,6 +1,8 @@
 """The unit shelf's stands: the battle HUD's desk-model stands (an aircraft's and the gun's), built in Blender.
 
-Run headless: blender -b --factory-startup --python assets/props/shelf/tools/gen_stands.py -- <out.glb>
+Run headless: blender -b --factory-startup --python assets/props/shelf/tools/gen_stands.py -- <absolute out.glb>
+The bases are turned, varnished walnut (the owner's choice, 2026-11-28): the shelf's walnut, stands_wood_*.png at 512
+beside <out.glb> (see the README). The rod and cup are aged brass, the only metal.
 
 File frame (glTF, Y-up): metres in the depot table's units (desk aircraft about 0.30 m long), each stand standing on
 y = 0 with its axis on its node's origin, its front (where the pips are) towards +Z, the camera's side.
@@ -44,9 +46,11 @@ def material(name, base, metal, rough):
     return m
 
 
-COLOURS = {   # name: (base colour, metalness, roughness, worn: uses the ORM map)
-    "bronze": ((0.27, 0.20, 0.12), 0.75, 0.48, False),
-    "brass": ((0.80, 0.60, 0.30), 1.0, 1.0, True),
+COLOURS = {   # name: (base colour, metalness, roughness, maps: "orm" the brass wear map, "wood" the walnut's, or none)
+    "wood": ((1.0, 1.0, 1.0), 0.0, 1.0, "wood"),
+    "wood_end": ((0.50, 0.44, 0.38), 0.0, 1.0, "wood"),      # the rim's darker end grain
+    "bezel": ((0.07, 0.055, 0.04), 0.6, 0.45, None),         # the pips' dark sockets
+    "brass": ((0.46, 0.34, 0.18), 1.0, 1.0, "orm"),          # aged, darker brass: the rod and cup only
     "ring_inlay": ((0.06, 0.06, 0.055), 0.0, 0.55, False),
     "pip": ((0.10, 0.075, 0.04), 0.0, 0.12, False),
     "crepe": ((0.018, 0.018, 0.02), 0.0, 0.92, False),
@@ -121,33 +125,47 @@ def pip_angles():
     return [180.0 + PIP_STEP * (2.5 - i) for i in range(6)]
 
 
+def wood_uv(bm, mats, tile=0.32):
+    """The walnut's UVs: the grain along X, as on the shelf; the top projected from above, the sides from the front."""
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        if f.material_index not in mats:
+            continue
+        up = abs(f.normal.z) > 0.6
+        for lp in f.loops:
+            p = lp.vert.co
+            lp[uv].uv = (p.x / tile, (p.y if up else p.z + 0.4 * p.y) / tile)
+
+
 # ---------------------------------------------------------------- one stand
-G, B = 0, 1    # the base's material slots: bronze, brass
+W, E, K = 0, 1, 2    # the base's material slots: wood, its end-grain rim, the pips' bezels
 
 
 def stand(name, at, with_rod):
     root = bpy.data.objects.new(name, None); col.objects.link(root); root.location = at
-    # the base: a turned plinth, brass foot and rim, bronze band and boss, the ring's groove
+    # the base: a turned, varnished walnut plinth: a foot bead, the pips' band, a darker end-grain rim, the ring's groove
     bm = bmesh.new()
-    prof = [(0.0, 0.0), (0.0545, 0.0), (R_BASE, 0.0008), (R_BASE, 0.0024), (R_BAND, 0.0032), (R_BAND, 0.0108),
-            (0.0542, 0.0116), (0.0536, 0.0130), (0.0515, 0.0140), (0.0498, 0.0140), (R_RING[1], Z_RING - 0.0002),
-            (R_RING[0], Z_RING - 0.0002), (0.0402, 0.0140), (0.0385, 0.0146), (0.0360, Z_TOP), (0.0060, Z_TOP), (0.0, Z_TOP)]
-    mats = [G, B, B, B, G, B, B, B, B, B, G, B, B, G, G, G]
+    prof = [(0.0, 0.0), (0.0540, 0.0), (R_BASE, 0.0006), (R_BASE + 0.0003, 0.0016), (R_BASE, 0.0026), (R_BAND, 0.0032),
+            (R_BAND, 0.0108), (0.0541, 0.0114), (0.0543, 0.0122), (0.0537, 0.0132), (0.0520, 0.0140), (0.0498, 0.0140),
+            (R_RING[1], Z_RING - 0.0002), (R_RING[0], Z_RING - 0.0002), (0.0402, 0.0140), (0.0388, 0.0146),
+            (0.0360, Z_TOP), (0.0060, Z_TOP), (0.0, Z_TOP)]
+    mats = [W, W, W, W, W, W, E, E, E, E, E, W, W, W, W, W, W, W]
     revolve(bm, prof, mats=mats, flip=True)
-    for a in pip_angles():                           # a brass bezel round each pip's socket
+    for a in pip_angles():                           # a dark socket round each pip
         t = bmesh.new()
-        revolve(t, [(0.0021, 0.0), (0.0028, 0.0008), (0.0033, 0.0006), (0.0033, -0.0006)], n=16, mats=B)
+        revolve(t, [(0.0021, 0.0), (0.0026, 0.0004), (0.0030, 0.0003), (0.0030, -0.0006)], n=16, mats=K)
         r = math.radians(a)
         aimed(t, (R_BAND * math.sin(r), R_BAND * math.cos(r), Z_PIP), (math.sin(r), math.cos(r), 0))
         merge(bm, t)
-    obj("base", bm, ["bronze", "brass"], parent=root)
+    wood_uv(bm, (W, E))
+    obj("base", bm, ["wood", "wood_end", "bezel"], parent=root)
 
     # the ring inlay: a flat annulus in the groove; U = angle from the back, clockwise from above; V across
     bm = bmesh.new(); uv = bm.loops.layers.uv.verify(); n = SEG
     inner = [bm.verts.new((R_RING[0] * math.sin(2 * math.pi * i / n), R_RING[0] * math.cos(2 * math.pi * i / n), Z_RING)) for i in range(n + 1)]
     outer = [bm.verts.new((R_RING[1] * math.sin(2 * math.pi * i / n), R_RING[1] * math.cos(2 * math.pi * i / n), Z_RING)) for i in range(n + 1)]
     for i in range(n):
-        f = bm.faces.new([inner[i], outer[i], outer[i + 1], inner[i + 1]])
+        f = bm.faces.new([inner[i], outer[i], outer[i + 1], inner[i + 1]]); f.normal_update()
         if f.normal.z < 0:
             f.normal_flip()
         for lp in f.loops:
@@ -232,11 +250,8 @@ def stand(name, at, with_rod):
             t = bmesh.new()
             revolve(t, [(0.0052, 0.0050), (0.0062, 0.0050), (0.0062, 0.0085), (0.0056, 0.0090), (0.0052, 0.0090)], n=20, mats=0, flip=True, cx=x, cy=y_r)
             merge(bm, t)
-        uv = bm.loops.layers.uv.verify()
-        for f in bm.faces:
-            for lp in f.loops:
-                lp[uv].uv = (lp.vert.co.x * 10 + 0.5, lp.vert.co.z * 10)
-        rack = obj("rack", bm, ["brass"], parent=root)
+        wood_uv(bm, (0,))
+        rack = obj("rack", bm, ["wood"], parent=root)
         for k, x in enumerate(xs):                    # each round: brass case, olive shell, its fuze; origin at its foot
             bm = bmesh.new()
             rc = 0.0050
@@ -290,17 +305,20 @@ for nd in j["nodes"]:                                  # Blender's unique names 
     nd["name"] = re.sub(r"\.\d{3}$", "", nd["name"])
 for me in j["meshes"]:
     me["name"] = re.sub(r"\.\d{3}$", "", me["name"])
-j["images"] = [{"uri": f"{STEM}_orm.png"}]
-j["samplers"] = [{"magFilter": 9729, "minFilter": 9987}]
-j["textures"] = [{"source": 0, "sampler": 0}]
+j["images"] = [{"uri": f"{STEM}_orm.png"}] + [{"uri": f"{STEM}_wood_{k}.png"} for k in ("albedo", "normal", "orm")]
+j["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+j["textures"] = [{"source": i, "sampler": 0} for i in range(4)]
 
 
 def pbr(name):
-    c, m, r, worn = COLOURS[name]
+    c, m, r, maps = COLOURS[name]
     d = {"baseColorFactor": [*c, 1], "metallicFactor": m, "roughnessFactor": r}
-    if worn:
+    if maps == "orm":
         d["metallicRoughnessTexture"] = {"index": 0}
         return {"pbrMetallicRoughness": d, "occlusionTexture": {"index": 0}}
+    if maps == "wood":
+        d["baseColorTexture"] = {"index": 1}; d["metallicRoughnessTexture"] = {"index": 3}
+        return {"pbrMetallicRoughness": d, "normalTexture": {"index": 2}, "occlusionTexture": {"index": 3}}
     return {"pbrMetallicRoughness": d}
 
 
