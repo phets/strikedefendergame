@@ -151,7 +151,10 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   isHalted?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
-export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
+export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
+  /** A drop's planned house for each team, in the impacts' order (src/rules/ground.ts dropPlan, at the order): each
+   * canopy glides from its release over the line to this roof (the picture), and lands there if it is still free. */
+  houses?: string[] }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
 export interface Burst { x: number; y: number; t: number; radius: number }
 /** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
@@ -340,7 +343,8 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
   // A drop only where every team can glide to a free roof (src/rules/ground.ts dropPlan); then it is paid for.
-  if (w.drop && !dropPlan(s, s.cfg, aimsOf(w.pattern, laid, s.rng), w.drop, w.scatter)) return false;
+  const plan = w.drop ? dropPlan(s, s.cfg, aimsOf(w.pattern, laid, s.rng), w.drop, w.scatter) : null;
+  if (w.drop && !plan) return false;
   if (w.drop) s.money -= w.drop.cost;
   let impactAt = s.time + w.toImpact;
   if (w.guided && a.pass) {
@@ -363,7 +367,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
     });
     const flight = a.pass ? flightOf(`f${s.flown++}`, a.id, a.pass, laid, s.time, impactAt) : null;
     if (flight) { flight.side = breakSide(s, flight); s.flights.push(flight); }
-    s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}) });
+    s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}), ...(plan ? { houses: plan.map(h => h.id) } : {}) });
   }
   const left = s.rounds[a.id]!;
   left[w.id] = (left[w.id] ?? 0) - 1;
@@ -450,7 +454,7 @@ export function step(s: Battle, b: Balance): void {
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
     // Paratroopers land (each glides to a building, or is lost); anything else bursts.
-    for (const p of k.impacts) { if (w.drop) landTeam(s, b, p, w.drop); else burst(s, w.radius, w.damage, p, b.column.body, k.id); }
+    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);

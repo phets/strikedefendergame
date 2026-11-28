@@ -29,8 +29,11 @@ describe('paratroopers', () => {
     s.money = 1000;
     expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     expect(s.money).toBe(1000 - DROP.cost);
+    // The plan kept on the strike from the order (the picture glides each canopy to its roof), one house a team.
+    const planned = s.strikes[0]!.houses!;
+    expect([...planned].sort()).toEqual(['h0', 'h1', 'h2']);
     run(s, b, C130.weapon.toImpact + 1);
-    expect(s.units.map(u => u.spot).sort()).toEqual(['h0', 'h1', 'h2']);
+    expect(s.units.map(u => u.spot)).toEqual(planned);
     expect(s.units.every(u => u.row === DROP.row)).toBe(true);
     expect(['h0', 'h1', 'h2'].some(id => isFree(s, id))).toBe(false);
     expect(s.chutes ?? []).toEqual([]);

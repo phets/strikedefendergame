@@ -76,11 +76,12 @@ export function dropPlan(s: Battle, b: Balance, aims: readonly XY[], drop: { gli
 }
 
 /** A paratroop team landing at `p` (the owner's paratroopers, 2026-11-28; nothing moves on the ground: all its movement
- * is under canopy): it glides to the nearest free building place within the drop's glide reach and holds it from now as
- * a unit of the drop's row, or comes down short of one and is lost (a white cloth where it fell, `chutes`). */
-export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glide: number }): void {
-  const r = b.units?.find(q => q.id === drop.row);
-  let best: Spot | null = null, bestD = drop.glide;
+ * is under canopy): it glides to its planned house (`planned`, the drop's plan) if that is still free and within reach,
+ * else to the nearest free building place within the drop's glide reach, and holds it from now as a unit of the drop's
+ * row; or it comes down short of one and is lost (a white cloth where it fell, `chutes`). */
+export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glide: number }, planned?: string): void {
+  const r = b.units?.find(q => q.id === drop.row), plan = planned ? b.spots?.find(q => q.id === planned) : undefined;
+  let best: Spot | null = plan && isFree(s, plan.id) && Math.hypot(plan.x - p.x, plan.y - p.y) <= drop.glide ? plan : null, bestD = best ? -1 : drop.glide;
   for (const sp of b.spots ?? []) {
     if (sp.kind !== 'building' || !isFree(s, sp.id)) continue;
     const d = Math.hypot(sp.x - p.x, sp.y - p.y);
