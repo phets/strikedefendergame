@@ -90,6 +90,12 @@ declare global {
       strikeLead(template: string): boolean;
       /** The enemy vehicles on the map and running now. */
       onMap(): number;
+      /** The screen point of the wave card's call (its time strip, gold and pressable while the early call is open), or
+       * null while it is closed or not pressable (tools/smoke.mjs presses it: the early star must be reachable from the
+       * HUD, not only from the bots' direct call). The wave board fills it in (the UI expert's three.js board). */
+      waveCallAt(): { x: number; y: number } | null;
+      /** The early calls made so far (Battle.called). */
+      called(): number;
       lookAtPosition(dist: number): void;
       /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
       lookAtPoint(x: number, y: number, dist: number): void;
@@ -515,6 +521,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       view.crossFade(rt, seconds);
       return true;
     },
+    // (No pressable call on the HUD yet: the wave board's PR draws the strip and returns its screen point here.)
+    waveCallAt: () => null,
+    called: () => battle.called.length,
     watchParts: () => watch.partsOnScreen(),
     watchShown: on => watch.setShown(on),
     lookAtLead() {
