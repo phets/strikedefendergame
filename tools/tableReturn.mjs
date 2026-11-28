@@ -6,7 +6,7 @@
 // world spilt) must be the same (a mean difference over TABLE_DIFF of 255 fails; the whole picture's is printed, the toy
 // aircraft turning in it); then Lübeck 2's battle, its camera tilted to the horizon (the sky pictured).
 //
-//   node tools/tableReturn.mjs <out folder> [query, rung=4]
+//   node tools/tableReturn.mjs <out folder> [query, rung=4] [mission, luebeck-1] [next, luebeck-2]
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -17,7 +17,7 @@ import { createServer } from 'vite';
 const TABLE_DIFF = 4;
 /** The strip along the frame's front edge in the table's picture at 1280 x 720, px. */
 const EDGE = { left: 0, top: 420, width: 720, height: 120 };
-const out = process.argv[2], query = process.argv[3] ?? 'rung=4';
+const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1', next = process.argv[5] ?? 'luebeck-2';
 if (!out) throw new Error('tableReturn: node tools/tableReturn.mjs <out folder> [query]');
 mkdirSync(out, { recursive: true });
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
@@ -25,7 +25,7 @@ await server.listen();
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1'].map(id => [id, won])) };
+const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1', 'luebeck-2'].map(id => [id, won])) };
 const fails = [];
 /** The mean difference of two pictures, of 255 per channel. */
 async function differenceOf(a, b, region) {
@@ -61,20 +61,22 @@ try {
     await page.screenshot({ path: join(out, `${name}.png`) });
     await page.keyboard.press('Space');
   };
-  const before = await laid('luebeck-1', 'table-before');
-  await play('luebeck-1', 'battle-1');
+  const before = await laid(mission, 'table-before');
+  await play(mission, 'battle-1');
   for (let k = 0; k < 4; k++) await page.keyboard.press(']');
   await page.waitForSelector('[data-smoke="result"]', { timeout: 400000 });
   await page.waitForTimeout(1500);
   await page.click('[data-smoke="result"] [data-do="chapter"]');
   await page.waitForFunction(() => !window.__strike && window.__table?.ready, null, { timeout: 60000 });
+  // (The table's pull-out from the battle's last camera let finish: its first frames are the battle's view of the world.)
+  await page.waitForTimeout(8000);
   // (The same mission picked again first: the table pictured as before the battle, its camera on the same place.)
-  const after = await laid('luebeck-1', 'table-after');
+  const after = await laid(mission, 'table-after');
   const diff = await differenceOf(before, after, EDGE), whole = await differenceOf(before, after);
   console.log(`tableReturn: the frame's front edge after the return differs by ${diff.toFixed(2)} of 255 from before the battle (at most ${TABLE_DIFF}); the whole picture by ${whole.toFixed(2)}`);
   if (diff > TABLE_DIFF) fails.push(`the frame's front edge after the return is not as before the battle (${diff.toFixed(2)} of 255)`);
-  await laid('luebeck-2', 'table-next');
-  await play('luebeck-2', 'battle-2');
+  await laid(next, 'table-next');
+  await play(next, 'battle-2');
 } finally {
   await browser.close();
   await server.close();

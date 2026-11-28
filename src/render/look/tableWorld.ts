@@ -15,6 +15,8 @@ export interface TableWorld {
   scene: THREE.Scene;
   /** The patch's square (m, the area's frame): the part of the table the world stands in for. */
   box: { x0: number; y0: number; size: number };
+  /** How far round the patch's middle its ground reaches, m: past it the table's bake (the world fades out before it). */
+  reach: number;
   /** On the table, cut to `cut` (the table's box of the area, m: the far ground round the patch drawn inside it; the
    * static sun's shadows, no haze) or back to the battle's own. */
   setOnTable(on: boolean, cut?: { x0: number; y0: number; x1: number; y1: number }): void;

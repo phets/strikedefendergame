@@ -43,7 +43,9 @@ try {
       return r;
     };
   });
-  await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); } });
+  // (DIVE_WON=geisa-1,geisa-2,...: a save with those missions won, the next chapters open; else a new game.)
+  const won = (process.env.DIVE_WON ?? '').split(',').filter(Boolean), save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(won.map(m => [m, { won: true, stars: [true, true, true], bestKills: 10 }])) };
+  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); if (Object.keys(s.missions).length) localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
   if (process.env.DIVE_LAY) { const c = await page.context().newCDPSession(page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 100 }); c.on('Profiler.consoleProfileFinished', e => writeFileSync(process.env.DIVE_LAY, JSON.stringify(e.profile))); }
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });

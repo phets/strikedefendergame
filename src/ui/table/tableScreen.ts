@@ -32,7 +32,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { convertToTexture, diffuseColor, mix, mrt, normalView, output, pass, step, uniform, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, diffuseColor, dot, mix, mrt, normalView, output, pass, positionWorld, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
 import { lookGrade } from '../../render/look/battleLook';
 import { tableCamera, type TableWorld } from '../../render/look/tableWorld';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -49,7 +49,7 @@ import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { sweepOn, type BuildSweep } from './buildSweep';
-import { EXAGGERATION, nextFrame, RELIEF_MARK } from './relief';
+import { EXAGGERATION, nextFrame, RELIEF_MARK, WORLD_GAIN } from './relief';
 import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
@@ -73,10 +73,14 @@ const reliefFrame = (s: TableScene) => ({ mesh: s.relief.mesh, w: s.relief.w, d:
 const LANDING_S = 0.8, TILT = { table: 8, battle: 4 } as const;
 /** The lamp's share of the world's light (1 on the table, 0 landed), and the table's tilt-shift blur now. */
 const LAMP = uniform(1), TABLE_BLUR = uniform(TILT.table as number);
-const WORLD_GAIN = 0.55;
+/** The world laid in: its ground's middle (three's x and z, m) and half side; and how far before its edge it fades into
+ * the bake, m. */
+const REACH = uniform(new THREE.Vector3(0, 0, 1e9)), WORLD_FEATHER = 400;
 /** The most lamp light the world takes from the relief under it, per channel (its lamp-lit colour over its own): a
  * highlight's far more, the lamp's pool on matte paint under it. */
 const LIGHT_MAX = 2.5;
+/** The least albedo luminance the lamp's light is read against (the darkest paint: water, woods). */
+const LIGHT_FLOOR = 0.08;
 /** How much of the world laid in is drawn over the table's bake (0 to 1), and how long its fade takes, s (the lead: 0.4 s
  * or more, never a switch). */
 const WORLD_FADE = uniform(0), WORLD_FADE_S = 0.5;
@@ -311,7 +315,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   const tablePipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines, lateBuilds: Promise<unknown>[] = [];
   /** The world laid into a table: the world, its camera, the table it is laid into. */
-  let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene } | null = null, asking: string | null = null;
+  let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene; id: string } | null = null, asking: string | null = null;
   /** The world laid in is fading out, the camera leaving its table: handed back once faded (hideWorld). */
   let worldLeaving = false;
   /** Whether this page lays a world into the table at all (the look's one-page build; `?noWorld` leaves it out). */
@@ -320,7 +324,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
    * the old relief); told when one is (showWorld), or when none can be (the place has none). */
   let laidWaiters: (() => void)[] = [];
   /** Whether the table is ready to dive: a world laid in where the page lays one. */
-  const isLaidIn = () => !worldsOnTable || (model !== null && model.on === s && !worldLeaving) || worldless;
+  const isLaidIn = () => !worldsOnTable || (model !== null && model.on === s && !worldLeaving && (!picked || placeKeyOf(model.id) === placeKeyOf(picked))) || worldless;
   /** The place picked has no world to lay in (its relief is the model). */
   let worldless = false;
   /** Settles once the table's world is laid in (at once where it is, or where the page lays none). */
@@ -400,7 +404,10 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     const drawn = worldPass, own = drawn.getUpdateBeforeType.bind(drawn);
     drawn.getUpdateBeforeType = () => (worldDue ? own() : 'none');
     // (What the world drew, as 1: its pass's colour is cleared to the renderer's, so it cannot tell.)
-    worldPass.setMRT(mrt({ output, cover: vec4(1, 1, 1, 1) }));
+    // (Its cover: 1 where the world drew, falling to 0 over WORLD_FEATHER m before the edge of its ground's reach (the
+    // laid world's REACH, its middle and half side, m in three's axes), so it meets the bake round it without a seam.)
+    const inside = REACH.z.sub(positionWorld.x.sub(REACH.x).abs().max(positionWorld.z.sub(REACH.y).abs()));
+    worldPass.setMRT(mrt({ output, cover: vec4(smoothstep(0, WORLD_FEATHER, inside), 0, 0, 1) }));
     passes.push(worldPass);
     let occlusion: ReturnType<typeof ao> | null = null;
     if (rung.ao) {
@@ -416,11 +423,15 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // flags, the rings, the models) writes its own pixels and stays. Laid by the two depths, the world's low ground went
     // past the model's edges over the plinth.)
     const markAt = scenePass.getTextureNode('albedo').a, onTop = step(RELIEF_MARK - 0.25, markAt).mul(step(markAt, RELIEF_MARK + 0.25));
-    const near = step(0.5, w.getTextureNode('cover').r).mul(onTop);
+    const near = w.getTextureNode('cover').r.mul(onTop);
     // (Lamp-lit on the table; over the dive's last 0.8 s, LAMP to 0, its own sun's light, the battle's.)
     // (The lamp's light read off the relief, held under LIGHT_MAX: the varnish's highlight over its dark paint (the woods)
     // made the light many times the lamp's, and the woods under it flashed white in the dive.)
-    const lampLight = roomNow.div(albedo.max(0.05)).min(vec3(LIGHT_MAX, LIGHT_MAX, LIGHT_MAX));
+    // (Its colour the per-channel ratio's, its strength the luminances' ratio over a floor: on a lit bake's dark water a
+    // channel's albedo is a few hundredths, and the varnish's highlight over it made that channel's light many times the
+    // lamp's, the river white through the dive.)
+    const LUMA = vec3(0.2126, 0.7152, 0.0722), tint = roomNow.div(albedo.max(0.05)), strength = dot(roomNow, LUMA).div(dot(albedo, LUMA).max(LIGHT_FLOOR)).min(LIGHT_MAX);
+    const lampLight = tint.div(dot(tint, LUMA).max(1e-3)).mul(strength);
     const worldLit = w.getTextureNode('output').rgb.mul(mix(vec3(1, 1, 1), lampLight.mul(WORLD_GAIN), LAMP));
     // (Faded in over the bake as it is laid in, and out as the camera leaves its table: WORLD_FADE.)
     const seen = mix(roomLit, worldLit, near.mul(WORLD_FADE));
@@ -484,7 +495,17 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
 
   // What the presses do.
   /** Tells the outer loop the picked mission (its world built from then), once for each change. */
-  const tell = () => { if (picked && picked !== told) { told = picked; controls.pick(picked); } };
+  /** The place mission `id` is played on: its chapter's area and patch (a mission's own patch where it has one). */
+  const placeKeyOf = (id: string) => { const c = chapters.find(q => q.missions.includes(id)); return `${c?.area}/${(missions[id] as Mission & { patch?: string })?.patch ?? c?.patch}`; };
+  const tell = () => {
+    if (!picked || picked === told) return;
+    // (A mission on another place than the world laid in (Lübeck's BRIDGE, on its own patch): that world handed back at
+    // once, before the outer loop frees it for the new place's (outerLoop.ts worldFor). Left laid in, the table drew the
+    // freed world, washed out over the bay with a seam at its edge, and lit the lamp for a world not the mission's.)
+    if (model && placeKeyOf(model.id) !== placeKeyOf(picked)) hideWorld();
+    told = picked;
+    controls.pick(picked);
+  };
   const tableView = () => overview(camera.aspect, room?.x(at) ?? 0);
   const pick = (id: string | null) => {
     if (!s) return;
@@ -530,10 +551,11 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** The world `tw` drawn as the table's model, over the whole of the relief's cut: laid wherever the room's pass sees
    * the relief's top (relief.ts RELIEF_MARK), lit by the lamp's light the room's pass shows on it (its pool, the flags'
    * shadows); its pass laid into the chain. */
-  const showWorld = async (tw: TableWorld) => {
+  const showWorld = async (tw: TableWorld, id: string) => {
     if (!s || !pipeline || !worldPass) return;
     const on = s;
     tw.setOnTable(true, s.relief.cut);
+    REACH.value.set(tw.box.x0 + tw.box.size / 2, -(tw.box.y0 + tw.box.size / 2), tw.reach);
     worldOn = tw;
     // (The woods' bands chosen for the table's view first: the warm-up builds what the table will draw, not a band
     // made afterwards.)
@@ -555,7 +577,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // table dark at lay-in), and, written into the relief's kept arrays and not put back when the table was freed during
     // a battle, 4 mm more at every return.)
     worldPass.scene = tw.scene;
-    model = { tw, cam: worldCam, on };
+    model = { tw, cam: worldCam, on, id };
     // (Faded in over the bake from nothing: the frames run WORLD_FADE up.)
     WORLD_FADE.value = 0; worldLeaving = false;
     // (The checks' clock: the world laid into the table (tools/smokeOwner.mjs).)
@@ -729,7 +751,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       const asked = controls.world(id), none = () => { worldless = true; tellLaid(); };
       worldless = false;
       if (!asked) none();
-      void asked?.then(tw => { if (!tw) { none(); return; } if (asking === id && s) return showWorld(tw as TableWorld); }, none);
+      void asked?.then(tw => { if (!tw) { none(); return; } if (asking === id && s) return showWorld(tw as TableWorld, id); }, none);
     }
     if (model) {
       tableCamera(model.cam, camera, reliefFrame(model.on));

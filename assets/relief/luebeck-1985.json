@@ -7,5 +7,6 @@
  },
  "width": 2048,
  "height": 1364,
- "patch": "patch-travemuende"
+ "patch": "patch-travemuende",
+ "lit": 0.3
 }
