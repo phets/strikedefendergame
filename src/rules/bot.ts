@@ -17,17 +17,19 @@
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
  *   missile, one of eight directions; for bombs, along the road either way or across it. Buys as `careful` does.
  *
- * - `defender`: plays as `aaFirst` but fills the prepared spots with ground units first (an anti-tank team, then a
+ * - `defender`: plays as `aaFirst` but drops paratroopers first (`dropTeams`: a C-130 bought, then drops on the houses
+ *   ahead of the next column; the owner's paratroopers of 2026-11-28 replaced the prepared spots and their units). Before, it filled the spots (an anti-tank team, then a
  *   tank, by turns), then buys as `aaFirst` does;
- * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win).
+ * - `unitsOnly`: never strikes; drops paratroopers whenever it can (ground forces alone must never win).
  *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
  * @module
  */
 import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
-import { isFree, placeUnit } from './ground';
+import { isFree } from './ground';
 import { limitsOf } from './pattern';
+import { placeAlong } from './road';
 
 /** A way to play. */
 export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner';
@@ -72,8 +74,8 @@ function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Ve
 /** One decision, made once a second: strikes with every asset ready, then the shopping. */
 export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'idle') return;
-  if (given === 'unitsOnly') { fillSpots(s, b, 0); return; }
-  if (given === 'defender') fillSpots(s, b, 200);
+  if (given === 'unitsOnly') { dropTeams(s, b, 0); return; }
+  if (given === 'defender') dropTeams(s, b, 200);
   const how = given === 'defender' ? 'aaFirst' : given, isLiner = given === 'liner';
   const enemies = running(s);
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
@@ -122,16 +124,25 @@ export function valueOf(b: Balance, asset: string): number {
   return (60 * w.damage * hits * w.rounds) / Math.max(1, w.rounds * a.turn + a.rearm);
 }
 
-/** Fills the free field spots with ground units while the money covers one and `reserve` more: an anti-tank team
- * and a tank by turns, the spots in the table's order. */
-function fillSpots(s: Battle, b: Balance, reserve: number): void {
-  const rows = b.units ?? [];
-  for (const sp of b.spots ?? []) {
-    if (sp.kind !== 'field' || !isFree(s, sp.id)) continue;
-    const r = rows[s.units.length % Math.max(1, rows.length)];
-    if (!r || s.money < r.price + reserve) return;
-    placeUnit(s, r.id, sp.id);
+/** The most houses a bot holds before it stops dropping. */
+const MOST_HELD = 6;
+
+/** Paratroopers (the owner's, 2026-11-28): a C-130 bought once the money covers it and `reserve` more; then, ready and
+ * with the drop's cost in hand, a drop over the free houses nearest the road of the wave to come (or the one on the
+ * map) 55 % of the way in, the line along the road through one of them, the first that every team can glide from
+ * (src/rules/ground.ts dropPlan: a drop elsewhere is refused), while fewer than MOST_HELD houses are held. */
+function dropTeams(s: Battle, b: Balance, reserve: number): void {
+  const c130 = s.fleet.find(a => a.weapon.drop);
+  if (!c130) {
+    const item = shopOf(b).find(i => b.assets.find(a => a.id === i.asset)?.weapon.drop);
+    if (item && !s.arriving.some(r => r.asset.weapon.drop) && s.money >= item.price + reserve) buy(s, item.id);
+    return;
   }
+  const r = s.routes[s.sent % s.routes.length];
+  if (!r || !isReady(s, c130) || s.units.filter(u => u.hp > 0).length >= MOST_HELD) return;
+  const mid = placeAlong(r, r.length * 0.55), dx = Math.sin(mid.heading), dy = Math.cos(mid.heading), half = 60;
+  const near = (b.spots ?? []).filter(sp => sp.kind === 'building' && isFree(s, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 8);
+  for (const sp of near) if (orderStrike(s, c130, c130.weapon, { x: sp.x - dx * half, y: sp.y - dy * half }, { x: sp.x + dx * half, y: sp.y + dy * half })) return;
 }
 
 /** Where the bot plays from: the vehicle's place now (for the tests' prints). */

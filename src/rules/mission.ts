@@ -13,7 +13,7 @@
  * @module
  */
 import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
-import type { Spot } from './ground';
+import { placesNear, PLACE_REACH } from './ground';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import type { Offer } from './chapter';
@@ -56,9 +56,6 @@ export interface Mission {
   /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
    * the third star's proof play with exactly these, tools/missions.ts). */
   expects?: string[];
-  /** Prepared spots for our ground units, by its own roads (none when absent: the table's are Geisa's places, and a
-   * mission elsewhere fell back to them 6–8 km away, the pacing check of 2026-11-28). */
-  spots?: Spot[];
   /** The hi-fi patch it is played on, of its chapter's area (the chapter's `patch` when absent): a chapter may spread
    * its missions over more than one (Lübeck Bay: the Trave mouth and the Herrenbrücke). */
   patch?: string;
@@ -81,7 +78,7 @@ function wavesOf(b: Balance, m: Mission): WavesSpec {
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
- * fleet and spots (its own only); `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
+ * and fleet (its building places come with its routes: startMission); `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
  * of `offers` (its chapter's) the upgrades the player has are laid over their rows (src/rules/upgrade.ts). */
 export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): Balance {
   const entries = m.waves.list.map(w => {
@@ -101,14 +98,16 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return at ?? null;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? [] };
+  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
- * the position by road (a route lost would shift the waves onto the wrong roads). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): { balance: Balance; battle: Battle } {
+ * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
+ * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts). */
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = [], places: readonly (readonly [number, number])[] = []): { balance: Balance; battle: Battle } {
   const balance = missionBalance(b, m, unlocked, offers), routes = routesOf(g, balance);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
+  balance.spots = placesNear(routes, places, PLACE_REACH);
   return { balance, battle: newBattle(routes, balance, m.seed) };
 }
 

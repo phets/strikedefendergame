@@ -35,6 +35,15 @@ async function roadsOf(id: string): Promise<Road[]> {
   return net.roads;
 }
 
+/** Area `id`'s building places for paratroopers (houses.json, tools/bake/houses.ts), or none if it has no file. */
+async function placesOf(id: string): Promise<[number, number][]> {
+  const url = areaFile(id, 'houses.json');
+  if (!url) return [];
+  const f = (await (await fetch(url)).json()) as { version: string; places: [number, number][] };
+  if (f.version !== 'houses-1') throw new Error(`the area's places are format ${f.version}; this game reads houses-1`);
+  return f.places;
+}
+
 /** Each area read once on the page (the world behind the table and every battle on it share it; a battle again reads
  * nothing: smoke:owner's profile of the dive, 2026-11-27). A failed read is forgotten, so the next asks again. */
 const areas = new Map<string, Promise<Area>>();
@@ -50,5 +59,5 @@ export function loadArea(id: string = DEFAULT_AREA): Promise<Area> {
 async function readArea(id: string): Promise<Area> {
   const file = (await (await fetch(fileOf(id, 'ground.json'))).json()) as AreaFile;
   const raw = await gunzip(await (await fetch(fileOf(id, 'ground.bin'))).arrayBuffer());
-  return makeArea(file, raw, await roadsOf(id));
+  return makeArea(file, raw, await roadsOf(id), await placesOf(id));
 }

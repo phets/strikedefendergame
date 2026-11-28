@@ -46,6 +46,11 @@
       "price": 500
     },
     {
+      "id": "c130",
+      "kind": "aircraft",
+      "price": 300
+    },
+    {
       "id": "hog-rounds",
       "kind": "upgrade",
       "price": 400,

@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { groundFire, hurtUnits, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { dropPlan, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
@@ -28,7 +28,13 @@ export interface GuidedSpec { lead: number; standOff: number; speed: number; onl
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
  * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
  * carries per sortie, and, for a guided missile, its flight. */
-export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec }
+export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec;
+  /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
+   * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
+  drop?: DropSpec }
+
+/** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
+export interface DropSpec { row: string; glide: number; cost: number }
 
 /** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, the
  * time it needs between passes while it has rounds left, s, its rearm once its weapon is empty, s (which refills it),
@@ -205,6 +211,9 @@ export interface Battle {
    * SHOT_S s (for the picture). */
   units: Unit[];
   unitShots: UnitShot[];
+  /** The paratroopers lost: where each team's canopy came down short of a building (game time, s; the picture leaves a
+   * white cloth there). */
+  chutes?: { x: number; y: number; t: number }[];
   /** The money now, and each sum earned (where, how much, when: the picture shows it rising from the wreck). */
   money: number;
   earned: { x: number; y: number; amount: number; t: number }[];
@@ -319,8 +328,11 @@ function breakSide(s: Battle, f: Flight): 1 | -1 {
  * approach) and the missile follows its target. One round of the weapon is spent; the asset then turns, or rearms once
  * it is empty. False (and nothing done) while it is not ready or has no round of `w`. */
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
-  if (!isReady(s, a, w)) return false;
+  if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
+  // A drop only where every team can glide to a free roof (src/rules/ground.ts dropPlan); then it is paid for.
+  if (w.drop && !dropPlan(s, s.cfg, aimsOf(w.pattern, laid, s.rng), w.drop, w.scatter)) return false;
+  if (w.drop) s.money -= w.drop.cost;
   let impactAt = s.time + w.toImpact;
   if (w.guided && a.pass) {
     const target = guidedTarget(s, start, w);
@@ -426,7 +438,11 @@ export function step(s: Battle, b: Balance): void {
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   // An aircraft shot down leaves the fleet (it can be bought again).
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
-  for (const k of s.strikes.filter(q => q.at <= s.time)) { const w = weaponOfAsset(s, k.asset); for (const p of k.impacts) burst(s, w.radius, w.damage, p, b.column.body, k.id); }
+  for (const k of s.strikes.filter(q => q.at <= s.time)) {
+    const w = weaponOfAsset(s, k.asset);
+    // Paratroopers land (each glides to a building, or is lost); anything else bursts.
+    for (const p of k.impacts) { if (w.drop) landTeam(s, b, p, w.drop); else burst(s, w.radius, w.damage, p, b.column.body, k.id); }
+  }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
   // An asset emptied and past its rearm has all its rounds again.

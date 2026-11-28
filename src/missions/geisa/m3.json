@@ -148,50 +148,6 @@
     "star": 50
   },
   "thirdStarNeeds": "second-hog",
-  "spots": [
-    {
-      "id": "s1",
-      "x": 528,
-      "y": -4711,
-      "heading": 2.042,
-      "kind": "field"
-    },
-    {
-      "id": "s2",
-      "x": 540,
-      "y": -5087,
-      "heading": -1.338,
-      "kind": "field"
-    },
-    {
-      "id": "s3",
-      "x": 500,
-      "y": -4178,
-      "heading": -1.172,
-      "kind": "field"
-    },
-    {
-      "id": "s4",
-      "x": 228,
-      "y": -3964,
-      "heading": 0.882,
-      "kind": "field"
-    },
-    {
-      "id": "e1",
-      "x": 1334,
-      "y": -4876,
-      "heading": 0.204,
-      "kind": "field"
-    },
-    {
-      "id": "e2",
-      "x": 1252,
-      "y": -3810,
-      "heading": 1.729,
-      "kind": "field"
-    }
-  ],
   "spoken": {
     "south": "from the south road",
     "northWest": "from the north-west",
