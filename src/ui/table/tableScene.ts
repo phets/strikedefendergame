@@ -37,7 +37,7 @@ export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } a
 /** The start key's size and place (x, z) on the table, m. */
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 /** The shelf's middle (z), and the room its offers share along it (x from, x to), m. */
-const SHELF = { z: 0.74, x0: -1.38, x1: 0.84 } as const;
+const SHELF = { z: 0.74, x0: -1.46, x1: 0.68 } as const;
 /** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
 const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
 
@@ -45,7 +45,7 @@ const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110
  * area), its scale, and its roads to the position (in the relief's frame). */
 interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
 /** An offer on the shelf: its tile, the turning stand, its model, its base, its tag and its lamp; when it was bought. */
-interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; base: THREE.Mesh; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
+interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; base: THREE.Mesh; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -130,13 +130,15 @@ function offerLook(o: OfferTile): { model?: string; name: string; adds: string }
 }
 
 /** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
- * length: back, to the side and a little lower, in echelon. */
-const ECHELON = { back: 0.55, side: 0.5, down: 0.12 } as const;
+ * length: back (the models' noses are toward -z), to the side and a little lower, in echelon; and the pair's heading
+ * on the shelf (rad), rocked a little either way (`rock`) instead of turning, so the two always stand side by side. */
+const ECHELON = { back: 0.5, side: 0.62, down: 0.12, heading: 0.9, rock: 0.3 } as const;
 
-/** The enamel plate set into a stand's front with an upgrade's sign: the tag's paper, its ink, unlit. */
+/** The enamel plate leaning on a stand's front with an upgrade's sign: the tag's paper in a dark rim, its ink. */
 function drawBadge(p: Pen, sign: string): void {
-  p.ground('#e3d9bc', 0.08, 3);
-  p.glyph(sign, p.w / 2, p.h / 2, p.w * 0.74, INK.dark);
+  p.rect(0, 0, p.w, p.h, '#26251f', p.w * 0.12);
+  p.rect(p.w * 0.08, p.h * 0.08, p.w * 0.84, p.h * 0.84, '#efe7cc', p.w * 0.08);
+  p.glyph(sign, p.w / 2, p.h / 2, p.w * 0.66, INK.dark);
 }
 
 /** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
@@ -187,13 +189,13 @@ function drawMission(p: Pen, t: MissionTile | undefined): void {
   });
 }
 
-/** An offer's tag: its name (and what an upgrade adds), its price; red when too dear; a green tick once bought. */
+/** An offer's tag: its name, its price, and what an upgrade adds large under the name (its sign, or +1); red when too
+ * dear; a green tick once bought. */
 function drawTag(p: Pen, o: OfferTile, k: number): void {
   const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
   p.ground('#e3d9bc', 0.08, k + 11);
-  p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: look.adds ? 330 : 520 });
-  const after = 34 + Math.min(look.adds ? 330 : 520, p.measure(look.name, 78));
-  if (look.adds === '+1') p.text('+1', after, 62, 70, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, after + 46, 56, 96, INK.dark);
+  p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: 520 });
+  if (look.adds === '+1') p.text('+1', 30, 168, 104, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, 88, 136, 112, INK.dark);
   if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }
   else p.text(`${o.price}`, p.w - 24, 142, 118, ink, FACE.num, 'right');
 }
@@ -315,8 +317,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     spin.position.set(x, y, SHELF.z - 0.06);
     const wing = unit && isPair ? await deskModel(look.model!, length).catch(() => null) : null;
     if (unit && wing) {
-      for (const c of [...unit.children]) { c.position.x -= ECHELON.side * length / 2; c.position.z += ECHELON.back * length / 2; }
-      wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, -ECHELON.back * length / 2);
+      for (const c of [...unit.children]) { c.position.x -= ECHELON.side * length / 2; c.position.z -= ECHELON.back * length / 2; }
+      wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, ECHELON.back * length / 2);
       unit.add(wing);
     }
     if (unit) { unit.position.y = isGun ? 0.014 : 0.13; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
@@ -324,10 +326,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
-    // An upgrade's sign (not another aircraft's: the pair says it) on an enamel plate set into the stand's front.
+    // An upgrade's sign (not another aircraft's: the pair says it) on an enamel plate leaning on the stand's front.
     if (look.adds && look.adds !== '+1') {
-      const badge = face(0.044, 0.044, paint(128, 128, p => drawBadge(p, look.adds)).texture);
-      badge.position.set(x, y + 0.024, SHELF.z - 0.06 + 0.064); badge.rotation.x = -0.5;
+      const badge = face(0.064, 0.064, paint(160, 160, p => drawBadge(p, look.adds)).texture);
+      badge.position.set(x, y + 0.03, SHELF.z - 0.06 + 0.082); badge.rotation.x = -0.8;
+      // (No shadow on it: under a model's shadow the paper read as a dark plate.)
+      badge.receiveShadow = false;
       scene.add(badge); dressing.push(badge);
     }
     const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
@@ -335,7 +339,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
     scene.add(base, spin, card, lampMesh, hit);
     dressing.push(base, spin, card, lampMesh);
-    shelf.set(o.id, { tile: o, spin, unit, base, tag, lamp: lampMesh, hit, boughtAt: -1 });
+    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, base, tag, lamp: lampMesh, hit, boughtAt: -1 });
   }
 
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
@@ -417,7 +421,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         s.tank.lookAt(w3.copy(p3).multiplyScalar(2).sub(q3).add(table.position));
       });
       for (const [, s] of shelf) {
-        s.spin.rotation.y = 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
+        s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
         s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
       }
