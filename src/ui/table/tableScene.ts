@@ -10,7 +10,7 @@
  * - A plate at the right: the mission picked, its three stars said (lamp, pictogram, name, target).
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
  * - The depot: a felt shelf along the near edge, a desk model of each offer turning on its stand, its tag in front
- *   (its price in dark ink; red and the model dimmed when too dear; a green tick and a gold stand once bought).
+ *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
  *
  * Everything shown comes from the chapter's model (src/game/outerModel.ts) and its missions' files; `show` draws a new
  * model over the same things. Pure picture: the screen (tableScreen.ts) owns the camera, the controls and the time.
@@ -44,8 +44,8 @@ const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110
 /** A mission's flag: its group (in the relief's frame), its pennant's painting, its pennant's middle (for the hit
  * area), its scale, and its roads to the position (in the relief's frame). */
 interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
-/** An offer on the shelf: its tile, the turning stand, its model, its base, its tag and its lamp; when it was bought. */
-interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; base: THREE.Mesh; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
+/** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
+interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -81,6 +81,29 @@ const BLINK_HZ = { slow: 1, fast: 5, near: 0.85, brighter: 1.7 } as const;
 
 /** Each area's road graph and each mission's routes on it, made once a page (src/rules/roadGraph.ts, battle.ts). */
 const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map<string, ReturnType<typeof routesOf>>();
+
+/** The walnut stands, the battle shelf's own (3D models' packed/props/stands.glb): the owner's "wood everywhere". */
+const STANDS = new URL('../../../packed/props/stands.glb', import.meta.url).href;
+/** The ring inlay's colours on a depot stand: near-black enamel, gold once the offer is bought. */
+const RING = { open: 0x0f0f0e, had: 0xa8842e } as const;
+
+/** A walnut stand for the depot, an aircraft's (with its short rod) or a gun's, standing on y = 0: the battle's parts
+ * (the ammunition pips, the mourning band, the gun's shell rack) hidden; its ring inlay given a material of its own (the
+ * table's, freed with it), to turn gold once bought. `seat`: the height its model stands at. */
+async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring: THREE.MeshStandardMaterial; seat: number }> {
+  const stand = (await loaded(STANDS)).getObjectByName(isGun ? 'stand_gun' : 'stand_air')!.clone(true);
+  stand.position.set(0, 0, 0);
+  // (Both stands' parts share their names in the file; three's loader makes the second's unique, "ring_1", "pip_2_1".)
+  const part = (name: string) => stand.children.find(o => o.name === name || o.name.startsWith(`${name}_`) && /^\d+$/.test(o.name.slice(name.length + 1)))!;
+  stand.traverse(o => {
+    if (/^(pip_\d|band|rack|shell_\d)(_\d+)?$/.test(o.name)) o.visible = false;
+    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+  });
+  const inlay = part('ring') as THREE.Mesh, ring = (inlay.material as THREE.MeshStandardMaterial).clone();
+  // (Kept where the table's freeing finds the copies it made of a model file's materials: tableScreen.ts `freeScene`.)
+  inlay.material = ring; (inlay.userData as { dark?: THREE.Material }).dark = ring;
+  return { stand, ring, seat: part('seat').position.y };
+}
 
 /** The model, the unit's short name and what an upgrade adds (a pictogram's name, or "+1") of offer `o`. */
 function offerLook(o: OfferTile): { model?: string; name: string; adds: string } {
@@ -270,8 +293,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   for (let k = 0; k < n; k++) {
     if (k) await nextFrame();
     const o = m.offers[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.014, 24), new THREE.MeshStandardMaterial({ color: 0x54523f, roughness: 0.45, metalness: 0.4 }));
-    base.position.set(x, y + 0.007, SHELF.z - 0.06); base.castShadow = true;
+    const { stand: base, ring, seat } = await depotStand(isGun);
+    base.position.set(x, y, SHELF.z - 0.06);
     // (Another aircraft, "+1", stands as a pair, each the same size: smaller, one would read as farther or a lesser type.)
     const isPair = look.adds === '+1', length = (look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82)) * (isPair ? 0.72 : 1);
     const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
@@ -282,8 +305,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, ECHELON.back * length / 2);
       unit.add(wing);
     }
-    if (unit) { unit.position.y = isGun ? 0.014 : 0.13; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
-    if (unit && !isGun) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.13, 6), base.material); rod.position.set(x, y + 0.07, SHELF.z - 0.06); scene.add(rod); dressing.push(rod); }
+    if (unit) { unit.position.y = seat; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
@@ -300,7 +322,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
     scene.add(base, spin, card, lampMesh, hit);
     dressing.push(base, spin, card, lampMesh);
-    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, base, tag, lamp: lampMesh, hit, boughtAt: -1 });
+    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1 });
   }
 
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
@@ -356,7 +378,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         if (o.isHad && !s.tile.isHad) s.boughtAt = t;
         s.tile = o;
         once(`tag ${o.id}`, [o], () => s.tag.redraw(p => drawTag(p, o, k)));
-        (s.base.material as THREE.MeshStandardMaterial).color.set(o.isHad ? 0xa8842e : 0x54523f);
+        s.ring.color.set(o.isHad ? RING.had : RING.open);
         s.lamp.visible = o.isHad;
         dim(s.unit, !o.isHad && !o.canBuy);
       });
