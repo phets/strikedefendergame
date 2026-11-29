@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { convertToTexture, densityFogFactor, Fn, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, densityFogFactor, Fn, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -28,10 +28,6 @@ import { GRADE, graded as gradeOf } from './grade';
 import { lookGrade } from './battleLook';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
-
-/** The marks' colours into the world's light: their saturation and brightness lifted so a screen colour reads as about
- * itself after the grade and AgX. */
-const MARK = { gain: 1, sat: 1.4 } as const;
 
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
 export const SUN = { el: 38, az: 200 } as const;
@@ -134,10 +130,12 @@ export function writesNormal(material: Pick<THREE.Material, 'transparent' | 'dep
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
  * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX at the end.
- * `marks` (src/render/marks) are painted into the world's light before the grade, so they go through TRAA, the mood and
- * the tilt-shift with it, and the overlay lies over them. */
-export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }, marks?: { gpu: MarkGpu; u: MarkUniforms }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; setScale(scale: number): void; dispose(): void } {
+ * `marks` (src/render/marks) are laid on the finished picture after AgX, in the screen's colours (the owner's AAA
+ * standard: crisp, in their exact colours, running or paused), hidden by the world by its depth, under the overlay. */
+export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }, marks?: { gpu: MarkGpu; u: MarkUniforms }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; setScale(scale: number): void; dispose(): void; readonly output: { readonly node: THREE.Node | null; readonly transformed: boolean } } {
   const pipeline = new THREE.RenderPipeline(renderer);
+  // (AgX and the screen's colour space applied in the last pass by `screen`, so the marks are laid after them.)
+  pipeline.outputColorTransform = false;
   // The picture's mood (the lead, 2026-11-26: "on pause the scene visibly changes ... a short hit treatment when the
   // held position takes damage. Cheap at rung 0"): two numbers into the one pass every rung already makes, so no
   // shader is built again when they change. Paused (0 to 1): the colour drained to 40 %, a tenth darker, the edges
@@ -204,18 +202,25 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   gtao.radius.value = tuned('aoRadius', 2.5);
   // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
   // its shadow).
-  // The marks (src/render/marks), painted into the world's own light before the grade, TRAA, the mood and the
-  // tilt-shift (the owner's decision, 2026-11-28: paint on the world, not phosphor over it), laid in a display-like
-  // space (markNode.ts); their screen colours made richer and brighter by MARK so they read after AgX, which greys
-  // bright colour; the plain chain's depth may be drawn below the canvas's size (`lowScale`).
-  const markGain = uniform(tuned('marksGain', MARK.gain)), markSat = uniform(tuned('marksSat', MARK.sat)), lowScale = uniform(1);
-  const toWorld = (rgb: THREE.Node<'vec3'>) => saturation(rgb, markSat).mul(markGain) as unknown as THREE.Node<'vec3'>;
-  const painted = (c: THREE.Node<'vec3'>, d: THREE.Node | null, scale: THREE.Node<'float'>) => (marks && d ? marksOver(marks.gpu, marks.u, c, d as THREE.TextureNode, scale, toWorld) : c);
-  const withAo = grade(painted(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)), depth, float(1)));
+  const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)));
+  // (The plain chain's picture, and its depth, may be drawn below the canvas's size: `lowScale` of it.)
+  const lowScale = uniform(1);
   // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
   // written, no occlusion, no TRAA.
   const plainPass = pass(scene, camera), plain = plainPass.getTextureNode('output'), plainDepth = marks ? plainPass.getTextureNode('depth') : null;
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
+  /** The finished picture on the screen: `world` with the overlay over it, AgX and the screen's colour space; the marks
+   * (src/render/marks: the call's lane and path, the countdown, the threat signs) laid between the two after AgX, in
+   * their own colours, untouched by the grade, the drain and the tone map (the owner's AAA standard, 2026-11-29: the
+   * countdown's amber read brown, the path grey-green while paused, the threat red salmon), still hidden by the world
+   * through the scene's depth `d` (drawn at `scale` of the canvas). The overlay (the watch, the shelf) stays in front:
+   * the marks' change to the picture weighed by what the overlay leaves of it. */
+  const screen = (world: THREE.Node<'vec4'>, d: THREE.Node | null, scale: THREE.Node<'float'>): THREE.Node<'vec4'> => {
+    const shown = renderOutput(over(world)) as unknown as THREE.Node<'vec4'>;
+    if (!marks || !d) return shown;
+    const bare = ui ? (renderOutput(world) as unknown as THREE.Node<'vec4'>).rgb : shown.rgb, marked = marksOver(marks.gpu, marks.u, bare, d as THREE.TextureNode, scale);
+    return vec4(ui ? shown.rgb.add(marked.sub(bare).mul(float(1).sub(ui.a))) : marked, 1) as unknown as THREE.Node<'vec4'>;
+  };
   // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
   // picture less a quarter of its four neighbours, each a pixel away.
   // (The plain chain's picture may be drawn below the canvas's size (`setScale`): the last pass, the marks and the
@@ -225,7 +230,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
   const made: { dispose(): void }[] = [];
   const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
-    const graded = o.ao ? withAo : o.traa ? grade(painted(color.rgb, depth, float(1))) : grade(painted(o.sharpen ? sharp : plain.rgb, plainDepth, lowScale));
+    const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
     const traaNode = o.traa ? traa(graded, depth, cameraMotion, camera) : null;
@@ -234,17 +239,20 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const fxaaNode = !traaNode && o.fxaa ? fxaa(vec4(graded, 1)) : null;
     if (fxaaNode) made.push(fxaaNode as unknown as { dispose(): void }, (fxaaNode as unknown as { textureNode: { dispose(): void } }).textureNode);
     const world = lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded)));
-    // (The overlay (the watch) laid over the finished world, before AgX: the last thing drawn.)
-    pipeline.outputNode = over(world) as THREE.Node;
+    // (The overlay (the watch) laid over the finished world, before AgX, and the marks after it: the last things drawn.)
+    const full = o.ao || o.traa;
+    pipeline.outputNode = screen(world, full ? depth : plainDepth, full ? float(1) : lowScale) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
   return {
+    // (For the tests: the last pass's node, and whether the pipeline tone maps it itself.)
+    get output() { return { node: pipeline.outputNode, transformed: pipeline.outputColorTransform }; },
     render: async () => { track(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
     setMood: (p, h, g = 0, k = 0) => {
       paused.value = p; hit.value = h; graded.value = g; dip.value = k;
-      // (The marks inked `keep` pushed against the drain by its own amounts: mood()'s saturation and darkening.)
+      // (The drain undone by its own amounts, mood()'s saturation and darkening, for the wave board (app.ts).)
       if (marks) { marks.u.undrainSat.value = 1 / Math.max(0.2, 1 - p * 0.6 - g * 0.15); marks.u.undrainGain.value = 1 / Math.max(0.5, 1 - p * 0.1 - g * 0.1); }
     },
     // (The plain chain's picture drawn at `scale` of the canvas: the low rungs' full-size marks and overlay.)

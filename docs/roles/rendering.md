@@ -33,11 +33,20 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-29)
 
+- **The marks' colours** (`look/mark-colours`): the marks layer (`src/render/marks/markNode.ts`) is laid on the
+  finished picture in dayPost's last pass, after the grade, TRAA, the mood (the pause's drain, the hit band), the
+  tilt-shift and AgX, in the screen's own colours: `pipeline.outputColorTransform = false` and `renderOutput` called by
+  `screen()` in daylight.ts. The overlay (watch, shelf) is tone-mapped with the world as before and stays in front: the
+  marks' change weighed by `1 − overlay alpha`. Occlusion still reads the scene's depth (full chain: the TRAA-jittered
+  depth; plain rungs: `plainDepth` at `lowScale`). No new material or pass: the same quad's shader, warmed by the
+  warm-up's draws through the chain. Traps: the marks' old `paint` path (sat 1.4, display-like space) and the `keep`
+  undrain in the shader are gone; `undrainSat/Gain` stay in markUniforms for the 3D wave board (app.ts). The marks are
+  no longer blurred by the tilt-shift or darkened by the lamp's pool and the paused vignette: on purpose.
 - **Landed:** #292, the shelf gun's firing (a muzzle flash, a stronger grey puff, a dust ring). Trap found there: three's
   GLTFLoader renames repeated node names (`turret`, `turret_1`, `turret_2`), and the near level, the one shown, gets
   the `_2` names, so a lookup by the plain name finds nothing. `partOf` in `shelf.ts` matches without the suffix.
   The shelf's propellers (`/^prop_\d$/`) may have the same trap; that's unchecked.
-- **In flight:** hurt enemy vehicles smoke and nearly dead ones burn (`src/render/units/hurtSmoke.ts`, drawn by
+- **Landed:** #303, hurt enemy vehicles smoke and nearly dead ones burn (`src/render/units/hurtSmoke.ts`, drawn by
   `smoke.ts`). It reads the health share the rules give each `UnitPose`, with the cut points in `balance.json` (Gameplay's: 0.99, any hit smokes; 0.35, the second hit burns)
   `column.hurt` (`smokeBelow`, `burnBelow`). It reuses smoke.ts's puffs and glows, so there's no new material and
   nothing new to warm. A moving vehicle's puffs are laid behind it along its heading by its speed, so the stream
@@ -46,5 +55,4 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Next:**
   - Marks PR 3 (the forecast loss by gun and missile, and the hit vignette).
   - The debris wiring for #154 (wreck parts).
-  - Optional: a post-tone-map pass for the threat red and the paused gold, if the owner says yes.
 - `look/start-frame` was closed: #274's fix made it unnecessary.
