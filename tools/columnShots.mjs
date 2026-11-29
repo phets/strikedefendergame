@@ -50,7 +50,7 @@ const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const tick = () => { const n = performance.now(); g.push(n - last); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ mean: +(g.reduce((a, b) => a + b, 0) / g.length).toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), worst: +g[g.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }), ms);
   // (Over an anti-aircraft vehicle: the camera is over its place at the impact, so the call is drawn across the
   // screen's middle.)
-  const ahead = AA || PICK !== 'hog' ? { a: { x: 590, y: 360 }, b: { x: 690, y: 360 } } : await page.evaluate(() => window.__strike.aheadOfLead());
+  const ahead = AA || PICK !== 'hog' ? { a: { x: VW / 2 - 50, y: VH / 2 }, b: { x: VW / 2 + 50, y: VH / 2 } } : await page.evaluate(() => window.__strike.aheadOfLead());
   const mid = { x: (ahead.a.x + ahead.b.x) / 2, y: (ahead.a.y + ahead.b.y) / 2 };
   const shot = async (name, wait = 500, timed = true) => {
     await page.waitForTimeout(wait);
@@ -100,6 +100,8 @@ const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   await page.mouse.move(mid.x, mid.y, { steps: 5 });
   await shot('live');
   // (A drop: the teams landed and their houses held, the battle run on HELD_MS.)
+  // (A drop: the cold side, the camera over the position away from the town, the drop still aimed at the screen's middle.)
+  if (PICK !== 'hog' && process.env.COLD) { await page.evaluate(() => window.__strike.lookAtPosition(Number(1400))); await page.mouse.move(VW / 2, VH / 2, { steps: 3 }); await shot('cold', 900); }
   if (PICK !== 'hog') { await page.mouse.move(20, VH - 20); console.log(`columnShots: strikes after the release ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced(), money: window.__strike.money() }))}`); await page.waitForTimeout(Number(process.env.HELD_MS ?? 90000)); console.log(`columnShots: then ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced() }))}`); await shot('held'); }
   }
 } finally {

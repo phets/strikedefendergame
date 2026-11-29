@@ -35,6 +35,9 @@ export interface DropView { aims: XY[]; houses: (DropHouse | null)[]; isValid: b
 
 /** The spec's colours. */
 export const DROP_INK = { blue: '74,138,216', rim: '120,180,255', line: '150,205,255', light: '234,244,255', canopy: '190,220,255', refused: '178,182,188', mast: '20,26,34' } as const;
+/** The lit house's own light (the lead's review of #277: lit like a house, warm, never the reachable rims' blue): its
+ * spill on the ground, its roof's glow, its roof's lit edge. */
+export const LIT = { spill: '255,186,104', glow: '255,206,140', edge: '255,236,200' } as const;
 /** The canopy: its real span (m), its height of its width, the width under which it is drawn simplified, the least
  * width and height, px; the space over the pennant's top (px at L 1, least). */
 const DOME = { span: 9, high: 0.45, far: 40, least: { w: 30, h: 14 }, gap: 36, gapLeast: 10, pad: 3 } as const;
@@ -83,10 +86,12 @@ function litHouse(layer: MarkLayer, c: DropContext, p: Placed, strength: number)
   const h = p.house, ring = Array.from({ length: h.ring.length / 2 + 1 }, (_, k) => ({ x: h.ring[(2 * k) % h.ring.length]!, y: h.ring[(2 * k + 1) % h.ring.length]! }));
   const reach = Math.max(...ring.map(q => Math.hypot(q.x - h.centre.x, q.y - h.centre.y))), spill = Math.max(reach * 1.5, 13 * p.mpp);
   const keep = (ink: Ink): Ink => ({ ...ink, alpha: (ink.alpha ?? 1) * strength, keep: true });
-  layer.ground.disc(h.centre, spill, keep({ rgb: DROP_INK.rim, alpha: 0.35, metres: spill * 0.7 }));
-  layer.ground.polyline(ring, keep({ rgb: DROP_INK.rim, alpha: 0.8, width: p.l > 0.6 ? 9 : 6, glow: 1 }));
-  layer.ground.roof(h.ring, h.high, keep({ rgb: DROP_INK.blue, alpha: 0.55 }));
-  layer.ground.roof(h.ring, h.high, keep({ rgb: DROP_INK.light, width: p.l > 0.6 ? 2.2 : 1.6 }));
+  // (Lit warm: a soft spill of house light on the ground round it, a low warm glow round its foot, its roof warmed and
+  // its edge catching the light.)
+  layer.ground.disc(h.centre, spill, keep({ rgb: LIT.spill, alpha: 0.32, metres: spill }));
+  layer.ground.polyline(ring, keep({ rgb: LIT.spill, alpha: 0.45, width: p.l > 0.6 ? 7 : 5, glow: 1 }));
+  layer.ground.roof(h.ring, h.high, keep({ rgb: LIT.glow, alpha: 0.32 }));
+  layer.ground.roof(h.ring, h.high, keep({ rgb: LIT.edge, alpha: 0.9, width: p.l > 0.6 ? 2 : 1.5 }));
   // The pennant: a dark mast on the roof, a blue cloth with a light edge, the team's pips printed on it.
   const top = { x: 0, y: -p.mast }, tip = { x: p.cloth, y: -p.mast + p.cloth * 0.32 }, foot = { x: 0, y: -p.mast + p.cloth * 0.64 };
   layer.screen.segment({ x: 0, y: 0 }, top, keep({ rgb: DROP_INK.mast, width: 2.5 }), p.anchor);

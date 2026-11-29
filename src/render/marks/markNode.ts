@@ -97,7 +97,11 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const q0 = onPlane(ndc), jac = { x: onPlane(ndc.add(vec2(float(2).div(u.view.x), 0))).sub(q0), y: onPlane(ndc.sub(vec2(0, float(2).div(u.view.y)))).sub(q0) };
       const q = vec2(p.x, p.z.negate());
       // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
-      If(u.field.greaterThan(0), () => { groundField(col, texture(gpu.field).sample(q.sub(box.xy).div(box.z)).level(float(0)).x, u.field, screenUV.mul(u.view), !!paint); });
+      // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
+      const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
+      If(u.field.greaterThan(0).and(inBox).and(hiddenShare.lessThan(0.99)).and(far.lessThan(0.999999)), () => {
+        groundField(col, texture(gpu.field).sample(fieldAt).level(float(0)).x, u.field.mul(float(1).sub(smoothstep(FIELD_NEAR * 0.6, FIELD_NEAR, length(p.sub(u.eye))))), !!paint);
+      });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
@@ -117,13 +121,16 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
 /** The drop's ground (the UI expert's spec, item 4): warm, within reach of a free roof, sand at 10 %; cold, the rest,
  * `#181e28` at 38 % with a hatch at 40°, a line every 8 px; `warm` the field there (0 cold, 1 warm), `on` how far it is
  * shown. In a display-like space where `display` (the marks painted into the world). */
-const FIELD_LOOK = { sand: [232, 214, 160], warm: 0.1, cold: [24, 30, 40], dark: 0.38, pitch: 8, line: 0.22, angle: (40 * Math.PI) / 180 } as const;
-function groundField(col: THREE.Node<'vec3'>, warm: F, on: F, px: V2, display: boolean): void {
+const FIELD_LOOK = { sand: [240, 214, 160], warm: 0.08, cool: [150, 165, 185], coolMix: 0.18, drain: 0.45, dark: 0.12 } as const;
+/** How far from the eye the field is laid, m (past it, the haze: faded out from 60 % of it). */
+const FIELD_NEAR = 6000;
+/** The lead's review of #277: a quiet cue, no stripes. Warm: the near reach a touch of sand. Cold: the ground drained
+ * toward its grey, cooled and a little darker. The edge between is the field's own soft one. */
+function groundField(col: THREE.Node<'vec3'>, warm: F, on: F, display: boolean): void {
   const toCol = (rgb: readonly number[]) => { const c = vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255); return display ? c : c.pow(vec3(2.2)); };
-  const along = dot(px, vec2(Math.cos(FIELD_LOOK.angle), Math.sin(FIELD_LOOK.angle))).div(FIELD_LOOK.pitch);
-  const hatch = select(fract(along).lessThan(FIELD_LOOK.line), float(1), float(0)), cold = float(1).sub(warm).mul(on);
+  const cold = float(1).sub(warm).mul(on), grey = vec3(dot(col, vec3(0.299, 0.587, 0.114)));
   col.assign(mix(col, toCol(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm)));
-  col.assign(mix(col, toCol(FIELD_LOOK.cold), cold.mul(FIELD_LOOK.dark).mul(hatch.mul(0.5).add(0.75))));
+  col.assign(mix(col, mix(grey, toCol(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain)));
 }
 
 /** The textures a tile's shapes are read from. */
