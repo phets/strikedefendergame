@@ -3,9 +3,9 @@
  * (512 × 320 px WebP with alpha, drawn under the game's light by tools/look/portraits.mjs from the packed models; the
  * artillery's from simple shapes, no model of them being packed), inside both single-file builds.
  *
- * - `PORTRAITS` by model id: a10, f16, f111, f4g, b52, ah1 (the aircraft), m1, m3 (the Abrams, the Bradley), m102,
+ * - `PORTRAITS` by model id: a10, f16, f111, f4g, b52, ah1, c130 (the aircraft), m1, m3 (the Abrams, the Bradley), m102,
  *   m110 (the light and heavy artillery's pieces).
- * - `portraitOf(id)` by a balance asset's id (hog, viper, pig, weasel, buff, cobra, light, heavy; a copy's `-<n>` is
+ * - `portraitOf(id)` by a balance asset's id (hog, viper, pig, weasel, buff, cobra, c130, light, heavy; a copy's `-<n>` is
  *   dropped), a vehicle type (m1, m3) or a model id.
  *
  * @module

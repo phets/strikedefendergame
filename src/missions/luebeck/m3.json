@@ -134,7 +134,8 @@
   "expects": [
     "heavy",
     "viper",
-    "weasel"
+    "weasel",
+    "c130"
   ],
   "stars": [
     {
@@ -151,22 +152,6 @@
     "star": 55
   },
   "thirdStarNeeds": "second-viper",
-  "spots": [
-    {
-      "id": "b1",
-      "x": -6025,
-      "y": -3633,
-      "heading": -0.705,
-      "kind": "field"
-    },
-    {
-      "id": "b2",
-      "x": -6092,
-      "y": -3689,
-      "heading": -0.581,
-      "kind": "field"
-    }
-  ],
   "spoken": {
     "schlutup": "from Schlutup, along the south bank"
   },

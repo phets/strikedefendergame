@@ -21,7 +21,7 @@ import * as THREE from 'three/webgpu';
 import { CELL, PICTURE_PX, layoutText, sharedAtlas, type Atlas, type TextSet } from './faces';
 
 /** The shapes' kinds (markNode.ts draws each). */
-export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7 } as const;
+export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7, roof: 8, dome: 9 } as const;
 /** Texels a shape takes in the shapes' texture, and the texture's size (SHAPE_ROW shapes a row). */
 export const TEXELS = 5, SHAPE_ROW = 64, SHAPE_ROWS = 32;
 /** The ground's tiles a side, and the screen's tile, px (TILES a side at most). */
@@ -32,6 +32,8 @@ export const LIST_ROW = 1024, LIST_ROWS = 64;
 export const ANCHORS = 64;
 /** The ground's heights a side (the faint test under trees and roofs). */
 export const HEIGHTS = 512;
+/** The ground's field a side (the drop's warm and cold ground: near a free roof or not). */
+export const FIELD = 256;
 
 /** How a shape is drawn: its colour "r,g,b" and strength, its width (px on the screen at least; wider where `metres`
  * wide is), its dashes (px, on and off), its dark under-stroke (px wider each side, and how dark), its glow (0 none, 1
@@ -56,7 +58,12 @@ export interface MarkLayer {
   begin(): void;
   /** The ground's shapes, m: a segment, an arc (from and to in turns from north, clockwise), a filled disc, a quadratic
    * curve from `a` to `b` pulled toward `via`, a polyline. */
-  ground: { segment(a: Pt, b: Pt, ink: Ink): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink): void; disc(c: Pt, r: number, ink: Ink): void; quad(a: Pt, via: Pt, b: Pt, ink: Ink): void; polyline(points: readonly Pt[], ink: Ink): void };
+  ground: {
+    segment(a: Pt, b: Pt, ink: Ink): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink): void; disc(c: Pt, r: number, ink: Ink): void; quad(a: Pt, via: Pt, b: Pt, ink: Ink): void; polyline(points: readonly Pt[], ink: Ink): void;
+    /** A building's roof faces tinted (its outline, x and y pairs, m, and its height, m: what is seen inside its
+     * smallest box and over half its height), or only their edge, `ink.width` px wide, inside it. */
+    roof(ring: ArrayLike<number>, high: number, ink: Ink): void;
+  };
   /** The screen's shapes, px (from `anchor`'s point on the screen where one is given: anchorAt's; else from the screen's
    * top left): a segment, an arc (turns from +x toward +y),
    * a filled disc, a filled triangle, a rectangle (filled where `ink.width` is not given; corners rounded `round` px), a
@@ -70,6 +77,9 @@ export interface MarkLayer {
     /** A picture of the atlas (faces.ts loadPictures) centred on `at`, `px` wide (its longer side), mirrored by `flip`;
      * false when the atlas has not got it (the caller draws something plainer). */
     picture(at: Pt, name: string, set: { px: number; flip?: boolean; bold?: number; ink: Ink }, anchor?: number): boolean;
+    /** A dome over the rim's middle `at` (a canopy): `half` its half width, `high` its height, px; filled, or only its
+     * edge where `ink.width` is given. */
+    dome(at: Pt, half: number, high: number, ink: Ink, anchor?: number): void;
   };
   /** A point in the world (m, z up) the screen's shapes are held to: faint where the scene hides it. -1 when full. */
   anchorAt(p: { x: number; y: number; z: number }): number;
@@ -78,6 +88,9 @@ export interface MarkLayer {
   /** The ground's heights (the faint test) from `heightAt` over the layer's box, `step` awaited between slices (a world
    * built behind the table). */
   setGround(heightAt: (x: number, y: number) => number, step?: () => Promise<void>): Promise<void>;
+  /** The ground's field: warm within `reach` m of any of `points` (a soft edge `soft` m wide), cold elsewhere; sent
+   * only when the points change. */
+  setField(points: readonly Pt[], reach: number, soft?: number): void;
   /** What is under screen point `px`: the id of the topmost screen shape with one within `slop` px, else the nearest
    * ground shape's with one within `slop` px of `ground` (the point under the press, m; `mpp` its metres a px). */
   pick(px: Pt, ground: Pt | null, mpp: number, slop?: number): string | null;
@@ -85,7 +98,7 @@ export interface MarkLayer {
 
 /** What the last pass reads. */
 export interface MarkGpu {
-  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture;
+  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture; field: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
   box: { x0: number; y0: number; size: number };
 }
@@ -97,6 +110,40 @@ const rgbOf = (s: string): [number, number, number] => { const [r = 0, g = 0, b 
 function curve(a: Pt, via: Pt, b: Pt): number[] {
   const len = Math.hypot(b.x - a.x, b.y - a.y), bend = Math.hypot(a.x - 2 * via.x + b.x, a.y - 2 * via.y + b.y), nudge = bend < 1e-3 * len ? 2e-3 * len : 0;
   return [a.x, a.y, via.x - ((b.y - a.y) / Math.max(len, 1e-9)) * nudge, via.y + ((b.x - a.x) / Math.max(len, 1e-9)) * nudge, b.x, b.y];
+}
+
+/** The field over `box` (FIELD a side, rows from y0): 255 within `reach` m of a point, 0 past `reach` + `soft`, eased
+ * between (each point stamps only the texels it reaches). */
+export function fillField(data: Uint8Array, box: { x0: number; y0: number; size: number }, points: readonly Pt[], reach: number, soft: number): void {
+  data.fill(0);
+  const cell = box.size / FIELD, far = reach + soft;
+  for (const p of points) {
+    const i0 = Math.max(0, Math.floor((p.x - far - box.x0) / cell)), i1 = Math.min(FIELD - 1, Math.ceil((p.x + far - box.x0) / cell));
+    const j0 = Math.max(0, Math.floor((p.y - far - box.y0) / cell)), j1 = Math.min(FIELD - 1, Math.ceil((p.y + far - box.y0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(box.x0 + (i + 0.5) * cell - p.x, box.y0 + (j + 0.5) * cell - p.y), t = Math.min(1, Math.max(0, (far - d) / Math.max(1e-6, soft)));
+      const v = Math.round(255 * t * t * (3 - 2 * t)), k = j * FIELD + i;
+      if (v > data[k]!) data[k] = v;
+    }
+  }
+}
+
+/** How far behind a roof the ground its pixels are binned by may lie, m. */
+const ROOF_REACH = 40;
+
+/** A building outline's smallest box: its centre, half sizes and the cos and sin of its turn (one edge's way each tried). */
+export function boxOf(ring: ArrayLike<number>): number[] {
+  const n = ring.length / 2;
+  let best = [0, 0, 0, 0, 1, 0], area = Infinity;
+  for (let k = 0; k < n; k++) {
+    const dx = ring[2 * ((k + 1) % n)]! - ring[2 * k]!, dy = ring[2 * ((k + 1) % n) + 1]! - ring[2 * k + 1]!, len = Math.hypot(dx, dy);
+    if (len < 1e-6) continue;
+    const c = dx / len, s = dy / len;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (let j = 0; j < n; j++) { const x = ring[2 * j]!, y = ring[2 * j + 1]!, u = x * c + y * s, v = y * c - x * s; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    if ((u1 - u0) * (v1 - v0) < area) { area = (u1 - u0) * (v1 - v0); const u = (u0 + u1) / 2, v = (v0 + v1) / 2; best = [u * c - v * s, u * s + v * c, (u1 - u0) / 2, (v1 - v0) / 2, c, s]; }
+  }
+  return best;
 }
 
 /** A float texture `w` × `h` of `channels`. */
@@ -113,8 +160,12 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     shapes: floatTexture(SHAPE_ROW * TEXELS, SHAPE_ROWS, 4), heads: floatTexture(TILES * 2, TILES, 4), list: floatTexture(LIST_ROW, LIST_ROWS, 1),
     anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,
     heights: new THREE.DataTexture(new Uint16Array(HEIGHTS * HEIGHTS), HEIGHTS, HEIGHTS, THREE.RedFormat, THREE.HalfFloatType),
+    field: new THREE.DataTexture(new Uint8Array(FIELD * FIELD), FIELD, FIELD, THREE.RedFormat, THREE.UnsignedByteType),
   };
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
+  gpu.field.minFilter = gpu.field.magFilter = THREE.LinearFilter;
+  gpu.field.needsUpdate = true;
+  let fieldKey = '';
   const shapes: Shape[] = [], anchors: { x: number; y: number; z: number }[] = [];
   const add = (space: 0 | 1, kind: number, p: number[], ink: Ink, anchor = -1) => { if (shapes.length < SHAPE_ROW * SHAPE_ROWS) shapes.push({ space, kind, p, ink, anchor }); };
   // (A polyline's segments carry how far along it each starts, so its dashes run on.)
@@ -147,6 +198,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       disc: (c, r, ink) => add(0, KIND.disc, [c.x, c.y, r, 0, 0, 0], ink),
       quad: (a, via, b, ink) => add(0, KIND.quad, curve(a, via, b), ink),
       polyline: (points, ink) => polyline(0, points, ink),
+      // (Its height carried as the ink's metres: half of it is the shader's eaves.)
+      roof: (ring, high, ink) => add(0, KIND.roof, boxOf(ring), { ...ink, metres: high }),
     },
     screen: {
       segment: (a, b, ink, anchor) => add(1, KIND.segment, [a.x, a.y, b.x, b.y, 0, 0], ink, anchor),
@@ -158,6 +211,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       polyline: (points, ink, anchor) => polyline(1, points, ink, anchor),
       text,
       glyph: (at, name, set, anchor) => text(at, name, { face: set.face ?? 'stencil', px: set.px, align: 'centre', ink: set.ink }, anchor),
+      dome: (at, half, high, ink, anchor) => add(1, KIND.dome, [at.x, at.y, half, high, 0, 0], ink, anchor),
       picture: (at, name, set, anchor) => {
         const cell = atlas.cells.get(`pic:${name}`), half = (set.px * CELL) / PICTURE_PX / 2;
         if (!cell) return false;
@@ -184,6 +238,13 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       gpu.heights.needsUpdate = true;
     },
     pick: (px, ground, mpp, slop = 8) => pickShape(sentShapes, px, ground, mpp, slop),
+    setField(points, reach, soft = 20) {
+      const key = `${reach} ${soft} ${points.map(p => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' ')}`;
+      if (key === fieldKey) return;
+      fieldKey = key;
+      fillField(gpu.field.image.data as Uint8Array, box, points, reach, soft);
+      gpu.field.needsUpdate = true;
+    },
   };
   return layer;
 }
@@ -234,7 +295,8 @@ function binShapes(shapes: readonly Shape[], camera: THREE.PerspectiveCamera, w:
     const [x0, y0, x1, y1] = reachOf(s);
     if (s.space === 0) {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * perPx);
-      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2;
+      // (A roof's pixels find their tile by the ground behind them, along the ray: as far again as a tall house.)
+      const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
       cover(lists, 0, k, (x0 - pad - box.x0) / tile, (y0 - pad - box.y0) / tile, (x1 + pad - box.x0) / tile, (y1 + pad - box.y0) / tile, TILES, TILES);
     } else {
       const pad = (s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0);
@@ -254,6 +316,8 @@ function reachOf(s: Shape): [number, number, number, number] {
   const p = s.p;
   if (s.kind === KIND.arc || s.kind === KIND.disc) return [p[0]! - p[2]!, p[1]! - p[2]!, p[0]! + p[2]!, p[1]! + p[2]!];
   if (s.kind === KIND.rect) return [p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]! + p[3]!];
+  if (s.kind === KIND.dome) return [p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]!];
+  if (s.kind === KIND.roof) { const r = Math.hypot(p[2]!, p[3]!); return [p[0]! - r, p[1]! - r, p[0]! + r, p[1]! + r]; }
   const three = s.kind === KIND.triangle || s.kind === KIND.quad, xs = three ? [p[0]!, p[2]!, p[4]!] : [p[0]!, p[2]!], ys = three ? [p[1]!, p[3]!, p[5]!] : [p[1]!, p[3]!];
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
