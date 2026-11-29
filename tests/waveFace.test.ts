@@ -14,8 +14,10 @@ describe('the wave board\'s face', () => {
     expect(rowsOf(countsOf(['t72', 't72'], {}))).toEqual([{ kind: 'armour', n: 2 }]);
     expect(rowsOf([])).toEqual([]);
   });
-  it('holds at most three rows', () => {
-    expect(rowsOf([{ n: 1, kind: 'gun' }, { n: 2, kind: 'gun' }, { n: 1, kind: 'missile' }, { n: 4, kind: null }])).toHaveLength(3);
+  it('holds at most four rows, the armoured infantry after the armour', () => {
+    const counts = countsOf(['t72', 'btr60', 'btr60', 'zsu234', 'sa9', 'sa9'], { zsu234: 'gun', sa9: 'missile', btr60: 'mech' });
+    expect(rowsOf(counts)).toEqual([{ kind: 'gun', n: 1 }, { kind: 'missile', n: 2 }, { kind: 'armour', n: 1 }, { kind: 'mech', n: 2 }]);
+    expect(rowsOf([{ n: 1, kind: 'gun' }, { n: 2, kind: 'gun' }, { n: 1, kind: 'missile' }, { n: 4, kind: null }, { n: 3, kind: 'mech' }])).toHaveLength(4);
   });
   it('counts down as m:ss, rounding up, never below zero', () => {
     expect(mmss(40)).toBe('0:40');

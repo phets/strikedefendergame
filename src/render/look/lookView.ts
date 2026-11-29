@@ -548,6 +548,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     backend: 'webgpu',
     overlay: look.overlay,
     props,
+    ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
     draw(s: Snapshot) {

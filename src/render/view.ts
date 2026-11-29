@@ -117,6 +117,9 @@ export interface View {
   /** What the page stands in the world, lit and hidden by it as the scene is (the next wave's board): a group in the
    * scene's frame (three's: the rules' (x, y, z) at (x, z, −y)), drawn each frame it is drawn. */
   readonly props?: THREE.Group;
+  /** The pause's drain pushed back (the marks' `keep`, markNode.ts): what the page's props multiply their saturation and
+   * brightness by to keep their colours while paused; none where the view has no marks. */
+  readonly undrain?: { sat: { value: number }; gain: { value: number } };
   dispose(): void;
 }
 
