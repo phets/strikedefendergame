@@ -22,6 +22,10 @@ toward +Z.
         - **UV:** 0 to 1 over exactly the 1 × 1 square: u to the right, v up. printOn's square is x = u and y = 1 − v.
         - **Place:** its middle is 1.05 above the foot and 0.076 in front of the hinge.
         - **Dent:** a slight dent (1.8 cm) is pressed in low on the right, at (0.74, 0.23) in UV. The print follows it.
+          The plate's front is open behind the face, so the dent lies inside the plate's 2.2 cm and no steel shows
+          through the print; the rim round it stays.
+        - **v up in the file:** glTF's v is written so that it runs up (0 at the square's foot), so printOn's y = 1 − v
+          needs no flip.
 
 ## Materials
 

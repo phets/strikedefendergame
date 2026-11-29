@@ -145,17 +145,29 @@ obj("mount_mesh", bm, mount)
 gun = empty("gun", (0, 0, PIVOT[2] - 1.5), mount)
 bm = bmesh.new()
 box(bm, (0, -0.5, 0), (0.7, 1.25, 0.62), "paint")                    # the cradle and the breech ring
-box(bm, (0, -1.25, 0.02), (0.56, 0.35, 0.5), "steel")                # the breech block
 for z in (0.3, -0.3):                                                # the recoil and recuperator cylinders
     cyl(bm, (0, -0.9, z), (0, 1.6, z), 0.11, 10, "paint")
 cyl(bm, (0, 0.1, 0), (0, 1.7, 0), 0.3, 16, "paint")                  # the cradle's sleeve
+
+
+def raised(bm):
+    """The pose: the parts raised ELEV about the trunnions."""
+    for v in bm.verts:
+        y, z = v.co.y, v.co.z
+        v.co.y, v.co.z = y * math.cos(ELEV) - z * math.sin(ELEV), y * math.sin(ELEV) + z * math.cos(ELEV)
+
+
+raised(bm)
+obj("gun_mesh", bm, gun)
+# ---------------------------------------------------------------- the barrel: the recoiling parts, sliding back along the bore
+barrel = empty("barrel", (0, 0, 0), gun)
+bm = bmesh.new()
+box(bm, (0, -1.25, 0.02), (0.56, 0.35, 0.5), "steel")                # the breech block
 cyl(bm, (0, 1.7, 0), (0, 7.0, 0), 0.19, 16, "steel", 0.15)          # the tube, tapering
 cyl(bm, (0, 7.0, 0), (0, 7.55, 0), 0.22, 16, "steel")               # the muzzle brake's two baffles
 cyl(bm, (0, 7.16, 0), (0, 7.36, 0), 0.24, 16, "black")
-for v in bm.verts:                                                   # the pose: raised
-    y, z = v.co.y, v.co.z
-    v.co.y, v.co.z = y * math.cos(ELEV) - z * math.sin(ELEV), y * math.sin(ELEV) + z * math.cos(ELEV)
-obj("gun_mesh", bm, gun)
+raised(bm)
+obj("barrel_mesh", bm, barrel)
 m = Vector((0, 7.55 * math.cos(ELEV), 7.55 * math.sin(ELEV)))
 print("muzzle", tuple(round(c, 3) for c in (Vector(PIVOT) + m)))
 

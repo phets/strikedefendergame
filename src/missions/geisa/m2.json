@@ -102,11 +102,11 @@
   "stars": [
     {
       "is": "thrift",
-      "x": 2900
+      "x": 2300
     },
     {
-      "is": "aaQuick",
-      "t": 45
+      "is": "early",
+      "n": 6
     }
   ],
   "pay": {

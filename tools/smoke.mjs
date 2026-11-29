@@ -221,7 +221,28 @@ try {
   if (notOnPart.length) fails.push(`a stopwatch part's button is not where the part shows: ${notOnPart.join('; ')}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, teams landed ${placed}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
+  // The early call as a player makes it (the stars early n need it reachable from the HUD, not only from the bots'
+  // direct call), on a fresh page of the same build, so the real call (the first wave in at once) changes nothing the
+  // checks above timed: paused on the clear field before the first wave, the wave card's time strip, gold while the
+  // call is open, pressed where it is; one call counted (the wave board's strip, #274, must be there).
+  const CALL_REQUIRED = true;
+  let calls = 'none pressable';
+  const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  fresh.on('pageerror', e => errors.push(String(e)));
+  await fresh.goto(url, { waitUntil: 'load', timeout: 180000 });
+  await fresh.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
+  await fresh.keyboard.press('Space');
+  await wait(300);
+  const callAt = await fresh.evaluate(() => window.__strike.waveCallAt());
+  if (!callAt && CALL_REQUIRED) fails.push('the early call is open but the wave card has no pressable call (waveCallAt null)');
+  if (callAt) {
+    await fresh.mouse.click(callAt.x, callAt.y);
+    await wait(250);
+    calls = await fresh.evaluate(() => window.__strike.called());
+    if (calls < 1) fails.push(`the wave card's call was pressed but no early call was made (${calls})`);
+  }
+  await fresh.close();
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, early calls ${calls}, ordered ${isOrdered}, knocked out ${kills}, teams landed ${placed}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

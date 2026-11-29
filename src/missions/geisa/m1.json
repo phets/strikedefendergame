@@ -77,12 +77,12 @@
   "expects": [],
   "stars": [
     {
-      "is": "thrift",
-      "x": 500
+      "is": "early",
+      "n": 3
     },
     {
       "is": "keepOut",
-      "n": 0
+      "n": 1
     }
   ],
   "pay": {
