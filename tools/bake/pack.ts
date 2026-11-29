@@ -135,6 +135,9 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/props/shelf.glb', ['assets/props/shelfrail/shelf.glb'], 'uastc', ['albedo', 'normal', 'orm'].flatMap(m => [`assets/props/shelfrail/shelf_wood_${m}.png`, `assets/props/shelfrail/shelf_cork_${m}.png`]));
   // The HUD's pocket stopwatch: real size, its one chrome scratch map at 512 (drawn about 180 px tall).
   await model('packed/props/stopwatch.glb', ['assets/props/stopwatch/stopwatch.glb'], 'etc1s', ['assets/props/stopwatch/stopwatch_orm.png'], 512);
+  // The paratroopers' parachutes (no one under them): the ram-air canopy and the collapsed chutes on the ground; no textures.
+  await model('packed/props/canopy.glb', ['assets/props/parachute/canopy.glb'], 'none', []);
+  await model('packed/props/chute_ground.glb', ['assets/props/parachute/chute_ground.glb'], 'none', []);
   // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
   await model('packed/props/stands.glb', ['assets/props/shelf/stands.glb'], 'uastc', ['assets/props/shelf/stands_orm.png', ...['albedo', 'normal', 'orm'].map(m => `assets/props/shelf/stands_wood_${m}.png`)], 512);
   // The hit vignette beside the "!" (flak bursts, a smoke puff and its clip `hit`; the picked unit's own model goes under
