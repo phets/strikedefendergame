@@ -115,6 +115,9 @@ export function createAudio(): GameAudio {
     else latch(d.ctx, d.buses.panel, c === 'tile');
   }, { capture: true });
   // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
+  // A store or round seated on the unit shelf as its unit reloads (src/ui/shelf/shelf.ts): the rack's click (Sound's
+  // recorded take, quiet; a latch's tick until it is in).
+  window.addEventListener('strike:seat', () => { if (!started) return; note('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) latch(started.ctx, started.buses.panel, true); });
   window.addEventListener('strike:unlock', e => { if (started) { note('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf((e as CustomEvent).detail)); } });
   window.addEventListener('keydown', e => {
     start();
@@ -298,7 +301,7 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     // The HUD's moments (the UI expert's table, pause-README.md 2): each its one sound, timed to its motion.
     case 'earned': earn(ctx, b.panel, c.amount); break;
     case 'bought': sfx.purchase(ctx, b.panel); break;
-    case 'ready': sfx.relay(ctx, b.panel); break;
+    case 'ready': if (!playClip(ctx, b.panel, 'shelf-ready')) sfx.relay(ctx, b.panel); break;
     case 'positionHit': if (c.share <= 0) sfx.alarm(ctx, b.panel, c.share); else sfx.positionHit(ctx, b.panel); break;
     case 'countdown': sfx.clockTick(ctx, b.panel, c.left <= 3); break;
     case 'waveBeaten': sfx.waveBeaten(ctx, b.panel); break;

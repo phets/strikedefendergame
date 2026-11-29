@@ -4,11 +4,15 @@
  * narrow camera drawn into a picture of its own, shown on a flat card in the view's overlay). It replaces the asset
  * tray (src/ui/assets.ts): the same `rebuild` and `update` from the panels' model (src/game/hudModel.ts).
  *
- * - **Picking:** a press on a unit's stand or its number key (1–6). The picked aircraft lifts off its stand and holds
- *   above it, banking and bobbing; the picked gun raises its barrel.
+ * - **Picking:** a press on a unit's stand or its number key (1–6). The picked aircraft lifts off its stand and flies
+ *   above it, swaying, its propellers turning or its engines glowing; the picked gun traverses and raises its barrel,
+ *   and kicks back with a puff each time it fires (src/ui/shelf/shelfMotion.ts).
+ * - **Sent and back:** an aircraft sent off climbs, banks and dives off the screen's bottom edge trailing; coming back
+ *   it flies in from below, flares and settles onto its rod.
  * - **Away** (its strike on the way, its aircraft still in the world, or bought and on its way): the stand empty, its
  *   ring filling white. **Reloading** (back, the rules' rearm): the model on its stand,
- *   its ring filling amber, its stores coming back one by one. **Rounds:** the pips on the stand's front, lit for each
+ *   its ring filling amber, sitting low and dim, its stores popping back one by one; at full its stand flashes brass and
+ *   the model lifts a hair. **Rounds:** the pips on the stand's front, lit for each
  *   left. **Damaged:** smoke from the model. **Lost:** the stand dark, a black band across it, no model.
  *
  * No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing only: the rules decide.
@@ -24,7 +28,8 @@ import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
 import { moneyEnd, starsEnd } from './shelfEnds';
-import { damageOf, preloadScorch, scorched } from './scorch';
+import { damageOf, preloadScorch, scorched, type ShelfPaint } from './scorch';
+import { AIM, decay, ease, FLIGHT, FLY, flightPose, holdPose, kickOf, pose, RELOAD, type Pose } from './shelfMotion';
 import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
@@ -32,8 +37,6 @@ import { storeUi } from './storeUi';
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
 const PLACE = { share: 0.15, aspect: (SHELF_W + 0.09) / 0.4267, left: 6, bottom: 2, depth: 1 } as const;
-/** The picked aircraft's hold over its stand: how high, m; its bank, rad; its bob, m and per second. */
-const HOLD = { up: 0.08, bank: -0.26, bob: 0.006, rate: 1.3 } as const;
 
 /** The shelf as loaded on a renderer: its scene, camera, picture, card and stands (loadShelf). */
 export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
@@ -60,8 +63,12 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
   card.renderOrder = 9;
   const group = new THREE.Group(); group.add(card);
   const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer };
-  // Its pipelines built here, behind the table, not on the battle's first frame.
+  // Its pipelines built here, behind the table, not on the battle's first frame: the puffs' and the engines' glow's
+  // with them, one of each shown for the build (every later one the same material: the same pipeline).
+  const warm = [puffOf(), glowOf()];
+  for (const w of warm) { w.position.set(standX(0), SEAT.air + 0.05, 0); w.scale.setScalar(0.02); scene.add(w); }
   await renderer.compileAsync(scene, camera).catch(() => undefined);
+  for (const w of warm) { w.removeFromParent(); w.material.dispose(); }
   drawShelf(model);
   return model;
 }
@@ -75,12 +82,29 @@ const PUFFS = 9;
 /** A puff's soft round (white, tinted by its material). */
 let puffTexture: THREE.Texture | null = null;
 
+/** A soft puff (white, tinted by its material): smoke, a flight's trail, a gun's shot. */
+function puffOf(): THREE.Sprite {
+  puffTexture ??= painted(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.85)'); gr.addColorStop(0.7, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture, transparent: true, depthWrite: false }));
+}
+/** A jet's engine glow: a warm puff added to the light behind it. */
+const glowOf = (): THREE.Sprite => { const g = puffOf(); g.material.blending = THREE.AdditiveBlending; g.material.color.set(0xff9a40); return g; };
+
+/** A trail's puffs. */
+const TRAIL = 8;
+/** A trail's puffs, hidden: a flight's trail or a gun's shot. */
+function trailOf(): THREE.Group {
+  const g = new THREE.Group();
+  for (let j = 0; j < TRAIL; j++) { const p = puffOf(); p.material.color.set(0xd6d2c8); g.add(p); }
+  g.visible = false;
+  return g;
+}
+
 /** A soft smoke trail (hidden until its unit is damaged). */
 function smokeOf(): THREE.Group {
-  puffTexture ??= painted(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.85)'); gr.addColorStop(0.7, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
   const g = new THREE.Group();
   for (let j = 0; j < PUFFS; j++) {
-    const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture, transparent: true, depthWrite: false }));
+    const p = puffOf();
     // (Drifting back and a little up from the source, a little off the line each: a trail, not a column; low, so it
     // stays inside the shelf's picture.)
     p.position.set(-0.024 * j, 0.009 * j + 0.003 * Math.sin(j * 2.1), -0.012 * j + 0.004 * Math.cos(j * 1.7));
@@ -111,7 +135,36 @@ const SMOKES = 2;
 /** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke trails and the model's
  * smoke points they rise from (3D Models' `smoke_N` nodes, #269; none: one trail over the seat), its scorch's damage
  * (src/ui/shelf/scorch.ts; none for a gun). */
-interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; damage: { value: number } | null; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean }
+interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; m: Moment }
+
+/** A model's moving parts (its near detail's, the one shown): propellers and rotors and the axis each turns on, a
+ * gun's turret, its barrel's mount (`gun`, raised) and what slides back as it fires (3D Models' `barrel` with its
+ * extras recoilBack and recoilM where the file has them, else the mount along its bore), its muzzle, their rests. */
+interface Moving { spin: { o: THREE.Object3D; axis: 'x' | 'y' }[]; turret: THREE.Object3D | null; gun: THREE.Object3D | null; slide: THREE.Object3D | null; back: THREE.Vector3; muzzle: THREE.Object3D | null; rest: { ry: number; rx: number; at: THREE.Vector3 } }
+const noParts = (): Moving => ({ spin: [], turret: null, gun: null, slide: null, back: new THREE.Vector3(), muzzle: null, rest: { ry: 0, rx: 0, at: new THREE.Vector3() } });
+
+/** A stand's moments, from the panels' model frame by frame: whether its unit was seen and on it, its flight off or
+ * back and when it began, the picked hold's and the gun's aim's share, how low it sits, when it last fired and came
+ * ready, its rounds and stores shown and when each popped back, its propellers' turn, whether its ring flashes. */
+interface Moment { isSeen: boolean; wasOn: boolean; flight: 'launch' | 'back' | null; flightAt: number; hold: number; aim: number; low: number; lastAt: number; firedAt: number; readyAt: number; wasReload: boolean; rounds: number; shown: number; popAt: number[]; spun: number; isFlashing: boolean }
+const moment = (): Moment => ({ isSeen: false, wasOn: false, flight: null, flightAt: 0, hold: 0, aim: 0, low: 0, lastAt: 0, firedAt: -9, readyAt: -9, wasReload: false, rounds: -1, shown: -1, popAt: [], spun: 0, isFlashing: false });
+
+/** Model `g`'s moving parts. */
+function movingOf(g: THREE.Object3D): Moving {
+  const m = noParts(), root = g.getObjectByName('near') ?? g;
+  root.traverse(o => {
+    if (/^prop_\d$|^tail_rotor$/.test(o.name)) m.spin.push({ o, axis: 'x' });
+    else if (o.name === 'rotor') m.spin.push({ o, axis: 'y' });
+  });
+  m.turret = root.getObjectByName('turret') ?? null; m.gun = m.turret?.getObjectByName('gun') ?? null; m.muzzle = m.gun?.getObjectByName('muzzle') ?? null;
+  if (m.turret) m.rest.ry = m.turret.rotation.y;
+  const barrel = m.gun?.getObjectByName('barrel') ?? null, said = barrel?.userData as { recoilBack?: number[]; recoilM?: number } | undefined;
+  if (barrel && said?.recoilBack && said.recoilM) { m.slide = barrel; m.back.fromArray(said.recoilBack).multiplyScalar(said.recoilM); }
+  else if (m.gun && m.muzzle) { m.slide = m.gun; m.back.copy(m.muzzle.position).multiplyScalar(-AIM.kick); }
+  if (m.gun) m.rest.rx = m.gun.rotation.x;
+  if (m.slide) m.rest.at.copy(m.slide.position);
+  return m;
+}
 
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
@@ -126,8 +179,12 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   let open = stands.length;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;
   const rect = { left: 0, top: 0, w: 0, h: 0 };
-  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], damage: null, isGun: false, ringKey: '', firstIn: 0, isBuilt: false }));
-  slots.forEach((s, k) => { for (const t of s.smoke) { t.position.set(standX(k) - 0.02, SEAT.air + 0.06, -0.12); model.scene.add(t); } });
+  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', firstIn: 0, isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), m: moment() }));
+  slots.forEach((s, k) => {
+    for (const t of s.smoke) { t.position.set(standX(k) - 0.02, SEAT.air + 0.06, -0.12); model.scene.add(t); }
+    model.scene.add(s.trail);
+    for (const g of s.glow) { g.visible = false; model.scene.add(g); }
+  });
   // The presses: a block over the shelf (none reaches the map), a button over each stand; the number keys.
   const block = host.appendChild(document.createElement('div'));
   block.style.cssText = 'position:absolute;pointer-events:auto';
@@ -178,7 +235,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       const a = list[k];
       if (s.id === (a?.id ?? '')) return;
       if (s.unit) { model.scene.remove(s.unit); s.unit = null; }
-      Object.assign(s, { id: a?.id ?? '', stores: [], points: [], damage: null, ringKey: '', firstIn: 0, isBuilt: false });
+      Object.assign(s, { id: a?.id ?? '', stores: [], points: [], paint: null, ringKey: '', firstIn: 0, isBuilt: false, parts: noParts(), m: moment() });
       const id = a ? modelOf(a) : undefined;
       if (!a) return;
       // (Its tag: the callsign the marks write, an aircraft's whole name, a battery's first word; its key number.)
@@ -187,11 +244,12 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       s.isGun = isGunOf(a);
       void deskModel(id, SHELF.pitch * (s.isGun ? 0.95 : SHELF.unit)).then(async g => {
         if (!g || s.id !== a.id || signal.aborted) return;
-        // (An aircraft's damage mask on its paint, before its pipelines are built.)
-        const damage = s.isGun ? null : await scorched(g, id, model.renderer);
+        // (Its own paint, an aircraft's damage mask on it, before its pipelines are built.)
+        const paint = await scorched(g, id, model.renderer);
         if (s.id !== a.id || signal.aborted) return;
-        s.damage = damage;
-        s.unit = g; g.traverse(o => { if (/^(mk20|mk82|m117|agm|tow_|shell_)/.test(o.name)) s.stores.push(o); });
+        s.paint = paint; s.parts = movingOf(g);
+        s.unit = g; g.rotation.order = 'YXZ';
+        g.traverse(o => { if (/^(mk20|mk82|m117|agm|tow_|shell_)/.test(o.name)) { s.stores.push(o); o.userData.rest = o.scale.clone(); } });
         // (Its smoke points, in their order: smoke_1 first.)
         s.points = []; g.traverse(o => { if (/^smoke_\d+$/.test(o.name)) s.points.push(o); });
         s.points.sort((p, q) => Number(p.name.slice(6)) - Number(q.name.slice(6))); s.points.length = Math.min(SMOKES, s.points.length);
@@ -206,6 +264,8 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     isStale = true;
   };
   rebuild(first);
+  // (For the checks' pictures, tools/shelfMotionShots.mjs: each stand's moments, read only.)
+  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000 })) };
   let shown = '';
   return {
     /** Places the shelf in a view's overlay (its camera; the card in its scene). */
@@ -227,11 +287,11 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
-    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of s.smoke) t.removeFromParent(); }); },
+    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of [...s.smoke, s.trail, ...s.glow]) t.removeFromParent(); }); },
   };
 
   /** Stand `st` (slot `s`, index `k`) for asset view `a` and the rules' turnaround `t` at time `now`, its bay open or
-   * closed (`isOpen`); whether it moves (the picked bob). */
+   * closed (`isOpen`); whether it moves (a flight, the picked hold, a gun's aim or shot, a reload's pop or flash). */
   function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t: RearmView | undefined, isOpen: boolean, now: number): boolean {
     const unit = s.unit, state = a?.state.kind ?? 'idle', p = partsOf(st, s.isGun);
     // An empty bay: its recess only (room to buy); a stand, the aircraft's or the gun's, for a unit that exists.
@@ -243,42 +303,175 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       if (a.state.phase === 'returning') { ring = a.state.done; onStand = false; } else { kind = 'reload'; ring = a.state.done; stored = ring; }
     }
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
-    const hurt = damageOf(a?.hp), gout = hurt >= 0.5 ? Math.floor(now / 1.4) % 4 + 1 : -1;
-    if (s.damage) s.damage.value = hurt;
+    const hurt = damageOf(a?.hp), gout = hurt >= 0.5 ? Math.floor(now / 1.4) % 4 + 1 : -1, lost = state === 'down';
+    // (A gun never leaves its stand: firing, its rounds in flight, reloading, it stays there.)
+    const isHome = onStand || (s.isGun && !!a && !lost);
+    if (s.paint?.damage) s.paint.damage.value = hurt;
     const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
     if (ringKey !== s.ringKey) {
       setRing(p, ring, kind);
-      const lost = state === 'down';
       p.band.visible = lost; if (p.rod) p.rod.visible = !lost;
       p.wood.forEach(w => w.color.copy(w.userData.base as THREE.Color).multiplyScalar(lost ? 0.13 : 1));
       const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
       p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
-      // (A gun's rack: its shells back one by one as it reloads, none once it is lost.)
-      // (The rules' own count where they give it (rearm.ts storesShown): one back each n-th of the rearm.)
-      const shells = t ? storesShown(t, p.shells.length) : Math.ceil(stored * p.shells.length);
-      p.shells.forEach((q, j) => { q.visible = !lost && j < shells; });
       s.ringKey = ringKey;
     }
-    if (unit) {
-      unit.visible = onStand && s.isBuilt;
-      const n = t ? storesShown(t, s.stores.length) : Math.ceil(stored * s.stores.length);
-      s.stores.forEach((o, j) => { o.visible = j < n; });
-      const picked = !!a?.isPicked && state === 'ready', bob = picked && !s.isGun ? Math.sin(now * HOLD.rate * Math.PI * 2) * HOLD.bob : 0;
-      unit.position.set(standX(k), (s.isGun ? SEAT.gun : SEAT.air) + (picked && !s.isGun ? HOLD.up + bob : 0), -0.02);
-      unit.rotation.set(0.08, -0.45, picked && !s.isGun ? HOLD.bank : 0.12);
-      if (s.isGun) { const g = unit.getObjectByName('gun'); if (g) g.rotation.x = picked ? -0.4 : 0; }
-      // (Each trail from one of the model's smoke points, where it is this frame: banking, bobbing; one over the seat
-      // when the model has none.)
-      const isHurt = onStand && !!a?.hp && a.hp.now < a.hp.max;
-      unit.updateMatrixWorld(true);
-      s.smoke.forEach((t, j) => {
-        const at = s.points[j];
-        t.visible = isHurt && (j < s.points.length || (j === 0 && !s.points.length));
-        if (t.visible && at) at.getWorldPosition(t.position);
-        if (t.visible) smokeFor(t, hurt, gout);
-      });
-      return picked && !s.isGun;
-    }
-    return false;
+    // (A gun's rack and an aircraft's stores: the rules' own count where they give it (rearm.ts storesShown), one back
+    // each n-th of the rearm, each popping in as it seats; none once lost.)
+    const shells = t ? storesShown(t, p.shells.length) : Math.ceil(stored * p.shells.length);
+    if (!unit) { p.shells.forEach((q, j) => { q.visible = !lost && j < shells; }); return false; }
+    const m = s.m, dt = Math.min(0.1, Math.max(0, now - m.lastAt)), picked = !!a?.isPicked && state === 'ready';
+    m.lastAt = now;
+    noticeFlight(s, onStand, lost, now);
+    const n = t ? storesShown(t, s.stores.length) : Math.ceil(stored * s.stores.length), isReload = kind === 'reload' || m.wasReload;
+    let isMoving = s.isGun ? pops(m, p.shells, shells, lost, isReload, now) : pops(m, s.stores, n, lost, isReload, now);
+    if (s.isGun) s.stores.forEach((o, j) => { o.visible = j < n; });
+    // (Reloading: low and dim, easing there once it has landed; ready again: the stand's flash, the lift.)
+    if (m.flight) m.low = 0;
+    else m.low = Math.min(1, Math.max(0, m.low + (kind === 'reload' && isHome ? dt : -dt) / 0.3));
+    if (s.paint) s.paint.light.value = 1 - (1 - RELOAD.dim) * ease(m.low);
+    if (m.wasReload && kind !== 'reload' && state === 'ready' && isHome) m.readyAt = now;
+    m.wasReload = kind === 'reload';
+    const since = now - m.readyAt, lift = since >= 0 && since < RELOAD.readyS ? Math.sin((Math.PI * since) / RELOAD.readyS) * RELOAD.lift : 0;
+    isMoving = flash(s, p, since) || isMoving || (m.low > 0 && m.low < 1);
+    // Its pose: a flight's, the picked hold's, or at rest.
+    const P = POSE, seat = s.isGun ? SEAT.gun : SEAT.air;
+    if (m.flight && !flightPose(m.flight, now - m.flightAt, P)) m.flight = null;
+    if (!m.flight) {
+      m.hold = s.isGun ? 0 : Math.min(1, Math.max(0, m.hold + ((picked ? dt : -dt) / FLY.liftS)));
+      holdPose(m.hold, now, P);
+    } else if (m.flight === 'launch') P.y += ease(m.hold) * FLY.up * (1 - ease((now - m.flightAt) / 0.3)); // (From the hold it was in.)
+    unit.visible = s.isBuilt && (isHome || m.flight === 'launch');
+    unit.position.set(standX(k) + P.x, seat + P.y - RELOAD.low * ease(m.low) + lift, -0.02 + P.z);
+    unit.rotation.set(P.pitch, P.yaw, P.roll);
+    isMoving = !!m.flight || (!s.isGun && m.hold > 0) || isMoving;
+    if (s.isGun) isMoving = aimGun(s, picked, a?.weapon.rounds ?? 0, now, dt) || isMoving;
+    else spin(s, dt);
+    unit.updateMatrixWorld(true);
+    trailFor(s, k, seat, now);
+    glowFor(s, now);
+    // (Each smoke trail from one of the model's smoke points, where it is this frame: flying, swaying; one over the
+    // seat when the model has none.)
+    const isHurt = unit.visible && !!a?.hp && a.hp.now < a.hp.max;
+    s.smoke.forEach((tr, j) => {
+      const at = s.points[j];
+      tr.visible = isHurt && (j < s.points.length || (j === 0 && !s.points.length));
+      if (tr.visible && at) at.getWorldPosition(tr.position);
+      if (tr.visible) smokeFor(tr, hurt, gout);
+    });
+    return isMoving;
   }
+}
+
+/** The pose written each frame (never one made a frame). */
+const POSE: Pose = pose(), TRAIL_POSE: Pose = pose();
+/** The ready flash's brass. */
+const BRASS = new THREE.Color(0xd9a441);
+/** A flight's trail and a gun's shot: light and darker grey. */
+const TRAIL_SMOKE = 0xd6d2c8, GUN_SMOKE = 0x8f8a80;
+/** A spare vector for the frame's sums. */
+const V = new THREE.Vector3();
+
+/** Slot `s`'s flight noticed as its aircraft leaves its stand or comes back to it (`onStand`, at `now`): never for its
+ * first sight (it was there, or on its way), a gun, or one lost (its flight cut short). */
+function noticeFlight(s: Slot, onStand: boolean, lost: boolean, now: number): void {
+  const m = s.m;
+  if (lost) m.flight = null;
+  if (!s.isBuilt || s.isGun) return;
+  if (!m.isSeen) { m.isSeen = true; m.wasOn = onStand; return; }
+  if (m.wasOn === onStand) return;
+  m.wasOn = onStand;
+  if (lost) return;
+  m.flight = onStand ? 'back' : 'launch'; m.flightAt = now;
+  if (onStand) m.hold = 0;
+}
+
+/** The parts `list` shown up to `n` (none once `lost`), those come back while reloading (`isReload`) popping in;
+ * whether one still pops. */
+function pops(m: Moment, list: readonly THREE.Object3D[], n: number, lost: boolean, isReload: boolean, now: number): boolean {
+  // (Each seated with the rack's click, src/audio/audio.ts: one for those seated in the same frame.)
+  if (m.shown >= 0 && isReload && n > m.shown) { for (let j = m.shown; j < n; j++) m.popAt[j] = now; dispatchEvent(new Event('strike:seat')); }
+  m.shown = n;
+  let isPopping = false;
+  list.forEach((o, j) => {
+    o.visible = !lost && j < n;
+    const rest = (o.userData.rest ??= o.scale.clone()) as THREE.Vector3, b = decay(now - (m.popAt[j] ?? -9), RELOAD.popS);
+    o.scale.copy(rest).multiplyScalar(1 + RELOAD.pop * b * (1 - b) * 4);
+    isPopping = isPopping || b > 0;
+  });
+  return isPopping;
+}
+
+/** Stand parts `p`'s ring flashing brass `since` s after its unit came ready (the ring set again from its key once
+ * done); whether it flashes. */
+function flash(s: Slot, p: ReturnType<typeof partsOf>, since: number): boolean {
+  const f = decay(since, RELOAD.readyS);
+  if (f > 0) { p.fill.value = 1; p.tint.value.copy(BRASS).multiplyScalar(1 + RELOAD.flash * f); s.m.isFlashing = true; return true; }
+  if (s.m.isFlashing) { s.m.isFlashing = false; s.ringKey = ''; }
+  return false;
+}
+
+/** Slot `s`'s gun picked or not (`picked`) with `rounds` left, at `now` (`dt` s since the last frame): its turret
+ * traversed and barrel raised as it is picked, kicked back as a round goes; whether it moves. */
+function aimGun(s: Slot, picked: boolean, rounds: number, now: number, dt: number): boolean {
+  const m = s.m, r = s.parts;
+  m.aim = Math.min(1, Math.max(0, m.aim + (picked ? dt : -dt) / AIM.s));
+  const e = ease(m.aim);
+  if (r.turret) r.turret.rotation.y = r.rest.ry + AIM.traverse * e;
+  if (r.gun) r.gun.rotation.x = r.rest.rx + AIM.raise * e;
+  if (m.rounds >= 0 && rounds < m.rounds) m.firedAt = now;
+  m.rounds = rounds;
+  if (r.slide) {
+    // (The barrel's own slide is in its mount's frame; the mount itself slides along its bore as raised.)
+    V.copy(r.back); if (r.slide === r.gun) V.applyQuaternion(r.gun.quaternion);
+    r.slide.position.copy(r.rest.at).addScaledVector(V, kickOf(now - m.firedAt));
+  }
+  return (m.aim > 0 && m.aim < 1) || now - m.firedAt < AIM.puffS;
+}
+
+/** Slot `s`'s propellers and rotors turned for `dt` s while it flies (held or on a flight). */
+function spin(s: Slot, dt: number): void {
+  if (!s.m.flight && s.m.hold <= 0) return;
+  const d = dt * 31 * (s.m.flight ? 1 : ease(s.m.hold));
+  for (const q of s.parts.spin) { if (q.axis === 'x') q.o.rotateX(d); else q.o.rotateY(d); }
+}
+
+/** Slot `s`'s trail (stand `k`, its seat `seat` high) at `now`: a flight's behind it, a gun's shot's puff at its
+ * muzzle, else hidden. */
+function trailFor(s: Slot, k: number, seat: number, now: number): void {
+  const m = s.m, tr = s.trail, age = now - m.firedAt;
+  tr.visible = !!m.flight || (s.isGun && !!s.parts.muzzle && age < AIM.puffS);
+  if (!tr.visible) return;
+  if (m.flight) {
+    const tt = now - m.flightAt, fade = m.flight === 'launch' ? ease((tt - 0.25) / 0.25) : 1 - ease((tt - FLIGHT.returnS + 0.45) / 0.4);
+    tr.children.forEach((o, j) => {
+      const q = o as THREE.Sprite, at = tt - (j + 1) * FLIGHT.trailS;
+      q.visible = at > 0;
+      if (!q.visible) return;
+      flightPose(m.flight!, at, TRAIL_POSE);
+      q.position.set(standX(k) + TRAIL_POSE.x, seat + TRAIL_POSE.y, -0.02 + TRAIL_POSE.z);
+      q.material.color.set(TRAIL_SMOKE); q.material.opacity = 0.75 * (1 - j / (TRAIL + 2)) * fade; q.scale.setScalar(0.016 + 0.006 * j);
+    });
+    return;
+  }
+  s.parts.muzzle!.getWorldPosition(V);
+  const g = age / AIM.puffS;
+  tr.children.forEach((o, j) => {
+    const q = o as THREE.Sprite;
+    q.visible = j < 4;
+    q.position.set(V.x - 0.004 * j * g, V.y + 0.006 * j * g + 0.01 * g, V.z + 0.003 * j);
+    q.material.color.set(GUN_SMOKE); q.material.opacity = 0.9 * (1 - g) * (1 - j * 0.15); q.scale.setScalar((0.014 + 0.05 * g) * (1 + 0.3 * j));
+  });
+}
+
+/** Slot `s`'s engines glowing at its smoke points while a jet flies (no propeller or rotor to turn), at `now`. */
+function glowFor(s: Slot, now: number): void {
+  const m = s.m, k = s.isGun || s.parts.spin.length || !s.unit?.visible ? 0 : m.flight ? 1 : ease(m.hold);
+  s.glow.forEach((g, j) => {
+    const at = s.points[j];
+    g.visible = k > 0 && !!at;
+    if (!g.visible) return;
+    at!.getWorldPosition(g.position);
+    g.material.opacity = 0.75 * k * (0.85 + 0.15 * Math.sin(now * 31 + j * 2)); g.scale.setScalar(0.026);
+  });
 }
