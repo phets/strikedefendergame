@@ -30,12 +30,12 @@ export interface ClothPose { id: string; x: number; y: number; z: number; headin
  * and its roof's height (m above sea level). */
 export interface HeldPose { id: string; box: readonly number[]; ground: number; roof: number }
 
-/** The models' scale (the vehicles' 1.5 × life); the canopy's opening, s; the flare's share of the glide; how far the
- * glide's curve bows out of the straight line, of its length; the brakes' most, rad. */
 /** How far over the drawn ground a chute lies, m: the ground is drawn up to about a metre over its sampled height. The
  * billowed cloth (3D Models' chute_ground, about 0.6 m tall on average, 1.4 m at most, at 1.5 x) clears it at 0.6, and
  * its ground-level edges stay tucked in (1.5 for the old near-flat strip). */
 const CHUTE_LIFT = 0.6;
+/** The models' scale (the vehicles' 1.5 × life); the canopy's opening, s; the flare's share of the glide; how far the
+ * glide's curve bows out of the straight line, of its length; the brakes' most, rad. */
 const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0 } as const;
 /** The least sizes on the screen, px: a canopy's span (8.1 m), a chute's length (8 m), a held house's flag (2.3 m);
  * how far past its own size the flag may grow (it must not tower over its house). */
