@@ -38,6 +38,10 @@ export interface ThreatState {
   view: { w: number; h: number };
   /** The enemy's groups on the roads (drawn by a style that marks them: src/ui/marks.ts). */
   groups?: EnemyGroup[];
+  /** The columns' chevrons, strips and ghosts and the pass's "!" are drawn in the world (src/ui/columnMarks.ts,
+   * src/ui/threatSign.ts): no chevrons here, no group's diamond while a call is drawn (its ghost carries the count), no
+   * reach rings (the "!" says it). */
+  inWorld?: { isDrawing: boolean };
   /** The player's guided missiles in the air: where each is (z its height above sea level) and the vehicle it follows. */
   outgoing: { track: { x: number; y: number; z: number; age: number }[]; head: { x: number; y: number; z: number } | null; flash: { x: number; y: number; z: number; age: number } | null }[];
 }
@@ -104,7 +108,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
   const on = (p: XY, z?: number) => c.project({ x: p.x, y: p.y, z: z ?? c.heightAt(p.x, p.y) + 4 });
   const path = (pts: { x: number; y: number }[]) => `M${pts.map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('L')}`;
   let svg = '';
-  for (const { at, aa } of s.ringsWhileDrawing && s.drawingHeight === null ? [] : s.aa) {
+  for (const { at, aa } of s.inWorld || (s.ringsWhileDrawing && s.drawingHeight === null) ? [] : s.aa) {
     const ground = (a: number) => { const x = at.x + Math.sin(a) * aa.range, y = at.y + Math.cos(a) * aa.range; return on({ x, y }, c.heightAt(x, y)); };
     const ring = clipToBox(frontArc(ground, RING_STEPS), margined(s.view));
     if (ring.length < 3) continue;
@@ -113,7 +117,7 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const isThreat = s.drawingHeight !== null && !isOut;
     svg += stroke(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: tint(m, colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
   }
-  if (e.group) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now); }
+  if (e.group) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now, s.inWorld); }
   // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
   // ring is bigger than the view.
   for (const { at, aa } of s.aa) {
@@ -172,7 +176,7 @@ const GROUP = { half: 20, lift: 14, bandPx: 10, bandM: 14, chevron: 7, spacing: 
 /** An enemy group: a band on the ground along its road from its last vehicle to its first, a diamond over it on a
  * dashed drop line with its count inside (the style's numerals), and chevrons on its route ahead of its lead, marching
  * the way it drives (standing still on low graphics). `now` the page's clock, ms. */
-function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number): string {
+function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, inWorld?: { isDrawing: boolean }): string {
   const e = m.enemy, ground = (p: XY) => c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) + 1 }), q = ground(g.at);
   if (!q.isVisible || g.path.length < 2) return '';
   const a = appear(m, `group ${g.id}`), f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
@@ -188,7 +192,7 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number): s
   // The chevrons: along the route ahead on the screen, a spacing apart, each pointing the way the route runs there;
   // they march a spacing in 1 / `march` s, fading in at the lead and out at the far end.
   const route = g.ahead.map(ground).filter(p => p.isVisible), lengths = route.map((p, k) => (k ? Math.hypot(p.x - route[k - 1]!.x, p.y - route[k - 1]!.y) : 0));
-  const total = lengths.reduce((s, l) => s + l, 0), n = Math.min(GROUP.chevrons, Math.floor(total / GROUP.spacing));
+  const total = lengths.reduce((s, l) => s + l, 0), n = inWorld ? 0 : Math.min(GROUP.chevrons, Math.floor(total / GROUP.spacing));
   const phase = e.march > 0 && !isLowGfx() ? ((now / 1000) * e.march) % 1 : 0.5;
   for (let k = 0; k < n; k++) {
     let s = (k + phase) * GROUP.spacing, j = 1;
@@ -197,6 +201,7 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number): s
     svg += stroke(m, `path d="M${(x - ux * r - uy * r).toFixed(1)},${(y - uy * r + ux * r).toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}L${(x - ux * r + uy * r).toFixed(1)},${(y - uy * r - ux * r).toFixed(1)}"`, { rgb: e.rgb, alpha: Math.min(1, (k + phase) * 1.5, n - k - phase), width: 2.2 });
   }
   // The diamond: over the band at the group's middle, dropping onto its line as it appears.
+  if (inWorld?.isDrawing) return `<g opacity="${a.toFixed(2)}">${svg}</g>`;
   const x = q.x, y = q.y - half / mpp - GROUP.lift - 10 * (1 - a), h = GROUP.half;
   svg += line(m, q, { x, y }, { rgb: e.rgb, width: 1.6, dash: '5 4' })
     + stroke(m, `path d="M${x.toFixed(1)},${(y - 2 * h).toFixed(1)}l${h},${h}l${-h},${h}l${-h},${-h}z"`, { rgb: e.rgb, width: 2.8, fill: ink('46,0,0', 0.72) })
