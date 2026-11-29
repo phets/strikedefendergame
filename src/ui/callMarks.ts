@@ -1,0 +1,120 @@
+/**
+ * The call's pattern drawn in the 3D world (a video game; src/render/marks): what src/ui/order.ts drew over the picture
+ * as SVG, in the same style's look (src/ui/marks.ts), as the world's marks, so the enemy's ghosts (src/ui/columnMarks.ts)
+ * lie over it by draw order: added after it, on their own dark drop and light rim, both stay whole. The call's countdown
+ * window stays with order.ts.
+ *
+ * - **The lane** (the console): its area tinted, its edge, the bright line from A to B with range ticks across it (on
+ *   the ground, following the terrain), the impact marks, A and B, the ring-and-cross at the aim point (on the screen).
+ * - **The plain call** (the kit): its outline tinted and stroked, or its line, and the impact marks.
+ *
+ * @module
+ */
+import type { MarkLayer, Pt } from '../render/marks/markLayer';
+import type { WeaponSpec } from '../rules/battle';
+import { densityOf, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
+import { appear, type MarkStyle } from './marks';
+
+/** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
+export interface CallContext {
+  project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
+  heightAt(x: number, y: number): number;
+  metresPerPx(p: { x: number; y: number; z: number }): number;
+}
+
+/** A call to draw: as laid, where each hit is aimed, its weapon, its strength (1 drawn, the style's `pending` once
+ * ordered), and its key (its appearing is kept by it: src/ui/marks.ts appear). */
+export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string }
+
+/** The share of a hatched area's colour the hatching gives it (its lines' width over their spacing, at their strength). */
+const HATCH_SHARE = 0.16;
+/** A lane's band is never thinner than this many px either side of its line. */
+const BAND_PX = 11;
+
+/** The area a lane covers: the pattern's own outline, else a band `half` m either side of its line, round at its ends. */
+export function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
+  const own = outlineOf(w.pattern, laid);
+  if (own) return own;
+  const end = offset(laid.start, laid.heading, laid.length, 0), cap = (at: XY, from: number) => Array.from({ length: 9 }, (_, j) => { const t = ((from + j * 22.5) * Math.PI) / 180; return offset(at, laid.heading, Math.cos(t) * half, Math.sin(t) * half); });
+  return [...cap(end, -90), ...cap(laid.start, 90)];
+}
+
+/** The call `call` added to `layer` in style `m`. */
+export function callMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
+  if (m.call.shape === 'lane') lane(layer, c, m, call);
+  else plain(layer, c, m, call);
+}
+
+/** A ground point with its height. */
+const lift = (c: CallContext, p: XY) => ({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) });
+
+/** The dark under-stroke of the style, as the marks' ink takes it. */
+const casedBy = (m: MarkStyle) => ({ casing: m.casing, under: m.casingAlpha, keep: true });
+
+/** A lane: area, edge, line and ticks on the ground; the impact marks, A and B, and the aim point on the screen. */
+function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
+  const { laid, weapon: w, alpha } = call, k = m.call, p = w.pattern, dense = densityOf(p, laid), a = appear(m, `lane ${call.key}`), mpp = c.metresPerPx(lift(c, laid.start));
+  const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
+  const area = laneArea(w, laid, Math.max(w.radius, BAND_PX * mpp));
+  // The area's tint (its hatching's share of colour laid in with it), then its edge.
+  const tint = k.area * alpha + (k.fill + k.fillDense * dense) * alpha * a * HATCH_SHARE;
+  polygon(layer, c, area, { rgb: k.rgb, alpha: tint, keep: true });
+  layer.ground.polyline([...area, area[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
+  if (isDrawn) {
+    layer.ground.segment(laid.start, end, { rgb: k.core, alpha, width: k.line, ...casedBy(m) });
+    // The range ticks: one every `ticks` m (fewer on a long call or from far), every other one long.
+    const step = k.ticks * Math.max(1, Math.ceil(laid.length / k.ticks / 14), Math.ceil((14 * mpp) / k.ticks));
+    for (let j = 0; j < Math.max(0, Math.ceil(laid.length / step) - 1); j++) {
+      const d = (j + 1) * step, px = j % 2 ? 8 : 4;
+      layer.ground.segment(offset(laid.start, laid.heading, d, -px * mpp), offset(laid.start, laid.heading, d, px * mpp), { rgb: k.rgb, alpha, width: 1.6, ...casedBy(m) });
+    }
+  }
+  aimMarks(layer, c, m, call.aims, dense, alpha * 0.9);
+  const from = c.project(lift(c, laid.start)), to = c.project(lift(c, end));
+  if (isDrawn && from.isVisible && to.isVisible) {
+    // A and B, each on the far side of its end from the other.
+    const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
+    layer.screen.disc(from, 5, { rgb: '4,20,10', alpha, keep: true });
+    layer.screen.arc(from, 5, 0, 1, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
+    letter(layer, { x: from.x - ux * 18, y: from.y - uy * 18 }, 'A', k.core, alpha);
+    letter(layer, { x: to.x + ux * 22, y: to.y + uy * 22 }, 'B', k.core, alpha);
+  }
+  if (!to.isVisible) return;
+  // The aim point: a ring-and-cross, closing in as it appears.
+  layer.screen.arc(to, 9 + 12 * (1 - a), 0, 1, { rgb: k.core, alpha, width: 1.8, ...casedBy(m) });
+  layer.screen.segment({ x: to.x - 7, y: to.y }, { x: to.x + 7, y: to.y }, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
+  layer.screen.segment({ x: to.x, y: to.y - 7 }, { x: to.x, y: to.y + 7 }, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
+}
+
+/** The plain call: its outline tinted (denser, stronger) and stroked, or its line; its impact marks. */
+function plain(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
+  const { laid, weapon: w, alpha } = call, k = m.call, outline = outlineOf(w.pattern, laid), dense = densityOf(w.pattern, laid);
+  if (outline) {
+    polygon(layer, c, outline, { rgb: k.rgb, alpha: k.fill + k.fillDense * dense * alpha, keep: true });
+    layer.ground.polyline([...outline, outline[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
+  } else if (laid.length > 0) layer.ground.segment(laid.start, offset(laid.start, laid.heading, laid.length, 0), { rgb: k.rgb, alpha: 0.5 * alpha, width: k.line, ...casedBy(m) });
+  aimMarks(layer, c, m, call.aims, dense, alpha);
+}
+
+/** The impact marks: closer marks brighter and bigger (the density at a glance), each on a dark edge. */
+function aimMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, aims: readonly XY[], dense: number, alpha: number): void {
+  const k = m.call, r = k.aim + k.aimDense * dense, markAlpha = alpha * (0.35 + 0.65 * dense);
+  for (const q of aims) {
+    const s = c.project(lift(c, q));
+    if (!s.isVisible) continue;
+    layer.screen.disc(s, r + 1, { rgb: '0,0,0', alpha: alpha * 0.8, keep: true });
+    layer.screen.disc(s, r, { rgb: k.core, alpha: markAlpha, keep: true });
+  }
+}
+
+/** A letter of the lane's ends (A, B), 16 px type, centred on `at`, on a dark edge. */
+function letter(layer: MarkLayer, at: Pt, text: string, rgb: string, alpha: number): void {
+  layer.screen.text(at, text, { face: 'stencil', px: 16, align: 'centre', ink: { rgb, alpha, casing: 1.5, under: 0.8 * alpha, keep: true } });
+}
+
+/** An area on the ground (its edge's points) filled, as the screen sees it (none when any point is behind the camera). */
+function polygon(layer: MarkLayer, c: CallContext, ring: readonly XY[], ink: { rgb: string; alpha: number; keep: boolean }): void {
+  const pts = ring.map(p => c.project(lift(c, p)));
+  if (pts.some(p => !p.isVisible)) return;
+  layer.screen.polygon(pts, ink);
+}

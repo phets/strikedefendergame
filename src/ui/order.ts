@@ -31,6 +31,8 @@ import type { WeaponSpec } from '../rules/battle';
 import { aimsOf, densityOf, layPattern, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import { glyph } from './assets';
+import type { MarkLayer } from '../render/marks/markLayer';
+import { callMarks, laneArea } from './callMarks';
 import { appear, faint, ink, label, line as seg, marksNow, plate, stroke, tint, type MarkStyle } from './marks';
 import { screenLine } from './screenLine';
 
@@ -73,8 +75,6 @@ export interface OrderContext {
   others?(): XY[];
   /** Screen points (px) the countdown window keeps clear of besides those: the "!" over a pass under fire. */
   crowdPx?(): Px[];
-  /** Boxes on the screen (px) the call's pattern is cut away from: the enemy's ghosts, drawn in the world, stay over it. */
-  holes?(): readonly { x0: number; y0: number; x1: number; y1: number }[];
   /** The strikes ordered and not yet landed: as laid, where each hit is aimed, the seconds to impact, its asset's
    * callsign, and its own weapon (its pattern's shape is drawn by it, not by the weapon picked now). */
   pending(): { laid: Laid; aims: XY[]; inS: number; name?: string; weapon?: WeaponSpec }[];
@@ -82,7 +82,8 @@ export interface OrderContext {
    * drawn is: while the clock is paused, so several orders queued in one pause can each be read; none otherwise. */
   inFlight(): PassView[];
   /** The time to impact and the threat to the pass are drawn in the world (src/ui/columnMarks.ts, threatSign.ts): no
-   * lead marks and no pass line here while a call is drawn. */
+   * lead marks and no pass line here while a call is drawn; and the calls' patterns are drawn in the world too
+   * (`world`, src/ui/callMarks.ts), the overlay keeping only their countdowns. */
   inWorld?: boolean;
 }
 
@@ -123,8 +124,9 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(
 type Px = { x: number; y: number };
 
 /** Listens for orders on `el`; `draw()` returns the overlay's SVG for this frame, in the look of the style in use
- * (src/ui/marks.ts). */
-export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { draw(): string; isDrawing(): boolean; aim(): Aim | null } {
+ * (src/ui/marks.ts); where the marks are in the world, `world(layer)` adds the calls' patterns to them first (before
+ * the enemy's ghosts, which lie over them). */
+export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { draw(): string; world(layer: MarkLayer): void; isDrawing(): boolean; aim(): Aim | null } {
   let cursor: XY | null = null, start: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
@@ -227,7 +229,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
 
   /** A laid pattern of weapon `w` on the ground: its outline or its line, its impact marks, its number. */
   const pattern = (laid: Laid, aims: XY[], alpha: number, inS: number, name: string, key: string, tag = false, w: WeaponSpec = weapon()) => {
-    if (m.call.shape === 'lane') return lane(laid, aims, alpha, inS, name, key, tag, w);
+    if (m.call.shape === 'lane') return c.inWorld ? laneCount(laid, alpha, inS, name, key, tag, w) : lane(laid, aims, alpha, inS, name, key, tag, w);
+    if (c.inWorld) return count(on(laid.start), inS, alpha, name, key);
     const p = w.pattern, outline = outlineOf(p, laid), dense = densityOf(p, laid), k = m.call;
     let svg = '';
     if (outline) svg += stroke(m, `path d="${path(outline.map(on), true)}"`, { rgb: k.rgb, alpha, width: k.edge, fill: ink(k.rgb, k.fill + k.fillDense * dense * alpha) });
@@ -242,9 +245,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     const p = w.pattern, k = m.call, dense = densityOf(p, laid), a = appear(m, `lane ${key}`), mpp = c.metresPerPx(at(laid.start));
     const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
     // The area: the pattern's own outline, else a band as wide as a hit's reach (never thinner than it reads).
-    const half = Math.max(w.radius, 11 * mpp);
-    const band = () => [...Array.from({ length: 9 }, (_, j) => { const t = (-90 + j * 22.5) * (Math.PI / 180); return offset(end, laid.heading, Math.cos(t) * half, Math.sin(t) * half); }), ...Array.from({ length: 9 }, (_, j) => { const t = (90 + j * 22.5) * (Math.PI / 180); return offset(laid.start, laid.heading, Math.cos(t) * half, Math.sin(t) * half); })];
-    const area = path((outlineOf(p, laid) ?? band()).map(on), true);
+    const area = path(laneArea(w, laid, Math.max(w.radius, 11 * mpp)).map(on), true);
     let svg = `<path d="${area}" fill="${tint(m, k.rgb, k.area * alpha)}"/><path d="${area}" fill="url(#marks-hatch)" fill-opacity="${faint(m, (k.fill + k.fillDense * dense) * alpha * a).toFixed(3)}"/>`
       + stroke(m, `path d="${area}"`, { rgb: k.rgb, alpha, width: k.edge });
     if (isDrawn) {
@@ -266,18 +267,16 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     const r = 9 + 12 * (1 - a);
     svg += stroke(m, `circle cx="${to.x.toFixed(1)}" cy="${to.y.toFixed(1)}" r="${r.toFixed(1)}"`, { rgb: k.core, alpha, width: 1.8 })
       + stroke(m, `path d="M${(to.x - 7).toFixed(1)},${to.y.toFixed(1)}h14M${to.x.toFixed(1)},${(to.y - 7).toFixed(1)}v14"`, { rgb: k.core, alpha, width: 2.4 });
-    const mid = on(offset(laid.start, laid.heading, isDrawn ? laid.length / 2 : 0, 0));
-    const run = Math.hypot(to.x - from.x, to.y - from.y);
-    return svg + count(mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14, tag);
+    return svg + laneCount(laid, alpha, inS, name, key, tag, w);
+  };
+
+  /** A lane's countdown, in its window by the lane's middle on the side with room (or as a `tag`). */
+  const laneCount = (laid: Laid, alpha: number, inS: number, name: string, key: string, tag: boolean, w: WeaponSpec) => {
+    const isDrawn = laid.length > 0 && w.pattern.shape !== 'salvo', from = on(laid.start), to = on(offset(laid.start, laid.heading, laid.length, 0));
+    const mid = on(offset(laid.start, laid.heading, isDrawn ? laid.length / 2 : 0, 0)), run = Math.hypot(to.x - from.x, to.y - from.y);
+    return count(mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14, tag);
   };
   const fx = (q: Px) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
-  /** `svg` with the holes cut out of it (a mask: white kept, the holes black), so what the world draws there shows. */
-  const cut = (svg: string) => {
-    const holes = c.holes?.() ?? [];
-    if (!holes.length) return svg;
-    const { w, h } = c.view(), boxes = holes.map(b => `<rect x="${b.x0.toFixed(1)}" y="${b.y0.toFixed(1)}" width="${(b.x1 - b.x0).toFixed(1)}" height="${(b.y1 - b.y0).toFixed(1)}" rx="4" fill="#000"/>`).join('');
-    return `<mask id="order-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#fff"/>${boxes}</mask><g mask="url(#order-holes)">${svg}</g>`;
-  };
 
   /** A pass on the ground: thin and cool where safe, thick and red under fire, a line from each vehicle that reaches it
    * to its stretch, and the hit points it would lose on a dark plate by its first red stretch (a cross: shot down). */
@@ -319,6 +318,16 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
 
   return {
     isDrawing: () => !!start,
+    world(layer) {
+      if (!c.inWorld) return;
+      m = marksNow();
+      const ctx = { project: c.project, heightAt: c.heightAt, metresPerPx: c.metresPerPx };
+      for (const q of c.pending()) callMarks(layer, ctx, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
+      if (!start || (weapon().guided && c.target(start))) return;
+      // (The same fixed seed as the overlay's: the cluster's and the salvo's marks stand still while dragging.)
+      const laid = layPattern(weapon().pattern, start, cursor ?? start, c.approach());
+      callMarks(layer, ctx, m, { laid, aims: aimsOf(weapon().pattern, laid, createRng(7)), weapon: weapon(), alpha: 1, key: 'drawn' });
+    },
     aim() {
       const from = start ?? (cursor && c.readiness() >= 1 ? cursor : null);
       if (!from) return null;
@@ -357,7 +366,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
             + `<rect x="${(l.x - 6).toFixed(1)}" y="${(l.y - 6).toFixed(1)}" width="12" height="12" transform="rotate(45 ${l.x.toFixed(1)} ${l.y.toFixed(1)})" fill="${ink(k.launch)}" stroke="#000"/>`;
         }
         if (taken) svg += targetRing(taken, 1, inS, name);
-        else svg += cut(pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, inS, name, 'drawn'));
+        else svg += pattern(laid, aimsOf(weapon().pattern, laid, createRng(7)), 1, inS, name, 'drawn');
         if (laid.isAtMax) svg += stroke(m, `path d="${line([offset(laid.start, laid.heading, laid.length, 0), end])}"`, { rgb: k.rgb, alpha: 0.35, width: 1, dash: k.tether });
         // The press, locked as the pattern's start (the lane has its own A there).
         if (k.shape !== 'lane') svg += stroke(m, `path d="${path(ring(start, RING_PX), true)}"`, { rgb: k.rgb, width: k.ring });

@@ -340,7 +340,6 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     get inWorld() { return !!view.marks; },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
-    holes: () => columns.holes(),
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     forecast: (a, z) => {
@@ -716,6 +715,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
       // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
       const drop = weapon().drop;
+      // The calls' patterns first: the columns' ghosts added after them lie over them, both whole.
+      orders.world(view.marks);
       columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
       if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, asset(), weapon(), battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
