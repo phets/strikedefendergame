@@ -262,7 +262,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
   const boom = booms(scene, heightAt);
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
-  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') === '1');
+  // (The near miss thrown in the game now that its chunk is a real wreck part (3D Models' #154); `?nearmiss=0` turns it
+  // off. Its parts loaded before the warm-up below, so their shader is built behind the loading screen.)
+  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') !== '0');
+  await bits.ready;
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
   const shakeCamera = (px: number, s: CameraState) => {

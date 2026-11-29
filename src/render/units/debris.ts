@@ -6,7 +6,8 @@
  *   bounce, slide, lie a few seconds and sink away. Some trail dark smoke (smoke.ts's loose puffs).
  * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth.
  * - **The near miss**: now and then (NEAR.every s apart at least), a big kill or blast near the middle of the screen
- *   throws one big chunk at the camera. It flies up from the blast toward a point NEAR.ahead m in front of the camera
+ *   throws one big wreck part at the camera (wreckParts.ts: a torn plate, a wheel or a hatch, its torn edges glowing and
+ *   cooling as it flies; none until the parts are loaded). It flies up from the blast toward a point NEAR.ahead m in front of the camera
  *   and to one side, then on past the camera NEAR.beside m to that side, spinning and trailing smoke, and is hidden
  *   before it could touch the near plane. Its time is announced (src/render/nearMiss.ts) for the sound's whoosh.
  *
@@ -21,6 +22,7 @@ import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { LoosePuff } from './smoke';
 import { announceNearMiss } from '../nearMiss';
 import { uploadUsed } from '../uploadUsed';
+import { partOf, partScale, wreckParts, type PartName, type WreckParts } from './wreckParts';
 import balance from '../../balance.json';
 import { heaviestShellM, type Balance } from '../../rules/battle';
 
@@ -34,6 +36,12 @@ export const DEBRIS = { kill: 16, blast: 6, most: 420, g: 9.8, bounce: 0.35, sli
  * the side, m; its speed past the camera, m/s; how far beside the camera it passes, m; and the nearest it is drawn to
  * the camera, m. */
 export const NEAR = { every: 25, centre: 0.45, size: 2.6, rise: 0.75, ahead: 70, side: 8, speed: 160, beside: 4, hideM: 3 } as const;
+/** A near miss's torn edges `u` s into its flight: hottest when thrown, cooling to a third as it passes the camera. */
+export function nearHeat(u: number): number {
+  const flight = NEAR.rise + NEAR.ahead / NEAR.speed + 0.3;
+  return 1 - (2 / 3) * Math.min(1, Math.max(0, u) / flight);
+}
+
 /** A hot piece: how long it glows, s, its glow's colour at its hottest, and the share of the pieces thrown hot. */
 const HOT = { s: 1.8, glow: [3.2, 1.1, 0.25], share: 0.6 } as const;
 /** How fast the pieces are thrown, m/s: the least and its spread, a kill's and a big blast's (out past the fireball of
@@ -54,8 +62,8 @@ interface Piece {
   isOn: boolean; shape: 0 | 1; x: number; y: number; z: number; vx: number; vy: number; vz: number;
   ax: number; ay: number; az: number; spin: number; angle: number; sx: number; sy: number; sz: number;
   rest: number; isSmoky: boolean; trail: Float32Array; trailN: number; laid: number; born: number; isHot: boolean;
-  /** A near miss's chunk: thrown at `t0` from `from` to the side `side` of the camera. */
-  near: { t0: number; from: Xyz; side: -1 | 1 } | null;
+  /** A near miss's chunk: thrown at `t0` from `from` to the side `side` of the camera, drawn as wreck part `part`. */
+  near: { t0: number; from: Xyz; side: -1 | 1; part: PartName } | null;
 }
 
 /** A cheap repeatable hash in [0, 1). */
@@ -78,11 +86,14 @@ function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.Instanc
   return mesh;
 }
 
-/** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (off
- * in the game until the chunk is a real wreck part, the lead's call of 2026-11-27; `?nearmiss=1` for the trials). */
+/** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (once
+ * the wreck parts are loaded: `ready`). */
 export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
+  // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).
+  let parts: WreckParts | null = null, isDisposed = false;
+  const ready = wreckParts(scene).then(w => { if (isDisposed) w?.dispose(); else parts = w; });
   const pool: Piece[] = Array.from({ length: DEBRIS.most }, () => ({ isOn: false, shape: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, spin: 0, angle: 0, sx: 1, sy: 1, sz: 1, rest: 0, isSmoky: false, trail: new Float32Array(TRAIL_N * 4), trailN: 0, laid: 0, born: 0, isHot: false, near: null }));
   const colours = new Map<Piece, readonly number[]>();
   // (The smoke puffs pooled: filled in place each frame.)
@@ -134,15 +145,16 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
 
   /** Throws the near miss's chunk from `at` at `t`, if it is time for one and the blast is near the screen's middle. */
   const nearMiss = (at: Xyz, t: number, camera: THREE.Camera) => {
-    if (!nearMisses || t - lastNear < NEAR.every || !isCentral(at, camera)) return;
+    if (!nearMisses || !parts || t - lastNear < NEAR.every || !isCentral(at, camera)) return;
     const pc = free();
     if (!pc) return;
     lastNear = t;
     const side: -1 | 1 = hash(at.x, at.y) < 0.5 ? -1 : 1;
-    Object.assign(pc, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side } });
-    pc.ax = 0.3; pc.ay = 0.8; pc.az = 0.5; pc.sx = NEAR.size * 1.3; pc.sy = NEAR.size * 0.55; pc.sz = NEAR.size;
-    // (Dark steel, unlit by any glow: a glow flattens a piece this large on the screen.)
-    colours.set(pc, COLOUR.metal);
+    const part = partOf(hash(at.y, at.x + t)), k = partScale(parts.sizes[part], NEAR.size * 1.3);
+    Object.assign(pc, { isOn: true, shape: 0, x: at.x, y: at.y, z: at.z + 2, vx: 0, vy: 0, vz: 0, spin: 7, angle: 0, rest: NaN, isSmoky: true, trailN: 0, laid: t, born: t, isHot: false, near: { t0: t, from: { ...at }, side, part } });
+    // (The part at its own shape, scaled evenly so its longest side is the chunk's; glowing only at its torn edges: a
+    // glow all over flattened a piece this large on the screen.)
+    pc.ax = 0.3; pc.ay = 0.8; pc.az = 0.5; pc.sx = pc.sy = pc.sz = k;
     announceNearMiss({ passAt: t + NEAR.rise + (NEAR.ahead / NEAR.speed), side, from: { ...at } });
   };
 
@@ -219,7 +231,16 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
     (mesh.geometry.getAttribute('aHeat') as THREE.InstancedBufferAttribute).array[n] = pc.isHot ? THREE.MathUtils.clamp(1 - (time - pc.born) / HOT.s, 0, 1) ** 2 : 0;
   };
 
+  /** The near miss's part `pc` drawn at `time`: its torn edges cooling from white-hot over its flight. */
+  const showNear = (pc: Piece, time: number) => {
+    q.setFromAxisAngle(axis.set(pc.ax, pc.ay, pc.az).normalize(), pc.angle);
+    m.compose(p.set(pc.x, pc.z, -pc.y), q, s3.set(pc.sx, pc.sy, pc.sz));
+    parts!.show(pc.near!.part, m, nearHeat(time - pc.near!.t0));
+  };
+
   return {
+    /** Settles once the wreck parts are loaded (or failed: no near miss then). */
+    ready,
     /** The pieces' smoke this frame (smoke.ts's loose puffs). */
     puffs: puffs as readonly LoosePuff[],
     /** The detail drawn (the quality ladder's). */
@@ -243,14 +264,15 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
       taken = landed.length;
       puffs.length = 0;
       cam.setFromMatrixPosition(camera.matrixWorld);
-      let nc = 0, nw = 0;
+      let nc = 0, nw = 0, isNearShown = false;
       for (const pc of pool) {
         if (!pc.isOn) continue;
         if (pc.near) { if (!flyNear(pc, time, camera)) { pc.isOn = false; continue; } pc.angle += pc.spin * dt; } else fly(pc, dt, time);
         if (!pc.isOn) continue;
         if (pc.isSmoky) smoke(pc, time);
-        if (pc.shape === 1) place(wheels, nw++, pc, time); else place(chunks, nc++, pc, time);
+        if (pc.near && parts) { showNear(pc, time); isNearShown = true; } else if (pc.shape === 1) place(wheels, nw++, pc, time); else place(chunks, nc++, pc, time);
       }
+      if (!isNearShown) parts?.hide();
       for (const [mesh, n] of [[chunks, nc], [wheels, nw]] as const) {
         mesh.count = n;
         uploadUsed(mesh.instanceMatrix, n);
@@ -258,6 +280,6 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
         uploadUsed(mesh.geometry.getAttribute('aHeat') as THREE.InstancedBufferAttribute, n);
       }
     },
-    dispose() { for (const mesh of [chunks, wheels]) { scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } },
+    dispose() { isDisposed = true; parts?.dispose(); parts = null; for (const mesh of [chunks, wheels]) { scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } },
   };
 }
