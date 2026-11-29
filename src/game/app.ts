@@ -15,13 +15,12 @@ import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
 import { approachOf, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf, starsOf, type Cue, type StarView } from './cues';
+import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
-import { economyPanel, economySvg } from '../ui/economy';
+import { economySvg } from '../ui/economy';
 import { requestTray } from '../ui/tray';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback, hudArrive, hudAway } from '../ui/feedback';
-import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S, type EnemyGroup } from '../ui/threat';
@@ -69,10 +68,12 @@ declare global {
       /** For the HUD's pictures: shoots the fleet's `k`-th asset down (an aircraft), and shows on the picked asset the
        * loss a pass being drawn would cost (`null` ends it). */
       shootDown(k: number): void;
+      /** For the HUD's pictures: leaves the fleet's `k`-th asset (an aircraft) `share` of its hit points. */
+      hurt(k: number, share: number): void;
       stageForecast(loss: number | null): void;
       /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
       playCue(cue: Cue): void;
-      /** For the HUD's pictures: shows these stars in the objectives (none: the model's own again). */
+      /** For the HUD's pictures: shows these stars on the shelf's pennants (none: the model's own again). */
       stageStars(stars: StarView[] | null): void;
       money(): number;
       /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
@@ -341,9 +342,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
-  const shop = economyPanel(root.appendChild(document.createElement('div')));
-  // What the mission's stars ask, live (src/ui/objectives.ts).
-  const goals = objectives(root.appendChild(document.createElement('div')), signal);
+  // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
+  // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
   // The request tray: an item bought is on its way (the rules take the purchase).
   const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id), root, signal);
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
@@ -470,6 +470,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
     stageForecast: loss => { stagedLoss = loss; },
     playCue: cue => motions.play([cue]),
     stageStars: stars => { stagedStars = stars; },
@@ -626,15 +627,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
-    list.update(hud.assets);
-    shop.update(hud);
+    if (stagedStars) Object.assign(hud, { stars: stagedStars });
+    list.update(hud.assets, { money: hud.money, stars: hud.stars });
     tray.update(hud.shop);
     keepTrails();
     // No words: the time, a pause sign, the speed.
     watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
-    if (stagedStars) Object.assign(hud, { stars: stagedStars });
-    goals.update(starsOf(hud), orders.isDrawing());
     // The moments the HUD answers with a motion (src/game/cues.ts), played once each.
     motions.play(cuesOf(lastHud, hud, met));
     lastHud = hud;
