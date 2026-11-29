@@ -39,6 +39,13 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   - #291, the shelf motion: picked aircraft fly; launch off the bottom of the screen; return and settle on their
     stand; the guns aim and recoil; reload sits low and dim, with a click per round and, at full, a ring flash and
     the ready chime.
+  - The call's marks all in the world (`ui/order-marks-in-world`): `order.ts` has no SVG left. `world(layer)` draws the
+    calls' patterns and, while paused, the passes in the air (under the enemy's ghosts); `over(layer)`, called last in
+    `app.ts` after the "!" sign, draws the countdown windows and tags, the cursor's ring and chip, our own units' warning
+    rings, a guided weapon's target and launch. Shapes in `orderMarks.ts` (`placeWindow` is the pure side-picking).
+    Tests read the marks through `tests/markRecorder.ts` (a recording layer) and `settled()` (mocks the clock so
+    `appear` has finished). Trap: a window that has not begun to appear draws nothing, so a test must settle first.
+    No new material: the marks layer's own pass draws them.
 - **In flight:**
   - Removing the old SVG board (`waveEntry.ts`, `consoleBoard.ts`, and their fallback at `app.ts` ~711).
   - A helper agent is changing `order.ts` `holes()` (the box cut-outs around enemy markers) and the black squares
@@ -47,3 +54,7 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   - The reload's dim and low pose shows only when an aircraft returns empty. An aircraft returning with rounds
     left goes straight to ready, as the rules say. That pose is at `shelf.ts` ~302–332.
   - Shelf stands 7–8, which needs a rail relayout.
+  - The world's paint and the pause's drain make the amber window and the green pass paler than the SVG drew them
+    (the lane has the same). If the owner wants them stronger, that is the marks pass's colour handling
+    (`markNode.ts`, shared with Rendering), not the shapes.
+  - The overlay still draws the position's chip catch box and `threatSvg`; those are the last SVG marks.
