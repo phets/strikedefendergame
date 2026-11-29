@@ -1,0 +1,17 @@
+{
+  "about": "The unit upgrade trees (a video game; the owner's answers of 2026-11-28 and 2026-11-29, src/rules/trees.ts): per unit type a standard upgrade, then two paths. Bought between missions with the campaign currency. A node's set: figures on the unit's row (as an upgrade offer's); fielding: added to its shop price; sign: its pictogram; mark: the paint mark of a card on that path. Only the HOG's first nodes so far: the others come with the next design round. Faked figures, for play.",
+  "trees": [
+    {
+      "asset": "hog",
+      "standard": { "id": "hog-third-pass", "price": 400, "sign": "rounds", "set": { "weapon.rounds": 3 } },
+      "paths": [
+        { "id": "a", "mark": "hog-a", "nodes": [
+          { "id": "hog-long-run", "price": 450, "sign": "length", "set": { "weapon.pattern.minLength": 250 } }
+        ] },
+        { "id": "b", "mark": "hog-b", "nodes": [
+          { "id": "hog-fourth-pass", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 4 }, "fielding": 100 }
+        ] }
+      ]
+    }
+  ]
+}

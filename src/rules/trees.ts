@@ -1,0 +1,116 @@
+/**
+ * The unit upgrade trees (a video game's rules; the owner's answers of 2026-11-28 and 2026-11-29): every unit type has
+ * a standard upgrade, then a fork into two paths of up to three nodes each. Bought between missions with the campaign
+ * currency, one node at a time: the standard first, then the first node of either path, which chooses that path for
+ * the type (all its cards share it); each next node of the chosen path after the one before. The other path is closed
+ * while one is chosen; a refit (the owner: "a paid refit in the depot, the path's full price again") buys the other
+ * path to the same depth at its nodes' prices and gives up the old path's nodes (the standard is kept). A node sets
+ * figures on its unit's row (as an upgrade offer does, src/rules/upgrade.ts) and may raise the unit's fielding price.
+ *
+ * The screen reads treeViewOf: the whole tree, each node's state, whether the next node and the refit can be paid.
+ * Pure: every function returns new data.
+ *
+ * @module
+ */
+import type { Balance } from './battle';
+import type { Progress } from './progress';
+import { setIn } from './upgrade';
+
+/** A node: its id, price (campaign currency), the pictogram that shows what it does (src/ui/glyphs), the figures it
+ * sets on its unit's row (dotted paths, as an upgrade offer's `set`), and what it adds to the unit's fielding price. */
+export interface TreeNode { id: string; price: number; sign: string; set?: Record<string, number>; fielding?: number }
+
+/** One of a fork's two paths: `a` or `b`, its paint mark (how a card on it shows in battle) and its nodes in order. */
+export interface TreePath { id: 'a' | 'b'; mark: string; nodes: TreeNode[] }
+
+/** A unit type's tree: its asset row's id, its standard upgrade and its two paths. */
+export interface UnitTree { asset: string; standard: TreeNode; paths: [TreePath, TreePath] }
+
+/** What the player has of a tree: the standard, the path chosen (null: none yet), and how many of its nodes. */
+export interface TreeState { standard: boolean; path: 'a' | 'b' | null; depth: number }
+
+/** A node on the screen: bought; the one that can be bought now; needing an earlier node first; or on the path not
+ * chosen (opened only by a refit). */
+export type NodeState = 'owned' | 'next' | 'locked' | 'closed';
+
+/** A node as the screen reads it: the node, its state, and for the next node whether the currency pays for it. */
+export interface NodeView { node: TreeNode; state: NodeState; canPay: boolean }
+
+/** A tree as the screen reads it: the unit's fielding price added by its nodes, the standard and both paths' nodes,
+ * the path chosen, and the refit to the other path (its price, whether it can be paid), once one is chosen. */
+export interface TreeView {
+  asset: string; fielding: number; standard: NodeView; paths: { id: 'a' | 'b'; mark: string; nodes: NodeView[] }[];
+  chosen: 'a' | 'b' | null; refit: { to: 'a' | 'b'; price: number; canPay: boolean } | null;
+}
+
+/** A tree with nothing bought. */
+export const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
+
+/** The player's state of tree `t` (none bought when the progress has none). */
+export const stateOf = (g: Progress, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
+
+/** The nodes owned in state `s` of tree `t`: the standard, then the chosen path's first `depth`. */
+export function ownedNodes(t: UnitTree, s: TreeState): TreeNode[] {
+  const path = t.paths.find(p => p.id === s.path);
+  return [...(s.standard ? [t.standard] : []), ...(path ? path.nodes.slice(0, s.depth) : [])];
+}
+
+/** The node path `p` would buy next in state `s`, or null (the standard first; another path's nodes are
+ * closed; a full path has none). */
+function nextOn(s: TreeState, p: TreePath): TreeNode | null {
+  if (!s.standard || (s.path && s.path !== p.id)) return null;
+  return p.nodes[s.path ? s.depth : 0] ?? null;
+}
+
+/** Node `k` of path `p` as the screen reads it, in state `s` with `money` to spend. */
+function nodeView(s: TreeState, p: TreePath, k: number, money: number): NodeView {
+  const node = p.nodes[k]!, next = nextOn(s, p);
+  const state: NodeState = s.path === p.id && k < s.depth ? 'owned' : s.path && s.path !== p.id ? 'closed' : next === node ? 'next' : 'locked';
+  return { node, state, canPay: state === 'next' && money >= node.price };
+}
+
+/** The price of refitting tree `t` from its chosen path to the other, at the depth reached. */
+export function refitPrice(t: UnitTree, s: TreeState): number {
+  const other = t.paths.find(p => p.id !== s.path)!;
+  return other.nodes.slice(0, s.depth).reduce((n, q) => n + q.price, 0);
+}
+
+/** Tree `t` as the screen reads it, in state `s` with `money` (the campaign currency) to spend. */
+export function treeViewOf(t: UnitTree, s: TreeState, money: number): TreeView {
+  const standard: NodeView = { node: t.standard, state: s.standard ? 'owned' : 'next', canPay: !s.standard && money >= t.standard.price };
+  const paths = t.paths.map(p => ({ id: p.id, mark: p.mark, nodes: p.nodes.map((_, k) => nodeView(s, p, k, money)) }));
+  const fielding = ownedNodes(t, s).reduce((n, q) => n + (q.fielding ?? 0), 0);
+  const to = t.paths.find(p => p.id !== s.path)!.id, price = s.path ? refitPrice(t, s) : 0;
+  return { asset: t.asset, fielding, standard, paths, chosen: s.path, refit: s.path ? { to, price, canPay: money >= price } : null };
+}
+
+/** The progress after buying the next node of tree `t` on path `on` (the standard while it is not had, whatever
+ * `on`): unchanged when there is none or the currency does not pay for it. */
+export function buyNode(g: Progress, t: UnitTree, on: 'a' | 'b'): Progress {
+  const s = stateOf(g, t), path = t.paths.find(p => p.id === on)!;
+  const node = s.standard ? nextOn(s, path) : t.standard;
+  if (!node || g.currency < node.price) return g;
+  const after: TreeState = !s.standard ? { ...s, standard: true } : { standard: true, path: on, depth: s.path ? s.depth + 1 : 1 };
+  return { ...g, currency: g.currency - node.price, trees: { ...g.trees, [t.asset]: after } };
+}
+
+/** The progress after refitting tree `t` to its other path, at the depth reached: unchanged with no path chosen or
+ * not enough currency. */
+export function refit(g: Progress, t: UnitTree): Progress {
+  const s = stateOf(g, t), price = refitPrice(t, s);
+  if (!s.path || g.currency < price) return g;
+  const to = t.paths.find(p => p.id !== s.path)!.id, depth = Math.min(s.depth, t.paths.find(p => p.id === to)!.nodes.length);
+  return { ...g, currency: g.currency - price, trees: { ...g.trees, [t.asset]: { ...s, path: to, depth } } };
+}
+
+/** Table `b` with every node the player owns of `trees` laid over its unit's row (a copy): each node's figures, in
+ * the tree's order, and the fielding price raised by its nodes'. */
+export function withTrees(b: Balance, trees: readonly UnitTree[], g: Progress): Balance {
+  const assets = b.assets.map(a => {
+    const t = trees.find(q => q.asset === a.id), owned = t ? ownedNodes(t, stateOf(g, t)) : [];
+    const row = owned.reduce((r, q) => Object.entries(q.set ?? {}).reduce((s, [p, v]) => setIn(s, p, v), r), a);
+    const raise = owned.reduce((n, q) => n + (q.fielding ?? 0), 0);
+    return raise && row.price !== undefined ? { ...row, price: row.price + raise } : row;
+  });
+  return { ...b, assets };
+}

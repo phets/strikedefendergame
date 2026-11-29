@@ -10,12 +10,13 @@
  *
  * @module
  */
-import { CHAPTERS, MISSIONS, OUTER } from '../missions';
+import { CHAPTERS, MISSIONS, OUTER, TREES } from '../missions';
 import { positionsOf, type Balance, type Battle } from '../rules/battle';
 import type { PositionPose } from '../render/view';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
 import { chapterAt, buyOffer, recordPlay, type Progress } from '../rules/progress';
+import { withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
@@ -178,7 +179,7 @@ function positionsOn(place: Place, table: Balance, g: Progress): PositionPose[] 
   const seen = new Set<string>(), out: PositionPose[] = [];
   for (const c of CHAPTERS) for (const id of c.missions) {
     if (!isSamePlace(placeOf(id), place)) continue;
-    positionsOf(missionBalance(table, MISSIONS[id]!, g.unlocked, c.offers)).forEach((q, k) => {
+    positionsOf(missionBalance(withTrees(table, TREES, g), MISSIONS[id]!, g.unlocked, c.offers)).forEach((q, k) => {
       const key = `${q.x},${q.y}`;
       if (!seen.has(key)) { seen.add(key); out.push({ id: k ? q.id ?? `p${k}` : 'p0', x: q.x, y: q.y, radius: q.radius, hold: 1, inside: 0 }); }
     });
@@ -202,7 +203,8 @@ const RELOAD: Onward = { again: () => location.reload(), next: (_, id) => go(id)
 function playOf(store: Store, g: Progress, id: string, table: Balance, onward: Onward = RELOAD): Play | undefined {
   const m = MISSIONS[id], c = chapterOf(id);
   if (!m || !c) return undefined;
-  Object.assign(table, missionBalance(table, m, g.unlocked, c.offers));
+  // The unit trees the player has bought first, then the chapter's upgrades over them.
+  Object.assign(table, missionBalance(withTrees(table, TREES, g), m, g.unlocked, c.offers));
   showScreen({ is: 'mission', id: m.id });
   // The mission played, for the checks (tools/smokeOwner.mjs): from the table, the page's address does not name it.
   document.body.dataset.mission = m.id;
