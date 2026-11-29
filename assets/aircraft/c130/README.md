@@ -30,6 +30,20 @@ as in phets/merge (src/data/aircraft/ac130u/), kept and credited. `c130.glb` is 
 - **Damage:** `c130_damage.png`, the A-10's rule.
 - **Desk model:** the same file; the depot's and the shelf's `deskModel` scale it to the stand.
 
+## On the shelf
+
+When the paratrooper batch lands, the C-130 is a unit the player owns (asset `c130`, Gameplay's #259).
+
+- **Desk model:** the packed `c130.glb` on its walnut stand. The shelf and the depot find it by its id, like the other
+  aircraft. It is drawn by its longest side, the 40.4 m span, as the B-52 is.
+- **Smoke:** `smoke_1`..`smoke_4`, in `assets/attach.json`, at the four nacelles' tail cones under the wing's trailing
+  edge: the inboard pair first, then the outboard pair.
+- **Damage:** `c130_damage.png` (holes, soot, scorch), with the aircraft's rule, packed as `c130_damage.ktx2`.
+- **Hit vignette:** it works under `mount`, smoking from `smoke_1`.
+- **No store meshes** (3D Models' call, 2026-11-29). A C-130's load is its paratroop sticks, and those cannot be drawn
+  (the game has no human figures). Containers or racks would be invented, because the real aircraft carries none
+  outside. The stand's ring and its pips show the drop's rearm, as they do for every unit.
+
 ## Making it again
 
 ```
