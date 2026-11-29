@@ -108,8 +108,11 @@ const page = await browser.newPage({ viewport: { width: VW, height: VH } });
     await page.mouse.move(20, VH - 20);
     for (const k of [1, 2, 3, 4]) { await shot(`glide-${k}`, Number(process.env.GLIDE) * 1000, k === 2); console.log(`columnShots: para ${JSON.stringify(await page.evaluate(() => ({ drops: window.__strike.paraNow().drops.length, drawn: window.__look?.para })))}`); }
     // (A lost team's chute, staged at the screen's middle: a miss is rare in play.)
-    await page.evaluate(([x, y]) => window.__strike.stageChute(x, y), [VW / 2 + 120, VH / 2 + 60]);
+    console.log(`columnShots: chute staged ${await page.evaluate(([x, y]) => window.__strike.stageChute(x, y), [VW * 0.36, VH * 0.48])}`);
     await shot('chute', 600, false);
+    const at = await page.evaluate(() => { const c = window.__look?.para?.cloth; return c ? window.__strike.screenOf(c[0], -c[2]) : null; });
+    console.log(`columnShots: chute drawn ${JSON.stringify(await page.evaluate(() => window.__look?.para))} on the screen at ${JSON.stringify(at)}`);
+    if (at) await sharp(join(out, 'chute.png')).extract({ left: Math.max(0, Math.min(VW - 240, Math.round(at.x - 120))), top: Math.max(0, Math.min(VH - 180, Math.round(at.y - 90))), width: 240, height: 180 }).resize(720, 540, { kernel: 'nearest' }).toFile(join(out, 'chute-at.png'));
   }
   // (A drop: the cold side, the camera over the position away from the town, the drop still aimed at the screen's middle.)
   if (PICK !== 'hog' && process.env.COLD) { await page.evaluate(() => window.__strike.lookAtPosition(Number(1400))); await page.mouse.move(VW / 2, VH / 2, { steps: 3 }); await shot('cold', 900); }

@@ -215,7 +215,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
   // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
-  const para = await paraDrop(scene).catch(e => { console.error(e); return null; });
+  const para = await paraDrop(scene, heightAt).catch(e => { console.error(e); return null; });
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
   const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();

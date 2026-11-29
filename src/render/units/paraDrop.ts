@@ -32,24 +32,28 @@ export interface HeldPose { id: string; box: readonly number[]; ground: number; 
 
 /** The models' scale (the vehicles' 1.5 × life); the canopy's opening, s; the flare's share of the glide; how far the
  * glide's curve bows out of the straight line, of its length; the brakes' most, rad. */
+/** How far over the drawn ground a chute lies, m: the ground drawn over its sampled height hid a cloth half a metre
+ * thick (seen from above, the lift does not show). */
+const CHUTE_LIFT = 1.5;
 const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0 } as const;
 /** The least sizes on the screen, px: a canopy's span (8.1 m), a chute's length (8 m), a held house's flag (2.3 m);
  * how far past its own size the flag may grow (it must not tower over its house). */
-const LEAST = { canopy: 34, canopySpan: 8.1, chute: 16, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
+const LEAST = { canopy: 34, canopySpan: 8.1, chute: 24, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
 /** The cloth's wave: how far it swings, m, its speed, rad/s, and its waves along it. */
 const WAVE = { reach: 0.12, speed: 5, along: 7 } as const;
 
 const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.url).href, cloth: new URL('../../../packed/props/chute_ground.glb', import.meta.url).href, kit: new URL('../../../packed/props/occupied.glb', import.meta.url).href };
 
-/** The paratroopers' models loaded into `scene`; `update` puts them where the frame's drops, chutes and held houses are. */
-export async function paraDrop(scene: THREE.Scene) {
+/** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt`; `update` puts them where the frame's
+ * drops, chutes and held houses are. */
+export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number) {
   const [canopyFile, clothFile, kitFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
   scene.add(group);
   waveCloth(kitFile.scene);
   readable(canopyFile.scene);
-  const canopies = pool(() => { const o = canopyFile.scene.clone(true); o.userData.kind = 'canopy'; return o; }, group), cloths = pool(() => new THREE.Group(), group), kits = pool(() => kitOf(kitFile.scene), group);
+  const canopies = pool(() => { const o = canopyFile.scene.clone(true); o.userData.kind = 'canopy'; return o; }, group), cloths = pool(() => { const g = new THREE.Group(); g.userData.kind = 'cloth'; return g; }, group), kits = pool(() => kitOf(kitFile.scene), group);
   const shapes = [1, 2, 3].map(k => clothFile.scene.getObjectByName(`chute_${k}`)!);
   return {
     group,
@@ -66,15 +70,18 @@ export async function paraDrop(scene: THREE.Scene) {
       for (const c of lost) {
         const g = cloths.take(c.id);
         if (!g.children.length) { const s = shapes[c.kind % shapes.length]!.clone(true); s.position.set(0, 0, 0); g.add(s); }
-        g.position.set(c.x, c.z, -c.y);
+        // (On the drawn ground, not the rules' heights, and CHUTE_LIFT over it.)
+        g.position.set(c.x, groundAt(c.x, c.y) + CHUTE_LIFT, -c.y);
         g.rotation.set(0, -c.heading, 0);
         g.scale.setScalar(Math.max(LOOK.scale, (LEAST.chute * perPx(c.x, c.y, 0)) / LEAST.chuteLength));
       }
       cloths.end();
+      const cloth = group.children.find(o => o.visible && o.userData.kind === 'cloth');
+      group.userData.report = { ...group.userData.report, cloths: group.children.filter(o => o.visible && o.userData.kind === 'cloth').length, cloth: cloth ? [Math.round(cloth.position.x), +cloth.position.y.toFixed(1), Math.round(cloth.position.z), +cloth.scale.x.toFixed(2), cloth.children.length] : null, clothBox: cloth ? (() => { cloth.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(cloth), z = bx.getSize(new THREE.Vector3()); let meshes = 0; cloth.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes++; }); return [+z.x.toFixed(1), +z.y.toFixed(1), +z.z.toFixed(1), meshes]; })() : null };
       kits.begin();
       for (const h of held) {
         const g = kits.take(h.id);
-        placeKit(g, h);
+        placeKit(g, { ...h, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
         const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, h.roof)) / (LEAST.flagHeight * LOOK.scale)));
         flag.scale.multiplyScalar(grow);
       }
