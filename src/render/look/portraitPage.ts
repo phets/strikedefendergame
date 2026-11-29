@@ -17,7 +17,7 @@ const SIZE = { w: 512, h: 320, over: 2 } as const;
 /** The view: its turn from straight ahead (rad, toward the model's right), its height (rad over the horizon), its
  * field of view (deg) and the share of the picture the model fills. */
 const VIEW = { az: 0.85, el: 0.3, fov: 22, fill: 0.9 } as const;
-/** The enemy's vehicles, drawn from the side for their silhouettes (the next wave's marker, src/ui/waveEntry.ts):
+/** The enemy's vehicles, drawn from the side for their silhouettes (the marks' pictures in the faces' atlas, src/game/app.ts):
  * their view's turn and height, rad. */
 const SIDE = { ids: ['t72', 'zsu23_4', 'sa9', 'pt76', 'btr60'], az: Math.PI / 2, el: 0.04 } as const;
 /** The sun as the play camera sees it (behind it and above, daylight.ts's 38°), turned this far to the camera's left

@@ -36,7 +36,28 @@ export const FLIGHT = {
 
 /** A gun picked: its aim's time, s, its turret's traverse and its barrel's raise, rad; a shot's kick back, of the
  * barrel's length, and how long it takes to run out again, s; its puff's life, s. */
-export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.18, kickS: 0.3, puffS: 0.9 } as const;
+export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.18, kickS: 0.3, puffS: 1.6 } as const;
+
+/** A gun's shot at its muzzle and its stand (the owner's choice of 2026-11-29: a flash, a heavier puff, the dust): the
+ * flash's life, s, its size at its start and its end, m, and its glow's over its core; the puff's spread, m, forward
+ * along the bore and drifting along the shelf, how far each puff hangs under the muzzle, of its size (the raised
+ * muzzle stands at the picture's top edge: a puff rising from it was cut flat there), the puffs' size at their birth
+ * and their end, m; the dust ring's life, s, its radii (of the stand's base: from, to) on the base's top and on the
+ * shelf round it, its height over the shelf, m. */
+export const FIRE = {
+  flashS: 0.13, flashFrom: 0.05, flashTo: 0.018, glow: 2.2,
+  ahead: 0.025, drift: 0.07, hang: 0.4, puffFrom: 0.03, puffTo: 0.12,
+  dustS: 0.75, base: [0.4, 1.05], shelf: [0.95, 2.4], dustY: 0.002,
+} as const;
+
+/** A shot's flash `dt` s after it: its share of full (at once, then gone over FIRE.flashS); 0 outside. */
+export const flashOf = (dt: number): number => (dt < 0 || dt >= FIRE.flashS ? 0 : 1 - ease(dt / FIRE.flashS));
+/** A shot's dust `dt` s after it: how far out it has run (0 to 1, fast then slowing) and how thick it is still. */
+export const dustOf = (dt: number): { out: number; thick: number } => {
+  if (dt < 0 || dt >= FIRE.dustS) return { out: 0, thick: 0 };
+  const f = dt / FIRE.dustS;
+  return { out: 1 - (1 - f) ** 3, thick: Math.min(1, f * 12) * (1 - f) ** 1.5 };
+};
 
 /** Reloading: how low the unit sits, m, and how dark (its paint's share); a round's pop as it seats, its scale over
  * one and its time, s; the ready moment's flash time, s, its brass's brightness over the ring's, and its lift, m. */

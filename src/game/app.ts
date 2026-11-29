@@ -12,7 +12,6 @@ import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
-import { waveEntrySvg } from '../ui/waveEntry';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
@@ -697,7 +696,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     if (radioWatch && play.mission && n > 0) audio.radio(radioEvents(radioWatch, battle, BALANCE, play.mission), play.mission.id);
     audio.hear(snapshot);
     heard = snapshot;
-    // The next wave marked where it comes in (src/ui/waveEntry.ts), not by the economy's chip: its road's way in.
+    // The next wave marked where it comes in (src/ui/waveSign.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
     const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
     // The overlay: the boards standing in the scene (the wave's, the economy's marks, a spot's choices), then the marks
@@ -708,7 +707,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
     // (A spot's marker under the board yields to it: the countdown is never covered.)
     const spotsShown = waveBoard ? spots.filter(sp => !waveBoard.covers(ground.project({ x: sp.at.x, y: sp.at.y, z: area.heightAt(sp.at.x, sp.at.y) }))) : spots;
-    const boards = `${waveBoard ? '' : waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spotsShown)}`;
+    const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spotsShown)}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
     if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
