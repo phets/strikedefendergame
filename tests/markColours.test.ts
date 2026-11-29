@@ -10,11 +10,15 @@ import { markUniforms } from '../src/render/marks/markNode';
 /** A renderer stand-in: building the chain's nodes needs none of the GPU. */
 const renderer = () => ({ getPixelRatio: () => 1, getSize: (v: THREE.Vector2) => v.set(1, 1) }) as unknown as THREE.WebGPURenderer;
 const isToneMapped = (n: THREE.Node | null) => !!(n as { isRenderOutputNode?: boolean } | null)?.isRenderOutputNode;
+/** Whether the tone map is in `n`'s graph (the full chain's last pass gives fire its colour back after it: glare.ts). */
+const tonesItself = (n: THREE.Node | null, depth = 8): boolean => !!n && (isToneMapped(n) || (depth > 0 && [...(n as unknown as { getChildren(): Iterable<THREE.Node> }).getChildren()].some(c => tonesItself(c, depth - 1))));
 
 describe('the marks after the tone map', () => {
   it('leaves the pipeline to the last pass, which tone maps the world itself', () => {
     const post = dayPost(renderer(), new THREE.Scene(), new THREE.PerspectiveCamera());
     expect(post.output.transformed).toBe(false);
+    expect(tonesItself(post.output.node)).toBe(true);
+    post.configure({ ao: false, traa: false });
     expect(isToneMapped(post.output.node)).toBe(true);
   });
   it('lays the marks on the tone-mapped picture, on every rung of the chain', () => {

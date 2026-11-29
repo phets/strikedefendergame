@@ -220,8 +220,9 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
    * through the scene's depth `d` (drawn at `scale` of the canvas). The overlay (the watch, the shelf) stays in front:
    * the marks' change to the picture weighed by what the overlay leaves of it. */
   const screen = (world: THREE.Node<'vec4'>, d: THREE.Node | null, scale: THREE.Node<'float'>, isFull: boolean): THREE.Node<'vec4'> => {
-    const toned = (renderOutput(over(world)) as unknown as THREE.Node<'vec4'>).rgb;
-    const shown = vec4(isFull ? glare.recolour(toned, ui ? float(1).sub(ui.a) : float(1)) : toned, 1) as unknown as THREE.Node<'vec4'>;
+    const toned = renderOutput(over(world)) as unknown as THREE.Node<'vec4'>;
+    // (The full chain's fire given its colour back after AgX: glare.ts.)
+    const shown = isFull ? vec4(glare.recolour(toned.rgb, ui ? float(1).sub(ui.a) : float(1)), 1) as unknown as THREE.Node<'vec4'> : toned;
     if (!marks || !d) return shown;
     const bareToned = (renderOutput(world) as unknown as THREE.Node<'vec4'>).rgb;
     const bare = ui ? (isFull ? glare.recolour(bareToned) : bareToned) : shown.rgb, marked = marksOver(marks.gpu, marks.u, bare, d as THREE.TextureNode, scale);
