@@ -129,16 +129,28 @@ obj("carriage_mesh", bm, car)
 # ---------------------------------------------------------------- the gun: elevates about +X at the trunnions
 gun = empty("gun", (0, PIVOT[1] - 0.1, PIVOT[2] - 0.42), car)
 bm = bmesh.new()
-box(bm, (0, -0.65, 0.0), (0.3, 0.42, 0.3), "steel")                  # the breech ring and block
 box(bm, (0, -0.1, -0.12), (0.26, 1.3, 0.2), "paint")                 # the cradle
 cyl(bm, (0, -0.45, -0.2), (0, 0.55, -0.2), 0.08, 10, "paint")         # the recoil cylinders under the tube
 cyl(bm, (0, -0.45, 0.0), (0, 0.9, 0.0), 0.11, 14, "paint")           # the sleigh round the tube's rear
+
+
+def raised(bm):
+    """The pose: the parts raised ELEV about the trunnions."""
+    for v in bm.verts:
+        y, z = v.co.y, v.co.z
+        v.co.y, v.co.z = y * math.cos(ELEV) - z * math.sin(ELEV), y * math.sin(ELEV) + z * math.cos(ELEV)
+
+
+raised(bm)
+obj("gun_mesh", bm, gun)
+# ---------------------------------------------------------------- the barrel: the recoiling parts, sliding back along the bore
+barrel = empty("barrel", (0, 0, 0), gun)
+bm = bmesh.new()
+box(bm, (0, -0.65, 0.0), (0.3, 0.42, 0.3), "steel")                  # the breech ring and block
 cyl(bm, (0, 0.9, 0.0), (0, 2.67, 0.0), 0.085, 14, "steel", 0.07)     # the tube, plain, no muzzle brake
 cyl(bm, (0, 2.55, 0.0), (0, 2.72, 0.0), 0.08, 14, "steel")
-for v in bm.verts:                                                   # the pose: raised
-    y, z = v.co.y, v.co.z
-    v.co.y, v.co.z = y * math.cos(ELEV) - z * math.sin(ELEV), y * math.sin(ELEV) + z * math.cos(ELEV)
-obj("gun_mesh", bm, gun)
+raised(bm)
+obj("barrel_mesh", bm, barrel)
 m = Vector((0, 2.72 * math.cos(ELEV), 2.72 * math.sin(ELEV)))
 print("muzzle", tuple(round(c, 3) for c in (Vector(PIVOT) + m)))
 
