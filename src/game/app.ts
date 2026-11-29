@@ -14,7 +14,7 @@ import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/grou
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
@@ -337,10 +337,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       lastOrder = { ok: orderStrike(battle, asset(), weapon(), a, z), ready, money, asset: asset().id, start: a, end: z, time: battle.time };
       columns.release();
     },
-    get inWorld() { return !!view.marks; },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
-    vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     forecast: (a, z) => {
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
       // whether a bomb silences a gun, so nothing is rounded. Worked out again only when either changes.
@@ -697,8 +695,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       if (drop && fieldOn > 0) view.marks.setField((BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
       heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
+      // The call's countdowns, the cursor's ring and chip last, over the rest.
+      orders.over(view.marks);
     }
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${orders.draw()}`)}</svg>`;
+    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
