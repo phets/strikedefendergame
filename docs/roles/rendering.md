@@ -28,11 +28,20 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-29)
 
+- **The marks' colours** (`look/mark-colours`): the marks layer (`src/render/marks/markNode.ts`) is laid on the
+  finished picture in dayPost's last pass, after the grade, TRAA, the mood (the pause's drain, the hit band), the
+  tilt-shift and AgX, in the screen's own colours: `pipeline.outputColorTransform = false` and `renderOutput` called by
+  `screen()` in daylight.ts. The overlay (watch, shelf) is tone-mapped with the world as before and stays in front: the
+  marks' change weighed by `1 − overlay alpha`. Occlusion still reads the scene's depth (full chain: the TRAA-jittered
+  depth; plain rungs: `plainDepth` at `lowScale`). No new material or pass: the same quad's shader, warmed by the
+  warm-up's draws through the chain. Traps: the marks' old `paint` path (sat 1.4, display-like space) and the `keep`
+  undrain in the shader are gone; `undrainSat/Gain` stay in markUniforms for the 3D wave board (app.ts). The marks are
+  no longer blurred by the tilt-shift or darkened by the lamp's pool and the paused vignette: on purpose.
+
 - **In flight:** the shelf gun's firing on the rules' event (a flash at `muzzle`, a stronger grey puff, a dust ring on
   the stand's base), building on UI's recoil and puff in `shelf.ts`. The owner chose the shelf only: there are no
   guns on the map.
 - **Next:**
   - Marks PR 3 (the forecast loss by gun and missile, and the hit vignette).
   - The debris wiring for #154 (wreck parts).
-  - Optional: a post-tone-map pass for the threat red and the paused gold, if the owner says yes.
 - `look/start-frame` was closed: #274's fix made it unnecessary.
