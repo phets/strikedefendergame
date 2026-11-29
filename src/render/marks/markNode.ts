@@ -13,8 +13,9 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
-import { ANCHORS, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
+import { Fn, If, Loop, acos, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
+import { CELL, RADIUS } from './faces';
+import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -32,12 +33,15 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
 
 /** The numbers the last pass reads each frame: the camera's inverse view and projection, its place, the metres a px
  * covers at one metre, the view's size (CSS px); `world` (0 pure, 1 matched to the world) and a hidden vital mark's
- * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
+ * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %); what the marks inked
+ * `pulse` take of their strength (`pulseInk`) and width (`pulseWidth`), and how white they flash (`flash`: the last
+ * five seconds' beat, a row's flash). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
   const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), perPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
+  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0);
   return {
-    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer,
+    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();
@@ -55,7 +59,7 @@ export type MarkUniforms = ReturnType<typeof markUniforms>;
 /** `color` with the marks of `gpu` laid on, the scene's depth `depth` (its texture node, drawn at `depthScale` of the
  * view) read for the ground's points and the anchors; `paint` takes a mark's screen colour into `color`'s. */
 export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE.TextureNode, depthScale: F, paint?: (rgb: V3) => V3): V3 {
-  const shapes = texture(gpu.shapes), heads = texture(gpu.heads), list = texture(gpu.list), anchors = texture(gpu.anchors), heights = texture(gpu.heights);
+  const shapes = texture(gpu.shapes), heads = texture(gpu.heads), list = texture(gpu.list), anchors = texture(gpu.anchors), heights = texture(gpu.heights), atlas = texture(gpu.atlas);
   const box = vec3(gpu.box.x0, gpu.box.y0, gpu.box.size);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   return Fn(() => {
@@ -93,18 +97,18 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, paint });
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, atlas, paint });
       });
     });
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
-    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, paint });
+    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, atlas, paint });
     return paint ? col.max(0).pow(vec3(2.2)) : col;
   })() as V3;
 }
 
 /** The textures a tile's shapes are read from. */
-interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; paint?: ((rgb: V3) => V3) | undefined }
+interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; atlas: THREE.TextureNode; paint?: ((rgb: V3) => V3) | undefined }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -122,11 +126,13 @@ function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac
 /** Lays shape `k` on `col` at `q`. */
 function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
   const x0 = k.mod(SHAPE_ROW).mul(TEXELS), y = k.div(SHAPE_ROW), at = (j: number) => textureLoad(s.shapes.value, ivec2(x0.add(j), y));
-  const t0 = at(0), t1 = at(1), t2 = at(2), t3 = at(3), t4 = at(4);
-  const [dist, along, normal] = shapeDistance(t0, t1, q);
+  // (Each read once, before any branch: a node first built inside a branch is declared there.)
+  const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
+  const [dist, along, normal] = shapeDistance(t0, t1, t2, q, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
   const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4);
-  const kind = t0.x, isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)), isVital = t0.y.greaterThan(1.5), dpx = dist.div(across), half = max(t2.x, t2.y.div(across));
+  const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph);
+  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.greaterThan(3.5), dpx = dist.div(across), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)));
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
@@ -142,27 +148,29 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
   const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
   const cover = select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1));
-  const casing = select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5))));
+  // (A text's casing is its dark outline, t4.z px out from its edge.)
+  const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
   // The glow (the style's, where it has one): a falloff on the distance already worked out, the stroke's width again at
   // GLOW of its strength, in place of the SVG's blur, so it is drawn at every rung.
   const glow = select(isFill, float(0), abs(dpx).sub(half).max(0).div(half.max(1)).negate().exp().mul(t2.w).mul(GLOW).mul(dash));
   // The world's match: the haze toward the horizon's colour, the grade's richer, steeper colour, a least strength.
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
-  const matched = mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), rgb = s.paint ? s.paint(matched) : matched;
-  const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor));
+  const matched = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
+  const rgb = s.paint ? s.paint(matched) : matched;
+  const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
   col.assign(mix(col, rgb, glow.mul(strength)));
   col.assign(mix(col, vec3(0), casing.mul(seen)));
   col.assign(mix(col, rgb, cover.mul(strength)));
 }
 
-/** Shape (t0, t1)'s distance from `q` (inside a filled one, less than 0), how far along its line `q` is, and the way
- * across its line there: each
- * kind's worked out and the shape's chosen (a branch on the kind drew only the first kind right). */
-function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2): [F, F, V2] {
+/** Shape (t0, t1, t2)'s distance from `q` (inside a filled one, less than 0), how far along its line `q` is, and the
+ * way across its line there: the cheap kinds' worked out and the shape's chosen (a branch on the kind drew only the first
+ * kind right), then a glyph's (its cell read from `atlas`) and a curve's in their own branches, over the chosen. */
+function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, q: V2, atlas: THREE.TextureNode): [F, F, V2] {
   const kind = t0.x, isScreen = t0.y.mod(2).greaterThan(0.5), a = vec2(t0.z, t0.w), b = vec2(t1.x, t1.y), c = vec2(t1.z, t1.w), TAU = Math.PI * 2;
   // A segment from a to b.
   const pa = q.sub(a), ba = b.sub(a), h = clamp(dot(pa, ba).div(dot(ba, ba).max(1e-9)), 0, 1);
-  const segment = length(pa.sub(ba.mul(h))), segmentAlong = h.mul(length(ba));
+  const segment = length(pa.sub(ba.mul(h))), segmentAlong = h.mul(length(ba)).add(c.x);
   // An arc: centre a, radius b.x, from b.y to c.x turns (the ground's from north clockwise, the screen's from +x).
   const r = b.x, from = b.y, span = c.x.sub(b.y);
   const turn = fract(select(isScreen, atan(pa.y, pa.x), atan(pa.x, pa.y)).div(TAU).sub(from));
@@ -171,11 +179,44 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2): [
   const arc = select(turn.lessThanEqual(span), abs(length(pa).sub(r)), ends), arcAlong = turn.mul(TAU).mul(r);
   // A disc: centre a, radius b.x. A rectangle: centre a, half size b, corners rounded c.x.
   const disc = length(pa).sub(r), e = abs(pa).sub(b).add(c.x), rect = length(max(e, 0)).add(min(max(e.x, e.y), 0)).sub(c.x);
-  const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangleDistance(q, a, b, c), rect))));
+  const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangleDistance(q, a, b, c), rect)))).toVar();
   // (The way across the line: from the segment's nearest point, else from the centre; the screen's shapes need none.)
   const off = pa.sub(ba.mul(h)), radial = pa.div(length(pa).max(1e-6));
-  const normal = select(kind.lessThan(0.5), off.div(length(off).max(1e-6)), select(kind.lessThan(2.5), radial, vec2(1, 0)));
-  return [dist, select(kind.lessThan(0.5), segmentAlong, arcAlong), normal];
+  const normal = select(kind.lessThan(0.5), off.div(length(off).max(1e-6)), select(kind.lessThan(2.5), radial, vec2(1, 0))).toVar();
+  const along = select(kind.lessThan(0.5), segmentAlong, arcAlong).toVar();
+  // A glyph: its box a to b (px), its cell from c to t2.xy in the atlas; the distance read there (atlas px turned to
+  // the screen's), plus how far outside the box the pixel is.
+  If(kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), () => {
+    const size = b.sub(a).max(1e-3), uv = mix(c, vec2(t2.x, t2.y), clamp(q.sub(a).div(size), 0, 1));
+    const outside = length(max(a.sub(q), q.sub(b)).max(0));
+    dist.assign(float(0.5).sub(atlas.sample(uv).level(float(0)).x).mul(2 * RADIUS).mul(size.x.div(CELL)).add(outside));
+  });
+  // A quadratic curve from a to c pulled toward b.
+  If(kind.greaterThan(KIND.quad - 0.5), () => {
+    const [d, t] = quadNearest(a, b, c, q);
+    dist.assign(length(d));
+    along.assign(t.mul(length(b.sub(a)).add(length(c.sub(b)))).mul(0.5).add(t.mul(length(c.sub(a))).mul(0.5)));
+    normal.assign(d.negate().div(length(d).max(1e-6)));
+  });
+  return [dist, along, normal];
+}
+
+/** The quadratic curve (a, via b, to c)'s nearest point to `q`: from `q` to it, and its parameter (Inigo Quilez's
+ * closed form: the cubic's real roots). */
+function quadNearest(a: V2, b: V2, c: V2, q: V2): [V2, F] {
+  const e = b.sub(a), f = a.sub(b.mul(2)).add(c), g = e.mul(2), d = a.sub(q);
+  const kk = float(1).div(dot(f, f).max(1e-9)), kx = kk.mul(dot(e, f)), ky = kk.mul(dot(e, e).mul(2).add(dot(d, f))).div(3), kz = kk.mul(dot(d, e));
+  const p = ky.sub(kx.mul(kx)), r = kx.mul(kx.mul(kx).mul(2).sub(ky.mul(3))).add(kz), disc = r.mul(r).add(p.mul(p).mul(p).mul(4));
+  const t = float(0).toVar(), offAt = (s: F) => d.add(g.add(f.mul(s)).mul(s));
+  If(disc.greaterThanEqual(0), () => {
+    const root = sqrt(disc), x = vec2(root, root.negate()).sub(r).div(2), cube = sign(x).mul(pow(abs(x), vec2(1 / 3)));
+    t.assign(clamp(cube.x.add(cube.y).sub(kx), 0, 1));
+  }).Else(() => {
+    const z = sqrt(p.negate()), v = acos(clamp(r.div(p.mul(z).mul(2)), -1, 1)).div(3), m = v.cos(), n = v.sin().mul(Math.sqrt(3));
+    const s1 = clamp(m.add(m).mul(z).sub(kx), 0, 1), s2 = clamp(n.add(m).negate().mul(z).sub(kx), 0, 1), o1 = offAt(s1), o2 = offAt(s2);
+    t.assign(select(dot(o1, o1).lessThan(dot(o2, o2)), s1, s2));
+  });
+  return [offAt(t), t];
 }
 
 /** The signed distance from `p` to the triangle (a, b, c): less than 0 inside (Inigo Quilez's). */

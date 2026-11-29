@@ -87,6 +87,26 @@ describe('aircraft on a pass', () => {
       if (f.loss > 0) expect(f.hot.length).toBeGreaterThan(0);
     }
   });
+  it('the warning says which weapons do the harm: the loss split between guns and missiles', () => {
+    const split = (types: string[], id: string) => {
+      const b = withColumn(types), s = parked(b), a = asset(b, id);
+      return forecastPass(s, b, a, bomb(a), { x: -40, y: 0 }, { x: 40, y: 0 })!;
+    };
+    // Guns alone: all of it the guns'; missiles alone: all of it the missiles'.
+    const guns = split(['zsu234'], 'hog'), missiles = split(['sa9'], 'buff');
+    expect(guns.loss).toBeGreaterThan(0);
+    expect(guns.lossBy.gun).toBeCloseTo(guns.loss, 9);
+    expect(guns.lossBy.missile).toBeCloseTo(0, 9);
+    expect(missiles.lossBy.gun).toBe(0);
+    expect(missiles.lossBy.missile).toBeCloseTo(missiles.loss, 9);
+    // Both: each has a share, and the shares are the loss (overkill shared out when the aircraft goes down).
+    const both = split(['zsu234', 'sa9'], 'hog');
+    expect(both.lossBy.gun).toBeGreaterThan(0);
+    expect(both.lossBy.missile).toBeGreaterThan(0);
+    expect(both.lossBy.gun + both.lossBy.missile).toBeCloseTo(both.loss, 9);
+    // Nothing reaching the pass: nothing to split.
+    expect(split([], 'hog').lossBy).toEqual({ gun: 0, missile: 0 });
+  });
   it('lays the pass along the pattern as laid, from the press', () => {
     const b = withColumn([]), a = asset(b, 'buff'), laid = layPattern(bomb(a).pattern, { x: 0, y: 0 }, { x: 300, y: 0 }, 0);
     expect(laid.heading).toBeCloseTo(Math.PI / 2, 6);
