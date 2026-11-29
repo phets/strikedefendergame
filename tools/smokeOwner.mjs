@@ -133,7 +133,9 @@ try {
   await page.goto(`${pathToFileURL(file).href}?testSpeed=8${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ''}`, { waitUntil: 'load', timeout: 180000 });
   page.on('framenavigated', f => { if (f === page.mainFrame()) errors.push(`the page loaded again (${f.url().slice(0, 160)}): every screen after the first is on the same page`); });
   const prof = process.env.SMOKE_PROFILE ? await page.context().newCDPSession(page) : null;
-  if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: 2000 }); await prof.send('Profiler.start'); }
+  // (SMOKE_PROFILE_START=1: only the battle's start profiled, from the Start press to the early frames' check, finer.)
+  const startOnly = !!process.env.SMOKE_PROFILE_START;
+  if (prof) { await prof.send('Profiler.enable'); await prof.send('Profiler.setSamplingInterval', { interval: startOnly ? 250 : 2000 }); if (!startOnly) await prof.send('Profiler.start'); }
   await seen(page, 'chapter');
   // The first mission's world, built behind the table (src/game/worldBuild.ts): the start waits for it, never a loading
   // screen; its time reported.
@@ -149,6 +151,8 @@ try {
   // a stale camera aspect shows only then (Rendering's timings, tools/resizeCheck.mjs).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
+  if (prof && startOnly) await prof.send('Profiler.start');
+  const pressedAt = await page.evaluate(() => performance.now());
   await page.click('[data-smoke="start"]');
   await page.waitForTimeout(700);
   await page.setViewportSize({ width: 1600, height: 720 });
@@ -164,6 +168,9 @@ try {
   const worst = early.reduce((a, f) => (f.ms > a.ms ? f : a), { ms: 0, at: 0 });
   if (worst.ms > EARLY_MS) errors.push(`the battle's start froze: a ${Math.round(worst.ms)} ms frame at ${worst.at.toFixed(2)} s (at most ${EARLY_MS} ms in the first ${EARLY_S} s)`);
   steps.push(`worst early frame ${Math.round(worst.ms)} ms`);
+  // (?logBuilds in SMOKE_QUERY: the node materials built from the Start press on, next to the profile.)
+  if (prof && startOnly) { const builds = await page.evaluate(t => (window.__look?.builds ?? []).filter(b => b.at >= t), pressedAt); (await import('node:fs')).writeFileSync(`${process.env.SMOKE_PROFILE}.builds.json`, JSON.stringify({ pressedAt, battleAt: await page.evaluate(() => performance.now() - window.__strike.time() * 1000), builds }, null, 1)); }
+  if (prof && startOnly) { const { profile } = await prof.send('Profiler.stop'); (await import('node:fs')).writeFileSync(process.env.SMOKE_PROFILE, JSON.stringify(profile)); steps.push(`the start profiled: ${process.env.SMOKE_PROFILE}`); }
   // Left to itself at the top speed, the mission is lost: the result screen.
   for (let k = 0; k < 4; k++) await page.keyboard.press(']');
   await seen(page, 'result');
@@ -192,7 +199,7 @@ try {
     for (let j = 0; j < 4; j++) await page.keyboard.press(']');
     await page.waitForSelector('[data-smoke="result"]', { timeout: 180000 });
   }
-  if (prof) { const { profile } = await prof.send('Profiler.stop'); (await import('node:fs')).writeFileSync(process.env.SMOKE_PROFILE, JSON.stringify(profile)); }
+  if (prof && !startOnly) { const { profile } = await prof.send('Profiler.stop'); (await import('node:fs')).writeFileSync(process.env.SMOKE_PROFILE, JSON.stringify(profile)); }
   const watched = await page.evaluate(() => window.__smokeOwner);
   if (watched.sawLoading) errors.push('the loading screen was seen after the table had drawn');
   const late = Math.max(0, ...watched.late);

@@ -15,6 +15,9 @@ import { loadArea } from '../../game/loadArea';
 import type { Place, World } from '../../game/stage';
 import type { PositionPose } from '../view';
 import { loadStopwatch } from '../../ui/stopwatch';
+import { sharedShelf, warmStands } from '../../ui/shelf/shelf';
+import balance from '../../balance.json';
+import type { AssetSpec } from '../../rules/battle';
 import { createLookView } from './lookView';
 
 /** A world with its view: the view taken by the battle drawn on it (src/game/app.ts runBattle). */
@@ -36,11 +39,16 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // shaders are built here, in the real chain, not on the battle's first frame (13 pipelines, Rendering measured); taken
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
     const watch = new URLSearchParams(location.search).has('nowatch') ? null : await loadStopwatch(gpu.renderer);
+    // The unit shelf too (src/ui/shelf/shelf.ts, once per page): built and drawn here, its card through the warm-up.
+    const shelf = await sharedShelf(gpu.renderer).catch(() => null);
+    // (Its stands dressed with every model of the roster once, so the battle's fleet compiles nothing in the dive.)
+    if (shelf) await warmStands(shelf, (balance as unknown as { assets: AssetSpec[] }).assets).catch(() => undefined);
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
-      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, ...(watch ? { overlayParts: [watch.group] } : {}) });
+      v = await createLookView(area, gpu.canvas, { renderer: gpu.renderer, place, positions, behind: true, signal: both, onProgress: f => { share = Math.max(share, f); }, overlayParts: [...(watch ? [watch.group] : []), ...(shelf ? [shelf.group] : [])] });
     } finally {
       watch?.group.removeFromParent();
+      shelf?.group.removeFromParent();
     }
     // (Freed while its last step ran: let it go now.)
     if (isFreed) { v.dispose(); throw new DOMException('the world was freed', 'AbortError'); }

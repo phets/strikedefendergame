@@ -14,7 +14,7 @@ import { isFree, placesNear, PLACE_REACH, placeUnit, rowOf, unitPlace } from '..
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
 import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
-import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
+import { sharedShelf, unitShelf } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
@@ -218,14 +218,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   await runBattle(kit, play);
 }
 
-/** The unit shelf's model on each renderer, made once a page (src/ui/shelf/shelf.ts). */
-const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
-/** The unit shelf's model on `renderer`, made once a page. */
-function shelfOf(renderer: Parameters<typeof loadShelf>[0]): Promise<ShelfModel> {
-  let m = SHELVES.get(renderer);
-  if (!m) { m = loadShelf(renderer); SHELVES.set(renderer, m); }
-  return m;
-}
+/** The unit shelf's model on `renderer`, made once a page (src/ui/shelf/shelf.ts sharedShelf). */
+const shelfOf = sharedShelf;
 
 /** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one

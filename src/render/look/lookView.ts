@@ -17,6 +17,21 @@
  */
 
 import * as THREE from 'three/webgpu';
+
+// (?logBuilds: every node material built, with its object's name and when, in window.__look.builds: what compiles in
+// play that the warm-up behind the table missed.)
+if (new URLSearchParams(globalThis.location?.search ?? '').has('logBuilds')) {
+  const builds: { at: number; material: string; object: string }[] = [];
+  ((globalThis as unknown as { __look?: Record<string, unknown> }).__look ??= {}).builds = builds;
+  const build = THREE.NodeMaterial.prototype.build;
+  THREE.NodeMaterial.prototype.build = function (this: THREE.NodeMaterial, builder: { object?: THREE.Object3D }) {
+    const t0 = performance.now(), path: string[] = [];
+    for (let o: THREE.Object3D | null | undefined = builder.object; o && path.length < 4; o = o.parent) path.push(o.name || o.type);
+    const out = build.call(this, builder as never);
+    builds.push({ at: Math.round(t0), material: `${this.name || this.type} ${Math.round(performance.now() - t0)} ms`, object: path.join(' < ') });
+    return out;
+  } as typeof build;
+}
 import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
 import type { Area } from '../../area/area';

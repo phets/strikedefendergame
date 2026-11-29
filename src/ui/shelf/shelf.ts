@@ -54,12 +54,51 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
   cardMat.opacityNode = shot.a;
   const card = new THREE.Mesh(plane, cardMat);
   card.renderOrder = 9;
+  // (In front of the overlay's camera until it is placed: the view's warm-up draws it there, so it must not be culled.)
+  card.position.set(-0.15, -0.15, -1); card.scale.setScalar(0.3);
   const group = new THREE.Group(); group.add(card);
   const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer };
   // Its pipelines built here, behind the table, not on the battle's first frame.
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   drawShelf(model);
   return model;
+}
+
+/** The unit shelf's model on each renderer, made once a page. */
+const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
+/** The unit shelf's model on `renderer`, made once a page: loaded behind the table with the world (src/render/look/
+ * lookWorld.ts), so its pipelines are built there, not in the dive (its 92 materials and their shadows compiled after the
+ * Start press: the battle's start gate's 60 to 150 ms frames, Rendering measured, 2026-11-29). */
+export function sharedShelf(renderer: THREE.WebGPURenderer): Promise<ShelfModel> {
+  let m = SHELVES.get(renderer);
+  if (!m) { m = loadShelf(renderer); SHELVES.set(renderer, m); m.catch(() => SHELVES.delete(renderer)); }
+  return m;
+}
+
+/** The desk models of `assets` (the game's roster) dressed on the shelf once each, drawn (their shadows too) and taken
+ * off again, behind the table: their materials built there, not in the dive (a battle's starting fleet compiled after
+ * the Start press, its models' 30 materials and their shadows, Rendering measured, 2026-11-29). Later clones of the same
+ * models reuse what was built. */
+export async function warmStands(m: ShelfModel, assets: readonly AssetSpec[]): Promise<void> {
+  const ids = [...new Map(assets.flatMap(a => { const id = modelOf(a); return id ? [[`${id} ${isGunOf(a)}`, { id, isGun: isGunOf(a) }] as const] : []; })).values()];
+  const models = (await Promise.all(ids.map(({ id, isGun }) => deskModel(id, SHELF.pitch * (isGun ? 0.95 : SHELF.unit)).catch(() => null)))).filter((g): g is THREE.Group => !!g);
+  models.forEach((g, k) => { g.position.set(standX(k % 6), 0, 0); m.scene.add(g); });
+  // (Everything shown for the warm draw, as the world's warm-up does (warmUp.ts): a stand's air and gun parts, its
+  // ring and pips, hidden until a unit stands there, were built only in the dive. Put back after.)
+  const hidden: THREE.Object3D[] = [];
+  m.scene.traverse(o => { if (!(o as THREE.Light).isLight && !o.visible) { o.visible = true; hidden.push(o); } });
+  // (Its picture at the size the battle gives it (unitShelf's place): a picture sized again in the battle drew the
+  // shelf's every material into a new target, each built once more after the Start press.)
+  const dpr = devicePixelRatio || 1, h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
+  m.picture.setSize(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(h * dpr)));
+  try {
+    await m.renderer.compileAsync(m.scene, m.camera).catch(() => undefined);
+    drawShelf(m);
+  } finally {
+    for (const o of hidden) o.visible = false;
+    for (const g of models) m.scene.remove(g);
+  }
+  drawShelf(m);
 }
 
 /** The shelf drawn into its picture by its own camera. */
