@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { convertToTexture, densityFogFactor, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { convertToTexture, densityFogFactor, Fn, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -125,6 +125,12 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
   sun.shadow.shadowNode = csm;
 }
 
+/** Whether `material` writes its normal for GTAO (dayPost): whatever writes depth does; a transparent effect drawn
+ * without it (a puff, a trail, a glow) leaves what is behind it its own. */
+export function writesNormal(material: Pick<THREE.Material, 'transparent' | 'depthWrite'>): boolean {
+  return !material.transparent || material.depthWrite;
+}
+
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
  * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX at the end.
@@ -165,7 +171,16 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // woods' lists were made again (the Architect's camera jump to the aircraft). TRAA reprojects by the camera's own
   // motion instead, from the depth: what moves on its own (the aircraft, the vehicles, the smoke) is held by TRAA's
   // clamp to its neighbourhood.)
-  scenePass.setMRT(mrt({ output, normal: normalView }));
+  // (The normals for GTAO only from what writes the depth GTAO reads with them: a transparent effect drawn without
+  // depth (the smoke's puffs, the debris' trails, the dust, the glows) writes nothing there, so what is behind it keeps
+  // its own (the attachment blended as the material is, a zero adding nothing). Unblended, as three leaves every
+  // attachment but `output`, each puff's quad wrote its own facing normal over its whole square, seen or not, and GTAO
+  // (half-size: the trails' stepped strips) lit that square out of the far water's shade: the owner's "a square area
+  // around the smoke that is brighter than its surroundings", 2026-11-29. A transparent layer that writes depth (the
+  // far ground's water and fields, farGround.ts) keeps writing its normal: left out, the lake behind the town lit up in
+  // a wedge of its own.)
+  const normal = Fn(({ material }: { material: THREE.Material }) => (writesNormal(material) ? vec4(normalView, 1) : vec4(0)));
+  scenePass.setMRT(mrt({ output, normal: normal() }).setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending)));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
   // The camera's motion at each pixel, as three's velocity (this frame's NDC less the last's, unjittered): the point
   // under the pixel (from the depth, by this frame's inverse view-projection) seen by the last frame's.
