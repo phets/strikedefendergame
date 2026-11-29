@@ -8,7 +8,9 @@ packs and paints it like the M1 and the Bradley.
 
 - **`m102.glb`:** levels near (856 triangles), middle (the same) and far (156) under the root `m102`. Each level has the
   same pivots: `hull` (the round firing base on the ground) › `turret` (the carriage and its trail; traverses about +Y
-  on the base) › `gun` (its trunnions; elevates about +X) › `muzzle`.
+  on the base) › `gun` (its trunnions; elevates about +X) ›
+  `barrel` (the tube and breech, which recoil; it slides back along the bore: its extras give `recoilBack`, the unit
+  direction back along the bore in the gun's frame, and `recoilM`, the full recoil, 1.0 m) › `muzzle`.
 - **The pose:** firing position. The gun sits on its firing base with the wheels just off the ground, the bow-shaped
   trail behind on its roller, and the gun raised 20°.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin on the ground under the firing base. It is built at 1:1
