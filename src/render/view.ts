@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { ClothPose, DropPose, HeldPose } from './units/paraDrop';
 import type { MarkLayer } from './marks/markLayer';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
@@ -80,6 +81,9 @@ export interface Snapshot {
   positions?: readonly PositionPose[];
   /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
   hud?: HudModel;
+  /** The paratroopers (src/render/units/paraDrop.ts): the teams under their canopies, the chutes of the teams lost, the
+   * houses held. */
+  para?: { drops: readonly DropPose[]; cloths: readonly ClothPose[]; held: readonly HeldPose[] };
 }
 
 /** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet. */
@@ -93,6 +97,10 @@ export interface View {
   /** The marks drawn in the world (src/render/marks), where the view has them: the page adds the frame's shapes between
    * `begin` and its next `draw`, which sends them with the camera it draws with. */
   readonly marks?: MarkLayer;
+  /** Building `k`'s outline (x, y pairs, m) and height, m, where the view draws buildings (a paratroopers' target). */
+  footprint?(k: number): { ring: Float32Array; height: number } | null;
+  /** How far the marks' ground field (MarkLayer setField: the drop's warm and cold ground) is shown, 0 to 1. */
+  showField?(on: number): void;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
   /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:

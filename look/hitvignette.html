@@ -21,7 +21,7 @@ import * as THREE from 'three/webgpu';
 import { gltfLoader, ktx2Loader } from '../src/render/look/ktx2';
 
 const q = new URLSearchParams(location.search), PX = Number(q.get('px') ?? 40), CELL_W = Math.round(PX * 1.5), GAP = Math.round(PX * 0.25);
-const TYPES = (q.get('types') ?? 'a10,f16,f111,f4g,b52,ah1').split(','), STEPS = 12, LABEL = 44, CLIP = q.get('clip') ?? 'hit';
+const TYPES = (q.get('types') ?? 'a10,f16,f111,f4g,b52,ah1,c130').split(','), STEPS = 12, LABEL = 44, CLIP = q.get('clip') ?? 'hit';
 const W = LABEL + (CELL_W + GAP) * STEPS, H = (PX + GAP) * TYPES.length;
 const sheet = document.getElementById('sheet'), canvas = document.getElementById('c');
 sheet.style.cssText += `;width:${W}px;height:${H}px` + (q.get('bg') ? `;background:url("${q.get('bg')}") center/cover` : '');
