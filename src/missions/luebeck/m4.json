@@ -177,19 +177,20 @@
   ],
   "stars": [
     {
-      "is": "hold",
-      "x": 98
+      "is": "thrift",
+      "x": 3400
     },
     {
-      "is": "noLoss",
-      "n": 0
+      "is": "multiKill",
+      "n": 2,
+      "k": 3
     }
   ],
   "pay": {
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "hog-armour",
+  "thirdStarNeeds": "second-viper",
   "spoken": {
     "brodten": "down the Brodten road",
     "sea-north": "north of the mole",
