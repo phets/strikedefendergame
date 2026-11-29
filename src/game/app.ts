@@ -18,7 +18,6 @@ import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
-import { requestTray } from '../ui/tray';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { pausePanel } from '../ui/pausePanel';
@@ -364,7 +363,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The shelf's host outside the battle's layers, as the watch's: they are masked by the watch's outline, and its presses
   // must not be.
   const shelfHost = document.body.appendChild(document.createElement('div'));
-  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, signal);
+  // The store, opened from an empty stand: an item bought is on its way (the rules take the purchase).
+  const storeItems = shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; });
+  // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
+  let wasPaused = false;
+  const onStore = (isOpen: boolean) => { if (isOpen) { wasPaused = clock.isPaused; clock.isPaused = true; } else if (!wasPaused && !isLost(battle)) clock.isPaused = false; };
+  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
@@ -374,8 +378,6 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
   // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
-  // The request tray: an item bought is on its way (the rules take the purchase).
-  const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id), root, signal);
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
   overlay.addEventListener('pointerdown', e => {
     const board = (e.target as Element).closest<SVGElement>('[data-buy]');
@@ -703,8 +705,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
-    list.update(hud.assets, { money: hud.money, stars: hud.stars });
-    tray.update(hud.shop);
+    list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop });
     keepTrails();
     // No words: the time, a pause sign, the speed.
     watch.update(battle.time, isLost(battle), hud);

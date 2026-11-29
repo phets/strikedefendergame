@@ -41,7 +41,12 @@ export interface OuterRules {
  * `assets`), or an upgrade between missions (its own id, the asset row it changes and the figures it sets there by
  * their path, src/rules/upgrade.ts, or another of an asset on the flight line from every mission's start, `adds`), and
  * its price. An upgrade's sign on the screens comes from what it does (`signOf`), never from a name in the file. */
-export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; adds?: string }
+export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; adds?: string;
+  /** Stands added to the shelf (an upgrade of the shelf, not of an asset; src/rules/upgrade.ts standsWith). */
+  stands?: number }
+
+/** The most stands the shelf can have, however many stand upgrades are bought (the shelf's room on the screen). */
+export const STANDS_MOST = 8;
 
 /** The sign (a pictogram's name, src/ui/glyphs) of each figure an upgrade can set, by its path in the asset's row:
  * one more pass of the weapon, a denser pattern, a tougher airframe, a quicker turnaround. */
@@ -54,6 +59,7 @@ export const SIGN_OF_PATH: Readonly<Record<string, string>> = { 'weapon.rounds':
 export function signOf(o: Offer): string | undefined {
   if (o.kind !== 'upgrade') return undefined;
   if (o.adds) return 'aircraft';
+  if (o.stands) return 'stand';
   const paths = Object.keys(o.set ?? {}), signs = new Set(paths.map(path => SIGN_OF_PATH[path]));
   if (!paths.length || signs.has(undefined) || signs.size !== 1) throw new Error(`offer ${o.id}: no single sign for what it sets (${paths.join(', ') || 'nothing'}); give each path one in SIGN_OF_PATH, src/rules/chapter.ts`);
   return [...signs][0]!;

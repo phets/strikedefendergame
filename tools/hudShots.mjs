@@ -47,10 +47,15 @@ try {
   // HUD_FLAT: the HUD alone over a flat ground (to compare two builds' HUDs point by point).
   if (process.env.HUD_FLAT) await page.addStyleTag({ content: 'canvas, .overlay { visibility: hidden !important; } body { background: #5b6f4c !important; }' });
   /** Buys shop item `id` as a player does (the shop is opened first where it is a tray). */
+  /** Buys shop item `id` as a player does: an empty stand of the shelf pressed (the store rising), then the item. */
   const buy = async id => {
-    if (!(await page.locator('.tray.open').count())) await page.locator('.request').click();
+    if (!(await page.locator('[data-store]:visible').count())) {
+      // (The last stand: empty while the shelf has room.)
+      await page.locator('[data-stand="5"]').dispatchEvent('pointerdown');
+      await page.waitForTimeout(500);
+    }
+    await page.locator(`[data-store="buy-${id}"]`).dispatchEvent('pointerdown');
     await page.waitForTimeout(300);
-    await page.locator(`.tray [data-id="buy-${id}"]`).click();
   };
   // First the start: two flights only.
   await page.waitForTimeout(600);
