@@ -679,8 +679,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
     if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
+    // (The call aimed, worked out every frame on every view: its forecast is the HUD's loss to come.)
+    const aim = orders.aim();
     if (view.marks) {
-      const aim = orders.aim(), now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
+      const now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
       // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
       const drop = weapon().drop;
