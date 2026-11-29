@@ -40,7 +40,7 @@ export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.12, kickS: 0.3
 
 /** Reloading: how low the unit sits, m, and how dark (its paint's share); a round's pop as it seats, its scale over
  * one and its time, s; the ready moment's flash time, s, its brass's brightness over the ring's, and its lift, m. */
-export const RELOAD = { low: 0.014, dim: 0.5, pop: 0.6, popS: 0.22, readyS: 0.7, flash: 3.5, lift: 0.012 } as const;
+export const RELOAD = { low: 0.02, dim: 0.36, pop: 0.6, popS: 0.22, readyS: 0.7, flash: 1.6, lift: 0.012 } as const;
 
 /** `x` eased in and out (0 to 1). */
 export const ease = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };

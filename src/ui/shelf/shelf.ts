@@ -304,6 +304,8 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     }
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
     const hurt = damageOf(a?.hp), gout = hurt >= 0.5 ? Math.floor(now / 1.4) % 4 + 1 : -1, lost = state === 'down';
+    // (A gun never leaves its stand: firing, its rounds in flight, reloading, it stays there.)
+    const isHome = onStand || (s.isGun && !!a && !lost);
     if (s.paint?.damage) s.paint.damage.value = hurt;
     const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
     if (ringKey !== s.ringKey) {
@@ -326,9 +328,9 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     if (s.isGun) s.stores.forEach((o, j) => { o.visible = j < n; });
     // (Reloading: low and dim, easing there once it has landed; ready again: the stand's flash, the lift.)
     if (m.flight) m.low = 0;
-    else m.low = Math.min(1, Math.max(0, m.low + (kind === 'reload' && onStand ? dt : -dt) / 0.3));
+    else m.low = Math.min(1, Math.max(0, m.low + (kind === 'reload' && isHome ? dt : -dt) / 0.3));
     if (s.paint) s.paint.light.value = 1 - (1 - RELOAD.dim) * ease(m.low);
-    if (m.wasReload && kind !== 'reload' && state === 'ready' && onStand) m.readyAt = now;
+    if (m.wasReload && kind !== 'reload' && state === 'ready' && isHome) m.readyAt = now;
     m.wasReload = kind === 'reload';
     const since = now - m.readyAt, lift = since >= 0 && since < RELOAD.readyS ? Math.sin((Math.PI * since) / RELOAD.readyS) * RELOAD.lift : 0;
     isMoving = flash(s, p, since) || isMoving || (m.low > 0 && m.low < 1);
@@ -339,7 +341,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       m.hold = s.isGun ? 0 : Math.min(1, Math.max(0, m.hold + ((picked ? dt : -dt) / FLY.liftS)));
       holdPose(m.hold, now, P);
     } else if (m.flight === 'launch') P.y += ease(m.hold) * FLY.up * (1 - ease((now - m.flightAt) / 0.3)); // (From the hold it was in.)
-    unit.visible = s.isBuilt && (onStand || m.flight === 'launch');
+    unit.visible = s.isBuilt && (isHome || m.flight === 'launch');
     unit.position.set(standX(k) + P.x, seat + P.y - RELOAD.low * ease(m.low) + lift, -0.02 + P.z);
     unit.rotation.set(P.pitch, P.yaw, P.roll);
     isMoving = !!m.flight || (!s.isGun && m.hold > 0) || isMoving;
