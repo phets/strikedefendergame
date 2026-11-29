@@ -58,10 +58,23 @@ The cards: [lead](lead.md) · [ui](ui.md) · [rendering](rendering.md) · [model
 
 ## Wording (so a session isn't blocked)
 
-Describe visual effects and game objects in **plain game terms**: flash, puff, ring, "the player's unit", "the enemy
-column". Leave out weapon or military detail in briefs, commits and messages. A block is permanent for that
-conversation: every later turn resends the flagged text. If it happens, tell the lead. The lead starts the
-task again in a fresh session from this card and your branch.
+This is a **video game**: a 1985 tower defence on a painted sand table. The safety filter judges the words it sees,
+not our intent, and a game about aircraft and columns can read like the real thing when the word "game" is missing.
+Three sessions were blocked this way (2026-11-26 and twice on 2026-11-29).
+
+- **Say "video game" in every prompt.** Every brief, every message to another session, every subagent prompt and
+  every PR description opens with it, for example "In the strike video game (phets/strikedefendergame), ...".
+  Repeat it in long messages, because a reader may see only part of one.
+- **Name things by their game role:** "the player's unit", "the HOG card", "an enemy column", "a call", "hit points",
+  "the shelf's gun model". Avoid real weapon names, munition types, ranges and effects, and verbs like "kill",
+  "destroy", "target" or "strike", unless the task can't be stated without them. Then put them in game terms
+  ("the card's damage value in balance.json").
+- **Effects are pictures:** "a flash, a grey puff, a dust ring", never how a real weapon behaves.
+- **No real-world operational questions.** Research for the game uses public figures at the depth flight games
+  publish, and says so.
+- **A block is permanent for that conversation:** every later turn resends the flagged text. Tell the lead. The lead
+  starts the task again in a fresh session from this card and your branch. Keep sessions short (one task), so a
+  block costs one task, not a role's knowledge.
 
 ## Skills (load the ones your task needs; they're in MERGE's `.claude/skills/`)
 

@@ -126,13 +126,11 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
   // still makes, it makes there, not in play (smoke:owner: 130 ms at 0.14 s).)
   let up = 0, last = 0, primed = false;
   const v = new THREE.Vector3(), box: { x: number; y: number }[] = [];
-  /** The plate's box on the screen this frame (CSS px), or null while it is not shown: what it covers yields. */
-  let covered: { x0: number; y0: number; x1: number; y1: number } | null = null;
   return {
     /** The sign for this frame: `wave` (null: none announced), at the page's clock `now`, s; its chevrons on `marks`. */
     update(c: WaveSignContext, wave: WaveSignView | null, now: number, marks?: MarkLayer, undrain?: { sat: number; gain: number }): void {
       const dt = Math.min(0.1, now - (last || now));
-      last = now; covered = null;
+      last = now;
       UNDRAIN.sat.value = undrain?.sat ?? 1; UNDRAIN.gain.value = undrain?.gain ?? 1;
       const isShown = !!wave && wave.inS > 0;
       up = Math.min(1, Math.max(0, up + (isShown ? dt : -dt) / SIGN.swingS));
@@ -154,7 +152,6 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
         const e = up * up * (3 - 2 * up);
         swing.rotation.x = -SIGN.lean - (1 - e) * (Math.PI / 2 - SIGN.lean);
         root.updateMatrixWorld(true);
-        covered = screenBox(c, plate, 0, 0, 1, 1);
         // (The chevrons fold out with the plate: the columns' own chevrons take over at the head once it is on the road.)
         if (marks) chevrons(marks, wave, now, side, e);
         if (wave.canCall && up === 1) place(button, c, plate);
@@ -162,7 +159,6 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
         root.visible = false;
         const e = edgeOf(at, vw, vh);
         // (The call pressed on the edge plate's strip as on the sign's.)
-        if (e) covered = { x0: e.x - e.side / 2, y0: e.y - e.side / 2, x1: e.x + e.side / 2, y1: e.y + e.side / 2 };
         if (e && wave.canCall && up === 1) { const b = stripBox(); Object.assign(button.style, { display: 'block', left: `${e.x + (b.x0 - 0.5) * e.side}px`, top: `${e.y + (b.y0 - 0.5) * e.side}px`, width: `${(b.x1 - b.x0) * e.side}px`, height: `${(b.y1 - b.y0) * e.side}px` }); }
       }
       // (The priming frame: both plates drawn, wherever they stand, and the swing begun again from flat.)
@@ -173,11 +169,6 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
       if (button.style.display !== 'block') return null;
       const r = button.getBoundingClientRect();
       return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-    },
-    /** Whether screen point `p` (CSS px) is under the plate now, `pad` px round it: a mark there yields to it. */
-    covers(p: { x: number; y: number }, pad = 14, below = 56): boolean {
-      // (`below`: a spot's marker stands that far over its point, so one whose point is under the plate still reaches it.)
-      return !!covered && p.x > covered.x0 - pad && p.x < covered.x1 + pad && p.y > covered.y0 - pad && p.y < covered.y1 + below;
     },
     /** Takes the sign out of the world and the overlay (its parts the page's, kept), and its press out of the page. */
     dispose() { root.removeFromParent(); edge.removeFromParent(); button.remove(); },

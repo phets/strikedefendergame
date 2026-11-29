@@ -1,7 +1,7 @@
 /**
  * The look of the marks drawn over the 3D scene (a video game's interface): the call the player draws (src/ui/order.ts),
- * the enemy's markers (src/ui/threat.ts), the position held (src/ui/position.ts) and the prepared spots
- * (src/ui/spots.ts). Each named style (src/ui/style.ts) has ONE table of values here, MARKS: colours (each "r,g,b"),
+ * the enemy's markers (src/ui/threat.ts), and the position held (src/ui/position.ts).
+ * Each named style (src/ui/style.ts) has ONE table of values here, MARKS: colours (each "r,g,b"),
  * stroke widths (px on the screen, whatever the camera's distance), dash patterns, the dark under-stroke, the glow, the
  * labels' face, and which of a mark's shapes it wears. The marks are drawn again every frame from the style in use, so
  * F4 changes them at once.
@@ -37,8 +37,6 @@ export interface MarkStyle {
    * (`fill`), its rim (`rimAlpha`; a reticle's quarters whose share of the hold is gone, `rimDim`), a reticle's dashed
    * inner ring (`innerAlpha`), and the dark under-stroke of its ring (`under`, in place of the style's `casingAlpha`). */
   position: { shape: 'disc' | 'reticle'; overWorld: boolean; calm: string; pressed: string; lost: string; rim: string; arc: string; post: string; flag: string; rimWidth: number; arcWidth: number; ticks: number; fill: number; rimAlpha: number; rimDim: number; innerAlpha: number; under: number };
-  /** A prepared spot: a square, or a dashed diamond on the ground with a drop line to a caret. */
-  spot: { shape: 'square' | 'diamond'; empty: string; coming: string; good: string; low: string; bad: string; edge: number; dash: string; fill: number; fillPicked: number };
   /** The call: its colours (drawn, its bright core, not ready), plain or a lane (range ticks every `ticks` m, A and B,
    * a ring-and-cross at the aim point, its area hatched every `hatch` px), widths, the area's fill (base and by
    * density: the plain call's tint, the lane's hatching) and the lane's tint under its hatching (`area`), an ordered call's strength; the cursor's chip and the rearm arc while it waits; an impact mark's radius
@@ -67,7 +65,6 @@ const KIT: MarkStyle = {
   casing: 0, casingAlpha: 0, glow: 0, appearMs: 0,
   face: 'monospace', digits: 'monospace', weight: 'bold', cap: '', plate: '10,12,16',
   position: { shape: 'disc', overWorld: false, calm: '60,130,230', pressed: '156,70,80', lost: '200,40,30', rim: '120,180,255', arc: '140,200,255', post: '223,233,245', flag: '74,138,216', rimWidth: 1.5, arcWidth: 5, ticks: 0, fill: 0.22, rimAlpha: 0.35, rimDim: 0.35, innerAlpha: 0, under: 0 },
-  spot: { shape: 'square', empty: '255,210,74', coming: '140,200,255', good: '111,211,111', low: '255,210,74', bad: '255,90,69', edge: 2, dash: '4 3', fill: 0.06, fillPicked: 0.35 },
   call: { shape: 'plain', rgb: '255,210,74', core: '255,210,74', idle: '200,200,200', chipIdle: '187,187,187', wait: '200,200,200', aim: 3, aimDense: 2, edge: 2, line: 2, ring: 2.5, fill: 0.08, fillDense: 0.22, area: 0, hatch: 0, ticks: 0, pending: 0.45, tether: '3 4', launch: '255,251,224' },
   count: { shape: 'text', rgb: '255,210,74', core: '255,210,74', size: 13, tag: 13, format: 'clock' },
   pass: { rgb: '150,205,255', width: 1.5, dash: '10 6', chevrons: false, hot: '240,45,35', hotWidth: 6, link: '240,70,50', loss: '255,106,85', lossEdge: '240,60,45' },
@@ -87,7 +84,6 @@ const CONSOLE: MarkStyle = {
   casing: 1.5, casingAlpha: 0.6, glow: 2.6, appearMs: 180,
   face: 'Kit Mono, Share Tech Mono, Consolas, Lucida Console, ui-monospace, monospace', digits: 'Kit Segments, Kit Mono, Consolas, monospace', weight: 'bold', cap: 'round', plate: '4,14,8',
   position: { shape: 'reticle', overWorld: true, calm: GREEN, pressed: AMBER, lost: RED, rim: GREEN, arc: GREEN_CORE, post: GREEN, flag: GREEN, rimWidth: 1.5, arcWidth: 3, ticks: 36, fill: 0.06, rimAlpha: 0.75, rimDim: 0.35, innerAlpha: 0.45, under: 0.4 },
-  spot: { shape: 'diamond', empty: GREEN, coming: GREEN, good: GREEN, low: AMBER, bad: RED, edge: 1.9, dash: '3 6', fill: 0.14, fillPicked: 0.4 },
   call: { shape: 'lane', rgb: GREEN, core: GREEN_CORE, idle: '120,170,140', chipIdle: '120,170,140', wait: AMBER, aim: 1.8, aimDense: 1.2, edge: 2.4, line: 3, ring: 2.2, fill: 0.22, fillDense: 0.12, area: 0.06, hatch: 6, ticks: 50, pending: 0.6, tether: '3 7', launch: GREEN_CORE },
   count: { shape: 'window', rgb: AMBER, core: AMBER_CORE, size: 30, tag: 14, format: 'seconds' },
   pass: { rgb: GREEN, width: 1.6, dash: '3 7', chevrons: true, hot: RED, hotWidth: 5, link: RED, loss: RED_CORE, lossEdge: RED },

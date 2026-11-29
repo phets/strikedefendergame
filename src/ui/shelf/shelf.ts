@@ -177,13 +177,33 @@ export function partOf(root: THREE.Object3D, name: string): THREE.Object3D | nul
   return found;
 }
 
+/** Model `g`'s near detail, the one shown (the desk model hides the others, src/ui/table/deskModel.ts), or `g`. */
+const nearOf = (g: THREE.Object3D): THREE.Object3D => g.getObjectByName('near') ?? g;
+
+/** A propeller's or a tail rotor's name (on x), a main rotor's (on y), each as the file names it or as three's loader
+ * made it unique (the near detail's `prop_1_2`, `rotor_2`: matched by the file's names alone, no propeller or rotor on
+ * the shelf ever turned). */
+const SPIN = { x: /^(prop_\d|tail_rotor)(_\d+)?$/, y: /^rotor(_\d+)?$/ } as const;
+
+/** The propellers and rotors under `root` and the axis each turns on. */
+export function spinOf(root: THREE.Object3D): Moving['spin'] {
+  const spin: Moving['spin'] = [];
+  root.traverse(o => { if (SPIN.x.test(o.name)) spin.push({ o, axis: 'x' }); else if (SPIN.y.test(o.name)) spin.push({ o, axis: 'y' }); });
+  return spin;
+}
+
+/** The stores model `g` shows, in its near detail only (every level carries its own copy; taken from the whole model,
+ * the hidden middle detail's came first and a reload's first half popped back out of sight). */
+export function storesOf(g: THREE.Object3D): THREE.Object3D[] {
+  const stores: THREE.Object3D[] = [];
+  nearOf(g).traverse(o => { if (/^(mk20|mk82|m117|agm|tow_|shell_)/.test(o.name)) stores.push(o); });
+  return stores;
+}
+
 /** Model `g`'s moving parts. */
 function movingOf(g: THREE.Object3D): Moving {
-  const m = noParts(), root = g.getObjectByName('near') ?? g;
-  root.traverse(o => {
-    if (/^prop_\d$|^tail_rotor$/.test(o.name)) m.spin.push({ o, axis: 'x' });
-    else if (o.name === 'rotor') m.spin.push({ o, axis: 'y' });
-  });
+  const m = noParts(), root = nearOf(g);
+  m.spin = spinOf(root);
   m.turret = partOf(root, 'turret'); m.gun = m.turret && partOf(m.turret, 'gun'); m.muzzle = m.gun && partOf(m.gun, 'muzzle');
   if (m.turret) m.rest.ry = m.turret.rotation.y;
   const barrel = m.gun && partOf(m.gun, 'barrel'), said = barrel?.userData as { recoilBack?: number[]; recoilM?: number } | undefined;
@@ -278,7 +298,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
         if (s.id !== a.id || signal.aborted) return;
         s.paint = paint; s.parts = movingOf(g);
         s.unit = g; g.rotation.order = 'YXZ';
-        g.traverse(o => { if (/^(mk20|mk82|m117|agm|tow_|shell_)/.test(o.name)) { s.stores.push(o); o.userData.rest = o.scale.clone(); } });
+        for (const o of storesOf(g)) { s.stores.push(o); o.userData.rest = o.scale.clone(); }
         // (Its smoke points, in their order: smoke_1 first.)
         s.points = []; g.traverse(o => { if (/^smoke_\d+$/.test(o.name)) s.points.push(o); });
         s.points.sort((p, q) => Number(p.name.slice(6)) - Number(q.name.slice(6))); s.points.length = Math.min(SMOKES, s.points.length);
@@ -294,7 +314,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   };
   rebuild(first);
   // (For the checks' pictures, tools/shelfMotionShots.mjs: each stand's moments, read only.)
-  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000 })) };
+  (window as unknown as { __shelf?: unknown }).__shelf = { moments: () => slots.map(s => ({ id: s.id, isGun: s.isGun, flight: s.m.flight, isOn: s.m.wasOn, low: s.m.low, firedAt: s.m.firedAt, readyAt: s.m.readyAt, now: performance.now() / 1000, spins: s.parts.spin.length, stores: s.stores.length, storesShown: s.stores.filter(o => o.visible).length })) };
   let shown = '';
   return {
     /** Places the shelf in a view's overlay (its camera; the card in its scene). */
