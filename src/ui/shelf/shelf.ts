@@ -29,7 +29,7 @@ import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
 import { moneyEnd, starsEnd } from './shelfEnds';
 import { damageOf, preloadScorch, scorched, type ShelfPaint } from './scorch';
-import { AIM, decay, ease, FLIGHT, FLY, flightPose, holdPose, kickOf, pose, RELOAD, type Pose } from './shelfMotion';
+import { AIM, decay, dustOf, ease, FIRE, flashOf, FLIGHT, FLY, flightPose, holdPose, kickOf, pose, RELOAD, type Pose } from './shelfMotion';
 import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
@@ -65,7 +65,8 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
   const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer };
   // Its pipelines built here, behind the table, not on the battle's first frame: the puffs' and the engines' glow's
   // with them, one of each shown for the build (every later one the same material: the same pipeline).
-  const warm = [puffOf(), glowOf()];
+  // (A gun's shot's flash and its dust ring too: their own materials.)
+  const warm: (THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>)[] = [puffOf(), glowOf(), flashCoreOf(), dustRingOf()];
   for (const w of warm) { w.position.set(standX(0), SEAT.air + 0.05, 0); w.scale.setScalar(0.02); scene.add(w); }
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   for (const w of warm) { w.removeFromParent(); w.material.dispose(); }
@@ -89,6 +90,24 @@ function puffOf(): THREE.Sprite {
 }
 /** A jet's engine glow: a warm puff added to the light behind it. */
 const glowOf = (): THREE.Sprite => { const g = puffOf(); g.material.blending = THREE.AdditiveBlending; g.material.color.set(0xff9a40); return g; };
+/** A gun's muzzle flash: a white-hot core (over one: brighter than the lamp's light, the card's tone map rounds it). */
+const flashCoreOf = (): THREE.Sprite => { const g = puffOf(); g.material.blending = THREE.AdditiveBlending; g.material.color.setRGB(3, 2.6, 1.9); return g; };
+
+/** The dust ring's soft band (white, tinted by its material): clear in the middle, thickest near its edge. */
+let ringTexture: THREE.Texture | null = null;
+/** The geometry of a flat ring, unit radius, lying on the shelf (facing up). */
+let ringPlane: THREE.PlaneGeometry | null = null;
+/** A gun's shot's dust ring: a flat soft band blown out over its stand's base or the shelf round it (hidden). */
+function dustRingOf(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+  ringTexture ??= painted(128, 128, g => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 63); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.05)'); gr.addColorStop(0.78, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.9, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+  ringPlane ??= new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(ringPlane, new THREE.MeshBasicMaterial({ map: ringTexture, color: DUST, transparent: true, depthWrite: false }));
+  ring.visible = false;
+  return ring;
+}
+/** A gun's shot's flash and dust: the flash's core and glow, the rings on its base and on the shelf. */
+interface Fire { core: THREE.Sprite; glow: THREE.Sprite; rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] }
+const fireOf = (): Fire => { const glow = glowOf(); glow.material.color.set(0xffa040); const f = { core: flashCoreOf(), glow, rings: [dustRingOf(), dustRingOf()] }; f.core.visible = f.glow.visible = false; return f; };
 
 /** A trail's puffs. */
 const TRAIL = 8;
@@ -135,7 +154,7 @@ const SMOKES = 2;
 /** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke trails and the model's
  * smoke points they rise from (3D Models' `smoke_N` nodes, #269; none: one trail over the seat), its scorch's damage
  * (src/ui/shelf/scorch.ts; none for a gun). */
-interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; m: Moment }
+interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; paint: ShelfPaint | null; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean; parts: Moving; trail: THREE.Group; glow: THREE.Sprite[]; fire: Fire; m: Moment }
 
 /** A model's moving parts (its near detail's, the one shown): propellers and rotors and the axis each turns on, a
  * gun's turret, its barrel's mount (`gun`, raised) and what slides back as it fires (3D Models' `barrel` with its
@@ -179,11 +198,12 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   let open = stands.length;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;
   const rect = { left: 0, top: 0, w: 0, h: 0 };
-  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', firstIn: 0, isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), m: moment() }));
+  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], paint: null, isGun: false, ringKey: '', firstIn: 0, isBuilt: false, parts: noParts(), trail: trailOf(), glow: Array.from({ length: SMOKES }, glowOf), fire: fireOf(), m: moment() }));
   slots.forEach((s, k) => {
     for (const t of s.smoke) { t.position.set(standX(k) - 0.02, SEAT.air + 0.06, -0.12); model.scene.add(t); }
     model.scene.add(s.trail);
     for (const g of s.glow) { g.visible = false; model.scene.add(g); }
+    model.scene.add(s.fire.glow, s.fire.core, ...s.fire.rings);
   });
   // The presses: a block over the shelf (none reaches the map), a button over each stand; the number keys.
   const block = host.appendChild(document.createElement('div'));
@@ -287,7 +307,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
-    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of [...s.smoke, s.trail, ...s.glow]) t.removeFromParent(); }); },
+    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of [...s.smoke, s.trail, ...s.glow, s.fire.core, s.fire.glow, ...s.fire.rings]) t.removeFromParent(); }); },
   };
 
   /** Stand `st` (slot `s`, index `k`) for asset view `a` and the rules' turnaround `t` at time `now`, its bay open or
@@ -349,6 +369,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     else spin(s, dt);
     unit.updateMatrixWorld(true);
     trailFor(s, k, seat, now);
+    fireFor(s, k, now);
     glowFor(s, now);
     // (Each smoke trail from one of the model's smoke points, where it is this frame: flying, swaying; one over the
     // seat when the model has none.)
@@ -368,9 +389,11 @@ const POSE: Pose = pose(), TRAIL_POSE: Pose = pose();
 /** The ready flash's brass. */
 const BRASS = new THREE.Color(0xd9a441);
 /** A flight's trail and a gun's shot: light and darker grey. */
-const TRAIL_SMOKE = 0xd6d2c8, GUN_SMOKE = 0x8f8a80;
+const TRAIL_SMOKE = 0xd6d2c8, GUN_SMOKE = 0x77736b;
+/** A gun's shot's dust: the shelf's dust, a pale warm tan. */
+const DUST = 0xc2b393;
 /** A spare vector for the frame's sums. */
-const V = new THREE.Vector3();
+const V = new THREE.Vector3(), BORE = new THREE.Vector3();
 
 /** Slot `s`'s flight noticed as its aircraft leaves its stand or comes back to it (`onStand`, at `now`): never for its
  * first sight (it was there, or on its way), a gun, or one lost (its flight cut short). */
@@ -454,13 +477,44 @@ function trailFor(s: Slot, k: number, seat: number, now: number): void {
     });
     return;
   }
-  s.parts.muzzle!.getWorldPosition(V);
-  const g = age / AIM.puffS;
+  boreOf(s.parts);
+  const g = age / AIM.puffS, out = 1 - (1 - g) ** 2;
   tr.children.forEach((o, j) => {
-    const q = o as THREE.Sprite;
-    q.visible = j < 4;
-    q.position.set(V.x - 0.004 * j * g, V.y + 0.006 * j * g + 0.01 * g, V.z + 0.003 * j);
-    q.material.color.set(GUN_SMOKE); q.material.opacity = 0.9 * (1 - g) * (1 - j * 0.15); q.scale.setScalar((0.014 + 0.05 * g) * (1 + 0.3 * j));
+    const q = o as THREE.Sprite, f = j / (TRAIL - 1);
+    // (Blown out along the bore, the farther puffs farther and later grown, then rising and thinning as they drift.)
+    q.visible = true;
+    q.position.copy(V).addScaledVector(BORE, FIRE.ahead * out * (0.25 + f)).setY(V.y + BORE.y * FIRE.ahead * out * f + FIRE.rise * g * (0.5 + f));
+    q.position.x -= 0.01 * g * f;
+    q.material.color.set(GUN_SMOKE); q.material.opacity = 0.95 * (1 - g) ** 1.4 * (1 - f * 0.45) * Math.min(1, age * 30);
+    q.scale.setScalar((FIRE.puffFrom + (FIRE.puffTo - FIRE.puffFrom) * out) * (0.7 + 0.6 * f));
+  });
+}
+
+/** Moving parts `r`'s muzzle where it is this frame (into V) and its bore's way out (into BORE, unit). */
+function boreOf(r: Moving): void {
+  r.muzzle!.getWorldPosition(V);
+  (r.slide ?? r.gun ?? r.muzzle!).getWorldPosition(BORE);
+  BORE.subVectors(V, BORE);
+  if (BORE.lengthSq() < 1e-12) BORE.set(0, 0, 1); else BORE.normalize();
+}
+
+/** Slot `s`'s shot (stand `k`) at `now`: the flash at its muzzle, the dust ring blown over its base and onto the shelf
+ * round it; all hidden when it has not just fired. */
+function fireFor(s: Slot, k: number, now: number): void {
+  const f = s.fire, age = now - s.m.firedAt, flash = s.isGun && s.parts.muzzle && s.unit?.visible ? flashOf(age) : 0, dust = s.isGun && s.unit?.visible ? dustOf(age) : { out: 0, thick: 0 };
+  f.core.visible = f.glow.visible = flash > 0;
+  if (flash > 0) {
+    boreOf(s.parts);
+    const size = FIRE.flashTo + (FIRE.flashFrom - FIRE.flashTo) * flash;
+    f.core.position.copy(V).addScaledVector(BORE, size * 0.35); f.core.scale.setScalar(size); f.core.material.opacity = flash;
+    f.glow.position.copy(V).addScaledVector(BORE, size * 0.6); f.glow.scale.setScalar(size * FIRE.glow); f.glow.material.opacity = 0.8 * flash;
+  }
+  f.rings.forEach((r, j) => {
+    r.visible = dust.thick > 0.01;
+    if (!r.visible) return;
+    const [from, to] = j === 0 ? FIRE.base : FIRE.shelf, rad = SHELF.base * (from + (to - from) * dust.out);
+    r.position.set(standX(k), (j === 0 ? SEAT.gun : 0) + FIRE.dustY, -0.02);
+    r.scale.setScalar(rad); r.material.opacity = (j === 0 ? 0.85 : 0.6) * dust.thick;
   });
 }
 

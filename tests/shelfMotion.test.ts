@@ -1,12 +1,13 @@
 /**
  * The unit shelf's motion (a video game): a flight off the shelf leaves the picture by its bottom edge, a flight back
- * ends on the rod at the stand's own heading, the picked hold rests at none and flies at all, a shot's kick runs out.
+ * ends on the rod at the stand's own heading, the picked hold rests at none and flies at all, a shot's kick runs out,
+ * its flash is gone before the kick has run out and its dust ring runs out and thins away.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { AIM, FLIGHT, FLY, flightPose, holdPose, kickOf, pose, REST } from '../src/ui/shelf/shelfMotion';
+import { AIM, dustOf, FIRE, flashOf, FLIGHT, FLY, flightPose, holdPose, kickOf, pose, REST } from '../src/ui/shelf/shelfMotion';
 
 /** The shelf's own camera (src/ui/shelf/shelf.ts loadShelf). */
 const camera = (() => { const c = new THREE.PerspectiveCamera(9.6, 6, 0.1, 20); c.position.set(0, 1.45, 2.14); c.lookAt(0, 0.075, 0); c.updateMatrixWorld(); return c; })();
@@ -49,5 +50,21 @@ describe('the shelf\'s motion', () => {
     expect(kickOf(-0.1)).toBe(0);
     expect(kickOf(0.04)).toBeCloseTo(1);
     expect(kickOf(AIM.kickS)).toBeCloseTo(0);
+  });
+
+  it('flashes a shot at once, gone before its kick has run out', () => {
+    expect(flashOf(-0.01)).toBe(0);
+    expect(flashOf(0)).toBeCloseTo(1);
+    expect(flashOf(FIRE.flashS)).toBe(0);
+    expect(FIRE.flashS).toBeLessThan(AIM.kickS);
+  });
+
+  it("blows a shot's dust out, thickening at once and thinning away, within the puff's life", () => {
+    expect(dustOf(-0.01)).toEqual({ out: 0, thick: 0 });
+    const early = dustOf(0.1), late = dustOf(FIRE.dustS * 0.8);
+    expect(early.thick).toBeGreaterThan(late.thick);
+    expect(late.out).toBeGreaterThan(early.out);
+    expect(dustOf(FIRE.dustS)).toEqual({ out: 0, thick: 0 });
+    expect(FIRE.dustS).toBeLessThan(AIM.puffS);
   });
 });
