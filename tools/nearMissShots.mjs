@@ -1,7 +1,7 @@
 // The near miss pictured in the game (a video game; src/render/units/debris.ts, wreckParts.ts): the look's page served by
 // vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle run until a column is on
 // its road, the camera brought over its lead, which is then left no hit points, so a wreck part is thrown past the
-// camera; the battle paused at moments of its flight (AT, ms after) for a shot each.
+// camera; the battle paused at moments of its flight (AT, ms of game time after) for a shot each.
 //
 //   node tools/nearMissShots.mjs <out folder> [query, rung=0] [mission, luebeck-1]
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const browser = await chromium.launch({ headless: true, ...(CHROME ? { executabl
 const won = { won: true, stars: [true, true, true], bestKills: 10 };
 const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
 const report = { query, shots: {}, errors: [] };
-const AT = (process.env.AT ?? '250,550,800,950,1050').split(',').map(Number);
+const AT = (process.env.AT ?? '700,900,1050').split(',').map(Number);
 let code = 0;
 try {
   const [VW, VH] = (process.env.VIEW ?? '1366x768').split('x').map(Number);
@@ -39,14 +39,14 @@ try {
   await page.evaluate(d => { const v = window.__strike.leadIn(0); if (v) window.__strike.lookAtPoint(v.x, v.y, d); }, Number(process.env.DIST ?? 450));
   await page.mouse.move(8, VH - 8);
   await page.waitForTimeout(1200);
-  const t0 = await page.evaluate(() => { window.__strike.hurtVehicles([0]); return performance.now(); });
+  const t0 = await page.evaluate(() => { window.__strike.hurtVehicles([0]); return window.__strike.time(); });
+  // (Each moment by the game's clock, the battle paused on it: a shot takes longer than the flight.)
   for (const [k, at] of AT.entries()) {
-    const wait = at - (await page.evaluate(t => performance.now() - t, t0));
-    if (wait > 0) await page.waitForTimeout(wait);
+    await page.waitForFunction(([t, a]) => window.__strike.time() >= t + a / 1000, [t0, at], { timeout: 30000, polling: 'raf' });
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
     await page.screenshot({ path: join(out, `at${k}-${at}ms.png`) });
-    console.log(`nearMissShots: at ${at} ms`);
+    console.log(`nearMissShots: at ${at} ms (game ${(await page.evaluate(t => window.__strike.time() - t, t0)).toFixed(2)} s)`);
     await page.keyboard.press('Space');
   }
 } catch (e) { console.error(`nearMissShots: ${e?.stack ?? e}`); code = 1; }
