@@ -1,7 +1,7 @@
 // The unit shelf's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs),
 // opened from disk in headless Chrome on the GPU as the smoke does, played into the shelf's worst case: six units, two
 // away on strikes, one damaged, one lost; the money's counters and the mission's four stars (open, met, failed) staged.
-// Pictured whole and the shelf close up, at 1920 × 1080 and 1366 × 768.
+// Pictured whole and the shelf close up, at 1920 × 1080 and 1366 × 768; first the store, opened from an empty stand.
 //
 //   node tools/shelfShots.mjs <prefix>     writes <prefix>-<w>.png and <prefix>-<w>-shelf.png
 import { existsSync } from 'node:fs';
@@ -31,13 +31,33 @@ try {
   await page.goto(`${file}?mission=free&cash=20000`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   await page.addStyleTag({ content: 'body > div[style*="11px monospace"] { display: none !important; }' });
+  /** Buys shop item `id` as a player does: an empty stand of the shelf pressed (the store rising), then the item. */
   const buy = async id => {
-    if (!(await page.locator('.tray.open').count())) await page.locator('.request').click();
+    if (!(await page.locator('[data-store]:visible').count())) {
+      // (The last stand: empty while the shelf has room.)
+      await page.locator('[data-stand="5"]').dispatchEvent('pointerdown');
+      await page.waitForTimeout(500);
+    }
+    await page.locator(`[data-store="buy-${id}"]`).dispatchEvent('pointerdown');
     await page.waitForTimeout(300);
-    await page.locator(`.tray [data-id="buy-${id}"]`).click();
   };
+  // The store first, opened from an empty stand with money for some of it only (the rest unpainted, their prices red).
+  await page.evaluate(() => window.__strike.setMoney(900));
+  await page.locator('[data-stand="5"]').dispatchEvent('pointerdown');
+  for (const [w, h] of [[1920, 1080], [1366, 768]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${prefix}-store-${w}.png` });
+    console.log(`shelfShots: ${prefix}-store-${w}.png`);
+  }
+  // A refusal (an unpainted one pressed) and a purchase, mid-motion.
+  await page.locator('[data-store="buy-buff"]').dispatchEvent('pointerdown').catch(() => undefined);
+  await page.waitForTimeout(90);
+  await page.screenshot({ path: `${prefix}-store-refused-1366.png` });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => window.__strike.setMoney(20000));
+  await page.waitForTimeout(400);
   for (const id of (process.env.SHELF_BUY ?? 'viper,pig,weasel,heavy').split(',')) await buy(id);
-  await page.keyboard.press('Escape');
   await page.keyboard.press('BracketRight');
   await page.keyboard.press('BracketRight');
   await page.waitForFunction(() => window.__strike.time() > 45, null, { timeout: 180000 });
