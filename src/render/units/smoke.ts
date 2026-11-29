@@ -124,14 +124,14 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const phase = (time / look.life + k / look.puffs + id) % 1, a = phase * look.life;
       deckAt(u, a, deck);
       const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * hash(id, k));
-      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase, look.colour, look.density, hash(id, k + 50), camera, ground);
+      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, hash(id, k + 50), camera, ground);
     }
     if (stage !== 'burning' || g >= 64) return g;
     deckAt(u, 0, deck);
     const ground = heightAt(deck[0]!, deck[1]!), flick = 0.75 + 0.25 * Math.sin(time * 19 + key) * Math.sin(time * 8.1 + key * 2);
-    m.compose(p.set(deck[0]!, ground + 2, -deck[1]!), camera.quaternion, s.setScalar(DECK_FIRE.size * (1 + 0.3 * flick)));
+    m.compose(p.set(deck[0]!, ground + DECK_FIRE.lift, -deck[1]!), camera.quaternion, s.setScalar(DECK_FIRE.size * (1 + 0.3 * flick)));
     glows.setMatrixAt(g, m);
-    glowAmt[g] = flick;
+    glowAmt[g] = flick * DECK_FIRE.glow;
     fires.push({ x: deck[0]!, y: deck[1]!, z: ground + 3, heat: flick * DECK_FIRE.light, dist: camera.position.distanceTo(p) });
     return g + 1;
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { deckAt, HURT_CUTS, hurtStageOf } from '../src/render/units/hurtSmoke';
+import { deckAt, HURT, HURT_CUTS, hurtStageOf } from '../src/render/units/hurtSmoke';
 
 describe('hurtStageOf', () => {
   it('smokes once hurt and burns when nearly dead', () => {
@@ -30,7 +30,7 @@ describe('deckAt', () => {
     expect(out[0]).toBeCloseTo(0);
     expect(out[1]).toBeCloseTo(-3.5);
     deckAt(u, 2, out);
-    expect(out[1]).toBeCloseTo(-23.5);
+    expect(out[1]).toBeCloseTo(-3.5 - 10 * HURT.trail * 2);
     deckAt({ ...u, heading: Math.PI / 2 }, 0, out);
     expect(out[0]).toBeCloseTo(-3.5);
   });
