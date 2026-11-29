@@ -10,8 +10,7 @@
 import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
-import { isFree, placesNear, PLACE_REACH, placeUnit, rowOf, unitPlace } from '../rules/ground';
-import { spotBoardsSvg, spotsSvg } from '../ui/spots';
+import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
@@ -391,25 +390,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
   let cardsKey = '';
-  /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
-  let pickedSpot: string | null = null, pickedAt = 0;
-  // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
   // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
   // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
-  // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
-  overlay.addEventListener('pointerdown', e => {
-    const board = (e.target as Element).closest<SVGElement>('[data-buy]');
-    if (board && pickedSpot) {
-      e.stopPropagation();
-      if (placeUnit(battle, board.dataset.buy ?? '', pickedSpot)) pickedSpot = null;
-      return;
-    }
-    const g = (e.target as Element).closest<SVGElement>('[data-spot]');
-    if (!g) return;
-    e.stopPropagation();
-    pickedSpot = pickedSpot === g.dataset.spot ? null : g.dataset.spot ?? null;
-    pickedAt = performance.now();
-  });
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
   // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
   const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
@@ -426,15 +408,6 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     if (!u || !v) return [];
     const a = unitPlace(BALANCE, u), p = vehiclePlace(battle, v);
     return [{ unit: u.id, from: { x: a.x, y: a.y, z: area.heightAt(a.x, a.y) }, to: { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }, t: q.t, weapon: rowOf(BALANCE, u).shot }];
-  });
-  /** The spots as the overlay shows them (src/ui/spots.ts): picked, empty, a unit on its way or standing. */
-  // (Only prepared field spots have boards; a building held by paratroopers is shown by the picture, not the overlay.)
-  const spotViews = () => (BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => {
-    const u = battle.units.find(q => q.spot === sp.id && q.hp > 0);
-    const isPicked = pickedSpot === sp.id;
-    // Picked and free: the units that fit it, each lit when the money is there.
-    const choices = isPicked && !u ? (BALANCE.units ?? []).filter(r => r.fits === sp.kind).map(r => ({ row: r.id, model: r.model, price: r.price, isAffordable: battle.money >= r.price && battle.hold > 0 })) : undefined;
-    return { id: sp.id, at: { x: sp.x, y: sp.y }, isPicked, pickedFor: (performance.now() - pickedAt) / 1000, choices, unit: u ? { health: u.hp / rowOf(BALANCE, u).hp, inS: u.readyAt - battle.time } : null };
   });
   window.addEventListener('resize', () => view.resize(innerWidth, innerHeight), { signal });
   // (The window as it is now: the view may have been built behind the sand table at another size, the window resized
@@ -681,7 +654,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       return { id: `fall${k}`, asset: f.asset, model: modelOf(battle, f.asset), x, y, z: g + from.height * Math.max(0, 1 - (age / FALL_S) ** 2), ground: g, heading: from.heading, health: 0 };
     });
     const aircraft = [...falling, ...leaving, ...battle.flights.map(f => flightPoseOf(battle, f, area.heightAt))];
-    const hud = hudModel(battle, BALANCE, { picked, spot: pickedSpot, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null, isEnded }, clock);
+    const hud = hudModel(battle, BALANCE, { picked, isDrawing: orders.isDrawing() || stagedLoss !== null, forecastLoss: stagedLoss ?? forecastCache.value?.loss ?? null, isEnded }, clock);
     // The mission's stars, live from its tally (src/game/starView.ts).
     hud.stars = ending?.stars() ?? [];
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
@@ -698,15 +671,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // The next wave marked where it comes in (src/ui/waveSign.ts), not by the economy's chip: its road's way in.
     const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
     const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
-    // The overlay: the boards standing in the scene (the wave's, the economy's marks, a spot's choices), then the marks
+    // The overlay: the economy's marks, then the marks
     // over the scene in the look of the style in use (src/ui/marks.ts), in one group: one glow, where the machine is
     // known to be strong (the look's rung, read as it moves).
     syncGfx();
-    const spots = spotViews(), scene = { ...ground, az: () => camera.az };
+    const scene = { ...ground, az: () => camera.az };
     waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks, view.undrain ? { sat: view.undrain.sat.value, gain: view.undrain.gain.value } : undefined);
-    // (A spot's marker under the board yields to it: the countdown is never covered.)
-    const spotsShown = waveBoard ? spots.filter(sp => !waveBoard.covers(ground.project({ x: sp.at.x, y: sp.at.y, z: area.heightAt(sp.at.x, sp.at.y) }))) : spots;
-    const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spotsShown)}`;
+    const boards = `${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
     if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
@@ -727,7 +698,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
     }
-    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spotsShown)}${orders.draw()}`)}</svg>`;
+    overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     if (stagedStars) Object.assign(hud, { stars: stagedStars });

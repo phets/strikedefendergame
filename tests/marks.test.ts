@@ -5,7 +5,6 @@ import type { WeaponSpec } from '../src/rules/battle';
 import { appear, faint, MARKS, marksDefs, marksGroup, marksNow, mix, PHOSPHOR, stroke, tint, wantsGlow } from '../src/ui/marks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
-import { spotBoardsSvg, spotsSvg } from '../src/ui/spots';
 import { STYLES } from '../src/ui/style';
 import { threatSvg } from '../src/ui/threat';
 
@@ -68,7 +67,7 @@ describe('the marks over the scene', () => {
     const token = (name: string) => { const hex = sheet.match(new RegExp(`--con-${name}:\\s*#([0-9a-f]{6})`))![1]!; return [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)).join(','); };
     expect(PHOSPHOR).toEqual({ green: token('g'), greenCore: token('g-core'), amber: token('a'), amberCore: token('a-core'), red: token('r'), redCore: token('r-core') });
     const c = MARKS.console!;
-    expect([c.call.rgb, c.position.calm, c.spot.empty, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
+    expect([c.call.rgb, c.position.calm, c.pass.rgb, c.count.rgb, c.warn.rgb, c.enemy.rgb]).toEqual([PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.green, PHOSPHOR.amber, PHOSPHOR.amber, PHOSPHOR.red]);
   });
   it('draw the console position’s ring at every distance, subtly: a faint tint, a thin rim, its quarters lit by the hold left', () => {
     wear('console');
@@ -166,18 +165,15 @@ describe('the marks over the scene', () => {
     expect(appear(MARKS.kit!, 'test mark', 0)).toBe(1);
     expect(mix('0,0,0', '100,200,50', 0.5)).toBe('50,100,25');
   });
-  it('draw every mark in every style, the spot’s press the same square in each', () => {
+  it('draw every mark in every style', () => {
     const drawn: Record<string, string> = {};
     for (const style of Object.keys(MARKS)) {
       wear(style);
       const position = positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0.6, inside: 2, time: 3 }) + positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0, inside: 0, time: 3 }) + positionSvg(ground, { x: 9000, y: 0, radius: 60, hold: 0.5, inside: 0, time: 3 });
-      const spots = spotBoardsSvg(ground, [{ id: 's0', at: { x: 0, y: 0 }, isPicked: false, unit: null }]) + spotsSvg(ground, [{ id: 's1', at: { x: 50, y: 50 }, isPicked: false, unit: null }, { id: 's2', at: { x: 80, y: 50 }, isPicked: true, unit: null }, { id: 's3', at: { x: 110, y: 50 }, isPicked: false, unit: { health: 0.4, inS: 12 } }, { id: 's4', at: { x: 140, y: 50 }, isPicked: false, unit: { health: 0.4, inS: 0 } }]);
       const threat = threatSvg(ground, { aa: [{ at: { x: -50, y: 20 }, aa: { kind: 'gun', range: 80, ceiling: 500 } as never }], tracers: [], missiles: [], smoke: [], drawingHeight: 100, time: 3, planes: [{ x: 9000, y: 0, z: 300 }], view: ground.view(), outgoing: [],
         groups: [{ id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -100, y: -90 }, { x: -100, y: -50 }, { x: -100, y: -10 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) }] });
-      drawn[style] = position + spots + threat + callSvg();
+      drawn[style] = position + threat + callSvg();
       expect(drawn[style], style).not.toMatch(/undefined|NaN|null/);
-      // The press on an empty spot: the same 22 px square in every style.
-      expect(spots.match(/data-spot="s1">.*?<rect x="729\.0" y="249\.0" width="22" height="22"/)).not.toBeNull();
     }
     expect(drawn.glass).toBe(drawn.kit);
     expect(drawn.console).not.toBe(drawn.kit);

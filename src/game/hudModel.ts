@@ -69,7 +69,8 @@ export interface HudModel {
 export interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null;
   /** Whether the mission has ended (the outer loop's, src/game/outerLoop.ts): the battle is then over though not lost. */
   isEnded?: boolean;
-  /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any: the shop's units fill it. */
+  /** The prepared spot picked for a ground unit, if any: the shop's units fill it (none is picked since the spots' boards
+   * went with the field spots, 2026-11-28; this goes with the field-spot rules, src/rules/ground.ts). */
   spot?: string | null }
 
 /** The shop's ground units (after the aircraft and the artillery, in the table's order): each lit when a free spot it
