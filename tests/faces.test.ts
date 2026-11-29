@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATLAS_W, CELL, FACES, RADIUS, emptyAtlas, fillAtlas, layoutText, sdfOf, type Raster } from '../src/render/marks/faces';
+import { ATLAS_W, BASE, CELL, FACES, PAD, RADIUS, emptyAtlas, fillAtlas, layoutText, sdfOf, type Raster } from '../src/render/marks/faces';
 import { printBoard, PRINT, PRINT_TEXELS } from '../src/render/marks/printOn';
 
 // A video game's text drawn by the renderer (src/render/marks/faces.ts): the faces' coverage turned into distances, the
@@ -55,6 +55,24 @@ describe('the faces', () => {
     expect(layoutText(atlas, 'HOG 2', { face: 'stencil', px: 32 })[3]!.cell).toBe(atlas.cells.get('digits2'));
     expect(layoutText(atlas, 'a', { face: 'stencil', px: 32 })[0]!.cell).toBe(atlas.cells.get('monoa'));
     expect(layoutText(atlas, 'é', { face: 'stencil', px: 32 })).toHaveLength(0);
+  });
+});
+
+describe('a fallback character matched to its host', () => {
+  it('takes the host face capital height and stroke weight: a smaller, thinner numeral scaled up and made bolder', () => {
+    /** A bar `h` px tall and `w` px wide standing on the baseline. */
+    const bar = (h: number, w: number) => { const a = new Float32Array(CELL * CELL); for (let y = BASE - h; y < BASE; y++) for (let x = PAD; x < PAD + w; x++) a[y * CELL + x] = 1; return a; };
+    const atlas = emptyAtlas();
+    fillAtlas(atlas, face => ({ alpha: face === 'digits' ? bar(16, 4) : bar(24, 8), advance: 16 }));
+    expect(atlas.measures.stencil!.cap).toBe(24);
+    expect(atlas.measures.digits!.cap).toBe(16);
+    const [h, , , two] = layoutText(atlas, 'HOG 2', { face: 'stencil', px: 32 });
+    // (Scaled by 24 / 16 about its baseline, its advance too; bolder by half the strokes' difference at that scale.)
+    expect((two!.y1 - two!.y0) / (h!.y1 - h!.y0)).toBeCloseTo(1.5, 6);
+    const baseline = (0.7 * 32) / 2;
+    expect(two!.y1 - baseline).toBeCloseTo((h!.y1 - baseline) * 1.5, 6);
+    expect(two!.bold).toBeCloseTo((atlas.measures.stencil!.stroke - atlas.measures.digits!.stroke * 1.5) / 2, 6);
+    expect(h!.bold).toBe(0);
   });
 });
 
