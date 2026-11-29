@@ -74,7 +74,7 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(1500);
   }
-  await page.evaluate(stars => { const s = window.__strike; s.shootDown(4); s.hurt(5, 0.4); s.setMoney(3500); s.stageStars(stars); s.pick(3); }, STARS);
+  await page.evaluate(([stars, hp]) => { const s = window.__strike; s.shootDown(4); s.hurt(5, hp); s.setMoney(3500); s.stageStars(stars); s.pick(3); }, [STARS, Number(process.env.SHELF_HP ?? 0.4)]);
   await page.mouse.move(960, 300);
   // Live first, then paused (the drained world and the console's grade).
   for (const [w, h, paused] of [[1920, 1080, ''], [1920, 1080, 'paused'], [1366, 768, 'paused']]) {
