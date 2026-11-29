@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { lookBalance, step, type Balance } from '../src/rules/battle';
-import { play, type Strategy } from '../src/rules/bot';
+import { chase, play, type Strategy } from '../src/rules/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { isMet } from '../src/rules/stars';
@@ -33,7 +33,8 @@ function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boole
   for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);
-    if (k % 50 === 0) play(s, b, how);
+    // Each player also chases the mission's own stars (calls early, lets waves pile up), as a player after them would.
+    if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how);
   }
   return outcomeOf(s, m) === 'won' && m.stars.every(q => isMet(t, q));
 }

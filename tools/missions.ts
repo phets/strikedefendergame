@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
 import { lookBalance, step, type Balance } from '../src/rules/battle';
-import { play, type Strategy } from '../src/rules/bot';
+import { chase, play, type Strategy } from '../src/rules/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { figureOf, isMet } from '../src/rules/stars';
@@ -29,7 +29,7 @@ const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'lin
 export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, withUpgrade: boolean) {
   const had = [...(c.start ?? []), ...(m.expects ?? []), ...(withUpgrade && m.thirdStarNeeds ? [m.thirdStarNeeds] : [])];
   const { balance: b, battle: s } = startMission(graphOf(c), B, { ...m, seed }, had, c.offers, placesOf(c)), t = newTally(s);
-  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0) play(s, b, how); }
+  for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)) };
 }
 

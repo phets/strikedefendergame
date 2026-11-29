@@ -107,6 +107,8 @@ declare global {
       dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
       /** The enemy vehicles on the map and running now. */
       onMap(): number;
+      /** The early calls made so far (Battle.called). */
+      called(): number;
       lookAtPosition(dist: number): void;
       /** Puts the camera over the point (x, y) of the area, from `dist` m (for the marks' pictures). */
       lookAtPoint(x: number, y: number, dist: number): void;
@@ -631,6 +633,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       view.crossFade(rt, seconds);
       return true;
     },
+    called: () => battle.called.length,
     watchParts: () => watch.partsOnScreen(),
     watchShown: on => watch.setShown(on),
     lookAtLead() {
