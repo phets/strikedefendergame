@@ -15,6 +15,8 @@ The radio's lines are recorded once with ElevenLabs, using the nine approved pre
 | controller | Matilda |
 | hog12 (Hog one-two) | Bill, proposed: **for the owner to hear before generating** |
 | viper22 (Viper two-two) | Charlie, proposed: **for the owner to hear before generating** |
+| herk71 (Herk seven-one, the paratroopers' C-130) | George, proposed: **for the owner to hear before generating** |
+| chalk1 (Chalk one, the team on the ground) | Daniel, proposed: **for the owner to hear before generating** |
 
 The voices, their IDs and settings are in `voices.json`. To swap a proposed voice, change its ID there.
 

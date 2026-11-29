@@ -1,0 +1,490 @@
+{
+ "id": "c130",
+ "source": "source/lowpoly_ac-130.glb",
+ "length": 30.944,
+ "nose": "-z",
+ "axis": 0.4,
+ "actions": [
+  "animation landing"
+ ],
+ "frame": 48,
+ "hide": [
+  "Object_10"
+ ],
+ "nodes": {},
+ "levels": {
+  "near": 7000,
+  "middle": 1800,
+  "far": 400
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.4,
+  "far": 1.2
+ },
+ "size": {
+  "length": 29.79,
+  "span": 40.41,
+  "height": 11.66
+ },
+ "scheme": {
+  "camo": [
+   [
+    47,
+    61,
+    44
+   ],
+   [
+    74,
+    86,
+    58
+   ],
+   [
+    58,
+    61,
+    61
+   ]
+  ],
+  "camoScale": 0.08
+ },
+ "credit": "\"Lowpoly AC-130\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/lowpoly-ac-130-63238efa8edd4c5ca518cf8fa7f49747; gear up by its own clip, its gunship guns left out, repainted",
+ "about": "C-130H Hercules (1985), a video game asset: the paratroopers' transport. SIpriv's AC-130 adopted untouched (source/), posed by its own landing clip at its end (gear up), its gunship's side guns left out, so it reads as a C-130H; scaled evenly by its span to the real 40.41 m. Packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. prop_1..prop_4 (left outboard to right outboard) spin about their own +X (extras.spin); each has a translucent disc, prop_N_disc, hidden by default, shown in place of the blades. One paint set in the period's European One wrap-around camouflage; the A-10's damage mask. size: the real aircraft in metres.",
+ "cuts": [
+  {
+   "name": "aileron_R",
+   "view": "plan",
+   "poly": [
+    [
+     12.4,
+     -0.76
+    ],
+    [
+     19.2,
+     0.24
+    ],
+    [
+     19.2,
+     1.3
+    ],
+    [
+     12.4,
+     0.30000000000000004
+    ]
+   ],
+   "range": [
+    -0.8,
+    1.2
+   ],
+   "hinge": [
+    [
+     12.4,
+     0.30000000000000004,
+     0.2
+    ],
+    [
+     19.2,
+     1.3,
+     0.2
+    ]
+   ],
+   "limits": [
+    -25,
+    20
+   ]
+  },
+  {
+   "name": "aileron_L",
+   "view": "plan",
+   "poly": [
+    [
+     -12.4,
+     -0.76
+    ],
+    [
+     -19.2,
+     0.24
+    ],
+    [
+     -19.2,
+     1.3
+    ],
+    [
+     -12.4,
+     0.30000000000000004
+    ]
+   ],
+   "range": [
+    -0.8,
+    1.2
+   ],
+   "hinge": [
+    [
+     -19.2,
+     1.3,
+     0.2
+    ],
+    [
+     -12.4,
+     0.30000000000000004,
+     0.2
+    ]
+   ],
+   "limits": [
+    -25,
+    20
+   ]
+  },
+  {
+   "name": "elevator_R",
+   "view": "plan",
+   "poly": [
+    [
+     1.0,
+     -13.72
+    ],
+    [
+     8.4,
+     -12.76
+    ],
+    [
+     8.4,
+     -11.549999999999999
+    ],
+    [
+     1.0,
+     -12.51
+    ]
+   ],
+   "range": [
+    -0.6,
+    0.5
+   ],
+   "hinge": [
+    [
+     1.0,
+     -12.51,
+     -0.1
+    ],
+    [
+     8.4,
+     -11.549999999999999,
+     -0.1
+    ]
+   ],
+   "limits": [
+    -25,
+    15
+   ]
+  },
+  {
+   "name": "elevator_L",
+   "view": "plan",
+   "poly": [
+    [
+     -1.0,
+     -13.72
+    ],
+    [
+     -8.4,
+     -12.76
+    ],
+    [
+     -8.4,
+     -11.549999999999999
+    ],
+    [
+     -1.0,
+     -12.51
+    ]
+   ],
+   "range": [
+    -0.6,
+    0.5
+   ],
+   "hinge": [
+    [
+     -8.4,
+     -11.549999999999999,
+     -0.1
+    ],
+    [
+     -1.0,
+     -12.51,
+     -0.1
+    ]
+   ],
+   "limits": [
+    -25,
+    15
+   ]
+  },
+  {
+   "name": "rudder",
+   "view": "side",
+   "poly": [
+    [
+     -15.45,
+     0.6
+    ],
+    [
+     -14.25,
+     0.6
+    ],
+    [
+     -13.75,
+     5.5
+    ],
+    [
+     -14.85,
+     5.5
+    ]
+   ],
+   "range": [
+    -0.45,
+    0.45
+   ],
+   "hinge": [
+    [
+     0,
+     -13.75,
+     5.5
+    ],
+    [
+     0,
+     -14.25,
+     0.6
+    ]
+   ],
+   "limits": [
+    -35,
+    35
+   ]
+  },
+  {
+   "name": "prop_1",
+   "view": "plan",
+   "poly": [
+    [
+     -12.72,
+     5.06
+    ],
+    [
+     -9.92,
+     5.06
+    ],
+    [
+     -9.92,
+     5.42
+    ],
+    [
+     -12.72,
+     5.42
+    ]
+   ],
+   "range": [
+    -2.2,
+    0.6
+   ],
+   "hinge": [
+    [
+     -11.32,
+     5.0,
+     -0.78
+    ],
+    [
+     -11.32,
+     5.36,
+     -0.78
+    ]
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  {
+   "name": "prop_2",
+   "view": "plan",
+   "poly": [
+    [
+     -7.51,
+     5.06
+    ],
+    [
+     -4.710000000000001,
+     5.06
+    ],
+    [
+     -4.710000000000001,
+     5.42
+    ],
+    [
+     -7.51,
+     5.42
+    ]
+   ],
+   "range": [
+    -2.2,
+    0.6
+   ],
+   "hinge": [
+    [
+     -6.11,
+     5.0,
+     -0.78
+    ],
+    [
+     -6.11,
+     5.36,
+     -0.78
+    ]
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  {
+   "name": "prop_3",
+   "view": "plan",
+   "poly": [
+    [
+     4.710000000000001,
+     5.06
+    ],
+    [
+     7.51,
+     5.06
+    ],
+    [
+     7.51,
+     5.42
+    ],
+    [
+     4.710000000000001,
+     5.42
+    ]
+   ],
+   "range": [
+    -2.2,
+    0.6
+   ],
+   "hinge": [
+    [
+     6.11,
+     5.0,
+     -0.78
+    ],
+    [
+     6.11,
+     5.36,
+     -0.78
+    ]
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  {
+   "name": "prop_4",
+   "view": "plan",
+   "poly": [
+    [
+     9.92,
+     5.06
+    ],
+    [
+     12.72,
+     5.06
+    ],
+    [
+     12.72,
+     5.42
+    ],
+    [
+     9.92,
+     5.42
+    ]
+   ],
+   "range": [
+    -2.2,
+    0.6
+   ],
+   "hinge": [
+    [
+     11.32,
+     5.0,
+     -0.78
+    ],
+    [
+     11.32,
+     5.36,
+     -0.78
+    ]
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  }
+ ],
+ "discs": [
+  {
+   "name": "prop_1_disc",
+   "node": "prop_1",
+   "radius": 1.32,
+   "plane": "yz",
+   "offset": [
+    0.02,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "prop_2_disc",
+   "node": "prop_2",
+   "radius": 1.32,
+   "plane": "yz",
+   "offset": [
+    0.02,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "prop_3_disc",
+   "node": "prop_3",
+   "radius": 1.32,
+   "plane": "yz",
+   "offset": [
+    0.02,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "prop_4_disc",
+   "node": "prop_4",
+   "radius": 1.32,
+   "plane": "yz",
+   "offset": [
+    0.02,
+    0,
+    0
+   ]
+  }
+ ],
+ "kinds": {
+  "material_0": "glass",
+  "material_1": "paint",
+  "material_2": "paint",
+  "material_4": "paint",
+  "material_5": "paint",
+  "material_6": "black"
+ },
+ "nodesAbout": {
+  "fuselage": "everything fixed: fuselage, wing, nacelles, fuel tanks, fin and tailplane, gear (up)",
+  "aileron_L, aileron_R": "outboard of the outer engines, about their own +X",
+  "elevator_L, elevator_R": "the tailplane's trailing edge",
+  "rudder": "the fin's trailing edge",
+  "prop_1..prop_4": "the four-bladed propellers, spinning about their own +X (forward)",
+  "prop_N_disc": "translucent discs (c130_disc.png), children of the propellers, hidden by default (extras.hiddenByDefault)"
+ }
+}

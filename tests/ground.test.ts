@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { forecastFriendly, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
-import { isFree, placeUnit } from '../src/rules/ground';
+import { isFree, placesNear, PLACE_REACH, placeUnit } from '../src/rules/ground';
 import { play } from '../src/rules/bot';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -11,11 +11,17 @@ import { roadGraph } from '../src/rules/roadGraph';
 // its column queuing behind; our own strikes hurt them. A straight road from the east to the origin; a spot beside it,
 // 1 km in from its end; the position far off, so nothing ends the battle.
 const SHIPPED = balance as unknown as Balance;
+/** The ground units the table had before the paratroopers (2026-11-28): the machinery they ran on (a unit on a spot that
+ * fires, halts the column and is hurt by our strikes) is the paratroopers' in their houses now, so it is tested with them. */
+const ROWS: NonNullable<Balance['units']> = [
+  { id: 'antitank', name: 'ANTI-TANK', model: 'm3', shot: 'tow', fits: 'field', reach: 500, damage: 150, reload: 10, hp: 60, price: 800, delay: 10 },
+  { id: 'tank', name: 'TANK', model: 'm1', shot: 'gun', fits: 'field', reach: 280, damage: 60, reload: 3, hp: 300, price: 1200, delay: 15 },
+];
 const spot = { id: 'a', x: 1000, y: 70, heading: Math.PI, kind: 'field' as const };
 const table = (types: string[], extra: Partial<Balance> = {}): Balance => ({
   ...SHIPPED, waves: undefined, fleet: { start: ['light'] },
   column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 },
-  position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 }, spots: [spot], ...extra,
+  position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 }, spots: [spot], units: ROWS, ...extra,
 });
 const route = routeOf([[3000, 0], [0, 0]]);
 const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
@@ -50,7 +56,7 @@ describe('our ground units', () => {
   });
   it('the enemy halts and fights a unit in its reach, its column queuing behind; the unit gone, they drive on', () => {
     // Tanks only, with a weak tank of ours that cannot kill them quickly: the lead halts at its reach.
-    const weak = { ...SHIPPED.units!.find(r => r.id === 'tank')!, id: 'weak', damage: 1, hp: 400 };
+    const weak = { ...ROWS.find(r => r.id === 'tank')!, id: 'weak', damage: 1, hp: 400 };
     const b = table(['t72', 't72', 't72'], { units: [weak] }), s = newBattle([route], b, 1);
     s.money = 5000;
     placeUnit(s, 'weak', 'a');
@@ -120,13 +126,15 @@ describe('our ground units', () => {
     };
     expect(once()).toBe(once());
   });
-  it('never win alone: spots filled from the start and with every kill’s pay after, the position still falls', () => {
+  it('never win alone: paratroopers dropped from the start and with every kill’s pay after, the position still falls', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), SHIPPED);
+    const places = (JSON.parse(readFileSync('areas/pointalpha-1985/houses.json', 'utf8')) as { places: [number, number, number][] }).places;
+    const b: Balance = { ...SHIPPED, spots: placesNear(routes, places, PLACE_REACH) };
     for (const seed of [3, 4]) {
-      const s = newBattle(routes, SHIPPED, seed);
-      // Two anti-tank teams' worth at the start; after that only what their kills pay.
-      s.money = 2 * SHIPPED.units!.find(r => r.id === 'antitank')!.price;
-      for (let k = 0; k < 25 * 60 * 50 && !isLost(s); k++) { step(s, SHIPPED); if (k % 50 === 0) play(s, SHIPPED, 'unitsOnly'); }
+      const s = newBattle(routes, b, seed), c130 = b.assets.find(a => a.weapon.drop)!;
+      // A C-130 and two drops' worth at the start; after that only what their kills pay.
+      s.money = c130.price! + 2 * c130.weapon.drop!.cost;
+      for (let k = 0; k < 25 * 60 * 50 && !isLost(s); k++) { step(s, b); if (k % 50 === 0) play(s, b, 'unitsOnly'); }
       expect(s.units.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
       expect(isLost(s), `seed ${seed}`).toBe(true);
     }

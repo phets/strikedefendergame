@@ -88,7 +88,9 @@ export interface OrderContext {
 
 /** The call being drawn, pressed or only aimed (the pointer over the map with the asset ready): as laid, its outline
  * (null: a line or a point), the vehicle a guided weapon takes, its seconds to impact, its pass's forecast. */
-export interface Aim { laid: Laid; outline: XY[] | null; target: XY | null; inS: number; pass: PassView | null; radius: number }
+export interface Aim { laid: Laid; outline: XY[] | null; target: XY | null; inS: number; pass: PassView | null; radius: number;
+  /** The drawing's press and end as the release would order them (the rules' previews take these). */
+  start: XY; end: XY }
 
 /** A pass as the order draws it: where it comes in and leaves, its heading, the stretches under fire (m along it from
  * where it comes in) with the vehicles that reach them, the hit points it would lose, whether it would be shot down,
@@ -321,7 +323,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       const from = start ?? (cursor && c.readiness() >= 1 ? cursor : null);
       if (!from) return null;
       const w = weapon(), end = start ? cursor ?? start : from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
-      return { laid, outline: outlineOf(w.pattern, laid), target: w.guided ? c.target(from) : null, inS: pass?.impactIn ?? w.toImpact, pass, radius: w.radius };
+      return { laid, outline: outlineOf(w.pattern, laid), target: w.guided ? c.target(from) : null, inS: pass?.impactIn ?? w.toImpact, pass, radius: w.radius, start: from, end };
     },
     draw() {
       m = marksNow();

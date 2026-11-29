@@ -66,5 +66,19 @@
   "stability": 0.4,
   "speed": 1.1,
   "proposed": "for the owner to hear before generating: a young, casual, quick voice (Australian accent: an exchange pilot), as keen as Liam but plainly another man"
+ },
+ "herk71": {
+  "id": "JBFqnCBsd6RMkjVDRZzb",
+  "name": "George",
+  "stability": 0.55,
+  "speed": 0.95,
+  "proposed": "for the owner to hear before generating: the C-130's pilot, warm and unhurried, the steadiest voice on the net"
+ },
+ "chalk1": {
+  "id": "onwK4e9ZLuTAKqWW03F9",
+  "name": "Daniel",
+  "stability": 0.4,
+  "speed": 1.05,
+  "proposed": "for the owner to hear before generating: the paratroopers' team leader on the ground, clipped and a little out of breath"
  }
 }
