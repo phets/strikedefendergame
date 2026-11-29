@@ -20,7 +20,8 @@ const AHEAD_S = Number(process.env.MARKS_AHEAD ?? 22);
 /** The camera's distance for the pictures, m: near, far, and close to the post. */
 const NEAR = Number(process.env.MARKS_NEAR ?? 620), FAR = Number(process.env.MARKS_FAR ?? 1500), POST = Number(process.env.MARKS_POST ?? 300);
 // The camera looks at the middle between the position and the first prepared spot (src/balance.json).
-const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), spot = table.spots[0];
+// (The prepared spots went with the paratroopers, 2026-11-28: the old first spot's place, south-west of the position.)
+const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), spot = table.spots?.[0] ?? { x: table.position.x - 177, y: table.position.y - 252 };
 const mid = { x: (table.position.x + spot.x) / 2, y: (table.position.y + spot.y) / 2 };
 // (MARKS_QUERY: more of the address, such as `&glow=1` or `&rung=5`.)
 const url = `${pathToFileURL(resolve(process.env.SMOKE_FILE ?? 'dist/strikedefendergame-look.html')).href}?mission=free&cash=20000&style=${style}${process.env.MARKS_QUERY ?? ''}`;
