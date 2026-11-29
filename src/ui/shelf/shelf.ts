@@ -74,8 +74,12 @@ function smokeOf(): THREE.Group {
   return g;
 }
 
-/** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke. */
-interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean }
+/** The most smoke trails a damaged unit trails (its model's first smoke points: an engine each). */
+const SMOKES = 2;
+
+/** What one stand shows: its unit's model (loaded), its stores (shown back one by one), its smoke trails and the model's
+ * smoke points they rise from (3D Models' `smoke_N` nodes, #269; none: one trail over the seat). */
+interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[]; smoke: THREE.Group[]; points: THREE.Object3D[]; isGun: boolean; ringKey: string; firstIn: number; isBuilt: boolean }
 
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
@@ -88,8 +92,8 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   const { stands, card, camera: own, picture } = model;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;
   const rect = { left: 0, top: 0, w: 0, h: 0 };
-  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: smokeOf(), isGun: false, ringKey: '', firstIn: 0, isBuilt: false }));
-  slots.forEach((s, k) => { s.smoke.position.set(standX(k) - 0.02, SEAT.air + 0.06, -0.12); model.scene.add(s.smoke); });
+  const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], isGun: false, ringKey: '', firstIn: 0, isBuilt: false }));
+  slots.forEach((s, k) => { for (const t of s.smoke) { t.position.set(standX(k) - 0.02, SEAT.air + 0.06, -0.12); model.scene.add(t); } });
   // The presses: a block over the shelf (none reaches the map), a button over each stand; the number keys.
   const block = host.appendChild(document.createElement('div'));
   block.style.cssText = 'position:absolute;pointer-events:auto';
@@ -140,7 +144,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       const a = list[k];
       if (s.id === (a?.id ?? '')) return;
       if (s.unit) { model.scene.remove(s.unit); s.unit = null; }
-      Object.assign(s, { id: a?.id ?? '', stores: [], ringKey: '', firstIn: 0, isBuilt: false });
+      Object.assign(s, { id: a?.id ?? '', stores: [], points: [], ringKey: '', firstIn: 0, isBuilt: false });
       const id = a ? modelOf(a) : undefined;
       if (!a) return;
       // (Its tag: the callsign the marks write, an aircraft's whole name, a battery's first word; its key number.)
@@ -150,6 +154,9 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       void deskModel(id, SHELF.pitch * (s.isGun ? 0.95 : SHELF.unit)).then(g => {
         if (!g || s.id !== a.id || signal.aborted) return;
         s.unit = g; g.traverse(o => { if (/^(mk20|mk82|m117|agm|tow_|shell_)/.test(o.name)) s.stores.push(o); });
+        // (Its smoke points, in their order: smoke_1 first.)
+        s.points = []; g.traverse(o => { if (/^smoke_\d+$/.test(o.name)) s.points.push(o); });
+        s.points.sort((p, q) => Number(p.name.slice(6)) - Number(q.name.slice(6))); s.points.length = Math.min(SMOKES, s.points.length);
         // (Shown once its pipelines are built, in the background: never a frame's stall for a new model.)
         g.visible = false; model.scene.add(g);
         void model.renderer.compileAsync(model.scene, own).catch(() => undefined).then(() => { s.isBuilt = true; isStale = true; });
@@ -177,7 +184,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       if (camera) store.update(purse.shop, assets.length < stands.length, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
-    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); s.smoke.removeFromParent(); }); },
+    dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of s.smoke) t.removeFromParent(); }); },
   };
 
   /** Stand `st` (slot `s`, index `k`) for asset view `a` at time `now`; whether it moves (the picked bob). */
@@ -213,7 +220,15 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       unit.position.set(standX(k), (s.isGun ? SEAT.gun : SEAT.air) + (picked && !s.isGun ? HOLD.up + bob : 0), -0.02);
       unit.rotation.set(0.08, -0.45, picked && !s.isGun ? HOLD.bank : 0.12);
       if (s.isGun) { const g = unit.getObjectByName('gun'); if (g) g.rotation.x = picked ? -0.4 : 0; }
-      s.smoke.visible = onStand && !!a?.hp && a.hp.now < a.hp.max;
+      // (Each trail from one of the model's smoke points, where it is this frame: banking, bobbing; one over the seat
+      // when the model has none.)
+      const isHurt = onStand && !!a?.hp && a.hp.now < a.hp.max;
+      unit.updateMatrixWorld(true);
+      s.smoke.forEach((t, j) => {
+        const at = s.points[j];
+        t.visible = isHurt && (j < s.points.length || (j === 0 && !s.points.length));
+        if (t.visible && at) at.getWorldPosition(t.position);
+      });
       return picked && !s.isGun;
     }
     return false;
