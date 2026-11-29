@@ -6,7 +6,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { COUNTERS, counterPlace, countersOf, figureOf, mastOf, PENNANTS } from '../src/ui/shelf/shelfEnds';
+import { cardOf, COUNTERS, counterPlace, countersOf, figureOf, mastOf, PENNANTS } from '../src/ui/shelf/shelfEnds';
 
 describe('the money end', () => {
   it('stacks a counter a hundred, floored, at most the tray full', () => {
@@ -41,5 +41,12 @@ describe('the stars end', () => {
     expect(figureOf('2/6')).toBe('2/6');
     expect(figureOf('3 AT ONCE')).toBe('3');
     expect(figureOf('0 IN')).toBe('0');
+  });
+  it('prints each figure against its target', () => {
+    expect(cardOf({ id: 'win', now: '2/6', target: 'TO END' })).toBe('2/6');
+    expect(cardOf({ id: 'thrift', now: '$1200', target: '≤ $3500' })).toBe('$1200/3500');
+    expect(cardOf({ id: 'aaQuick', now: '52 s', target: '≤ 45 s' })).toBe('0:52/0:45');
+    expect(cardOf({ id: 'noLoss', now: '1 LOST', target: '≤ 1 LOST' })).toBe('1/1');
+    expect(cardOf({ id: 'hold', now: '100 %', target: '≥ 60 %' })).toBe('100/60');
   });
 });

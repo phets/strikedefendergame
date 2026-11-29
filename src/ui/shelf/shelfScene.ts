@@ -28,9 +28,10 @@ export const modelOf = (a: AssetSpec): string | undefined => { const t = a.id.re
 /** Whether asset `a` is a battery's gun (on a gun's stand, not an aircraft's). */
 export const isGunOf = (a: AssetSpec): boolean => !!PIECE_OF[a.id.replace(/-\d+$/, '')];
 
-/** The shelf's measures, m (their files'): a bay's width and how many, the money end's and the stars end's widths, a
- * unit's desk length over a bay, the stand's base radius. */
-export const SHELF = { pitch: 0.32, stands: 6, money: 0.27, stars: 0.26, unit: 1.14, base: 0.055 } as const;
+/** The shelf's measures, m (their files'): a bay's width and how many, the money end's width, the stars end's (its
+ * module and three bays' rail before it: room for four pennants, each with its figure and target on a card read at
+ * 9 px at 1366 x 768), a unit's desk length over a bay, the stand's base radius. */
+export const SHELF = { pitch: 0.32, stands: 6, money: 0.27, starsBays: 3, stars: 0.26 + 3 * 0.32, unit: 1.14, base: 0.055 } as const;
 /** The shelf's whole width, m. */
 export const SHELF_W = SHELF.money + SHELF.stands * SHELF.pitch + SHELF.stars;
 /** Stand `k`'s middle along the shelf, m. */
@@ -107,6 +108,8 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
   // The money end at the left, flush with the first bay (its rail runs −0.14 to 0.13 of its middle), the stars end
   // at the right (−0.13 to 0.13); their dressing (counters, pennants, pins, tags) is the money's and the stars' to show.
   const money = put('shelf_end_money', -SHELF_W / 2 + 0.14), stars = put('shelf_end_stars', SHELF_W / 2 - 0.13);
+  // (The stars' room: bare rail before their module, no tags.)
+  for (let k = 0; k < SHELF.starsBays; k++) for (const t of partsNamed(put('shelf_bay', standX(SHELF.stands + k)), /^tag$/)) t.visible = false;
   for (const o of [...partsNamed(money, /^money_tag$/), ...partsNamed(stars, /^(pin|star_tag)_\d$/)]) o.visible = false;
   const felt = findMaterial(shelf, 'felt'), walnut = findMaterial(shelf, 'wood');
   for (const kind of ['air', 'gun'] as const) { const seat = partsNamed(standsFile.getObjectByName(`stand_${kind}`)!, /^seat$/)[0]; if (seat) SEAT[kind] = seat.position.y; }

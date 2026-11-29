@@ -24,19 +24,22 @@ import { cardCanvas, kitFace, partsNamed } from './shelfScene';
 export const COUNTERS = { each: 100, perWell: 10, wells: 5, drop: 0.03, landS: 0.05 } as const;
 /** The stars' pennants: how many pins, the heights on a pin of a pennant open, met and failed, m (to its hoist's top),
  * and how fast one runs up or slides down, m/s. */
-export const PENNANTS = { pins: 4, open: 0.1, met: 0.148, failed: 0.034, speed: 0.16, xs: [-0.09, -0.03, 0.03, 0.09], scale: 1.5, yaw: -0.75 } as const;
-/** (The pins spread across the whole strip and the pennants drawn larger than the file's, flying a little toward the
- * view: the file's 5 cm pennants were 20 px on the screen, their pictograms unread.) */
+export const PENNANTS = { pins: 4, open: 0.1, met: 0.148, failed: 0.034, speed: 0.16, xs: [-0.94, -0.64, -0.34, -0.04], fly: 0.06, scale: 2.2, yaw: -0.55 } as const;
+/** (The pins spread 0.3 m apart over the stars' room, each in its own cork, its card under its pennant; the pennants
+ * drawn larger than the file's, flying a little toward the view: the file's 5 cm pennants were 20 px on the screen,
+ * their pictograms unread. `fly`: a pin stands that far left of its card, so its pennant flies over it.) */
 /** The pennants' cloth by state: paper, the stamp's green, a dead grey; and their droop. */
-const CLOTH = { open: { color: '#efe7d2', ink: '#22201c', droop: 0.3 }, met: { color: '#3f7d45', ink: '#f1efe6', droop: 0 }, failed: { color: '#6a665e', ink: '#2c2a26', droop: 1 } } as const;
+const CLOTH = { open: { color: '#efe7d2', ink: '#1c1a16', droop: 0.3 }, met: { color: '#2f6a36', ink: '#fbf6e6', droop: 0 }, failed: { color: '#77736a', ink: '#1c1a16', droop: 1 } } as const;
 /** The cards' print: the money card's and a star card's canvas, px, and their print's size, px. */
-const PRINT = { money: { w: 1024, h: 181, size: 160 }, star: { w: 384, h: 181, size: 150, width: 0.056 }, scale: 1.5, weight: 20 } as const;
+const PRINT = { money: { w: 1024, h: 181, size: 160 }, star: { w: 1024, h: 250, size: 196, width: 0.28, high: 2.95 }, scale: 1.5, weight: 20 } as const;
 /** The counters' brass (the room's light washed the file's pale: its colour, metalness and roughness), and the
  * pictogram's stroke on a pennant (bolder than the HUD's: it is 15 px across). */
 const BRASS = { color: 0x9c7838, metalness: 0.9, roughness: 0.34 } as const;
-const GLYPH_STROKE = 3.4;
+const GLYPH_STROKE = 3.8;
 /** A star card's ink by state: the cards' own while open, the stamp's green when met, its red when failed. */
 const INK = { open: '#14120e', met: '#2f6a36', failed: '#a8281f' } as const;
+/** The pictogram on a pennant's cloth: its box by the hoist, px of the cloth's 256 x 128 (about 70 % of its height). */
+const GLYPH_BOX = { x: 8, y: 17, size: 94 } as const;
 
 /** The pictograms' drawings (src/ui/glyphs), by name. */
 const GLYPHS = Object.fromEntries(Object.entries(import.meta.glob<string>('../glyphs/*.svg', { query: '?raw', import: 'default', eager: true })).map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text]));
@@ -122,14 +125,26 @@ export function moneyEnd(end: THREE.Object3D, file: THREE.Object3D) {
 /** A star's figure as printed: its number alone (the pennant's pictogram says what it counts). */
 export const figureOf = (now: string): string => now.replace(/\s*(LOST|IN|WAVES|EARLY|AT ONCE|s|%)$/i, '').replace(/\s+/g, '');
 
-/** A card like the file's brass-framed `frame` (the money's), `width` m wide and drawn larger, its middle at `x` along
- * the stars end's rail front. */
-function cardAt(frame: THREE.Object3D, x: number, width: number): THREE.Object3D {
+/** Seconds as m:ss. */
+const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+
+/** A star's card: its figure against its target ("2/6", "$1200/3500", "0:52/0:45", "1/1"), the pennant's pictogram
+ * saying what they count; the win's own "beaten/waves" as it is. */
+export function cardOf(s: { id: string; now: string; target: string }): string {
+  if (s.id === 'win' || !/\d/.test(s.target)) return s.now.replace(/\s+/g, '');
+  const num = (t: string) => Number((t.match(/\d+(\.\d+)?/) ?? ['0'])[0]);
+  if (/\ds$/.test(s.target.replace(/\s+/g, ''))) return `${mmss(num(s.now))}/${mmss(num(s.target))}`;
+  return `${s.now.includes('$') ? '$' : ''}${num(s.now)}/${num(s.target)}`;
+}
+
+/** A card like the file's brass-framed `frame` (the money's), `width` m wide and `high` times its height, its middle at `x` along the stars
+ * end's rail front. */
+function cardAt(frame: THREE.Object3D, x: number, width: number, high: number): THREE.Object3D {
   const card = frame.clone(true), box = new THREE.Box3();
   card.position.set(0, 0, 0); card.rotation.set(0, 0, 0); card.scale.set(1, 1, 1); card.updateMatrixWorld(true);
   box.setFromObject(card);
   const mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  const s = new THREE.Vector3(width / size.x, PRINT.scale, PRINT.scale), at = frame.position.clone().add(mid);
+  const s = new THREE.Vector3(width / size.x, high, high), at = frame.position.clone().add(mid);
   card.scale.copy(s);
   card.position.set(x - s.x * mid.x, at.y - s.y * mid.y, at.z - s.z * mid.z);
   card.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
@@ -146,9 +161,14 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
   // (The cork's own little cards lie flat, unread from the shelf's view: each star's figure on a brass-framed card on
   // the rail's front instead, as the bays' and the money's are.)
   for (const o of partsNamed(end, /^star_tag_\d$/)) o.removeFromParent();
+  const corkProto = partsNamed(end, /^cork$/)[0];
+  corkProto?.removeFromParent();
   const pennants: Pennant[] = Array.from({ length: PENNANTS.pins }, (_, k) => {
-    const pin = partsNamed(end, new RegExp(`^pin_${k + 1}$`))[0]!, x = PENNANTS.xs[k]!, tag = cardAt(frame, x, PRINT.star.width);
-    pin.position.x = x; end.add(tag);
+    const pin = partsNamed(end, new RegExp(`^pin_${k + 1}$`))[0]!, x = PENNANTS.xs[k]!, tag = cardAt(frame, x, PRINT.star.width, PRINT.star.high);
+    pin.position.x = x - PENNANTS.fly; end.add(tag);
+    // (Its own cork under its pin.)
+    const cork = corkProto?.clone(true);
+    if (cork) { cork.position.x = pin.position.x; cork.scale.x = 0.5; end.add(cork); }
     const flag = proto.clone(true), canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
     const cloth = new THREE.CanvasTexture(canvas); cloth.colorSpace = THREE.SRGBColorSpace; cloth.flipY = false; cloth.anisotropy = 8;
     const morphs: THREE.Mesh[] = [];
@@ -159,7 +179,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
       m.material = new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.9, side: THREE.DoubleSide });
       if (m.morphTargetInfluences) morphs.push(m);
     });
-    flag.position.set(x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
+    flag.position.set(pin.position.x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
     end.add(flag);
     return { flag, pin, tag, cloth, morphs, card: cardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
   });
@@ -196,14 +216,14 @@ async function dress(p: Pennant, s: StarView): Promise<void> {
   if (svg) {
     const img = new Image(); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await img.decode().catch(() => undefined);
-    // (The glyph by the hoist, where the cloth is tallest.)
-    g.drawImage(img, 10, 4, 120, 120);
+    // (The glyph by the hoist, where the cloth is tallest: about 70 % of its height.)
+    g.drawImage(img, GLYPH_BOX.x, GLYPH_BOX.y, GLYPH_BOX.size, GLYPH_BOX.size);
   }
   p.cloth.needsUpdate = true;
   await kitFace();
   const pen = p.card, { w, h, size } = PRINT.star, t = pen.g;
   t.fillStyle = pen.card; t.fillRect(0, 0, w, h);
   t.fillStyle = t.strokeStyle = INK[s.state]; t.textBaseline = 'middle'; t.lineJoin = 'round'; t.textAlign = 'center';
-  t.font = `${size}px Kit`; pen.print(figureOf(s.now), w / 2, h / 2 + 6, w - 30, PRINT.weight);
+  t.font = `${size}px Kit`; pen.print(cardOf(s), w / 2, h / 2 + 6, w - 50, PRINT.weight);
   pen.commit();
 }
