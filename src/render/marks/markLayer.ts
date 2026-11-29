@@ -73,6 +73,8 @@ export interface MarkLayer {
     segment(a: Pt, b: Pt, ink: Ink, anchor?: number): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink, anchor?: number): void; disc(c: Pt, r: number, ink: Ink, anchor?: number): void;
     triangle(a: Pt, b: Pt, c: Pt, ink: Ink, anchor?: number): void; rect(c: Pt, half: Pt, round: number, ink: Ink, anchor?: number): void;
     quad(a: Pt, via: Pt, b: Pt, ink: Ink, anchor?: number): void; polyline(points: readonly Pt[], ink: Ink, anchor?: number): void;
+    /** A convex polygon filled (a fan of triangles from its first point, laid as one: no seams where they meet). */
+    polygon(points: readonly Pt[], ink: Ink, anchor?: number): void;
     text(at: Pt, text: string, set: TextSet & { ink: Ink }, anchor?: number): void; glyph(at: Pt, name: string, set: { px: number; ink: Ink; face?: TextSet['face'] }, anchor?: number): void;
     /** A picture of the atlas (faces.ts loadPictures) centred on `at`, `px` wide (its longer side), mirrored by `flip`;
      * false when the atlas has not got it (the caller draws something plainer). */
@@ -209,6 +211,13 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       rect: (c, half, round, ink, anchor) => add(1, KIND.rect, [c.x, c.y, half.x, half.y, round, 0], ink, anchor),
       quad: (a, via, b, ink, anchor) => add(1, KIND.quad, curve(a, via, b), ink, anchor),
       polyline: (points, ink, anchor) => polyline(1, points, ink, anchor),
+      polygon: (points, ink, anchor) => {
+        for (let k = 2; k < points.length; k++) {
+          add(1, KIND.triangle, [points[0]!.x, points[0]!.y, points[k - 1]!.x, points[k - 1]!.y, points[k]!.x, points[k]!.y], ink, anchor);
+          // (Each triangle but the last goes on into the next: one run, the strongest at each pixel.)
+          if (k < points.length - 1 && shapes.length) shapes[shapes.length - 1]!.goesOn = true;
+        }
+      },
       text,
       glyph: (at, name, set, anchor) => text(at, name, { face: set.face ?? 'stencil', px: set.px, align: 'centre', ink: set.ink }, anchor),
       dome: (at, half, high, ink, anchor) => add(1, KIND.dome, [at.x, at.y, half, high, 0, 0], ink, anchor),
