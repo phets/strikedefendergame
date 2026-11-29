@@ -3,13 +3,14 @@
 Run headless: blender -b --factory-startup --python assets/props/parachute/tools/gen_parachute.py -- <absolute out dir>
 It writes canopy.glb and chute_ground.glb there.
 
-- canopy.glb (glTF Y-up, metres, real size): one rigid piece, `canopy`, a rectangular ram-air wing of nine cells, about
+- canopy.glb (glTF Y-up, metres, real size): one rigid piece, `canopy`, a rectangular ram-air wing of nine cells (pale sand, the odd cells dark olive), about
   8.1 m across its arch and 3.4 m in chord, its leading edge forward (-Z) with the cells' open mouths; its lines gathering
   in cascades to a small slider low down, then one riser bundle to the origin, the canopy about 5.6 m above it. Two brakes, `brake_L` and `brake_R`: the
   trailing edge of the three outer cells each side, each node's origin on its hinge with its own +X along it, turned
   positive to pull the trailing edge down (a turn to that side). No jumper, no person anywhere.
 - chute_ground.glb: `chute_1`..`chute_3`, three collapsed white ram-air canopies on the ground, long crumpled strips
-  (7.6 to 8.6 m by about 2 m) with the cells' rib creases, one end lifted, their lines snaking off past the -X end;
+  (7.6 to 8.6 m by about 2 m) with the cells' rib creases, billowed up to about a metre where air is caught, one end
+  lifted, their lines snaking off past the -X end;
   their origins on the ground at their middle.
 
 @module
@@ -32,26 +33,29 @@ SLIDER = (0.20, 0.16)             # its size, m: a small square
 LOAD_RIBS = (0, 2, 4, 5, 7, 9)    # the ribs that carry lines
 
 
-def material(name, base, rough, metal=0.0):
+def material(name, base, rough, metal=0.0, glow=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*base, 1.0); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
+    if glow:                                           # a little light of its own, so it reads in a valley's shade
+        b.inputs["Emission Color"].default_value = (*base, 1.0); b.inputs["Emission Strength"].default_value = glow
     return m
 
 
-MAT = {"canopy": material("canopy", (0.25, 0.28, 0.17), 0.85), "intake": material("intake", (0.05, 0.055, 0.04), 0.95),
-       "lines": material("lines", (0.12, 0.12, 0.11), 0.8), "pack": material("pack", (0.20, 0.22, 0.14), 0.9),
-       "slider": material("slider", (0.22, 0.24, 0.15), 0.85), "nylon": material("nylon", (0.80, 0.80, 0.78), 0.7),
-       "cord": material("cord", (0.55, 0.55, 0.52), 0.8)}
+# The canopy's livery (the lead's call of 2026-11-29, from the drop at the game's camera: olive drab vanished over woods
+# and roofs): its cells alternate pale sand and dark olive, so one of the two always stands out, over pale fields as
+# over dark roofs and woods; the pale cells with a little light of their own (Rendering's run-time tint, made the file's).
+COLOURS = {"canopy": ((0.62, 0.56, 0.40), 0.85, 0.18), "canopy_panel": ((0.10, 0.11, 0.07), 0.85, 0.0),
+           "intake": ((0.05, 0.055, 0.04), 0.95, 0.0), "lines": ((0.12, 0.12, 0.11), 0.8, 0.0),
+           "pack": ((0.20, 0.22, 0.14), 0.9, 0.0), "slider": ((0.22, 0.24, 0.15), 0.85, 0.0),
+           "nylon": ((0.80, 0.80, 0.78), 0.7, 0.0), "cord": ((0.55, 0.55, 0.52), 0.8, 0.0)}
+MAT = {}
 
 
 def scene_reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for k in list(MAT):                                # the factory reset frees the materials: made again
-        c, r = {"canopy": ((0.25, 0.28, 0.17), 0.85), "intake": ((0.05, 0.055, 0.04), 0.95), "lines": ((0.12, 0.12, 0.11), 0.8),
-                "pack": ((0.20, 0.22, 0.14), 0.9), "slider": ((0.22, 0.24, 0.15), 0.85), "nylon": ((0.80, 0.80, 0.78), 0.7),
-                "cord": ((0.55, 0.55, 0.52), 0.8)}[k]
-        MAT[k] = material(k, c, r)
+    for k, (c, r, g) in COLOURS.items():               # the factory reset frees the materials: made again
+        MAT[k] = material(k, c, r, glow=g)
 
 
 def obj(name, bm, mats, loc=(0, 0, 0), parent=None, smooth=True):
@@ -124,15 +128,17 @@ def canopy_glb(path):
                 continue                                            # the open mouth
             vs = [grid[s][k], grid[s + 1][k], grid[s + 1][k + 1], grid[s][k + 1]]
             cell = s // SUB
+            dark = cell % 2 == 1                                        # the livery: the odd cells dark
             side = "brake_L" if cell < BRAKE_CELLS else ("brake_R" if cell >= CELLS - BRAKE_CELLS else None)
             if side and min(u0, u1) >= BRAKE_FROM - 1e-6:
                 b2 = brakes[side]; vm = bvmap[side]
                 for v in vs:
                     if v not in vm:
                         vm[v] = b2.verts.new(v.co)
-                b2.faces.new([vm[v] for v in vs])
+                b2.faces.new([vm[v] for v in vs]).material_index = 1 if dark else 0
                 continue
             f = bm.faces.new(vs); faces.append(f)
+            f.material_index = 5 if dark else 0
     # the ribs' end walls (the two outer ribs closed), and the mouths' inner walls: the dark inside seen through them
     for s in (0, nst):
         pts = [grid[s][k] for k in range(ns)]
@@ -191,7 +197,7 @@ def canopy_glb(path):
     for f in bm.faces:
         for lp in f.loops:
             lp[uv].uv = (lp.vert.co.x / 9 + 0.5, lp.vert.co.y / 4 + 0.5)
-    root = obj("canopy", bm, ["canopy", "intake", "lines", "pack", "slider"], smooth=True)
+    root = obj("canopy", bm, ["canopy", "intake", "lines", "pack", "slider", "canopy_panel"], smooth=True)
     # the brakes: each its own node, its origin on its hinge, its +X along the hinge (outboard to inboard on the left,
     # inboard to outboard on the right: positive pulls the trailing edge down on both)
     for side, b2 in brakes.items():
@@ -209,7 +215,7 @@ def canopy_glb(path):
         for f in b2.faces:
             for lp in f.loops:
                 lp[uvb].uv = (0.5, 0.5)
-        o = obj(side, b2, ["canopy"], parent=root)
+        o = obj(side, b2, ["canopy", "canopy_panel"], parent=root)
         o.matrix_world = M
         o["hingeLimits"] = [0, 60]
     root["about"] = ("ram-air canopy, no jumper: origin where the riser bundle ends; the canopy about 5.6 m above; "
@@ -228,7 +234,10 @@ def chute_glb(path):
         bm = bmesh.new()
         L, NX, NY = 7.6 + 0.5 * k, 48, 10
         width = [1.7 + 0.7 * rng.random() for _ in range(7)]            # the bunched chord, varying along the strip
-        bend = rng.uniform(-0.8, 0.8); lift_at = rng.choice([-1, 1]) * rng.uniform(0.25, 0.4); lift_h = rng.uniform(0.35, 0.55)
+        bend = rng.uniform(-0.8, 0.8); lift_at = rng.choice([-1, 1]) * rng.uniform(0.25, 0.4); lift_h = rng.uniform(0.55, 0.8)
+        # The billows: air caught under the cloth in a few broad mounds along it, so it stands up from the drawn ground
+        # (a near-flat strip was hidden by it at the game's camera: Rendering's drop, #277).
+        mounds = [(rng.uniform(-0.42, 0.42), rng.uniform(0.07, 0.13), rng.uniform(0.35, 0.6)) for _ in range(4)]
         cell = L / CELLS
         ph = rng.uniform(0, 6, 6)
 
@@ -245,9 +254,10 @@ def chute_glb(path):
                 y = yc + t * w
                 edge = abs(t) * 2                                       # 0 on the middle line, 1 at the long edges
                 rib = 0.13 * (0.5 + 0.5 * math.cos(2 * math.pi * x / cell)) ** 4      # the ribs' creases, ridged
-                wr = 0.08 * math.sin(3.1 * x + ph[0] + 2.0 * t) * math.sin(4.3 * t + ph[1]) + 0.045 * math.sin(7.7 * x + 5.1 * t + ph[2])
+                wr = 0.12 * math.sin(3.1 * x + ph[0] + 2.0 * t) * math.sin(4.3 * t + ph[1]) + 0.06 * math.sin(7.7 * x + 5.1 * t + ph[2])
                 lift = lift_h * math.exp(-((x / L - lift_at) / 0.09) ** 2) * (1 - edge ** 2)   # caught air, one end
-                h = 0.012 + max(0.0, (rib + wr + 0.06) * (1 - edge ** 3) + lift)
+                billow = sum(hh * math.exp(-((x / L - c_) / w_) ** 2) for c_, w_, hh in mounds) * (1 - edge ** 2) ** 0.8
+                h = 0.012 + max(0.0, (rib + wr + 0.10) * (1 - edge ** 3) + lift + billow)
                 row.append(bm.verts.new((x, y, h)))
             V.append(row)
         for i in range(NX):

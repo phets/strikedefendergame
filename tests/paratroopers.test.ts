@@ -89,6 +89,15 @@ describe('paratroopers', () => {
     }
   });
 
+  it('the C-130 flies in for six seconds or more before its release, low enough to be seen (Rendering, 2026-11-29)', () => {
+    const b = table(houses(1440, 1500, 1560)), s = newBattle([route], b, 1), a = s.fleet[0]!;
+    s.money = 1000;
+    expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(true);
+    const f = s.flights[0]!;
+    expect(f.releaseAt - s.time).toBeGreaterThanOrEqual(6);
+    expect(f.height).toBeLessThanOrEqual(200);
+  });
+
   it('a C-130 shot down before the release drops no one', () => {
     const b = table(houses(1440, 1500, 1560)), s = newBattle([route], b, 1), a = s.fleet[0]!;
     s.money = 1000;
