@@ -35,13 +35,14 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
  * covers at one metre, the view's size (CSS px); `world` (0 pure, 1 matched to the world) and a hidden vital mark's
  * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %); what the marks inked
  * `pulse` take of their strength (`pulseInk`) and width (`pulseWidth`), and how white they flash (`flash`: the last
- * five seconds' beat, a row's flash). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
+ * five seconds' beat, a row's flash); the marks inked `keep` are pushed against the pause's drain by `undrainSat`
+ * (saturation) and `undrainGain` (brightness), so they come out of it in their own colours. `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
   const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), perPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
-  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0);
+  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1);
   return {
-    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash,
+    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();
@@ -117,14 +118,22 @@ interface Jac { x: V2; y: V2 }
 function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
   const head = textureLoad(heads, at);
   const start = int(head.x), count = int(head.y);
+  // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
+  // not darker where its segments meet.)
+  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
-    drawShape(k, q, jac, col, fade, haze, u, s);
+    drawShape(k, q, jac, col, fade, haze, u, s, run);
   });
+  // (A run cut by the tile's edge, its last shape in another tile, laid on here.)
+  col.assign(mix(mix(mix(col, run.glowRgb, run.glow), vec3(0), run.casing), run.rgb, run.cover));
 }
 
+/** A run's strongest glow (and its colour), casing and cover (and its colour) so far. */
+interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3 }
+
 /** Lays shape `k` on `col` at `q`. */
-function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
+function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources, run: Run): void {
   const x0 = k.mod(SHAPE_ROW).mul(TEXELS), y = k.div(SHAPE_ROW), at = (j: number) => textureLoad(s.shapes.value, ivec2(x0.add(j), y));
   // (Each read once, before any branch: a node first built inside a branch is declared there.)
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
@@ -132,7 +141,7 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // (A px across the shape's line, and along it, in the shape's units.)
   const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4);
   const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph);
-  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.greaterThan(3.5), dpx = dist.div(across), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)));
+  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), isKeep = t0.y.greaterThan(15.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)));
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
@@ -147,20 +156,33 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // pixel in px along the line and across it, so a dot stays round at a grazing view.
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
   const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
-  const cover = select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1));
+  // (A hollow glyph, its casing given less than 0: only a band that wide inside its edge, in its colour.)
+  const hollow = t4.z.negate().max(0), isHollow = isGlyph.and(hollow.greaterThan(0));
+  const cover = select(isHollow, clamp(float(0.5).sub(abs(dpx.add(hollow.mul(0.5))).sub(hollow.mul(0.5))), 0, 1), select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1)));
   // (A text's casing is its dark outline, t4.z px out from its edge.)
-  const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
+  const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w).mul(select(isHollow, float(0), float(1))), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
   // The glow (the style's, where it has one): a falloff on the distance already worked out, the stroke's width again at
   // GLOW of its strength, in place of the SVG's blur, so it is drawn at every rung.
   const glow = select(isFill, float(0), abs(dpx).sub(half).max(0).div(half.max(1)).negate().exp().mul(t2.w).mul(GLOW).mul(dash));
   // The world's match: the haze toward the horizon's colour, the grade's richer, steeper colour, a least strength.
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
   const matched = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
-  const rgb = s.paint ? s.paint(matched) : matched;
+  // (A kept mark pushed against the pause's drain, so it comes out of it as it went in; held within the screen's colours,
+  // or the tone map turns what goes past white.)
+  const kept = select(isKeep, mix(vec3(dot(matched, vec3(0.299, 0.587, 0.114))), matched, u.undrainSat).mul(u.undrainGain).clamp(0, 1), matched);
+  const rgb = s.paint ? s.paint(kept) : kept;
   const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
-  col.assign(mix(col, rgb, glow.mul(strength)));
-  col.assign(mix(col, vec3(0), casing.mul(seen)));
-  col.assign(mix(col, rgb, cover.mul(strength)));
+  // Into the run; laid on at its last shape (a lone shape is a run of one).
+  const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength);
+  run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
+  run.rgb.assign(select(v.greaterThanEqual(run.cover), rgb, run.rgb)); run.cover.assign(max(run.cover, v));
+  run.casing.assign(max(run.casing, c));
+  If(goesOn.not(), () => {
+    col.assign(mix(col, run.glowRgb, run.glow));
+    col.assign(mix(col, vec3(0), run.casing));
+    col.assign(mix(col, run.rgb, run.cover));
+    run.glow.assign(0); run.casing.assign(0); run.cover.assign(0);
+  });
 }
 
 /** Shape (t0, t1, t2)'s distance from `q` (inside a filled one, less than 0), how far along its line `q` is, and the

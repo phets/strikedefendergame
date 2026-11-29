@@ -70,6 +70,10 @@ export const shopOf = (b: Balance): ShopItem[] => b.assets.flatMap(a => (a.price
 /** The 3D model's id of asset `asset` (one of the fleet, or one gone from it: its template's), for the picture. */
 export const modelOf = (s: Battle, asset: string): string | undefined => (s.fleet.find(a => a.id === asset) ?? s.cfg.assets.find(a => a.id === asset || asset.startsWith(`${a.id}-`)))?.model;
 
+/** The stands taken on the shelf (the owner's unit shelf, 2026-11-28): every unit of the fleet, aircraft and artillery,
+ * those on their way and those shot down counted (a lost aircraft's stand goes dark for the rest of the mission). */
+export const standsTaken = (s: Battle): number => s.fleet.length + s.arriving.length;
+
 /** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
 export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
 
@@ -77,7 +81,8 @@ export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a =>
  * battery's for artillery. */
 export const canBuy = (s: Battle, i: ShopItem): boolean => {
   const t = s.cfg.assets.find(a => a.id === i.asset), most = t?.pass ? s.cfg.fleet?.slots : s.cfg.fleet?.batteries;
-  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most);
+  const stands = s.cfg.fleet?.stands;
+  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most) && (stands === undefined || standsTaken(s) < stands);
 };
 
 /** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
@@ -122,7 +127,9 @@ export interface Balance {
    * types the shop sells (all when absent); the shop is the assets'
    * prices (shopOf). */
   economy?: { start: number };
-  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[] };
+  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[];
+    /** The shelf's stands: the most units at once, aircraft and artillery together (standsTaken); none: no limit. */
+    stands?: number };
   /** Our ground units' types (one row by role) and the prepared spots they are placed on (src/rules/ground.ts; the
    * spots move to the mission's files with the outer loop). */
   units?: UnitRow[];
@@ -380,7 +387,7 @@ export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 
 /** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts). */
-const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
+export const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
