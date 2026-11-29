@@ -17,7 +17,7 @@ import type { Spot } from './ground';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 import type { Offer } from './chapter';
-import { startAdds, withUpgrades } from './upgrade';
+import { standsWith, startAdds, withUpgrades } from './upgrade';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -53,7 +53,7 @@ export interface Mission {
   waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
   economy?: { start: number };
   /** The fleet at the start and its limits (the table's when absent; the types sold come from the player's progress). */
-  fleet?: { start?: string[]; slots?: number; batteries?: number };
+  fleet?: { start?: string[]; slots?: number; batteries?: number; stands?: number };
   /** The types a player is expected to have bought by this mission, beyond the chapter's start (the bots' tables and
    * the third star's proof play with exactly these, tools/missions.ts). */
   expects?: string[];
@@ -102,6 +102,8 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return at ?? null;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
+  const stands = standsWith(m.fleet?.stands ?? b.fleet?.stands, offers, unlocked ?? []);
+  if (stands !== undefined) fleet.stands = stands;
   return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: m.spots ?? [] };
 }
 
