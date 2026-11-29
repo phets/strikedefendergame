@@ -7,6 +7,7 @@ import { listenOrders, type OrderContext } from '../src/ui/order';
 import { positionSvg } from '../src/ui/position';
 import { STYLES } from '../src/ui/style';
 import { threatSvg } from '../src/ui/threat';
+import { markRecorder, middleOf, numbersOf, settled, type Drawn } from './markRecorder';
 
 // A video game's interface: the marks drawn over the 3D scene take their whole look from one table a style
 // (src/ui/marks.ts). The page is stood in for by a root element with the style's name.
@@ -106,37 +107,36 @@ describe('the marks over the scene', () => {
     expect(svg).toContain(`fill="${tint(c, PHOSPHOR.red, 0.1)}" stroke="rgba(${PHOSPHOR.red},0.70)" stroke-width="1.5"`);
     // The diamond and its count stay crisp.
     expect(svg).toContain(`fill="rgba(46,0,0,0.72)" stroke="rgba(${PHOSPHOR.red},1.00)" stroke-width="2.8"`);
-    expect(orderRig(1).orders.draw()).toContain(`fill="${tint(c, PHOSPHOR.green, c.call.area * c.call.pending)}"`);
   });
   it('show one countdown window among several ordered calls, the newest’s or the one’s under the pointer, the others a tag', () => {
     wear('console');
-    const windows = (svg: string) => (svg.match(/fill="rgba\(20,10,0,0\.66\)"/g) ?? []).length, tags = (svg: string) => [...svg.matchAll(/>(\d+) s<\/text>/g)].map(t => t[1]);
-    const rig = orderRig(3);
+    const rig = orderRig(3), frame = () => settled(() => { const r = markRecorder(); rig.orders.over(r.layer); return r.drawn; });
+    const windows = (d: Drawn[]) => d.filter(s => s.kind === 'rect' && s.ink.rgb === '20,10,0').length, tags = (d: Drawn[]) => d.flatMap(s => s.text?.match(/^(\d+) s$/)?.[1] ?? []).sort();
+    const big = (d: Drawn[], px: number) => d.find(s => s.kind === 'text' && s.px === px)?.text;
     // No pointer: the newest (3 s, 6 s, 9 s to go: the last ordered is the 9 s one).
-    const newest = rig.orders.draw();
+    const newest = frame();
     expect(windows(newest)).toBe(1);
     expect(tags(newest)).toEqual(['3', '6', '9']);
-    expect(newest).toMatch(/font:bold 18px[^>]*>9 s</);
+    expect(big(newest, 18)).toBe('9 s');
     // The pointer on the first call: its window.
     rig.listeners.pointermove!({ clientX: 640 + 2 * -150, clientY: 360 - 2 * -100 });
-    const pointed = rig.orders.draw();
+    const pointed = frame();
     expect(windows(pointed)).toBe(1);
-    expect(pointed).toMatch(/font:bold 18px[^>]*>3 s</);
+    expect(big(pointed, 18)).toBe('3 s');
     // While another call is drawn: the drawn one's window alone.
     rig.listeners.pointerdown!({ button: 0, clientX: 500, clientY: 300, pointerId: 1 });
     rig.listeners.pointermove!({ clientX: 900, clientY: 300 });
-    const drawing = rig.orders.draw();
+    const drawing = frame();
     expect(windows(drawing)).toBe(1);
-    expect(drawing).toMatch(/font:bold 30px[^>]*>5 s</);
+    expect(big(drawing, 30)).toBe('5 s');
   });
   it('keep the countdown window on the side of the call away from another mark', () => {
     wear('console');
-    const boxX = (svg: string) => Number(svg.match(/<rect x="([\d.]+)"[^>]*fill="rgba\(20,10,0,0\.66\)"/)![1]);
+    const boxX = (rig: ReturnType<typeof orderRig>) => { const r = markRecorder(); settled(() => { r.layer.begin(); rig.orders.over(r.layer); }); return middleOf(r.drawn.find(s => s.kind === 'rect' && s.ink.rgb === '20,10,0')!).x; };
     // A call running up the screen at x = 640: a mark to its right sends the window left, one to its left, right.
     const laid = { start: { x: 0, y: -50 }, heading: 0, length: 100, isAtMax: false };
-    const left = orderRig(0, [{ x: 60, y: 0 }], laid).orders.draw(), right = orderRig(0, [{ x: -60, y: 0 }], laid).orders.draw();
-    expect(boxX(left)).toBeLessThan(600);
-    expect(boxX(right)).toBeGreaterThanOrEqual(640);
+    expect(boxX(orderRig(0, [{ x: 60, y: 0 }], laid))).toBeLessThan(620);
+    expect(boxX(orderRig(0, [{ x: -60, y: 0 }], laid))).toBeGreaterThan(660);
   });
   it('draw a group’s band along its road, its chevrons standing still on low graphics', () => {
     const group = { id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -130, y: -90 }, { x: -110, y: -70 }, { x: -100, y: -50 }, { x: -100, y: -20 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) };
@@ -166,23 +166,26 @@ describe('the marks over the scene', () => {
     expect(mix('0,0,0', '100,200,50', 0.5)).toBe('50,100,25');
   });
   it('draw every mark in every style', () => {
-    const drawn: Record<string, string> = {};
+    const drawn: Record<string, string> = {}, texts: Record<string, string[]> = {};
     for (const style of Object.keys(MARKS)) {
       wear(style);
       const position = positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0.6, inside: 2, time: 3 }) + positionSvg(ground, { x: 0, y: 0, radius: 60, hold: 0, inside: 0, time: 3 }) + positionSvg(ground, { x: 9000, y: 0, radius: 60, hold: 0.5, inside: 0, time: 3 });
       const threat = threatSvg(ground, { aa: [{ at: { x: -50, y: 20 }, aa: { kind: 'gun', range: 80, ceiling: 500 } as never }], tracers: [], missiles: [], smoke: [], drawingHeight: 100, time: 3, planes: [{ x: 9000, y: 0, z: 300 }], view: ground.view(), outgoing: [],
         groups: [{ id: '0 0', at: { x: -100, y: -50 }, along: { x: 0, y: 1 }, path: [{ x: -100, y: -90 }, { x: -100, y: -50 }, { x: -100, y: -10 }], count: 4, ahead: Array.from({ length: 14 }, (_, k) => ({ x: -100, y: 20 + 12 * k })) }] });
-      drawn[style] = position + threat + callSvg();
+      const call = callDrawn();
+      expect(numbersOf(call).some(Number.isNaN), style).toBe(false);
+      texts[style] = call.flatMap(d => d.text ?? []);
+      drawn[style] = position + threat + JSON.stringify(call);
       expect(drawn[style], style).not.toMatch(/undefined|NaN|null/);
     }
     expect(drawn.glass).toBe(drawn.kit);
     expect(drawn.console).not.toBe(drawn.kit);
     // The console's own: the group's count, the call's letters and its countdown in seconds; no sentence anywhere.
     expect(drawn.console).toContain('>4</text>');
-    expect(drawn.console).toContain('>A</text>');
-    expect(drawn.console).toContain('>HOG 11</text>');
-    expect(drawn.kit).toContain('>0:05</text>');
-    for (const text of drawn.console!.match(/>[^<>]+<\/text>/g) ?? []) expect(text.slice(1, -7).trim().split(/\s+/).length, text).toBeLessThanOrEqual(2);
+    expect(texts.console).toContain('A');
+    expect(texts.console).toContain('HOG 11');
+    expect(texts.kit).toContain('0:05');
+    for (const text of texts.console!) expect(text.trim().split(/\s+/).length, text).toBeLessThanOrEqual(2);
   });
 });
 
@@ -197,19 +200,20 @@ function orderRig(queued: number, others: { x: number; y: number }[] = [], laid?
   const pending = laid ? [{ laid, aims: [], inS: 4, name: 'HOG 11' }] : Array.from({ length: queued }, (_, k) => ({ laid: { start: { x: -200 + 100 * k, y: -100 }, heading: Math.PI / 2, length: 80, isAtMax: false }, aims: [{ x: -190 + 100 * k, y: -100 }], inS: 2.5 + 3 * k, name: 'HOG 11' }));
   const context: OrderContext = {
     ...ground, groundAt: (px, py) => ({ x: (px - 640) / 2, y: (360 - py) / 2, z: 0 }), metresPerPx: () => 0.5, readiness: () => 1, readyIn: () => 0, approach: () => 0, order: () => {}, target: () => null,
-    vehiclesIn: () => [{ now: { x: 0, y: 0 }, then: { x: 30, y: 0 } }], forecast: () => pass, friendly: () => [{ at: { x: 60, y: 10 }, loss: 20, isDown: true }], rounds: () => 2, callsign: () => 'HOG 11', others: () => others,
+    forecast: () => pass, friendly: () => [{ at: { x: 60, y: 10 }, loss: 20, isDown: true }], rounds: () => 2, callsign: () => 'HOG 11', others: () => others,
     pending: () => pending, inFlight: () => [pass],
   };
   return { listeners, orders: listenOrders(el as unknown as HTMLElement, context, () => weapon) };
 }
 
-/** A call being drawn (a strafe, press and drag) over one of our units, with a pass under fire, and one ordered. */
-function callSvg(): string {
-  const { listeners, orders } = orderRig(1);
+/** A call being drawn (a strafe, press and drag) over one of our units, with a pass under fire, and one ordered: the
+ * cursor's frame, then the drawing's, each the calls' patterns and the marks over the rest. */
+function callDrawn(): Drawn[] {
+  const { listeners, orders } = orderRig(1), r = markRecorder(), frame = () => settled(() => { r.layer.begin(); orders.world(r.layer); orders.over(r.layer); return [...r.drawn]; });
   listeners.pointermove!({ clientX: 500, clientY: 300 });
-  const cursor = orders.draw();
+  const cursor = frame();
   listeners.pointerdown!({ button: 0, clientX: 500, clientY: 300, pointerId: 1 });
   listeners.pointermove!({ clientX: 900, clientY: 300 });
   expect(orders.isDrawing()).toBe(true);
-  return cursor + orders.draw();
+  return [...cursor, ...frame()];
 }

@@ -1,7 +1,7 @@
 /**
  * The call's pattern drawn in the 3D world (a video game; src/ui/callMarks.ts, src/ui/order.ts `world`), under the
  * enemy's ghosts by draw order rather than cut away round them: the worst case, a column lying along the call drawn,
- * keeps every shape of both, the lane's added first; the overlay keeps only the countdown, with no mask.
+ * keeps every shape of both, the lane's added first; the countdown's window is added over them.
  *
  * @module
  */
@@ -16,6 +16,7 @@ import { columnMarker } from '../src/ui/columnMarks';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
+import { markRecorder, settled } from './markRecorder';
 
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
 /** A straight road west, the column on it. */
@@ -37,15 +38,15 @@ function rig() {
   page.window = { addEventListener: () => {} };
   const context = {
     ...view, groundAt: (px: number, py: number) => ({ x: px - 640 + 2400, y: 360 - py, z: 0 }), readiness: () => 1, readyIn: () => 0, approach: () => 0,
-    order: () => {}, target: () => null, vehiclesIn: () => [], forecast: () => null, friendly: () => [], rounds: () => 2,
-    callsign: () => 'HOG 11', others: () => [], pending: () => [], inFlight: () => [], inWorld: true,
+    order: () => {}, target: () => null, forecast: () => null, friendly: () => [], rounds: () => 2,
+    callsign: () => 'HOG 11', others: () => [], pending: () => [], inFlight: () => [],
   } as unknown as OrderContext;
   return { on, orders: listenOrders(el as unknown as HTMLElement, context, () => weapon) };
 }
 const ev = (o: object) => ({ preventDefault() {}, stopImmediatePropagation() {}, pointerId: 1, ...o });
 
 describe('the call drawn over a column lying along it', () => {
-  it('lays the whole lane first and every ghost over it; the overlay keeps the countdown, no mask', () => {
+  it('lays the whole lane first and every ghost over it, the countdown’s window over them', () => {
     const s = newBattle([route], B, 1);
     for (let k = 0; k < (B.column.firstAt + 30) * 50; k++) step(s, B);
     const cols = columnsOf(s, B, weapon.toImpact), col = cols[0]!, head = col.at(col.vehicles[0]!.thenAlong), tail = col.at(col.vehicles[col.vehicles.length - 1]!.thenAlong);
@@ -70,10 +71,11 @@ describe('the call drawn over a column lying along it', () => {
     // among them, every one of each kept.
     expect(both.slice(0, lane.length)).toEqual(lane);
     expect(both.slice(lane.length).filter(k => k === KIND.disc).length).toBeGreaterThanOrEqual(2);
-    const svg = orders.draw();
-    expect(svg).not.toContain('<mask');
-    expect(svg).not.toContain('marks-hatch');
-    expect(svg).toContain('HOG 11');
+    // The countdown's window and its callsign over the rest, in the world too.
+    const over = markRecorder();
+    settled(() => { over.layer.begin(); orders.over(over.layer); });
+    expect(over.drawn.map(d => d.text)).toContain('HOG 11');
+    expect(over.drawn.filter(d => d.kind === 'rect')).toHaveLength(2);
   });
 });
 
