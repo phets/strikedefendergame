@@ -49,7 +49,8 @@ describe('the battle', () => {
     // true radius) that touches a vehicle's body must have taken hit points from it.
     // Every weapon that lands on an area (the guided missile's own test is in tests/air.test.ts).
     // With the map's body and the look's (the owner's 1.5x life on the patch).
-    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of [a.weapon].filter(q => !q.guided)) for (let seed = 1; seed <= 6; seed++) {
+    // (Not the C-130's drop: it lands paratroopers, not hits: tests/paratroopers.test.ts.)
+    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of [a.weapon].filter(q => !q.guided && !q.drop)) for (let seed = 1; seed <= 6; seed++) {
       const s = newBattle([route], B, seed);
       run(s, B.column.firstAt + 25);
       const lead = s.vehicles[0]!, at = lead.along + B.column.speed * w.toImpact - 2 * B.column.gap;

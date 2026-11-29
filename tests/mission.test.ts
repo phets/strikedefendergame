@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { shopOf, step, type Balance } from '../src/rules/battle';
 import { play, type Strategy } from '../src/rules/bot';
+import { PLACE_REACH } from '../src/rules/ground';
 import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { CONDITIONS } from '../src/rules/stars';
@@ -118,13 +119,18 @@ describe('the data', () => {
     }
   });
 
-  it("offers ground-unit spots only by its own positions: each within 1.5 km of one, none borrowed from the table", () => {
-    // SURF and HARBOUR once fell back to the table's spots, Geisa's, 6-8 km from Lübeck's positions (the pacing check of
-    // 2026-11-28): a defensive player's units stood where nothing passed.
+  it('takes its building places for paratroopers from its area, near its own routes (the owner, 2026-11-28)', () => {
     for (const m of Object.values(MISSIONS)) {
-      const b = missionBalance(B, m), at = [b.position, ...(m.positions ?? [])];
-      expect(b.spots, m.id).toEqual(m.spots ?? []);
-      for (const q of b.spots ?? []) expect(Math.min(...at.map(p => Math.hypot(q.x - p.x, q.y - p.y))), `${m.id} ${q.id}`).toBeLessThan(1500);
+      const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', places = (JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
+      const { balance: b, battle: s } = startMission(graph(area), B, m, undefined, [], places);
+      // Enough houses near its roads to drop on, every one a building of the area within reach of a route.
+      expect(b.spots!.length, m.id).toBeGreaterThan(20);
+      for (const q of b.spots!) {
+        expect(q.kind).toBe('building');
+        // Its place and its building (the picture draws that building's outline).
+        expect(places[Number(q.id.slice(1))]).toEqual([q.x, q.y, q.building]);
+        expect(Math.min(...s.routes.flatMap(r => r.pts.map(([x, y]) => Math.hypot(x - q.x, y - q.y)))), `${m.id} ${q.id}`).toBeLessThan(PLACE_REACH + 200);
+      }
     }
   });
 

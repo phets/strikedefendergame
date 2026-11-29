@@ -1,0 +1,7 @@
+{
+ "about": "What the strike game's parachutes (video game assets, the paratroopers' canopies) are made from.",
+ "model": {"by": "the strike game's own build: tools/gen_parachute.py", "licence": "the project's own"},
+ "measures": [{"what": "a military ram-air canopy of the period, about 8 m across and 3.4 m in chord, nine cells; a collapsed canopy a few metres across", "from": "general knowledge of military ram-air parachutes (HAHO/HALO), as the lead's brief asked"}],
+ "textures": [],
+ "note": "no person and no jumper: the lines end in one riser bundle"
+}
