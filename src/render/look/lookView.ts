@@ -34,6 +34,7 @@ import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
 import { booms } from '../units/booms';
+import { fxBench } from '../units/fxlab/bench';
 import { debris } from '../units/debris';
 import { gunFire } from '../units/gunFire';
 import { recognitionPanels } from '../units/recognitionPanels';
@@ -249,7 +250,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     if (isDropping) mood.droppedAt = now;
     mood.hold = hold;
     mood.inside = inside;
-    look.post?.setMood(mood.paused, mood.hit, document.documentElement.dataset.style === 'console' ? 1 : 0, boom.dip());
+    look.post?.setMood(mood.paused, mood.hit, document.documentElement.dataset.style === 'console' ? 1 : 0, Math.max(boom.dip(), bench?.dip() ?? 0));
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
   report.hit = () => { mood.hit = 1; };
@@ -261,6 +262,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const restartLayers = () => { fx.restart(); guns.restart(); fire.restart(); smokes.restart(); };
   // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
   const boom = booms(scene, heightAt);
+  // (The explosion look-dev bench, ?fxbench only: src/render/units/fxlab/bench.ts.)
+  const bench = fxBench(scene, heightAt, () => lastGpu);
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
   const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') === '1');
   const right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -556,7 +559,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
-    draw(s: Snapshot) {
+    draw(s0: Snapshot) {
+      const s = bench ? bench.snapshot(s0) : s0;
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
       // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
       // the renderer for itself (its rung's size, its shadows and exposure), and the battle drawn with them on a laptop
@@ -588,6 +592,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       guns.update(s.aircraft, s.clock.time, perPx);
       boom.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused, guns.starts());
       bits.update(s.marks, s.units, s.clock.time, cam, s.clock.isPaused);
+      bench?.update(cam);
       // (The shake by the view's height, 720 p its measure; the punch a zoom of up to 2 %.)
       shakeCamera(boom.shake() * viewH / 720, s.camera);
       cam.zoom = 1 + 0.02 * boom.punch();
@@ -606,9 +611,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       updatePosts(s.positions ?? [], s.units, s.clock.time);
       setMood(s, now);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
-      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
+      for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k], ...(bench?.extra()?.[k] ?? [])); }
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs);
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(bench?.puffs() ?? []));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
