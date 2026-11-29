@@ -1,0 +1,19 @@
+{
+ "about": "What the strike game's C-130H Hercules (a video game asset) is made from.",
+ "model": {
+  "title": "lowpoly_ac-130.glb",
+  "by": "\"Lowpoly AC-130\" by SIpriv",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/lowpoly-ac-130-63238efa8edd4c5ca518cf8fa7f49747",
+  "file": "source/lowpoly_ac-130.glb",
+  "kept": "untouched, as it is in phets/merge (src/data/aircraft/ac130u/)",
+  "changes": "the packed copy is posed by the file's own landing clip at its end, leaves out the gunship's side guns, merges its parts into the game's nodes, cuts out the control surfaces and the propellers, makes three levels and carries a new paint; the source file is not modified"
+ },
+ "measures": [
+  {"what": "span 40.41 m, the model scaled evenly to it; length 29.79 m; height 11.66 m", "from": "the C-130H's published figures"}
+ ],
+ "scheme": {"what": "European One: two greens and a dark grey, wrapping round with no light belly", "from": "the period's published USAF tactical airlift paint scheme"},
+ "textures": [
+  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
+ ]
+}

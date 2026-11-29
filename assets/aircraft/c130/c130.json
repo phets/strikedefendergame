@@ -1,0 +1,89 @@
+{
+ "about": "c130's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 29.79,
+  "span": 40.41,
+  "height": 11.66
+ },
+ "triangles": {
+  "near": 6223,
+  "middle": 1802,
+  "far": 571
+ },
+ "kinds": {
+  "material_0": "glass",
+  "material_1": "paint",
+  "material_2": "paint",
+  "material_4": "paint",
+  "material_5": "paint",
+  "material_6": "black"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  }
+ },
+ "damage": {
+  "texture": 3,
+  "channels": {
+   "R": "holes",
+   "G": "soot",
+   "B": "scorch"
+  },
+  "levels": [
+   0.33,
+   0.66,
+   1.0
+  ],
+  "rule": "a texel's channel shows at damage level d (0 to 1) when d > its value; 1 never shows (levels 1, 2, 3 are d = 0.33, 0.66, 1.0)",
+  "image": "c130_damage.png",
+  "about": "The damage mask on the same layout (linear), the A-10's rule."
+ },
+ "nodes": {
+  "fuselage": "everything fixed: fuselage, wing, nacelles, fuel tanks, fin and tailplane, gear (up)",
+  "aileron_L, aileron_R": "outboard of the outer engines, about their own +X",
+  "elevator_L, elevator_R": "the tailplane's trailing edge",
+  "rudder": "the fin's trailing edge",
+  "prop_1..prop_4": "the four-bladed propellers, spinning about their own +X (forward)",
+  "prop_N_disc": "translucent discs (c130_disc.png), children of the propellers, hidden by default (extras.hiddenByDefault)"
+ }
+}

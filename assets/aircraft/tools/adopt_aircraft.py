@@ -309,7 +309,7 @@ for c in CFG.get("cuts", []):                                         # each sur
     h0, h1 = Vector(c["hinge"][0]), Vector(c["hinge"][1])
     FRAME[nm] = frame((h0 + h1) / 2, h1 - h0, c.get("fwd", (0, 1, 0)))
     PARENT[nm] = c.get("parent", src)
-    EXTRAS[nm] = {"hingeLimits": c["limits"]}
+    EXTRAS[nm] = c.get("extras", {"hingeLimits": c.get("limits")})   # (a propeller cut out spins: its own extras)
 GEN = {k: bpy.data.materials.new("gen_" + k) for k in STORE_MATS}
 for st in CFG.get("stores", []):                                      # the stores, the game's weapons in their extras
     nm = st["name"]
