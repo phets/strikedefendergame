@@ -27,9 +27,10 @@ export { MODEL_OF, modelOf } from './modelIds';
 const SCALE = 1.5, LEAST_PX = 45, MOST_PX = 60, SHOWN_OFF_PX = 90;
 /** The pale blue rim: its falloff from the silhouette (the facing's power) and strength. */
 const RIM = { power: 5, strength: 1.2 } as const;
-/** The low flyers (the Cobra: dark olive a few tens of metres over the meadow, only its rotor disc showed): a wider,
- * stronger rim and a larger least size on the screen, px. */
-const LOW = { ids: ['ah1'], power: 2.2, strength: 1.6, leastPx: 58 } as const;
+/** The camouflaged seen over the ground (the Cobra: dark olive a few tens of metres over the meadow, only its rotor disc
+ * showed; the C-130: grey-green over the fields on its drop, the lead could not find it on its run): a wider, stronger
+ * rim and a larger least size on the screen, px. */
+const LOW = { ids: ['ah1', 'c130'], power: 2.2, strength: 1.6, leastPx: 58 } as const;
 /** The sun's glint on the skin: its sharpness (the half-vector's power) and strength. */
 const GLINT = { power: 220, strength: 5 } as const;
 /** The length on the screen from which the near level is drawn, and under which the far one, px. */

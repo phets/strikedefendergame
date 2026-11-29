@@ -33,6 +33,8 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | watch-crown-a.ogg | https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg | natalie | Public domain | 0.09-0.25 s, high-passed 120 Hz (played lower, a firm detent) |
 | watch-crown-b.ogg | (same) | (same) | Public domain | 1.08-1.24 s, high-passed 120 Hz |
 | watch-pusher-a.ogg | (same) | (same) | Public domain | 2.07-2.19 s, high-passed 600 Hz (a lighter snap) |
+| shelf-seat.ogg | https://commons.wikimedia.org/wiki/File:342701_spacejoe_lock-3-close-lock-1.wav | spacejoe | CC0 | 0.360-0.445 s (the bolt seating), high-passed 300 Hz |
+| shelf-ready.ogg | https://commons.wikimedia.org/wiki/File:274316_the-very-real-horst_ghanta-leather-mallet-2015-05-16.wav | the-very-real-horst | CC0 | 1.78-2.33 s (one strike of a brass ghanta), high-passed 200 Hz, faded out |
 | watch-pusher-b.ogg | (same) | (same) | Public domain | 3.08-3.20 s, high-passed 600 Hz |
 
 ## Radio voices

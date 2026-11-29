@@ -7,7 +7,9 @@ packs and paints it like the M1 and the Bradley.
 ## The file
 
 - **`m110.glb`:** levels near, middle and far under the root `m110`. Each level has the same pivots: `hull` › `turret`
-  (the open mount; traverses about +Y) › `gun` (its trunnions; elevates about +X) › `muzzle`.
+  (the open mount; traverses about +Y) › `gun` (its trunnions; elevates about +X) ›
+  `barrel` (the tube and breech, which recoil; it slides back along the bore: its extras give `recoilBack`, the unit
+  direction back along the bore in the gun's frame, and `recoilM`, the full recoil, about 1.5 m) › `muzzle`.
 - **The pose:** firing position. The hydraulic spade is lowered behind and the gun raised 25° over the front.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin on the ground under the hull's middle. It is built at 1:1
   scale and measures 9.54 m from the spade to the muzzle.
