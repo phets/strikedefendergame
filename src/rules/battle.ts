@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { dropPlan, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { dropPlan, dropTargets, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
@@ -337,6 +337,23 @@ function breakSide(s: Battle, f: Flight): 1 | -1 {
   return side;
 }
 
+/** The aims the next order of weapon `w` on pattern `laid` will draw (orderStrike draws them from the battle's random
+ * stream; this reads them from a copy of it, so nothing is drawn): what a preview shows is what the order takes, as
+ * long as nothing draws in between (the battle stepped). */
+export function orderAims(s: Battle, w: WeaponSpec, laid: Laid): XY[] {
+  const rng = createRng(1);
+  rng.state = s.rng.state;
+  return aimsOf(w.pattern, laid, rng);
+}
+
+/** A drop's preview while it is drawn from `start` to `end`: the house each team will be planned into, exactly as
+ * orderStrike will plan it (the same aims, orderAims, and the same rule, src/rules/ground.ts dropTargets), or null for
+ * a team that would find none (then the order is refused); empty for a weapon that drops nothing. */
+export function dropPreview(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): (Spot | null)[] {
+  if (!w.drop) return [];
+  return dropTargets(s, s.cfg, orderAims(s, w, layPattern(w.pattern, start, end, approachOf(a))), w.drop, w.scatter);
+}
+
 /** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
  * land after its time to impact, each scattered; an aircraft asset flies the pass that carries them. A guided weapon
  * takes the vehicle nearest the press; its aircraft launches it short of that vehicle (the drag, if any, sets the
@@ -345,8 +362,10 @@ function breakSide(s: Battle, f: Flight): 1 | -1 {
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
-  // A drop only where every team can glide to a free roof (src/rules/ground.ts dropPlan); then it is paid for.
-  const plan = w.drop ? dropPlan(s, s.cfg, aimsOf(w.pattern, laid, s.rng), w.drop, w.scatter) : null;
+  // A drop only where every team can glide to a free roof (src/rules/ground.ts dropPlan); then it is paid for. Its aims
+  // are drawn once, here, and are the same the preview showed (orderAims) and the same the teams then come down by.
+  const dropAims = w.drop ? aimsOf(w.pattern, laid, s.rng) : null;
+  const plan = w.drop && dropAims ? dropPlan(s, s.cfg, dropAims, w.drop, w.scatter) : null;
   if (w.drop && !plan) return false;
   if (w.drop) s.money -= w.drop.cost;
   let impactAt = s.time + w.toImpact;
@@ -363,7 +382,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   } else {
     // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
     const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
-    const aims = target ? [vehiclePlace(s, target)] : aimsOf(w.pattern, laid, s.rng);
+    const aims = target ? [vehiclePlace(s, target)] : dropAims ?? aimsOf(w.pattern, laid, s.rng);
     const impacts = aims.map(p => {
       const r = w.scatter * Math.sqrt(s.rng.next()), t = s.rng.next() * 2 * Math.PI;
       return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
