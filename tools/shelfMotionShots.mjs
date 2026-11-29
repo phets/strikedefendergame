@@ -5,6 +5,7 @@
 // kick and puff). The moments read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts).
 //
 //   node tools/shelfMotionShots.mjs <prefix>     writes <prefix>-<moment>-<ms>.png
+//   SHELF_GUN_ONLY=1: the gun's moments only (its pick and its shot: the flash, the puff, the dust).
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -62,9 +63,10 @@ try {
     const was = (await moments())[gun].firedAt;
     if (await order()) {
       const fired = await page.waitForFunction(([n, w]) => window.__shelf.moments()[n].firedAt !== w, [gun, was], { timeout: 60000, polling: 16 }).then(() => true, () => false);
-      if (fired) { at = Date.now(); await shots('gun-fire', at, [20, 120, 300, 600]); } else console.log('shelfMotionShots: the gun did not fire');
+      if (fired) { at = Date.now(); await shots('gun-fire', at, [20, 60, 120, 250, 450, 800, 1300]); } else console.log('shelfMotionShots: the gun did not fire');
     }
   }
+  if (process.env.SHELF_GUN_ONLY) { await browser.close(); process.exit(0); }
   // An aircraft picked: its lift-off and flight.
   let at = Date.now();
   await page.evaluate(n => window.__strike.pick(n), air);
