@@ -3,7 +3,7 @@
 . "$(dirname "$0")/common.sh"
 cd "$B" && git fetch -q origin && git merge --abort 2>/dev/null; git reset -q --hard && git checkout -q --detach origin/main
 echo "main $(git rev-parse HEAD)"
-for n in "$@"; do H=$(gh pr view $n -R phets/strikedefendergame --json headRefOid -q .headRefOid); echo "pr $n $H"; git merge --no-edit -q $H 2>&1 | tail -2; echo "unmerged=[$(git diff --name-only --diff-filter=U | tr '\n' ' ')]"; done
+for n in "$@"; do H=$(gh pr view $n -R phets/strikedefendergame --json headRefOid -q .headRefOid); [ -n "$H" ] || { echo "pr $n: no head from GitHub (network?)"; echo "check exit 99"; exit 1; }; echo "pr $n $H"; git merge --no-edit -q $H 2>&1 | tail -2; echo "unmerged=[$(git diff --name-only --diff-filter=U | tr '\n' ' ')]"; done
 npm ci --silent 2>&1 | tail -2
 # packed/ is not in git: a PR that changes assets/ or the packer needs a repack, or the build ships the old models (2026-11-28, #266/#263).
 if git diff --name-only origin/main HEAD | grep -qE '^(assets/|tools/bake/pack)'; then
