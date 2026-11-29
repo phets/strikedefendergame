@@ -133,6 +133,7 @@
     ],
     "slots": 6,
     "batteries": 2,
+    "stands": 6,
     "unlocked": [
       "hog",
       "viper",

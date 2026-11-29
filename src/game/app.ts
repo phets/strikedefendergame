@@ -15,15 +15,13 @@ import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
 import { waveSign } from '../ui/waveSign';
 import { callEarly } from '../rules/earlyCall';
-import { approachOf, positionsOf, guidedTarget, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf, starsOf, type Cue, type StarView } from './cues';
+import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
-import { economyPanel, economySvg } from '../ui/economy';
-import { requestTray } from '../ui/tray';
+import { economySvg } from '../ui/economy';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback, hudArrive, hudAway } from '../ui/feedback';
-import { objectives } from '../ui/objectives';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S, type EnemyGroup } from '../ui/threat';
@@ -35,6 +33,12 @@ import { graphOf } from './roadGraphs';
 import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
 import { marksSample, wantsMarksSample } from '../ui/marksSample';
+import { columnMarker } from '../ui/columnMarks';
+import { threatSign } from '../ui/threatSign';
+import { columnsOf } from './columns';
+import { columnAimOf, signThreatOf, watchBox } from './aimView';
+import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
+import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
 import { beginPlay } from './outerLoop';
 import { openingCamera } from './opening';
@@ -65,10 +69,12 @@ declare global {
       /** For the HUD's pictures: shoots the fleet's `k`-th asset down (an aircraft), and shows on the picked asset the
        * loss a pass being drawn would cost (`null` ends it). */
       shootDown(k: number): void;
+      /** For the HUD's pictures: leaves the fleet's `k`-th asset (an aircraft) `share` of its hit points. */
+      hurt(k: number, share: number): void;
       stageForecast(loss: number | null): void;
       /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
       playCue(cue: Cue): void;
-      /** For the HUD's pictures: shows these stars in the objectives (none: the model's own again). */
+      /** For the HUD's pictures: shows these stars on the shelf's pennants (none: the model's own again). */
       stageStars(stars: StarView[] | null): void;
       money(): number;
       /** Picks the first asset of the fleet of type `template` (its row's id); false when there is none. */
@@ -101,6 +107,13 @@ declare global {
       /** The screen point of the wave board's call (its time strip, gold and pressable while the early call is open), or
        * null while it is closed or not pressable (Gameplay's smoke step presses it, phets/strikedefendergame#270). */
       waveCallAt(): { x: number; y: number } | null;
+      /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
+       * null (for the columns' pictures). */
+      leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
+      /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */
+      screenOf(x: number, y: number): { x: number; y: number } | null;
+      /** The world's marks last sent: how many of each kind (the marks' checks). */
+      markKinds(): Record<string, number>;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
        * screen; our units placed. */
       lookAtSpot(id: string, dist?: number): void;
@@ -278,6 +291,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // presses must not be.)
   const status = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'hud' }));
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
+  // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
+  // silhouettes for the ghosts put in the marks' atlas once the faces are in.
+  const columns = columnMarker(), sign = threatSign();
+  void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
     readiness: () => readiness(battle, asset()),
@@ -285,7 +302,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     callsign: () => callsignOf(asset()),
     others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? groupsOf().map(g => g.at) : [])],
-    approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); },
+    approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); columns.release(); },
+    get inWorld() { return !!view.marks; },
+    crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
+    holes: () => columns.holes(),
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     forecast: (a, z) => {
@@ -323,9 +343,14 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The next wave's sign standing in the world where the view takes props (src/ui/waveSign.ts): its gold strip calls
   // the wave early (paused too); the page's drawn board otherwise.
   const aaKinds = Object.fromEntries(Object.entries(BALANCE.types).flatMap(([id, t]) => (t.aa ? [[id, t.aa.kind]] : []))) as Record<string, 'gun' | 'missile'>;
-  const sign = view.props ? waveSign(view.props, view.overlay, aaKinds, shelfHost, () => { callEarly(battle, BALANCE); }, signal) : null;
-  signal.addEventListener('abort', () => sign?.dispose());
-  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, signal);
+  const waveBoard = view.props ? waveSign(view.props, view.overlay, aaKinds, shelfHost, () => { callEarly(battle, BALANCE); }, signal) : null;
+  signal.addEventListener('abort', () => waveBoard?.dispose());
+  // The store, opened from an empty stand: an item bought is on its way (the rules take the purchase).
+  const storeItems = shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; });
+  // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
+  let wasPaused = false;
+  const onStore = (isOpen: boolean) => { if (isOpen) { wasPaused = clock.isPaused; clock.isPaused = true; } else if (!wasPaused && !isLost(battle)) clock.isPaused = false; };
+  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */
@@ -333,11 +358,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any. */
   let pickedSpot: string | null = null, pickedAt = 0;
   // (The ground units are bought at their spot, src/ui/spots.ts: not in the shop's row.)
-  const shop = economyPanel(root.appendChild(document.createElement('div')));
-  // What the mission's stars ask, live (src/ui/objectives.ts).
-  const goals = objectives(root.appendChild(document.createElement('div')), signal);
-  // The request tray: an item bought is on its way (the rules take the purchase).
-  const tray = requestTray(shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; }), id => buy(battle, id), root, signal);
+  // (The money and the mission's stars are the shelf's ends, src/ui/shelf/shelfEnds.ts: the shelf is the whole HUD
+  // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
   // A press on an empty spot picks it (pressed again, lets it go); a press on one of its choices' boards buys it there.
   overlay.addEventListener('pointerdown', e => {
     const board = (e.target as Element).closest<SVGElement>('[data-buy]');
@@ -431,6 +453,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       ringsWhileDrawing: viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1',
       time: battle.time,
       groups: marksNow().enemy.group ? groupsOf() : undefined,
+      inWorld: view.marks ? { isDrawing: !!orders.aim() } : undefined,
       planes: battle.flights.map(f => { const p = drawnFlight(battle, f, battle.time, area.heightAt); return { x: p.x, y: p.y, z: p.z }; }),
       view: { w: innerWidth, h: innerHeight },
       outgoing: viewDrawsAir ? [] : [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
@@ -461,6 +484,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
     stageForecast: loss => { stagedLoss = loss; },
     playCue: cue => motions.play([cue]),
     stageStars: stars => { stagedStars = stars; },
@@ -499,8 +523,15 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
-    waveCallAt: () => sign?.callAt() ?? null,
+    waveCallAt: () => waveBoard?.callAt() ?? null,
     lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
+    screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    markKinds() {
+      const d = view.marks?.gpu.shapes.image.data as Float32Array | undefined, n: Record<string, number> = {};
+      if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
+      return n;
+    },
+    leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(BALANCE, w).aa)); if (!v) return null; const p = placeIn(battle, BALANCE, v, seconds); return { x: p.x, y: p.y }; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
@@ -599,23 +630,26 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // known to be strong (the look's rung, read as it moves).
     syncGfx();
     const spots = spotViews(), scene = { ...ground, az: () => camera.az };
-    sign?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks);
-    const boards = `${sign ? '' : waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
+    waveBoard?.update({ ...scene, metresPerPx: p => view.metresPerPx(p) }, wave, performance.now() / 1000, view.marks);
+    const boards = `${waveBoard ? '' : waveEntrySvg(scene, wave, performance.now() / 1000)}${economySvg(ground, { time: battle.time, earned: battle.earned, next: null, inPlay: hud.inPlay })}${spotBoardsSvg(scene, spots)}`;
     // (The position drawn in the world where the view has marks (src/render/marks): only its chip's catch box stays here.)
     const positionsSvg = positions.map(position => { const s = { ...position, time: battle.time, isInWorld: positionInWorld }; return view.marks ? positionMarks(view.marks, ground, s) : positionSvg(ground, s); }).join('');
     if (view.marks && positions[0] && wantsMarksSample()) marksSample(view.marks, ground, positions[0]);
+    if (view.marks) {
+      const aim = orders.aim(), now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
+      const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
+      columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim ? columnAimOf(aim) : null, inks, now);
+      sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
+    }
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
-    list.update(hud.assets);
-    shop.update(hud);
-    tray.update(hud.shop);
+    if (stagedStars) Object.assign(hud, { stars: stagedStars });
+    list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop });
     keepTrails();
     // No words: the time, a pause sign, the speed.
     watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
-    if (stagedStars) Object.assign(hud, { stars: stagedStars });
-    goals.update(starsOf(hud), orders.isDrawing());
     // The moments the HUD answers with a motion (src/game/cues.ts), played once each.
     motions.play(cuesOf(lastHud, hud, met));
     lastHud = hud;

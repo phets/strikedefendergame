@@ -43,6 +43,12 @@
       "set": {
         "pass.hp": 250
       }
+    },
+    {
+      "id": "stand-8",
+      "kind": "upgrade",
+      "price": 500,
+      "stands": 1
     }
   ],
   "pay": {

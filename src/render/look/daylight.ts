@@ -227,7 +227,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   configure({ ao: !tuned('noao', 0), traa: !(tuned('notraa', 0) || new URLSearchParams(globalThis.location?.search ?? '').has('notraa')) });
   return {
     render: async () => { track(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
-    setMood: (p, h, g = 0, k = 0) => { paused.value = p; hit.value = h; graded.value = g; dip.value = k; },
+    setMood: (p, h, g = 0, k = 0) => {
+      paused.value = p; hit.value = h; graded.value = g; dip.value = k;
+      // (The marks inked `keep` pushed against the drain by its own amounts: mood()'s saturation and darkening.)
+      if (marks) { marks.u.undrainSat.value = 1 / Math.max(0.2, 1 - p * 0.6 - g * 0.15); marks.u.undrainGain.value = 1 / Math.max(0.5, 1 - p * 0.1 - g * 0.1); }
+    },
     // (The plain chain's picture drawn at `scale` of the canvas: the low rungs' full-size marks and overlay.)
     setScale: scale => { lowScale.value = scale; plainPass.setResolutionScale(scale); },
     // Its passes' and nodes' render targets, and the pipeline's quad (the one-page way back frees them all).

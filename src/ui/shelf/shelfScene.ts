@@ -12,6 +12,8 @@ import * as THREE from 'three/webgpu';
 import { color, float, mix, step, uniform, uv } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loaded } from '../table/deskModel';
+import type { AssetSpec } from '../../rules/battle';
+import { MODEL_OF } from '../../render/units/modelIds';
 
 /** 3D Models' files: the shelf's modules and the stands. */
 const FILES = {
@@ -19,9 +21,17 @@ const FILES = {
   stands: new URL('../../../packed/props/stands.glb', import.meta.url).href,
 } as const;
 
-/** The shelf's measures, m (their files'): a bay's width and how many, the money end's and the stars end's widths, a
- * unit's desk length over a bay, the stand's base radius. */
-export const SHELF = { pitch: 0.32, stands: 6, money: 0.27, stars: 0.26, unit: 1.14, base: 0.055 } as const;
+/** The guns' models by battery (the cards' own). */
+const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
+/** A unit's model id from its asset's id (`hog-2` a second HOG). */
+export const modelOf = (a: AssetSpec): string | undefined => { const t = a.id.replace(/-\d+$/, ''); return a.model ?? MODEL_OF[t] ?? PIECE_OF[t]; };
+/** Whether asset `a` is a battery's gun (on a gun's stand, not an aircraft's). */
+export const isGunOf = (a: AssetSpec): boolean => !!PIECE_OF[a.id.replace(/-\d+$/, '')];
+
+/** The shelf's measures, m (their files'): a bay's width and how many, the money end's width, the stars end's (its
+ * module and three bays' rail before it: room for four pennants, each with its figure and target on a card read at
+ * 9 px at 1366 x 768), a unit's desk length over a bay, the stand's base radius. */
+export const SHELF = { pitch: 0.32, stands: 6, money: 0.27, starsBays: 3, stars: 0.26 + 3 * 0.32, unit: 1.14, base: 0.055 } as const;
 /** The shelf's whole width, m. */
 export const SHELF_W = SHELF.money + SHELF.stands * SHELF.pitch + SHELF.stars;
 /** Stand `k`'s middle along the shelf, m. */
@@ -52,10 +62,10 @@ export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D
 }
 
 /** The parts of a file's group named `name`, or `name_<n>` (three's loader makes repeated names unique). */
-const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
+export const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
 /** Every mesh's materials under `o` named `name`, each cloned (its own for this stand, its colour kept as
  * `userData.base`) and put back. */
-function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
+export function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
   const own: THREE.MeshStandardMaterial[] = [];
   o.traverse(q => {
     const mesh = q as THREE.Mesh;
@@ -66,17 +76,30 @@ function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMateri
   return own;
 }
 
-/** The shelf's scene: its lights, 3D Models' shelf, the stands; returns them for the shelf to dress. */
-export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[] }> {
-  const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+/** `scene` drawn by `camera` into `picture` on `r` (the renderer's target, clear colour and shadows put back). */
+export function drawPicture(r: THREE.WebGPURenderer, picture: THREE.RenderTarget, scene: THREE.Scene, camera: THREE.Camera): void {
+  const was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), shadows = r.shadowMap.enabled, tone = r.toneMapping;
+  r.shadowMap.enabled = true;
+  r.setRenderTarget(picture); r.setClearColor(0x000000, 0); r.clear(); r.render(scene, camera);
+  r.setRenderTarget(was); r.setClearColor(clear, alpha); r.shadowMap.enabled = shadows; r.toneMapping = tone;
+}
+
+/** Scene `scene` lit as the room is: environment `env`, a sky, and the room's lamp, warm, from above and the left,
+ * soft shadows of the models on the felt. */
+export function lightRoom(scene: THREE.Scene, env: THREE.Texture): void {
+  scene.environment = env;
   scene.environmentIntensity = 0.45;
   scene.add(new THREE.HemisphereLight(0xfff0dc, 0x2a2620, 0.6));
-  // The room's lamp: warm, from above and the left, soft shadows of the models on the felt.
   const lamp = new THREE.SpotLight(0xffe6c0, 9, 0, 0.8, 0.6, 1.2);
   lamp.position.set(-1.4, 2.2, 1.6); lamp.target.position.set(0.2, 0, -0.05);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 6; lamp.shadow.bias = -0.0003; lamp.shadow.camera.near = 0.5; lamp.shadow.camera.far = 6;
   scene.add(lamp, lamp.target);
+}
+
+/** The shelf's scene: its lights, 3D Models' shelf, the stands; returns them for the shelf to dress. */
+export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scene: THREE.Scene; stands: Stand[]; money: THREE.Object3D; stars: THREE.Object3D; shelf: THREE.Group; standsFile: THREE.Group }> {
+  const scene = new THREE.Scene(), [shelf, standsFile] = await Promise.all([loaded(FILES.shelf), loaded(FILES.stands)]);
+  lightRoom(scene, new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture);
   const put = (name: string, x: number) => {
     const o = shelf.getObjectByName(name)!.clone(true);
     o.position.set(x, 0, 0); o.traverse(q => { q.castShadow = q.receiveShadow = (q as THREE.Mesh).isMesh === true; });
@@ -85,19 +108,21 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
   // The money end at the left, flush with the first bay (its rail runs −0.14 to 0.13 of its middle), the stars end
   // at the right (−0.13 to 0.13); their dressing (counters, pennants, pins, tags) is the money's and the stars' to show.
   const money = put('shelf_end_money', -SHELF_W / 2 + 0.14), stars = put('shelf_end_stars', SHELF_W / 2 - 0.13);
+  // (The stars' room: bare rail before their module, no tags.)
+  for (let k = 0; k < SHELF.starsBays; k++) for (const t of partsNamed(put('shelf_bay', standX(SHELF.stands + k)), /^tag$/)) t.visible = false;
   for (const o of [...partsNamed(money, /^money_tag$/), ...partsNamed(stars, /^(pin|star_tag)_\d$/)]) o.visible = false;
   const felt = findMaterial(shelf, 'felt'), walnut = findMaterial(shelf, 'wood');
   for (const kind of ['air', 'gun'] as const) { const seat = partsNamed(standsFile.getObjectByName(`stand_${kind}`)!, /^seat$/)[0]; if (seat) SEAT[kind] = seat.position.y; }
   const stands = Array.from({ length: SHELF.stands }, (_, k) => {
     const bay = put('shelf_bay', standX(k)), tag = partsNamed(bay, /^tag$/)[0]!;
-    const air = standOf(standsFile, 'stand_air', k), gun = standOf(standsFile, 'stand_gun', k);
+    const air = standOf(standsFile, 'stand_air', standX(k)), gun = standOf(standsFile, 'stand_gun', standX(k));
     scene.add(air.group, gun.group);
     const socket = recess(felt, walnut); socket.position.set(standX(k), 0, -0.02); scene.add(socket);
     tag.visible = false; tag.scale.setScalar(TAG.scale);
     tag.position.set(...(TAG.middle.map(v => v * (1 - TAG.scale)) as [number, number, number]));
     return { air, gun, socket, tag, label: printer(tag) };
   });
-  return { scene, stands };
+  return { scene, stands, money, stars, shelf, standsFile };
 }
 
 /** The tag card's size, px (their card: 130 × 23 mm, u along it, v from its top edge down), its colour (the file's
@@ -105,33 +130,43 @@ export async function shelfScene(renderer: THREE.WebGPURenderer): Promise<{ scen
  * the file's, about its middle (the file's 23 mm card is 8 px high on the screen: its print unread), and that middle, m. */
 const TAG = { w: 1024, h: 181, card: '#cbbf9f', ink: '#14120e', name: 150, key: 96, scale: 1.5, middle: [0, -0.003, 0.165] } as const;
 
-/** How to print on bay tag `tag`: its card given a canvas of its own, a callsign printed across it in the kit's
- * stencil, its key number small at its left edge (a label). */
-function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
-  const canvas = Object.assign(document.createElement('canvas'), { width: TAG.w, height: TAG.h }), map = new THREE.CanvasTexture(canvas);
+/** A card of the file's (`tag`, its `tag_card` material) made to take print: a canvas of `w` × `h` px as its map, lit by
+ * the room only (the file's card glows a little, which washed its print out). Returns the canvas's pen, the card's
+ * colour and ink, and `commit` to show what was drawn. */
+export function cardCanvas(tag: THREE.Object3D, w: number, h: number) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
-  const [card] = ownMaterials(tag, /^tag_card$/);
-  // (Lit by the room only: the file's card glows a little, which washed its print out.)
-  if (card) { card.map = map; card.color.set(0xffffff); card.emissive.set(0x000000); card.emissiveMap = null; card.roughness = 0.85; card.metalness = 0; }
+  for (const card of ownMaterials(tag, /^tag_card$/)) { card.map = map; card.color.set(0xffffff); card.emissive.set(0x000000); card.emissiveMap = null; card.roughness = 0.85; card.metalness = 0; }
+  const g = canvas.getContext('2d')!;
+  return {
+    g, card: TAG.card, ink: TAG.ink,
+    /** Text `t` printed in ink at (`x`, `y`), no wider than `max` (the kit's digits are a lighter cut than its
+     * capitals: stroked as well, to one weight `weight` px). */
+    print(t: string, x: number, y: number, max?: number, weight = 7) { g.fillText(t, x, y, max); g.lineWidth = weight; g.strokeText(t, x, y, max); },
+    commit() { map.needsUpdate = true; },
+  };
+}
+
+/** How to print on bay tag `tag`: a callsign printed across it in the kit's stencil, its key number small at its left
+ * edge (a label). */
+function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
+  const pen = cardCanvas(tag, TAG.w, TAG.h), g = pen.g;
   let printed = '';
   return async (callsign, key) => {
     if (printed === `${key}${callsign}`) return;
     printed = `${key}${callsign}`;
     await kitFace();
-    const g = canvas.getContext('2d')!;
     g.fillStyle = TAG.card; g.fillRect(0, 0, TAG.w, TAG.h);
     g.fillStyle = g.strokeStyle = TAG.ink; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    // (The kit's digits are a lighter cut than its capitals: each print stroked as well, to one weight.)
-    const ink = (t: string, x: number, y: number, max?: number) => { g.fillText(t, x, y, max); g.lineWidth = 7; g.strokeText(t, x, y, max); };
-    g.font = `${TAG.key}px Kit`; g.textAlign = 'center'; ink(String(key), 62, TAG.h / 2 + 6);
+    g.font = `${TAG.key}px Kit`; g.textAlign = 'center'; pen.print(String(key), 62, TAG.h / 2 + 6);
     g.fillRect(120, 26, 6, TAG.h - 52);
-    g.font = `${TAG.name}px Kit`; ink(callsign.toUpperCase(), (124 + TAG.w - 40) / 2, TAG.h / 2 + 6, TAG.w - 200);
-    map.needsUpdate = true;
+    g.font = `${TAG.name}px Kit`; pen.print(callsign.toUpperCase(), (124 + TAG.w - 40) / 2, TAG.h / 2 + 6, TAG.w - 200);
+    pen.commit();
   };
 }
 
 /** The kit's stencil face loaded (the page adds it on its own time, src/ui/kit.ts): waited for up to 10 s. */
-async function kitFace(): Promise<void> {
+export async function kitFace(): Promise<void> {
   const isIn = () => [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Kit' && f.status === 'loaded');
   for (let k = 0; k < 50 && !isIn(); k++) await new Promise(r => setTimeout(r, 200));
   await document.fonts.load(`${TAG.name}px Kit`, 'HOG 0123456789').catch(() => undefined);
@@ -144,11 +179,11 @@ function findMaterial(o: THREE.Object3D, name: string): THREE.MeshStandardMateri
   return found;
 }
 
-/** Bay `k`'s stand of file group `name`: its own wood, pips and ring, the ring filled by a TSL share along its U (from
+/** A stand of file group `name` at `x` along the shelf: its own wood, pips and ring, the ring filled by a TSL share along its U (from
  * 12 o'clock, clockwise); its band hidden. */
-function standOf(file: THREE.Group, name: string, k: number): StandParts {
+export function standOf(file: THREE.Group, name: string, x: number): StandParts {
   const group = file.getObjectByName(name)!.clone(true);
-  group.position.set(standX(k), 0, -0.02); group.visible = false;
+  group.position.set(x, 0, -0.02); group.visible = false;
   group.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   const wood = ownMaterials(group, /^wood/);
   const pips = partsNamed(group, /^pip_\d$/) as THREE.Mesh[];

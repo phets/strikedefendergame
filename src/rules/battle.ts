@@ -70,6 +70,10 @@ export const shopOf = (b: Balance): ShopItem[] => b.assets.flatMap(a => (a.price
 /** The 3D model's id of asset `asset` (one of the fleet, or one gone from it: its template's), for the picture. */
 export const modelOf = (s: Battle, asset: string): string | undefined => (s.fleet.find(a => a.id === asset) ?? s.cfg.assets.find(a => a.id === asset || asset.startsWith(`${a.id}-`)))?.model;
 
+/** The stands taken on the shelf (the owner's unit shelf, 2026-11-28): every unit of the fleet, aircraft and artillery,
+ * those on their way and those shot down counted (a lost aircraft's stand goes dark for the rest of the mission). */
+export const standsTaken = (s: Battle): number => s.fleet.length + s.arriving.length;
+
 /** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
 export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
 
@@ -77,7 +81,8 @@ export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a =>
  * battery's for artillery. */
 export const canBuy = (s: Battle, i: ShopItem): boolean => {
   const t = s.cfg.assets.find(a => a.id === i.asset), most = t?.pass ? s.cfg.fleet?.slots : s.cfg.fleet?.batteries;
-  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most);
+  const stands = s.cfg.fleet?.stands;
+  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most) && (stands === undefined || standsTaken(s) < stands);
 };
 
 /** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
@@ -122,7 +127,9 @@ export interface Balance {
    * types the shop sells (all when absent); the shop is the assets'
    * prices (shopOf). */
   economy?: { start: number };
-  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[] };
+  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[];
+    /** The shelf's stands: the most units at once, aircraft and artillery together (standsTaken); none: no limit. */
+    stands?: number };
   /** Our ground units' types (one row by role) and the prepared spots they are placed on (src/rules/ground.ts; the
    * spots move to the mission's files with the outer loop). */
   units?: UnitRow[];
@@ -380,7 +387,7 @@ export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 
 /** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts). */
-const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
+export const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
@@ -570,7 +577,12 @@ export interface HotStretch { from: number; to: number; by: { id: string; at: XY
 /** What a pass drawn now would cost its aircraft: its flight, the hit points it would lose, whether it would be shot
  * down, the stretches of its flight within reach of an anti-aircraft weapon that can hit it with the vehicles that reach
  * it, when its weapon would hit, and the vehicle a guided weapon would follow. */
-export interface PassForecast { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[]; impactAt: number; target: string | null }
+export interface PassForecast { flight: Flight; loss: number; isDown: boolean; hot: HotStretch[]; impactAt: number; target: string | null;
+  /** The loss split by the kind of weapon that does it (guns' fire by the second, missiles' hits), hit points; the two
+   * sum to `loss` (shared out in proportion when the hits are more than the aircraft has left). */
+  lossBy: LossBy }
+/** Hit points lost to anti-aircraft guns and to anti-aircraft missiles. */
+export interface LossBy { gun: number; missile: number }
 
 /** What a pass drawn now would cost its aircraft, by running the rules on a copy of the battle: the hit points it would
  * lose, whether it would be shot down, and the stretches of its flight within reach of an anti-aircraft weapon that can
@@ -606,6 +618,14 @@ export function forecastFlights(s: Battle, b: Balance): PassForecast[] {
   return flightsOf(c, b, [...c.flights]);
 }
 
+/** A loss of `loss` hit points split between guns and missiles: of `dealt` dealt in all (more than the loss when the
+ * hits overkill the aircraft), `fromGuns` by guns and the rest by missiles, each scaled to the loss. */
+function lossSplit(loss: number, dealt: number, fromGuns: number): LossBy {
+  if (dealt <= 0 || loss <= 0) return { gun: 0, missile: 0 };
+  const gun = Math.min(fromGuns, dealt) * (loss / dealt);
+  return { gun, missile: loss - gun };
+}
+
 /** The forecasts of `flights` (of `c`, a copy of the battle), the copy run on until each has ended or been shot down. */
 function flightsOf(c: Battle, b: Balance, flights: Flight[]): PassForecast[] {
   const before = flights.map(f => c.airHp[f.asset] ?? 0);
@@ -617,8 +637,15 @@ function flightsOf(c: Battle, b: Balance, flights: Flight[]): PassForecast[] {
   const hot = flights.map(() => [] as HotStretch[]), open: (Open | null)[] = flights.map(() => null);
   const close = (k: number) => { const o = open[k]; if (o) hot[k]!.push({ from: o.from, to: o.to, by: [...o.by].map(([id, at]) => ({ id, at })) }); open[k] = null; };
   const isFlying = (f: Flight) => c.time < f.endAt && c.flights.some(q => q.id === f.id);
+  // Each flight's damage from guns (a gun's fire is by the second, at the flight it is on: gunsOn); the rest of its loss
+  // is the missiles'.
+  const fromGuns = flights.map(() => 0);
   while (flights.some(isFlying)) {
     step(c, b);
+    for (const [id, on] of Object.entries(c.gunsOn)) {
+      const k = flights.findIndex(f => f.id === on), v = k < 0 ? undefined : c.vehicles.find(q => q.id === id), aa = v && typeOf(b, v).aa;
+      if (aa?.kind === 'gun') fromGuns[k] = fromGuns[k]! + aa.dps * STEP;
+    }
     flights.forEach((f, k) => {
       if (!isFlying(f)) { close(k); return; }
       const p = flightAt(f, c.time), d = f.speed * (c.time - f.t0), by = new Map<string, XY>();
@@ -637,7 +664,7 @@ function flightsOf(c: Battle, b: Balance, flights: Flight[]): PassForecast[] {
   }
   return flights.map((f, k) => {
     close(k);
-    const after = Math.max(0, c.airHp[f.asset] ?? 0);
-    return { flight: f, loss: before[k]! - after, isDown: after <= 0, hot: hot[k]!, impactAt: impacts[k]!.at, target: impacts[k]!.target };
+    const left = c.airHp[f.asset] ?? 0, after = Math.max(0, left), loss = before[k]! - after;
+    return { flight: f, loss, isDown: after <= 0, hot: hot[k]!, impactAt: impacts[k]!.at, target: impacts[k]!.target, lossBy: lossSplit(loss, before[k]! - left, fromGuns[k]!) };
   });
 }
