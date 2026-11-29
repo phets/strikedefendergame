@@ -38,7 +38,7 @@ export function prepareLookWorld(gpu: Gpu, place: Place, signal: AbortSignal, po
     // out again once built: the battle puts it back (its attach), and a world freed must not free the page's watch.
     const watch = new URLSearchParams(location.search).has('nowatch') ? null : await loadStopwatch(gpu.renderer);
     // (So too the next wave's sign, src/ui/waveSign.ts: its world plate and its edge plate, shown for the warm-up.)
-    const sign = signParts();
+    const sign = await signParts();
     sign.root.visible = sign.edge.visible = true;
     let v: Awaited<ReturnType<typeof createLookView>>;
     try {
