@@ -10,10 +10,10 @@
 import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
-import { isFree, placeUnit, rowOf, unitPlace } from '../rules/ground';
+import { isFree, placesNear, PLACE_REACH, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
-import { approachOf, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
@@ -96,6 +96,10 @@ declare global {
        * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
        * when no vehicle is on the map. */
       strikeLead(template: string): boolean;
+      /** For the smoke (tools/smoke.mjs): a C-130 joined to the fleet if missing, ready, with a drop's money; the camera
+       * over the free houses nearest the position; and on the screen a drop line over them that every team can glide
+       * from (src/rules/ground.ts dropPlan: tried on a copy of the battle), or null. */
+      dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
       /** The enemy vehicles on the map and running now. */
       onMap(): number;
       lookAtPosition(dist: number): void;
@@ -231,7 +235,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The camera held over this mission's own patch (src/game/cameraBox.ts), not the page's first patch: a Lübeck
   // mission's camera held to Geisa's box left the map at the first pan.
   const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
-  const battle = newBattle(routesOf(graphOf(area.roads), BALANCE), BALANCE, play.seed);
+  // The battle's building places for paratroopers: the area's houses near its own routes (src/rules/ground.ts).
+  const routes = routesOf(graphOf(area.roads), BALANCE);
+  BALANCE.spots = placesNear(routes, area.places, PLACE_REACH);
+  const battle = newBattle(routes, BALANCE, play.seed);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
   // A try-out's start money, never the game's: `?cash=5000` on the page, or a preview copy that sets
@@ -295,7 +302,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     readyIn: () => Math.max(0, (battle.readyAt[asset().id] ?? 0) - battle.time),
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     callsign: () => callsignOf(asset()),
-    others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? groupsOf().map(g => g.at) : [])],
+    others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? groupsOf().map(g => g.at) : [])],
     approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); columns.release(); },
     get inWorld() { return !!view.marks; },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
@@ -381,7 +388,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     return [{ unit: u.id, from: { x: a.x, y: a.y, z: area.heightAt(a.x, a.y) }, to: { x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }, t: q.t, weapon: rowOf(BALANCE, u).shot }];
   });
   /** The spots as the overlay shows them (src/ui/spots.ts): picked, empty, a unit on its way or standing. */
-  const spotViews = () => (BALANCE.spots ?? []).map(sp => {
+  // (Only prepared field spots have boards; a building held by paratroopers is shown by the picture, not the overlay.)
+  const spotViews = () => (BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => {
     const u = battle.units.find(q => q.spot === sp.id && q.hp > 0);
     const isPicked = pickedSpot === sp.id;
     // Picked and free: the units that fit it, each lit when the money is there.
@@ -539,6 +547,25 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
       return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
     },
+    dropLine() {
+      const t = BALANCE.assets.find(q => q.weapon.drop);
+      if (!t) return null;
+      let a = battle.fleet.find(q => (q.template ?? q.id) === t.id);
+      if (!a) { a = { ...structuredClone(t), id: `${t.id}-smoke`, template: t.id }; battle.fleet.push(a); }
+      if (a.pass) battle.airHp[a.id] = a.pass.hp;
+      battle.readyAt[a.id] = 0;
+      battle.rounds[a.id] = { [a.weapon.id]: 1 };
+      battle.money = Math.max(battle.money, t.weapon.drop!.cost);
+      const near = (BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - pos.x, p.y - pos.y) - Math.hypot(q.x - pos.x, q.y - pos.y)).slice(0, 12);
+      for (const sp of near) for (const h of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+        const from = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, to = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
+        if (!orderStrike(cloneBattle(battle), a, a.weapon, from, to)) continue;
+        camera.at = { x: sp.x, y: sp.y };
+        const p = view.project({ ...from, z: area.heightAt(from.x, from.y) }), q = view.project({ ...to, z: area.heightAt(to.x, to.y) });
+        return { a: { x: p.x, y: p.y }, b: { x: q.x, y: q.y } };
+      }
+      return null;
+    },
     fadeFrom(color, seconds) {
       if (!view.crossFade) return false;
       const rt = new THREE.RenderTarget(Math.max(1, canvas.width), Math.max(1, canvas.height)), r = gpu.renderer, was = r.getRenderTarget(), clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
@@ -583,7 +610,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     input.keyPan(dt);
     const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
     // Our ground units in place (by their row's model), facing out of their spot's entrance.
-    const ours = battle.units.filter(u => battle.time >= u.readyAt).map(u => { const r = rowOf(BALANCE, u), sp = BALANCE.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: BALANCE.column.body }; });
+    // (A row without a model, the paratroopers in their house, draws no unit: nothing of ours stands in the open.)
+    const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(BALANCE, u).model).map(u => { const r = rowOf(BALANCE, u), sp = BALANCE.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: BALANCE.column.body }; });
     const units = [...theirs, ...ours];
     const prepared = (BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ id: sp.id, x: sp.x, y: sp.y, heading: sp.heading, isEmpty: isFree(battle, sp.id) }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));
