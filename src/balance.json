@@ -133,6 +133,7 @@
     ],
     "slots": 6,
     "batteries": 2,
+    "stands": 6,
     "unlocked": [
       "hog",
       "viper",
@@ -141,7 +142,8 @@
       "weasel",
       "cobra",
       "light",
-      "heavy"
+      "heavy",
+      "c130"
     ]
   },
   "position": {
@@ -413,6 +415,43 @@
         "damage": 150,
         "rounds": 1
       }
+    },
+    {
+      "id": "c130",
+      "name": "HERK 71",
+      "model": "c130",
+      "price": 900,
+      "delay": 30,
+      "approach": 0,
+      "turn": 0,
+      "rearm": 90,
+      "pass": {
+        "height": 300,
+        "speed": 110,
+        "fall": 12,
+        "runOut": 1500,
+        "hp": 150
+      },
+      "weapon": {
+        "id": "paras",
+        "name": "PARAS",
+        "pattern": {
+          "shape": "stick",
+          "count": 3,
+          "minSpacing": 50,
+          "maxSpacing": 100
+        },
+        "toImpact": 14,
+        "scatter": 15,
+        "radius": 0,
+        "damage": 0,
+        "rounds": 1,
+        "drop": {
+          "row": "para",
+          "glide": 100,
+          "cost": 200
+        }
+      }
     }
   ],
   "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s.",
@@ -422,64 +461,21 @@
       "body": 5.7
     }
   },
-  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play. model: the id of the aircraft's 3D model (the picture draws a stand-in while it has none).",
+  "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play. model: the id of the aircraft's 3D model (the picture draws a stand-in while it has none). c130: the C-130 Hercules (the owner's paratroopers, 2026-11-28), 3D Models' C-130H (packed/aircraft/c130.glb, #258).",
   "units": [
     {
-      "id": "antitank",
-      "name": "ANTI-TANK",
-      "model": "m3",
+      "id": "para",
+      "name": "PARAS",
+      "model": "",
       "shot": "tow",
-      "fits": "field",
-      "reach": 500,
-      "damage": 150,
-      "reload": 10,
-      "hp": 60,
-      "price": 800,
-      "delay": 10
-    },
-    {
-      "id": "tank",
-      "name": "TANK",
-      "model": "m1",
-      "shot": "gun",
-      "fits": "field",
-      "reach": 280,
+      "fits": "building",
+      "reach": 350,
       "damage": 60,
-      "reload": 3,
-      "hp": 300,
-      "price": 1200,
-      "delay": 15
+      "reload": 6,
+      "hp": 200,
+      "price": 0,
+      "delay": 0
     }
   ],
-  "spots": [
-    {
-      "id": "s1",
-      "x": 528,
-      "y": -4711,
-      "heading": 2.042,
-      "kind": "field"
-    },
-    {
-      "id": "s2",
-      "x": 540,
-      "y": -5087,
-      "heading": -1.338,
-      "kind": "field"
-    },
-    {
-      "id": "s3",
-      "x": 500,
-      "y": -4178,
-      "heading": -1.172,
-      "kind": "field"
-    },
-    {
-      "id": "s4",
-      "x": 228,
-      "y": -3964,
-      "heading": 0.882,
-      "kind": "field"
-    }
-  ],
-  "about_units": "Our ground units (the owner, 2026-11-26; src/rules/ground.ts): one row by role, placed on a prepared spot for its price, from then on fighting by themselves; model: its 3D model's id (m3 the Bradley with its TOW, m1 the Abrams). spots: the prepared positions, two beside each road in (s1, s2 the southern, through the woods; s3, s4 the western), on open ground (no tree within 8 m, no building within 20 m: patch-geisa trees.bin, buildings.bin), the forward one of each with a clear view up its road toward the entry, their entrance facing the road (heading, rad); they move to the mission's files with the outer loop. types[].ground: an enemy type's fire on our units; one with a unit in its reach halts and fights, its column queuing behind it. The T-72's reach (280 m) is short so the halt and the queue happen on the map in front of the unit; the anti-tank team outranges it (500 m), the tank matches it (280 m). column.edge: how far onto the map (m along its road) a vehicle is before it fights or is fired at, so nothing fights at the map's edge. Faked figures, for play. types pt76 (the PT-76 light tank) and btr60 (the BTR-60PB carrier), amphibious (src/rules/water.ts, chapter 2's landings): slow in water (column.waterShare, a third when absent), leaving it only at a beach; the PT-76 a weaker gun than the T-72's, the BTR-60 a machine gun. Faked figures, for play."
+  "about_units": "Our ground forces (the owner, 2026-11-28: the prepared spots and the anti-tank team and tank are replaced by paratroopers): the C-130 (assets c130, bought and ordered like an aircraft) drops a stick of three teams along its drop line (weapon paras: a stick, drop.cost money a drop, refused where any team could not glide to a free roof, src/rules/ground.ts dropPlan); each team glides under canopy (drop.glide m) to the nearest free building place (the area's houses.json, tools/bake/houses.ts) and holds it as a unit of row para: it fires on the road (reach, damage, reload), and an enemy vehicle with it in reach halts and fights it (types[].ground), so its column jams behind (src/rules/ground.ts queueMoves). Nothing of ours moves on the ground. A team that comes down short of a building is lost (a white cloth where it fell). Faked figures, for play. types[].ground: an enemy type's fire on our units; the T-72's reach (280 m) is short so the halt happens on the road in front of the house. column.edge: how far onto the map a vehicle is before it fights or is fired at. types pt76 and btr60 (amphibious, src/rules/water.ts): slow in water, leaving it only at a beach."
 }

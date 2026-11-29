@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { groundFire, hurtUnits, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { dropPlan, dropTargets, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
@@ -28,7 +28,13 @@ export interface GuidedSpec { lead: number; standOff: number; speed: number; onl
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
  * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
  * carries per sortie, and, for a guided missile, its flight. */
-export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec }
+export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec;
+  /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
+   * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
+  drop?: DropSpec }
+
+/** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
+export interface DropSpec { row: string; glide: number; cost: number }
 
 /** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, the
  * time it needs between passes while it has rounds left, s, its rearm once its weapon is empty, s (which refills it),
@@ -70,6 +76,10 @@ export const shopOf = (b: Balance): ShopItem[] => b.assets.flatMap(a => (a.price
 /** The 3D model's id of asset `asset` (one of the fleet, or one gone from it: its template's), for the picture. */
 export const modelOf = (s: Battle, asset: string): string | undefined => (s.fleet.find(a => a.id === asset) ?? s.cfg.assets.find(a => a.id === asset || asset.startsWith(`${a.id}-`)))?.model;
 
+/** The stands taken on the shelf (the owner's unit shelf, 2026-11-28): every unit of the fleet, aircraft and artillery,
+ * those on their way and those shot down counted (a lost aircraft's stand goes dark for the rest of the mission). */
+export const standsTaken = (s: Battle): number => s.fleet.length + s.arriving.length;
+
 /** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
 export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
 
@@ -77,7 +87,8 @@ export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a =>
  * battery's for artillery. */
 export const canBuy = (s: Battle, i: ShopItem): boolean => {
   const t = s.cfg.assets.find(a => a.id === i.asset), most = t?.pass ? s.cfg.fleet?.slots : s.cfg.fleet?.batteries;
-  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most);
+  const stands = s.cfg.fleet?.stands;
+  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most) && (stands === undefined || standsTaken(s) < stands);
 };
 
 /** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
@@ -122,7 +133,9 @@ export interface Balance {
    * types the shop sells (all when absent); the shop is the assets'
    * prices (shopOf). */
   economy?: { start: number };
-  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[] };
+  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[];
+    /** The shelf's stands: the most units at once, aircraft and artillery together (standsTaken); none: no limit. */
+    stands?: number };
   /** Our ground units' types (one row by role) and the prepared spots they are placed on (src/rules/ground.ts; the
    * spots move to the mission's files with the outer loop). */
   units?: UnitRow[];
@@ -145,7 +158,10 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   isHalted?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
-export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string }
+export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
+  /** A drop's planned house for each team, in the impacts' order (src/rules/ground.ts dropPlan, at the order): each
+   * canopy glides from its release over the line to this roof (the picture), and lands there if it is still free. */
+  houses?: string[] }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
 export interface Burst { x: number; y: number; t: number; radius: number }
 /** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
@@ -215,6 +231,9 @@ export interface Battle {
    * SHOT_S s (for the picture). */
   units: Unit[];
   unitShots: UnitShot[];
+  /** The paratroopers lost: where each team's canopy came down short of a building (game time, s; the picture leaves a
+   * white cloth there). */
+  chutes?: { x: number; y: number; t: number }[];
   /** The money now, and each sum earned (where, how much, when: the picture shows it rising from the wreck). */
   money: number;
   earned: { x: number; y: number; amount: number; t: number }[];
@@ -325,14 +344,37 @@ function breakSide(s: Battle, f: Flight): 1 | -1 {
   return side;
 }
 
+/** The aims the next order of weapon `w` on pattern `laid` will draw (orderStrike draws them from the battle's random
+ * stream; this reads them from a copy of it, so nothing is drawn): what a preview shows is what the order takes, as
+ * long as nothing draws in between (the battle stepped). */
+export function orderAims(s: Battle, w: WeaponSpec, laid: Laid): XY[] {
+  const rng = createRng(1);
+  rng.state = s.rng.state;
+  return aimsOf(w.pattern, laid, rng);
+}
+
+/** A drop's preview while it is drawn from `start` to `end`: the house each team will be planned into, exactly as
+ * orderStrike will plan it (the same aims, orderAims, and the same rule, src/rules/ground.ts dropTargets), or null for
+ * a team that would find none (then the order is refused); empty for a weapon that drops nothing. */
+export function dropPreview(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): (Spot | null)[] {
+  if (!w.drop) return [];
+  return dropTargets(s, s.cfg, orderAims(s, w, layPattern(w.pattern, start, end, approachOf(a))), w.drop, w.scatter);
+}
+
 /** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
  * land after its time to impact, each scattered; an aircraft asset flies the pass that carries them. A guided weapon
  * takes the vehicle nearest the press; its aircraft launches it short of that vehicle (the drag, if any, sets the
  * approach) and the missile follows its target. One round of the weapon is spent; the asset then turns, or rearms once
  * it is empty. False (and nothing done) while it is not ready or has no round of `w`. */
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
-  if (!isReady(s, a, w)) return false;
+  if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
+  // A drop only where every team can glide to a free roof (src/rules/ground.ts dropPlan); then it is paid for. Its aims
+  // are drawn once, here, and are the same the preview showed (orderAims) and the same the teams then come down by.
+  const dropAims = w.drop ? aimsOf(w.pattern, laid, s.rng) : null;
+  const plan = w.drop && dropAims ? dropPlan(s, s.cfg, dropAims, w.drop, w.scatter) : null;
+  if (w.drop && !plan) return false;
+  if (w.drop) s.money -= w.drop.cost;
   let impactAt = s.time + w.toImpact;
   if (w.guided && a.pass) {
     const target = guidedTarget(s, start, w);
@@ -347,14 +389,14 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   } else {
     // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
     const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
-    const aims = target ? [vehiclePlace(s, target)] : aimsOf(w.pattern, laid, s.rng);
+    const aims = target ? [vehiclePlace(s, target)] : dropAims ?? aimsOf(w.pattern, laid, s.rng);
     const impacts = aims.map(p => {
       const r = w.scatter * Math.sqrt(s.rng.next()), t = s.rng.next() * 2 * Math.PI;
       return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r };
     });
     const flight = a.pass ? flightOf(`f${s.flown++}`, a.id, a.pass, laid, s.time, impactAt) : null;
     if (flight) { flight.side = breakSide(s, flight); s.flights.push(flight); }
-    s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}) });
+    s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}), ...(plan ? { houses: plan.map(h => h.id) } : {}) });
   }
   const left = s.rounds[a.id]!;
   left[w.id] = (left[w.id] ?? 0) - 1;
@@ -439,7 +481,11 @@ export function step(s: Battle, b: Balance): void {
   s.flights = s.flights.filter(f => !downed.has(f.id) && s.time < f.endAt);
   // An aircraft shot down leaves the fleet (it can be bought again).
   if (downed.size) s.fleet = s.fleet.filter(a => !a.pass || (s.airHp[a.id] ?? 0) > 0);
-  for (const k of s.strikes.filter(q => q.at <= s.time)) { const w = weaponOfAsset(s, k.asset); for (const p of k.impacts) burst(s, w.radius, w.damage, p, b.column.body, k.id); }
+  for (const k of s.strikes.filter(q => q.at <= s.time)) {
+    const w = weaponOfAsset(s, k.asset);
+    // Paratroopers land (each glides to a building, or is lost); anything else bursts.
+    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id); });
+  }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
   // An asset emptied and past its rearm has all its rounds again.

@@ -131,15 +131,22 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
+  await model('packed/props/occupied.glb', ['assets/props/occupied/occupied.glb'], 'etc1s', ['assets/props/occupied/occupied_albedo.png']);
   // The battle shelf's rail, its money and stars ends (depot units): walnut and cork from SINNON, normals UASTC.
   await model('packed/props/shelf.glb', ['assets/props/shelfrail/shelf.glb'], 'uastc', ['albedo', 'normal', 'orm'].flatMap(m => [`assets/props/shelfrail/shelf_wood_${m}.png`, `assets/props/shelfrail/shelf_cork_${m}.png`]));
   // The HUD's pocket stopwatch: real size, its one chrome scratch map at 512 (drawn about 180 px tall).
   await model('packed/props/stopwatch.glb', ['assets/props/stopwatch/stopwatch.glb'], 'etc1s', ['assets/props/stopwatch/stopwatch_orm.png'], 512);
+  // The paratroopers' parachutes (no one under them): the ram-air canopy and the collapsed chutes on the ground; no textures.
+  await model('packed/props/canopy.glb', ['assets/props/parachute/canopy.glb'], 'none', []);
+  await model('packed/props/chute_ground.glb', ['assets/props/parachute/chute_ground.glb'], 'none', []);
   // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
   await model('packed/props/stands.glb', ['assets/props/shelf/stands.glb'], 'uastc', ['assets/props/shelf/stands_orm.png', ...['albedo', 'normal', 'orm'].map(m => `assets/props/shelf/stands_wood_${m}.png`)], 512);
   // The hit vignette beside the "!" (flak bursts, a smoke puff and its clip `hit`; the picked unit's own model goes under
   // its `mount`): no textures.
   await model('packed/props/hitvignette.glb', ['assets/props/hitvignette/hitvignette.glb'], 'none', []);
+  // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
+  await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
   rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });

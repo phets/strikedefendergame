@@ -168,41 +168,12 @@
       "light"
     ]
   },
-  "spots": [
-    {
-      "id": "q1",
-      "x": -120,
-      "y": 2374,
-      "heading": -1.569,
-      "kind": "field"
-    },
-    {
-      "id": "l1",
-      "x": 557,
-      "y": 2944,
-      "heading": 0.529,
-      "kind": "field"
-    },
-    {
-      "id": "l2",
-      "x": 818,
-      "y": 2991,
-      "heading": 0.398,
-      "kind": "field"
-    },
-    {
-      "id": "l3",
-      "x": 622,
-      "y": 3145,
-      "heading": 2.925,
-      "kind": "field"
-    }
-  ],
   "expects": [
     "heavy",
     "viper",
     "weasel",
-    "cobra"
+    "cobra",
+    "c130"
   ],
   "stars": [
     {

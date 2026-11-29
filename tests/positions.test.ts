@@ -43,10 +43,3 @@ describe('two positions', () => {
     expect(s.hold).toBe(s.holds[0]);
   });
 });
-
-describe('the east position’s prepared spots', () => {
-  it('are added to the table’s', () => {
-    const { balance: b } = startMission(g(), B, MISSIONS['geisa-4']!);
-    expect(b.spots!.map(s => s.id)).toEqual([...(B.spots ?? []).map(s => s.id), 'e1', 'e2']);
-  });
-});

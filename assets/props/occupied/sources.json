@@ -1,0 +1,7 @@
+{
+ "about": "What the strike game's occupied-house kit (video game assets) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_occupied.py", "licence": "the project's own"},
+ "measures": [{"what": "a 1.2 m window's sandbags, a 0.6 x 1.4 m shutter leaf, a 2.2 m flag pole, a VS-17 panel 1.8 x 0.6 m (fluorescent orange and cerise)", "from": "Rendering's brief of 2026-11-28 and general knowledge of the period's VS-17 marker panel"}],
+ "textures": [],
+ "note": "the atlas is painted by a seeded random in gen_occupied.py: no image sources"
+}

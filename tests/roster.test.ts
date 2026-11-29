@@ -27,7 +27,7 @@ describe('the roster', () => {
     expect(shopOf(SHIPPED).map(i => i.asset)).toEqual(SHIPPED.assets.map(a => a.id));
   });
   it('names each aircraft’s 3D model, kept by its copies and by one shot down', () => {
-    expect(SHIPPED.assets.filter(a => a.pass).map(a => a.model)).toEqual(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1']);
+    expect(SHIPPED.assets.filter(a => a.pass).map(a => a.model)).toEqual(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1', 'c130']);
     const s = newBattle([route], { ...SHIPPED, fleet: { start: ['viper', 'viper'] } }, 1);
     expect(s.fleet.map(a => modelOf(s, a.id))).toEqual(['f16', 'f16']);
     s.fleet = [];
@@ -109,7 +109,8 @@ describe('the roster', () => {
   });
   it('the warning is what happens, for every aircraft over gun and launcher', () => {
     for (const a of SHIPPED.assets.filter(q => q.pass)) {
-      const b = withColumn(['zsu234', 'sa9']), s = parked(b), before = s.airHp[a.id]!;
+      // (A row of houses under the line, so the C-130's drop may be released there: src/rules/ground.ts dropPlan.)
+      const b = { ...withColumn(['zsu234', 'sa9']), spots: Array.from({ length: 16 }, (_, k) => ({ id: `h${k}`, x: 20 + k * 20, y: 0, heading: 0, kind: 'building' as const })) }, s = parked(b), before = s.airHp[a.id]!;
       const f = forecastPass(s, b, a, a.weapon, { x: 100, y: 0 }, { x: 190, y: 0 })!;
       orderStrike(s, a, a.weapon, { x: 100, y: 0 }, { x: 190, y: 0 });
       for (let k = 0; k < 60 * 50; k++) step(s, b);
