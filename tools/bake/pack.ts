@@ -142,6 +142,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/props/chute_ground.glb', ['assets/props/parachute/chute_ground.glb'], 'none', []);
   // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
   await model('packed/props/stands.glb', ['assets/props/shelf/stands.glb'], 'uastc', ['assets/props/shelf/stands_orm.png', ...['albedo', 'normal', 'orm'].map(m => `assets/props/shelf/stands_wood_${m}.png`)], 512);
+  // The near-miss debris's wreck parts (plate, wheel, hatch) on one 512 set; the tears' hot mask is the vertex attribute _HOT.
+  await model('packed/debris/wreck.glb', ['assets/debris/wreck.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/debris/wreck_${m}.png`), 512);
   // The hit vignette beside the "!" (flak bursts, a smoke puff and its clip `hit`; the picked unit's own model goes under
   // its `mount`): no textures.
   await model('packed/props/hitvignette.glb', ['assets/props/hitvignette/hitvignette.glb'], 'none', []);
