@@ -1,11 +1,11 @@
 /**
- * The store opened from an empty stand (a video game): an item open to buy, short of money (unpainted, its price red) or
- * full (unpainted only); the rail's rise eased from sunk to risen.
+ * The store opened from an empty stand (a video game): an item open to buy, short of money (sunk, unlit, its price red)
+ * or full (sunk and unlit only); the rail's rise eased from sunk to risen.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { lookOf, riseOf } from '../src/ui/shelf/shelfStore';
+import { lookOf, riseOf, sinkOf, STORE } from '../src/ui/shelf/shelfStore';
 
 describe('the store', () => {
   it('looks open, short or full by the money', () => {
@@ -22,5 +22,10 @@ describe('the store', () => {
     expect(riseOf(0.25)).toBeLessThan(0.25);
     expect(riseOf(1)).toBe(1);
     expect(riseOf(2)).toBe(1);
+  });
+  it('sinks what cannot be bought, keeps what can on its stand', () => {
+    expect(sinkOf('open', false)).toBe(0);
+    expect(sinkOf('short', false)).toBe(STORE.sink.air);
+    expect(sinkOf('full', true)).toBe(STORE.sink.gun);
   });
 });

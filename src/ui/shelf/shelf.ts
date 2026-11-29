@@ -80,7 +80,7 @@ interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[];
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
  * it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
-export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void }, signal: AbortSignal) {
+export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void; onOpen?: (isOpen: boolean) => void }, signal: AbortSignal) {
   host.className = 'shelf';
   // (The shelf's width over its height, for what stands beside it: the stores' cap, src/ui/tray.css.)
   document.documentElement.style.setProperty('--shelf-aspect', PLACE.aspect.toFixed(3));
@@ -102,7 +102,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     return b;
   });
   // The store, from an empty stand (or R while one is empty).
-  const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal);
+  const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
   model.group.add(store.card);
   addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && assets.length < stands.length) store.toggle(); }, { signal });
   addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < Math.min(assets.length, stands.length)) pick(k); }, { signal });

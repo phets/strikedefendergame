@@ -315,7 +315,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const shelfHost = document.body.appendChild(document.createElement('div'));
   // The store, opened from an empty stand: an item bought is on its way (the rules take the purchase).
   const storeItems = shopOf(BALANCE).flatMap(i => { const a = BALANCE.assets.find(q => q.id === i.asset); return a ? [{ id: i.id, asset: a, price: i.price }] : []; });
-  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); } }, signal);
+  // (Time stands still while the store is open, the safer default: a choice for the owner. Closed, as it was.)
+  let wasPaused = false;
+  const onStore = (isOpen: boolean) => { if (isOpen) { wasPaused = clock.isPaused; clock.isPaused = true; } else if (!wasPaused && !isLost(battle)) clock.isPaused = false; };
+  const list = unitShelf(shelfModel, shelfHost, cardsOf(), pickAsset, { items: storeItems, buy: id => { buy(battle, id); }, onOpen: onStore }, signal);
   // The picture's own controls (the look view's aircraft window) pick as the cards do.
   view.listen?.({ pickAsset });
   /** The fleet's ids as the cards were last made: made again when it changes. */

@@ -2,13 +2,14 @@
  * The store, opened from an empty stand (a video game; the owner's brief of 2026-11-28, answer 17: "clicking an empty
  * stand opens the purchase; the choices appear as models"). A second walnut rail rises from behind the shelf, one bay
  * an item: each type that can be bought stands on its own stand as a desk model, with the rounds it comes with lit on
- * the stand's pips, and its callsign and price printed on the bay's card. What the money does not cover stands
- * unpainted, a dark grey kit, its price in red; with the money there but no place free, unpainted only. A press on a model buys it: it hops, and the bought
- * unit is on its way to the first empty stand (its ring filling white there). A press on an unpainted one shakes it. The
- * empty stand again, Escape, R, or a press anywhere else closes it; it closes itself when no stand is left empty.
+ * the stand's pips, and its callsign and price printed on the bay's card. What the money does not cover keeps its
+ * livery but sinks low on its stand, the stand's lamps out, its price in red; with the money there but no place free,
+ * sunk and unlit only. A press on a model buys it: it hops, and the bought unit is on its way to the first empty stand
+ * (its ring filling white there). A press on a sunk one shakes it. The empty stand again, Escape, R, or a press
+ * anywhere else closes it; it closes itself when no stand is left empty. Time stands still while it is open.
  *
  * Drawn in a scene of its own (lit as the room is) by its own camera into a picture of its own, on a card in the view's
- * overlay just above the shelf's, at the shelf's own scale. No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing and
+ * overlay just above the shelf's, 1.4 times the shelf's scale (it is there for a moment: its prices read at 1366 x 768). No sentence anywhere (docs/HOUSE-RULES.md 0b). Drawing and
  * input only: the rules take the purchase (src/rules/battle.ts buy).
  *
  * @module
@@ -24,12 +25,13 @@ export interface StoreItem { id: string; asset: AssetSpec; price: number }
 /** How the money stands for an item this frame (the panels' model's shop, src/game/hudModel.ts). */
 export interface StoreView { id: string; isAffordable: boolean; short: number }
 
-/** The store's rail: its margin past the bays at each side, m; how long it takes to rise or sink, s; how high above
- * the shelf's bottom it stands when open, as a share of the shelf's height; a press's hop, m and s; a refusal's shake,
- * rad and s. */
-export const STORE = { margin: 0.05, riseS: 0.22, lift: 0.9, hop: 0.03, hopS: 0.28, shake: 0.18, shakeS: 0.3 } as const;
-/** The tag's print (as the bays'): its canvas, px; the callsign's and the price's sizes, px; their inks. */
-const TAG = { w: 1024, h: 181, name: 118, price: 150, ink: '#14120e', short: '#a8281f', weight: 16 } as const;
+/** The store's rail: its margin past the bays at each side, m; its scale over the shelf's; how long it takes to rise
+ * or sink, s; how much of the shelf's height it overlaps when open; a press's hop, m and s; a refusal's shake, rad and
+ * s; how low a model it cannot buy sinks on its stand (an aircraft's, a gun's), m, and how fast, m/s. */
+export const STORE = { margin: 0.05, scale: 1.4, riseS: 0.22, overlap: 0.12, hop: 0.03, hopS: 0.28, shake: 0.18, shakeS: 0.3, sink: { air: 0.04, gun: 0.012 }, sinkRate: 0.25 } as const;
+/** The tag's print (as the bays'): its canvas, px; the callsign's and the price's sizes, px; their inks; the tag's
+ * scale over the file's. */
+const TAG = { w: 1024, h: 181, name: 132, price: 160, ink: '#14120e', short: '#a8281f', weight: 18, scale: 1.75 } as const;
 
 /** How an item looks for its money: open to buy, short of money (its price in red), or full (no place free). */
 export const lookOf = (v: StoreView | undefined): 'open' | 'short' | 'full' => (!v || v.isAffordable ? 'open' : v.short > 0 ? 'short' : 'full');
@@ -37,15 +39,9 @@ export const lookOf = (v: StoreView | undefined): 'open' | 'short' | 'full' => (
 /** Whether the store's rail is shown: a share of its rise, eased (0 sunk behind the shelf, 1 risen). */
 export const riseOf = (t: number): number => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
-/** What cannot be bought stands unpainted: a kit model in dark grey resin, its paint not yet on (a material of its own,
- * swapped in: the models' own paint ignores a change of colour). */
-const RESIN = new THREE.MeshStandardMaterial({ color: 0x3b3c3a, roughness: 0.78, metalness: 0 });
-/** A mesh's two paints: its own, and the resin (swapped). */
-interface Paint { mesh: THREE.Mesh; own: THREE.Material | THREE.Material[]; dim: THREE.Material | THREE.Material[] }
-
-/** One bay of the store: its item, its group, its stand, its model (once loaded) and its paints (its own and the resin), its tag's
+/** One bay of the store: its item, its group, its stand, its model (once loaded), how far it has sunk, m, its tag's
  * printer, and its last press (time and kind). */
-interface Bay { item: StoreItem; x: number; group: THREE.Object3D; stand: StandParts; model: THREE.Group | null; lit: Paint[]; print: (look: string) => Promise<void>; pressAt: number; isRefused: boolean; look: string }
+interface Bay { item: StoreItem; x: number; group: THREE.Object3D; stand: StandParts; model: THREE.Group | null; sunk: number; print: (look: string) => Promise<void>; pressAt: number; isRefused: boolean; look: string }
 
 /** The store in its own scene: its bays for `items` (aircraft first, then the guns), from 3D Models' files (`shelf`, the
  * stands' `standsFile`), lit by `env`. */
@@ -64,8 +60,8 @@ export function storeScene(items: readonly StoreItem[], shelf: THREE.Object3D, s
     stand.pips.forEach((p, j) => { p.visible = j < Math.min(6, rounds); const m = p.material as THREE.MeshStandardMaterial; m.emissive.set(0xffc870); m.emissiveIntensity = 1.6; });
     stand.shells.forEach(q => { q.visible = true; });
     const tag = partsNamed(group, /^tag$/)[0]!;
-    tag.scale.setScalar(1.5); tag.position.set(0, -0.003 * (1 - 1.5), 0.165 * (1 - 1.5));
-    return { item, x, group, stand, model: null, lit: [], print: printer(tag, item), pressAt: -1e9, isRefused: false, look: '' };
+    tag.scale.setScalar(TAG.scale); tag.position.set(0, -0.003 * (1 - TAG.scale), 0.165 * (1 - TAG.scale));
+    return { item, x, group, stand, model: null, sunk: 0, print: printer(tag, item), pressAt: -1e9, isRefused: false, look: '' };
   });
   return { scene, bays, width };
 }
@@ -86,44 +82,36 @@ function printer(tag: THREE.Object3D, item: StoreItem): (look: string) => Promis
   };
 }
 
-/** Bay `b`'s desk model loaded and stood on its stand, its meshes given their resin as well. */
+/** Bay `b`'s desk model loaded and stood on its stand, its pipelines built in the background. */
 export async function seat(b: Bay, renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
   const id = modelOf(b.item.asset), isGun = isGunOf(b.item.asset);
   const g = id ? await deskModel(id, SHELF.pitch * (isGun ? 0.95 : SHELF.unit)) : null;
   if (!g) return;
-  g.traverse(q => {
-    const mesh = q as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    b.lit.push({ mesh, own: mesh.material, dim: Array.isArray(mesh.material) ? mesh.material.map(() => RESIN) : RESIN });
-  });
   g.position.set(b.x, isGun ? SEAT.gun : SEAT.air, -0.02); g.rotation.set(0.08, -0.45, isGun ? 0 : 0.12);
-  // (Both paints' pipelines built in the background, never a frame's stall when the money changes; then the paint its
-  // look asks for.)
   scene.add(g);
-  for (const isLit of [false, true]) { paint(b, isLit); await renderer.compileAsync(scene, camera).catch(() => undefined); }
-  paint(b, b.look === 'open' || !b.look);
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
   b.model = g;
 }
 
-/** Bay `b`'s model in its own paint (`isLit`) or unpainted. */
-function paint(b: Bay, isLit: boolean): void {
-  for (const p of b.lit) p.mesh.material = isLit ? p.own : p.dim;
-}
-/** Bay `b` for money view `v` at time `now`, s: unpainted when it cannot be bought, its tag reprinted when that changes,
- * a press's hop or a refusal's shake; whether it still moves. */
-export function showBay(b: Bay, v: StoreView | undefined, now: number): boolean {
-  const look = lookOf(v);
+/** How low an item sits on its stand for its look: none when it can be bought, its sink otherwise, m. */
+export const sinkOf = (look: 'open' | 'short' | 'full', isGun: boolean): number => (look === 'open' ? 0 : STORE.sink[isGun ? 'gun' : 'air']);
+/** Bay `b` for money view `v` at time `now`, s (`dt` since the last): sunk and its stand's lamps out when it cannot be
+ * bought, its tag reprinted when that changes, a press's hop or a refusal's shake; whether it still moves. */
+export function showBay(b: Bay, v: StoreView | undefined, now: number, dt: number): boolean {
+  const look = lookOf(v), isGun = isGunOf(b.item.asset);
   if (look !== b.look) {
     b.look = look; void b.print(look);
-    paint(b, look === 'open');
+    for (const p of b.stand.pips) { const m = p.material as THREE.MeshStandardMaterial; m.emissiveIntensity = look === 'open' ? 1.6 : 0; }
   }
   const g = b.model;
   if (!g) return false;
-  const age = now - b.pressAt, isGun = isGunOf(b.item.asset), seatY = isGun ? SEAT.gun : SEAT.air;
+  const to = sinkOf(look, isGun), step = STORE.sinkRate * dt;
+  b.sunk = Math.abs(to - b.sunk) <= step ? to : b.sunk + Math.sign(to - b.sunk) * step;
+  const age = now - b.pressAt, seatY = isGun ? SEAT.gun : SEAT.air;
   const hop = !b.isRefused && age < STORE.hopS ? Math.sin((age / STORE.hopS) * Math.PI) * STORE.hop : 0;
   const shake = b.isRefused && age < STORE.shakeS ? Math.sin((age / STORE.shakeS) * Math.PI * 6) * STORE.shake * (1 - age / STORE.shakeS) : 0;
-  g.position.y = seatY + hop; g.rotation.y = -0.45 + shake;
-  return age < Math.max(STORE.hopS, STORE.shakeS);
+  g.position.y = seatY - b.sunk + hop; g.rotation.y = -0.45 + shake;
+  return age < Math.max(STORE.hopS, STORE.shakeS) || b.sunk !== to;
 }
 
 /** The store's own camera, picture and card: the card a share of the shelf's view's height tall, `aspect` wide over

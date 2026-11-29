@@ -15,7 +15,7 @@ export interface ShelfPlace { left: number; top: number; w: number; h: number; d
 
 /** The store for `items` on `renderer`, from 3D Models' files (`shelf`, `standsFile`) lit by `env`, its presses in
  * `host`: `buy(id)` called for a press on an item that can be bought. */
-export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Object3D; standsFile: THREE.Group; env: THREE.Texture }, items: readonly StoreItem[], buy: (id: string) => void, host: HTMLElement, signal: AbortSignal) {
+export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Object3D; standsFile: THREE.Group; env: THREE.Texture }, items: readonly StoreItem[], buy: (id: string) => void, host: HTMLElement, signal: AbortSignal, onOpen: (isOpen: boolean) => void = () => {}) {
   const { scene, bays, width } = storeScene(items, files.shelf, files.standsFile, files.env);
   // (At the shelf's own scale: the shelf's camera's view, as high at its target, over the store's width.)
   const high = 2 * new THREE.Vector3(0, 1.45, 2.14).distanceTo(new THREE.Vector3(0, 0.075, 0)) * Math.tan((9.6 * Math.PI) / 360);
@@ -42,7 +42,7 @@ export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Ob
   // (Escape closes the store only: taken first, before the pause panel's and the watch's own Escape.)
   addEventListener('keydown', e => { if (e.code === 'Escape' && isOpen) { toggle(false); e.stopImmediatePropagation(); } }, { signal, capture: true });
   /** Opens or closes it (`on`, or the other way). */
-  function toggle(on = !isOpen): void { isOpen = on; isStale = true; }
+  function toggle(on = !isOpen): void { if (on !== isOpen) onOpen(on); isOpen = on; isStale = true; }
   const v = new THREE.Vector3();
   return {
     card, toggle,
@@ -57,7 +57,8 @@ export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Ob
       for (const s of shop) views.set(s.id, s);
       const was = rise;
       rise = Math.min(1, Math.max(0, rise + (isOpen ? dt : -dt) / STORE.riseS));
-      const shareUp = riseOf(rise), h = at.h, w = Math.round(h * aspect), top = at.top + at.drop - shareUp * STORE.lift * h;
+      // (Larger than the shelf: sunk behind it, risen to stand on its top edge.)
+      const shareUp = riseOf(rise), h = Math.round(at.h * STORE.scale), w = Math.round(h * aspect), top = at.top + at.drop - shareUp * (h - STORE.overlap * at.h);
       card.visible = rise > 0;
       if (card.visible) at.put(card, at.left, top, w, h);
       const dpr = devicePixelRatio || 1, pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
@@ -65,7 +66,7 @@ export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Ob
       away.style.display = isOpen ? 'block' : 'none';
       let isMoving = rise !== was;
       bays.forEach((b, k) => {
-        isMoving = showBay(b, views.get(b.item.id), now) || isMoving;
+        isMoving = showBay(b, views.get(b.item.id), now, dt) || isMoving;
         v.set(b.x, 0.06, -0.02).project(camera);
         const x = at.left + ((v.x + 1) / 2) * w, side = (SHELF.pitch / (width + 2 * STORE.margin)) * w;
         Object.assign(buttons[k]!.style, { display: isOpen && rise === 1 ? 'block' : 'none', left: `${x - side / 2}px`, top: `${top}px`, width: `${side}px`, height: `${h * 0.8}px` });
