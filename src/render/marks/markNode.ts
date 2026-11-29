@@ -166,10 +166,14 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
   const [dist, along, normal] = shapeDistance(t0, t1, t2, q, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
-  const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4);
+  // (Each measure several branches read made a variable here, before any branch: a node first built inside a branch is
+  // declared there, and another branch reads the last shape's value. The pixel's distance in px, `dpx`, first built in
+  // the glow's branch for strokes, left a text's casing reading a stroke's distance from before, or none: its whole
+  // tiles darkened, the black squares by the "!".)
+  const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4).toVar(), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4).toVar();
   const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
   const isDome = kind.greaterThan(KIND.dome - 0.5);
-  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), isKeep = t0.y.greaterThan(15.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1)));
+  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), isKeep = t0.y.greaterThan(15.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
   // (A building's own faces: never faint, they are what is seen.)
@@ -237,7 +241,8 @@ function roofCover(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Nod
  * way across its line there: the cheap kinds' worked out and the shape's chosen (a branch on the kind drew only the first
  * kind right), then a glyph's (its cell read from `atlas`) and a curve's in their own branches, over the chosen. */
 function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, q: V2, atlas: THREE.TextureNode): [F, F, V2] {
-  const kind = t0.x, isScreen = t0.y.mod(2).greaterThan(0.5), a = vec2(t0.z, t0.w), b = vec2(t1.x, t1.y), c = vec2(t1.z, t1.w), TAU = Math.PI * 2;
+  // (The points made variables before any branch: built first in the dome's, the curve's read the last shape's.)
+  const kind = t0.x, isScreen = t0.y.mod(2).greaterThan(0.5), a = vec2(t0.z, t0.w).toVar(), b = vec2(t1.x, t1.y).toVar(), c = vec2(t1.z, t1.w).toVar(), TAU = Math.PI * 2;
   // A segment from a to b.
   const pa = q.sub(a), ba = b.sub(a), h = clamp(dot(pa, ba).div(dot(ba, ba).max(1e-9)), 0, 1);
   const segment = length(pa.sub(ba.mul(h))), segmentAlong = h.mul(length(ba)).add(c.x);
