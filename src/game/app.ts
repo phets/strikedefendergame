@@ -13,7 +13,7 @@ import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, placeUnit, rowOf, unitPlace } from '../rules/ground';
 import { spotBoardsSvg, spotsSvg } from '../ui/spots';
 import { waveEntrySvg } from '../ui/waveEntry';
-import { approachOf, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, vehiclesIn, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
@@ -34,7 +34,9 @@ import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
 import { threatSign } from '../ui/threatSign';
 import { columnsOf } from './columns';
-import { columnAimOf, signThreatOf, watchBox } from './aimView';
+import { paraOf } from './paraView';
+import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
+import { dropMarks, heldMarks } from '../ui/dropMarks';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
 import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
@@ -107,8 +109,20 @@ declare global {
       /** Where the first column's lead (`aa`: the first anti-aircraft vehicle) will be in `seconds` (the area's m), or
        * null (for the columns' pictures). */
       leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
+      /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
+      buyNow(id: string): boolean;
       /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */
       screenOf(x: number, y: number): { x: number; y: number } | null;
+      /** The last order released: whether the rules took it, whether the asset was ready and the money then, its asset,
+       * line and game time (the pictures' checks). */
+      lastOrder(): unknown;
+      /** A drop line near the camera's middle that every team of the picked asset can glide from to a free roof (the
+       * rules' dropPreview), as its press and release on the screen (px), or null (the drop's pictures). */
+      dropSpot(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
+      /** Lays a lost team's chute on the ground at the screen point (px), for a picture of one (a miss is rare). */
+      stageChute(px: number, py: number): boolean;
+      /** The paratroopers handed to the picture this frame (the drop's checks). */
+      paraNow(): unknown;
       /** The world's marks last sent: how many of each kind (the marks' checks). */
       markKinds(): Record<string, number>;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
@@ -294,6 +308,11 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
   const columns = columnMarker(), sign = threatSign();
+  /** The last order released (window.__strike.lastOrder). */
+  let lastOrder: unknown = null;
+  /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms; its fade, ms. */
+  let fieldOn = 0, fieldAt = 0;
+  const FIELD_FADE_MS = 200;
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
@@ -302,7 +321,11 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     callsign: () => callsignOf(asset()),
     others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? groupsOf().map(g => g.at) : [])],
-    approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); columns.release(); },
+    approach: () => approachOf(asset()), order: (a, z) => {
+      const ready = isReady(battle, asset(), weapon()), money = battle.money;
+      lastOrder = { ok: orderStrike(battle, asset(), weapon(), a, z), ready, money, asset: asset().id, start: a, end: z, time: battle.time };
+      columns.release();
+    },
     get inWorld() { return !!view.marks; },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
     holes: () => columns.holes(),
@@ -520,11 +543,25 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    lastOrder: () => lastOrder,
+    paraNow: () => { const p = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
+    stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
+    dropSpot() {
+      const w = weapon(), mid = view.groundAt(innerWidth / 2, innerHeight / 2);
+      if (!w.drop || !mid) return null;
+      const near = (BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 40);
+      for (const sp of near) for (let k = 0; k < 8; k++) {
+        const h = (k * Math.PI) / 4, a = { x: sp.x - Math.sin(h) * 60, y: sp.y - Math.cos(h) * 60 }, b = { x: sp.x + Math.sin(h) * 60, y: sp.y + Math.cos(h) * 60 };
+        if (dropPreview(battle, asset(), w, a, b).every(t => !!t)) { const pa = view.project({ ...a, z: area.heightAt(a.x, a.y) }), pb = view.project({ ...b, z: area.heightAt(b.x, b.y) }); if (pa.isVisible && pb.isVisible) return { a: { x: pa.x, y: pa.y }, b: { x: pb.x, y: pb.y } }; }
+      }
+      return null;
+    },
     markKinds() {
       const d = view.marks?.gpu.shapes.image.data as Float32Array | undefined, n: Record<string, number> = {};
       if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
       return n;
     },
+    buyNow(id) { const a = BALANCE.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(BALANCE, w).aa)); if (!v) return null; const p = placeIn(battle, BALANCE, v, seconds); return { x: p.x, y: p.y }; },
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
@@ -628,7 +665,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     hud.stars = ending?.stars() ?? [];
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud };
+    const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud, para };
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();
@@ -651,7 +689,16 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     if (view.marks) {
       const aim = orders.aim(), now = performance.now(), e = marksNow().enemy, inks = { enemy: e.rgb, gun: e.gun, missile: e.missile };
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
-      columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim ? columnAimOf(aim) : null, inks, now);
+      // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
+      const drop = weapon().drop;
+      columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
+      if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, asset(), weapon(), battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
+      // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
+      fieldOn = Math.max(0, Math.min(1, fieldOn + (drop ? 1 : -1) * (now - (fieldAt || now)) / FIELD_FADE_MS));
+      fieldAt = now;
+      view.showField?.(fieldOn);
+      if (drop && fieldOn > 0) view.marks.setField((BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
+      heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
     }
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;

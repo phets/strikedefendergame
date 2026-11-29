@@ -4,8 +4,10 @@
  *
  * @module
  */
-import { typeOf, type Balance, type Battle } from '../rules/battle';
+import { dropPreview, orderAims, typeOf, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { isFree, rowOf, type Spot } from '../rules/ground';
 import { offset, type XY } from '../rules/pattern';
+import type { DropHouse, DropView, HeldHouse } from '../ui/dropMarks';
 import type { Aim } from '../ui/order';
 import type { ColumnAim } from '../ui/columnMarks';
 import type { SignThreat } from '../ui/threatSign';
@@ -53,4 +55,30 @@ export function watchBox(parts: Record<string, XY> | null, pad = 40): { x0: numb
   const pts = parts ? Object.values(parts) : [];
   if (!pts.length) return null;
   return { x0: Math.min(...pts.map(p => p.x)) - pad, y0: Math.min(...pts.map(p => p.y)) - pad, x1: Math.max(...pts.map(p => p.x)) + pad, y1: Math.max(...pts.map(p => p.y)) + pad };
+}
+
+/** How far round a drop's call the free roofs within reach are rimmed, past its teams' glide, m; and how many at most. */
+const REACHABLE = { past: 300, most: 40 } as const;
+
+/** A drop's call as its marks read it: the rules' own preview (dropPreview: the aims the order will draw, the houses
+ * its plan will make, null where it would be refused), with each house's outline and roof from `footprint` (a
+ * building's, by its index), and the free roofs round it. */
+export function dropViewOf(aim: Aim, a: AssetSpec, w: WeaponSpec, s: Battle, b: Balance, footprint: (k: number) => { ring: Float32Array; height: number } | null, heightAt: (x: number, y: number) => number): DropView {
+  const drop = w.drop!, spots = dropPreview(s, a, w, aim.start, aim.end), aims = orderAims(s, w, aim.laid);
+  const houseOf = (sp: Spot | null): DropHouse | null => {
+    const f = sp && sp.building !== undefined ? footprint(sp.building) : null;
+    return sp && f ? { ring: f.ring, centre: { x: sp.x, y: sp.y }, roof: heightAt(sp.x, sp.y) + f.height, high: f.height } : null;
+  };
+  const houses = spots.map(houseOf), taken = new Set(spots.map(sp => sp?.id)), centre = columnAimOf(aim).centre, reach = drop.glide + REACHABLE.past + aim.laid.length / 2;
+  const reachable = (b.spots ?? []).filter(sp => sp.kind === 'building' && !taken.has(sp.id) && isFree(s, sp.id) && Math.hypot(sp.x - centre.x, sp.y - centre.y) <= reach)
+    .slice(0, REACHABLE.most).map(houseOf).filter((h): h is DropHouse => !!h);
+  return { aims, houses, isValid: spots.every(sp => !!sp), reachable };
+}
+
+/** The houses our teams hold (units on a building place), each with its outline and what is left of its team. */
+export function heldOf(s: Battle, b: Balance, footprint: (k: number) => { ring: Float32Array; height: number } | null, heightAt: (x: number, y: number) => number): HeldHouse[] {
+  return s.units.flatMap(u => {
+    const sp = b.spots?.find(q => q.id === u.spot), f = u.hp > 0 && sp?.kind === 'building' && sp.building !== undefined ? footprint(sp.building) : null;
+    return sp && f ? [{ house: { ring: f.ring, centre: { x: sp.x, y: sp.y }, roof: heightAt(sp.x, sp.y) + f.height, high: f.height }, health: u.hp / Math.max(1, rowOf(b, u).hp) }] : [];
+  });
 }
