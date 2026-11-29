@@ -127,7 +127,7 @@ try {
     console.log(JSON.stringify(r));
     await page.close();
   } else if (cmd === 'compare') {
-    const out = a1, refs = a2, rows = process.argv.slice(6).map(r => r.split('='));
+    const out = a1, refs = a2, rows = process.argv.slice(5).map(r => r.split('='));
     const img = f => `data:image/${f.endsWith('.webp') ? 'webp' : 'png'};base64,${readFileSync(f).toString('base64')}`;
     const refFiles = readdirSync(refs).filter(f => /\.(png|webp|jpg)$/.test(f)).sort().map(f => join(refs, f));
     const cellW = 300, cellH = 210;
