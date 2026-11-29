@@ -23,7 +23,10 @@ const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEn
 const report = { query, shots: {}, errors: [] };
 let code = 0;
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  // (VIEW=1366x768: another screen size; LIVE=1: the call drawn while the battle runs, along the road over where the
+// column will be, twice, the long frames of each drag listed.)
+const [VW, VH] = (process.env.VIEW ?? '1280x720').split('x').map(Number);
+const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`columnShots: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`columnShots: ${m.text().slice(0, 400)}`); } });
   await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
@@ -58,6 +61,29 @@ try {
     console.log(`columnShots: ${name} kinds ${JSON.stringify(report.kinds[name])}`);
     if (timed) { report.shots[name] = await paces(1500); console.log(`columnShots: ${name} ${JSON.stringify(report.shots[name])}`); }
   };
+  if (process.env.LIVE) {
+    await page.keyboard.press('Space');
+    /** The gaps between frames over a drag along the road from the lead's place at T + 1.5 s to T − 6 s (its column's
+     * ghosts under it), and the drag held for a shot. */
+    const along = async (name, hold) => {
+      const ends = await page.evaluate(() => { const a = window.__strike.leadIn(6.5), b = window.__strike.leadIn(-1); return a && b ? [window.__strike.screenOf(a.x, a.y), window.__strike.screenOf(b.x, b.y)] : null; });
+      if (!ends || !ends[0] || !ends[1]) { console.log('columnShots: no road on the screen'); return; }
+      await page.evaluate(() => { window.__gaps = []; let last = performance.now(); const tick = () => { const n = performance.now(); window.__gaps.push([+(n - last).toFixed(1), +n.toFixed(0)]); last = n; if (window.__gaps.length < 600) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+      await page.mouse.move(ends[0].x, ends[0].y, { steps: 4 });
+      await page.mouse.down();
+      await page.mouse.move(ends[1].x, ends[1].y, { steps: 25 });
+      if (hold) await shot(name, 300, false);
+      await page.mouse.up({ button: 'left' });
+      const long = await page.evaluate(() => window.__gaps.filter(([g]) => g > 30));
+      console.log(`columnShots: ${name} long frames ${JSON.stringify(long)}`);
+    };
+    await page.evaluate(() => { window.__strike.setMoney(9999); window.__strike.pickType('hog'); });
+    await along('live-drag-1', true);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(4000);
+    await page.evaluate(() => { window.__strike.setMoney(9999); window.__strike.pickType('hog'); });
+    await along('live-drag-2', true);
+  } else {
   await shot('off');
   await page.mouse.move(mid.x, mid.y, { steps: 5 });
   await shot('hover');
@@ -74,7 +100,8 @@ try {
   await page.mouse.move(mid.x, mid.y, { steps: 5 });
   await shot('live');
   // (A drop: the teams landed and their houses held, the battle run on HELD_MS.)
-  if (PICK !== 'hog') { await page.mouse.move(20, 700); console.log(`columnShots: strikes after the release ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced(), money: window.__strike.money() }))}`); await page.waitForTimeout(Number(process.env.HELD_MS ?? 90000)); console.log(`columnShots: then ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced() }))}`); await shot('held'); }
+  if (PICK !== 'hog') { await page.mouse.move(20, VH - 20); console.log(`columnShots: strikes after the release ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced(), money: window.__strike.money() }))}`); await page.waitForTimeout(Number(process.env.HELD_MS ?? 90000)); console.log(`columnShots: then ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced() }))}`); await shot('held'); }
+  }
 } finally {
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
   await browser.close();

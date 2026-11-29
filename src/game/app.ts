@@ -110,6 +110,8 @@ declare global {
       leadIn(seconds: number, aa?: boolean): { x: number; y: number } | null;
       /** Has asset `id` join the fleet at the next step, unbought (the drop's pictures); false when there is none. */
       buyNow(id: string): boolean;
+      /** Ground point (x, y) on the screen, px, or null behind the camera (the marks' pictures). */
+      screenOf(x: number, y: number): { x: number; y: number } | null;
       /** The world's marks last sent: how many of each kind (the marks' checks). */
       markKinds(): Record<string, number>;
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
@@ -309,6 +311,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     approach: () => approachOf(asset()), order: (a, z) => { orderStrike(battle, asset(), weapon(), a, z); columns.release(); },
     get inWorld() { return !!view.marks; },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
+    holes: () => columns.holes(),
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     vehiclesIn: dt => vehiclesIn(battle, BALANCE, dt),
     forecast: (a, z) => {
@@ -519,6 +522,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
+    screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     markKinds() {
       const d = view.marks?.gpu.shapes.image.data as Float32Array | undefined, n: Record<string, number> = {};
       if (d) for (let k = 0; k < d.length; k += 20) { if (!d[k] && !d[k + 2] && !d[k + 3]) continue; n[d[k]!] = (n[d[k]!] ?? 0) + 1; }
