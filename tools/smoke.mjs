@@ -224,9 +224,8 @@ try {
   // The early call as a player makes it (the stars early n need it reachable from the HUD, not only from the bots'
   // direct call), on a fresh page of the same build, so the real call (the first wave in at once) changes nothing the
   // checks above timed: paused on the clear field before the first wave, the wave card's time strip, gold while the
-  // call is open, pressed where it is; one call counted. CALL_REQUIRED is false until the wave board draws a pressable
-  // strip (#274); a strip that is reported must work either way.
-  const CALL_REQUIRED = false;
+  // call is open, pressed where it is; one call counted (the wave board's strip, #274, must be there).
+  const CALL_REQUIRED = true;
   let calls = 'none pressable';
   const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   fresh.on('pageerror', e => errors.push(String(e)));
