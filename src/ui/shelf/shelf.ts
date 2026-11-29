@@ -24,7 +24,7 @@ import { isHudAway } from '../feedback';
 import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
 import { moneyEnd, starsEnd } from './shelfEnds';
-import { damageOf, scorched } from './scorch';
+import { damageOf, preloadScorch, scorched } from './scorch';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
 
@@ -40,6 +40,8 @@ export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it. */
 export async function loadShelf(renderer: THREE.WebGPURenderer) {
   const { scene, stands, money, stars, shelf, standsFile } = await shelfScene(renderer);
+  // (The aircraft's damage masks read and sent now, behind the table: never at the battle's start.)
+  await preloadScorch(renderer);
   const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
@@ -164,8 +166,11 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
         s.points = []; g.traverse(o => { if (/^smoke_\d+$/.test(o.name)) s.points.push(o); });
         s.points.sort((p, q) => Number(p.name.slice(6)) - Number(q.name.slice(6))); s.points.length = Math.min(SMOKES, s.points.length);
         // (Shown once its pipelines are built, in the background: never a frame's stall for a new model.)
-        g.visible = false; model.scene.add(g);
-        void model.renderer.compileAsync(model.scene, own).catch(() => undefined).then(() => { s.isBuilt = true; isStale = true; });
+        // (Seen by the build as it is asked for, its scorched paint among it, then hidden until it is done.)
+        model.scene.add(g);
+        const built = model.renderer.compileAsync(model.scene, own).catch(() => undefined);
+        g.visible = false;
+        void built.then(() => { s.isBuilt = true; isStale = true; });
       });
     });
     isStale = true;
