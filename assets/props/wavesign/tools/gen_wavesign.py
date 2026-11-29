@@ -85,6 +85,11 @@ bm = bmesh.new()
 box(bm, (0, FRONT + T / 2, MID - HZ), (PLATE, T, PLATE))
 bmesh.ops.bevel(bm, geom=[e for e in bm.edges if abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-6 and e.verts[0].co.y < FRONT + 1e-6],
                 offset=0.012, segments=1, affect="EDGES")
+# The plate's front opened behind the face: the face's dent (1.8 cm) then lies inside the plate's thickness (2.2 cm)
+# instead of behind a flat front that showed through it; the rim round it stays.
+front = [f for f in bm.faces if f.normal.y < -0.99 and abs(f.calc_center_median().y - FRONT) < 1e-5 and f.calc_area() > 0.5]
+inner = bmesh.ops.inset_region(bm, faces=front, thickness=(PLATE - 2 * 0.012 - SIDE) / 2, use_even_offset=True)
+bmesh.ops.delete(bm, geom=front, context="FACES")
 for x in (-1, 1):
     for z in (-1, 1):
         c = Vector((x * (SIDE / 2 + 0.034), FRONT - 0.001, MID - HZ + z * (SIDE / 2 + 0.034)))
@@ -99,7 +104,9 @@ bmesh.ops.create_grid(bm, x_segments=N, y_segments=N, size=SIDE / 2)
 uvl = bm.loops.layers.uv.new("UVMap")
 for f in bm.faces:
     for l in f.loops:
-        l[uvl].uv = (l.vert.co.x / SIDE + 0.5, l.vert.co.y / SIDE + 0.5)
+        # (glTF's v runs down from the image's top, Blender's up: written flipped here, so in the file v runs up, 0 at
+        # the square's foot, as printOn reads it, y = 1 - v.)
+        l[uvl].uv = (l.vert.co.x / SIDE + 0.5, 0.5 - l.vert.co.y / SIDE)
 DENT = Vector((0.24, -0.27)); DR, DD = 0.2, 0.018                                 # where (face units from the middle), how wide, how deep
 for v in bm.verts:
     d = (Vector((v.co.x, v.co.y)) - DENT).length
