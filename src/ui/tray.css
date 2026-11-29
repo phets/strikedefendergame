@@ -2,13 +2,13 @@
    height). */
 
 /* The one request control: a round rubber cap at the shelf's left end, pressed while the tray is open. */
-.request { position: fixed; left: calc(15vh * 5.95 + 20px); bottom: 2.6em; z-index: 3; width: 9em; height: 9em; cursor: pointer; background: var(--kit-cap-up-bg); filter: drop-shadow(0 .6em .5em rgba(var(--kit-shadow-rgb), .7)); transition: transform var(--kit-t-snap), filter var(--kit-t-snap); }
+.request { position: fixed; left: calc(15vh * var(--shelf-aspect, 5.95) + 20px); bottom: 2.6em; z-index: 3; width: 9em; height: 9em; cursor: pointer; background: var(--kit-cap-up-bg); filter: drop-shadow(0 .6em .5em rgba(var(--kit-shadow-rgb), .7)); transition: transform var(--kit-t-snap), filter var(--kit-t-snap); }
 .request.open { transform: translateY(.25em) scale(.97); filter: drop-shadow(0 .2em .25em rgba(var(--kit-shadow-rgb), .8)); background-image: var(--kit-plate-cap-down); }
 .request svg { position: absolute; inset: 31%; width: 38%; height: 38%; color: var(--kit-cap-ink); opacity: .9; transition: color var(--kit-t-quick), transform var(--kit-t); }
 .request.open svg { color: var(--kit-cerise); transform: rotate(45deg); }
 
 /* Open, the world dims a little behind the tray, and a press on it closes the tray. */
-.tray { position: fixed; inset: 0; z-index: 2; visibility: hidden; pointer-events: none; transition: visibility 0s var(--kit-t); }
+.tray { position: fixed; inset: 0; z-index: 4; visibility: hidden; pointer-events: none; transition: visibility 0s var(--kit-t); }
 .tray.open { visibility: visible; pointer-events: auto; transition: none; }
 .tray .dim { position: absolute; inset: 0; opacity: 0; transition: opacity var(--kit-t); background: var(--kit-dim); }
 .tray.open .dim { opacity: 1; }

@@ -28,7 +28,7 @@ import { moneyEnd, starsEnd } from './shelfEnds';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
-const PLACE = { share: 0.15, aspect: 5.95, left: 6, bottom: 2, depth: 1 } as const;
+const PLACE = { share: 0.15, aspect: (SHELF_W + 0.09) / 0.4267, left: 6, bottom: 2, depth: 1 } as const;
 /** The picked aircraft's hold over its stand: how high, m; its bank, rad; its bob, m and per second. */
 const HOLD = { up: 0.08, bank: -0.26, bob: 0.006, rate: 1.3 } as const;
 /** The guns' models by battery (the cards' own). */
@@ -89,6 +89,8 @@ interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[];
  * to place it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
 export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, signal: AbortSignal) {
   host.className = 'shelf';
+  // (The shelf's width over its height, for what stands beside it: the stores' cap, src/ui/tray.css.)
+  document.documentElement.style.setProperty('--shelf-aspect', PLACE.aspect.toFixed(3));
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { stands, card, camera: own, picture } = model;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;

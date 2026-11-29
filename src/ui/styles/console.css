@@ -111,7 +111,7 @@
 :root[data-style="console"] .assets .rail span { flex: 1 1 0; width: auto; font-size: 1.85em; color: #d6dbd6; text-shadow: none; }
 
 /* ---- The STORES key: the desk's left end module, lying on its slope; lit while the stores are open. ---- */
-:root[data-style="console"] .request { left: calc(15vh * 5.95 + 20px); bottom: 1.6em; width: 7.4em; height: 9em; transform-origin: 50% 100%; transform: perspective(60em) rotateX(24deg); filter: none; background: var(--console-plate-key-up) center / 100% 100% no-repeat; transition: none; }
+:root[data-style="console"] .request { left: calc(15vh * var(--shelf-aspect, 5.95) + 20px); bottom: 1.6em; width: 7.4em; height: 9em; transform-origin: 50% 100%; transform: perspective(60em) rotateX(24deg); filter: none; background: var(--console-plate-key-up) center / 100% 100% no-repeat; transition: none; }
 :root[data-style="console"] .request::after { content: "STORES"; left: 0; right: 0; top: auto; bottom: 1.3em; text-align: center; font-size: 1.6em; letter-spacing: .04em; color: var(--con-a-core); }
 :root[data-style="console"] .request svg { inset: 1.5em 2.2em auto; width: 3em; height: 3em; color: var(--con-a-core); }
 :root[data-style="console"] .request.open { transform: perspective(60em) rotateX(24deg); filter: none; background-image: var(--console-plate-key-lit); }
