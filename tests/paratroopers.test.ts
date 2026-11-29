@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
+import { dropPreview, newBattle, orderAims, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
 import { dropPlan, dropTargets, isFree, placesNear, PLACE_REACH } from '../src/rules/ground';
+import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules: paratroopers from a C-130 (the owner, 2026-11-28). One straight road of 3 km from the east to
@@ -62,6 +63,30 @@ describe('paratroopers', () => {
     expect(dropTargets(s, b, [{ x: 1000, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 0 }], DROP, 0).map(p => p?.id ?? null)).toEqual(['h0', 'h1', null]);
     // Out of reach once the scatter is kept in hand.
     expect(dropPlan(s, b, [{ x: 1500, y: -DROP.glide + 5 }], DROP, 10)).toBeNull();
+  });
+
+  it('the preview lights the houses the order then takes: the same aims, drawn once, for any state of the dice', () => {
+    // Houses every 30 m along the road: which a team gets depends on where the stick's random spacing puts it.
+    const b = table(houses(...Array.from({ length: 30 }, (_, k) => 1100 + 30 * k)));
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = newBattle([route], b, seed), a = s.fleet[0]!;
+      s.money = 1000;
+      // Some draws used first, as a battle running would.
+      for (let k = 0; k < seed; k++) s.rng.next();
+      const from = { x: 1300, y: 0 }, to = { x: 1600, y: 0 };
+      const shown = dropPreview(s, a, a.weapon, from, to).map(h => h?.id ?? null), state = s.rng.state;
+      const aims = orderAims(s, a.weapon, layPattern(a.weapon.pattern, from, to, (a.approach * Math.PI) / 180));
+      // The preview draws nothing.
+      expect(s.rng.state).toBe(state);
+      expect(orderStrike(s, a, a.weapon, from, to)).toBe(shown.every(Boolean));
+      if (!shown.every(Boolean)) continue;
+      expect(s.strikes[0]!.houses).toEqual(shown);
+      // Each team comes down by the aim it was planned from (within its scatter), not by a second draw.
+      s.strikes[0]!.impacts.forEach((p, k) => expect(Math.hypot(p.x - aims[k]!.x, p.y - aims[k]!.y)).toBeLessThanOrEqual(a.weapon.scatter + 1e-9));
+      // And the teams come down in them.
+      run(s, b, C130.weapon.toImpact + 1);
+      expect(s.units.map(u => u.spot)).toEqual(shown);
+    }
   });
 
   it('a C-130 shot down before the release drops no one', () => {
