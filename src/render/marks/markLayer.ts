@@ -6,8 +6,10 @@
  * - **On the ground** (`ground`): segments, arcs, discs in the area's metres (x east, y north); each pixel's ground point
  *   rebuilt from the scene's depth, so a mark lies on the drawn slope; under a tree, a roof or behind a hill it is drawn
  *   faint, never hidden.
- * - **On the screen** (`screen`): segments, arcs, discs, triangles, rectangles in px (y down), held to a point in the
- *   world (`anchor`): faint when that point is hidden.
+ * - **On the screen** (`screen`): segments, arcs, discs, triangles, rectangles, text in px (y down), held to a point in
+ *   the world (`anchor`): faint when that point is hidden.
+ * - Both have quadratic curves (`quad`) and polylines (a polyline's dashes run on across its corners); the screen's
+ *   text and signs are cells of the faces' distance atlas (faces.ts).
  *
  * Each frame the marks' builders (src/ui/positionMarks.ts...) call `begin`, add their shapes in the order they lie, then
  * `end` with the camera: the shapes are binned into tiles (the ground's over the area round the patch, the screen's
@@ -16,9 +18,10 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { CELL, PICTURE_PX, layoutText, sharedAtlas, type Atlas, type TextSet } from './faces';
 
 /** The shapes' kinds (markNode.ts draws each). */
-export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5 } as const;
+export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7 } as const;
 /** Texels a shape takes in the shapes' texture, and the texture's size (SHAPE_ROW shapes a row). */
 export const TEXELS = 5, SHAPE_ROW = 64, SHAPE_ROWS = 32;
 /** The ground's tiles a side, and the screen's tile, px (TILES a side at most). */
@@ -33,26 +36,41 @@ export const HEIGHTS = 512;
 /** How a shape is drawn: its colour "r,g,b" and strength, its width (px on the screen at least; wider where `metres`
  * wide is), its dashes (px, on and off), its dark under-stroke (px wider each side, and how dark), its glow (0 none, 1
  * the style's), whether it is vital (shown faint and dashed where a hill, a wood or a roof hides it; the rest hide), and
- * what it is for (presses). A filled shape has no width. */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; id?: string }
+ * what it is for (presses), and whether it beats with the layer's `pulse` and flashes white with its `flash`
+ * (markUniforms). A filled shape has no width; a text's `casing` is its dark outline, px, and a glyph `hollow` is only
+ * a band that wide inside its edge (a ghost outside the pattern). A polyline's strength runs from `alpha` at its start
+ * to `fadeTo` at its end where that is given (the time strip, faint at the vehicle, strong at its ghost). A mark to
+ * `keep` keeps its colours through the pause's drain (the plan is made paused: markUniforms's `undrain…`). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; id?: string }
 
 /** A point, m (the ground) or px (the screen). */
 export interface Pt { x: number; y: number }
 
 /** One frame's shapes, kept for the presses. */
-interface Shape { space: 0 | 1; kind: number; p: number[]; ink: Ink; anchor: number }
+interface Shape { space: 0 | 1; kind: number; p: number[]; ink: Ink; anchor: number; goesOn?: boolean; bold?: number }
 
 /** The layer: the shapes' textures and the frame's shapes. */
 export interface MarkLayer {
   /** The textures and numbers markNode.ts reads. */
   readonly gpu: MarkGpu;
   begin(): void;
-  /** The ground's shapes, m: a segment, an arc (from and to in turns from north, clockwise), a filled disc. */
-  ground: { segment(a: Pt, b: Pt, ink: Ink): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink): void; disc(c: Pt, r: number, ink: Ink): void };
+  /** The ground's shapes, m: a segment, an arc (from and to in turns from north, clockwise), a filled disc, a quadratic
+   * curve from `a` to `b` pulled toward `via`, a polyline. */
+  ground: { segment(a: Pt, b: Pt, ink: Ink): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink): void; disc(c: Pt, r: number, ink: Ink): void; quad(a: Pt, via: Pt, b: Pt, ink: Ink): void; polyline(points: readonly Pt[], ink: Ink): void };
   /** The screen's shapes, px (from `anchor`'s point on the screen where one is given: anchorAt's; else from the screen's
    * top left): a segment, an arc (turns from +x toward +y),
-   * a filled disc, a filled triangle, a rectangle (filled where `ink.width` is not given; corners rounded `round` px). */
-  screen: { segment(a: Pt, b: Pt, ink: Ink, anchor?: number): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink, anchor?: number): void; disc(c: Pt, r: number, ink: Ink, anchor?: number): void; triangle(a: Pt, b: Pt, c: Pt, ink: Ink, anchor?: number): void; rect(c: Pt, half: Pt, round: number, ink: Ink, anchor?: number): void };
+   * a filled disc, a filled triangle, a rectangle (filled where `ink.width` is not given; corners rounded `round` px), a
+   * quadratic curve, a polyline, a text at `at` (the middle of its capitals' height; `set.align`'s end there) and one
+   * sign (a character of a face: the run-in's "!"). Text the atlas has not got yet is left out. */
+  screen: {
+    segment(a: Pt, b: Pt, ink: Ink, anchor?: number): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink, anchor?: number): void; disc(c: Pt, r: number, ink: Ink, anchor?: number): void;
+    triangle(a: Pt, b: Pt, c: Pt, ink: Ink, anchor?: number): void; rect(c: Pt, half: Pt, round: number, ink: Ink, anchor?: number): void;
+    quad(a: Pt, via: Pt, b: Pt, ink: Ink, anchor?: number): void; polyline(points: readonly Pt[], ink: Ink, anchor?: number): void;
+    text(at: Pt, text: string, set: TextSet & { ink: Ink }, anchor?: number): void; glyph(at: Pt, name: string, set: { px: number; ink: Ink; face?: TextSet['face'] }, anchor?: number): void;
+    /** A picture of the atlas (faces.ts loadPictures) centred on `at`, `px` wide (its longer side), mirrored by `flip`;
+     * false when the atlas has not got it (the caller draws something plainer). */
+    picture(at: Pt, name: string, set: { px: number; flip?: boolean; bold?: number; ink: Ink }, anchor?: number): boolean;
+  };
   /** A point in the world (m, z up) the screen's shapes are held to: faint where the scene hides it. -1 when full. */
   anchorAt(p: { x: number; y: number; z: number }): number;
   /** The frame's shapes binned and sent, seen by `camera` on a view `w` × `h` px. */
@@ -67,13 +85,19 @@ export interface MarkLayer {
 
 /** What the last pass reads. */
 export interface MarkGpu {
-  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture;
+  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
   box: { x0: number; y0: number; size: number };
 }
 
 /** A colour "r,g,b" as 0 to 1. */
 const rgbOf = (s: string): [number, number, number] => { const [r = 0, g = 0, b = 0] = s.split(',').map(Number); return [r / 255, g / 255, b / 255]; };
+
+/** A quadratic curve's points, its pull moved a hair off a straight line (the shader's closed form needs a bend). */
+function curve(a: Pt, via: Pt, b: Pt): number[] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y), bend = Math.hypot(a.x - 2 * via.x + b.x, a.y - 2 * via.y + b.y), nudge = bend < 1e-3 * len ? 2e-3 * len : 0;
+  return [a.x, a.y, via.x - ((b.y - a.y) / Math.max(len, 1e-9)) * nudge, via.y + ((b.x - a.x) / Math.max(len, 1e-9)) * nudge, b.x, b.y];
+}
 
 /** A float texture `w` × `h` of `channels`. */
 function floatTexture(w: number, h: number, channels: 1 | 4): THREE.DataTexture {
@@ -83,16 +107,34 @@ function floatTexture(w: number, h: number, channels: 1 | 4): THREE.DataTexture 
   return t;
 }
 
-/** The layer over `box` (the area's metres round the patch: its ground tiles and heights). */
-export function markLayer(box: { x0: number; y0: number; size: number }): MarkLayer {
+/** The layer over `box` (the area's metres round the patch: its ground tiles and heights), its text from `atlas`. */
+export function markLayer(box: { x0: number; y0: number; size: number }, atlas: Atlas = sharedAtlas()): MarkLayer {
   const gpu: MarkGpu = {
     shapes: floatTexture(SHAPE_ROW * TEXELS, SHAPE_ROWS, 4), heads: floatTexture(TILES * 2, TILES, 4), list: floatTexture(LIST_ROW, LIST_ROWS, 1),
-    anchors: floatTexture(ANCHORS, 1, 4), box,
+    anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,
     heights: new THREE.DataTexture(new Uint16Array(HEIGHTS * HEIGHTS), HEIGHTS, HEIGHTS, THREE.RedFormat, THREE.HalfFloatType),
   };
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
   const shapes: Shape[] = [], anchors: { x: number; y: number; z: number }[] = [];
   const add = (space: 0 | 1, kind: number, p: number[], ink: Ink, anchor = -1) => { if (shapes.length < SHAPE_ROW * SHAPE_ROWS) shapes.push({ space, kind, p, ink, anchor }); };
+  // (A polyline's segments carry how far along it each starts, so its dashes run on.)
+  const polyline = (space: 0 | 1, points: readonly Pt[], ink: Ink, anchor?: number) => {
+    const total = points.reduce((t, b, k) => (k ? t + Math.hypot(b.x - points[k - 1]!.x, b.y - points[k - 1]!.y) : 0), 0) || 1;
+    let along = 0;
+    for (let k = 1; k < points.length; k++) {
+      const a = points[k - 1]!, b = points[k]!, mid = (along + Math.hypot(b.x - a.x, b.y - a.y) / 2) / total;
+      add(space, KIND.segment, [a.x, a.y, b.x, b.y, along, 0], ink.fadeTo === undefined ? ink : { ...ink, alpha: (ink.alpha ?? 1) + (ink.fadeTo - (ink.alpha ?? 1)) * mid }, anchor);
+      // (Every segment but the last goes on into the next: the shader lays them as one, the strongest at each pixel.)
+      if (k < points.length - 1 && shapes.length) shapes[shapes.length - 1]!.goesOn = true;
+      along += Math.hypot(b.x - a.x, b.y - a.y);
+    }
+  };
+  const text = (at: Pt, str: string, set: TextSet & { ink: Ink }, anchor?: number) => {
+    for (const g of layoutText(atlas, str, set)) {
+      add(1, KIND.glyph, [at.x + g.x0, at.y + g.y0, at.x + g.x1, at.y + g.y1, g.cell.u0, g.cell.v0, g.cell.u1, g.cell.v1], set.ink, anchor);
+      if (g.bold && shapes.length) shapes[shapes.length - 1]!.bold = g.bold;
+    }
+  };
   /** The shapes last sent (the presses look at what is on the screen). */
   let sentShapes: Shape[] = [];
   let lastSent = -1, heightAt: (x: number, y: number) => number = () => 0;
@@ -103,6 +145,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }): MarkLa
       segment: (a, b, ink) => add(0, KIND.segment, [a.x, a.y, b.x, b.y, 0, 0], ink),
       arc: (c, r, from, to, ink) => add(0, KIND.arc, [c.x, c.y, r, from, to, 0], ink),
       disc: (c, r, ink) => add(0, KIND.disc, [c.x, c.y, r, 0, 0, 0], ink),
+      quad: (a, via, b, ink) => add(0, KIND.quad, curve(a, via, b), ink),
+      polyline: (points, ink) => polyline(0, points, ink),
     },
     screen: {
       segment: (a, b, ink, anchor) => add(1, KIND.segment, [a.x, a.y, b.x, b.y, 0, 0], ink, anchor),
@@ -110,6 +154,18 @@ export function markLayer(box: { x0: number; y0: number; size: number }): MarkLa
       disc: (c, r, ink, anchor) => add(1, KIND.disc, [c.x, c.y, r, 0, 0, 0], ink, anchor),
       triangle: (a, b, c, ink, anchor) => add(1, KIND.triangle, [a.x, a.y, b.x, b.y, c.x, c.y], ink, anchor),
       rect: (c, half, round, ink, anchor) => add(1, KIND.rect, [c.x, c.y, half.x, half.y, round, 0], ink, anchor),
+      quad: (a, via, b, ink, anchor) => add(1, KIND.quad, curve(a, via, b), ink, anchor),
+      polyline: (points, ink, anchor) => polyline(1, points, ink, anchor),
+      text,
+      glyph: (at, name, set, anchor) => text(at, name, { face: set.face ?? 'stencil', px: set.px, align: 'centre', ink: set.ink }, anchor),
+      picture: (at, name, set, anchor) => {
+        const cell = atlas.cells.get(`pic:${name}`), half = (set.px * CELL) / PICTURE_PX / 2;
+        if (!cell) return false;
+        add(1, KIND.glyph, [at.x - half, at.y - half, at.x + half, at.y + half, set.flip ? cell.u1 : cell.u0, cell.v0, set.flip ? cell.u0 : cell.u1, cell.v1], set.ink, anchor);
+        // (Grown by `bold` px: a rim or a shadow under the silhouette itself.)
+        if (set.bold && shapes.length) shapes[shapes.length - 1]!.bold = set.bold;
+        return true;
+      },
     },
     anchorAt(p) { if (anchors.length >= ANCHORS) return -1; anchors.push(p); return anchors.length - 1; },
     end(camera, w, h) {
@@ -151,7 +207,7 @@ function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: num
   // (A shape held to an anchor is given from it, px: placed where the camera drawing this frame sees the anchor, so it
   // never lags the world.)
   for (const s of shapes) if (s.space === 1 && s.anchor >= 0) {
-    const ax = a[s.anchor * 4]! * w, ay = a[s.anchor * 4 + 1]! * h, n = s.kind === KIND.triangle ? 3 : s.kind === KIND.segment ? 2 : 1;
+    const ax = a[s.anchor * 4]! * w, ay = a[s.anchor * 4 + 1]! * h, n = s.kind === KIND.triangle || s.kind === KIND.quad ? 3 : s.kind === KIND.segment || s.kind === KIND.glyph ? 2 : 1;
     for (let j = 0; j < n; j++) { s.p[2 * j] = s.p[2 * j]! + ax; s.p[2 * j + 1] = s.p[2 * j + 1]! + ay; }
   }
   shapes.forEach((s, k) => writeShape(data, k, s));
@@ -161,11 +217,12 @@ function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: num
   return hashOf(data, shapes.length * TEXELS * 4 + SHAPE_ROW * TEXELS * 4, hashOf(heads, heads.length, hashOf(a, anchors.length * 4, w * 7919 + h)));
 }
 
-/** Shape `k` into the shapes' texture: kind, space, points; widths, colour, dashes, casing, anchor. */
+/** Shape `k` into the shapes' texture: kind, space (and vital, pulse), points; widths (a glyph's cell's far corner),
+ * colour, dashes, casing, anchor. */
 function writeShape(data: Float32Array, k: number, s: Shape): void {
   const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, [r, g, b] = rgbOf(i.rgb);
-  const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind;
-  data.set([kind, s.space + (i.vital ? 2 : 0), s.p[0]!, s.p[1]!, s.p[2]!, s.p[3]!, s.p[4]!, s.p[5]!, (i.width ?? 0) / 2, (i.metres ?? 0) / 2, s.anchor, i.glow ?? 0, r, g, b, i.alpha ?? 1, i.dash?.[0] ?? 0, i.dash?.[1] ?? 0, i.casing ?? 0, i.under ?? 0], at);
+  const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind, glyph = s.kind === KIND.glyph;
+  data.set([kind, s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0), s.p[0]!, s.p[1]!, s.p[2]!, s.p[3]!, s.p[4]!, s.p[5]!, glyph ? s.p[6]! : (i.width ?? 0) / 2, glyph ? s.p[7]! : (i.metres ?? 0) / 2, s.anchor, i.glow ?? 0, r, g, b, i.alpha ?? 1, glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0, i.dash?.[1] ?? 0, glyph && i.hollow ? -i.hollow : i.casing ?? 0, i.under ?? 0], at);
 }
 
 /** Each tile's shapes (the ground's tiles, then the screen's), by each shape's reach: its points' box widened by its
@@ -197,7 +254,7 @@ function reachOf(s: Shape): [number, number, number, number] {
   const p = s.p;
   if (s.kind === KIND.arc || s.kind === KIND.disc) return [p[0]! - p[2]!, p[1]! - p[2]!, p[0]! + p[2]!, p[1]! + p[2]!];
   if (s.kind === KIND.rect) return [p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]! + p[3]!];
-  const xs = s.kind === KIND.triangle ? [p[0]!, p[2]!, p[4]!] : [p[0]!, p[2]!], ys = s.kind === KIND.triangle ? [p[1]!, p[3]!, p[5]!] : [p[1]!, p[3]!];
+  const three = s.kind === KIND.triangle || s.kind === KIND.quad, xs = three ? [p[0]!, p[2]!, p[4]!] : [p[0]!, p[2]!], ys = three ? [p[1]!, p[3]!, p[5]!] : [p[1]!, p[3]!];
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
@@ -233,7 +290,19 @@ function distanceTo(s: Shape, q: Pt): number {
   if (s.kind === KIND.disc) return Math.max(0, Math.hypot(q.x - p[0]!, q.y - p[1]!) - p[2]!);
   if (s.kind === KIND.arc) return Math.max(0, Math.abs(Math.hypot(q.x - p[0]!, q.y - p[1]!) - p[2]!) - half);
   if (s.kind === KIND.rect) return Math.max(0, Math.abs(q.x - p[0]!) - p[2]!, Math.abs(q.y - p[1]!) - p[3]!);
+  if (s.kind === KIND.glyph) return Math.max(0, p[0]! - q.x, q.x - p[2]!, p[1]! - q.y, q.y - p[3]!);
+  if (s.kind === KIND.quad) return Math.max(0, quadDistance(p, q) - half);
   const [ax, ay, bx, by] = s.kind === KIND.triangle ? [p[0]!, p[1]!, (p[2]! + p[4]!) / 2, (p[3]! + p[5]!) / 2] : [p[0]!, p[1]!, p[2]!, p[3]!];
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
   return Math.max(0, Math.hypot(q.x - ax - t * dx, q.y - ay - t * dy) - half);
+}
+
+/** How far `q` is from the quadratic curve p (a, via, b), sampled at 33 points (the presses need no more). */
+export function quadDistance(p: readonly number[], q: Pt): number {
+  let best = Infinity;
+  for (let k = 0; k <= 32; k++) {
+    const t = k / 32, a = (1 - t) ** 2, m = 2 * t * (1 - t), b = t * t;
+    best = Math.min(best, Math.hypot(q.x - (a * p[0]! + m * p[2]! + b * p[4]!), q.y - (a * p[1]! + m * p[3]! + b * p[5]!)));
+  }
+  return best;
 }

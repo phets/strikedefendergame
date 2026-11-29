@@ -3,7 +3,8 @@
 Video game asset: the strike game's clock, a 1950s Swiss decimal pocket stopwatch drawn in the 3D view. It is modelled
 on the owner's photo (16 size, chrome case, knurled crown, cream dial, blued hands, a 30-minute sub-dial). Two pushers on
 the right, for the game's speed, are the owner's own addition. There is no downloaded model: `tools/gen_stopwatch.py`
-builds it in Blender. There is no brand, and no text anywhere: the game paints the dial's printing live.
+builds it in Blender. There is no brand and no text: the game paints the dial's printing live, and the only marks are the two pushers'
+engraved signs.
 
 ## The file
 
@@ -22,11 +23,13 @@ builds it in Blender. There is no brand, and no text anywhere: the game paints t
 | `hand_main` | the long lance hand with its counterweight ring; it sits above `hand_sub` | 204 | turns about local +Z |
 | `hand_sub` | the sub-dial's hand, 0.85 of its radius long, pivoted at the sub-dial's centre | 204 | turns about local +Z |
 | `crown` | knurled (28 ridges), on its stem | 384 | pressed along local −Y |
-| `pusher_left` | flat tab at 10 o'clock | 36 | pressed along local −Y |
-| `pusher_right_top` | flat tab at 2 o'clock | 36 | pressed along local −Y |
-| `pusher_right_bottom` | flat tab at 4 o'clock | 36 | pressed along local −Y |
+| `pusher_left` | flat tab at 10 o'clock, the menu: three bars engraved on its front | 42 | pressed along local −Y |
+| `pusher_right_top` | flat tab at 2 o'clock, the speed toggle: a fast-forward sign engraved on its front | 38 | pressed along local −Y |
+| `pusher_right_bottom` | flat tab at 4 o'clock, plain (Gameplay's flyback pusher) | 36 | pressed along local −Y |
 
-- **Total:** 5,092 triangles.
+- **Total:** 5,100 triangles.
+- **The pushers' signs:** filled black (`engraving`), flush on each tab's front face (+Z), drawn upright on the screen
+  whatever the tab's angle. They are the only marks on the model.
 - **The moving parts:** each node's origin is its pivot.
   - The hands point at 0 (+Y) at rest. The second sub-hand was left out: it would clutter the sub-dial.
   - The crown and the pushers stand at rest. Their press travel is 1.5 mm, and the root's `pressTravel` extra says so.
@@ -43,6 +46,7 @@ builds it in Blender. There is no brand, and no text anywhere: the game paints t
 | `subdial` | sub-dial | plain cream | none |
 | `blue_steel` | hands | blued steel | none |
 | `crystal` | crystal | alpha blend at 0.12 | none (for the game's own glass reflections) |
+| `engraving` | the pushers' signs | near black, matte | none |
 
 - **Packed:** `npm run pack:assets` writes `packed/props/stopwatch.glb`, its one texture as ETC1S.
 

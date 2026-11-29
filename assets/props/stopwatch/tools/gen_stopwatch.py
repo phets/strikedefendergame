@@ -50,6 +50,14 @@ MAT = {
     "subdial": material("subdial", (0.88, 0.86, 0.76), 0.0, 0.62),
     "blue_steel": material("blue_steel", (0.22, 0.42, 0.85), 0.85, 0.24),
     "crystal": material("crystal", (1.0, 1.0, 1.0), 0.0, 0.04, 0.12),
+    "engraving": material("engraving", (0.03, 0.03, 0.03), 0.0, 0.6),
+}
+# The pushers' engraved signs (the UI expert's ask, 2026-11-28), drawn upright on the screen (+X right, +Y up) in mm
+# about the middle of the tab's front face: the 2 o'clock pusher, the one speed toggle, a fast-forward sign; the
+# 10 o'clock pusher, the menu, three bars. Filled black, as engraving is on a watch.
+GLYPHS = {
+    "pusher_right_top": [[(-1.4, -1.0), (0.0, 0.0), (-1.4, 1.0)], [(0.0, -1.0), (1.4, 0.0), (0.0, 1.0)]],
+    "pusher_left": [[(-1.3, y - 0.22), (1.3, y - 0.22), (1.3, y + 0.22), (-1.3, y + 0.22)] for y in (-0.8, 0.0, 0.8)],
 }
 
 
@@ -282,12 +290,19 @@ for name, ang in PUSHERS.items():
     # a flat tab, its outer end rounded in plan
     end = [(0.0026 - 0.0008 + 0.0008 * math.cos(t), 0.0026 + 0.0008 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 4)]
     prism(bm, [(-0.0026, -0.0020), (0.0026, -0.0020)] + end + [(-x, y) for x, y in end[::-1]], -0.0010, 0.0010)
+    a = math.radians(ang)
+    for shape in GLYPHS.get(name, []):                     # its sign on the front face, turned so it reads upright
+        pts = [(0.001 * (gx * math.cos(a) - gy * math.sin(a)), 0.0017 + 0.001 * (gx * math.sin(a) + gy * math.cos(a))) for gx, gy in shape]
+        f = bm.faces.new([bm.verts.new((x, y, 0.00102)) for x, y in pts])
+        f.material_index = 1
+        f.normal_update()
+        if f.normal.z < 0:
+            f.normal_flip()
     uv = bm.loops.layers.uv.verify()
     for f in bm.faces:
         for lp in f.loops:
             lp[uv].uv = (0.5, 0.5)
-    a = math.radians(ang)
-    obj(name, bm, ["chrome"], loc=((R_CASE + 0.0006) * math.sin(a), (R_CASE + 0.0006) * math.cos(a), Z_BAND), rot_z=-ang, parent=root)
+    obj(name, bm, ["chrome", "engraving"], loc=((R_CASE + 0.0006) * math.sin(a), (R_CASE + 0.0006) * math.cos(a), Z_BAND), rot_z=-ang, parent=root)
 
 # ---------------------------------------------------------------- the wear: a 512 roughness map of fine scratches (chrome)
 SIZE = 512
@@ -336,6 +351,7 @@ DEF = {
     "blue_steel": {"pbrMetallicRoughness": {"baseColorFactor": [0.22, 0.42, 0.85, 1], "metallicFactor": 0.85, "roughnessFactor": 0.24}},
     "crystal": {"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0.12], "metallicFactor": 0, "roughnessFactor": 0.04},
                 "alphaMode": "BLEND", "doubleSided": False},
+    "engraving": {"pbrMetallicRoughness": {"baseColorFactor": [0.03, 0.03, 0.03, 1], "metallicFactor": 0, "roughnessFactor": 0.6}},
 }
 j["materials"] = [{"name": m["name"], **DEF[m["name"]]} for m in j["materials"]]
 t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * ((4 - len(t) % 4) % 4)

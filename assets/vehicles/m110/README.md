@@ -29,6 +29,13 @@ where the shape and the paint matter more than small parts.
 
 The MERDC four-colour verdant pattern, as on the M1 and the Bradley, with the same wear, dust, streaks and mud.
 
+## Damage
+
+- **`m110_damage.png`:** the scorched gun's mask (1024, linear), on the same layout as the albedo, with the aircraft's
+  rule: R holes, G soot, B scorch. Each texel shows its channel once the damage passes its value (levels 0.33, 0.66
+  and 1.0); 1 never shows. `m110.json` (`damage`) holds the rule.
+- **Smoke:** the points are in `assets/attach.json`. The packed model carries them as `smoke_1` ... under its root.
+
 ## Making it again
 
 ```
@@ -37,3 +44,9 @@ blender -b --factory-startup -P assets/vehicles/tools/adopt_ground.py -- assets/
 ```
 
 The CC0 folder holds ambientCG's PaintedMetal005, as for the T-72.
+
+The damage mask is baked apart from the adoption, so bake it again after adopting the gun again:
+
+```
+blender -b --factory-startup -P assets/vehicles/tools/damage_mask.py -- <absolute path to assets/vehicles/m110/m110.glb> <absolute path to assets/vehicles/m110/m110_damage.png> 1024 1.0
+```
