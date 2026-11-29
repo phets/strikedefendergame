@@ -1,6 +1,6 @@
 # Radio lines sheet
 
-Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one.
+Built by `node tools/voices/lines.mjs`: 768 clips, 738 files to generate, 20801 characters sent (each file once, as spoken). Voices: ElevenLabs premade (hog Roger, viper Liam, pig Eric, buff Brian, weasel Chris, cobra Callum, light Will, heavy Adam, controller Matilda, para George), eleven_multilingual_v2. Second callsigns: hog12 and viper22 (the shipped upgrades), each in its own proposed voice (hog12 Bill, viper22 Charlie, tools/voices/voices.json), **for the owner to hear before generating**; a second battery (light2) has no lines yet, since no upgrade adds one. The paratroopers (`para`): the C-130, Herk seven-one (herk71, George), and the team it drops, Chalk one (chalk1, Daniel), who says the team's kills and "in the house" (event inHouse); both voices proposed, **for the owner to hear before generating**.
 
 ## hog11
 
@@ -447,9 +447,67 @@ Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 
 | `vo-heavy-killlots-2.mp3` | Lots of them down. |
 | `vo-heavy-killmore-1.mp3` | More down. |
 
+## herk71
+
+18 files, 469 characters.
+
+| File | Text |
+|---|---|
+| `vo-herk71-checkin-1.mp3` | Herk seven-one, wilco, jumpers aboard. |
+| `vo-herk71-checkin-2.mp3` | Seven-one, on the way. |
+| `vo-herk71-checkin-3.mp3` | Herk seven-one, inbound. |
+| `vo-herk71-rollin-1.mp3` | Seven-one, doors open. |
+| `vo-herk71-rollin-2.mp3` | Herk seven-one, on the run-in. |
+| `vo-herk71-rollin-3.mp3` | Seven-one, stand by. |
+| `vo-herk71-away-1.mp3` | Stick away. |
+| `vo-herk71-away-2.mp3` | Green light, stick away. |
+| `vo-herk71-away-3.mp3` | Seven-one, stick away. |
+| `vo-herk71-hit-1.mp3` | Seven-one, taking fire! |
+| `vo-herk71-hit-2.mp3` | Seven-one, we're hit! |
+| `vo-herk71-hit-3.mp3` | Herk seven-one, hit, still flying. |
+| `vo-herk71-rtb-1.mp3` | Seven-one, jumpers gone, heading home. |
+| `vo-herk71-rtb-2.mp3` | Herk seven-one, empty, going home. |
+| `vo-herk71-rtb-3.mp3` | Seven-one, off. |
+| `vo-herk71-ready-1.mp3` | Herk seven-one, next stick aboard, ready. |
+| `vo-herk71-ready-2.mp3` | Seven-one, ready. |
+| `vo-herk71-ready-3.mp3` | Herk seven-one, loaded and ready. |
+
+## chalk1
+
+26 files, 423 characters.
+
+| File | Text |
+|---|---|
+| `vo-chalk1-kill1-1.mp3` | Chalk one, one down. |
+| `vo-chalk1-kill2-1.mp3` | Chalk one, two down. |
+| `vo-chalk1-kill3-1.mp3` | Chalk one, three down. |
+| `vo-chalk1-kill4-1.mp3` | Chalk one, four down. |
+| `vo-chalk1-kill5-1.mp3` | Chalk one, five down. |
+| `vo-chalk1-kill6-1.mp3` | Chalk one, six down. |
+| `vo-chalk1-kill7-1.mp3` | Chalk one, seven down. |
+| `vo-chalk1-kill8-1.mp3` | Chalk one, eight down. |
+| `vo-chalk1-kill9-1.mp3` | Chalk one, nine down. |
+| `vo-chalk1-kill10-1.mp3` | Chalk one, ten down. |
+| `vo-chalk1-kill1-2.mp3` | Got one. |
+| `vo-chalk1-kill2-2.mp3` | Got two. |
+| `vo-chalk1-kill3-2.mp3` | Got three. |
+| `vo-chalk1-kill4-2.mp3` | Got four. |
+| `vo-chalk1-kill5-2.mp3` | Got five. |
+| `vo-chalk1-kill6-2.mp3` | Got six. |
+| `vo-chalk1-kill7-2.mp3` | Got seven. |
+| `vo-chalk1-kill8-2.mp3` | Got eight. |
+| `vo-chalk1-kill9-2.mp3` | Got nine. |
+| `vo-chalk1-kill10-2.mp3` | Got ten. |
+| `vo-chalk1-killlots-1.mp3` | Good hits, lots of them down. |
+| `vo-chalk1-killlots-2.mp3` | Lots of them down. |
+| `vo-chalk1-killmore-1.mp3` | More down. |
+| `vo-chalk1-inhouse-1.mp3` | Chalk one, in the house. |
+| `vo-chalk1-inhouse-2.mp3` | We're in the house. |
+| `vo-chalk1-inhouse-3.mp3` | Chalk one, house is ours. |
+
 ## ctl
 
-197 files, 10410 characters.
+203 files, 10579 characters.
 
 | File | Text |
 |---|---|
@@ -489,6 +547,12 @@ Built by `node tools/voices/lines.mjs`: 718 clips, 688 files to generate, 19740 
 | `vo-ctl-nolossrisk-cobra61-1.mp3` | Cobra six-one's badly hit. |
 | `vo-ctl-nolossrisk-cobra61-2.mp3` | Cobra six-one won't take much more. |
 | `vo-ctl-nolossrisk-cobra61-3.mp3` | Watch Cobra six-one, he's hurt. |
+| `vo-ctl-lost-herk71-1.mp3` | Herk seven-one is down. |
+| `vo-ctl-lost-herk71-2.mp3` | We've lost Herk seven-one. |
+| `vo-ctl-lost-herk71-3.mp3` | Herk seven-one went down. |
+| `vo-ctl-nolossrisk-herk71-1.mp3` | Herk seven-one's badly hit. |
+| `vo-ctl-nolossrisk-herk71-2.mp3` | Herk seven-one won't take much more. |
+| `vo-ctl-nolossrisk-herk71-3.mp3` | Watch Herk seven-one, he's hurt. |
 | `vo-ctl-aa-shilka-1.mp3` | Shilka with that column. |
 | `vo-ctl-aa-shilka-2.mp3` | That column has a Shilka. |
 | `vo-ctl-aa-shilka-3.mp3` | Watch it, a Shilka in that one. |

@@ -63,7 +63,7 @@ describe('the voices manifest', () => {
     }
   });
   it('speaks only in the approved voices', () => {
-    expect(Object.keys(manifest.voices).sort()).toEqual(['buff', 'cobra', 'controller', 'heavy', 'hog', 'light', 'pig', 'viper', 'weasel']);
+    expect(Object.keys(manifest.voices).sort()).toEqual(['buff', 'cobra', 'controller', 'heavy', 'hog', 'light', 'para', 'pig', 'viper', 'weasel']);
     for (const c of manifest.clips) expect(manifest.voices).toHaveProperty(c.speaker);
   });
 });
