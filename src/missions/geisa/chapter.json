@@ -36,6 +36,12 @@
       "price": 300
     },
     {
+      "id": "stand-7",
+      "kind": "upgrade",
+      "price": 300,
+      "stands": 1
+    },
+    {
       "id": "weasel",
       "kind": "aircraft",
       "price": 250
@@ -44,6 +50,11 @@
       "id": "buff",
       "kind": "aircraft",
       "price": 500
+    },
+    {
+      "id": "c130",
+      "kind": "aircraft",
+      "price": 300
     },
     {
       "id": "hog-rounds",

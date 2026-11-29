@@ -8,7 +8,9 @@ packs and paints it like the M1 and the Bradley.
 
 - **`m102.glb`:** levels near (856 triangles), middle (the same) and far (156) under the root `m102`. Each level has the
   same pivots: `hull` (the round firing base on the ground) › `turret` (the carriage and its trail; traverses about +Y
-  on the base) › `gun` (its trunnions; elevates about +X) › `muzzle`.
+  on the base) › `gun` (its trunnions; elevates about +X) ›
+  `barrel` (the tube and breech, which recoil; it slides back along the bore: its extras give `recoilBack`, the unit
+  direction back along the bore in the gun's frame, and `recoilM`, the full recoil, 1.0 m) › `muzzle`.
 - **The pose:** firing position. The gun sits on its firing base with the wheels just off the ground, the bow-shaped
   trail behind on its roller, and the gun raised 20°.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin on the ground under the firing base. It is built at 1:1
@@ -28,6 +30,13 @@ These are the published figures. No drawing was traced; the cards show the model
 
 The MERDC four-colour verdant pattern, as on the M1, with its patches a little smaller for the small gun.
 
+## Damage
+
+- **`m102_damage.png`:** the scorched gun's mask (1024, linear), on the same layout as the albedo, with the aircraft's
+  rule: R holes, G soot, B scorch. Each texel shows its channel once the damage passes its value (levels 0.33, 0.66
+  and 1.0); 1 never shows. `m102.json` (`damage`) holds the rule.
+- **Smoke:** the points are in `assets/attach.json`. The packed model carries them as `smoke_1` ... under its root.
+
 ## Making it again
 
 ```
@@ -38,3 +47,9 @@ blender -b --factory-startup -P assets/vehicles/tools/adopt_ground.py -- assets/
 The ground adoption tool gains `mud`: the heights in metres where the mud starts and where it is full. The default,
 [1.15, 0.25], keeps every earlier vehicle unchanged. The M102 stands low, so it uses [0.45, 0.05]; otherwise the mud
 would cover it all.
+
+The damage mask is baked apart from the adoption, so bake it again after adopting the gun again:
+
+```
+blender -b --factory-startup -P assets/vehicles/tools/damage_mask.py -- <absolute path to assets/vehicles/m102/m102.glb> <absolute path to assets/vehicles/m102/m102_damage.png> 1024 1.0
+```

@@ -28,6 +28,7 @@ import { lookUnits } from '../units/lookUnits';
 import { groundMarks } from '../units/groundMarks';
 import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
+import type { HurtCuts } from '../units/hurtSmoke';
 import { commandPost } from '../units/commandPost';
 import { aaReach } from '../units/aaReach';
 import { unitFire } from '../units/unitFire';
@@ -37,6 +38,7 @@ import { booms } from '../units/booms';
 import { debris } from '../units/debris';
 import { gunFire } from '../units/gunFire';
 import { recognitionPanels } from '../units/recognitionPanels';
+import { paraDrop } from '../units/paraDrop';
 import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
@@ -106,7 +108,7 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[] }
+export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[] }
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;
@@ -187,6 +189,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   stages.scene = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   const { scene, camera: cam, patch } = look;
+  // What the page stands in the world (View.props): the next wave's board.
+  const props = new THREE.Group(); props.name = 'page props'; scene.add(props);
+  // (And what it will stand there, in it for the warm-up: built in the real chain, not on the battle's first frame.)
+  for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
   const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
@@ -200,7 +206,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
-  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun);
+  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
@@ -213,6 +219,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
+  // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
+  const para = await paraDrop(scene, heightAt).catch(e => { console.error(e); return null; });
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
   const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
@@ -537,12 +545,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
+    footprint: k => look.footprint?.(k) ?? null,
+    showField: on => { if (look.marks) look.marks.u.field.value = on; },
     /** Resolves once the GPU has done all the work sent so far (frame times measured with the GPU waited for). */
     waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     backend: 'webgpu',
     overlay: look.overlay,
+    props,
+    ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
     draw(s: Snapshot) {
@@ -585,6 +597,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       fire.update(s.unitShots ?? [], s.clock.time);
       units.update(s.units, perPx, s.clock.time, fire.isRaised);
       panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
+      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx);
+      (report as Record<string, unknown>).para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
       spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
       // The enemy's pins and finding rings on theirs only (ours are marked by their panel).

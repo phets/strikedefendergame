@@ -22,12 +22,13 @@ describe('the shop in a mission', () => {
     expect(buy(s, 'buy-hog')).toBe(true);
   });
 
-  it('refuses an aircraft when the flight slots are full', () => {
+  it('refuses an aircraft when the flight slots or the shelf’s stands are full', () => {
     const b = missionBalance(B, m, ['hog', 'light']), s = newBattle([route], b, 1);
     s.money = 1e6;
     let bought = 0;
     while (buy(s, 'buy-hog')) bought++;
-    expect(bought + 1).toBe(b.fleet!.slots);
+    // The starting A-10 takes a slot and a stand, the battery a stand: whichever fills first.
+    expect(bought).toBe(Math.min(b.fleet!.slots! - 1, b.fleet!.stands! - 2));
     expect(shopOf(b).map(i => i.asset)).toEqual(['hog', 'light']);
   });
 });

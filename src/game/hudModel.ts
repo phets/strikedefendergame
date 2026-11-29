@@ -69,14 +69,16 @@ export interface HudModel {
 export interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null;
   /** Whether the mission has ended (the outer loop's, src/game/outerLoop.ts): the battle is then over though not lost. */
   isEnded?: boolean;
-  /** The prepared spot picked for a ground unit (src/ui/spots.ts), if any: the shop's units fill it. */
+  /** The prepared spot picked for a ground unit, if any: the shop's units fill it (none is picked since the spots' boards
+   * went with the field spots, 2026-11-28; this goes with the field-spot rules, src/rules/ground.ts). */
   spot?: string | null }
 
 /** The shop's ground units (after the aircraft and the artillery, in the table's order): each lit when a free spot it
  * fits is picked and the money is there. */
 export function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean; short: number }[] {
   const sp = spot ? b.spots?.find(q => q.id === spot) : undefined;
-  return (b.units ?? []).map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s), short: Math.max(0, r.price - s.money) }));
+  // (Paratroopers, the rows that fit a building, come by a C-130's drop, not from a spot's shop.)
+  return (b.units ?? []).filter(r => r.fits !== 'building').map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s), short: Math.max(0, r.price - s.money) }));
 }
 
 /** How ready asset `a` is, 0 (just ordered) to 1 (ready). */

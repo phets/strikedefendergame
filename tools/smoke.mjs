@@ -168,17 +168,21 @@ try {
   // No freeze on the look (the owner: "big almost 10s freezes always before explosions"): every frame after the first,
   // through the hits, the wrecks' fires, the low pass under fire and its flares, under FREEZE_MS.
   const slow = await page.evaluate(() => window.__look?.slow ?? null), worst = slow?.reduce((a, b) => (b.ms > a.ms ? b : a), { ms: 0, at: 0 }) ?? null;
-  // A ground unit placed as a player does: the camera over a prepared spot, a press on it, then its anti-tank
-  // team's board standing there, pressed where it is (the overlay is drawn again each frame; the money given: the
-  // smoke tests the placing, not the economy).
-  await page.evaluate(() => { window.__strike.setMoney(5000); window.__strike.lookAtSpot('s1'); });
+  // Paratroopers dropped as a player does (the owner's of 2026-11-28, in place of the prepared spots): a C-130 ready
+  // (the hook joins one, with a drop's money: the smoke tests the drop, not the economy), its card picked, and a drop
+  // line dragged over houses every team can glide to; the clock run until the teams hold them.
+  await page.evaluate(() => window.__strike.dropLine());
   await page.waitForTimeout(400);
-  const spotPoint = await page.evaluate(() => window.__strike.spotAt('s1'));
-  if (spotPoint) { await page.mouse.click(spotPoint.x, spotPoint.y); await page.waitForTimeout(100); const board = await page.evaluate(() => { const b = document.querySelector('.overlay [data-buy="antitank"]')?.getBoundingClientRect(); return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; }); if (board) await page.mouse.click(board.x, board.y); }
+  const dropAt = await page.evaluate(() => window.__strike.dropLine());
+  if (dropAt && (await page.evaluate(() => window.__strike.pickType('c130')))) {
+    await page.mouse.move(dropAt.a.x, dropAt.a.y); await page.mouse.down(); await page.mouse.move(dropAt.b.x, dropAt.b.y, { steps: 6 }); await page.mouse.up();
+  }
+  if (await isPausedNow()) await page.keyboard.press('KeyP');
+  await page.waitForFunction(() => window.__strike.unitsPlaced() > 0, null, { timeout: 60000, polling: 250 }).catch(() => {});
   const placed = await page.evaluate(() => window.__strike.unitsPlaced());
   // Nothing the page draws shows over the stopwatch (the owner: "EVERYTHING ... has to be behind the watch"), in the
-  // worst cases, paused: the camera moved until the position's ring and flag, then a prepared spot's marks (the
-  // owner's picture: two spots over the dial at 7 and 8 o'clock), stand under the watch's lower left, and the watch read
+  // worst case, paused: the camera moved until the position's ring and flag stand under the watch's lower left (the
+  // prepared spots' marks, which once did too, are gone with the paratroopers), and the watch read
   // in the picture's own pixels each time (tools/watchPixels.mjs).
   if (!(await isPausedNow())) await page.keyboard.press('KeyP');
   const table = JSON.parse(readFileSync('src/balance.json', 'utf8')), wb = await page.evaluate(() => { const r = document.querySelector('.watch > div').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
@@ -199,12 +203,9 @@ try {
   };
   await bringUnder(table.position, () => window.__strike.positionAt(0), 0.3, 0.7);
   const overWatch = await domOverWatch(page, 'dist/smoke-over-watch');
-  await bringUnder(table.spots[0], () => window.__strike.spotAt('s1'), 0.25, 0.65);
-  const spotsOverWatch = await domOverWatch(page, 'dist/smoke-over-watch-spot');
   const fails = [];
-  if (!spotsOverWatch.isClear) fails.push(`the page draws over the stopwatch, a spot under it: ${spotsOverWatch.over} of its ${spotsOverWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(spotsOverWatch.mask)})`);
   if (!overWatch.isClear) fails.push(`the page draws over the stopwatch: ${overWatch.over} of its ${overWatch.silhouette} pixels changed by the page's layers (mask ${JSON.stringify(overWatch.mask)})`);
-  if (placed !== 1) fails.push(`a ground unit could not be placed on a spot (point ${JSON.stringify(spotPoint)}, units ${placed})`);
+  if (placed < 1) fails.push(`no paratroop team landed in a house (drop line ${JSON.stringify(dropAt)}, teams ${placed})`);
   if (!(t2 - t1 > 0.8)) fails.push(`the clock did not run: ${t1} -> ${t2}`);
   // (About 28 % with the woods drawn, 0.2 % with them missing.)
   if (woods !== null && woods < 0.08) fails.push(`the woods are not drawn: ${(woods * 100).toFixed(1)} % of the opening view's lower half is their green`);
@@ -220,7 +221,28 @@ try {
   if (notOnPart.length) fails.push(`a stopwatch part's button is not where the part shows: ${notOnPart.join('; ')}`);
   if (worst && worst.ms > FREEZE_MS) fails.push(`a frame froze: ${worst.ms} ms at the battle's ${worst.at} s (slow frames: ${slow.map(f => `${f.ms}@${f.at}`).join(' ')})`);
   if (errors.length) fails.push(`page errors: ${errors.join(' | ').slice(0, 800)}`);
-  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, ordered ${isOrdered}, knocked out ${kills}, unit placed ${placed === 1}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
+  // The early call as a player makes it (the stars early n need it reachable from the HUD, not only from the bots'
+  // direct call), on a fresh page of the same build, so the real call (the first wave in at once) changes nothing the
+  // checks above timed: paused on the clear field before the first wave, the wave card's time strip, gold while the
+  // call is open, pressed where it is; one call counted (the wave board's strip, #274, must be there).
+  const CALL_REQUIRED = true;
+  let calls = 'none pressable';
+  const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  fresh.on('pageerror', e => errors.push(String(e)));
+  await fresh.goto(url, { waitUntil: 'load', timeout: 180000 });
+  await fresh.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
+  await fresh.keyboard.press('Space');
+  await wait(300);
+  const callAt = await fresh.evaluate(() => window.__strike.waveCallAt());
+  if (!callAt && CALL_REQUIRED) fails.push('the early call is open but the wave card has no pressable call (waveCallAt null)');
+  if (callAt) {
+    await fresh.mouse.click(callAt.x, callAt.y);
+    await wait(250);
+    calls = await fresh.evaluate(() => window.__strike.called());
+    if (calls < 1) fails.push(`the wave card's call was pressed but no early call was made (${calls})`);
+  }
+  await fresh.close();
+  console.log(`smoke: backend ${backend}, playable in ${loadS.toFixed(1)} s, picture ${Math.round(shot.length / 1024)} KB, clock ${t1.toFixed(2)} -> ${t2.toFixed(2)}, paused at ${t3.toFixed(2)}, early calls ${calls}, ordered ${isOrdered}, knocked out ${kills}, teams landed ${placed}, low pass shown -${shown} lost -${flown}${woods === null ? '' : `, woods ${(woods * 100).toFixed(1)} %`}${worst ? `, worst frame ${worst.ms} ms at ${worst.at} s, ${slow.length} over 50 ms` : ''}`);
   if (fails.length) { console.error(`smoke FAILED:\n  ${fails.join('\n  ')}`); process.exitCode = 1; }
   else console.log('smoke: ok');
 } finally {

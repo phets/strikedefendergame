@@ -1,8 +1,8 @@
 /**
- * The marks painted into the world (a video game; markLayer.ts holds the shapes): laid on the scene's colour before the
- * grade (daylight.ts), so they are lit, drained, blurred and antialiased with the world, `paint` taking the style's
- * screen colours into its light; with no `paint`, laid as given (in the screen's colours). Each pixel looks at the
- * shapes of its tile only.
+ * The marks drawn in the world (a video game; markLayer.ts holds the shapes): laid on the finished picture, after the
+ * grade, the pause's drain and the tone map (daylight.ts dayPost), in the screen's own colours, so each reads in its
+ * authored colour, running or paused; still of the world, hidden by its trees, roofs and hills by the scene's depth and
+ * held to its ground. Each pixel looks at the shapes of its tile only.
  *
  * - The ground's: the pixel's point rebuilt from the scene's depth (on the drawn slope); one more than GROUND_OVER m over
  *   the ground's height is a tree's, a roof's or a hill's in front: the ray carried down to the ground under it and a
@@ -13,8 +13,9 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
-import { ANCHORS, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
+import { Fn, If, Loop, acos, atan, smoothstep, clamp, dot, float, floor, fract, int, ivec2, length, max, min, mix, normalize, pow, screenUV, select, textureLoad, uniform, vec2, vec3, vec4, abs, sign, sqrt, texture } from 'three/tsl';
+import { CELL, RADIUS } from './faces';
+import { ANCHORS, KIND, LIST_ROW, SHAPE_ROW, TEXELS, TILES, TILE_PX, type MarkGpu } from './markLayer';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -32,12 +33,17 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
 
 /** The numbers the last pass reads each frame: the camera's inverse view and projection, its place, the metres a px
  * covers at one metre, the view's size (CSS px); `world` (0 pure, 1 matched to the world) and a hidden vital mark's
- * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %). `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
+ * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %); what the marks inked
+ * `pulse` take of their strength (`pulseInk`) and width (`pulseWidth`), and how white they flash (`flash`: the last
+ * five seconds' beat, a row's flash); `undrainSat` (saturation) and `undrainGain` (brightness) undo the pause's drain
+ * (the wave board's, app.ts: the marks themselves are laid after the drain); `field` (0 to 1) how far
+ * the ground's warm and cold field (the drop's: markLayer's setField) is shown. `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
   const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), perPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
+  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1), field = uniform(0);
   return {
-    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer,
+    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain, field,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();
@@ -52,16 +58,14 @@ export function markUniforms() {
 /** The last pass's numbers (markUniforms). */
 export type MarkUniforms = ReturnType<typeof markUniforms>;
 
-/** `color` with the marks of `gpu` laid on, the scene's depth `depth` (its texture node, drawn at `depthScale` of the
- * view) read for the ground's points and the anchors; `paint` takes a mark's screen colour into `color`'s. */
-export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE.TextureNode, depthScale: F, paint?: (rgb: V3) => V3): V3 {
-  const shapes = texture(gpu.shapes), heads = texture(gpu.heads), list = texture(gpu.list), anchors = texture(gpu.anchors), heights = texture(gpu.heights);
+/** `color` (the finished picture, in the screen's colours) with the marks of `gpu` laid on, the scene's depth `depth`
+ * (its texture node, drawn at `depthScale` of the view) read for the ground's points and the anchors. */
+export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE.TextureNode, depthScale: F): V3 {
+  const shapes = texture(gpu.shapes), heads = texture(gpu.heads), list = texture(gpu.list), anchors = texture(gpu.anchors), heights = texture(gpu.heights), atlas = texture(gpu.atlas);
   const box = vec3(gpu.box.x0, gpu.box.y0, gpu.box.size);
   const heightAt = (x: F, y: F) => heights.sample(vec2(x.sub(box.x).div(box.z), y.sub(box.y).div(box.z))).x;
   return Fn(() => {
-    // (Painted into the world's light: laid in a display-like space, the light's square root and more, so a faint fill
-    // over dark water stays faint as it did over the screen's colours, and taken back to light after.)
-    const col = vec3(paint ? vec3(color).max(0).pow(vec3(1 / 2.2)) : color).toVar();
+    const col = vec3(color).toVar();
     // Four depth samples round the pixel (a texel of a depth drawn below the canvas's size, and VOTE_PX more): each one's
     // point seen tested for something in front of the ground (over the ground's height by more than GROUND_OVER and a
     // texel of the depth's error); the share of them hidden eased into how hidden the pixel's marks are, so at a wood's
@@ -90,21 +94,47 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const onPlane = (at: V2) => { const w = u.inverse.mul(vec4(at, 0.5, 1)), dir = w.xyz.div(w.w).sub(u.eye).normalize(); const r = u.eye.add(dir.mul(p.y.sub(u.eye.y).div(select(dir.y.abs().lessThan(1e-4), float(-1e-4), dir.y)))); return vec2(r.x, r.z.negate()); };
       const q0 = onPlane(ndc), jac = { x: onPlane(ndc.add(vec2(float(2).div(u.view.x), 0))).sub(q0), y: onPlane(ndc.sub(vec2(0, float(2).div(u.view.y)))).sub(q0) };
       const q = vec2(p.x, p.z.negate());
+      // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
+      // (On the ground of the field's box only, near: never the sky, the far haze or the land past the box.)
+      const fieldAt = q.sub(box.xy).div(box.z), inBox = fieldAt.x.greaterThan(0).and(fieldAt.y.greaterThan(0)).and(fieldAt.x.lessThan(1)).and(fieldAt.y.lessThan(1));
+      If(u.field.greaterThan(0).and(inBox).and(hiddenShare.lessThan(0.99)).and(far.lessThan(0.999999)), () => {
+        groundField(col, texture(gpu.field).sample(fieldAt).level(float(0)).x, u.field.mul(float(1).sub(smoothstep(FIELD_NEAR * 0.6, FIELD_NEAR, length(p.sub(u.eye))))));
+      });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
-        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, paint });
+        // (The pixel's own point, for the marks laid on a building's own faces: inside its outline, over the ground.)
+        const w0 = u.inverse.mul(vec4(ndc, depth.sample(screenUV).x, 1)), own = w0.xyz.div(w0.w);
+        const roof = { at: vec2(own.x, own.z.negate()), over: own.y.sub(heightAt(own.x, own.z.negate())), mpp: length(own.sub(u.eye)).mul(u.perPx) };
+        drawTile(heads.value, ivec2(int(tile.x), int(tile.y)), q, jac, col, fade, haze, u, { shapes, list, anchors, depth, atlas, roof });
       });
     });
     // The screen's, over them.
     const px = screenUV.mul(u.view), tile = floor(px.div(TILE_PX));
-    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, paint });
-    return paint ? col.max(0).pow(vec3(2.2)) : col;
+    drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, atlas });
+    return col;
   })() as V3;
 }
 
+/** The drop's ground (the UI expert's spec, item 4): warm, within reach of a free roof, sand at 10 %; cold, the rest,
+ * `#181e28` at 38 % with a hatch at 40°, a line every 8 px; `warm` the field there (0 cold, 1 warm), `on` how far it is
+ * shown. In the screen's colours. */
+const FIELD_LOOK = { sand: [240, 214, 160], warm: 0.08, cool: [150, 165, 185], coolMix: 0.18, drain: 0.45, dark: 0.12 } as const;
+/** How far from the eye the field is laid, m (past it, the haze: faded out from 60 % of it). */
+const FIELD_NEAR = 6000;
+/** The lead's review of #277: a quiet cue, no stripes. Warm: the near reach a touch of sand. Cold: the ground drained
+ * toward its grey, cooled and a little darker. The edge between is the field's own soft one. */
+function groundField(col: THREE.Node<'vec3'>, warm: F, on: F): void {
+  const toCol = (rgb: readonly number[]) => vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255);
+  const cold = float(1).sub(warm).mul(on), grey = vec3(dot(col, vec3(0.299, 0.587, 0.114)));
+  col.assign(mix(col, toCol(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm)));
+  col.assign(mix(col, mix(grey, toCol(FIELD_LOOK.cool), FIELD_LOOK.coolMix).mul(1 - FIELD_LOOK.dark), cold.mul(FIELD_LOOK.drain)));
+}
+
 /** The textures a tile's shapes are read from. */
-interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; paint?: ((rgb: V3) => V3) | undefined }
+interface Sources { shapes: THREE.TextureNode; list: THREE.TextureNode; anchors: THREE.TextureNode; depth: THREE.TextureNode; atlas: THREE.TextureNode;
+  /** The ground's pass: the pixel's own point (m), how far over the ground it is, and the metres a px covers there. */
+  roof?: { at: V2; over: F; mpp: F } }
 
 /** How point `q` moves for a CSS px right (`x`) and down (`y`): m on the ground, px on the screen. */
 interface Jac { x: V2; y: V2 }
@@ -113,22 +143,39 @@ interface Jac { x: V2; y: V2 }
 function drawTile(heads: THREE.Texture, at: THREE.Node<'ivec2'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
   const head = textureLoad(heads, at);
   const start = int(head.x), count = int(head.y);
+  // (A run: the shapes of one polyline, laid as one: each pixel takes the strongest of them, so a translucent strip is
+  // not darker where its segments meet.)
+  const run: Run = { glow: float(0).toVar(), glowRgb: vec3(0).toVar(), casing: float(0).toVar(), cover: float(0).toVar(), rgb: vec3(0).toVar() };
   Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }: { i: THREE.Node<'int'> }) => {
     const n = start.add(i), k = int(textureLoad(s.list.value, ivec2(n.mod(LIST_ROW), n.div(LIST_ROW))).x);
-    drawShape(k, q, jac, col, fade, haze, u, s);
+    drawShape(k, q, jac, col, fade, haze, u, s, run);
   });
+  // (A run cut by the tile's edge, its last shape in another tile, laid on here.)
+  col.assign(mix(mix(mix(col, run.glowRgb, run.glow), vec3(0), run.casing), run.rgb, run.cover));
 }
 
+/** A run's strongest glow (and its colour), casing and cover (and its colour) so far. */
+interface Run { glow: F; glowRgb: V3; casing: F; cover: F; rgb: V3 }
+
 /** Lays shape `k` on `col` at `q`. */
-function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources): void {
+function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'>, fade: F, haze: F, u: MarkUniforms, s: Sources, run: Run): void {
   const x0 = k.mod(SHAPE_ROW).mul(TEXELS), y = k.div(SHAPE_ROW), at = (j: number) => textureLoad(s.shapes.value, ivec2(x0.add(j), y));
-  const t0 = at(0), t1 = at(1), t2 = at(2), t3 = at(3), t4 = at(4);
-  const [dist, along, normal] = shapeDistance(t0, t1, q);
+  // (Each read once, before any branch: a node first built inside a branch is declared there.)
+  const t0 = at(0).toVar(), t1 = at(1).toVar(), t2 = at(2).toVar(), t3 = at(3).toVar(), t4 = at(4).toVar();
+  const [dist, along, normal] = shapeDistance(t0, t1, t2, q, s.atlas);
   // (A px across the shape's line, and along it, in the shape's units.)
-  const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4);
-  const kind = t0.x, isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)), isVital = t0.y.greaterThan(1.5), dpx = dist.div(across), half = max(t2.x, t2.y.div(across));
+  // (Each measure several branches read made a variable here, before any branch: a node first built inside a branch is
+  // declared there, and another branch reads the last shape's value. The pixel's distance in px, `dpx`, first built in
+  // the glow's branch for strokes, left a text's casing reading a stroke's distance from before, or none: its whole
+  // tiles darkened, the black squares by the "!".)
+  const tangent = vec2(normal.y.negate(), normal.x), across = vec2(dot(normal, jac.x), dot(normal, jac.y)).length().max(1e-4).toVar(), onward = vec2(dot(tangent, jac.x), dot(tangent, jac.y)).length().max(1e-4).toVar();
+  const kind = t0.x, isGlyph = kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), isFill = kind.greaterThan(1.5).and(kind.lessThan(4.5)).or(isGlyph).or(kind.greaterThan(KIND.roof - 0.5));
+  const isDome = kind.greaterThan(KIND.dome - 0.5);
+  const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
+  // (A building's own faces: never faint, they are what is seen.)
+  If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)), () => { shown.assign(1); });
   If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
     const a = textureLoad(s.anchors.value, ivec2(anchor, int(0)));
     If(s.depth.sample(a.xy).x.lessThan(a.z.sub(0.00002)), () => { shown.assign(0); });
@@ -141,28 +188,59 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // pixel in px along the line and across it, so a dot stays round at a grazing view.
   const phase = along.div(onward).mod(dashOn.add(dashOff)), gap = abs(phase.sub(dashOn.mul(0.5))).sub(dashOn.mul(0.5)).max(0);
   const reach = select(dashOn.greaterThan(0), vec2(gap, abs(dpx)).length(), abs(dpx)), dash = select(dashOn.greaterThan(0), clamp(half.sub(reach).add(1), 0, 1), float(1));
-  const cover = select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1));
-  const casing = select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5))));
+  // (A hollow glyph, its casing given less than 0: only a band that wide inside its edge, in its colour.)
+  const hollow = t4.z.negate().max(0), isHollow = isGlyph.and(hollow.greaterThan(0));
+  const cover = select(isHollow, clamp(float(0.5).sub(abs(dpx.add(hollow.mul(0.5))).sub(hollow.mul(0.5))), 0, 1), select(isFill, clamp(float(0.5).sub(dpx), 0, 1), clamp(half.sub(reach).add(0.5), 0, 1))).toVar();
+  // (A soft disc, `metres` given: its fill fades in over that many metres inside its edge, the light round a house.)
+  If(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0)), () => { cover.assign(clamp(dist.negate().div(t2.y.mul(2)), 0, 1)); });
+  if (s.roof) roofCover(t0, t1, t2, s.roof, cover);
+  // (A dome's edge, its width given: a band that wide inside its outline.)
+  If(isDome.and(t2.x.greaterThan(0)), () => { const edge = t2.x.mul(2); cover.assign(clamp(edge.sub(abs(dpx.add(edge))).add(0.5), 0, 1)); });
+  // (A text's casing is its dark outline, t4.z px out from its edge.)
+  const casing = select(isGlyph, clamp(t4.z.sub(dpx).add(0.5), 0, 1).mul(t4.w).mul(select(isHollow, float(0), float(1))), select(isFill, float(0), clamp(half.add(t4.z).sub(reach).add(0.5), 0, 1).mul(t4.w).mul(min(1, t3.w.mul(1.5)))));
   // The glow (the style's, where it has one): a falloff on the distance already worked out, the stroke's width again at
   // GLOW of its strength, in place of the SVG's blur, so it is drawn at every rung.
   const glow = select(isFill, float(0), abs(dpx).sub(half).max(0).div(half.max(1)).negate().exp().mul(t2.w).mul(GLOW).mul(dash));
   // The world's match: the haze toward the horizon's colour, the grade's richer, steeper colour, a least strength.
   const pure = t3.xyz, graded = mix(vec3(dot(pure, vec3(0.299, 0.587, 0.114))), pure, 1.08).sub(0.5).mul(1.12).add(0.5).clamp(0, 1);
-  const matched = mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), rgb = s.paint ? s.paint(matched) : matched;
-  const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor));
-  col.assign(mix(col, rgb, glow.mul(strength)));
-  col.assign(mix(col, vec3(0), casing.mul(seen)));
-  col.assign(mix(col, rgb, cover.mul(strength)));
+  // (Laid after the pause's drain: a mark inked `keep` comes out of it in its own colours with nothing pushed against it.)
+  const rgb = mix(mix(mix(pure, graded, u.world.mul(MATCH.grade)), vec3(...MATCH.horizon), haze.mul(MATCH.haze)), vec3(1), select(isPulse, u.flash, float(0)));
+  const strength = t3.w.mul(seen).mul(max(float(1).sub(haze.mul(0.6)), MATCH.floor)).mul(select(isPulse, u.pulseInk, float(1)));
+  // Into the run; laid on at its last shape (a lone shape is a run of one).
+  const g = glow.mul(strength), c = casing.mul(seen), v = cover.mul(strength);
+  run.glowRgb.assign(select(g.greaterThanEqual(run.glow), rgb, run.glowRgb)); run.glow.assign(max(run.glow, g));
+  run.rgb.assign(select(v.greaterThanEqual(run.cover), rgb, run.rgb)); run.cover.assign(max(run.cover, v));
+  run.casing.assign(max(run.casing, c));
+  If(goesOn.not(), () => {
+    col.assign(mix(col, run.glowRgb, run.glow));
+    col.assign(mix(col, vec3(0), run.casing));
+    col.assign(mix(col, run.rgb, run.cover));
+    run.glow.assign(0); run.casing.assign(0); run.cover.assign(0);
+  });
 }
 
-/** Shape (t0, t1)'s distance from `q` (inside a filled one, less than 0), how far along its line `q` is, and the way
- * across its line there: each
- * kind's worked out and the shape's chosen (a branch on the kind drew only the first kind right). */
-function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2): [F, F, V2] {
-  const kind = t0.x, isScreen = t0.y.mod(2).greaterThan(0.5), a = vec2(t0.z, t0.w), b = vec2(t1.x, t1.y), c = vec2(t1.z, t1.w), TAU = Math.PI * 2;
+/** A building's own faces (a roof shape: its outline's box, centre t0.zw, half sizes t1.xy, turned by t1.zw's cos and
+ * sin): where the pixel's own point lies inside it and over the ground, filled, or (t2.x px given) only its edge, a
+ * band that wide inside the outline; `cover` set to that. */
+function roofCover(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, roof: NonNullable<Sources['roof']>, cover: F): void {
+  If(t0.x.greaterThan(KIND.roof - 0.5).and(t0.x.lessThan(KIND.roof + 0.5)), () => {
+    const d = roof.at.sub(vec2(t0.z, t0.w)), local = vec2(d.x.mul(t1.z).add(d.y.mul(t1.w)), d.y.mul(t1.z).sub(d.x.mul(t1.w)));
+    const e = abs(local).sub(vec2(t1.x, t1.y)), inside = length(max(e, 0)).add(min(max(e.x, e.y), 0)).div(roof.mpp.max(1e-4)), edge = t2.x.mul(2);
+    // (Its roof's faces only: over half its height, t2.y m (its walls below show through untouched).)
+    const over = select(roof.over.greaterThan(max(t2.y, 1)), float(1), float(0));
+    cover.assign(select(edge.greaterThan(0), clamp(edge.sub(abs(inside.add(edge))).add(0.5), 0, 1), clamp(float(0.5).sub(inside), 0, 1)).mul(over));
+  });
+}
+
+/** Shape (t0, t1, t2)'s distance from `q` (inside a filled one, less than 0), how far along its line `q` is, and the
+ * way across its line there: the cheap kinds' worked out and the shape's chosen (a branch on the kind drew only the first
+ * kind right), then a glyph's (its cell read from `atlas`) and a curve's in their own branches, over the chosen. */
+function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, t2: THREE.Node<'vec4'>, q: V2, atlas: THREE.TextureNode): [F, F, V2] {
+  // (The points made variables before any branch: built first in the dome's, the curve's read the last shape's.)
+  const kind = t0.x, isScreen = t0.y.mod(2).greaterThan(0.5), a = vec2(t0.z, t0.w).toVar(), b = vec2(t1.x, t1.y).toVar(), c = vec2(t1.z, t1.w).toVar(), TAU = Math.PI * 2;
   // A segment from a to b.
   const pa = q.sub(a), ba = b.sub(a), h = clamp(dot(pa, ba).div(dot(ba, ba).max(1e-9)), 0, 1);
-  const segment = length(pa.sub(ba.mul(h))), segmentAlong = h.mul(length(ba));
+  const segment = length(pa.sub(ba.mul(h))), segmentAlong = h.mul(length(ba)).add(c.x);
   // An arc: centre a, radius b.x, from b.y to c.x turns (the ground's from north clockwise, the screen's from +x).
   const r = b.x, from = b.y, span = c.x.sub(b.y);
   const turn = fract(select(isScreen, atan(pa.y, pa.x), atan(pa.x, pa.y)).div(TAU).sub(from));
@@ -171,11 +249,49 @@ function shapeDistance(t0: THREE.Node<'vec4'>, t1: THREE.Node<'vec4'>, q: V2): [
   const arc = select(turn.lessThanEqual(span), abs(length(pa).sub(r)), ends), arcAlong = turn.mul(TAU).mul(r);
   // A disc: centre a, radius b.x. A rectangle: centre a, half size b, corners rounded c.x.
   const disc = length(pa).sub(r), e = abs(pa).sub(b).add(c.x), rect = length(max(e, 0)).add(min(max(e.x, e.y), 0)).sub(c.x);
-  const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangleDistance(q, a, b, c), rect))));
+  const dist = select(kind.lessThan(0.5), segment, select(kind.lessThan(1.5), arc, select(kind.lessThan(2.5), disc, select(kind.lessThan(3.5), triangleDistance(q, a, b, c), rect)))).toVar();
   // (The way across the line: from the segment's nearest point, else from the centre; the screen's shapes need none.)
   const off = pa.sub(ba.mul(h)), radial = pa.div(length(pa).max(1e-6));
-  const normal = select(kind.lessThan(0.5), off.div(length(off).max(1e-6)), select(kind.lessThan(2.5), radial, vec2(1, 0)));
-  return [dist, select(kind.lessThan(0.5), segmentAlong, arcAlong), normal];
+  const normal = select(kind.lessThan(0.5), off.div(length(off).max(1e-6)), select(kind.lessThan(2.5), radial, vec2(1, 0))).toVar();
+  const along = select(kind.lessThan(0.5), segmentAlong, arcAlong).toVar();
+  // A glyph: its box a to b (px), its cell from c to t2.xy in the atlas; the distance read there (atlas px turned to
+  // the screen's), plus how far outside the box the pixel is.
+  If(kind.greaterThan(KIND.glyph - 0.5).and(kind.lessThan(KIND.glyph + 0.5)), () => {
+    const size = b.sub(a).max(1e-3), uv = mix(c, vec2(t2.x, t2.y), clamp(q.sub(a).div(size), 0, 1));
+    const outside = length(max(a.sub(q), q.sub(b)).max(0));
+    dist.assign(float(0.5).sub(atlas.sample(uv).level(float(0)).x).mul(2 * RADIUS).mul(size.x.div(CELL)).add(outside));
+  });
+  // A dome (a canopy): its rim's middle a, its half width and height b (px); the half ellipse over the rim.
+  If(kind.greaterThan(KIND.dome - 0.5), () => {
+    const e = q.sub(a).div(b.max(1e-3)), ellipse = length(e).sub(1).mul(min(b.x, b.y));
+    dist.assign(max(ellipse, q.y.sub(a.y)));
+  });
+  // A quadratic curve from a to c pulled toward b.
+  If(kind.greaterThan(KIND.quad - 0.5).and(kind.lessThan(KIND.quad + 0.5)), () => {
+    const [d, t] = quadNearest(a, b, c, q);
+    dist.assign(length(d));
+    along.assign(t.mul(length(b.sub(a)).add(length(c.sub(b)))).mul(0.5).add(t.mul(length(c.sub(a))).mul(0.5)));
+    normal.assign(d.negate().div(length(d).max(1e-6)));
+  });
+  return [dist, along, normal];
+}
+
+/** The quadratic curve (a, via b, to c)'s nearest point to `q`: from `q` to it, and its parameter (Inigo Quilez's
+ * closed form: the cubic's real roots). */
+function quadNearest(a: V2, b: V2, c: V2, q: V2): [V2, F] {
+  const e = b.sub(a), f = a.sub(b.mul(2)).add(c), g = e.mul(2), d = a.sub(q);
+  const kk = float(1).div(dot(f, f).max(1e-9)), kx = kk.mul(dot(e, f)), ky = kk.mul(dot(e, e).mul(2).add(dot(d, f))).div(3), kz = kk.mul(dot(d, e));
+  const p = ky.sub(kx.mul(kx)), r = kx.mul(kx.mul(kx).mul(2).sub(ky.mul(3))).add(kz), disc = r.mul(r).add(p.mul(p).mul(p).mul(4));
+  const t = float(0).toVar(), offAt = (s: F) => d.add(g.add(f.mul(s)).mul(s));
+  If(disc.greaterThanEqual(0), () => {
+    const root = sqrt(disc), x = vec2(root, root.negate()).sub(r).div(2), cube = sign(x).mul(pow(abs(x), vec2(1 / 3)));
+    t.assign(clamp(cube.x.add(cube.y).sub(kx), 0, 1));
+  }).Else(() => {
+    const z = sqrt(p.negate()), v = acos(clamp(r.div(p.mul(z).mul(2)), -1, 1)).div(3), m = v.cos(), n = v.sin().mul(Math.sqrt(3));
+    const s1 = clamp(m.add(m).mul(z).sub(kx), 0, 1), s2 = clamp(n.add(m).negate().mul(z).sub(kx), 0, 1), o1 = offAt(s1), o2 = offAt(s2);
+    t.assign(select(dot(o1, o1).lessThan(dot(o2, o2)), s1, s2));
+  });
+  return [offAt(t), t];
 }
 
 /** The signed distance from `p` to the triangle (a, b, c): less than 0 inside (Inigo Quilez's). */

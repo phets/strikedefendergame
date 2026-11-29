@@ -8,10 +8,11 @@
  * @module
  */
 import type { AssetSpec, Balance } from './battle';
-import type { Offer } from './chapter';
+import { STANDS_MOST, type Offer } from './chapter';
 
-/** Row `a` with figure `path` (dotted, inside the row) set to `value`, a copy along the path. */
-function setIn(a: AssetSpec, path: string, value: number): AssetSpec {
+/** Row `a` with figure `path` (dotted, inside the row) set to `value`, a copy along the path (an upgrade's, or a tree
+ * node's, src/rules/trees.ts). */
+export function setIn(a: AssetSpec, path: string, value: number): AssetSpec {
   const keys = path.split('.'), top = { ...a } as Record<string, unknown>;
   let at = top;
   keys.slice(0, -1).forEach(k => { at[k] = { ...(at[k] as Record<string, unknown>) }; at = at[k] as Record<string, unknown>; });
@@ -26,6 +27,13 @@ export function withUpgrades(b: Balance, offers: readonly Offer[], had: readonly
   if (!ups.length) return b;
   const assets = b.assets.map(a => ups.filter(o => o.asset === a.id).reduce((row, o) => Object.entries(o.set!).reduce((r, [p, v]) => setIn(r, p, v), row), a));
   return { ...b, assets };
+}
+
+/** The shelf's stands with the stand upgrades the player has (`had`) added to the table's `base`, at most STANDS_MOST;
+ * undefined (no limit) when the table sets none. */
+export function standsWith(base: number | undefined, offers: readonly Offer[], had: readonly string[]): number | undefined {
+  if (base === undefined) return undefined;
+  return Math.min(STANDS_MOST, offers.reduce((n, o) => n + (o.kind === 'upgrade' && o.stands && had.includes(o.id) ? o.stands : 0), base));
 }
 
 /** The assets the upgrades the player has (`had`) put on the flight line at every mission's start, beyond the

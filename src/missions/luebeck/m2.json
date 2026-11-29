@@ -126,41 +126,19 @@
       "light"
     ]
   },
-  "spots": [
-    {
-      "id": "l1",
-      "x": 557,
-      "y": 2944,
-      "heading": 0.529,
-      "kind": "field"
-    },
-    {
-      "id": "l2",
-      "x": 818,
-      "y": 2991,
-      "heading": 0.398,
-      "kind": "field"
-    },
-    {
-      "id": "l3",
-      "x": 925,
-      "y": 2900,
-      "heading": -1.161,
-      "kind": "field"
-    }
-  ],
   "expects": [
     "heavy",
-    "viper"
+    "viper",
+    "c130"
   ],
   "stars": [
     {
       "is": "thrift",
-      "x": 4200
+      "x": 3600
     },
     {
-      "is": "tempo",
-      "n": 5
+      "is": "early",
+      "n": 7
     }
   ],
   "pay": {

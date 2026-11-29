@@ -12,6 +12,7 @@
  *   and the trees' sets would otherwise be the largest);
  * - a species' two shapes in one file, their shared textures once (each tree file carried its own copy);
  * - the chimneys without their textures (they are drawn with the trim sheet's, which is packed on its own);
+ * - the units' smoke points (assets/attach.json) as empty nodes `smoke_1`, `smoke_2` ... under each model's root;
  * - every level of the mip chain made here.
  *
  * Needs toktx (KTX-Software 4): KTX_BIN (the folder holding toktx.exe), else the PATH, else KTX-Software's own install
@@ -22,7 +23,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { delimiter, dirname, join } from 'node:path';
 
@@ -45,6 +46,11 @@ const env = { ...process.env, PATH: `${toktxDir() ?? ''}${delimiter}${process.en
 /** gltf-transform from this repository's dev dependencies. */
 const CLI = join('node_modules', '@gltf-transform', 'cli', 'bin', 'cli.js');
 
+/** A point in a model's own frame, glTF metres. */
+type Point = readonly [number, number, number];
+/** The units' smoke points by model id (3D MODELS' assets/attach.json). */
+const SMOKE: Readonly<Record<string, { smoke: Point[] }>> = JSON.parse(readFileSync('assets/attach.json', 'utf8')).models;
+
 /** Runs gltf-transform, quietly unless it fails. */
 function gltf(...args: string[]): void {
   execFileSync(process.execPath, [CLI, ...args], { env, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -52,12 +58,13 @@ function gltf(...args: string[]): void {
 
 /** Models (merged into one file when several, their shared textures kept once) packed: normals UASTC or ETC1S, the
  * rest ETC1S; or with no textures at all. */
-export async function packModel(inputs: string[], output: string, normals: 'uastc' | 'etc1s' | 'none', texels?: number): Promise<void> {
+export async function packModel(inputs: string[], output: string, normals: 'uastc' | 'etc1s' | 'none', texels?: number, smoke?: readonly Point[]): Promise<void> {
   mkdirSync(dirname(output), { recursive: true });
   const step = (k: number) => `${output}.step${k}.glb`;
   if (inputs.length > 1) gltf('merge', ...inputs, step(0));
   else gltf('copy', inputs[0]!, step(0));
   gltf('dedup', step(0), step(1));
+  if (smoke?.length) await addSmoke(step(1), smoke);
   // Its textures down to `texels` a side, if given (a vehicle or aircraft drawn small on the screen).
   if (texels) { gltf('resize', step(1), step(0), '--width', String(texels), '--height', String(texels)); gltf('copy', step(0), step(1)); }
   if (normals === 'none') {
@@ -72,6 +79,15 @@ export async function packModel(inputs: string[], output: string, normals: 'uast
     gltf('etc1s', step(2), output, '--slots', '!normalTexture', '--quality', '160');
   } else gltf('etc1s', step(1), output, '--quality', '160');
   for (let k = 0; k < 3; k++) rmSync(step(k), { force: true });
+}
+
+/** Smoke points `smoke` added to model file `file` as empty nodes `smoke_1` ... under its root (extras
+ * `{ attach: 'smoke' }`): where a damaged unit's smoke comes from. */
+async function addSmoke(file: string, smoke: readonly Point[]): Promise<void> {
+  const io = new NodeIO(), doc = await io.read(file);
+  const root = doc.getRoot().getDefaultScene()!.listChildren()[0]!;
+  smoke.forEach((p, k) => root.addChild(doc.createNode(`smoke_${k + 1}`).setTranslation([p[0], p[1], p[2]]).setExtras({ attach: 'smoke' })));
+  await io.write(file, doc);
 }
 
 /** A loose PNG packed by its kind: a normal map UASTC (linear), colour ETC1S (sRGB), data ETC1S (linear). */
@@ -96,7 +112,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number }[] = [];
   const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
   const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[], texels?: number) => {
-    await packModel(ins, out, normals, texels);
+    await packModel(ins, out, normals, texels, SMOKE[out.replace(/^.*\/|\.glb$/g, '')]?.smoke);
     const from = [...ins, ...extra].filter(f => { try { statSync(f); return true; } catch { return false; } });
     rows.push({ out, from, before: from.reduce((s, f) => s + size(f), 0), after: size(out) });
   };
@@ -115,14 +131,24 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
   await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
+  await model('packed/props/occupied.glb', ['assets/props/occupied/occupied.glb'], 'etc1s', ['assets/props/occupied/occupied_albedo.png']);
   // The battle shelf's rail, its money and stars ends (depot units): walnut and cork from SINNON, normals UASTC.
   await model('packed/props/shelf.glb', ['assets/props/shelfrail/shelf.glb'], 'uastc', ['albedo', 'normal', 'orm'].flatMap(m => [`assets/props/shelfrail/shelf_wood_${m}.png`, `assets/props/shelfrail/shelf_cork_${m}.png`]));
   // The HUD's pocket stopwatch: real size, its one chrome scratch map at 512 (drawn about 180 px tall).
   await model('packed/props/stopwatch.glb', ['assets/props/stopwatch/stopwatch.glb'], 'etc1s', ['assets/props/stopwatch/stopwatch_orm.png'], 512);
+  // The paratroopers' parachutes (no one under them): the ram-air canopy and the collapsed chutes on the ground; no textures.
+  await model('packed/props/canopy.glb', ['assets/props/parachute/canopy.glb'], 'none', []);
+  await model('packed/props/chute_ground.glb', ['assets/props/parachute/chute_ground.glb'], 'none', []);
   // The battle shelf's stands (an aircraft's and the gun's), in the depot's units: walnut and the rod's brass, maps at 512.
   await model('packed/props/stands.glb', ['assets/props/shelf/stands.glb'], 'uastc', ['assets/props/shelf/stands_orm.png', ...['albedo', 'normal', 'orm'].map(m => `assets/props/shelf/stands_wood_${m}.png`)], 512);
   // The near-miss debris's wreck parts (plate, wheel, hatch) on one 512 set; the tears' hot mask is the vertex attribute _HOT.
   await model('packed/debris/wreck.glb', ['assets/debris/wreck.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/debris/wreck_${m}.png`), 512);
+  // The hit vignette beside the "!" (flak bursts, a smoke puff and its clip `hit`; the picked unit's own model goes under
+  // its `mount`): no textures.
+  await model('packed/props/hitvignette.glb', ['assets/props/hitvignette/hitvignette.glb'], 'none', []);
+  // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
+  await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
   rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
@@ -134,11 +160,18 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/vehicles/m110.glb', ['assets/vehicles/m110/m110.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m110/m110_${m}.png`), VEHICLE_TEXELS);
   // The light battery's piece, the M102 (the cards' portrait), in the tank's format.
   await model('packed/vehicles/m102.glb', ['assets/vehicles/m102/m102.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m102/m102_${m}.png`), VEHICLE_TEXELS);
+  // The batteries' damage masks, the aircraft's rule (assets/vehicles/tools/damage_mask.py): the shelf's scorched guns.
+  for (const id of ['m110', 'm102']) {
+    const from = `assets/vehicles/${id}/${id}_damage.png`, out = `packed/vehicles/${id}_damage.ktx2`;
+    packImage(from, out, 'data');
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
   // The roster's other aircraft, in the A-10's format, each with its damage mask (no muzzle flash but the A-10's); the
-  // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra with its rotor discs' image too.
-  for (const id of ['f16', 'f111', 'f4g', 'b52', 'ah1']) {
-    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
+  // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra and the Hercules with their rotor or
+  // propeller discs' image too.
+  for (const id of ['f16', 'f111', 'f4g', 'b52', 'ah1', 'c130']) {
+    await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' || id === 'c130' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
     packImage(`assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
     rows.push({ out: `packed/aircraft/${id}_damage.ktx2`, from: [`assets/aircraft/${id}/${id}_damage.png`], before: size(`assets/aircraft/${id}/${id}_damage.png`), after: size(`packed/aircraft/${id}_damage.ktx2`) });
   }

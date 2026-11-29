@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { ClothPose, DropPose, HeldPose } from './units/paraDrop';
 import type { MarkLayer } from './marks/markLayer';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
@@ -80,6 +81,9 @@ export interface Snapshot {
   positions?: readonly PositionPose[];
   /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
   hud?: HudModel;
+  /** The paratroopers (src/render/units/paraDrop.ts): the teams under their canopies, the chutes of the teams lost, the
+   * houses held. */
+  para?: { drops: readonly DropPose[]; cloths: readonly ClothPose[]; held: readonly HeldPose[] };
 }
 
 /** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet. */
@@ -93,6 +97,10 @@ export interface View {
   /** The marks drawn in the world (src/render/marks), where the view has them: the page adds the frame's shapes between
    * `begin` and its next `draw`, which sends them with the camera it draws with. */
   readonly marks?: MarkLayer;
+  /** Building `k`'s outline (x, y pairs, m) and height, m, where the view draws buildings (a paratroopers' target). */
+  footprint?(k: number): { ring: Float32Array; height: number } | null;
+  /** How far the marks' ground field (MarkLayer setField: the drop's warm and cold ground) is shown, 0 to 1. */
+  showField?(on: number): void;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
   /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:
@@ -114,6 +122,12 @@ export interface View {
   /** What stands over the world in screen space (the stopwatch, the look's aircraft window): a scene and its camera,
    * drawn over the picture each frame it is drawn. */
   readonly overlay?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
+  /** What the page stands in the world, lit and hidden by it as the scene is (the next wave's board): a group in the
+   * scene's frame (three's: the rules' (x, y, z) at (x, z, −y)), drawn each frame it is drawn. */
+  readonly props?: THREE.Group;
+  /** The pause's drain pushed back (the marks' `keep`, markNode.ts): what the page's props multiply their saturation and
+   * brightness by to keep their colours while paused; none where the view has no marks. */
+  readonly undrain?: { sat: { value: number }; gain: { value: number } };
   dispose(): void;
 }
 
@@ -154,8 +168,10 @@ export async function createView(area: Area, canvas: HTMLCanvasElement, hints: {
 
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / Math.max(1, innerHeight), 0.05, 50) };
   for (const o of hints.overlayParts ?? []) overlay.scene.add(o);
+  // What the page stands in the world (the next wave's sign), as the look's view has it.
+  const props = new THREE.Group(); scene.add(props);
   const view: View = {
-    backend, overlay,
+    backend, overlay, props,
     draw(s) {
       placeCamera(cam, s.camera, area);
       cam.updateMatrixWorld();

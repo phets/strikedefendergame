@@ -7,6 +7,7 @@
  * @module
  */
 import type { Chapter, OuterRules } from './chapter';
+import type { TreeState } from './trees';
 
 /** The save's format version; a save of another is not read. */
 export const PROGRESS_VERSION = 1;
@@ -14,8 +15,9 @@ export const PROGRESS_VERSION = 1;
 /** A mission played: won at least once, each star got, the most kill money earned in one play. */
 export interface MissionRecord { won: boolean; stars: boolean[]; bestKills: number }
 
-/** The progress. */
-export interface Progress { version: typeof PROGRESS_VERSION; currency: number; unlocked: string[]; missions: Record<string, MissionRecord> }
+/** The progress: and, by unit type, what the player has of its upgrade tree (src/rules/trees.ts; absent in a save
+ * from before the trees: nothing bought). */
+export interface Progress { version: typeof PROGRESS_VERSION; currency: number; unlocked: string[]; missions: Record<string, MissionRecord>; trees?: Record<string, TreeState> }
 
 /** A mission's play as the outer loop takes it: won, its stars (src/rules/chapter.ts `starsEarned`), the kill money
  * earned, the kill money left unspent at the end, how long it lasted (game time, s), and the waves beaten. */

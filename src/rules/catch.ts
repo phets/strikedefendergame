@@ -1,0 +1,46 @@
+/**
+ * What an aim would catch (a video game's rules; the owner, 2026-11-29: "light those it will catch", and "a ghost of
+ * the column at impact"): for an order of asset `a`'s weapon pressed at `start` and dragged to `end`, when its hits land,
+ * the enemy vehicles their areas would touch then, and where every running vehicle will be then. The page lights the
+ * caught ones and draws the ghosts from this, so what is lit is the rules' own answer, not the picture's guess.
+ *
+ * It reads the order as orderStrike lays it (src/rules/battle.ts): the fixed footprint, its aims and each hit's scatter
+ * drawn from a copy of the battle's random stream (so the same draws the order will take, as long as nothing draws in
+ * between: the battle stepped), a guided missile on the vehicle it would take, and the column driven on to the impact
+ * as if nothing stops it (a halt or a jam before then is not foreseen). A drop catches nothing. Pure; read-only.
+ *
+ * @module
+ */
+import { aimsOf, layPattern, type XY } from './pattern';
+import { createRng } from './rng';
+import { aheadIn, approachOf, guidedTarget, placeIn, type AssetSpec, type Battle, type WeaponSpec } from './battle';
+
+/** An aim's catch: when its hits land (game time, s), the ids of the vehicles they would touch, and each running
+ * vehicle's place then (its id; m, the area's frame), the ghost column; all empty when the order could not be given. */
+export interface Catch { at: number; caught: string[]; ghosts: { id: string; x: number; y: number }[] }
+
+/** What an order of asset `a`'s weapon `w`, pressed at `start` and dragged to `end`, would catch. */
+export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): Catch {
+  const none: Catch = { at: s.time, caught: [], ghosts: [] };
+  const hits = hitsOf(s, a, w, start, end);
+  if (!hits) return none;
+  const dt = hits.at - s.time, body = s.cfg.column.body;
+  const ghosts = s.vehicles.filter(v => v.hp > 0 && aheadIn(s, s.cfg, v, dt) >= 0).map(v => { const p = placeIn(s, s.cfg, v, dt); return { id: v.id, x: p.x, y: p.y }; });
+  const caught = w.drop || w.damage <= 0 ? [] : ghosts.filter(g => hits.points.some(p => Math.hypot(g.x - p.x, g.y - p.y) - body < w.radius)).map(g => g.id);
+  return { at: hits.at, caught, ghosts };
+}
+
+/** When and where an order's hits would land, or null when it could not be given (a guided one with nothing to take). */
+function hitsOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): { at: number; points: XY[] } | null {
+  if (w.guided) {
+    const target = guidedTarget(s, start, w), g = w.guided;
+    if (!target || !a.pass) return null;
+    const at = s.time + g.lead + g.standOff / g.speed, p = placeIn(s, s.cfg, target, at - s.time);
+    return { at, points: [{ x: p.x, y: p.y }] };
+  }
+  const rng = createRng(1);
+  rng.state = s.rng.state;
+  const aims = aimsOf(w.pattern, layPattern(w.pattern, start, end, approachOf(a)), rng);
+  const points = aims.map(p => { const r = w.scatter * Math.sqrt(rng.next()), t = rng.next() * 2 * Math.PI; return { x: p.x + Math.sin(t) * r, y: p.y + Math.cos(t) * r }; });
+  return { at: s.time + w.toImpact, points };
+}

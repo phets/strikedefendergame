@@ -98,7 +98,8 @@
   },
   "expects": [
     "heavy",
-    "viper"
+    "viper",
+    "c130"
   ],
   "stars": [
     {
@@ -106,32 +107,15 @@
       "x": 1900
     },
     {
-      "is": "multiKill",
-      "n": 1,
-      "k": 4
+      "is": "aaQuick",
+      "t": 12.5
     }
   ],
   "pay": {
     "win": 120,
     "star": 50
   },
-  "thirdStarNeeds": "hog-dense",
-  "spots": [
-    {
-      "id": "p1",
-      "x": 225,
-      "y": 2134,
-      "heading": 0.207,
-      "kind": "field"
-    },
-    {
-      "id": "p2",
-      "x": 635,
-      "y": 2159,
-      "heading": -3.056,
-      "kind": "field"
-    }
-  ],
+  "thirdStarNeeds": "light-rearm",
   "spoken": {
     "east": "down the Priwall from the border"
   },

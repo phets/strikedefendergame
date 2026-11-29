@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { loadFaces } from '../marks/faces';
 import { markLayer, type MarkLayer } from '../marks/markLayer';
 import { markUniforms, type MarkUniforms } from '../marks/markNode';
 import { paced, vertexNormalsInPieces, type Pieces, type Step } from './paced';
@@ -162,6 +163,9 @@ export interface LookScene {
   scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; ground: THREE.Mesh; patch: PatchFile;
   /** The ground's height: the patch's nearest sample (the area's grid outside it), and the drawn surface, bilinear. */
   groundAt(x: number, y: number): number;
+  /** Building `k` of the area package (buildings.json's order, as a paratroopers' place names it): its outline (x, y
+   * pairs, m) and its height over its base, m; null when the patch's buildings are not loaded or it has none. */
+  footprint?(k: number): { ring: Float32Array; height: number } | null;
   surfaceAt(x: number, y: number): number;
   /** Draws a frame (the trees' bands and the near ground follow the camera first). */
   render(): Promise<void>;
@@ -253,8 +257,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const houseMats: { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[] = [];
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
   // The marks in the world (src/render/marks), over the patch and MARK_MARGIN round it, laid on by the day's chain.
+  // (The area package's buildings, kept for their outlines: a paratroopers' target house is lit on its own.)
+  let buildings: { bin: Float32Array; json: { offsets: number[]; base: number[]; top: number[] } } | undefined;
   const marks = s.day ? { layer: markLayer({ x0: p.box.x0 - MARK_MARGIN, y0: p.box.y0 - MARK_MARGIN, size: p.box.size + 2 * MARK_MARGIN }), u: markUniforms() } : undefined;
   // (?marksWorld=0 to 1: how far the marks are matched to the world; ?marksFaint: a hidden mark's strength.)
+  // (The marks' text from the faces' atlas, drawn as the fonts arrive: text waits for it, nothing else does.)
+  if (marks) void loadFaces();
   if (marks) { const q = new URLSearchParams(globalThis.location?.search ?? ''); marks.u.world.value = Number(q.get('marksWorld') ?? 0); marks.u.faint.value = Number(q.get('marksFaint') ?? 0.3); }
   const drawn = s.day ? dayPost(renderer, scene, camera, overlay, marks ? { gpu: marks.layer.gpu, u: marks.u } : undefined) : s.sun ? postChain(renderer, scene, camera) : { render: () => renderer.renderAsync(scene, camera) };
   // (Plain, not through the post chain: drawn through it they cost about a second more and did not shorten the first
@@ -336,6 +344,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town);
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
+    buildings = { bin: new Float32Array((await bytesOf(buildingsBin)).buffer), json };
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
@@ -412,7 +421,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     freeScene([scene, overlay.scene], [full, lite, ...houseMats.flatMap(h => [h.full, h.plain])].filter((m): m is THREE.Material => !!m));
     (drawn as { dispose?(): void }).dispose?.();
   };
-  return { reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  const footprint = (k: number) => {
+    const o = buildings?.json.offsets;
+    if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
+    return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
+  };
+  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

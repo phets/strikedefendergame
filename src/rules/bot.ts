@@ -17,10 +17,14 @@
  *   while dragging, as a player does (src/rules/battle.ts forecastPass), and flies the approach that costs least: for a
  *   missile, one of eight directions; for bombs, along the road either way or across it. Buys as `careful` does.
  *
- * - `defender`: plays as `aaFirst` but fills the prepared spots with ground units first (an anti-tank team, then a
+ * - `defender`: plays as `aaFirst` but drops paratroopers first (`dropTeams`: a C-130 bought, then drops on the houses
+ *   ahead of the next column; the owner's paratroopers of 2026-11-28 replaced the prepared spots and their units). Before, it filled the spots (an anti-tank team, then a
  *   tank, by turns), then buys as `aaFirst` does;
- * - `unitsOnly`: never strikes; fills the spots with ground units whenever it can (units alone must never win);
+ * - `unitsOnly`: never strikes; drops paratroopers whenever it can (ground forces alone must never win);
  * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
+ *
+ * Any of them may also chase a mission's stars (`chase`, before `play`): it calls early for a star that counts calls,
+ * and lets the waves pile up for a star that counts waves at once.
  *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
@@ -28,8 +32,11 @@
  */
 import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { callEarly } from './earlyCall';
-import { isFree, placeUnit } from './ground';
+import type { Condition } from './stars';
+import type { Tally } from './tally';
+import { isFree } from './ground';
 import { limitsOf } from './pattern';
+import { placeAlong } from './road';
 
 /** A way to play. */
 export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 'unitsOnly' | 'liner' | 'caller';
@@ -74,8 +81,8 @@ function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Ve
 /** One decision, made once a second: strikes with every asset ready, then the shopping. */
 export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'idle') return;
-  if (given === 'unitsOnly') { fillSpots(s, b, 0); return; }
-  if (given === 'defender') fillSpots(s, b, 200);
+  if (given === 'unitsOnly') { dropTeams(s, b, 0); return; }
+  if (given === 'defender') dropTeams(s, b, 200);
   if (given === 'caller') callEarly(s, b);
   const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   const enemies = running(s);
@@ -125,16 +132,48 @@ export function valueOf(b: Balance, asset: string): number {
   return (60 * w.damage * hits * w.rounds) / Math.max(1, w.rounds * a.turn + a.rearm);
 }
 
-/** Fills the free field spots with ground units while the money covers one and `reserve` more: an anti-tank team
- * and a tank by turns, the spots in the table's order. */
-function fillSpots(s: Battle, b: Balance, reserve: number): void {
-  const rows = b.units ?? [];
-  for (const sp of b.spots ?? []) {
-    if (sp.kind !== 'field' || !isFree(s, sp.id)) continue;
-    const r = rows[s.units.length % Math.max(1, rows.length)];
-    if (!r || s.money < r.price + reserve) return;
-    placeUnit(s, r.id, sp.id);
+/** The most houses a bot holds before it stops dropping. */
+const MOST_HELD = 6;
+
+/** Paratroopers (the owner's, 2026-11-28): a C-130 bought once the money covers it and `reserve` more; then, ready and
+ * with the drop's cost in hand, a drop over the free houses nearest the road of the wave to come (or the one on the
+ * map) 55 % of the way in, the line along the road through one of them, the first that every team can glide from
+ * (src/rules/ground.ts dropPlan: a drop elsewhere is refused), while fewer than MOST_HELD houses are held. */
+function dropTeams(s: Battle, b: Balance, reserve: number): void {
+  const c130 = s.fleet.find(a => a.weapon.drop);
+  if (!c130) {
+    const item = shopOf(b).find(i => b.assets.find(a => a.id === i.asset)?.weapon.drop);
+    if (item && !s.arriving.some(r => r.asset.weapon.drop) && s.money >= item.price + reserve) buy(s, item.id);
+    return;
   }
+  const r = s.routes[s.sent % s.routes.length];
+  if (!r || !isReady(s, c130) || s.units.filter(u => u.hp > 0).length >= MOST_HELD) return;
+  const mid = placeAlong(r, r.length * 0.55), dx = Math.sin(mid.heading), dy = Math.cos(mid.heading), half = 60;
+  const near = (b.spots ?? []).filter(sp => sp.kind === 'building' && isFree(s, sp.id)).sort((p, q) => Math.hypot(p.x - mid.x, p.y - mid.y) - Math.hypot(q.x - mid.x, q.y - mid.y)).slice(0, 8);
+  for (const sp of near) if (orderStrike(s, c130, c130.weapon, { x: sp.x - dx * half, y: sp.y - dy * half }, { x: sp.x + dx * half, y: sp.y + dy * half })) return;
+}
+
+/** How far the enemy's lead may be from its route's end while a bot daring `overlap` holds its strikes, m. */
+export const DARE_SAFE_M = 700;
+
+/** The waves with a vehicle running past its entry now. */
+function wavesOnMap(s: Battle): number {
+  let n = 0, last = -1;
+  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0 && v.wave !== last) { n++; last = v.wave; }
+  return n;
+}
+
+/** A bot chasing the stars of its mission, called once a second before `play`: it calls early for a star that counts
+ * calls (`early`), and for one that counts waves at once (`overlap`, not yet met) holds its strikes while fewer waves
+ * are on the map and the enemy's lead is more than DARE_SAFE_M from its route's end (a player letting a wave live, not
+ * one who loses the position for it); with nothing on the map it plays (shops). Returns whether to play this second. */
+export function chase(s: Battle, b: Balance, stars: readonly Condition[], t: Tally): boolean {
+  if (stars.some(c => c.is === 'early')) callEarly(s, b);
+  const dare = stars.find(c => c.is === 'overlap');
+  if (!dare || t.overlap >= dare.n || wavesOnMap(s) >= dare.n) return true;
+  let left = Infinity;
+  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0) left = Math.min(left, s.routes[v.route]!.length - v.along);
+  return left === Infinity || left <= DARE_SAFE_M;
 }
 
 /** Where the bot plays from: the vehicle's place now (for the tests' prints). */
