@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { dropPreview, orderAims, typeOf, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { dropPreview, typeOf, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
 import { isFree, rowOf, type Spot } from '../rules/ground';
 import { offset, type XY } from '../rules/pattern';
 import type { DropHouse, DropView, HeldHouse } from '../ui/dropMarks';
@@ -60,11 +60,11 @@ export function watchBox(parts: Record<string, XY> | null, pad = 40): { x0: numb
 /** How far round a drop's call the free roofs within reach are rimmed, past its teams' glide, m; and how many at most. */
 const REACHABLE = { past: 300, most: 40 } as const;
 
-/** A drop's call as its marks read it: the rules' own preview (dropPreview: the aims the order will draw, the houses
- * its plan will make, null where it would be refused), with each house's outline and roof from `footprint` (a
+/** A drop's call as its marks read it: the rules' own preview (dropPreview: the houses its plan will make, null where
+ * it would be refused, and each team's aim, its house, or the press for a team with none), with each house's outline and roof from `footprint` (a
  * building's, by its index), and the free roofs round it. */
-export function dropViewOf(aim: Aim, a: AssetSpec, w: WeaponSpec, s: Battle, b: Balance, footprint: (k: number) => { ring: Float32Array; height: number } | null, heightAt: (x: number, y: number) => number): DropView {
-  const drop = w.drop!, spots = dropPreview(s, a, w, aim.start, aim.end), aims = orderAims(s, w, aim.laid);
+export function dropViewOf(aim: Aim, w: WeaponSpec, s: Battle, b: Balance, footprint: (k: number) => { ring: Float32Array; height: number } | null, heightAt: (x: number, y: number) => number): DropView {
+  const drop = w.drop!, spots = dropPreview(s, w, aim.start), aims = spots.map(sp => (sp ? { x: sp.x, y: sp.y } : { ...aim.start }));
   const houseOf = (sp: Spot | null): DropHouse | null => {
     const f = sp && sp.building !== undefined ? footprint(sp.building) : null;
     return sp && f ? { ring: f.ring, centre: { x: sp.x, y: sp.y }, roof: heightAt(sp.x, sp.y) + f.height, high: f.height } : null;

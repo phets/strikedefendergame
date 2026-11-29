@@ -1,13 +1,11 @@
 /**
- * Where a weapon's hits are aimed: the pattern is what the player draws (the owner's rule of 2026-11-25: "click and
- * drag should draw its line/area from where I click to where I lift and the bombs should fall exactly there, within
- * a sensible reason"). The press is the pattern's start and the release its end: a stick's bombs and a strafe's hits
- * evenly from one to the other, a cluster's ellipse with that segment as its long axis; a salvo's circle centred on
- * the press, its radius the drag's length; a point weapon on the press. Each weapon has a least and a greatest length
- * (src/balance.json): shorter, the pattern is its least length from the press along the drag; longer, it stops at its
- * greatest. A click with no drag is not an error: it lays the tightest pattern at the press, along the asset's own
- * approach. So dense against spread is the player's choice. Every size comes from the balance table. Pure; the
- * scatter is seeded.
+ * Where a weapon's hits are aimed. Every weapon has one fixed footprint, its tightest (the owner's rule of 2026-11-29,
+ * replacing the drawn size of 2026-11-25: "each impact area has its fixed shape"; the drag that sized it was read by
+ * nobody, since a spread pattern traded kills, seen, for wounds, unseen). The press is the footprint's start; the drag
+ * sets only its direction, for the shapes that have one: a stick's bombs and a strafe's hits evenly along its line, a
+ * cluster's ellipse with that line as its long axis. A salvo's circle is centred on the press, a point weapon is on the
+ * press, and neither has a direction. A click with no drag lays it along the asset's own approach. Every size comes
+ * from the balance table (a weapon's least length; an upgrade may change it). Pure; the scatter is seeded.
  *
  * @module
  */
@@ -31,7 +29,8 @@ export type Pattern =
 export interface XY { x: number; y: number }
 
 /** A pattern as laid: from `start` along `heading` (rad, clockwise from north) for `length` m (a salvo: its radius),
- * and whether the drawing ran past the weapon's greatest length (its end held there). */
+ * its fixed size; `isAtMax` is always false now that nothing is drawn past a size (kept for the order marks, the UI
+ * expert's, until they drop it). */
 export interface Laid { start: XY; heading: number; length: number; isAtMax: boolean }
 
 /** The point `along` m forward and `across` m to the right of `at`, facing `heading`. */
@@ -50,14 +49,15 @@ export function limitsOf(p: Pattern): { min: number; max: number } {
   }
 }
 
-/** A drag shorter than this, m, is a click: the tightest pattern along the asset's approach. */
+/** A drag shorter than this, m, is a click: the footprint along the asset's approach. */
 const CLICK_M = 3;
 
-/** The pattern laid by a drawing from `start` to `end` (`approach`, rad: the asset's own heading for a click). */
+/** The footprint laid by a press at `start` dragged to `end`: its fixed size (the weapon's least length), along the
+ * drag's direction, or along `approach` (rad: the asset's own heading) for a click. */
 export function layPattern(p: Pattern, start: XY, end: XY, approach: number): Laid {
-  const d = Math.hypot(end.x - start.x, end.y - start.y), { min, max } = limitsOf(p);
+  const d = Math.hypot(end.x - start.x, end.y - start.y);
   const heading = d < CLICK_M ? approach : Math.atan2(end.x - start.x, end.y - start.y);
-  return { start: { ...start }, heading, length: Math.max(min, Math.min(max, d)), isAtMax: d > max + 1e-6 && max > 0 };
+  return { start: { ...start }, heading, length: limitsOf(p).min, isAtMax: false };
 }
 
 /** Where each hit is aimed, before the weapon's scatter, for a pattern laid `l`. The cluster's and the salvo's spread
@@ -84,7 +84,8 @@ export function outlineOf(p: Pattern, l: Laid): XY[] | null {
   return null;
 }
 
-/** How dense a pattern laid `l` is, 0 to 1: 1 at its least length (all of it here), falling as it spreads. */
+/** How dense a pattern laid `l` is, 0 to 1: 1 at its least length (its fixed footprint, so 1 for every order now),
+ * falling as it spreads. */
 export function densityOf(p: Pattern, l: Laid): number {
   const { min } = limitsOf(p);
   return min > 0 && l.length > 0 ? Math.min(1, (min / l.length) ** (p.shape === 'stick' || p.shape === 'strafe' ? 1 : 2)) : 1;
