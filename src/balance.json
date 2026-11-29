@@ -426,9 +426,9 @@
       "turn": 0,
       "rearm": 90,
       "pass": {
-        "height": 300,
+        "height": 180,
         "speed": 110,
-        "fall": 12,
+        "fall": 8,
         "runOut": 1500,
         "hp": 150
       },
