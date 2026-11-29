@@ -152,7 +152,7 @@ function cardAt(frame: THREE.Object3D, x: number, width: number, high: number): 
 }
 
 /** One pin's pennant: its cloth (its own canvas, its pictogram printed on it), its card's pen, its height now. */
-interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof cardCanvas>; at: number; drawn: string }
+interface Pennant { flag: THREE.Object3D; pin: THREE.Object3D; cork: THREE.Object3D | null; tag: THREE.Object3D; cloth: THREE.CanvasTexture; morphs: THREE.Mesh[]; card: ReturnType<typeof cardCanvas>; at: number; drawn: string }
 
 /** The stars end `end` (its pins, its cards) dressed with pennants cloned from the file's `pennant`. Returns its
  * `show(stars, dt)`: whether a pennant is still moving. */
@@ -167,7 +167,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
     const pin = partsNamed(end, new RegExp(`^pin_${k + 1}$`))[0]!, x = PENNANTS.xs[k]!, tag = cardAt(frame, x, PRINT.star.width, PRINT.star.high);
     pin.position.x = x - PENNANTS.fly; end.add(tag);
     // (Its own cork under its pin.)
-    const cork = corkProto?.clone(true);
+    const cork = corkProto?.clone(true) ?? null;
     if (cork) { cork.position.x = pin.position.x; cork.scale.x = 0.5; end.add(cork); }
     const flag = proto.clone(true), canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
     const cloth = new THREE.CanvasTexture(canvas); cloth.colorSpace = THREE.SRGBColorSpace; cloth.flipY = false; cloth.anisotropy = 8;
@@ -181,7 +181,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
     });
     flag.position.set(pin.position.x, PENNANTS.open, pin.position.z); flag.scale.setScalar(PENNANTS.scale); flag.rotation.y = PENNANTS.yaw; flag.visible = false;
     end.add(flag);
-    return { flag, pin, tag, cloth, morphs, card: cardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
+    return { flag, pin, cork, tag, cloth, morphs, card: cardCanvas(tag, PRINT.star.w, PRINT.star.h), at: PENNANTS.open, drawn: '' };
   });
   let last = -1;
   return {
@@ -193,6 +193,7 @@ export function starsEnd(end: THREE.Object3D, file: THREE.Object3D) {
       pennants.forEach((p, k) => {
         const s = stars[k];
         p.flag.visible = p.pin.visible = p.tag.visible = !!s;
+        if (p.cork) p.cork.visible = !!s;
         if (!s) return;
         const key = `${s.picto} ${s.state} ${s.now}`;
         if (key !== p.drawn) { p.drawn = key; void dress(p, s); }
