@@ -32,6 +32,8 @@ export const LIST_ROW = 1024, LIST_ROWS = 64;
 export const ANCHORS = 64;
 /** The ground's heights a side (the faint test under trees and roofs). */
 export const HEIGHTS = 512;
+/** The ground's field a side (the drop's warm and cold ground: near a free roof or not). */
+export const FIELD = 256;
 
 /** How a shape is drawn: its colour "r,g,b" and strength, its width (px on the screen at least; wider where `metres`
  * wide is), its dashes (px, on and off), its dark under-stroke (px wider each side, and how dark), its glow (0 none, 1
@@ -86,6 +88,9 @@ export interface MarkLayer {
   /** The ground's heights (the faint test) from `heightAt` over the layer's box, `step` awaited between slices (a world
    * built behind the table). */
   setGround(heightAt: (x: number, y: number) => number, step?: () => Promise<void>): Promise<void>;
+  /** The ground's field: warm within `reach` m of any of `points` (a soft edge `soft` m wide), cold elsewhere; sent
+   * only when the points change. */
+  setField(points: readonly Pt[], reach: number, soft?: number): void;
   /** What is under screen point `px`: the id of the topmost screen shape with one within `slop` px, else the nearest
    * ground shape's with one within `slop` px of `ground` (the point under the press, m; `mpp` its metres a px). */
   pick(px: Pt, ground: Pt | null, mpp: number, slop?: number): string | null;
@@ -93,7 +98,7 @@ export interface MarkLayer {
 
 /** What the last pass reads. */
 export interface MarkGpu {
-  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture;
+  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture; field: THREE.DataTexture;
   /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
   box: { x0: number; y0: number; size: number };
 }
@@ -105,6 +110,22 @@ const rgbOf = (s: string): [number, number, number] => { const [r = 0, g = 0, b 
 function curve(a: Pt, via: Pt, b: Pt): number[] {
   const len = Math.hypot(b.x - a.x, b.y - a.y), bend = Math.hypot(a.x - 2 * via.x + b.x, a.y - 2 * via.y + b.y), nudge = bend < 1e-3 * len ? 2e-3 * len : 0;
   return [a.x, a.y, via.x - ((b.y - a.y) / Math.max(len, 1e-9)) * nudge, via.y + ((b.x - a.x) / Math.max(len, 1e-9)) * nudge, b.x, b.y];
+}
+
+/** The field over `box` (FIELD a side, rows from y0): 255 within `reach` m of a point, 0 past `reach` + `soft`, eased
+ * between (each point stamps only the texels it reaches). */
+export function fillField(data: Uint8Array, box: { x0: number; y0: number; size: number }, points: readonly Pt[], reach: number, soft: number): void {
+  data.fill(0);
+  const cell = box.size / FIELD, far = reach + soft;
+  for (const p of points) {
+    const i0 = Math.max(0, Math.floor((p.x - far - box.x0) / cell)), i1 = Math.min(FIELD - 1, Math.ceil((p.x + far - box.x0) / cell));
+    const j0 = Math.max(0, Math.floor((p.y - far - box.y0) / cell)), j1 = Math.min(FIELD - 1, Math.ceil((p.y + far - box.y0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(box.x0 + (i + 0.5) * cell - p.x, box.y0 + (j + 0.5) * cell - p.y), t = Math.min(1, Math.max(0, (far - d) / Math.max(1e-6, soft)));
+      const v = Math.round(255 * t * t * (3 - 2 * t)), k = j * FIELD + i;
+      if (v > data[k]!) data[k] = v;
+    }
+  }
 }
 
 /** How far behind a roof the ground its pixels are binned by may lie, m. */
@@ -139,8 +160,12 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
     shapes: floatTexture(SHAPE_ROW * TEXELS, SHAPE_ROWS, 4), heads: floatTexture(TILES * 2, TILES, 4), list: floatTexture(LIST_ROW, LIST_ROWS, 1),
     anchors: floatTexture(ANCHORS, 1, 4), box, atlas: atlas.texture,
     heights: new THREE.DataTexture(new Uint16Array(HEIGHTS * HEIGHTS), HEIGHTS, HEIGHTS, THREE.RedFormat, THREE.HalfFloatType),
+    field: new THREE.DataTexture(new Uint8Array(FIELD * FIELD), FIELD, FIELD, THREE.RedFormat, THREE.UnsignedByteType),
   };
   gpu.heights.minFilter = gpu.heights.magFilter = THREE.LinearFilter;
+  gpu.field.minFilter = gpu.field.magFilter = THREE.LinearFilter;
+  gpu.field.needsUpdate = true;
+  let fieldKey = '';
   const shapes: Shape[] = [], anchors: { x: number; y: number; z: number }[] = [];
   const add = (space: 0 | 1, kind: number, p: number[], ink: Ink, anchor = -1) => { if (shapes.length < SHAPE_ROW * SHAPE_ROWS) shapes.push({ space, kind, p, ink, anchor }); };
   // (A polyline's segments carry how far along it each starts, so its dashes run on.)
@@ -211,6 +236,13 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       gpu.heights.needsUpdate = true;
     },
     pick: (px, ground, mpp, slop = 8) => pickShape(sentShapes, px, ground, mpp, slop),
+    setField(points, reach, soft = 20) {
+      const key = `${reach} ${soft} ${points.map(p => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' ')}`;
+      if (key === fieldKey) return;
+      fieldKey = key;
+      fillField(gpu.field.image.data as Uint8Array, box, points, reach, soft);
+      gpu.field.needsUpdate = true;
+    },
   };
   return layer;
 }

@@ -73,6 +73,8 @@ try {
   await page.keyboard.press('Space');
   await page.mouse.move(mid.x, mid.y, { steps: 5 });
   await shot('live');
+  // (A drop: the teams landed and their houses held, the battle run on HELD_MS.)
+  if (PICK !== 'hog') { await page.mouse.move(20, 700); console.log(`columnShots: strikes after the release ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced(), money: window.__strike.money() }))}`); await page.waitForTimeout(Number(process.env.HELD_MS ?? 90000)); console.log(`columnShots: then ${await page.evaluate(() => JSON.stringify({ units: window.__strike.unitsPlaced() }))}`); await shot('held'); }
 } finally {
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 1));
   await browser.close();

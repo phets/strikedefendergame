@@ -95,6 +95,8 @@ export interface View {
   readonly marks?: MarkLayer;
   /** Building `k`'s outline (x, y pairs, m) and height, m, where the view draws buildings (a paratroopers' target). */
   footprint?(k: number): { ring: Float32Array; height: number } | null;
+  /** How far the marks' ground field (MarkLayer setField: the drop's warm and cold ground) is shown, 0 to 1. */
+  showField?(on: number): void;
   /** Where the picture's own controls send the player's picks (only views that have such controls take them). */
   listen?(on: PickHandlers): void;
   /** Forgets the time of the last frame drawn, so a wait the game makes before its next frame (the HUD's first paint:

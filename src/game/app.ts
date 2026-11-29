@@ -36,8 +36,8 @@ import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
 import { threatSign } from '../ui/threatSign';
 import { columnsOf } from './columns';
-import { columnAimOf, dropViewOf, signThreatOf, watchBox } from './aimView';
-import { dropMarks } from '../ui/dropMarks';
+import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
+import { dropMarks, heldMarks } from '../ui/dropMarks';
 import { loadFaces, loadPictures, sharedAtlas } from '../render/marks/faces';
 import { portraitOf, portraitsReady } from '../render/cards/portraits';
 import { loadArea } from './loadArea';
@@ -295,6 +295,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
   const columns = columnMarker(), sign = threatSign();
+  /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms; its fade, ms. */
+  let fieldOn = 0, fieldAt = 0;
+  const FIELD_FADE_MS = 200;
   void loadFaces().then(() => portraitsReady).then(() => loadPictures(sharedAtlas(), Object.fromEntries(Object.keys(BALANCE.types).flatMap(t => { const u = portraitOf(t); return u ? [[t, u]] : []; }))));
   const orders = listenOrders(canvas, {
     ...ground, groundAt: (x, y) => view.groundAt(x, y), metresPerPx: p => view.metresPerPx(p),
@@ -652,6 +655,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       const drop = weapon().drop;
       columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
       if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
+      // The drop's ground while the C-130 is picked: warm near a free roof (its teams' glide less the scatter), fading in.
+      fieldOn = Math.max(0, Math.min(1, fieldOn + (drop ? 1 : -1) * (now - (fieldAt || now)) / FIELD_FADE_MS));
+      fieldAt = now;
+      view.showField?.(fieldOn);
+      if (drop && fieldOn > 0) view.marks.setField((BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
+      heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
       sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
     }
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}${spotsSvg(scene, spots)}${orders.draw()}`)}</svg>`;

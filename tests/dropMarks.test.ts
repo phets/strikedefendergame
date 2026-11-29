@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { KIND, TEXELS, boxOf, markLayer } from '../src/render/marks/markLayer';
-import { dropMarks, zoomOf, type DropHouse } from '../src/ui/dropMarks';
+import { FIELD, KIND, TEXELS, boxOf, fillField, markLayer } from '../src/render/marks/markLayer';
+import { dropMarks, heldMarks, zoomOf, type DropHouse } from '../src/ui/dropMarks';
 
 // A video game's C-130 drop drawn in the world (src/ui/dropMarks.ts): each team's house lit on its own faces, a ghost
 // canopy over it that leans clear of its neighbours, the aims; and a building outline's smallest box for the roof's mark.
@@ -65,5 +65,28 @@ describe('the drop\'s marks', () => {
     const kinds = shapesOf(layer).map(s => s.kind);
     expect(kinds[0]).toBe(KIND.arc);
     expect(kinds).not.toContain(KIND.roof);
+  });
+
+  it('marks a house we hold with a plain rim, a flag and its hit-point blocks, lit for what is left', () => {
+    const layer = markLayer({ x0: -3200, y0: -3200, size: 6400 });
+    layer.begin();
+    heldMarks(layer, view, [{ house: house(0, 0), health: 0.5 }]);
+    layer.end(camera(), 1280, 720);
+    const d = layer.gpu.shapes.image.data as Float32Array, row = TEXELS * 4, kinds = shapesOf(layer).map(sh => sh.kind);
+    // (A rim, a pole, the flag, three blocks: two lit, the third dark.)
+    expect(kinds).toEqual([KIND.roof, KIND.segment, KIND.rect, KIND.rect, KIND.rect, KIND.rect]);
+    const lit = (k: number) => d[k * row + 12]! > 0.4;
+    expect([lit(3), lit(4), lit(5)]).toEqual([true, true, false]);
+  });
+
+  it('fills the ground field warm within reach of a free roof, cold past it, eased between', () => {
+    const data = new Uint8Array(FIELD * FIELD), box = { x0: 0, y0: 0, size: FIELD * 10 };
+    fillField(data, box, [{ x: 1280, y: 1280 }], 85, 20);
+    const at = (x: number, y: number) => data[Math.floor(y / 10) * FIELD + Math.floor(x / 10)]!;
+    expect(at(1285, 1285)).toBe(255);
+    expect(at(1280 + 80, 1280)).toBe(255);
+    expect(at(1280 + 95, 1280)).toBeGreaterThan(0);
+    expect(at(1280 + 95, 1280)).toBeLessThan(255);
+    expect(at(1280 + 120, 1280)).toBe(0);
   });
 });

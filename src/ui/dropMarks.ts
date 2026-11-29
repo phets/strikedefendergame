@@ -138,3 +138,27 @@ function aim(layer: MarkLayer, c: DropContext, a: XY, team: number, house: DropH
   layer.screen.arc({ x: 0, y: 0 }, 8.5, 0, 1, keep({ rgb: DROP_INK.light, width: 1.6 }), anchor);
   pips(layer, { x: 0, y: 0 }, team, 1.4, 3.6, keep({ rgb: '255,255,255' }), anchor);
 }
+
+/** A house we hold: its house and how much of its team is left (0 to 1). */
+export interface HeldHouse { house: DropHouse; health: number }
+
+/** The hit-point blocks under a held house's flag: how many, each one's size and gap, px. */
+const BLOCKS = { count: 3, w: 6, h: 4, gap: 2 } as const;
+
+/** The houses we hold, always (the spec's item 6: a steady state, never the target's glow): a plain rim round the roof
+ * at 90 %, a small square blue flag on a dark pole, and three hit-point blocks under it, lit for what is left. */
+export function heldMarks(layer: MarkLayer, c: DropContext, held: readonly HeldHouse[]): void {
+  for (const { house: h, health } of held) {
+    const top = { x: h.centre.x, y: h.centre.y, z: h.roof }, at = c.project(top);
+    if (!at.isVisible) continue;
+    const anchor = layer.anchorAt({ ...top, z: h.roof + 1 }), keep = (ink: Ink): Ink => ({ ...ink, keep: true, vital: true });
+    layer.ground.roof(h.ring, h.high, { rgb: DROP_INK.rim, alpha: 0.9, width: 1.6, keep: true });
+    layer.screen.segment({ x: 0, y: 0 }, { x: 0, y: -22 }, keep({ rgb: DROP_INK.mast, width: 2 }), anchor);
+    layer.screen.rect({ x: 5, y: -18 }, { x: 5, y: 4 }, 0.5, keep({ rgb: DROP_INK.blue, casing: 1, under: 0.8 }), anchor);
+    const lit = Math.ceil(Math.max(0, Math.min(1, health)) * BLOCKS.count - 1e-6), row = BLOCKS.count * BLOCKS.w + (BLOCKS.count - 1) * BLOCKS.gap;
+    for (let k = 0; k < BLOCKS.count; k++) {
+      const x = -row / 2 + k * (BLOCKS.w + BLOCKS.gap) + BLOCKS.w / 2;
+      layer.screen.rect({ x, y: 8 }, { x: BLOCKS.w / 2, y: BLOCKS.h / 2 }, 0.5, keep(k < lit ? { rgb: DROP_INK.rim, casing: 1, under: 0.8 } : { rgb: '30,36,44', alpha: 0.85 }), anchor);
+    }
+  }
+}

@@ -36,13 +36,14 @@ const MATCH = { halfAt: 7000, most: 0.96, horizon: [0.84, 0.88, 0.92] as const, 
  * strength, `faint` on the ground and `faintGlyph` on the screen (the UI expert's 40 and 50 %); what the marks inked
  * `pulse` take of their strength (`pulseInk`) and width (`pulseWidth`), and how white they flash (`flash`: the last
  * five seconds' beat, a row's flash); the marks inked `keep` are pushed against the pause's drain by `undrainSat`
- * (saturation) and `undrainGain` (brightness), so they come out of it in their own colours. `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
+ * (saturation) and `undrainGain` (brightness), so they come out of it in their own colours; `field` (0 to 1) how far
+ * the ground's warm and cold field (the drop's: markLayer's setField) is shown. `update` sets them for `camera` (its own matrices, not TRAA's jittered ones) on a view `w` × `h` px. */
 export function markUniforms() {
   const inverse = uniform(new THREE.Matrix4()), eye = uniform(new THREE.Vector3()), perPx = uniform(1), view = uniform(new THREE.Vector2(1, 1));
   const world = uniform(0), faint = uniform(0.4), faintGlyph = uniform(0.5), cssToBuffer = uniform(1), vp = new THREE.Matrix4();
-  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1);
+  const pulseInk = uniform(1), pulseWidth = uniform(1), flash = uniform(0), undrainSat = uniform(1), undrainGain = uniform(1), field = uniform(0);
   return {
-    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain,
+    inverse, eye, perPx, view, world, faint, faintGlyph, cssToBuffer, pulseInk, pulseWidth, flash, undrainSat, undrainGain, field,
     update(camera: THREE.PerspectiveCamera, w: number, h: number, pixelRatio = 1): void {
       cssToBuffer.value = pixelRatio;
       camera.updateMatrixWorld();
@@ -95,6 +96,8 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
       const onPlane = (at: V2) => { const w = u.inverse.mul(vec4(at, 0.5, 1)), dir = w.xyz.div(w.w).sub(u.eye).normalize(); const r = u.eye.add(dir.mul(p.y.sub(u.eye.y).div(select(dir.y.abs().lessThan(1e-4), float(-1e-4), dir.y)))); return vec2(r.x, r.z.negate()); };
       const q0 = onPlane(ndc), jac = { x: onPlane(ndc.add(vec2(float(2).div(u.view.x), 0))).sub(q0), y: onPlane(ndc.sub(vec2(0, float(2).div(u.view.y)))).sub(q0) };
       const q = vec2(p.x, p.z.negate());
+      // The drop's field under every mark: the ground near a free roof tinted sand, the rest darkened and hatched.
+      If(u.field.greaterThan(0), () => { groundField(col, texture(gpu.field).sample(q.sub(box.xy).div(box.z)).level(float(0)).x, u.field, screenUV.mul(u.view), !!paint); });
       const haze = float(MATCH.most).mul(float(1).sub(length(p.sub(u.eye)).div(MATCH.halfAt).pow(2).negate().exp())).mul(u.world);
       const tile = floor(q.sub(box.xy).div(box.z).mul(TILES));
       If(tile.x.greaterThanEqual(0).and(tile.y.greaterThanEqual(0)).and(tile.x.lessThan(TILES)).and(tile.y.lessThan(TILES)), () => {
@@ -109,6 +112,18 @@ export function marksOver(gpu: MarkGpu, u: MarkUniforms, color: V3, depth: THREE
     drawTile(heads.value, ivec2(int(tile.x).add(TILES), int(tile.y)), px, { x: vec2(1, 0), y: vec2(0, 1) }, col, float(1), float(0), u, { shapes, list, anchors, depth, atlas, paint });
     return paint ? col.max(0).pow(vec3(2.2)) : col;
   })() as V3;
+}
+
+/** The drop's ground (the UI expert's spec, item 4): warm, within reach of a free roof, sand at 10 %; cold, the rest,
+ * `#181e28` at 38 % with a hatch at 40°, a line every 8 px; `warm` the field there (0 cold, 1 warm), `on` how far it is
+ * shown. In a display-like space where `display` (the marks painted into the world). */
+const FIELD_LOOK = { sand: [232, 214, 160], warm: 0.1, cold: [24, 30, 40], dark: 0.38, pitch: 8, line: 0.22, angle: (40 * Math.PI) / 180 } as const;
+function groundField(col: THREE.Node<'vec3'>, warm: F, on: F, px: V2, display: boolean): void {
+  const toCol = (rgb: readonly number[]) => { const c = vec3(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255); return display ? c : c.pow(vec3(2.2)); };
+  const along = dot(px, vec2(Math.cos(FIELD_LOOK.angle), Math.sin(FIELD_LOOK.angle))).div(FIELD_LOOK.pitch);
+  const hatch = select(fract(along).lessThan(FIELD_LOOK.line), float(1), float(0)), cold = float(1).sub(warm).mul(on);
+  col.assign(mix(col, toCol(FIELD_LOOK.sand), warm.mul(on).mul(FIELD_LOOK.warm)));
+  col.assign(mix(col, toCol(FIELD_LOOK.cold), cold.mul(FIELD_LOOK.dark).mul(hatch.mul(0.5).add(0.75))));
 }
 
 /** The textures a tile's shapes are read from. */
