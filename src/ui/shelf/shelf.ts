@@ -33,6 +33,7 @@ import { AIM, decay, dustOf, ease, FIRE, flashOf, FLIGHT, FLY, flightPose, holdP
 import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
+import { warmUp } from '../../render/look/warmUp';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
@@ -41,11 +42,35 @@ const PLACE = { share: 0.15, aspect: (SHELF_W + 0.09) / 0.4267, left: 6, bottom:
 /** The shelf as loaded on a renderer: its scene, camera, picture, card and stands (loadShelf). */
 export type ShelfModel = Awaited<ReturnType<typeof loadShelf>>;
 
-/** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it. */
-export async function loadShelf(renderer: THREE.WebGPURenderer) {
+/** A desk model dressed in its shelf paint (scorched), its textures and pipelines built: one of each kind the shelf may
+ * be given in a battle, made behind the table. */
+interface ReadyModel { g: THREE.Group; paint: ShelfPaint }
+
+/** Each kind of `kinds` (the game's assets) as a desk model in its paint, keyed by model id: added to `scene` (at the
+ * stands, all shown) for the shelf's warm-up to draw. */
+async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURenderer, scene: THREE.Scene): Promise<Map<string, ReadyModel>> {
+  const ready = new Map<string, ReadyModel>();
+  for (const a of kinds) {
+    const id = modelOf(a);
+    if (!id || ready.has(id)) continue;
+    const g = await deskModel(id, SHELF.pitch * (isGunOf(a) ? 0.95 : SHELF.unit));
+    if (!g) continue;
+    ready.set(id, { g, paint: await scorched(g, id, renderer) });
+    g.position.set(standX(ready.size % SHELF.stands), isGunOf(a) ? SEAT.gun : SEAT.air, -0.02);
+    scene.add(g);
+  }
+  return ready;
+}
+
+/** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it; `kinds`, the
+ * game's assets, each made ready for a stand behind the table (readyModels). */
+export async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []) {
   const { scene, stands, money, stars, shelf, standsFile } = await shelfScene(renderer);
   // (The aircraft's damage masks read and sent now, behind the table: never at the battle's start.)
   await preloadScorch(renderer);
+  // (Every kind a stand may be given in a battle, bought or arriving, made ready now: a new desk model's textures and
+  // pipelines made in a battle, as a stand took it, held the busy minute's frames 45 and 61 ms.)
+  const ready = await readyModels(kinds, renderer, scene);
   const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
@@ -62,14 +87,17 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
   const card = new THREE.Mesh(plane, cardMat);
   card.renderOrder = 9;
   const group = new THREE.Group(); group.add(card);
-  const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer };
+  const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer, ready };
   // Its pipelines built here, behind the table, not on the battle's first frame: the puffs' and the engines' glow's
   // with them, one of each shown for the build (every later one the same material: the same pipeline).
   // (A gun's shot's flash and its dust ring too: their own materials.)
   const warm: (THREE.Sprite | THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>)[] = [puffOf(), glowOf(), flashCoreOf(), dustRingOf()];
   for (const w of warm) { w.position.set(standX(0), SEAT.air + 0.05, 0); w.scale.setScalar(0.02); scene.add(w); }
   await renderer.compileAsync(scene, camera).catch(() => undefined);
+  // (Drawn as the battle draws it, into its picture, all shown: the ready models, the stands' tags and their print.)
+  await warmUp(scene, async () => { drawShelf(model); });
   for (const w of warm) { w.removeFromParent(); w.material.dispose(); }
+  for (const r of ready.values()) { r.g.removeFromParent(); r.g.position.set(0, 0, 0); }
   drawShelf(model);
   return model;
 }
@@ -291,10 +319,13 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       void stands[k]!.label(a.pass ? a.name : a.name.split(' ')[0]!, k + 1).then(() => { isStale = true; });
       if (!id) return;
       s.isGun = isGunOf(a);
-      void deskModel(id, SHELF.pitch * (s.isGun ? 0.95 : SHELF.unit)).then(async g => {
-        if (!g || s.id !== a.id || signal.aborted) return;
+      // (Its kind's ready model when one is left (loadShelf), shown at once: nothing built in the battle.)
+      const pooled = model.ready.get(id);
+      if (pooled) model.ready.delete(id);
+      void (pooled ? Promise.resolve(pooled.g) : deskModel(id, SHELF.pitch * (s.isGun ? 0.95 : SHELF.unit))).then(async g => {
+        if (!g || s.id !== a.id || signal.aborted) { if (g && pooled) model.ready.set(id, pooled); return; }
         // (Its own paint, an aircraft's damage mask on it, before its pipelines are built.)
-        const paint = await scorched(g, id, model.renderer);
+        const paint = pooled?.paint ?? await scorched(g, id, model.renderer);
         if (s.id !== a.id || signal.aborted) return;
         s.paint = paint; s.parts = movingOf(g);
         s.unit = g; g.rotation.order = 'YXZ';
@@ -305,6 +336,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
         // (Shown once its pipelines are built, in the background: never a frame's stall for a new model.)
         // (Seen by the build as it is asked for, its scorched paint among it, then hidden until it is done.)
         model.scene.add(g);
+        if (pooled) { s.isBuilt = true; isStale = true; return; }
         const built = model.renderer.compileAsync(model.scene, own).catch(() => undefined);
         g.visible = false;
         void built.then(() => { s.isBuilt = true; isStale = true; });

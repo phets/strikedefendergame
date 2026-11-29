@@ -43,7 +43,21 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Tools on a local branch** (`sdg-table`, 1f94e1f, never pushed): `?logBuilds` (logs every pipeline built after
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
+
+- **Busy-minute spikes** (`look/busy-spikes`; the busy minute: geisa-1, 1920×1080, rung 0, `tools/busyMinute.mjs`). Two
+  causes found and fixed. (1) three r186 keeps an instanced mesh of up to 1024 instances in a uniform buffer of the
+  object's group and writes all of it again for every draw in every pass, changed or not: some 8 MB a frame, which
+  blocked 8 to 10 ms a frame once the blasts kept the GPU busy. `storageInstances.ts` moves those meshes' matrices to
+  storage buffers before the warm-up (sent once when they change): 0.55 MB a frame. (2) The shelf's new stand (a bought
+  or arriving aircraft) built its desk model's textures and pipelines mid-battle: the 48 and 41 ms frames at 237 and
+  240 s. `loadShelf` now readies one of each kind behind the table (`readyModels`) and the tags' canvases are sent
+  blank with its warm-up. Built game, two runs each: median 7.9 → 6.9 ms, p95 10.1 → 9.0, worst 48.9 → 25.2, frames
+  over 16.6 ms 6–7 → 4–6. Still open: those 4–6 (17 to 25 ms, the carpet's landing at 250 s the worst) are the GPU
+  behind (a 16-byte write waits up to 48 ms: back-pressure, not upload volume) and one garbage-collector pause; next,
+  each pass's GPU time at those moments. Trap: a new small instanced mesh made after the warm-up is not converted
+  (call `storageInstances` on it before its first draw); the shelf's pool is used once a page (a later battle's stand
+  builds its node material again, its pipelines and textures already made).
 
 - **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
   notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but
