@@ -40,11 +40,13 @@ export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.18, kickS: 0.3
 
 /** A gun's shot at its muzzle and its stand (the owner's choice of 2026-11-29: a flash, a heavier puff, the dust): the
  * flash's life, s, its size at its start and its end, m, and its glow's over its core; the puff's spread, m, forward
- * along the bore and rising, its puffs' size at their birth and their end, m; the dust ring's life, s, its radii (of the
- * stand's base: from, to) on the base's top and on the shelf round it, its height over the shelf, m. */
+ * along the bore and drifting along the shelf, how far each puff hangs under the muzzle, of its size (the raised
+ * muzzle stands at the picture's top edge: a puff rising from it was cut flat there), the puffs' size at their birth
+ * and their end, m; the dust ring's life, s, its radii (of the stand's base: from, to) on the base's top and on the
+ * shelf round it, its height over the shelf, m. */
 export const FIRE = {
   flashS: 0.13, flashFrom: 0.05, flashTo: 0.018, glow: 2.2,
-  ahead: 0.06, rise: 0.05, puffFrom: 0.016, puffTo: 0.085,
+  ahead: 0.025, drift: 0.07, hang: 0.4, puffFrom: 0.016, puffTo: 0.085,
   dustS: 0.75, base: [0.4, 1.05], shelf: [0.95, 2.4], dustY: 0.002,
 } as const;
 

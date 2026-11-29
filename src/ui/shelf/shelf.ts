@@ -490,12 +490,13 @@ function trailFor(s: Slot, k: number, seat: number, now: number): void {
   const g = age / AIM.puffS, out = 1 - (1 - g) ** 2;
   tr.children.forEach((o, j) => {
     const q = o as THREE.Sprite, f = j / (TRAIL - 1);
-    // (Blown out along the bore, the farther puffs farther and later grown, then rising and thinning as they drift.)
+    // (Blown out along the bore, the farther puffs farther and later grown, then drifting along the shelf and thinning.)
     q.visible = true;
-    q.position.copy(V).addScaledVector(BORE, FIRE.ahead * out * (0.25 + f)).setY(V.y + BORE.y * FIRE.ahead * out * f + FIRE.rise * g * (0.5 + f));
-    q.position.x -= 0.01 * g * f;
+    const size = (FIRE.puffFrom + (FIRE.puffTo - FIRE.puffFrom) * out) * (0.7 + 0.6 * f);
+    q.position.copy(V).addScaledVector(BORE, FIRE.ahead * out * (0.25 + f));
+    q.position.x -= FIRE.drift * g * (0.3 + f); q.position.y -= FIRE.hang * size;
     q.material.color.set(GUN_SMOKE); q.material.opacity = 0.95 * (1 - g) ** 1.4 * (1 - f * 0.45) * Math.min(1, age * 30);
-    q.scale.setScalar((FIRE.puffFrom + (FIRE.puffTo - FIRE.puffFrom) * out) * (0.7 + 0.6 * f));
+    q.scale.setScalar(size);
   });
 }
 
