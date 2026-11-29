@@ -22,6 +22,7 @@ import { onNearMiss } from '../render/nearMiss';
 import { RadioQueue } from './radioQueue';
 import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './radioVoice';
 import { WatchSound } from './watch';
+import { canopyAt, canopySnap, flagUp, touchdown } from './para';
 
 /** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
  * `window.__audio.heard`, never by the game. */
@@ -135,7 +136,7 @@ export function createAudio(): GameAudio {
   // The stopwatch: its presses heard as the page's strike:watch events, its escapement ticked each frame (src/audio/watch.ts).
   const watch = new WatchSound(() => started && { ctx: started.ctx, bus: started.buses.panel }, window, note);
   const cues = new Cues(), planes = new Map<string, { voice: EngineVoice; dist: number }>();
-  let column: EngineVoice | null = null, guns: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
+  let column: EngineVoice | null = null, guns: EngineVoice | null = null, canopy: EngineVoice | null = null, lastT = 0, wasPaused = false, lastSpeed = 1;
   // A chunk of debris thrown at the camera (the picture's, src/render/nearMiss.ts): its whoosh, loudest as it passes
   // (its game time on the sound's clock, early by the device's latency), panned to its side; none while paused.
   onNearMiss(e => {
@@ -191,6 +192,8 @@ export function createAudio(): GameAudio {
       guns ??= new EngineVoice(ctx, ENGINE_SOUNDS.aaGun!, buses.world);
       hearColumns(ear, s, column);
       hearGuns(ear, s, guns);
+      canopy ??= new EngineVoice(ctx, ENGINE_SOUNDS.canopy!, buses.world);
+      hearCanopies(ear, s, canopy);
     },
   };
 }
@@ -305,6 +308,10 @@ function play(ctx: AudioContext, b: Buses, ear: Ear, c: Cue, music: Music | null
     case 'pause': sfx.pause(ctx, b.panel, c.isPaused); break;
     // The battle lost: the score's stinger (the endless battle has no result screen to give it).
     case 'lost': if (music) music.sting(false); else sfx.lost(ctx, b.panel); break;
+    // The paratroopers (src/audio/para.ts): a canopy cracking open, a team's thump on its roof, a held house's flag.
+    case 'canopyOpens': canopySnap(ctx, placed(ctx, b.world, ear, c.at, 250), late(c.at)); break;
+    case 'touchdown': touchdown(ctx, placed(ctx, b.world, ear, c.at, 200), late(c.at)); break;
+    case 'flagUp': flagUp(ctx, placed(ctx, b.world, ear, c.at, 200), late(c.at)); break;
   }
 }
 
@@ -324,6 +331,16 @@ function hearPlanes(ctx: AudioContext, out: AudioNode, ear: Ear, s: Snapshot, pl
     p.voice.set(h.gain, h.pan, h.lowHz, pitch);
   }
   for (const [id, p] of planes) if (!seen.has(id)) { p.voice.stop(); planes.delete(id); }
+}
+
+/** The canopies in the air as one flutter: the nearest one's level and pan (silent while none glides or paused). */
+function hearCanopies(ear: Ear, s: Snapshot, voice: EngineVoice): void {
+  let best: ReturnType<typeof heardAt> | null = null;
+  if (!s.clock.isPaused) for (const d of s.para?.drops ?? []) {
+    const at = canopyAt(d, s.clock.time), h = at ? heardAt(ear, at, ENGINE_SOUNDS.canopy!.refM) : null;
+    if (h && (!best || h.gain > best.gain)) best = h;
+  }
+  voice.set(best?.gain ?? 0, best?.pan ?? 0, best?.lowHz ?? 18000, 1, 0.3);
 }
 
 /** The enemy columns as one bed: every running vehicle's level summed (by power), panned to where most of it is. */
