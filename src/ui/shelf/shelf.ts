@@ -367,6 +367,8 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
 const POSE: Pose = pose(), TRAIL_POSE: Pose = pose();
 /** The ready flash's brass. */
 const BRASS = new THREE.Color(0xd9a441);
+/** A flight's trail and a gun's shot: light and darker grey. */
+const TRAIL_SMOKE = 0xd6d2c8, GUN_SMOKE = 0x8f8a80;
 /** A spare vector for the frame's sums. */
 const V = new THREE.Vector3();
 
@@ -448,7 +450,7 @@ function trailFor(s: Slot, k: number, seat: number, now: number): void {
       if (!q.visible) return;
       flightPose(m.flight!, at, TRAIL_POSE);
       q.position.set(standX(k) + TRAIL_POSE.x, seat + TRAIL_POSE.y, -0.02 + TRAIL_POSE.z);
-      q.material.opacity = 0.75 * (1 - j / (TRAIL + 2)) * fade; q.scale.setScalar(0.016 + 0.006 * j);
+      q.material.color.set(TRAIL_SMOKE); q.material.opacity = 0.75 * (1 - j / (TRAIL + 2)) * fade; q.scale.setScalar(0.016 + 0.006 * j);
     });
     return;
   }
@@ -458,7 +460,7 @@ function trailFor(s: Slot, k: number, seat: number, now: number): void {
     const q = o as THREE.Sprite;
     q.visible = j < 4;
     q.position.set(V.x - 0.004 * j * g, V.y + 0.006 * j * g + 0.01 * g, V.z + 0.003 * j);
-    q.material.opacity = 0.7 * (1 - g) * (1 - j * 0.18); q.scale.setScalar((0.008 + 0.03 * g) * (1 + 0.3 * j));
+    q.material.color.set(GUN_SMOKE); q.material.opacity = 0.9 * (1 - g) * (1 - j * 0.15); q.scale.setScalar((0.014 + 0.05 * g) * (1 + 0.3 * j));
   });
 }
 

@@ -36,7 +36,7 @@ export const FLIGHT = {
 
 /** A gun picked: its aim's time, s, its turret's traverse and its barrel's raise, rad; a shot's kick back, of the
  * barrel's length, and how long it takes to run out again, s; its puff's life, s. */
-export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.12, kickS: 0.3, puffS: 0.9 } as const;
+export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.18, kickS: 0.3, puffS: 0.9 } as const;
 
 /** Reloading: how low the unit sits, m, and how dark (its paint's share); a round's pop as it seats, its scale over
  * one and its time, s; the ready moment's flash time, s, its brass's brightness over the ring's, and its lift, m. */
