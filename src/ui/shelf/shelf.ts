@@ -168,6 +168,15 @@ const noParts = (): Moving => ({ spin: [], turret: null, gun: null, slide: null,
 interface Moment { isSeen: boolean; wasOn: boolean; flight: 'launch' | 'back' | null; flightAt: number; hold: number; aim: number; low: number; lastAt: number; firedAt: number; readyAt: number; wasReload: boolean; rounds: number; shown: number; popAt: number[]; spun: number; isFlashing: boolean }
 const moment = (): Moment => ({ isSeen: false, wasOn: false, flight: null, flightAt: 0, hold: 0, aim: 0, low: 0, lastAt: 0, firedAt: -9, readyAt: -9, wasReload: false, rounds: -1, shown: -1, popAt: [], spun: 0, isFlashing: false });
 
+/** The part of `root` named `name`: as the file names it, or as three's loader made it unique (`gun_2`: the near detail's,
+ * the file's levels each holding a 'turret', a 'gun', a 'barrel' and a 'muzzle'; looked for by the file's name alone,
+ * none was found under 'near', and the gun on the shelf never traversed, raised, kicked or puffed). */
+export function partOf(root: THREE.Object3D, name: string): THREE.Object3D | null {
+  let found: THREE.Object3D | null = null;
+  root.traverse(o => { if (!found && o !== root && o.name.replace(/_\d+$/, '') === name) found = o; });
+  return found;
+}
+
 /** Model `g`'s moving parts. */
 function movingOf(g: THREE.Object3D): Moving {
   const m = noParts(), root = g.getObjectByName('near') ?? g;
@@ -175,9 +184,9 @@ function movingOf(g: THREE.Object3D): Moving {
     if (/^prop_\d$|^tail_rotor$/.test(o.name)) m.spin.push({ o, axis: 'x' });
     else if (o.name === 'rotor') m.spin.push({ o, axis: 'y' });
   });
-  m.turret = root.getObjectByName('turret') ?? null; m.gun = m.turret?.getObjectByName('gun') ?? null; m.muzzle = m.gun?.getObjectByName('muzzle') ?? null;
+  m.turret = partOf(root, 'turret'); m.gun = m.turret && partOf(m.turret, 'gun'); m.muzzle = m.gun && partOf(m.gun, 'muzzle');
   if (m.turret) m.rest.ry = m.turret.rotation.y;
-  const barrel = m.gun?.getObjectByName('barrel') ?? null, said = barrel?.userData as { recoilBack?: number[]; recoilM?: number } | undefined;
+  const barrel = m.gun && partOf(m.gun, 'barrel'), said = barrel?.userData as { recoilBack?: number[]; recoilM?: number } | undefined;
   if (barrel && said?.recoilBack && said.recoilM) { m.slide = barrel; m.back.fromArray(said.recoilBack).multiplyScalar(said.recoilM); }
   else if (m.gun && m.muzzle) { m.slide = m.gun; m.back.copy(m.muzzle.position).multiplyScalar(-AIM.kick); }
   if (m.gun) m.rest.rx = m.gun.rotation.x;
