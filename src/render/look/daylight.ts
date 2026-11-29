@@ -26,6 +26,7 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 // step 6: "rich but natural", not acid meadows and orange roofs).
 import { GRADE, graded as gradeOf } from './grade';
 import { lookGrade } from './battleLook';
+import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
 
@@ -178,8 +179,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // far ground's water and fields, farGround.ts) keeps writing its normal: left out, the lake behind the town lit up in
   // a wedge of its own.)
   const normal = Fn(({ material }: { material: THREE.Material }) => (writesNormal(material) ? vec4(normalView, 1) : vec4(0)));
-  scenePass.setMRT(mrt({ output, normal: normal() }).setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending)));
+  // (And the explosions' light alone, for their glare (glare.ts), blended as each material is.)
+  scenePass.setMRT(mrt({ output, normal: normal(), glow: glowOutput() }).setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending)).setBlendMode('glow', new THREE.BlendMode(THREE.MaterialBlending)));
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
+  // The explosions' glare (the full chain only): their light bloomed into the scene's, their colour given back after AgX.
+  const glare = glareOf(scenePass.getTextureNode('glow'));
   // The camera's motion at each pixel, as three's velocity (this frame's NDC less the last's, unjittered): the point
   // under the pixel (from the depth, by this frame's inverse view-projection) seen by the last frame's.
   const viewProjLast = uniform(new THREE.Matrix4()), viewProjInverse = uniform(new THREE.Matrix4());
@@ -202,7 +206,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   gtao.radius.value = tuned('aoRadius', 2.5);
   // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
   // its shadow).
-  const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)));
+  const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)).add(glare.light));
   // (The plain chain's picture, and its depth, may be drawn below the canvas's size: `lowScale` of it.)
   const lowScale = uniform(1);
   // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
@@ -215,10 +219,12 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
    * countdown's amber read brown, the path grey-green while paused, the threat red salmon), still hidden by the world
    * through the scene's depth `d` (drawn at `scale` of the canvas). The overlay (the watch, the shelf) stays in front:
    * the marks' change to the picture weighed by what the overlay leaves of it. */
-  const screen = (world: THREE.Node<'vec4'>, d: THREE.Node | null, scale: THREE.Node<'float'>): THREE.Node<'vec4'> => {
-    const shown = renderOutput(over(world)) as unknown as THREE.Node<'vec4'>;
+  const screen = (world: THREE.Node<'vec4'>, d: THREE.Node | null, scale: THREE.Node<'float'>, isFull: boolean): THREE.Node<'vec4'> => {
+    const toned = (renderOutput(over(world)) as unknown as THREE.Node<'vec4'>).rgb;
+    const shown = vec4(isFull ? glare.recolour(toned, ui ? float(1).sub(ui.a) : float(1)) : toned, 1) as unknown as THREE.Node<'vec4'>;
     if (!marks || !d) return shown;
-    const bare = ui ? (renderOutput(world) as unknown as THREE.Node<'vec4'>).rgb : shown.rgb, marked = marksOver(marks.gpu, marks.u, bare, d as THREE.TextureNode, scale);
+    const bareToned = (renderOutput(world) as unknown as THREE.Node<'vec4'>).rgb;
+    const bare = ui ? (isFull ? glare.recolour(bareToned) : bareToned) : shown.rgb, marked = marksOver(marks.gpu, marks.u, bare, d as THREE.TextureNode, scale);
     return vec4(ui ? shown.rgb.add(marked.sub(bare).mul(float(1).sub(ui.a))) : marked, 1) as unknown as THREE.Node<'vec4'>;
   };
   // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
@@ -230,7 +236,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
   const made: { dispose(): void }[] = [];
   const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
-    const graded = o.ao ? withAo : o.traa ? grade(color.rgb) : grade(o.sharpen ? sharp : plain.rgb);
+    const graded = o.ao ? withAo : o.traa ? grade(color.rgb.add(glare.light)) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
     const traaNode = o.traa ? traa(graded, depth, cameraMotion, camera) : null;
@@ -241,7 +247,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const world = lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded)));
     // (The overlay (the watch) laid over the finished world, before AgX, and the marks after it: the last things drawn.)
     const full = o.ao || o.traa;
-    pipeline.outputNode = screen(world, full ? depth : plainDepth, full ? float(1) : lowScale) as THREE.Node;
+    pipeline.outputNode = screen(world, full ? depth : plainDepth, full ? float(1) : lowScale, full) as THREE.Node;
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
@@ -266,6 +272,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
         // (A node's input made a texture of its own, TRAA's and FXAA's: its render target freed too.)
         for (const v of Object.values(it ?? {})) if ((v as { isRTTNode?: boolean } | null)?.isRTTNode) (v as { dispose(): void }).dispose();
       }
+      glare.dispose();
       pipeline.dispose();
     },
   };

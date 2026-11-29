@@ -90,11 +90,12 @@ async function addSmoke(file: string, smoke: readonly Point[]): Promise<void> {
   await io.write(file, doc);
 }
 
-/** A loose PNG packed by its kind: a normal map UASTC (linear), colour ETC1S (sRGB), data ETC1S (linear). */
-export function packImage(input: string, output: string, kind: 'normal' | 'colour' | 'data'): void {
+/** A loose PNG packed by its kind: a normal map UASTC (linear), colour ETC1S (sRGB), data ETC1S (linear); a sheet of
+ * effect frames UASTC (linear: four independent data channels, which ETC1S's shared colour endpoints smear). */
+export function packImage(input: string, output: string, kind: 'normal' | 'colour' | 'data' | 'sheet'): void {
   mkdirSync(dirname(output), { recursive: true });
   const common = ['--t2', '--genmipmap'];
-  const args = kind === 'normal'
+  const args = kind === 'normal' || kind === 'sheet'
     ? [...common, '--encode', 'uastc', '--uastc_quality', '2', '--uastc_rdo_l', '0.5', '--zcmp', '18', '--assign_oetf', 'linear']
     : [...common, '--encode', 'etc1s', '--qlevel', '160', '--assign_oetf', kind === 'colour' ? 'srgb' : 'linear'];
   execFileSync('toktx', [...args, output, input], { env, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -189,6 +190,12 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     const area = name.slice(0, -4), from = `assets/relief/${name}`, out = `packed/relief/${area}.ktx2`;
     packImage(from, out, 'colour');
     copyFileSync(`assets/relief/${area}.json`, `packed/relief/${area}.json`);
+    rows.push({ out, from: [from], before: size(from), after: size(out) });
+  }
+  // The explosions' baked sheets (tools/fxBench.mjs bake: fireball, smoke puff, looping flame; src/render/units/blast).
+  for (const name of ['fire', 'smoke', 'flame']) {
+    const from = `assets/fx/${name}.png`, out = `packed/fx/${name}.ktx2`;
+    packImage(from, out, 'sheet');
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
   writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));

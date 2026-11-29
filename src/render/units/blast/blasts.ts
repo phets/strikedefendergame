@@ -1,0 +1,101 @@
+/**
+ * The video game's explosion VFX put together (drawn by booms.ts for every blast of a battle): the GPU particle layers
+ * (blastLayers.ts: the white-hot core, the baked fireball and its hot puffs, the radial sparks, the chunks and their
+ * trails, the crown of earth jets, the clods and the earth cloud, the tall column with its embers, the ground fires)
+ * and the ground's marks and flash (blastGround.ts: scorch, light splat, flash). The fire's light goes to the glare
+ * (daylight.ts's `glow` attachment).
+ *
+ * Levels (the quality ladder): `full` everything; `lite` (the laptop's rungs) the thinning layers at LITE_SHARE of their
+ * particles; `least` (the lowest rung) the core, the fireball, the sparks and the crown thinned, the column and the
+ * ground's marks, the rest off. The sheets are packed KTX2 (tools/bake/pack.ts: packed/fx), loaded before the view's
+ * warm-up builds the layers' pipelines.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { ktx2Loader } from '../../look/ktx2';
+import { blastGround, type GroundSpot } from './blastGround';
+import { BLAST_S, chunks, chunkTrails, column, core, dirtClods, dirtCloud, dirtCrown, embers, FIRES_S, fireball, groundFires, hotPuffs, sparks } from './blastLayers';
+import { fxShare, particleLayer, setFxFrame, type FxSpot } from './gpuFx';
+
+export { BLAST_S };
+
+/** The detail drawn: everything, the laptop's share, or the least. */
+export type BlastLevel = 'full' | 'lite' | 'least';
+/** The share of a thinning layer's particles drawn on the laptop's rungs and on the lowest. */
+const LITE_SHARE = 0.5, LEAST_SHARE = 0.3;
+
+/** The baked sheets: the fireball, the smoke puff, the looping flame. */
+export interface BlastSheets { fire: THREE.Texture; smoke: THREE.Texture; flame: THREE.Texture }
+
+/** The packed sheets' files by name (packed/fx/<name>.ktx2; none if packed/ was made before them). */
+const FILES: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../../packed/fx/*.ktx2', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.ktx2$/g, ''), url]));
+
+/** The sheets, loaded for `renderer` (a blank sheet, and a warning, for one not packed). */
+export async function blastSheets(renderer: THREE.WebGPURenderer): Promise<BlastSheets> {
+  const loader = ktx2Loader(renderer);
+  const load = async (name: string): Promise<THREE.Texture> => {
+    const url = FILES[name];
+    if (!url) { console.warn(`blasts: packed/fx/${name}.ktx2 missing (npm run pack:assets)`); const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; }
+    const t = await loader.loadAsync(url);
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const [fire, smoke, flame] = await Promise.all(['fire', 'smoke', 'flame'].map(load));
+  return { fire: fire!, smoke: smoke!, flame: flame! };
+}
+
+/** The light the fire throws on the ground after the flash (0 to 1) at `age` s, game time `time`: the fireball's,
+ * then the ground fires' flicker. */
+export const fireLight = (age: number, time: number) => (1 - Math.min(1, Math.max(0, (age - 0.1) / 2.2))) ** 1.5 * 0.9
+  + (age > 0.35 && age < FIRES_S ? 0.22 * (0.8 + 0.2 * Math.sin(time * 11) * Math.sin(time * 6.3)) * Math.min(1, (FIRES_S - age) / 3) : 0);
+
+/** A blast as blasts.ts takes it: where (the area's frame, m; z its ground), when (game time, s), its seed, its
+ * fireball's width, m. */
+export interface BlastSpot extends GroundSpot { z: number; sparks?: number }
+
+/** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
+export function blasts(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sheets: BlastSheets) {
+  const ground = blastGround(scene, heightAt);
+  const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), sparks: sparks(), chunks: chunks(), trails: chunkTrails(), crown: dirtCrown(), clods: dirtClods(), cloud: dirtCloud(sheets.smoke), column: column(sheets.smoke), embers: embers(), fires: groundFires(sheets.flame) };
+  const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, particleLayer(scene, s)])) as Record<keyof typeof specs, ReturnType<typeof particleLayer>>;
+  /** The layers drawn at the least level. */
+  const layerList = Object.values(layers);
+  const LEAST = new Set<keyof typeof specs>(['core', 'fire', 'sparks', 'crown', 'column']);
+  const spots: FxSpot[] = [];
+  let used = 0, time = 0;
+  return {
+    /** Every mesh drawn (for the tests and the warm-up's count). */
+    meshes: [...ground.meshes, ...layerList.map(L => L.mesh)],
+    /** The detail drawn (the quality ladder's). */
+    setLevel(level: BlastLevel) {
+      fxShare.value = level === 'full' ? 1 : level === 'lite' ? LITE_SHARE : LEAST_SHARE;
+      for (const [k, L] of Object.entries(layers)) L.mesh.visible = level !== 'least' || LEAST.has(k as keyof typeof specs);
+    },
+    /** Begins a frame at game time `now`, seen from `camera` on a view `viewH` px tall. */
+    begin(now: number, camera: THREE.PerspectiveCamera, viewH: number) {
+      time = now;
+      setFxFrame(now, camera, viewH);
+      ground.begin();
+      used = 0;
+    },
+    /** One blast `b`, seen from `camera`; `withFlash` its flash card. */
+    add(b: BlastSpot, camera: THREE.Camera, withFlash = true) {
+      const age = time - b.t;
+      if (age < 0 || age > BLAST_S) return;
+      ground.add(b, age, fireLight(age, time), Math.min(1, (BLAST_S - age) / 4), camera, withFlash);
+      // (The spots reused frame to frame: no allocation.)
+      const s = spots[used] ?? (spots[used] = { x: 0, y: 0, z: 0, t: 0, seed: 0, scale: 0, sparks: 1 });
+      s.x = b.x; s.y = b.z; s.z = -b.y; s.t = b.t; s.seed = b.seed; s.scale = b.width; s.sparks = b.sparks ?? 1;
+      used++;
+    },
+    /** Ends the frame: the blasts added sent to the GPU. */
+    end() {
+      for (const L of layerList) L.place(spots, time, used);
+      ground.end();
+    },
+    dispose() { ground.dispose(); for (const L of layerList) L.dispose(); },
+  };
+}

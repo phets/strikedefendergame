@@ -20,6 +20,18 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Warm-up** (`src/render/look/warmUp.ts`): see [ui.md](ui.md). Every new material is warmed there.
 - **Effects:** short world effects (flashes, puffs, dust rings, streaks) are drawn by `src/render/units/`
   (`booms.ts`, `gunFire.ts`, `flightFx.ts`). Keep them in the world, cheap, and on every quality rung.
+- **Explosions** (`src/render/units/blast/`, drawn by `booms.ts` for every blast but a gun's): stateless GPU particles
+  (`gpuFx.ts`: each particle worked out in the vertex shader from its blast's origin, start time and index; one draw
+  per layer for all blasts), the layers in `blastLayers.ts`, the ground's scorch, light splat and flash in
+  `blastGround.ts`. Three baked flipbook sheets (`assets/fx/*.png`, baked by `tools/fxBench.mjs bake`) are packed
+  to `packed/fx/*.ktx2` (UASTC: their four channels are data) and loaded before the warm-up. A KTX2 isn't flipped on
+  upload, so `frame()` reads `tex.flipY`. A layer that sends light to the glare sets `glowOf` (a WeakMap, not
+  `userData`, which three would JSON-copy). The bench (`?fxbench=1`, `src/render/units/fxlab/bench.ts`) is dev only.
+- **Glare** (`src/render/look/glare.ts`): the scene pass writes a third attachment, `glow` (only the effects' light;
+  every other material writes 0 that covers by its alpha), bloomed by three's BloomNode and added before the grade.
+  AgX greys bright orange to peach whatever the input (no linear colour comes out saturated orange through it), so
+  the last pass gives back saturation where `glow` says fire. Only the full chain (rungs 0–2); the plain rungs have
+  no glare and peachier fire.
 - **Look:** the painted sand table. The battle's grading must match the chapter screen.
 - **GTAO's normals** (`daylight.ts`, #300): the scene pass writes a second attachment, the normals GTAO reads, which
   three leaves unblended. Before #300, every transparent quad overwrote it across its whole square and left a pale

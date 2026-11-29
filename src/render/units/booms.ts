@@ -5,25 +5,30 @@
  * weapon's radius). The rules burst a strike's hits all in one step; the picture ripples each strike down its line.
  *
  * By what struck (the weapon's radius and how many hits came together): a gun run (a line of dirt fountains, sparks
- * and ricochets), a guided missile (one sharp, bright, tall burst), light artillery, a bomb (60 m across, a column
- * rising 80 m), heavy artillery, and the heavy bomber's carpet (a wall: at least CARPET.blasts overlapping blasts
- * rolling down CARPET.m of its line, their smoke one long black curtain). Each one:
+ * and ricochets), a guided missile (one sharp, bright, tall burst), light artillery, a bomb, heavy artillery, and the
+ * heavy bomber's carpet (a wall: at least CARPET.blasts overlapping blasts rolling down CARPET.m of its line, their
+ * smoke one long black curtain). Every blast but a gun's is the GPU explosion of blast/blasts.ts, at BLAST_SCALE of
+ * its kind's fireball width (the owner's review, 2026-11-29: the four references, AAA):
  *
- * 1. **a flash**, white-hot, for a few frames, the rest of the picture dipping darker for a moment (`dip`), and its
- *    light on the ground and walls round it, a large additive disc in the fire's colour fading over half a second;
- * 2. **a fireball** that is light, not paint: an additive white-yellow core and a soft additive halo 2.5 times its
- *    size over layered sprites that roll up and darken from orange through dark red into black-brown smoke, drawn
- *    over the trees;
- * 3. **a shockwave**, a bright ring racing out on the ground, then a dust ring that hangs;
- * 4. **debris and sparks** on ballistic arcs (flightFx.ts's hot streaks), ricochets and dirt fountains along a gun run;
- * 5. **afterwards**: a dark column for COLUMN.s s, rising and leaning downwind (smoke.ts's loose puffs), fires
- *    flickering on the ground inside it, embers falling, the scorch (groundMarks.ts); a vehicle knocked out pops again
- *    and burns under a tall thin black column;
+ * 1. **a flash** and a **white-hot core** with its **glare** (only the effects' fire blooms: look/glare.ts), the rest
+ *    of the picture dipping darker for a moment (`dip`), and its light on the ground (the splat: the ground's own
+ *    colour lit warm);
+ * 2. **a fireball** of baked flipbook cards (assets/fx, packed KTX2) with hot puffs inside it, white, then yellow,
+ *    orange and dark red (given its colour back after AgX), rolling up into black-brown smoke;
+ * 3. **sparks**, long radial streaks through it, **chunks** on high arcs with short trails, a **crown** of dark earth
+ *    jets, clods and an earth cloud;
+ * 4. **afterwards**: a tall column (the baked smoke sheet) leaning downwind with embers in it for some 20 s, fires
+ *    flickering on the ground, the scorch glowing at first (and groundMarks.ts's mark after), a dust ring;
+ * 5. **a wreck**: a vehicle knocked out pops again (a blast) and burns under a tall thin black column (smoke.ts's
+ *    loose puffs) with fires at its foot;
  * 6. **the camera**: a shake by size and distance (`shake`) and a zoom punch (`punch`), none while paused.
  *
- * Levels (the quality ladder, lookView.ts): `full` everything; `lite` (the laptop's rungs) keeps the halo, the dip, the
- * sizes and the count, and drops the debris, the embers and the ground fires, and half the smoke; `least` (the lowest
- * rung) the flash, the core, the halo, the fireball's few layers, the dip and the camera only. Everything pooled.
+ * A gun's hits keep their own sprites here (a fountain, a spark burst, a small fireball, ricochets, a low dust plume).
+ * Levels (the quality ladder, lookView.ts): `full` everything; `lite` (the laptop's rungs: no glare, the plain chain)
+ * the blasts' thinning layers at half their particles, no debris streaks, no embers or ground fires of a gun's or a
+ * wreck's, half the smoke; `least` (the lowest rung) the blasts' core, fireball, sparks, crown and column only, a
+ * gun's flash, core, halo and few layers, the dip and the camera. Everything pooled; the blasts' particles worked out
+ * on the GPU (blast/gpuFx.ts).
  *
  * @module
  */
@@ -34,6 +39,7 @@ import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
 import { WIND, type LoosePuff } from './smoke';
 import { set4, uploadUsed } from '../uploadUsed';
+import { BLAST_S, blasts, type BlastSheets } from './blast/blasts';
 
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
@@ -67,7 +73,7 @@ const LIGHT = { reach: 3, s: 0.5 } as const, HALO = { size: 2.5, life: 0.55 } as
 const COLUMN = { s: 30, every: 0.7, life: 16 } as const, FIRE_S = 18, EMBERS = { s: 6, n: 10 } as const;
 /** How long the picture keeps a blast, s; how long after a vehicle is seen knocked out it pops again, s; the most
  * shake, px at 720 p; how long a shake and a punch last, s. */
-const KEEP_S = COLUMN.s + COLUMN.life, POP_S = 0.7, MOST_SHAKE = 12, SHAKE_S = 0.4, PUNCH_S = 0.3;
+const KEEP_S = Math.max(COLUMN.s + COLUMN.life, BLAST_S), POP_S = 0.7, MOST_SHAKE = 12, SHAKE_S = 0.4, PUNCH_S = 0.3;
 /** The most sprites of each layer. */
 const MAX = { fire: 1200, glow: 1600, top: 200, disc: 300, ring: 400, dirt: 400 } as const;
 /** The fireball's colours (linear, over 1 for the hot ones): white-hot, orange, dark red, black-brown smoke. */
@@ -102,8 +108,14 @@ function kindOf(radius: number, count: number): Kind {
   return count >= 15 ? 'carpet' : 'heavy';
 }
 
-/** The explosions' layer, added to `scene`; `heightAt` the drawn ground. */
-export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => number) {
+/** A blast's VFX (blast/blasts.ts) over its fireball's width here (the owner's review, 2026-11-29: "about 1.5–2× its
+ * current size at the play camera, so it reads as an event"). */
+const BLAST_SCALE = 1.6;
+
+/** The explosions' layer, added to `scene`; `heightAt` the drawn ground; `sheets` the blasts' baked sheets. */
+export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sheets: BlastSheets) {
+  // Every blast but a gun's and a wreck's fire: the GPU explosion (blast/blasts.ts).
+  const fx = blasts(scene, heightAt, sheets);
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2), r = d.length();
   // The fireball: a ragged soft round, its colour by its heat (hotter at its core, broken by noise), darker at its edge.
   const fireMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
@@ -145,6 +157,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const puffs: LoosePuff[] = [];
+  const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1 };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCam = new THREE.Vector3();
   let level: BoomLevel = 'full', shakePx = 0, punch = 0, dip = 0;
 
@@ -236,6 +249,16 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     const S = SIZE[b.kind], g = b.z, D = S.d * (0.7 + 0.6 * b.seed), isFull = level === 'full', isLeast = level === 'least', share = isFull ? 1 : 0.5;
     toCam.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
     if (b.kind === 'gun') gunHit(b, age, camera);
+    if (!b.isWreck && b.kind !== 'gun') {
+      // The GPU explosion (blast/blasts.ts): flash, white-hot core, fireball, sparks, chunks, the crown of earth, the
+      // tall column with its embers, the ground fires, the scorch and the light on the ground.
+      // (A carpet's two dozen blasts a quarter of the sparks each, a bomb stick's half: all of them read as fireworks.)
+      Object.assign(spot, { x: b.x, y: b.y, z: g, t: b.t, seed: b.seed, width: D * BLAST_SCALE, sparks: b.kind === 'carpet' ? 0.25 : b.kind === 'bomb' ? 0.5 : 1 });
+      fx.add(spot, camera);
+      // The dust ring the blast leaves on the ground, hanging.
+      if (!isLeast && age > SHOCK.s * 0.6 && age < SHOCK.dust) { const f = (age - SHOCK.s * 0.6) / SHOCK.dust; flat(rings, b.x, b.y, D * BLAST_SCALE * (SHOCK.reach + 0.4 * f), 0.36, 0.3, 0.22, (b.kind === 'carpet' ? 0.15 : 0.3) * (1 - f)); }
+      return;
+    }
     if (!b.isWreck) {
       // 1. The flash over everything, and its light on the ground and the walls round it.
       if (age < S.flash) sprite(top, p.set(b.x, g + D * 0.35, -b.y).addScaledVector(toCam, D), D * 3, 1.8, 1.6, 1.25, 1 - age / S.flash, camera);
@@ -315,7 +338,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     /** How deep the picture dips darker for the flashes this frame, 0 to 1. */
     dip: () => dip,
     /** The detail drawn (the quality ladder's). */
-    setLevel(l: BoomLevel) { level = l; },
+    setLevel(l: BoomLevel) { level = l; fx.setLevel(l); },
     /** The blasts of the hits `landed` and of the vehicles knocked out in `units`, at game time `time`, seen from
      * `camera` (`isPaused`: no shake nor punch); `gunStarts` where the gun lines being fired start (gunFire.ts). */
     update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused: boolean, gunStarts: readonly { x: number; y: number }[] = []) {
@@ -341,6 +364,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       }
       let shake = 0;
       punch = dip = 0;
+      fx.begin(time, camera as THREE.PerspectiveCamera, innerHeight);
       for (const [key, b] of kept) {
         const age = time - b.t;
         if (age > KEEP_S || age < -10) { kept.delete(key); continue; }
@@ -355,7 +379,10 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       shakePx = isPaused ? 0 : Math.min(MOST_SHAKE, shake);
       if (isPaused) punch = 0;
       for (const L of layers) { L.mesh.count = L.n; uploadUsed(L.mesh.instanceMatrix, L.n); uploadUsed(L.attr, L.n); }
+      fx.end();
     },
-    dispose() { for (const L of layers) { scene.remove(L.mesh); L.mesh.geometry.dispose(); (L.mesh.material as THREE.Material).dispose(); } },
+    dispose() {
+      fx.dispose();
+      for (const L of layers) { scene.remove(L.mesh); L.mesh.geometry.dispose(); (L.mesh.material as THREE.Material).dispose(); } },
   };
 }
