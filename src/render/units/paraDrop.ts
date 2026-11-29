@@ -30,13 +30,14 @@ export interface ClothPose { id: string; x: number; y: number; z: number; headin
  * and its roof's height (m above sea level). */
 export interface HeldPose { id: string; box: readonly number[]; ground: number; roof: number }
 
-/** The models' scale (the vehicles' 1.5 × life); the canopy's opening, s; the flare's share of the glide; how far the
- * glide's curve bows out of the straight line, of its length; the brakes' most, rad. */
 /** How far over the drawn ground a chute lies, m: the ground is drawn up to about a metre over its sampled height. The
  * billowed cloth (3D Models' chute_ground, about 0.6 m tall on average, 1.4 m at most, at 1.5 x) clears it at 0.6, and
  * its ground-level edges stay tucked in (1.5 for the old near-flat strip). */
 const CHUTE_LIFT = 0.6;
-const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0 } as const;
+/** The models' scale (the vehicles' 1.5 × life); the canopy's opening, s; the flare's share of the glide; how far the
+ * glide's curve bows out of the straight line, of its length; the brakes' most, rad; how far a team falls out of the
+ * ramp while its canopy opens, m. */
+const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0, fall: 12 } as const;
 /** The least sizes on the screen, px: a canopy's span (8.1 m), a chute's length (8 m), a held house's flag (2.3 m);
  * how far past its own size the flag may grow (it must not tower over its house). */
 const LEAST = { canopy: 34, canopySpan: 8.1, chute: 24, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
@@ -109,8 +110,8 @@ function glide(o: THREE.Object3D, d: DropPose, t: number): void {
   const cx = (d.from.x + d.to.x) / 2 + (dy / len) * bow, cy = (d.from.y + d.to.y) / 2 - (dx / len) * bow;
   const at = (s: number) => ({ x: (1 - s) ** 2 * d.from.x + 2 * s * (1 - s) * cx + s * s * d.to.x, y: (1 - s) ** 2 * d.from.y + 2 * s * (1 - s) * cy + s * s * d.to.y });
   const p = at(u), q = at(Math.min(1, u + 0.01)), r = at(Math.max(0, u - 0.01)), fx = q.x - r.x || dx, fy = q.y - r.y || dy;
-  // (Its height eased down: steeper early, level at the flare.)
-  const z = d.from.z + (d.to.z - d.from.z) * (1 - (1 - u) ** 1.6);
+  // (Its height eased down: steeper early, level at the flare; while it opens, a short fall out of the ramp first.)
+  const opening = Math.min(1, (t - d.t0) / LOOK.openS), z = d.from.z + (d.to.z - d.from.z) * (1 - (1 - u) ** 1.6) - LOOK.fall * Math.sin((opening * Math.PI) / 2) * (1 - u);
   o.position.set(p.x, z, -p.y);
   const open = Math.min(1, (t - d.t0) / LOOK.openS), turn = u < LOOK.flare ? d.side * (1 - u) : 0;
   o.rotation.set(0, Math.atan2(-fx, fy), -turn * 0.35, 'YXZ');
