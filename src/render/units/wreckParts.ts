@@ -46,7 +46,8 @@ export interface WreckParts {
 
 /** Loads the parts into `scene`, hidden; null when the file is missing or fails (the near miss is then not thrown). */
 export async function wreckParts(scene: THREE.Scene): Promise<WreckParts | null> {
-  const gltf = await gltfLoader().loadAsync(FILE).catch(e => { console.warn(`wreckParts: ${String(e)}`); return null; });
+  // (Any failure, the loader's too (no KTX2 loader yet), is no parts, not a broken page.)
+  const gltf = await Promise.resolve().then(() => gltfLoader().loadAsync(FILE)).catch((e: unknown) => { console.warn(`wreckParts: ${String(e)}`); return null; });
   if (!gltf) return null;
   const heat = uniform(0);
   const group = new THREE.Group();

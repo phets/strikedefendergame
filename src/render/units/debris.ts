@@ -87,13 +87,13 @@ function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.Instanc
 }
 
 /** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (once
- * the wreck parts are loaded: `ready`). */
-export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false) {
+ * the wreck parts are loaded by `loadParts`: `ready`). */
+export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
   // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).
   let parts: WreckParts | null = null, isDisposed = false;
-  const ready = wreckParts(scene).then(w => { if (isDisposed) w?.dispose(); else parts = w; });
+  const ready = loadParts(scene).then(w => { if (isDisposed) w?.dispose(); else parts = w; });
   const pool: Piece[] = Array.from({ length: DEBRIS.most }, () => ({ isOn: false, shape: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, spin: 0, angle: 0, sx: 1, sy: 1, sz: 1, rest: 0, isSmoky: false, trail: new Float32Array(TRAIL_N * 4), trailN: 0, laid: 0, born: 0, isHot: false, near: null }));
   const colours = new Map<Piece, readonly number[]>();
   // (The smoke puffs pooled: filled in place each frame.)
