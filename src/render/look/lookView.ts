@@ -35,6 +35,7 @@ import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
 import { booms } from '../units/booms';
+import { blastSheets } from '../units/blast/blasts';
 import { debris } from '../units/debris';
 import { gunFire } from '../units/gunFire';
 import { recognitionPanels } from '../units/recognitionPanels';
@@ -260,8 +261,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   /** The battle's layers that keep what they saw by id and time, started again (a new battle on this world: its clock
    * back at 0, the same ids again; the owner's restart after a strike drew the last battle's contrail as a white tube). */
   const restartLayers = () => { fx.restart(); guns.restart(); fire.restart(); smokes.restart(); };
-  // The explosions (booms.ts): their flash, fireball, shockwave, debris, columns and the camera's shake.
-  const boom = booms(scene, heightAt);
+  // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
+  // their baked sheets loaded first, so the warm-up builds their pipelines with them.
+  const boom = booms(scene, heightAt, await blastSheets(renderer));
+  // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
+  const bench = import.meta.env.DEV && new URLSearchParams(location.search).has('fxbench') ? (await import('../units/fxlab/bench')).fxBench(heightAt, () => lastGpu) : null;
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
   // (The near miss thrown in the game now that its chunk is a real wreck part (3D Models' #154); `?nearmiss=0` turns it
   // off. Its parts loaded before the warm-up below, so their shader is built behind the loading screen.)
@@ -560,7 +564,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
-    draw(s: Snapshot) {
+    draw(s0: Snapshot) {
+      const s = bench ? bench.snapshot(s0) : s0;
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
       // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
       // the renderer for itself (its rung's size, its shadows and exposure), and the battle drawn with them on a laptop

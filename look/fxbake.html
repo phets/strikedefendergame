@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- The explosion look-dev's flipbook bake (a video game's VFX lab): src/render/units/fxlab/bake.ts, its sheets handed
+     to tools/fxBench.mjs as window.__sheets (PNG data URLs), and shown here for a look. -->
+<html><head><meta charset="utf-8"><title>FX bake</title>
+<style>body{margin:0;background:#222;color:#ddd;font:12px system-ui} img{width:512px;margin:4px;background:#000}</style></head>
+<body><script type="module">
+import { bakeSheet } from '../src/render/units/fxlab/bake';
+const sheets = { fire: bakeSheet(0, 8, 128, 0), smoke: bakeSheet(1, 8, 128, 3), flame: bakeSheet(2, 8, 128, 7) };
+for (const [k, v] of Object.entries(sheets)) { const i = document.createElement('img'); i.src = v; i.title = k; document.body.append(i); }
+window.__sheets = sheets;
+</script></body></html>

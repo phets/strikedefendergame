@@ -8,6 +8,8 @@
 //   BUSY_TRACE=<file.json>: a Chrome trace of the minute and its frames over 16.6 ms, for finding their causes
 //   BUSY_PROFILE=<file.cpuprofile>: a sampling CPU profile of the minute (its frames over 16.6 ms alongside)
 //   BUSY_ALLOC=<file.json>: a sampling heap profile of the minute (what allocates, for the collector's pauses)
+//   BUSY_SHOTS=<prefix>: screenshots at BUSY_SHOT_AT seconds (default 9,16,24: several hits at once), <prefix>-<s>s.png
+//   (a shots run: its frame times are disturbed by the shots)
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,6 +47,14 @@ try {
   const alloc = process.env.BUSY_ALLOC, acdp = alloc ? await page.context().newCDPSession(page) : null;
   if (acdp) { await acdp.send('HeapProfiler.enable'); await acdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: !process.env.BUSY_OLD }); }
   if (pcdp) { await pcdp.send('Profiler.enable'); await pcdp.send('Profiler.setSamplingInterval', { interval: 250 }); await pcdp.send('Profiler.start'); }
+  const shots = process.env.BUSY_SHOTS, shotAt = (process.env.BUSY_SHOT_AT ?? '9,16,24').split(',').map(Number);
+  const shooting = shots ? (async () => {
+    const start = Date.now();
+    for (const at of shotAt) {
+      await new Promise(f => setTimeout(f, Math.max(0, start + at * 1000 - Date.now())));
+      await page.screenshot({ path: `${shots}-${at}s.png` });
+    }
+  })() : null;
   const r = await page.evaluate(async ({ plan, seconds }) => {
     console.timeStamp('busy-sync');
     const syncAt = performance.now();
@@ -67,6 +77,7 @@ try {
     const n = order.length;
     return { frames: n, median: +order[n >> 1][0].toFixed(1), p95: +order[Math.floor(n * 0.95)][0].toFixed(1), p99: +order[Math.floor(n * 0.99)][0].toFixed(1), worst: +order[n - 1][0].toFixed(1), slowest: order.slice(-6).map(([v, t]) => ({ ms: +v.toFixed(1), at: t })), kills: s.kills(), struck, onMap: s.onMap(), syncAt, slow: order.filter(o => o[0] > 16.6).map(([v, t, d]) => ({ ms: +v.toFixed(1), at: t, done: +d.toFixed(1) })), rung: window.__look?.rung ?? null, layersMs: +cpu.sort((a, b) => a - b)[cpu.length >> 1].toFixed(1), draws: draws.sort((a, b) => a - b)[draws.length >> 1] };
   }, { plan: PLAN, seconds: SECONDS });
+  await shooting;
   if (cdp) {
     const done = new Promise(f => cdp.once('Tracing.tracingComplete', f));
     await cdp.send('Tracing.end');

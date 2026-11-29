@@ -20,6 +20,18 @@ This game is WebGPU (HOUSE-RULES 0).
 - **Warm-up** (`src/render/look/warmUp.ts`): see [ui.md](ui.md). Every new material is warmed there.
 - **Effects:** short world effects (flashes, puffs, dust rings, streaks) are drawn by `src/render/units/`
   (`booms.ts`, `gunFire.ts`, `flightFx.ts`). Keep them in the world, cheap, and on every quality rung.
+- **Explosions** (`src/render/units/blast/`, drawn by `booms.ts` for every blast but a gun's): stateless GPU particles
+  (`gpuFx.ts`: each particle worked out in the vertex shader from its blast's origin, start time and index; one draw
+  per layer for all blasts), the layers in `blastLayers.ts`, the ground's scorch, light splat and flash in
+  `blastGround.ts`. Three baked flipbook sheets (`assets/fx/*.png`, baked by `tools/fxBench.mjs bake`) are packed
+  to `packed/fx/*.ktx2` (UASTC: their four channels are data) and loaded before the warm-up. A KTX2 isn't flipped on
+  upload, so `frame()` reads `tex.flipY`. A layer that sends light to the glare sets `glowOf` (a WeakMap, not
+  `userData`, which three would JSON-copy). The bench (`?fxbench=1`, `src/render/units/fxlab/bench.ts`) is dev only.
+- **Glare** (`src/render/look/glare.ts`): the scene pass writes a third attachment, `glow` (only the effects' light;
+  every other material writes 0 that covers by its alpha), bloomed by three's BloomNode and added before the grade.
+  AgX greys bright orange to peach whatever the input (no linear colour comes out saturated orange through it), so
+  the last pass gives back saturation where `glow` says fire. Only the full chain (rungs 0–2); the plain rungs have
+  no glare and peachier fire.
 - **Look:** the painted sand table. The battle's grading must match the chapter screen.
 - **GTAO's normals** (`daylight.ts`, #300): the scene pass writes a second attachment, the normals GTAO reads, which
   three leaves unblended. Before #300, every transparent quad overwrote it across its whole square and left a pale
@@ -32,6 +44,18 @@ This game is WebGPU (HOUSE-RULES 0).
   Start) and a smoke start-profile. They're worth a tools-only PR when the next first-frame hunt needs them.
 
 ## Current state (2026-11-29)
+
+- **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
+  notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but
+  a gun's, at 1.6× the old fireball width, with the glare (`glare.ts`). Measured on the 5080: the busy minute
+  (geisa-1, 1920×1080, rung 0) median 7.9 / p95 9.9 ms against main's 7.5 / 9.2 the same evening; its frames over
+  16.6 ms (9 here, 6 on main) fall at the same game times on both (237, 240, 250 s: the B-52's carpets and the
+  F-111's sticks), so they're older than this work and still open. The 20-at-once stress: +0.9 ms median at rung 0,
+  +0.3 at rung 5, worst 13.7 ms, no first-burst stall. Not done: the laptop itself (estimated from rung 5), burning
+  wrecks (still smoke.ts's puffs and booms.ts's glows), a gun's hits (still booms.ts's sprites), the carpet's spark
+  balls (thinned to a quarter, still a little "fireworks" from far), and a column that leans and thins over a
+  minute (ref 4). Trap: the glow attachment is a third MRT target on the full chain's scene pass; a new transparent
+  material that should not hide the glare behind it must write alpha 0.
 
 - **The marks' colours** (`look/mark-colours`): the marks layer (`src/render/marks/markNode.ts`) is laid on the
   finished picture in dayPost's last pass, after the grade, TRAA, the mood (the pause's drain, the hit band), the
