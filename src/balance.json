@@ -18,7 +18,12 @@
     "every": 60,
     "firstAt": 3,
     "edge": 150,
-    "waterShare": 0.5
+    "waterShare": 0.5,
+    "hurt": {
+      "about": "When a hurt enemy vehicle smokes and when it burns, a share of its hit points left (the picture only: src/render/units/hurtSmoke.ts; the owner, 2026-11-29).",
+      "smokeBelow": 0.99,
+      "burnBelow": 0.35
+    }
   },
   "types": {
     "t72": {

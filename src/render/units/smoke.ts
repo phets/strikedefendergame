@@ -7,6 +7,8 @@
  * - **a burning wreck**: from the moment a vehicle is seen knocked out, a dark oily column rising and leaning
  *   downwind (FIRE.s), then thinning (FIRE.fade); a flickering glow at its foot, and, for the wrecks nearest the
  *   camera, a real point light, so the walls and ground near it are lit orange;
+ * - **a hurt enemy vehicle**: a thin grey stream off its deck, and a dark one with a small fire once nearly dead
+ *   (hurtSmoke.ts; the cut points balance.json column.hurt);
  * - each puff lit on the sun's side and shaded on the other (the sun's direction on the screen), lighter on top;
  * - each puff's soft shadow on the ground, cast away from the sun;
  * - **signal smoke**: a coloured stream from a smoke pot (the player's position, commandPost.ts), rising slowly and
@@ -22,6 +24,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 import { set4, uploadUsed } from '../uploadUsed';
+import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
 
 /** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
 const MAX = 4000;
@@ -53,8 +56,9 @@ export interface LoosePuff { x: number; y: number; z: number; size: number; f: n
 /** A seeded number in 0 … 1 from a source and a puff. */
 const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-/** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs). */
-export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sun?: THREE.DirectionalLight) {
+/** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
+ * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
+export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sun?: THREE.DirectionalLight, cuts: HurtCuts = HURT_CUTS) {
   const geo = new THREE.PlaneGeometry(1, 1), life = new Float32Array(MAX), seed = new Float32Array(MAX), tint = new Float32Array(MAX * 4);
   geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 1));
   geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 1));
@@ -91,7 +95,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   let lightCount: number = FIRE.lights;
   /** When each wreck was first seen knocked out (its fire's start), s. */
   const burning = new Map<string, number>();
-  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const deck = [0, 0], m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   let n = 0;
   /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed. */
   const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, sdv: number, camera: THREE.Camera, ground: number) => {
@@ -108,6 +112,28 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     shadows.setMatrixAt(n, m);
     shade[n] = density * 0.22 * (1 - f) * Math.min(1, 40 / (h + 20));
     n++;
+  };
+  /** A hurt enemy vehicle's stream (hurtSmoke.ts), left behind its deck as it drives, and, burning, its deck's fire
+   * (a glow at `g`, and a light's place in `fires`); the glows' count after. */
+  const hurt = (u: UnitPose, time: number, camera: THREE.Camera, g: number, fires: { x: number; y: number; z: number; heat: number; dist: number }[]) => {
+    const stage = hurtStageOf(u.health, u.side, cuts);
+    if (stage === 'none') return g;
+    const look = HURT[stage], key = u.x * 0.37 + u.y * 0.71, id = hash(u.number, 7);
+    for (let k = 0; k < look.puffs; k++) {
+      // (Each puff's phase from the clock and the vehicle's own seed, not where it is: it drives, the stream must not jump.)
+      const phase = (time / look.life + k / look.puffs + id) % 1, a = phase * look.life;
+      deckAt(u, a, deck);
+      const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * hash(id, k));
+      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase, look.colour, look.density, hash(id, k + 50), camera, ground);
+    }
+    if (stage !== 'burning' || g >= 64) return g;
+    deckAt(u, 0, deck);
+    const ground = heightAt(deck[0]!, deck[1]!), flick = 0.75 + 0.25 * Math.sin(time * 19 + key) * Math.sin(time * 8.1 + key * 2);
+    m.compose(p.set(deck[0]!, ground + 2, -deck[1]!), camera.quaternion, s.setScalar(DECK_FIRE.size * (1 + 0.3 * flick)));
+    glows.setMatrixAt(g, m);
+    glowAmt[g] = flick;
+    fires.push({ x: deck[0]!, y: deck[1]!, z: ground + 3, heat: flick * DECK_FIRE.light, dist: camera.position.distanceTo(p) });
+    return g + 1;
   };
   return {
     /** Forgets the last battle's trails and what it saw (a restart: the battle's clock back at its start, the same ids
@@ -161,7 +187,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const fires: { x: number; y: number; z: number; heat: number; dist: number }[] = [];
       let g = 0;
       for (const u of units) {
-        if (u.health > 0) continue;
+        if (u.health > 0) { g = hurt(u, time, camera, g, fires); continue; }
         if (!burning.has(u.id)) burning.set(u.id, time);
         const age = time - burning.get(u.id)!, heat = age < FIRE.s ? 1 : Math.max(0, 1 - (age - FIRE.s) / FIRE.fade);
         if (heat <= 0) continue;

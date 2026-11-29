@@ -74,6 +74,9 @@ declare global {
       shootDown(k: number): void;
       /** For the HUD's pictures: leaves the fleet's `k`-th asset (an aircraft) `share` of its hit points. */
       hurt(k: number, share: number): void;
+      /** For the smoke's pictures (tools/hurtSmokeShots.mjs): leaves the first vehicles on the road these shares of
+       * their hit points, in column order; their places now. */
+      hurtVehicles(shares: readonly number[]): { x: number; y: number }[];
       stageForecast(loss: number | null): void;
       /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
       playCue(cue: Cue): void;
@@ -521,6 +524,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(BALANCE, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
     stageForecast: loss => { stagedLoss = loss; },
     playCue: cue => motions.play([cue]),
