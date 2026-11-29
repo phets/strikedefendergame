@@ -46,6 +46,15 @@ const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() 
  * shows in its first batch (the batches then grow or shrink to fit the budget). */
 export const SLICE = { budgetMs: 6, first: 8, most: 256, inFlight: 4 } as const;
 
+/** Meshes `meshes` from `at` to `end` shown, each with the meshes it hangs under (a mesh child of a mesh, the wave
+ * sign's face on its plate: with its parent hidden by the batch's boundary between them, it was never drawn in the
+ * warm-up, and its pipeline was built on the battle's first frame, 82 to 129 ms); `isMesh` the meshes' set. */
+function showBatch(meshes: readonly THREE.Object3D[], at: number, end: number, isMesh: ReadonlySet<THREE.Object3D>): void {
+  for (let k = at; k < end; k++) {
+    for (let q: THREE.Object3D | null = meshes[k]!; q; q = q.parent) if (q === meshes[k] || isMesh.has(q)) q.visible = true;
+  }
+}
+
 /** What a warm-up's draw may hand back: the wait for the pipelines it asked for (made by the GPU's compiler meanwhile). */
 export interface Sent { wait: Promise<unknown> }
 
@@ -77,6 +86,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
   });
   // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)
   for (const m of meshes) m.visible = false;
+  const isMesh = new Set(meshes);
   let at = 0, batch: number = SLICE.first, frames = 0, base = 0;
   const pending: Promise<unknown>[] = [];
   // (`overDraw`: what `draw` costs with nothing of `scene` shown (the sand table's whole chain round its world pass),
@@ -88,11 +98,11 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
       signal?.throwIfAborted();
       await nextFrame();
       const end = Math.min(meshes.length, at + batch);
-      for (let k = at; k < end; k++) meshes[k]!.visible = true;
+      showBatch(meshes, at, end, isMesh);
       const t = performance.now();
       const sent = await draw();
       const ms = Math.max(0, performance.now() - t - base);
-      for (let k = at; k < end; k++) meshes[k]!.visible = false;
+      for (const m of meshes) m.visible = false;
       await keepInFlight(pending, sent?.wait);
       at = end;
       frames++;
@@ -132,7 +142,8 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
       total = meshes.length;
       const end = Math.min(total, at + batch);
       for (const o of objects) { o.visible = true; o.frustumCulled = false; const inst = o as { count?: number }; if (inst.count === 0) inst.count = 1; }
-      for (let k = 0; k < total; k++) meshes[k]!.visible = k >= at && k < end;
+      for (const m of meshes) m.visible = false;
+      showBatch(meshes, at, end, new Set(meshes));
       const d = performance.now();
       wait = draw();
       drawMs = performance.now() - d;
