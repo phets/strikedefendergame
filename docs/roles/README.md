@@ -24,6 +24,38 @@ The cards: [lead](lead.md) · [ui](ui.md) · [rendering](rendering.md) · [model
 5. **Clean up:** stop every dev server and browser you started, and delete your worktree's `node_modules` once
    the PR is up. C: is nearly full.
 
+## How things are done here (don't reverse-engineer these)
+
+- **Branches:** `<role>/<topic>`, for example `ui/shelf-motion`, `look/c130-pass` (Rendering), `models/gun-barrel`,
+  `gameplay/early-overlap-stars`, `audio/<topic>`. Off `origin/main`, one topic per branch.
+- **Shots:**
+  - **Taken with the repo's headless tools:** `tools/*Shots.mjs`. Each takes an output prefix, for example
+    `node tools/shelfMotionShots.mjs <prefix>`. If none fits, add a new one there.
+  - **Run through the heavy queue,** at 1366×768, the owner's laptop size, unless the task needs another size.
+  - **Committed into the PR** under `docs/shots/<topic>/` (`.webp`, or `.png` for small ones).
+  - **In the PR body,** each linked with its commit's sha:
+    `![what](https://github.com/phets/strikedefendergame/raw/<sha>/docs/shots/<topic>/<file>)`. The repo is
+    private, so relative links and `raw.githubusercontent` links don't show.
+  - **A copy in the lead's shared notes folder,** which the lead's brief names, under a `<topic>/` folder.
+  - **Show what the owner asked about,** and before/after when you fix something.
+- **PR body:**
+  1. One line on what the owner asked for (quote his note and give its date).
+  2. A short list of what changed, in player terms first, then the code reason.
+  3. The tests added.
+  4. The check's result, with smoke:owner's worst early frame.
+  5. The shots.
+  6. "Not done here" for anything left open.
+  7. End with the 🤖 line.
+- **Tests:** vitest in `tests/<subject>.test.ts`. Put logic you can test in pure functions (for example
+  `src/ui/shelf/shelfMotion.ts`), and test those. A test-only hook on `window` (`window.__strike`, `window.__shelf`) is
+  read-only.
+- **The check:** `npm run check` (lint, types and build, tests, `smoke`, `smoke:owner`) runs in the pre-push hook. In a fresh
+  worktree it needs `packed/` first (not in git): copy it from the lead's clone (`~/.sdg-lead/ol2/packed`) or run
+  `npm run pack:assets`. Without it the smoke times out.
+- **Reporting to the lead:** SendMessage with the PR link, its head sha, "green and 0 behind main", the shot paths,
+  and anything the owner must decide. Long measurements go in the shared notes, not in the message.
+- **Changelog or roadmap files:** none in this repo (those are MERGE's). Your card's "Current state" is the record.
+
 ## Wording (so a session isn't blocked)
 
 Describe visual effects and game objects in **plain game terms**: flash, puff, ring, "the player's unit", "the enemy
