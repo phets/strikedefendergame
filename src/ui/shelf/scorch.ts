@@ -3,7 +3,8 @@
  * scorched while the real aircraft is damaged"). Each aircraft's damage mask (3D Models': R holes, G soot, B scorch,
  * each showing once the damage passes its value, packed/aircraft/<type>_damage.ktx2) read by its desk model's
  * materials, as the aircraft window reads it (src/render/cards/aircraftWindow.ts): soot and scorch darken where the
- * mask's value is under the damage, holes go black. The guns wait until the rules can damage them.
+ * mask's value is under the damage, holes go black. The guns wait until the rules can damage them. Every model's paint
+ * also carries its light, dimmed while it reloads.
  *
  * @module
  */
@@ -37,22 +38,28 @@ const DARK = { soot: 0.6, scorch: 0.35, hole: 0.92 } as const;
 /** A unit's damage as the mask reads it: the share of its hit points lost (0 whole, 1 none left). */
 export const damageOf = (hp: { now: number; max: number } | null | undefined): number => (hp && hp.max > 0 ? Math.min(1, Math.max(0, 1 - hp.now / hp.max)) : 0);
 
-/** Desk model `g` (model `id`) given its damage mask on `renderer`: its materials read it at the returned uniform's
- * damage (0 to 1). Null when the model has no mask (the guns): it is left as it was. */
-export async function scorched(g: THREE.Object3D, id: string, renderer: THREE.WebGPURenderer): Promise<{ value: number } | null> {
-  if (!MASKS[id]) return null;
-  const map = await maskOf(id, renderer);
-  if (!map) return null;
-  const damage = uniform(0), made = new Map<THREE.Material, THREE.Material>();
+/** A shelf model's paint: its damage (0 to 1; null when its model has no mask, the guns) and its light (1 lit, less
+ * while it reloads: src/ui/shelf/shelfMotion.ts RELOAD.dim). Uniforms: set each frame, never a material changed (a
+ * glTF material's colour changed on the GPU's side shows nothing). */
+export interface ShelfPaint { damage: { value: number } | null; light: { value: number } }
+
+/** Desk model `g` (model `id`) given its own paint on `renderer`, before its pipelines are built: its damage mask read
+ * at the paint's damage where it has one, and its light. */
+export async function scorched(g: THREE.Object3D, id: string, renderer: THREE.WebGPURenderer): Promise<ShelfPaint> {
+  const map = MASKS[id] ? await maskOf(id, renderer) : null;
+  const damage = uniform(0), light = uniform(1), made = new Map<THREE.Material, THREE.Material>();
   const dressed = (src: THREE.Material): THREE.Material => {
     const was = src as THREE.MeshStandardMaterial;
     if (!was.isMeshStandardMaterial) return src;
     let mat = made.get(src);
     if (mat) return mat;
     const node = new THREE.MeshStandardNodeMaterial({ map: was.map, normalMap: was.normalMap, roughnessMap: was.roughnessMap, metalnessMap: was.metalnessMap, aoMap: was.aoMap, roughness: was.roughness, metalness: was.metalness, transparent: was.transparent, opacity: was.opacity, side: was.side });
-    const mask = texture(map, uv()), base = was.map ? texture(was.map, uv()).rgb.mul(color(was.color)) : color(was.color);
-    const soot = step(mask.g, damage).mul(DARK.soot), scorch = step(mask.b, damage).mul(DARK.scorch), hole = step(mask.r, damage);
-    node.colorNode = base.mul(float(1).sub(soot).mul(float(1).sub(scorch))).mul(float(1).sub(hole.mul(DARK.hole)));
+    const base = (was.map ? texture(was.map, uv()).rgb.mul(color(was.color)) : color(was.color)).mul(light);
+    if (map) {
+      const mask = texture(map, uv());
+      const soot = step(mask.g, damage).mul(DARK.soot), scorch = step(mask.b, damage).mul(DARK.scorch), hole = step(mask.r, damage);
+      node.colorNode = base.mul(float(1).sub(soot).mul(float(1).sub(scorch))).mul(float(1).sub(hole.mul(DARK.hole)));
+    } else node.colorNode = base;
     node.name = src.name;
     made.set(src, node); mat = node;
     return mat;
@@ -62,5 +69,5 @@ export async function scorched(g: THREE.Object3D, id: string, renderer: THREE.We
     if (!m.isMesh) return;
     m.material = Array.isArray(m.material) ? m.material.map(dressed) : dressed(m.material);
   });
-  return damage;
+  return { damage: map ? damage : null, light };
 }
