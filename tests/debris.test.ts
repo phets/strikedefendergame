@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { debris } from '../src/render/units/debris';
 import { onNearMiss } from '../src/render/nearMiss';
+import type { WreckParts } from '../src/render/units/wreckParts';
 import type { UnitPose } from '../src/render/view';
 
 // A video game: the debris thrown by kills, and its guard for a restart (game time going back) and a pause.
@@ -23,8 +24,9 @@ describe('the debris', () => {
     d.update([], [unit('v1', 0)], 0.2, cam);
     expect(pieces(scene)).toBeGreaterThan(5);
   });
-  it('throws no near miss while paused, nor when near misses are off', () => {
-    const off = new THREE.Scene(), d0 = debris(off, () => 0), scene = new THREE.Scene(), d = debris(scene, () => 0, true), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
+  it('throws no near miss while paused, nor when near misses are off', async () => {
+    const off = new THREE.Scene(), d0 = debris(off, () => 0, false, stubParts), scene = new THREE.Scene(), d = debris(scene, () => 0, true, stubParts), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
+    await d.ready;
     d.update([], [unit('v1', 1)], 5, cam, true);
     d.update([], [unit('v1', 0)], 5, cam, true);
     expect(heard).toHaveLength(0);
@@ -36,4 +38,18 @@ describe('the debris', () => {
     stop();
     expect(heard).toHaveLength(1);
   });
+  it('throws no near miss without its wreck parts', async () => {
+    const scene = new THREE.Scene(), d = debris(scene, () => 0, true, () => Promise.resolve(null)), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
+    await d.ready;
+    d.update([], [unit('v4', 1)], 5.1, cam);
+    d.update([], [unit('v4', 0)], 5.2, cam);
+    stop();
+    expect(heard).toHaveLength(0);
+  });
 });
+
+/** Wreck parts standing in for the packed file's (no GPU loader in the tests). */
+function stubParts(): Promise<WreckParts> {
+  const size = [1.6, 0.4, 1.1];
+  return Promise.resolve({ show() {}, hide() {}, sizes: { plate: size, wheel: size, hatch: size }, dispose() {} });
+}

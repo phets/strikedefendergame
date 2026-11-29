@@ -267,7 +267,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
   const bench = import.meta.env.DEV && new URLSearchParams(location.search).has('fxbench') ? (await import('../units/fxlab/bench')).fxBench(heightAt, () => lastGpu) : null;
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
-  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') === '1');
+  // (The near miss thrown in the game now that its chunk is a real wreck part (3D Models' #154); `?nearmiss=0` turns it
+  // off. Its parts loaded before the warm-up below, so their shader is built behind the loading screen.)
+  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') !== '0');
+  await bits.ready;
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
   const shakeCamera = (px: number, s: CameraState) => {

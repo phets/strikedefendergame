@@ -76,7 +76,13 @@ This game is WebGPU (HOUSE-RULES 0).
   nothing new to warm. A moving vehicle's puffs are laid behind it along its heading by its speed, so the stream
   trails it and never jumps. Shots: `node tools/hurtSmokeShots.mjs <out>`, using the test hook
   `__strike.hurtVehicles(shares)`.
+- **In flight:** the near miss's wreck parts (#154's `packed/debris/wreck.glb`: plate, wheel, hatch), wired by
+  `src/render/units/wreckParts.ts` into `debris.ts`'s near miss. The three are in the scene from the start, hidden, and
+  lookView awaits them before the warm-up, so their one material is built behind the loading screen. The torn edges
+  glow by the file's `_HOT` mask (three names it `_hot`) times a heat uniform that cools as the part flies. Near misses
+  are on in the game now (`?nearmiss=0` turns them off). With no packed file, none is thrown.
+  Shots: `node tools/nearMissShots.mjs <out>` pauses on the game's clock (wall-clock waits drifted: a shot outlasts the
+  flight). The part flies to either side, so look at the whole frame, not a crop.
 - **Next:**
   - Marks PR 3 (the forecast loss by gun and missile, and the hit vignette).
-  - The debris wiring for #154 (wreck parts).
 - `look/start-frame` was closed: #274's fix made it unnecessary.
