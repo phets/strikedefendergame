@@ -23,8 +23,9 @@ export interface Xyz { x: number; y: number; z: number }
 /** A team under its canopy: where it was let go and the roof it lands on (its middle, the roof's height), when it was
  * let go and when it lands (game time, s), and the side it turns to (1 right, −1 left). */
 export interface DropPose { id: string; from: Xyz; to: Xyz; t0: number; t1: number; side: number }
-/** A lost team's chute on the ground: where, its heading (rad, clockwise from north), which of the three shapes. */
-export interface ClothPose { id: string; x: number; y: number; heading: number; kind: number }
+/** A lost team's chute on the ground: where (z the ground's height), its heading (rad, clockwise from north), which of
+ * the three shapes. */
+export interface ClothPose { id: string; x: number; y: number; z: number; heading: number; kind: number }
 /** A house we hold: its outline's box (middle, half sizes, the cos and sin of its turn: markLayer's boxOf), its ground
  * and its roof's height (m above sea level). */
 export interface HeldPose { id: string; box: readonly number[]; ground: number; roof: number }
@@ -32,6 +33,9 @@ export interface HeldPose { id: string; box: readonly number[]; ground: number; 
 /** The models' scale (the vehicles' 1.5 × life); the canopy's opening, s; the flare's share of the glide; how far the
  * glide's curve bows out of the straight line, of its length; the brakes' most, rad. */
 const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0 } as const;
+/** The least sizes on the screen, px: a canopy's span (8.1 m), a chute's length (8 m), a held house's flag (2.3 m);
+ * how far past its own size the flag may grow (it must not tower over its house). */
+const LEAST = { canopy: 34, canopySpan: 8.1, chute: 16, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
 /** The cloth's wave: how far it swings, m, its speed, rad/s, and its waves along it. */
 const WAVE = { reach: 0.12, speed: 5, along: 7 } as const;
 
@@ -44,26 +48,36 @@ export async function paraDrop(scene: THREE.Scene) {
   group.name = 'paraDrop';
   scene.add(group);
   waveCloth(kitFile.scene);
-  const canopies = pool(() => canopyFile.scene.clone(true), group), cloths = pool(() => new THREE.Group(), group), kits = pool(() => kitOf(kitFile.scene), group);
+  readable(canopyFile.scene);
+  const canopies = pool(() => { const o = canopyFile.scene.clone(true); o.userData.kind = 'canopy'; return o; }, group), cloths = pool(() => new THREE.Group(), group), kits = pool(() => kitOf(kitFile.scene), group);
   const shapes = [1, 2, 3].map(k => clothFile.scene.getObjectByName(`chute_${k}`)!);
   return {
     group,
-    /** The frame's drops, chutes and held houses at game time `t`. */
-    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number): void {
+    /** The frame's drops, chutes and held houses at game time `t`, `perPx` the metres a px covers at a point (each kept
+     * to its least size on the screen). */
+    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, perPx: (x: number, y: number, z: number) => number): void {
       canopies.begin();
-      for (const d of drops) if (t >= d.t0 && t < d.t1) glide(canopies.take(d.id), d, t);
+      for (const d of drops) if (t >= d.t0 && t < d.t1) { const o = canopies.take(d.id); glide(o, d, t); o.scale.multiplyScalar(Math.max(1, (LEAST.canopy * perPx(o.position.x, -o.position.z, o.position.y)) / (LEAST.canopySpan * LOOK.scale))); }
       canopies.end();
+      // (What is drawn, for the checks: window.__look.para.)
+      const first = group.children.find(o => o.visible && o.userData.kind === 'canopy');
+      group.userData.report = { canopies: group.children.filter(o => o.visible && o.userData.kind === 'canopy').length, first: first ? [Math.round(first.position.x), Math.round(first.position.y), Math.round(first.position.z), +first.scale.x.toFixed(2)] : null };
       cloths.begin();
       for (const c of lost) {
         const g = cloths.take(c.id);
         if (!g.children.length) { const s = shapes[c.kind % shapes.length]!.clone(true); s.position.set(0, 0, 0); g.add(s); }
-        g.position.set(c.x, 0, -c.y);
+        g.position.set(c.x, c.z, -c.y);
         g.rotation.set(0, -c.heading, 0);
-        g.scale.setScalar(LOOK.scale);
+        g.scale.setScalar(Math.max(LOOK.scale, (LEAST.chute * perPx(c.x, c.y, 0)) / LEAST.chuteLength));
       }
       cloths.end();
       kits.begin();
-      for (const h of held) placeKit(kits.take(h.id), h);
+      for (const h of held) {
+        const g = kits.take(h.id);
+        placeKit(g, h);
+        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, h.roof)) / (LEAST.flagHeight * LOOK.scale)));
+        flag.scale.multiplyScalar(grow);
+      }
       kits.end();
     },
     dispose() { group.removeFromParent(); },
@@ -119,6 +133,20 @@ function placeKit(g: THREE.Object3D, h: HeldPose): void {
   place('sandbags', wall.x, wall.y, h.ground + 1.1);
   place('shutter', wall.x + along.x * 1.0, wall.y + along.y * 1.0, h.ground + 0.9);
   place('panel', cx + out.x * (half + 4), cy + out.y * (half + 4), h.ground + 0.05);
+}
+
+/** The canopy's cloth (its `canopy` material: the file's olive drab) lightened to a pale khaki with a little light of
+ * its own, so a canopy reads over woods and roofs from the game's camera (olive drab vanished in them); the file is
+ * untouched. */
+const CANOPY = { rgb: [0.62, 0.56, 0.4] as const, glow: 0.18 } as const;
+function readable(root: THREE.Object3D): void {
+  root.traverse(o => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!m?.isMeshStandardMaterial || m.name !== 'canopy') return;
+    m.color.setRGB(...CANOPY.rgb);
+    m.emissive.setRGB(...CANOPY.rgb);
+    m.emissiveIntensity = CANOPY.glow;
+  });
 }
 
 /** The flag's cloth made to wave: its points swung out of its plane by a wave running from the pole (its second uv

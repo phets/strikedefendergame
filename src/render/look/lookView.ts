@@ -37,6 +37,7 @@ import { booms } from '../units/booms';
 import { debris } from '../units/debris';
 import { gunFire } from '../units/gunFire';
 import { recognitionPanels } from '../units/recognitionPanels';
+import { paraDrop } from '../units/paraDrop';
 import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
@@ -213,6 +214,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
+  // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
+  const para = await paraDrop(scene).catch(e => { console.error(e); return null; });
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
   const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
@@ -587,6 +590,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       fire.update(s.unitShots ?? [], s.clock.time);
       units.update(s.units, perPx, s.clock.time, fire.isRaised);
       panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
+      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx);
+      (report as Record<string, unknown>).para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
       spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
       // The enemy's pins and finding rings on theirs only (ours are marked by their panel).
