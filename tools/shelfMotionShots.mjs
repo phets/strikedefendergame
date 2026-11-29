@@ -66,7 +66,7 @@ try {
       if (fired) { at = Date.now(); await shots('gun-fire', at, [20, 60, 120, 250, 450, 800, 1300]); } else console.log('shelfMotionShots: the gun did not fire');
     }
   }
-  if (process.env.SHELF_GUN_ONLY) process.exit(0);
+  if (process.env.SHELF_GUN_ONLY) { await browser.close(); process.exit(0); }
   // An aircraft picked: its lift-off and flight.
   let at = Date.now();
   await page.evaluate(n => window.__strike.pick(n), air);
