@@ -140,6 +140,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The hit vignette beside the "!" (flak bursts, a smoke puff and its clip `hit`; the picked unit's own model goes under
   // its `mount`): no textures.
   await model('packed/props/hitvignette.glb', ['assets/props/hitvignette/hitvignette.glb'], 'none', []);
+  // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
+  await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
   rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
