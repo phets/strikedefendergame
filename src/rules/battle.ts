@@ -15,7 +15,7 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { dropPlan, dropTargets, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { dropTargets, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
@@ -159,7 +159,7 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
-  /** A drop's planned house for each team, in the impacts' order (src/rules/ground.ts dropPlan, at the order): each
+  /** A drop's planned house for each team, in the impacts' order (dropHouses, at the order): each
    * canopy glides from its release over the line to this roof (the picture), and lands there if it is still free. */
   houses?: string[] }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
@@ -353,12 +353,19 @@ export function orderAims(s: Battle, w: WeaponSpec, laid: Laid): XY[] {
   return aimsOf(w.pattern, laid, rng);
 }
 
-/** A drop's preview while it is drawn from `start` to `end`: the house each team will be planned into, exactly as
- * orderStrike will plan it (the same aims, orderAims, and the same rule, src/rules/ground.ts dropTargets), or null for
- * a team that would find none (then the order is refused); empty for a weapon that drops nothing. */
-export function dropPreview(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): (Spot | null)[] {
-  if (!w.drop) return [];
-  return dropTargets(s, s.cfg, orderAims(s, w, layPattern(w.pattern, start, end, approachOf(a))), w.drop, w.scatter);
+/** The houses a drop by weapon `w` pressed at `at` plans its teams into: the free ones nearest the press, one a team
+ * (the owner, 2026-11-29: "nearest houses to the click"; src/rules/ground.ts dropTargets, every team aimed at the
+ * press), or null for a team with none in its reach. */
+function dropHouses(s: Battle, w: WeaponSpec & { drop: NonNullable<WeaponSpec['drop']> }, at: XY): (Spot | null)[] {
+  const teams = w.pattern.shape === 'point' ? 1 : w.pattern.count;
+  return dropTargets(s, s.cfg, Array.from({ length: teams }, () => at), w.drop, w.scatter);
+}
+
+/** A drop's preview while it is pressed at `start` (the drag sets only the C-130's heading): the house each
+ * team will be planned into, exactly as orderStrike will plan it (dropHouses), or null for a team that would find none
+ * (then the order is refused); empty for a weapon that drops nothing. */
+export function dropPreview(s: Battle, w: WeaponSpec, start: XY): (Spot | null)[] {
+  return w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : [];
 }
 
 /** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
@@ -369,11 +376,12 @@ export function dropPreview(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
-  // A drop only where every team can glide to a free roof (src/rules/ground.ts dropPlan); then it is paid for. Its aims
-  // are drawn once, here, and are the same the preview showed (orderAims) and the same the teams then come down by.
-  const dropAims = w.drop ? aimsOf(w.pattern, laid, s.rng) : null;
-  const plan = w.drop && dropAims ? dropPlan(s, s.cfg, dropAims, w.drop, w.scatter) : null;
+  // A drop only where every team has a free roof near the press (dropHouses, what the preview showed); then it is paid
+  // for, and each team is aimed at its house.
+  const houses = w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : null;
+  const plan = houses && houses.every(h => h) ? (houses as Spot[]) : null;
   if (w.drop && !plan) return false;
+  const dropAims = plan ? plan.map(h => ({ x: h.x, y: h.y })) : null;
   if (w.drop) s.money -= w.drop.cost;
   let impactAt = s.time + w.toImpact;
   if (w.guided && a.pass) {
@@ -579,12 +587,9 @@ function fireAa(s: Battle, b: Balance): void {
   }
 }
 
-/** The least share of a hit's damage a vehicle takes when the hit's area only grazes its body. */
-const GRAZE = 0.25;
-
 /** A hit bursts at `p` with its weapon's area (radius `radius`) and damage: every vehicle whose body (radius `body`) the area
- * touches loses hit points, all of the damage at the centre down to GRAZE of it where the area only grazes the body;
- * a vehicle it knocks out keeps `by`, the order it came from.
+ * touches loses all of the damage, the same anywhere inside (the owner, 2026-11-29: flat inside the footprint); a
+ * vehicle it knocks out keeps `by`, the order it came from.
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. */
 function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string): void {
@@ -593,11 +598,11 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
     if (v.hp <= 0 || v.along < 0) continue;
     const at = vehiclePlace(s, v), gap = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - body);
     if (gap >= radius) continue;
-    v.hp -= damage * (1 - (1 - GRAZE) * (gap / radius));
+    v.hp -= damage;
     if (v.hp <= 0) { v.hp = 0; v.by = by; s.kills++; pay(s, v); }
   }
   // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
-  hurtUnits(s, s.cfg, p, radius, damage, body, gap => 1 - (1 - GRAZE) * (gap / radius));
+  hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */

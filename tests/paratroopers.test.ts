@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { dropPreview, newBattle, orderAims, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
+import { dropPreview, newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
 import { dropPlan, dropTargets, isFree, placesNear, PLACE_REACH } from '../src/rules/ground';
-import { layPattern } from '../src/rules/pattern';
 import { routeOf } from '../src/rules/road';
 
 // A video game's rules: paratroopers from a C-130 (the owner, 2026-11-28). One straight road of 3 km from the east to
 // the origin; houses along it; the position far off. The C-130's drop is a stick of three teams; each glides to a free
-// roof within reach and holds it; a drop where any team could not reach a roof is refused; a drop costs money.
+// roof within reach and holds it; a drop where any team could not reach a roof is refused; a drop costs money. The
+// teams go to the free houses nearest the press (the owner, 2026-11-29); the drag sets only the C-130's heading.
 const SHIPPED = balance as unknown as Balance;
 const C130 = SHIPPED.assets.find(a => a.weapon.drop)!, DROP = C130.weapon.drop!;
 const route = routeOf([[3000, 0], [0, 0]]);
@@ -28,7 +28,7 @@ describe('paratroopers', () => {
   it('a drop lands each team on its own free roof, at the drop’s cost, and they hold the houses', () => {
     const b = table(houses(1440, 1500, 1560)), s = newBattle([route], b, 1), a = s.fleet[0]!;
     s.money = 1000;
-    expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(true);
+    expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     expect(s.money).toBe(1000 - DROP.cost);
     // The plan kept on the strike from the order (the picture glides each canopy to its roof), one house a team.
     const planned = s.strikes[0]!.houses!;
@@ -44,7 +44,7 @@ describe('paratroopers', () => {
     const b = table(houses(1500)), s = newBattle([route], b, 1), a = s.fleet[0]!;
     s.money = 1000;
     // One house for three teams: refused, nothing paid, the C-130 still ready.
-    expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(false);
+    expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(false);
     expect(s.money).toBe(1000);
     // Open country: refused.
     expect(orderStrike(s, a, a.weapon, { x: 2440, y: 0 }, { x: 2560, y: 0 })).toBe(false);
@@ -66,7 +66,7 @@ describe('paratroopers', () => {
   });
 
   it('the preview lights the houses the order then takes: the same aims, drawn once, for any state of the dice', () => {
-    // Houses every 30 m along the road: which a team gets depends on where the stick's random spacing puts it.
+    // Houses every 30 m along the road.
     const b = table(houses(...Array.from({ length: 30 }, (_, k) => 1100 + 30 * k)));
     for (let seed = 1; seed <= 12; seed++) {
       const s = newBattle([route], b, seed), a = s.fleet[0]!;
@@ -74,15 +74,16 @@ describe('paratroopers', () => {
       // Some draws used first, as a battle running would.
       for (let k = 0; k < seed; k++) s.rng.next();
       const from = { x: 1300, y: 0 }, to = { x: 1600, y: 0 };
-      const shown = dropPreview(s, a, a.weapon, from, to).map(h => h?.id ?? null), state = s.rng.state;
-      const aims = orderAims(s, a.weapon, layPattern(a.weapon.pattern, from, to, (a.approach * Math.PI) / 180));
+      const shown = dropPreview(s, a.weapon, from).map(h => h?.id ?? null), state = s.rng.state;
       // The preview draws nothing.
       expect(s.rng.state).toBe(state);
       expect(orderStrike(s, a, a.weapon, from, to)).toBe(shown.every(Boolean));
       if (!shown.every(Boolean)) continue;
       expect(s.strikes[0]!.houses).toEqual(shown);
-      // Each team comes down by the aim it was planned from (within its scatter), not by a second draw.
-      s.strikes[0]!.impacts.forEach((p, k) => expect(Math.hypot(p.x - aims[k]!.x, p.y - aims[k]!.y)).toBeLessThanOrEqual(a.weapon.scatter + 1e-9));
+      // The houses nearest the press, and each team aimed at its own (it comes down within its scatter of it).
+      const near = b.spots!.map(h => ({ id: h.id, d: Math.hypot(h.x - from.x, h.y - from.y) })).sort((p, q) => p.d - q.d).slice(0, shown.length).map(h => h.id);
+      expect([...shown].sort()).toEqual([...near].sort());
+      s.strikes[0]!.impacts.forEach((p, k) => { const h = b.spots!.find(q => q.id === shown[k])!; expect(Math.hypot(p.x - h.x, p.y - h.y)).toBeLessThanOrEqual(a.weapon.scatter + 1e-9); });
       // And the teams come down in them.
       run(s, b, C130.weapon.toImpact + 1);
       expect(s.units.map(u => u.spot)).toEqual(shown);
@@ -92,7 +93,7 @@ describe('paratroopers', () => {
   it('the C-130 flies in for six seconds or more before its release, low enough to be seen (Rendering, 2026-11-29)', () => {
     const b = table(houses(1440, 1500, 1560)), s = newBattle([route], b, 1), a = s.fleet[0]!;
     s.money = 1000;
-    expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(true);
+    expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     const f = s.flights[0]!;
     expect(f.releaseAt - s.time).toBeGreaterThanOrEqual(6);
     expect(f.height).toBeLessThanOrEqual(200);
@@ -101,7 +102,7 @@ describe('paratroopers', () => {
   it('a C-130 shot down before the release drops no one', () => {
     const b = table(houses(1440, 1500, 1560)), s = newBattle([route], b, 1), a = s.fleet[0]!;
     s.money = 1000;
-    expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(true);
+    expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     s.airHp[a.id] = 0;
     run(s, b, C130.weapon.toImpact + 1);
     expect(s.units).toEqual([]);
@@ -110,7 +111,7 @@ describe('paratroopers', () => {
   it('a team whose house was taken meanwhile comes down short of a roof: lost, a white cloth where it fell', () => {
     const b = table(houses(1440, 1500, 1560)), s = newBattle([route], b, 1), a = s.fleet[0]!;
     s.money = 1000;
-    expect(orderStrike(s, a, a.weapon, { x: 1440, y: 0 }, { x: 1560, y: 0 })).toBe(true);
+    expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     // Another team in the middle house before this drop lands.
     s.units.push({ id: 'x', row: DROP.row, spot: 'h1', hp: 200, readyAt: 0, reloadAt: 0 });
     run(s, b, C130.weapon.toImpact + 1);

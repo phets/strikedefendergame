@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { buy, shopOf, isLost, newBattle, orderStrike, placeIn, routesOf, step, waveMix, type Balance } from '../src/rules/battle';
+import { buy, shopOf, isLost, newBattle, orderStrike, placeIn, routesOf, standsTaken, step, waveMix, type Balance } from '../src/rules/battle';
 import { play } from '../src/rules/bot';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -72,19 +72,22 @@ describe('waves, money and the shop', () => {
     const mean = (r: { held: number }[]) => r.reduce((a, q) => a + q.held, 0) / r.length;
     // aaFirst is played only a little past the mark it must beat: a fleet that keeps growing makes its bot's forecasts
     // the test's whole cost.
-    const mark = 1.1 * mean(greedy), first = seeds.map(n => play20('aaFirst', n, mark + 30));
+    // (By 5 %: since every card lays its tightest footprint, 2026-11-29, the greedy player's strikes all land dense too,
+    // which narrowed the gap from the 10 % it was.)
+    const mark = 1.05 * mean(greedy), first = seeds.map(n => play20('aaFirst', n, mark + 30));
     expect(mean(first)).toBeGreaterThan(mark);
     expect(first.reduce((a, q) => a + q.lost, 0)).toBeLessThan(greedy.reduce((a, q) => a + q.lost, 0));
   }, 120000);
   it('no runaway: a greedy player on the real roads does not snowball (money in hand and fleet stay bounded)', () => {
     const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8')), routes = routesOf(roadGraph(net.roads), B);
     // It saves for what it would buy, so money in hand climbs to that price at most (bounded here by the dearest it can
-    // use), and no further than a step's income past it.
+    // use), and no further than a step's income past it, while it has a stand to buy for (with every stand taken, the
+    // shot-down's dark ones too, it has nothing it may buy, and money in hand only waits: no snowball).
     const saving = Math.max(...shopOf(B).filter(i => B.assets.find(a => a.id === i.asset)?.weapon.guided?.only !== 'aa').map(i => i.price));
     for (const seed of [11, 12]) {
       const s = newBattle(routes, B, seed);
       let most = 0;
-      for (let k = 0; k < 15 * 60 * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) { play(s, B, 'greedy'); most = Math.max(most, s.money); } }
+      for (let k = 0; k < 15 * 60 * 50 && !isLost(s); k++) { step(s, B); if (k % 50 === 0) { play(s, B, 'greedy'); if (standsTaken(s) < (B.fleet?.stands ?? Infinity)) most = Math.max(most, s.money); } }
       expect(s.fleet.length, `seed ${seed}`).toBeLessThanOrEqual(8);
       expect(most, `seed ${seed}`).toBeLessThan(saving + 400);
     }

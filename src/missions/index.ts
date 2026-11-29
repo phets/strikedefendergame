@@ -8,12 +8,17 @@
 import { signOf, type Chapter, type OuterRules } from '../rules/chapter';
 import type { Mission } from '../rules/mission';
 import outer from './outer.json';
+import trees from './trees.json';
+import type { UnitTree } from '../rules/trees';
 
 /** The owner's choices for the outer loop (src/rules/chapter.ts `OuterRules`). */
 export const OUTER = outer as OuterRules;
 
 const files = import.meta.glob<{ default: unknown }>('./*/*.json', { eager: true });
 const all = Object.entries(files).map(([path, f]) => ({ path, data: f.default }));
+
+/** The unit upgrade trees (trees.json, src/rules/trees.ts). */
+export const TREES = (trees as unknown as { trees: UnitTree[] }).trees;
 
 /** The chapters in the order of `OUTER.chapters`. */
 export const CHAPTERS: Chapter[] = OUTER.chapters.map(id => {
