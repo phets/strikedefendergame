@@ -68,13 +68,40 @@ export async function loadShelf(renderer: THREE.WebGPURenderer) {
 /** The shelf drawn into its picture by its own camera. */
 const drawShelf = (m: ShelfModel): void => drawPicture(m.renderer, m.picture, m.scene, m.camera);
 
+/** A damaged unit's smoke trail: its puffs, the source first, rising back and up (hidden until its unit is hurt; dressed
+ * for its damage by smokeFor). */
+const PUFFS = 9;
+/** A puff's soft round (white, tinted by its material). */
+let puffTexture: THREE.Texture | null = null;
+
 /** A soft smoke trail (hidden until its unit is damaged). */
 function smokeOf(): THREE.Group {
-  const tex = painted(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(110,106,98,.95)'); gr.addColorStop(1, 'rgba(110,106,98,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  puffTexture ??= painted(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.85)'); gr.addColorStop(0.7, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
   const g = new THREE.Group();
-  for (let j = 0; j < 8; j++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.85 - j * 0.08 })); s.position.set(-0.016 * j, 0.024 * j, -0.01 * j); s.scale.setScalar(0.032 + j * 0.013); g.add(s); }
+  for (let j = 0; j < PUFFS; j++) {
+    const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture, transparent: true, depthWrite: false }));
+    // (Drifting back and a little up from the source, a little off the line each: a trail, not a column; low, so it
+    // stays inside the shelf's picture.)
+    p.position.set(-0.024 * j, 0.009 * j + 0.003 * Math.sin(j * 2.1), -0.012 * j + 0.004 * Math.cos(j * 1.7));
+    g.add(p);
+  }
   g.visible = false;
   return g;
+}
+
+/** The smoke for damage `d` (0 to 1): light damage a thin light-grey trail; at half the hit points or worse, dense dark
+ * grey, thick at the source and thinning as it rises, a black gout now and then (`gout`, the puff that is black now, or
+ * -1). */
+const SMOKE = { light: new THREE.Color(0xa8a49a), dark: new THREE.Color(0x38362f), black: new THREE.Color(0x121110) } as const;
+function smokeFor(trail: THREE.Group, d: number, gout: number): void {
+  const k = Math.min(1, Math.max(0, (d - 0.2) / 0.3));
+  trail.children.forEach((o, j) => {
+    const p = o as THREE.Sprite, m = p.material, fade = 1 - j / (PUFFS + 1), isGout = j === gout;
+    m.color.copy(SMOKE.light).lerp(SMOKE.dark, k);
+    if (isGout) m.color.copy(SMOKE.black);
+    m.opacity = (isGout ? 0.95 : 0.55 + 0.4 * k) * fade;
+    p.scale.setScalar((0.018 + j * (0.005 + 0.005 * k)) * (0.8 + 0.6 * k) * (isGout ? 1.3 : 1));
+  });
 }
 
 /** The most smoke trails a damaged unit trails (its model's first smoke points: an engine each). */
@@ -210,9 +237,9 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       if (a.state.phase === 'returning') { ring = a.state.done; onStand = false; } else { kind = 'reload'; ring = a.state.done; storesShown = ring; }
     }
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
-    const hurt = damageOf(a?.hp);
+    const hurt = damageOf(a?.hp), gout = hurt >= 0.5 ? Math.floor(now / 1.4) % 4 + 1 : -1;
     if (s.damage) s.damage.value = hurt;
-    const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}`;
+    const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}`;
     if (ringKey !== s.ringKey) {
       setRing(p, ring, kind);
       const lost = state === 'down';
@@ -241,6 +268,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
         const at = s.points[j];
         t.visible = isHurt && (j < s.points.length || (j === 0 && !s.points.length));
         if (t.visible && at) at.getWorldPosition(t.position);
+        if (t.visible) smokeFor(t, hurt, gout);
       });
       return picked && !s.isGun;
     }
