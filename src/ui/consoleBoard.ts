@@ -1,6 +1,5 @@
 /**
- * The boards standing in the scene (the next wave's at its entry, src/ui/waveEntry.ts; the choices at a spot,
- * src/ui/spots.ts) drawn as small console modules when the `console` style is in use (the lead, 2026-11-26: style C,
+ * The boards standing in the scene (the choices at a spot, src/ui/spots.ts) drawn as small console modules when the `console` style is in use (the lead, 2026-11-26: style C,
  * "1985 command post": phosphor CRT glass in dark console bezels): a dark moulded bezel with its thickness, a dark
  * glass with faint scan lines, the vehicles as phosphor silhouettes (ours green, theirs red), the numbers amber in a
  * seven-segment window with their ghost segments; too dear red. One table of values, CONSOLE; the other styles keep the
