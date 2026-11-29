@@ -18,7 +18,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { dot, float, mix, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { dot, float, mix, step, texture, uniform, uv, vec3 } from 'three/tsl';
 import { printBoard, printOn, type PrintBoard } from '../render/marks/printOn';
 import { loaded } from './table/deskModel';
 import type { MarkLayer } from '../render/marks/markLayer';
@@ -85,7 +85,7 @@ async function makeParts(): Promise<SignParts> {
   const was = plate.material as THREE.MeshStandardMaterial;
   // The face's print laid on its worn paint (the file's albedo), and a little light of its own: it reads in a
   // valley's shade.
-  // (The file's v runs down the face, as glTF's does; the print's square wants it up: flipped for the face.)
+  // (The face's v runs up, as the print's square wants it, #286; a plane's too.)
   const board = printBoard(128);
   /** The face's material, its print read at square point `q` (v up). */
   const printed = (q: THREE.Node<'vec2'>) => {
@@ -94,16 +94,13 @@ async function makeParts(): Promise<SignParts> {
     m.colorNode = face; m.emissiveNode = face.mul(float(0.3));
     return m;
   };
-  plate.material = printed(vec2(uv().x, float(1).sub(uv().y)) as unknown as THREE.Node<'vec2'>);
-  // (Held a little proud of the plate: the plate's dent came through the print.)
-  plate.position.z += 0.02;
+  plate.material = printed(uv() as unknown as THREE.Node<'vec2'>);
   plate.geometry.computeBoundingBox();
   const square = plate.geometry.boundingBox!.clone();
   const root = new THREE.Group();
   root.rotation.order = 'YXZ'; root.add(sign); root.visible = false;
   sign.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
   // The edge plate: the same face, in the overlay, and its arrow.
-  // (A plane's v runs up already.)
   const edge = new THREE.Group(), edgePlate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), printed(uv() as unknown as THREE.Node<'vec2'>));
   const arrow = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.62, 0, 0), new THREE.Vector3(0.5, 0.1, 0), new THREE.Vector3(0.5, -0.1, 0)]), new THREE.MeshBasicMaterial({ color: 0xd03a2a, side: THREE.DoubleSide, depthTest: false }));
   edge.add(edgePlate, arrow); edge.visible = false; edgePlate.renderOrder = arrow.renderOrder = 7;
