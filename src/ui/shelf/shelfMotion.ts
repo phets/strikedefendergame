@@ -46,7 +46,7 @@ export const AIM = { s: 0.4, traverse: 0.55, raise: 0.38, kick: 0.18, kickS: 0.3
  * shelf round it, its height over the shelf, m. */
 export const FIRE = {
   flashS: 0.13, flashFrom: 0.05, flashTo: 0.018, glow: 2.2,
-  ahead: 0.025, drift: 0.07, hang: 0.4, puffFrom: 0.016, puffTo: 0.085,
+  ahead: 0.025, drift: 0.07, hang: 0.4, puffFrom: 0.03, puffTo: 0.12,
   dustS: 0.75, base: [0.4, 1.05], shelf: [0.95, 2.4], dustY: 0.002,
 } as const;
 

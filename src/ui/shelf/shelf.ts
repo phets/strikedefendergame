@@ -398,7 +398,7 @@ const POSE: Pose = pose(), TRAIL_POSE: Pose = pose();
 /** The ready flash's brass. */
 const BRASS = new THREE.Color(0xd9a441);
 /** A flight's trail and a gun's shot: light and darker grey. */
-const TRAIL_SMOKE = 0xd6d2c8, GUN_SMOKE = 0x77736b;
+const TRAIL_SMOKE = 0xd6d2c8, GUN_SMOKE = 0x66625b;
 /** A gun's shot's dust: the shelf's dust, a pale warm tan. */
 const DUST = 0xc2b393;
 /** A spare vector for the frame's sums. */
@@ -487,7 +487,7 @@ function trailFor(s: Slot, k: number, seat: number, now: number): void {
     return;
   }
   boreOf(s.parts);
-  const g = age / AIM.puffS, out = 1 - (1 - g) ** 2;
+  const g = age / AIM.puffS, out = 1 - (1 - g) ** 5;
   tr.children.forEach((o, j) => {
     const q = o as THREE.Sprite, f = j / (TRAIL - 1);
     // (Blown out along the bore, the farther puffs farther and later grown, then drifting along the shelf and thinning.)
@@ -495,7 +495,7 @@ function trailFor(s: Slot, k: number, seat: number, now: number): void {
     const size = (FIRE.puffFrom + (FIRE.puffTo - FIRE.puffFrom) * out) * (0.7 + 0.6 * f);
     q.position.copy(V).addScaledVector(BORE, FIRE.ahead * out * (0.25 + f));
     q.position.x -= FIRE.drift * g * (0.3 + f); q.position.y -= FIRE.hang * size;
-    q.material.color.set(GUN_SMOKE); q.material.opacity = 0.95 * (1 - g) ** 1.4 * (1 - f * 0.45) * Math.min(1, age * 30);
+    q.material.color.set(GUN_SMOKE); q.material.opacity = (1 - g) ** 1.2 * (1 - f * 0.35) * Math.min(1, age * 30);
     q.scale.setScalar(size);
   });
 }
