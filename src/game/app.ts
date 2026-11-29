@@ -18,6 +18,7 @@ import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
+import { rearmOf } from '../rules/rearm';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { pausePanel } from '../ui/pausePanel';
@@ -705,7 +706,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
     if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
-    list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop });
+    list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: BALANCE.fleet?.stands });
     keepTrails();
     // No words: the time, a pause sign, the speed.
     watch.update(battle.time, isLost(battle), hud);

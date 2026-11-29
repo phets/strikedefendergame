@@ -25,6 +25,7 @@ import type { StarView } from '../../game/starView';
 import { drawPicture, isGunOf, modelOf, painted, partsOf, SEAT, setRing, SHELF, SHELF_W, shelfScene, standX, type Stand } from './shelfScene';
 import { moneyEnd, starsEnd } from './shelfEnds';
 import { damageOf, preloadScorch, scorched } from './scorch';
+import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
 
@@ -121,6 +122,8 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   document.documentElement.style.setProperty('--shelf-aspect', PLACE.aspect.toFixed(3));
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { stands, card, camera: own, picture } = model;
+  /** How many bays are open: the rules' stands (BALANCE.fleet.stands), the shelf's at most. */
+  let open = stands.length;
   let camera: THREE.PerspectiveCamera | null = null, assets = first, isStale = true, placedW = 0, placedH = 0, away = isHudAway() ? 1 : 0;
   const rect = { left: 0, top: 0, w: 0, h: 0 };
   const slots: Slot[] = stands.map(() => ({ id: '', unit: null, stores: [], smoke: Array.from({ length: SMOKES }, smokeOf), points: [], damage: null, isGun: false, ringKey: '', firstIn: 0, isBuilt: false }));
@@ -133,13 +136,13 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     const b = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
     b.style.cssText = 'position:absolute;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
     b.dataset.stand = String(k);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k < assets.length) pick(k); else store.toggle(); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k < assets.length) pick(k); else if (k < open) store.toggle(); });
     return b;
   });
   // The store, from an empty stand (or R while one is empty).
   const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
   model.group.add(store.card);
-  addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && assets.length < stands.length) store.toggle(); }, { signal });
+  addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && assets.length < open) store.toggle(); }, { signal });
   addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < Math.min(assets.length, stands.length)) pick(k); }, { signal });
   const v = new THREE.Vector3();
   /** The shelf placed: its picture sized to its box in the screen's pixels, its card at the bottom left, the presses. */
@@ -209,37 +212,40 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     attach(overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera }) { camera = overlay.camera; if (!model.group.parent) overlay.scene.add(model.group); placedW = 0; },
     rebuild,
     /** Each stand's look for this frame, and the money's and the stars' ends, from the panels' model: no words. */
-    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[]; shop: readonly StoreView[] }) {
+    update(views: readonly AssetView[], purse: { money: number; stars: readonly StarView[]; shop: readonly StoreView[]; turnarounds?: readonly (RearmView | undefined)[]; stands?: number }) {
       const now = performance.now() / 1000;
+      // (The rules' stands, the shelf's at most: a bay past them closed, no recess, no store.)
+      open = Math.min(stands.length, purse.stands ?? stands.length);
       let key = '', isMoving = model.ends.money.show(purse.money, now);
       isMoving = model.ends.stars.show(purse.stars, now) || isMoving;
-      slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], now) || isMoving; key += `${s.ringKey}|`; });
+      slots.forEach((s, k) => { isMoving = show(s, stands[k]!, k, views[k], purse.turnarounds?.[k], k < open, now) || isMoving; key += `${s.ringKey}|`; });
       // Away while the HUD is away (the dive not landed): the shelf below the screen's edge, rising as it lands.
       const was = away;
       away = Math.min(1, Math.max(0, away + (isHudAway() ? 0.05 : -0.05)));
       if (camera && (innerWidth !== placedW || innerHeight !== placedH || away !== was)) { placedW = innerWidth; placedH = innerHeight; place(); placeCard(away * away * (rect.h + PLACE.bottom + 4)); }
       if (isStale || isMoving || key !== shown) { shown = key; isStale = false; drawShelf(model); }
-      if (camera) store.update(purse.shop, assets.length < stands.length, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
+      if (camera) store.update(purse.shop, assets.length < open, { ...rect, drop: away * away * (rect.h + PLACE.bottom + 4), put });
     },
     /** Takes it out of the overlay and empties the host (the model stays for the page's next battle). */
     dispose() { store.dispose(); model.group.removeFromParent(); host.replaceChildren(); slots.forEach(s => { if (s.unit) model.scene.remove(s.unit); for (const t of s.smoke) t.removeFromParent(); }); },
   };
 
-  /** Stand `st` (slot `s`, index `k`) for asset view `a` at time `now`; whether it moves (the picked bob). */
-  function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, now: number): boolean {
+  /** Stand `st` (slot `s`, index `k`) for asset view `a` and the rules' turnaround `t` at time `now`, its bay open or
+   * closed (`isOpen`); whether it moves (the picked bob). */
+  function show(s: Slot, st: Stand, k: number, a: AssetView | undefined, t: RearmView | undefined, isOpen: boolean, now: number): boolean {
     const unit = s.unit, state = a?.state.kind ?? 'idle', p = partsOf(st, s.isGun);
     // An empty bay: its recess only (room to buy); a stand, the aircraft's or the gun's, for a unit that exists.
-    st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.socket.visible = !a; st.tag.visible = !!a;
-    let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down' && !(a.state.kind === 'ready' && a.state.isAway), storesShown = 1;
+    st.air.group.visible = !!a && !s.isGun; st.gun.group.visible = !!a && s.isGun; st.socket.visible = !a && isOpen; st.tag.visible = !!a;
+    let ring = 0, kind: 'away' | 'reload' = 'away', onStand = !!a && state !== 'down' && !(a.state.kind === 'ready' && a.state.isAway), stored = 1;
     if (a?.state.kind === 'inbound') { s.firstIn = Math.max(s.firstIn, a.state.inS); ring = 1 - a.state.inS / Math.max(1e-6, s.firstIn); onStand = false; } else s.firstIn = 0;
     // (Away exactly while its aircraft is in the world; on its stand only for the real rearm: the rules' own phases.)
     if (a?.state.kind === 'rearming') {
-      if (a.state.phase === 'returning') { ring = a.state.done; onStand = false; } else { kind = 'reload'; ring = a.state.done; storesShown = ring; }
+      if (a.state.phase === 'returning') { ring = a.state.done; onStand = false; } else { kind = 'reload'; ring = a.state.done; stored = ring; }
     }
     if (a?.state.kind === 'arriving') { ring = a.state.done; onStand = false; }
     const hurt = damageOf(a?.hp), gout = hurt >= 0.5 ? Math.floor(now / 1.4) % 4 + 1 : -1;
     if (s.damage) s.damage.value = hurt;
-    const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}`;
+    const ringKey = `${Math.round(ring * 64)}${kind}${state}${a?.isPicked ? 'p' : ''}${a?.weapon.rounds ?? 0}${onStand ? 's' : ''}${a ? '' : 'x'}${Math.round(hurt * 20)}g${gout}${isOpen ? '' : 'c'}${t ? storesShown(t, 24) : ''}`;
     if (ringKey !== s.ringKey) {
       setRing(p, ring, kind);
       const lost = state === 'down';
@@ -248,13 +254,14 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
       const rounds = a?.weapon.rounds ?? 0, most = Math.max(rounds, a?.weapon.spec.rounds ?? rounds);
       p.pips.forEach((q, j) => { q.visible = !lost && j < Math.min(6, most); const m = q.material as THREE.MeshStandardMaterial; m.emissive.set(j < rounds ? 0xffc870 : 0x000000); m.emissiveIntensity = j < rounds ? 1.6 : 0; });
       // (A gun's rack: its shells back one by one as it reloads, none once it is lost.)
-      const shells = Math.ceil(storesShown * p.shells.length);
+      // (The rules' own count where they give it (rearm.ts storesShown): one back each n-th of the rearm.)
+      const shells = t ? storesShown(t, p.shells.length) : Math.ceil(stored * p.shells.length);
       p.shells.forEach((q, j) => { q.visible = !lost && j < shells; });
       s.ringKey = ringKey;
     }
     if (unit) {
       unit.visible = onStand && s.isBuilt;
-      const n = Math.ceil(storesShown * s.stores.length);
+      const n = t ? storesShown(t, s.stores.length) : Math.ceil(stored * s.stores.length);
       s.stores.forEach((o, j) => { o.visible = j < n; });
       const picked = !!a?.isPicked && state === 'ready', bob = picked && !s.isGun ? Math.sin(now * HOLD.rate * Math.PI * 2) * HOLD.bob : 0;
       unit.position.set(standX(k), (s.isGun ? SEAT.gun : SEAT.air) + (picked && !s.isGun ? HOLD.up + bob : 0), -0.02);
