@@ -6,24 +6,43 @@
   "height": 12.4
  },
  "triangles": {
-  "near": 11891,
-  "middle": 2455,
-  "far": 408
+  "near": 23089,
+  "middle": 2976,
+  "far": 506
  },
  "kinds": {
-  "material_0": "paint",
-  "material_1": "paint",
-  "material_2": "paint",
-  "material_3": "paint",
-  "material_4": "paint",
-  "material_6": "paint",
-  "material_7": "paint",
-  "material_8": "paint",
-  "material_9": "paint",
-  "material_10": "paint",
-  "material_11": "paint",
-  "material_12": "black",
-  "material_13": "paint",
+  "FL1": "paint",
+  "FL2": "paint",
+  "FL3": "paint",
+  "FL4": "paint",
+  "cockpit_dark": "black",
+  "cockpit_seat": "seat",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "Blades1": "steel",
+  "Blades2": "steel",
+  "Engine1": "paint",
+  "Engine2": "paint",
+  "EVS1": "paint",
+  "EVS2": "paint",
+  "EVS3": "glass",
+  "Random1": "paint",
+  "Random2": "paint",
+  "Random3": "paint",
+  "RedLights": "black",
+  "VertStab1": "paint",
+  "VertStab2": "paint",
+  "Wing1": "paint",
+  "Wing2": "paint",
+  "Wing3": "paint",
+  "Wing4": "paint",
+  "W\u00edng0": "paint",
+  "Wing0.5": "paint",
+  "HStab": "paint",
+  "Rudder1": "paint",
+  "Rudder2": "paint",
+  "Glass": "glass",
   "gen_store_od": "store_od",
   "gen_store_white": "store_white",
   "gen_store_grey": "store_grey",
@@ -38,40 +57,12 @@
     0,
     0,
     2048,
-    1400
+    2048
    ],
    "uv": [
     0.0,
     0.0,
     1.0,
-    0.683594
-   ]
-  },
-  "middle": {
-   "px": [
-    0,
-    1416,
-    2048,
-    400
-   ],
-   "uv": [
-    0.0,
-    0.691406,
-    1.0,
-    0.886719
-   ]
-  },
-  "far": {
-   "px": [
-    0,
-    1832,
-    1024,
-    216
-   ],
-   "uv": [
-    0.0,
-    0.894531,
-    0.5,
     1.0
    ]
   }
@@ -97,6 +88,7 @@
   "stabilizer": "the trimming horizontal tail, both halves",
   "rudder": "positive: trailing edge left",
   "hsab_L/R": "the heavy stores adapter beams (not weapons)",
-  "m117_R1..12, m117_L1..12": "M117 750 lb bombs, extras.round 1"
+  "m117_R1..12, m117_L1..12": "M117 750 lb bombs, extras.round 1",
+  "canopy": "the cockpit's windows, on their own blended material b52_glass"
  }
 }

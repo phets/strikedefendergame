@@ -1,18 +1,19 @@
-# BUFF: the B-52H (1985), adopted
+# BUFF: the B-52 (1985), adopted
 
-A video game asset: the strike game's high-altitude bomber, dropping a stick of big bombs. It starts from SIpriv's
-"Lowpoly B52 Stratofortress" (CC BY 4.0), a B-52H, adopted without changing its file.
-`source/lowpoly_b52_stratofortress.glb` is the file exactly as in phets/merge, kept and credited. `b52.glb` is a packed
-copy in the A-10's format:
-- **Pose:** the file's own gear clip at its end, so the gear is up and the flaps in.
-- **Left out:** its cruise missiles with their pylons, its rotary launcher and the display missile beside it.
-- **Stores of the build's own:** heavy stores adapter beams with M117s under the inner wings.
-- **Scale:** the source's proportions are right (span to length within 1 %), so it is scaled evenly with no
-  correction.
+A video game asset: the strike game's high-altitude bomber, dropping a stick of big bombs. Since 2026-11-30 it starts
+from bohmerang's "Boeing B-52 Stratofortress" (CC BY 4.0, the owner's find), adopted with the shared tool:
+
+- **`source/b52_bohmerang.glb`:** the model made into the adoption's source by `tools/prep_source.py`:
+  - its geometry exported from the download's `.blend` as drawn;
+  - the cockpit's dark interior and the crew (pilot and co-pilot) added behind the windows, which the model lacks;
+  - its textures kept at 512, reduced to their thin dark lines (panel lines, rivets) on a flat grey, so its own paint
+    job (a grey, nose art, an "LA 2nd BW" tail code, a fin band) does not come through.
+- **`b52.glb`:** a packed copy in the game's aircraft format, our paint baked on, scaled evenly to the real length.
+  Its variant does not matter for the game (the owner, 2026-11-30): a good model of the type.
 
 ## The file
 
-- **`b52.glb`:** three levels under the root `b52`: near 11,891, middle 2,455 and far 408 triangles; no stores at far.
+- **`b52.glb`:** three levels under the root `b52`: near 23,089, middle 2,976 and far 506 triangles; no stores at far.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
 - **Hinges:** own +X within `extras.hingeLimits`.
 
@@ -20,30 +21,31 @@ copy in the A-10's format:
 |---|---|---|
 | `stabilizer` | −5…5 | the trimming horizontal tail, both halves; positive trailing edge down |
 | `rudder` | −10…10 | positive: trailing edge left |
+| `canopy` | | the cockpit's windows, on their own blended material `b52_glass`; the crew behind them |
 
 - **Stores:**
-  - `hsab_L/R`: the beams, not weapons;
+  - `hsab_L/R`: the heavy stores adapter beams under the inner wings, not weapons;
   - `m117_R1`…`m117_R12` and `m117_L1`…`m117_L12`: M117 750 lb bombs, in three groups of four under each beam.
     Each has `extras.weapon` `m117` and `extras.round` 1: the stick goes together.
-- **Material:** one, `b52`, on a 2048 set (`b52_albedo.png`, `b52_normal.png`, `b52_orm.png`).
+- **Material:** one, `b52`, on a 2048 set (`b52_albedo.png`, `b52_normal.png`, `b52_orm.png`), packed at 1024.
 - **Damage:** `b52_damage.png`, the A-10's rule.
 
 ## The look
 
-- **Paint:** the strategic camouflage of the period on top, tan, dark green and dark grey in large patches, over dark
-  grey undersides.
-- **Panel lines and staining:** fuselage frames and wing ribs, and grime along the belly.
-- **Markings:** low visibility in black, as subdued on the dark scheme as the real ones: stars on the upper left and
-  lower right wing, the serial 052 on the fin.
+- **Paint:** the 1985 strategic camouflage: FS 34086 green and FS 36081 grey in large soft patches over FS 36118 grey
+  undersides, dark and low in contrast as the photos of the time show it. A warm grade keeps it olive under the sky's
+  light. References: the notes' `models/b52/refs` (PAINT.md, SOURCES.md).
+- **Detail:** the source's own panel lines and rivets under the paint; no grain, light grime and chips.
+- **Markings:** low visibility in black: the national insignia on the upper left and lower right wing; USAF and the
+  serial 92564 on both faces of the fin.
+- **Crew:** the pilot and co-pilot side by side behind the windows (flight suit, helmet, dark visor), on their seats;
+  the cockpit's interior dark behind them.
 
 ## Making it again
 
 ```
-blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- assets/aircraft/b52/adopt.json <CC0 folder> <absolute path to assets/aircraft/b52>
+blender -b --factory-startup --disable-autoexec <B-52.blend> -P assets/aircraft/b52/tools/prep_source.py -- <absolute path to assets/aircraft/b52/source/b52_bohmerang.glb>
+blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- <absolute path to assets/aircraft/b52/adopt.json> <CC0 folder> <absolute path to assets/aircraft/b52>
 ```
 
-This branch's tool adds to the F-4G's:
-- a store `offset` after `atSource`;
-- the `hsab` kind;
-- a per-marking `stroke` (thicker lines for a large aircraft);
-- a guard that keeps a small part (the far rudder) rather than simplifying it away.
+The `.blend` is in the Sketchfab download's `source/`.
