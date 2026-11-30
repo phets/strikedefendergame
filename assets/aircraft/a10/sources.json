@@ -1,25 +1,29 @@
 {
- "about": "What the strike game's HOG (an A-10A, a video game asset) was measured and painted from. The drawing was looked at and measured, not shipped; nothing of it is in the textures, which are procedural.",
+ "about": "What the strike game's HOG (an A-10A, a video game asset) is made from.",
+ "model": {
+  "title": "A-10 ThunderBolt II",
+  "by": "KOG_THORNS (sketchfab.com/KOG_THORNS)",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/a-10-thunderbolt-ii-623514b5f1f9483a9bbee7f25da77468",
+  "file": "source/a10_kog.glb (made by tools/prep_source.py from the download's .obj)",
+  "changes": "its load and the nose gear's doors left out, its parts grouped into the game's nodes, its textures reduced to 512 and high-passed (their own paint and markings out, their detail kept); the packed copy scaled evenly by its span, three levels, the game's stores, a new paint"
+ },
  "measures": [
   {
-   "what": "length 16.26 m, span 17.53 m, height 4.47 m (to the fins' tops, gear down)",
-   "from": "published A-10A figures (Wikipedia's Fairchild Republic A-10 Thunderbolt II article, the USAF fact sheet)"
+   "what": "span 17.53 m (the model scaled evenly to it), length 16.26 m, height 4.47 m",
+   "from": "published A-10A figures"
   },
   {
-   "what": "every other measure: the fuselage's stations, widths and heights, the canopy, the wing's planform, its 6.5 degree outer dihedral and its thickness, the engines' place and size, the gear pods, the tailplane, the fins, the eleven pylons' stations, the gun's place",
-   "from": "the three-view below, its silhouettes cut out and sampled every 0.4 m, scaled by the published length (the span then agrees within 0.4 %); the model's silhouettes checked against them: side 0.946, top 0.979, front 0.866 (intersection over union)"
+   "what": "the European I pattern: where each of the three colours lies on the sides, the top, the underside and the fins' inner faces (paint/)",
+   "from": "Afterburner Decals' A-10A European I painting guide (on Cybermodeler), private reference, not shipped: its views cut out and each pixel sorted into the three colours (assets/aircraft/tools/pattern_maps.py)"
   },
   {
-   "what": "tyres 36 x 11 (main) and 24 x 7.7 (nose); the main gear retracting forward into the pods with the wheels half out, the nose leg right of the gun; the split ailerons as the air brakes",
-   "from": "published A-10 descriptions; the legs' pivots placed so the retracted wheels sit where the drawing shows them"
+   "what": "the three colours' tone under the game's light",
+   "from": "a photo of an A-10A at Schleswig-Jagel, July 1985 (Wikimedia Commons, CC BY-SA 2.0), sampled"
   },
   {
    "what": "the load: AGM-65 on stations 3 and 9, Mk 20 on 4, 5, 7 and 8, an ECM pod on station 1; AGM-65 2.49 x 0.305 m, Mk 20 2.34 x 0.335 m",
-   "from": "the game's weapons (the Architect: agm65, mk20, gau8) and their published sizes"
-  },
-  {
-   "what": "the European I scheme: FS 34092, FS 34102 and FS 36081 wrapped round the airframe",
-   "from": "the scheme A-10As wore in Germany in 1985; the colours approximated in sRGB"
+   "from": "the game's weapons and their published sizes"
   }
  ],
  "drawings": [
@@ -28,13 +32,16 @@
    "author": "Kaboldy",
    "licence": "CC BY-SA 3.0",
    "url": "https://commons.wikimedia.org/wiki/File:Fairchild_Republic_A-10_Thunderbolt_II_3-view.svg",
-   "use": "measured and overlaid only; not shipped and not traced into any texture"
+   "use": "the silhouette check only; not shipped"
   }
  ],
  "textures": [
   {
-   "name": "none",
-   "use": "the paint, panel lines, rivets, grime, soot and the damage mask are procedural, baked in Blender"
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal"
   }
  ]
 }

@@ -1,7 +1,16 @@
-# HOG: the A-10A (1985)
+# HOG: the A-10A (1985), adopted
 
-This is the strike game's attack aircraft, an A-10A in the European I scheme of 1985. It is a video game asset in the
-hi-fi look, seen close in the small live view and from above in play. Its shape is measured from a three-view.
+A video game asset: the strike game's attack aircraft, an A-10A in the European I scheme of 1985. Since 2026-11-30 it
+starts from KOG_THORNS' "A-10 ThunderBolt II" (CC BY 4.0, the owner's find: far more detailed than the build of our
+own it replaced), adopted with the shared tool:
+
+- **`source/a10_kog.glb`:** the model made into the adoption's source by `tools/prep_source.py`. Its geometry is as
+  drawn. Its own load, the nose gear and its doors are left out. Its parts are grouped into the game's nodes, and a
+  pilot is added (the model has none). Its textures are kept at 512 and reduced to their panel lines and rivets: only
+  what is distinctly darker than round it and thin is kept, on a flat grey, so its own paint job (a grey scheme, "SP
+  649", its insignia, soot) does not come through.
+- **`a10.glb`:** a packed copy in the game's aircraft format, our paint baked on. Scaled evenly by its largest
+  dimension to the real span (17.53 m); its length is then 15.96 m (the real one 16.26).
 
 ## The file
 
@@ -9,95 +18,65 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 12,080 | every node below; the panel lines and rivets in its textures; the gear wells |
-| `middle` | 2,656 | the same nodes, simpler shapes, no wells |
-| `far` | 324 | one mesh, `fuselage`, with the stores merged in and no gear; `gun` › `muzzle` › `muzzle_flash` kept |
+| `near` | 39,993 | every node below; the cockpit and its instruments under the glass |
+| `middle` | 4,783 | the same nodes, simplified from the near level (its texture layout kept) |
+| `far` | 2,636 | the airframe and its gear; the smallest parts left out |
 
-- **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at about the centre of gravity on the
-  fuselage's axis. `groundY` on the root, −2.39, is where the wheels stand with the gear down.
-- **Hinges:** every moving node turns about its own +X, positive meaning trailing edge down (the rudders: trailing edge
-  left), within `extras.hingeLimits` in degrees. The gear and its doors rest down and open; the other limit is up and
-  shut.
+- **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at the middle of the aircraft's length and
+  height.
+- **Hinges:** each `gear_*` node turns about its own +X within `extras.hingeLimits` (degrees). It rests down; the far
+  limit folds it forward, as the game flies it and the card's portrait shows it.
 
 | Node | Limits | What |
 |---|---|---|
-| `aileron_L/R` › `airbrake_L/R` | −40…25, 0…80 | the split ailerons: together they roll; aileron negative and airbrake positive open the brake |
-| `flap_L/R`, `flap_L_inner/R_inner` | 0…20 | the outer and inner flaps |
-| `elevator_L/R` | −30…20 | |
-| `rudder_L/R` | −30…30 | positive: trailing edge left |
-| `gear_L/R`, `gear_nose` | 0…76, 0…90 | the legs, retracting forward; the main wheels stay half out of the pods, as on the real aircraft |
-| `gear_L_door`, `gear_R_door`, `gear_nose_door` | 0…90 | children of `fuselage` |
-| `fan_L/R` | spin | the fan faces, spinning about their own +Z |
-| `gun` › `muzzle` › `muzzle_flash` | spin | the GAU-8's barrels, spinning about the gun's +Z (`extras.weapon` `gau8`); the flash is two crossed quads with their own emissive material, hidden by default (`extras.hiddenByDefault`) |
+| `gear_L`, `gear_R` | 0…76 | the main legs and wheels, folding forward into the pods (the wheels stay half out) |
 
-- **Stores,** each its own node at its station under its pylon or rail, with `extras.station`:
+The nose gear is left out: the game flies the gear folded, and folded it is out of sight.
+| `gun` | | the GAU-8's barrels, `extras.weapon` `gau8` |
+| `canopy` | | the canopy's glass on its own blended material `a10_glass` (canopies are glass: the owner, 2026-11-30) |
+
+- **Stores,** the build's own, each its own node with `extras.station`:
   - `agm65_1`, `agm65_2`: AGM-65 on stations 3 and 9, `extras.weapon` `agm65`, `extras.round` 1 and 2;
   - `mk20_1`…`mk20_4`: Mk 20 on stations 4, 5, 7 and 8, `extras.weapon` `mk20`, `extras.round` 1 (all go together);
   - `ecm_pod`: an ECM pod on station 1, not a weapon.
-
-  The pylons and the AGM-65's rails stay in `fuselage` when a store is gone.
-- **Material:** one, `a10`, on a 2048 set beside the GLB: `a10_albedo.png` (sRGB), `a10_normal.png` (tangent space,
-  OpenGL), `a10_orm.png` (R occlusion, G roughness, B metalness). The canopy is painted skin: dark panes and frames in
-  the texture, no glass material.
-- **Damage:** `a10_damage.png` on the same layout, named in the material's `extras.damage`:
-  - R holes, G soot, B scorch;
-  - each channel's value is the damage level beyond which that texel shows, 1 never;
-  - levels 1, 2 and 3 are d = 0.33, 0.66 and 1.0.
-
-  So holes appear in clusters and soot spreads as the level rises, and a filtered edge only fringes toward the higher
-  levels.
-- **`a10_flash.png`:** the muzzle flash's own image (sRGB, its alpha the brightness).
-- **`a10.json`:** the layout, the damage rule and the nodes.
+- **Material:** one, `a10`, on a 2048 set (`a10_albedo.png`, `a10_normal.png`, `a10_orm.png`), packed at 1024.
+- **Damage:** `a10_damage.png`, the A-10's rule: R holes, G soot, B scorch; each channel's value the damage level
+  beyond which that texel shows.
 
 ## The look
 
-- **Paint:** the three colours of the European I scheme in large wrap-around patches, darker than the meadow.
-- **Panels:** the panel map is the airframe's own structure, not a grid:
-  - the fuselage's frames and longerons, and the doors a crew opens (gun bay, avionics, ladder, refuelling);
-  - the wings' spars and ribs, and access panels underneath;
-  - the cowls' joints and splits, and the tail's spars and ribs.
-
-  Rivet rows run along them, in the normal map.
-- **Markings,** low visibility in black as the scheme carried them, from a small stencil font of the build's own:
-  - the national insignia in outline on the engines' outer sides, the left upper and right lower wing;
-  - USAF on the right upper and left lower wing;
-  - the wing's code WR, AF81 and 962 on the fins' outer faces;
-  - RESCUE by the canopy, NO STEP on the flaps.
-- **Staining:**
-  - oil streaks under and behind the engines;
-  - the gun's gas over the nose's lower left;
-  - soot from the exhausts over the tail;
-  - scuffed paint along the leading edges and the walkways by the wing roots.
-- **Gear:** circumferential ribs on the tyres, black sidewalls round grey hubs with their bolts, chrome where the main
-  legs' oleos slide.
-- **Canopy:** painted, its panes dark with a soft reflection strip across them.
-
-All of this is worked out per texel at build time: the build bakes each texel's place, normal and part, then lays the
-lines, fasteners, markings, stains and wear over them. The three-view drawing is never traced; the panel layout and
-markings are the build's own.
+- **Paint:** the European I scheme (FS 34102, FS 34092, FS 36081) as a painting guide lays it, wrapping round the top,
+  the sides, the underside and the fins' inner faces. `paint/pattern.json` cuts the guide's six views out and
+  `assets/aircraft/tools/pattern_maps.py` sorts every pixel into the three colours. The adoption lays each texel on the
+  view it faces most squarely (`adopt.json` `pattern`), the sides favoured, the labels smoothed over a few texels. The
+  colours are tuned to the 1985 photos under the game's light (the notes' `models/a10/refs`).
+- **Each patch one even colour** (the lead's gate, 2026-11-30): the source's panel lines and rivets are the only
+  detail under the paint; no grain, no grime, light chips. A slight warm grade (`finish.grade`) keeps the tops olive
+  under the sky's light, as in the 1985 photo.
+- **Parts in their own colours** (`kindsLike`, `kindColours`): the cockpit dark grey, the tyres rubber, the gear legs
+  light grey, the fans and the gun steel. The cockpit, wheels and legs take a smaller share of the texture
+  (`texelBoost`), so the airframe gets more.
+- **Markings,** low visibility in black as the 81st TFW's A-10As carried them in 1985: the national insignia on the
+  fuselage's sides behind the cockpit, the left upper and right lower wing; USAF on the right upper and left lower wing;
+  WR and AF81 962 on the fins' outer faces. The fins take twice the texels (`texelBoostWhere`), so the code reads.
+- **Weathering:** light: soot behind the engines, worn edges, the occlusion baked.
+- **Gear:** the look page (`look/aircraft.html`) now shows it folded, as the game flies it; `?gear=down` lowers it.
 
 ## Measures
 
-`sources.json` names the three-view (Kaboldy, CC BY-SA 3.0), which was measured and overlaid, never shipped or traced
-into a texture. Its silhouettes were sampled every 0.4 m and scaled by the published length. The model's silhouettes
-against the drawing's (intersection over union):
-
-| View | Agreement |
-|---|---|
-| side | 0.946 |
-| top | 0.979 |
-| front | 0.866 |
-
-The side's shortfall is mostly the inner pylons, which are real but stand below the fuselage, where the drawing has
-none. The front's is the thin wing seen edge on.
+A downloaded model: no three-view check is required, and it is scaled evenly by its largest dimension (the span).
+`tools/silhouette.py` still lays it on the three-view (Kaboldy, CC BY-SA 3.0) as a check of its shape.
 
 ## Making it again
 
 ```
-blender -b --factory-startup -P assets/aircraft/a10/tools/build_a10.py -- <unused folder> <absolute path to assets/aircraft/a10>
-blender -b --factory-startup -P assets/aircraft/a10/tools/render_a10.py -- <a10 dir> <t72 dir> <house dir> <out dir>
+blender -b --factory-startup --disable-autoexec -P assets/aircraft/a10/tools/prep_source.py -- <A-10 ThunderBolt.obj> <absolute path to assets/aircraft/a10/source/a10_kog.glb>
+blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- <absolute path to assets/aircraft/a10/adopt.json> <CC0 folder> <absolute path to assets/aircraft/a10>
+blender -b --factory-startup -P assets/aircraft/a10/tools/silhouette.py -- <absolute path to a10.glb> <out folder>
+python assets/aircraft/a10/tools/silhouette.py <out folder> <the three-view's render>
+python assets/aircraft/tools/pattern_maps.py assets/aircraft/a10/paint/pattern.json <the painting guide> assets/aircraft/a10/paint
 ```
 
-- The first folder is not read: the paint is procedural.
-- `A10_GEOMETRY_ONLY=1` stops after the shapes, without the bake, and saves `geometry_check.blend`.
-- The bake takes about four minutes on a GPU.
+The `.obj` is in the Sketchfab download's `source/A-10.rar`. The adoption tool gained here: the `pattern` maps (with
+`paint`, `priority` and `smooth`), `kindsLike`, `texelBoost`, `texelBoostWhere`, the `mk20` store, and the shared
+atlas packed into the whole square.
