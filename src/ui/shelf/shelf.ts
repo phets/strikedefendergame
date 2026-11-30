@@ -187,7 +187,7 @@ interface Slot { id: string; unit: THREE.Group | null; stores: THREE.Object3D[];
 /** A model's moving parts (its near detail's, the one shown): propellers and rotors and the axis each turns on, a
  * gun's turret, its barrel's mount (`gun`, raised) and what slides back as it fires (3D Models' `barrel` with its
  * extras recoilBack and recoilM where the file has them, else the mount along its bore), its muzzle, their rests. */
-interface Moving { spin: { o: THREE.Object3D; axis: 'x' | 'y' }[]; turret: THREE.Object3D | null; gun: THREE.Object3D | null; slide: THREE.Object3D | null; back: THREE.Vector3; muzzle: THREE.Object3D | null; rest: { ry: number; rx: number; at: THREE.Vector3 } }
+export interface Moving { spin: { o: THREE.Object3D; axis: 'x' | 'y' }[]; turret: THREE.Object3D | null; gun: THREE.Object3D | null; slide: THREE.Object3D | null; back: THREE.Vector3; muzzle: THREE.Object3D | null; rest: { ry: number; rx: number; at: THREE.Vector3 } }
 const noParts = (): Moving => ({ spin: [], turret: null, gun: null, slide: null, back: new THREE.Vector3(), muzzle: null, rest: { ry: 0, rx: 0, at: new THREE.Vector3() } });
 
 /** A stand's moments, from the panels' model frame by frame: whether its unit was seen and on it, its flight off or
@@ -228,8 +228,9 @@ export function storesOf(g: THREE.Object3D): THREE.Object3D[] {
   return stores;
 }
 
-/** Model `g`'s moving parts. */
-function movingOf(g: THREE.Object3D): Moving {
+/** Model `g`'s moving parts (the battle shelf's, and the chapter table's unit at its upgrade tree's foot,
+ * src/ui/table/tableScene.ts). */
+export function movingOf(g: THREE.Object3D): Moving {
   const m = noParts(), root = nearOf(g);
   m.spin = spinOf(root);
   m.turret = partOf(root, 'turret'); m.gun = m.turret && partOf(m.turret, 'gun'); m.muzzle = m.gun && partOf(m.gun, 'muzzle');
@@ -500,9 +501,7 @@ function flash(s: Slot, p: ReturnType<typeof partsOf>, since: number): boolean {
 function aimGun(s: Slot, picked: boolean, rounds: number, now: number, dt: number): boolean {
   const m = s.m, r = s.parts;
   m.aim = Math.min(1, Math.max(0, m.aim + (picked ? dt : -dt) / AIM.s));
-  const e = ease(m.aim);
-  if (r.turret) r.turret.rotation.y = r.rest.ry + AIM.traverse * e;
-  if (r.gun) r.gun.rotation.x = r.rest.rx + AIM.raise * e;
+  aimParts(r, m.aim);
   if (m.rounds >= 0 && rounds < m.rounds) m.firedAt = now;
   m.rounds = rounds;
   if (r.slide) {
@@ -516,8 +515,21 @@ function aimGun(s: Slot, picked: boolean, rounds: number, now: number, dt: numbe
 /** Slot `s`'s propellers and rotors turned for `dt` s while it flies (held or on a flight). */
 function spin(s: Slot, dt: number): void {
   if (!s.m.flight && s.m.hold <= 0) return;
-  const d = dt * 31 * (s.m.flight ? 1 : ease(s.m.hold));
-  for (const q of s.parts.spin) { if (q.axis === 'x') q.o.rotateX(d); else q.o.rotateY(d); }
+  spinParts(s.parts, dt * (s.m.flight ? 1 : ease(s.m.hold)));
+}
+
+/** A gun's parts `r` aimed `share` of the way (0 at rest, 1 picked): its turret traversed, its barrel raised (the
+ * battle shelf's pick, and the chapter table's unit at its upgrade tree's foot). */
+export function aimParts(r: Moving, share: number): void {
+  const e = ease(share);
+  if (r.turret) r.turret.rotation.y = r.rest.ry + AIM.traverse * e;
+  if (r.gun) r.gun.rotation.x = r.rest.rx + AIM.raise * e;
+}
+
+/** Parts `r`'s propellers and rotors turned for `dt` s at full speed (a held aircraft's, scaled by its hold). */
+export function spinParts(r: Moving, dt: number): void {
+  const d = dt * 31;
+  for (const q of r.spin) { if (q.axis === 'x') q.o.rotateX(d); else q.o.rotateY(d); }
 }
 
 /** Slot `s`'s trail (stand `k`, its seat `seat` high) at `now`: a flight's behind it, a gun's shot's puff at its

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step, type Balance, type Battle } from '../src/rules/battle';
-import { STANDS_MOST } from '../src/rules/chapter';
+import { STANDS_MOST, type Offer } from '../src/rules/chapter';
 import { rearmOf, storesShown } from '../src/rules/rearm';
 import { routeOf } from '../src/rules/road';
 import { standsWith, startAdds } from '../src/rules/upgrade';
@@ -47,8 +47,9 @@ describe('the shelf’s stands', () => {
   });
 
   it('the stand upgrades add one each, to STANDS_MOST at most; no mission starts with more units on its line than six stands', () => {
-    const offers = CHAPTERS.flatMap(c => c.offers), stands = offers.filter(o => o.stands);
-    expect(stands.length).toBeGreaterThan(0);
+    // Made up: the chapters sell no stands now (the owner, 2026-11-30: the battle's shelf keeps its six).
+    const stands: Offer[] = [{ id: 'stand-7', kind: 'upgrade', price: 300, stands: 1 }, { id: 'stand-8', kind: 'upgrade', price: 500, stands: 1 }, { id: 'stand-9', kind: 'upgrade', price: 500, stands: 1 }];
+    const offers = [...CHAPTERS.flatMap(c => c.offers), ...stands];
     expect(standsWith(6, offers, [])).toBe(6);
     expect(standsWith(6, offers, stands.map(o => o.id))).toBe(Math.min(STANDS_MOST, 6 + stands.length));
     expect(standsWith(STANDS_MOST, offers, stands.map(o => o.id))).toBe(STANDS_MOST);

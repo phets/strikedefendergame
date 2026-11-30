@@ -21,14 +21,20 @@ import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
- * anti-aircraft vehicle, a radar-hunting missile; any vehicle when absent), and whether it is wire-guided (its glyph
- * trails a wire; no rule reads it). */
-export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa'; wire?: boolean }
+ * anti-aircraft vehicle, a radar-hunting missile; `any` or absent: any vehicle, at full damage; a tree node may set
+ * `any`, the WEASEL's multi-role path, the owner 2026-11-30), the share of its damage on a vehicle that is not
+ * anti-aircraft (`share`, 1 when absent: the WEASEL's path A takes them at half, then full damage, the owner
+ * 2026-11-30), and whether it is wire-guided (its glyph trails a wire; no rule reads it). */
+export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
 
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
  * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
  * carries per sortie, and, for a guided missile, its flight. */
 export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec;
+  /** A guided weapon's vehicles a call: the player presses once a vehicle while the card is picked, up to this many
+   * (and the rounds left), then the pass flies, one round on each (the owner, 2026-11-30, R1: "one press per vehicle
+   * while the card is picked, then it flies"). 1 or absent: one press flies it. */
+  picks?: number;
   /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
    * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
   drop?: DropSpec }
@@ -83,12 +89,15 @@ export const standsTaken = (s: Battle): number => s.fleet.length + s.arriving.le
 /** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
 export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
 
+/** The units of type `type` (an asset row's id) taken: in the fleet (shot down too) and on their way. */
+export const typeTaken = (s: Battle, type: string): number => s.fleet.filter(a => (a.template ?? a.id) === type).length + s.arriving.filter(r => r.asset.id === type).length;
+
 /** Whether shop item `i` can be bought now: the money is there and a place is free, a flight slot for an aircraft, a
- * battery's for artillery. */
+ * battery's for artillery, a stand, and the type is under its most (`fleet.perType`). */
 export const canBuy = (s: Battle, i: ShopItem): boolean => {
   const t = s.cfg.assets.find(a => a.id === i.asset), most = t?.pass ? s.cfg.fleet?.slots : s.cfg.fleet?.batteries;
-  const stands = s.cfg.fleet?.stands;
-  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most) && (stands === undefined || standsTaken(s) < stands);
+  const stands = s.cfg.fleet?.stands, perType = s.cfg.fleet?.perType;
+  return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most) && (stands === undefined || standsTaken(s) < stands) && (perType === undefined || typeTaken(s, t.id) < perType);
 };
 
 /** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
@@ -134,6 +143,9 @@ export interface Balance {
    * prices (shopOf). */
   economy?: { start: number };
   fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[];
+    /** The most units of one type at once (the owner, 2026-11-29: "at most 2 of every unit type, artillery
+     * included"), counted as the stands are: those on their way and those shot down too; none: no limit. */
+    perType?: number;
     /** The shelf's stands: the most units at once, aircraft and artillery together (standsTaken); none: no limit. */
     stands?: number };
   /** Our ground units' types (one row by role) and the prepared spots they are placed on (src/rules/ground.ts; the
@@ -368,13 +380,24 @@ export function dropPreview(s: Battle, w: WeaponSpec, start: XY): (Spot | null)[
   return w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : [];
 }
 
+/** The presses a call of asset `a`'s weapon `w` takes now (R1): its picks, at most the rounds left; 1 for a weapon
+ * that is not guided. The page collects that many presses, then orders them (orderStrike's `more`). */
+export const picksOf = (s: Battle, a: AssetSpec, w: WeaponSpec): number => (w.guided ? Math.max(1, Math.min(w.picks ?? 1, s.rounds[a.id]?.[w.id] ?? 0)) : 1);
+
+/** The vehicles a guided call pressed at `presses` takes: the one nearest each press that the weapon can take (two
+ * presses near one vehicle take it twice: the player's choice), or null where none runs. */
+export const pickedTargets = (s: Battle, w: WeaponSpec, presses: readonly XY[]): (Vehicle | null)[] => presses.map(p => guidedTarget(s, p, w));
+
 /** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
  * land after its time to impact, each scattered; an aircraft asset flies the pass that carries them. A guided weapon
- * takes the vehicle nearest the press; its aircraft launches it short of that vehicle (the drag, if any, sets the
- * approach) and the missile follows its target. One round of the weapon is spent; the asset then turns, or rearms once
- * it is empty. False (and nothing done) while it is not ready or has no round of `w`. */
-export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
+ * takes the vehicle nearest the press, and one more for each of `more` (the further presses of a call that picks
+ * several, picksOf); its aircraft launches them short of the first vehicle (the drag, if any, sets the approach), all
+ * at once, and each missile follows its own. One round of the weapon is spent a vehicle (one for an unguided order);
+ * the asset then turns, or rearms once it is empty. False (and nothing done) while it is not ready, has too few rounds
+ * of `w`, is given more presses than it picks (any for an unguided weapon), or a press has nothing to take. */
+export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): boolean {
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
+  if (more.length && (!w.guided || 1 + more.length > picksOf(s, a, w))) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
   // A drop only where every team has a free roof near the press (dropHouses, what the preview showed); then it is paid
   // for, and each team is aimed at its house.
@@ -383,17 +406,19 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   if (w.drop && !plan) return false;
   const dropAims = plan ? plan.map(h => ({ x: h.x, y: h.y })) : null;
   if (w.drop) s.money -= w.drop.cost;
-  let impactAt = s.time + w.toImpact;
+  let impactAt = s.time + w.toImpact, spent = 1;
   if (w.guided && a.pass) {
-    const target = guidedTarget(s, start, w);
-    if (!target) return false;
-    const g = w.guided, launchAt = s.time + g.lead, then = placeIn(s, s.cfg, target, g.lead);
+    const targets = pickedTargets(s, w, [start, ...more]);
+    if (targets.some(v => !v)) return false;
+    const first = targets[0]!, g = w.guided, launchAt = s.time + g.lead, then = placeIn(s, s.cfg, first, g.lead);
     const at = { x: then.x - Math.sin(laid.heading) * g.standOff, y: then.y - Math.cos(laid.heading) * g.standOff };
     const flight = flightTo(`f${s.flown++}`, a.id, a.pass, at, laid.heading, s.time, launchAt, 200);
     flight.side = breakSide(s, flight);
     s.flights.push(flight);
-    s.missiles.push({ id: `m${s.flown}`, asset: a.id, weapon: w.id, target: target.id, flight: flight.id, launchAt });
+    // The first missile keeps the id it always had (m and the flights flown); the others follow it, lettered.
+    targets.forEach((v, k) => s.missiles.push({ id: k ? `m${s.flown}${String.fromCharCode(96 + k)}` : `m${s.flown}`, asset: a.id, weapon: w.id, target: v!.id, flight: flight.id, launchAt }));
     impactAt = launchAt + g.standOff / g.speed;
+    spent = targets.length;
   } else {
     // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
     const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;
@@ -407,7 +432,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
     s.strikes.push({ id: `k${s.ordered++}`, asset: a.id, weapon: w.id, laid, aims: aims.map(p => ({ x: p.x, y: p.y })), impacts, at: impactAt, ...(flight ? { flight: flight.id } : {}), ...(plan ? { houses: plan.map(h => h.id) } : {}) });
   }
   const left = s.rounds[a.id]!;
-  left[w.id] = (left[w.id] ?? 0) - 1;
+  left[w.id] = (left[w.id] ?? 0) - spent;
   s.readyAt[a.id] = Object.values(left).some(n => n > 0) ? s.time + a.turn : impactAt + a.rearm;
   return true;
 }
@@ -540,6 +565,10 @@ function payWaves(s: Battle, b: Balance): void {
 /** The weapon of asset `asset` (by its id: one of the fleet, or a template's copy). */
 const weaponOfAsset = (s: Battle, asset: string): WeaponSpec => (s.fleet.find(q => q.id === asset) ?? s.cfg.assets.find(q => q.id === asset || asset.startsWith(`${q.id}-`))!).weapon;
 
+/** The share of guided weapon `g`'s damage on its target `v`: `g.share` on a vehicle that is not anti-aircraft, else
+ * the whole. */
+const missileShare = (s: Battle, g: GuidedSpec, v: Vehicle | undefined): number => (v && g.share !== undefined && !typeOf(s.cfg, v).aa ? g.share : 1);
+
 /** The guided missiles: launched from their aircraft when it reaches its launch point (none if it was shot down first),
  * then flown straight at their target's place each step; a hit bursts on the target (where it was, if it is gone). */
 function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
@@ -554,11 +583,14 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
     }
     const w = weaponOfAsset(s, m.asset), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
-    if (d <= stepM) { burst(s, w.radius, w.damage, { x: to.x, y: to.y }, b.column.body, m.id); done.add(m.id); continue; }
+    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id); done.add(m.id); continue; }
     m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
   }
   s.missiles = s.missiles.filter(m => !done.has(m.id));
 }
+
+/** The share of a gun's damage aircraft `asset` takes (its pass's `gunShare`; the PIG's guns path, R2). */
+const gunShareOf = (s: Battle, asset: string): number => s.fleet.find(q => q.id === asset)?.pass?.gunShare ?? 1;
 
 /** The anti-aircraft's fire this step: each running anti-aircraft vehicle at the nearest flight it reaches (its range
  * on the ground and its ceiling); a gun's damage flows by the second, a missile's comes as one hit each reload. */
@@ -578,7 +610,7 @@ function fireAa(s: Battle, b: Balance): void {
     if (!target) continue;
     if (aa.kind === 'gun') {
       s.gunsOn[v.id] = target.id;
-      s.airHp[target.asset] = (s.airHp[target.asset] ?? 0) - aa.dps * STEP;
+      s.airHp[target.asset] = (s.airHp[target.asset] ?? 0) - aa.dps * STEP * gunShareOf(s, target.asset);
     } else if (s.time >= v.reloadAt) {
       s.shots.push({ from: { x: at.x, y: at.y }, flight: target.id, t: s.time });
       s.airHp[target.asset] = (s.airHp[target.asset] ?? 0) - aa.damage;
@@ -632,22 +664,22 @@ export interface LossBy { gun: number; missile: number }
  * lose, whether it would be shot down, and the stretches of its flight within reach of an anti-aircraft weapon that can
  * hit it (distances along it from where it comes in, m; each starts where the flight enters a reach), with the vehicles
  * that reach it. The same rules as the battle, so the warning is what happens unless the player changes things first. */
-export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): PassForecast | null {
+export function forecastPass(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): PassForecast | null {
   if (!a.pass || !isReady(s, a, w)) return null;
   const c = cloneBattle(s);
-  if (!orderStrike(c, a, w, start, end)) return null;
+  if (!orderStrike(c, a, w, start, end, more)) return null;
   return flightsOf(c, b, [c.flights[c.flights.length - 1]!])[0]!;
 }
 
 /** What an order drawn now would do to our own units (src/rules/ground.ts FriendlyHit): the battle run on two copies,
  * with the order and without it, until its hits have landed; each unit that would lose more with it, by how much. Empty
  * when it hurts none of ours or could not be given. */
-export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): FriendlyHit[] {
+export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): FriendlyHit[] {
   if (!s.units.some(u => u.hp > 0)) return [];
-  const withIt = cloneBattle(s), without = cloneBattle(s);
-  if (!orderStrike(withIt, a, w, start, end)) return [];
-  const k = withIt.strikes[withIt.strikes.length - 1], m = withIt.missiles[withIt.missiles.length - 1];
-  const isDone = () => !(k && withIt.strikes.includes(k)) && !(w.guided && m && withIt.missiles.includes(m));
+  const withIt = cloneBattle(s), without = cloneBattle(s), was = withIt.missiles.length;
+  if (!orderStrike(withIt, a, w, start, end, more)) return [];
+  const k = withIt.strikes[withIt.strikes.length - 1], ms = w.guided ? withIt.missiles.slice(was) : [];
+  const isDone = () => !(k && withIt.strikes.includes(k)) && !ms.some(m => withIt.missiles.includes(m));
   for (let n = 0; n < 120 / STEP && !isDone(); n++) { step(withIt, b); step(without, b); }
   return withIt.units.flatMap((u, n) => {
     const loss = (without.units[n]?.hp ?? 0) - u.hp;
@@ -688,7 +720,7 @@ function flightsOf(c: Battle, b: Balance, flights: Flight[]): PassForecast[] {
     step(c, b);
     for (const [id, on] of Object.entries(c.gunsOn)) {
       const k = flights.findIndex(f => f.id === on), v = k < 0 ? undefined : c.vehicles.find(q => q.id === id), aa = v && typeOf(b, v).aa;
-      if (aa?.kind === 'gun') fromGuns[k] = fromGuns[k]! + aa.dps * STEP;
+      if (aa?.kind === 'gun') fromGuns[k] = fromGuns[k]! + aa.dps * STEP * gunShareOf(c, flights[k]!.asset);
     }
     flights.forEach((f, k) => {
       if (!isFlying(f)) { close(k); return; }

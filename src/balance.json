@@ -139,6 +139,7 @@
     "slots": 6,
     "batteries": 2,
     "stands": 6,
+    "perType": 2,
     "unlocked": [
       "hog",
       "viper",
@@ -229,6 +230,7 @@
         "radius": 12,
         "damage": 220,
         "rounds": 2,
+        "picks": 1,
         "guided": {
           "lead": 4,
           "standOff": 1200,
@@ -251,7 +253,8 @@
         "fall": 2,
         "runOut": 1000,
         "hp": 110,
-        "climb": 0
+        "climb": 0,
+        "gunShare": 1
       },
       "weapon": {
         "id": "mk82se",
@@ -329,11 +332,13 @@
         "radius": 12,
         "damage": 200,
         "rounds": 2,
+        "picks": 1,
         "guided": {
           "lead": 5,
           "standOff": 1600,
           "speed": 400,
-          "only": "aa"
+          "only": "aa",
+          "share": 1
         }
       }
     },
@@ -352,7 +357,8 @@
         "fall": 0,
         "runOut": 200,
         "hp": 60,
-        "climb": 0
+        "climb": 0,
+        "gunShare": 1
       },
       "weapon": {
         "id": "tow",
@@ -365,6 +371,7 @@
         "radius": 8,
         "damage": 150,
         "rounds": 4,
+        "picks": 1,
         "guided": {
           "lead": 1,
           "standOff": 600,

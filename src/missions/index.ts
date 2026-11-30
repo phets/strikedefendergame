@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { signOf, type Chapter, type OuterRules } from '../rules/chapter';
+import type { Chapter, OuterRules } from '../rules/chapter';
 import type { Mission } from '../rules/mission';
 import outer from './outer.json';
 import trees from './trees.json';
@@ -29,10 +29,6 @@ export const CHAPTERS: Chapter[] = OUTER.chapters.map(id => {
 
 /** Every chapter file under this folder by its id, those not yet in `OUTER.chapters` too (a chapter being built). */
 export const ALL_CHAPTERS: Record<string, Chapter> = Object.fromEntries(all.filter(f => f.path.endsWith('/chapter.json')).map(f => [(f.data as Chapter).id, f.data as Chapter]));
-
-// Every offer's sign worked out once now: an upgrade whose effect has no sign yet stops the game's start and every test
-// that reads the missions, instead of reaching a screen with a wrong or borrowed one (src/rules/chapter.ts signOf).
-for (const c of Object.values(ALL_CHAPTERS)) for (const o of c.offers) signOf(o);
 
 /** The chapter each mission is in, by the mission's id (from every chapter file). */
 export const CHAPTER_OF: Record<string, Chapter> = Object.fromEntries(Object.values(ALL_CHAPTERS).flatMap(c => c.missions.map(id => [id, c])));

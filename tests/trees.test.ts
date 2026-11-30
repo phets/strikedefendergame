@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { Balance } from '../src/rules/battle';
 import { newProgress, parseProgress, type Progress } from '../src/rules/progress';
-import { buyNode, refit, stateOf, treeViewOf, withTrees, type UnitTree } from '../src/rules/trees';
+import { buyNode, owning, PATH_NODES, refit, stateOf, treeViewOf, withNode, withTrees, type UnitTree } from '../src/rules/trees';
 import { TREES } from '../src/missions';
 
 const SHIPPED = balance as unknown as Balance;
@@ -62,16 +62,23 @@ describe('the unit upgrade trees', () => {
     expect(states(rich()).refit).toBeNull();
   });
 
-  it('a refit buys the other path to the same depth at its prices, gives the old one up, keeps the standard', () => {
+  it('a refit restarts the other path at its first node, at that node’s price, gives the old one up, keeps the standard', () => {
     let g = buyNode(buyNode(buyNode(rich(), T, 'a'), T, 'a'), T, 'a');
     const before = g.currency;
+    expect(states(g).refit).toEqual({ to: 'b', price: 250, canPay: true });
     g = refit(g, T);
-    expect(stateOf(g, T)).toEqual({ standard: true, path: 'b', depth: 2 });
-    expect(g.currency).toBe(before - 250 - 350);
-    expect(states(g).paths[0]!.nodes.map(n => n.state)).toEqual(['closed', 'closed']);
-    // Going back pays the old path again.
+    expect(stateOf(g, T)).toEqual({ standard: true, path: 'b', depth: 1 });
+    expect(g.currency).toBe(before - 250);
+    let v = states(g);
+    expect(v.paths[0]!.nodes.map(n => n.state)).toEqual(['closed', 'closed']);
+    expect(v.paths[1]!.nodes.map(n => n.state)).toEqual(['owned', 'next']);
+    // The new path goes on from its first node; going back restarts the old one at its first too.
+    g = buyNode(g, T, 'b');
+    v = states(g);
+    expect(v.paths[1]!.nodes.map(n => n.state)).toEqual(['owned', 'owned']);
     const back = refit(g, T);
-    expect(back.currency).toBe(g.currency - 200 - 300);
+    expect(stateOf(back, T)).toEqual({ standard: true, path: 'a', depth: 1 });
+    expect(back.currency).toBe(g.currency - 200);
     // Not enough: nothing changes.
     const poor = { ...g, currency: 100 };
     expect(refit(poor, T)).toBe(poor);
@@ -87,20 +94,29 @@ describe('the unit upgrade trees', () => {
     expect(withTrees(SHIPPED, [T], rich()).assets.find(a => a.id === 'hog')).toEqual(was);
   });
 
-  it('the shipped trees: one per unit type, two paths a and b, every node’s figure on its row, ids unique', () => {
+  it('the shipped trees: one per unit type, two paths a and b of at most two nodes, every node’s figure on its row, ids unique', () => {
     const ids = TREES.flatMap(t => [t.standard, ...t.paths.flatMap(p => p.nodes)].map(n => n.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(TREES.map(t => t.asset)).size).toBe(TREES.length);
     for (const t of TREES) {
       expect(t.paths.map(p => p.id), t.asset).toEqual(['a', 'b']);
-      for (const p of t.paths) expect(p.nodes.length, t.asset).toBeLessThanOrEqual(3);
+      for (const p of t.paths) expect(p.nodes.length, t.asset).toBeLessThanOrEqual(PATH_NODES);
       // Everything bought on each path: every figure exists on the row (setIn throws otherwise).
       for (const on of ['a', 'b'] as const) {
         let g = rich(1e6);
-        for (let k = 0; k < 4; k++) g = buyNode(g, t, on);
+        for (let k = 0; k <= PATH_NODES; k++) g = buyNode(g, t, on);
         expect(() => withTrees(SHIPPED, [t], g)).not.toThrow();
       }
     }
+  });
+
+  it('a node owned with what it needs: the standard alone, or a path to that node; a node no tree has throws', () => {
+    expect(owning([T], 'std')).toEqual({ hog: { standard: true, path: null, depth: 0 } });
+    expect(owning([T], 'b2')).toEqual({ hog: { standard: true, path: 'b', depth: 2 } });
+    expect(owning([T], 'nope')).toBeNull();
+    const hog = withNode(SHIPPED, [T], 'a2').assets.find(a => a.id === 'hog')!;
+    expect([hog.weapon.rounds, hog.weapon.damage]).toEqual([3, 50]);
+    expect(() => withNode(SHIPPED, [T], 'nope')).toThrow(/nope/);
   });
 
   it('a save from before the trees reads as nothing bought', () => {

@@ -9,9 +9,14 @@ import balance from '../src/balance.json';
 import { buy, newBattle, shopOf, type Balance } from '../src/rules/battle';
 import { missionBalance } from '../src/rules/mission';
 import { withUpgrades } from '../src/rules/upgrade';
+import type { Offer } from '../src/rules/chapter';
 import { CHAPTERS, MISSIONS } from '../src/missions';
 
-const B = balance as unknown as Balance, c = CHAPTERS[0]!, m = MISSIONS['geisa-1']!;
+const B = balance as unknown as Balance, m = MISSIONS['geisa-1']!;
+/** Upgrade offers made up for the tests: the chapters sell unit types only now (the owner, 2026-11-30: "Upgrades ONLY
+ * UPGRADE VEHICLES"; the units' trees hold the upgrades), and the offer machinery goes once the screens drop it. */
+const UPS: Offer[] = [{ id: 'hog-rounds', kind: 'upgrade', price: 400, asset: 'hog', set: { 'weapon.rounds': 3 } }, { id: 'second-hog', kind: 'upgrade', price: 500, adds: 'hog' }];
+const c = { ...CHAPTERS[0]!, offers: [...CHAPTERS[0]!.offers, ...UPS] };
 const route = { pts: [[0, -200], [0, 0]] as [number, number][], length: 200 } as never;
 
 describe('the shop in a mission', () => {
@@ -23,13 +28,25 @@ describe('the shop in a mission', () => {
   });
 
   it('refuses an aircraft when the flight slots or the shelf’s stands are full', () => {
-    const b = missionBalance(B, m, ['hog', 'light']), s = newBattle([route], b, 1);
+    // Without the most of a type (below), so the slots and the stands are what fill.
+    const b = missionBalance({ ...B, fleet: { ...B.fleet!, perType: undefined } }, m, ['hog', 'light']), s = newBattle([route], b, 1);
     s.money = 1e6;
     let bought = 0;
     while (buy(s, 'buy-hog')) bought++;
-    // The starting A-10 takes a slot and a stand, the battery a stand: whichever fills first.
+    // The starting HOG takes a slot and a stand, the battery a stand: whichever fills first.
     expect(bought).toBe(Math.min(b.fleet!.slots! - 1, b.fleet!.stands! - 2));
     expect(shopOf(b).map(i => i.asset)).toEqual(['hog', 'light']);
+  });
+
+  it('sells at most 2 of every type, artillery included, those on their way and those shot down counted', () => {
+    const b = missionBalance(B, m, ['hog', 'light']), s = newBattle([route], b, 1);
+    s.money = 1e6;
+    expect(b.fleet!.perType).toBe(2);
+    // The start has one HOG and one battery: one more of each, then none.
+    expect([buy(s, 'buy-hog'), buy(s, 'buy-hog'), buy(s, 'buy-light'), buy(s, 'buy-light')]).toEqual([true, false, true, false]);
+    // A HOG shot down still counts: its stand is dark, not free.
+    s.airHp[s.fleet.find(a => a.template === 'hog')!.id] = 0;
+    expect(buy(s, 'buy-hog')).toBe(false);
   });
 });
 

@@ -13,7 +13,8 @@ import { PLACE_REACH } from '../src/rules/ground';
 import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { CONDITIONS } from '../src/rules/stars';
-import { CHAPTER_OF, CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+import { CHAPTER_OF, CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
+import { owning } from '../src/rules/trees';
 
 const B = balance as unknown as Balance;
 const graph = (area = 'pointalpha-1985') => roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads);
@@ -105,10 +106,12 @@ describe('the data', () => {
     for (const c of CHAPTERS) {
       for (const id of c.missions) expect(MISSIONS[id], id).toBeDefined();
       for (const o of c.offers) if (o.kind !== 'upgrade') expect(types.has(o.id), o.id).toBe(true);
-      // Each mission's third star is balanced against an upgrade its chapter sells.
+      // The chapter shop sells unit types only (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); each
+      // mission's third star is balanced against a node of the units' trees.
+      for (const o of c.offers) expect(o.kind, o.id).not.toBe('upgrade');
       for (const id of c.missions) {
         const up = MISSIONS[id]?.thirdStarNeeds;
-        if (up) expect(c.offers.find(o => o.id === up)?.kind, `${id} ${up}`).toBe('upgrade');
+        if (up) expect(owning(TREES, up), `${id} ${up}`).not.toBeNull();
       }
     }
     for (const m of Object.values(MISSIONS)) {

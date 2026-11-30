@@ -1,7 +1,8 @@
 /**
  * The last star needs its upgrade, as a pacing check (a video game; OL5, the owner: "Gaining the last star must require
  * an upgrade that can only be bought by farming a couple of times", and of 2026-11-27: "They're not rules, they're
- * guidelines for the game's pacing"): for every mission that names one (thirdStarNeeds), at least half the scripted
+ * guidelines for the game's pacing"): for every mission that names one (thirdStarNeeds, a node of the units' trees;
+ * the thrift stars name none, the owner 2026-11-30), at least half the scripted
  * players with the types the mission expects never get every star without the upgrade (strong or lucky play may), and
  * the best of them gets every star in at least half of its runs with it. A few seeds each; tools/missions.ts prints the full tables.
  *
@@ -16,7 +17,8 @@ import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { isMet } from '../src/rules/stars';
 import { newTally, watch } from '../src/rules/tally';
-import { CHAPTERS, MISSIONS } from '../src/missions';
+import { CHAPTERS, MISSIONS, TREES } from '../src/missions';
+import { withNode } from '../src/rules/trees';
 import type { Chapter } from '../src/rules/chapter';
 
 const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
@@ -28,8 +30,8 @@ const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/house
 
 /** Whether a run of `m` by `how` won with every star, with or without its upgrade. */
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {
-  const had = [...(c.start ?? []), ...(m.expects ?? []), ...(up && m.thirdStarNeeds ? [m.thirdStarNeeds] : [])];
-  const { balance: b, battle: s } = startMission(graphOf(c), B, { ...m, seed }, had, c.offers, placesOf(c)), t = newTally(s);
+  const had = [...(c.start ?? []), ...(m.expects ?? [])], table = up && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
+  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, c.offers, placesOf(c)), t = newTally(s);
   for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);
