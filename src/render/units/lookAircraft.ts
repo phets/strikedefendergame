@@ -18,7 +18,7 @@ import * as THREE from 'three/webgpu';
 import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
-import { aircraftSkin } from './aircraftSkin';
+import { aircraftSkin, glassUnderSky } from './aircraftSkin';
 import { modelOf } from './modelIds';
 
 export { MODEL_OF, modelOf } from './modelIds';
@@ -69,6 +69,9 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     source.traverse(o => {
       const m = o as THREE.Mesh, src = m.material as THREE.MeshStandardMaterial;
       if (!m.isMesh || isFlash(src) || isDisc(src)) return;
+      // (A blended material, a glass canopy's, kept as it is (copied it would draw opaque), with the sky probe so it
+      // reads as glass: aircraftSkin.ts glassUnderSky. No model on main has one yet.)
+      if (src.transparent) { glassUnderSky(src); return; }
       if (!rimmed.has(src)) {
         // (Painted metal under the day's sky probe: aircraftSkin.ts.)
         const mat = aircraftSkin(src);
@@ -83,8 +86,9 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       root.traverse(o => {
         o.layers.set(layer);
         const m = o as THREE.Mesh;
-        // (Receiving too: its stores' and wings' shadows on its own skin, where the rung draws the sun's shadows.)
-        if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (isFlash(m.material as THREE.Material)) m.visible = false; }
+        // (Receiving too: its stores' and wings' shadows on its own skin, where the rung draws the sun's shadows; its glass
+        // casts none on the cockpit.)
+        if (m.isMesh) { m.receiveShadow = true; m.castShadow = !(m.material as THREE.Material).transparent; if (isFlash(m.material as THREE.Material)) m.visible = false; }
         // Its gear up, as it flies (3D MODELS: each `gear_*` node turned about its +X to the far end of its
         // `hingeLimits`, the legs up and the doors shut; the cards' portraits fold it the same way).
         const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
@@ -163,7 +167,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       for (const [id, kind] of kinds) kind.pool.forEach((one, k) => { if (k >= (used.get(id) ?? 0)) { one.root.visible = false; one.heading = NaN; } });
     },
     /** Casting into the sun's shadows or not (not while the shadows are drawn once: staticSun.ts). */
-    setCastShadow(on: boolean) { for (const kind of kinds.values()) for (const one of kind.pool) one.root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = on; }); },
+    setCastShadow(on: boolean) { for (const kind of kinds.values()) for (const one of kind.pool) one.root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = on && !((o as THREE.Mesh).material as THREE.Material).transparent; }); },
     /** Shown off (the top rungs): larger on the screen on its pass, and catching the sun's glint. */
     setShowOff(on: boolean) { mostPx = on ? SHOWN_OFF_PX : MOST_PX; glintOn.value = on ? 1 : 0; },
     dispose() { for (const kind of kinds.values()) for (const one of kind.pool) scene.remove(one.root); },

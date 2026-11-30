@@ -1,14 +1,15 @@
 <!doctype html>
-<!-- One packed aircraft close up (3D Models' check of a model against its reference, a video game asset): the model as
-     packed (packed/aircraft/<id>.glb, its near level, its KTX2 textures), under the game's own light (the cards'
-     portraits' values, daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same exposure), from a
+<!-- One packed aircraft close up, in the strike video game (Rendering's check of the aircraft's light; 3D Models' of a
+     model against its reference): the model as packed (packed/aircraft/<id>.glb, its near level, its KTX2 textures),
+     under the battle's own light (daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same exposure),
+     from a
      camera ?az (deg, 0 behind the tail, 90 its right), ?el (deg over its wings' plane), ?dist (m), ?fov (deg), at
      ?w x ?h px, over ?bg (an image's URL, a battle's screenshot; a sky to ground gradient without it).
      The skin is the battle's (src/render/units/aircraftSkin.ts: painted metal under the day's sky probe), the fill the
      battle's (daylight.ts FILL), the picture graded as the battle's (grade.ts); ?light=old draws it as it was before the
      sky probe (the model's own material, no sky in it), for a before and after. The sun casts its shadows on the
      aircraft itself (its stores' and wings' on its skin), ?shadow=0 without. ?file names another packing of it
-     (f16_2048). ?canopy=glass puts a glass material on the `canopy` node (its cockpit seen through it, the sky probe in
+     (f16_2048). A blended material of the model (a glass canopy) keeps its own, with the sky probe. ?canopy=glass puts a glass material on the `canopy` node (its cockpit seen through it, the sky probe in
      it); ?bank, ?pitch (deg) turn the aircraft. -->
 <html><head><meta charset="utf-8"><title>Aircraft close up</title>
 <style>body{margin:0;background:#000}canvas{display:block}</style></head>
