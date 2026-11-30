@@ -30,7 +30,8 @@ REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0
 # "atlas": "shared": the near level on the whole set, the middle and far levels simplified from it with its uv (no
 # regions of their own), so the near level has half as many texels again; baked from the near level only
 # "texelBoost": {kind: factor}: the faces of that kind given factor times the texels along each side (a nozzle seen
-# close behind)
+# close behind); "texelBoostWhere": [{"where": {"ax"|"x"|"y"|"z": [lo, hi]}, "k": factor}]: the faces in a region
+# (a fin carrying its code)
 SHARED = CFG.get("atlas") == "shared"
 if SHARED:
     REGIONS = {"near": (0, 0, SIZE, SIZE)}
@@ -108,6 +109,9 @@ def kind_of(mat):
         KIND_OF[mat.name] = "paint" if base == "gen_skin" else base[4:]; return KIND_OF[mat.name]
     if mat.name in CFG.get("kinds", {}):
         KIND_OF[mat.name] = CFG["kinds"][mat.name]; return KIND_OF[mat.name]
+    for part, k_ in CFG.get("kindsLike", {}).items():                 # a kind for every material whose name has `part`
+        if part in mat.name:
+            KIND_OF[mat.name] = k_; return k_
     im = next((x.image for x in mat.node_tree.nodes if x.type == "TEX_IMAGE"), None) if mat.use_nodes else None
     if im:
         px_ = np.zeros(len(im.pixels), np.float32); im.pixels.foreach_get(px_); c = px_.reshape(-1, 4)[:, :3].mean(0)
@@ -263,6 +267,11 @@ def store_mesh(kind, n):
         lathe(bm, [(L / 2 - 0.62, r + 0.002), (L / 2 - 0.56, r + 0.002)], n, M["band_yellow"])   # its yellow band
         fins(bm, 4, r, -0.15, 0.55, 0.22, M["store_white"], sweep=0.15)
         fins(bm, 4, r, -L / 2 + 0.05, -L / 2 + 0.35, 0.16, M["store_white"], sweep=0.1)
+    elif kind == "mk20":                                              # Mk 20 Rockeye: 2.34 m, 0.335 m, its four tail fins
+        L, r = 2.34, 0.1675
+        lathe(bm, [(-L / 2, 0.09), (-L / 2 + 0.45, r), (L / 2 - 0.40, r), (L / 2 - 0.10, 0.07), (L / 2, 0.0)], n, M["store_od"])
+        lathe(bm, [(L / 2 - 0.62, r + 0.003), (L / 2 - 0.56, r + 0.003)], n, M["band_yellow"])
+        fins(bm, 4, 0.09, -L / 2 - 0.02, -L / 2 + 0.42, 0.17, M["store_od"], sweep=-0.1)
     elif kind == "lau88":                                             # LAU-88: the triple launcher's beam, 2.4 m
         block(bm, (0, 0, 0.06), (0.16, 2.4, 0.14), M["store_grey"])
         for sx in (-1, 1):
@@ -390,12 +399,17 @@ def unwrap(objs, region):
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
     boost = CFG.get("texelBoost", {})                                 # kinds given more texels: their faces' uv scaled up,
-    if boost:                                                         # then all of it back into the unit square (the packer
+    if boost or CFG.get("texelBoostWhere"):                           # then all of it back into the unit square (the packer
         lo, hi = [1e9, 1e9], [-1e9, -1e9]                             # keeps the islands' bounds; it moves islands apart)
         for o in objs:
             bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
             for f in bm.faces:
                 k_ = boost.get(kind_of(o.material_slots[f.material_index].material)) if f.material_index < len(o.material_slots) else None
+                c_ = o.matrix_world @ f.calc_center_median()
+                for zone in CFG.get("texelBoostWhere", []):             # a region given more texels (a fin's code)
+                    w_ = zone["where"]
+                    if all(w_[ax][0] <= (abs(c_.x) if ax == "ax" else c_["xyz".index(ax)]) <= w_[ax][1] for ax in w_):
+                        k_ = (k_ or 1.0) * zone["k"]
                 for l in f.loops:
                     if k_:
                         l[uvl].uv = (l[uvl].uv[0] * k_, l[uvl].uv[1] * k_)
@@ -417,7 +431,7 @@ def unwrap(objs, region):
                 l[uvl].uv = (l[uvl].uv[0] * w / SIZE, l[uvl].uv[1] * h / SIZE)
         bmesh.update_edit_mesh(o.data)
     if SHARED:                                                        # the whole set for one level: packed tight, by shape
-        bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.003, rotate=True, shape_method="CONCAVE")
+        bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", margin=0.002, rotate=True, shape_method="CONCAVE")   # (the whole square)
     else:
         bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.004, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -875,6 +889,44 @@ def where(w):
 
 
 FIN = CFG.get("finish", {})
+PAT = CFG.get("pattern")
+if PAT:                                                               # a camouflage pattern painted from its maps: each
+    # texel takes the view it faces most squarely (top, bottom, left, right, a fin's inner face: "normal"), where that
+    # view's map has paint; the map's colour, nearest of the scheme's, sets the texel's colour over the scheme's side
+    # (pattern_maps.py; adopt.json "pattern": {"colours", "views": [{"image", "normal", "a", "b", "extent", "where"}]})
+    def load_map(path):                                               # (Blender's own image reader: rows bottom up)
+        im_ = bpy.data.images.load(path); im_.colorspace_settings.name = "Non-Color"
+        w0, h0 = im_.size; a_ = np.zeros(w0 * h0 * 4, np.float32); im_.pixels.foreach_get(a_)
+        return a_.reshape(h0, w0, 4)[::-1] * 255.0
+    names = list(PAT["colours"]); pal = np.array([PAT["colours"][n] for n in names], np.float32)
+    paint = [PAT.get("paint", PAT["colours"])[n] for n in names]       # (the maps' colours, then the paint's own)
+    AX_OF = {"x": XS, "y": YS, "z": ZS, "-x": -XS, "-y": -YS, "-z": -ZS}
+    best = np.full(XS.shape, -2.0, np.float32); lab_ = np.full(XS.shape, -1, np.int64)
+    for v_ in PAT["views"]:
+        m_ = load_map(os.path.join(os.path.dirname(CFG_PATH), v_["image"]))
+        H_, W_ = m_.shape[:2]
+        vl = ((m_[..., None, :3] - pal[None, None]) ** 2).sum(-1).argmin(-1)
+        a0, b0, a1, b1 = v_["extent"]
+        u = np.clip(((AX_OF[v_["a"]] - a0) / (a1 - a0) * W_).astype(np.int64), 0, W_ - 1)
+        w_ = np.clip(((b1 - AX_OF[v_["b"]]) / (b1 - b0) * H_).astype(np.int64), 0, H_ - 1)
+        inside = (AX_OF[v_["a"]] >= a0) & (AX_OF[v_["a"]] <= a1) & (AX_OF[v_["b"]] >= b0) & (AX_OF[v_["b"]] <= b1)
+        has = inside & (m_[w_, u, 3] > 127) & where(v_.get("where", {}))
+        nv = np.array(v_["normal"], np.float32)
+        score = NRM[..., 0] * nv[0] + NRM[..., 1] * nv[1] + NRM[..., 2] * nv[2] + v_.get("priority", 0.0)
+        take = has & (score > best)
+        best[take] = score[take]; lab_[take] = vl[w_, u][take]
+    if PAT.get("smooth", 0):                                          # the labels' majority over a few texels: no
+        r_ = PAT["smooth"]; k_ = 2 * r_ + 1                           # speckle where neighbouring texels face two views
+        votes = []
+        for li in range(len(names)):
+            q = np.pad((lab_ == li).astype(np.float32), r_ + 1).cumsum(0).cumsum(1)
+            votes.append(q[k_:, k_:] - q[:-k_, k_:] - q[k_:, :-k_] + q[:-k_, :-k_])
+        best_ = np.argmax(np.stack(votes), 0)[:lab_.shape[0], :lab_.shape[1]]
+        lab_ = np.where(lab_ >= 0, best_, lab_)
+    ratio = np.stack([srgb2lin(c_) / srgb2lin(SCHEME["side"]) for c_ in paint])
+    got = lab_ >= 0
+    lin_[got] *= ratio[lab_[got]]
+    print("pattern: painted", int(got.sum()), "of", int(PAINTED.sum()), {n: int((lab_ == k).sum()) for k, n in enumerate(names)})
 if "dark" in FIN:                                                     # the scheme's darker tone, its edges soft and wavy
     dark = np.zeros(XS.shape, np.float32)
     wob = (vnoise(XS, YS, 0.9, 0.9, 21) - 0.5) * FIN["dark"].get("wobble", 0.3)
