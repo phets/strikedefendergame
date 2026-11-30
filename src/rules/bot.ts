@@ -30,7 +30,7 @@
  *
  * @module
  */
-import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { callEarly } from './earlyCall';
 import type { Condition } from './stars';
 import type { Tally } from './tally';
@@ -48,9 +48,9 @@ const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
  * pillbox starts at the press, so the press goes half its length back along the road, as a player would lay it). */
 function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
-  const p = placeIn(s, b, v, t - 2), q = placeIn(s, b, v, t + 6);
+  const p = seenIn(s, b, v, t - 2), q = seenIn(s, b, v, t + 6);
   if (w.pattern.shape !== 'barrage') return orderStrike(s, a, w, p, q);
-  const at = placeIn(s, b, v, t), d = Math.hypot(q.x - p.x, q.y - p.y), heading = d > 1 ? Math.atan2(q.x - p.x, q.y - p.y) : approachOf(a);
+  const at = seenIn(s, b, v, t), d = Math.hypot(q.x - p.x, q.y - p.y), heading = d > 1 ? Math.atan2(q.x - p.x, q.y - p.y) : approachOf(a);
   const from = offset(at, heading, -w.pattern.length / 2, 0);
   return orderStrike(s, a, w, from, offset(from, heading, w.pattern.length, 0));
 }
@@ -62,7 +62,7 @@ function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehi
   const shape = w.pattern.shape;
   if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster' && shape !== 'barrage')) return strikeReading(s, b, a, w, v);
   const t = w.toImpact, back = limitsOf(w.pattern).min / Math.max(1, b.column.speed);
-  return orderStrike(s, a, w, placeIn(s, b, v, t), placeIn(s, b, v, t - back));
+  return orderStrike(s, a, w, seenIn(s, b, v, t), seenIn(s, b, v, t - back));
 }
 
 /** Like strikeAt, but drawn the way the warning says costs the aircraft least (a player reading the hot line): a
@@ -70,7 +70,7 @@ function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehi
 function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
   if (!a.pass) return strikeAt(s, b, a, w, v);
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
-  const p = placeIn(s, b, v, t), q = placeIn(s, b, v, t + 6), along = Math.atan2(q.x - p.x, q.y - p.y);
+  const p = seenIn(s, b, v, t), q = seenIn(s, b, v, t + 6), along = Math.atan2(q.x - p.x, q.y - p.y);
   const headings = w.guided ? Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4) : [along, along + Math.PI, along + Math.PI / 2, along - Math.PI / 2];
   let best: { from: { x: number; y: number }; to: { x: number; y: number }; loss: number } | null = null;
   for (const h of headings) {
