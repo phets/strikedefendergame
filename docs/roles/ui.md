@@ -32,7 +32,21 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
+
+- **The upgrade tree on the chapter table** (`ui/upgrade-tree`, the owner's pick of concept 4 "SHELF TREE"): a walnut
+  lectern at the table's left, beside the funds' plate and above the shelf (`src/ui/table/treeStand.ts`, logic in
+  `treeLook.ts`, tests in `tests/treeLook.test.ts`). It reads `ChapterModel.trees` (`treeViewOf` per tree,
+  `outerModel.ts`); presses land on `data-lens="std:0|a:k|b:k|refit:0"` and `data-unit="<asset>"` hit areas; the first
+  press picks, the second buys (`TableControls.buyTree`, `outerLoop.ts`). The rows come from the data (`stepsOf`), so
+  the owner's two-nodes-a-path correction needs no UI change. The refit's price and restart are the rules' (Gameplay's
+  #311); the board only shows `treeViewOf`'s `refit`. Shots: `node tools/tableShots.mjs <out> trees 0 WxH`,
+  with made-up trees for every unit handed in through `window.__strikeTrees` (the game ships only the HOG's). Every
+  mesh is built with the table, states change only colours and visibility (nothing new to warm).
+- **Next on the tree:** real node names and signs from Gameplay; the paint mark on the shelf models; the fielding
+  price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`).
+
+## Earlier state (2026-11-29)
 
 - **Done today:**
   - #274: the 3D wave board, and the warm-up's nested-mesh fix.

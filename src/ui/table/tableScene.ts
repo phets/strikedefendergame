@@ -9,6 +9,8 @@
  * - A plate at the left: the place and its year, the funds on display glass, the chapter's stars and its gate.
  * - A plate at the right: the mission picked, its three stars said (lamp, pictogram, name, target).
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
+ * - The upgrade tree's board at the left, beside the funds' plate and above the shelf (treeStand.ts): a unit's tree of
+ *   brass and glass lenses, its units' tiles under it.
  * - The depot: a felt shelf along the near edge, a desk model of each offer turning on its stand, its tag in front
  *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
  *
@@ -31,6 +33,8 @@ import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
 import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted, type Pen } from './tableArt';
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
+import { buildTreeStand, type TreeStand } from './treeStand';
+import type { Pickable } from './treeLook';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
@@ -52,6 +56,10 @@ interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null
 export interface TableScene {
   group: THREE.Group; relief: Relief; table: THREE.Group;
   flags: Map<string, Flag>; shelf: Map<string, Shelved>; start: { group: THREE.Group; hit: THREE.Object3D };
+  /** The upgrade tree's board at the table's left (treeStand.ts; null when no unit has a tree). */
+  tree: TreeStand | null;
+  /** Shows unit `unit`'s tree on the board (null: the first), `picked` picked (pick-then-confirm, treeLook.ts). */
+  treeUp(unit: string | null, picked: Pickable | null): void;
   /** The status plate and the mission plate's places, for the camera. */
   plates: { status: THREE.Object3D; mission: THREE.Object3D };
   /** Draws model `m` with mission `picked` picked (null: none), at time `t`, s. */
@@ -325,6 +333,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1 });
   }
 
+  await nextFrame();
+  // The upgrade tree's board, at the table's left beside the funds' plate, above the shelf.
+  const tree = m.trees.length ? buildTreeStand(m.trees, TABLE.top) : null;
+  if (tree) { scene.add(tree.group); dressing.push(tree.group); }
+  let treeUnit: string | null = null, treePicked: Pickable | null = null, lastModel = m;
+
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
   const risen = (k: number) => { const u = Math.min(1, Math.max(0, rise * 1.6 - k * 0.035)); return Math.max(0.001, 1 - (1 - u) ** 3); };
   /** What each painting last showed: painted again only when that changes (show() runs on every opening; each painting
@@ -341,9 +355,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate },
+    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
+    treeUp(unit, pickedNode) { treeUnit = unit; treePicked = pickedNode; tree?.show(lastModel.trees, treeUnit, treePicked); },
     show(next, pick, t) {
-      picked = pick;
+      picked = pick; lastModel = next;
+      tree?.show(next.trees, treeUnit, treePicked);
       for (const tile of next.missions) {
         const f = flags.get(tile.id);
         if (!f) continue;
@@ -403,6 +419,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         s.tank.position.copy(p3);
         s.tank.lookAt(w3.copy(p3).multiplyScalar(2).sub(q3).add(table.position));
       });
+      tree?.update(t);
       for (const [, s] of shelf) {
         s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;

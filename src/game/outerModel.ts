@@ -12,6 +12,7 @@ import type { Mission } from '../rules/mission';
 import { chapterStars, isChapterOpen, isMissionOpen, payOf, type Played, type Progress } from '../rules/progress';
 import { figureOf, isMet, targetOf, type Condition } from '../rules/stars';
 import type { Tally } from '../rules/tally';
+import { stateOf, treeViewOf, type TreeView, type UnitTree } from '../rules/trees';
 import { liveStars, plannedStars, type StarView } from './starView';
 
 /** A mission's tile on the chapter screen: its number in the chapter (from 1), whether it can be played, its star
@@ -58,17 +59,19 @@ export interface ChapterModel {
   stars: number; slots: number;
   /** The stars got in this chapter, those the next one needs, and whether it is open (none: no next chapter). */
   next: { stars: number; need: number; isOpen: boolean } | null;
+  /** Every unit type's upgrade tree as the screen reads it (src/rules/trees.ts treeViewOf), with the currency now. */
+  trees: TreeView[];
 }
 
-/** The chapter screen of chapter `k`. */
-export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission & Pinned>, k: number): ChapterModel {
+/** The chapter screen of chapter `k`, with the unit upgrade trees `trees` (none: no tree board). */
+export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chapter[], missions: Record<string, Mission & Pinned>, k: number, trees: readonly UnitTree[] = []): ChapterModel {
   const c = chapters[k]!, pips = (id: string) => g.missions[id]?.stars ?? (missions[id] ? [false, ...missions[id].stars.map(() => false)] : []);
   const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
   const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}), ...(o.kind === 'upgrade' ? { picto: signOf(o) } : {}) }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
-  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after };
+  return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, stateOf(g, t), g.currency)) };
 }
 
 /** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and

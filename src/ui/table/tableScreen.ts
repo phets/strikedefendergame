@@ -22,6 +22,8 @@
  *   chapter the result opened is unlocked in the room (the camera pulled back and pushed in on it: the lamp, the
  *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next: the lead's ruling).
  * - A press on a desk model buys its offer (when the funds allow).
+ * - The upgrade tree's board (treeStand.ts): a press on a unit's tile puts its tree up; a press on a lens (or the refit
+ *   cap) picks it, a second press on it buys it (when the funds allow); any other press lets it go.
  *
  * The presses land on plain buttons laid over the picture at each thing's place, moved every frame (the sound's
  * `data-sound`, the checks' `data-smoke` hooks on them). No sentence, nothing scrolls.
@@ -53,6 +55,7 @@ import { EXAGGERATION, nextFrame, RELIEF_MARK, WORLD_GAIN } from './relief';
 import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
+import { isBuyable, isSame, pressOn, type Pickable } from './treeLook';
 
 /** A view of the camera: where it stands, what it looks at, its field of view (deg). */
 interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
@@ -92,8 +95,8 @@ const WOODS_EVERY = 0.12;
  * the camera there within a few metres of its end (the ease), inside what the woods choose again for (forest.ts). */
 const WOODS_FINAL = 0.92;
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
- * the room. */
-const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5 } as const;
+ * the room, a lens or the refit cap on the upgrade tree's board, a unit's tile under it. */
+const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5, lens: 0.06, unit: 0.06 } as const;
 /** Chapters to come shown in the room past the last one made (dust sheets). */
 const TO_COME = 2;
 
@@ -353,6 +356,9 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     for (const [id, f] of s.flags) hitOver(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
     for (const [id] of s.shelf) hitOver(s.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
     hitOver(s.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
+    for (const h of s.tree?.hits ?? []) hitOver(h.at, h.data.unit ? HIT_M.unit : HIT_M.lens, { ...h.data, sound: 'tile' });
+    treePicked = null;
+    s.treeUp(treeUnit, null);
     show(modelAt());
   };
   /** The mission a chapter's table shows picked when it is not the one in focus (its next). */
@@ -491,6 +497,37 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       h.el.style.left = `${((p.x + 1) / 2) * innerWidth - side / 2}px`; h.el.style.top = `${((1 - p.y) / 2) * innerHeight - side / 2}px`;
       h.el.style.width = h.el.style.height = `${side}px`;
     }
+  };
+
+  // The upgrade tree's board: the unit whose tree is up (null: the first), and the lens or refit cap picked (the first
+  // press picks it, a second on the same buys it: treeLook.ts pressOn).
+  let treeUnit: string | null = null, treePicked: Pickable | null = null;
+  /** The tree up on the board now. */
+  const treeNow = () => { const all = modelAt().trees; return all.find(v => v.asset === treeUnit) ?? all[0]; };
+  /** Each tree press's sound for what it does next: buy (picked, payable), pick (payable), or refused. */
+  const treeSounds = () => {
+    const v = treeNow();
+    for (const h of hits) {
+      const lens = h.el.dataset.lens;
+      if (!lens || !v) continue;
+      const [path, k] = lens.split(':'), what = { path, k: Number(k) } as Pickable;
+      h.el.dataset.sound = !isBuyable(v, what) ? 'refused' : isSame(treePicked, what) ? 'buy' : 'tile';
+    }
+  };
+  /** A press on the tree's board: a unit's tile shows its tree; a lens or the refit cap is picked, then bought. */
+  const pressTree = (el: HTMLElement) => {
+    if (!s) return;
+    if (el.dataset.unit) { treeUnit = el.dataset.unit; treePicked = null; }
+    else {
+      const v = treeNow(), [path, k] = el.dataset.lens!.split(':');
+      if (!v) return;
+      const r = pressOn(v, treePicked, { path, k: Number(k) } as Pickable);
+      treePicked = r.picked;
+      const next = r.buy ? controls.buyTree?.(v.asset, r.buy, chapters[at]!.id) ?? null : null;
+      if (next) show(next);
+    }
+    s.treeUp(treeUnit, treePicked);
+    treeSounds();
   };
 
   // What the presses do.
@@ -688,8 +725,11 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     controls.whenReady(id).then(laidIn).then(() => { if (kept === id && isDrawing && !busy) void play(id); }, () => { if (kept === id) kept = null; });
   };
   root.addEventListener('click', e => {
-    const hit = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter]');
+    const hit = (e.target as Element).closest<HTMLElement>('[data-mission],[data-offer],[data-smoke="start"],[data-chapter],[data-lens],[data-unit]');
     if (busy) return;
+    if (hit?.dataset.lens || hit?.dataset.unit) { pressTree(hit); return; }
+    // (Any other press lets a picked lens go.)
+    if (treePicked) { treePicked = null; s?.treeUp(treeUnit, null); treeSounds(); }
     if (!hit) { if (view === 'table') { focused = null; kept = null; moveTo(tableView()); } else if (view === 'seat') back(); return; }
     if (hit.dataset.chapter) toSeat(Number(hit.dataset.chapter));
     else if (hit.dataset.mission) { if (hit.dataset.mission === focused) start(focused); else pick(hit.dataset.mission); }
@@ -710,6 +750,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     tables.forEach((t, k) => { if (t && chapters[k]) t.show(all[chapters[k].id]!, k === at ? picked : nextOf(k), now); });
     room?.status(statusLines());
     for (const h of hits) if (h.el.dataset.offer) h.el.dataset.sound = next.offers.find(o => o.id === h.el.dataset.offer)?.canBuy ? 'buy' : 'refused';
+    treeSounds();
   };
 
   // The frames.

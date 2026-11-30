@@ -6,7 +6,9 @@
 //   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
 //   build:  Start pressed at once, at the first rung given: frames every BUILD_EVERY s through the world's build to the dive;
 //   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
-//   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms.
+//   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
+//   trees:  the upgrade tree's board at the table's left (made-up trees for every unit, two nodes a path): the HOG's
+//           tree mid-way, its next lens picked; the worst case, all nine units mid-tree, PIG's fork still open.
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
 import { existsSync, mkdirSync } from 'node:fs';
@@ -169,7 +171,7 @@ try {
       const page = await open(SEEDED, `rung=${r}&timing=1`);
       await page.waitForTimeout(1500);
       await page.evaluate(() => window.__table.frames(30));
-      const m = await page.evaluate(() => window.__table.frames(120));
+      const m = await page.evaluate(() => window.__table.frames(300));
       console.log(`tableShots: rung ${r} at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited), GPU ${m.gpuMs?.toFixed(2) ?? '-'} ms`);
       await page.close();
     }
@@ -210,7 +212,7 @@ try {
     await page.evaluate(() => window.__table.at(null));
     await page.evaluate(() => window.__table.room());
     await page.waitForTimeout(2500);
-    const m = await page.evaluate(() => window.__table.frames(120));
+    const m = await page.evaluate(() => window.__table.frames(300));
     console.log(`tableShots: the room's view at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited)`);
     await page.close();
   }
@@ -296,6 +298,54 @@ try {
     }
     await shot(page, `table-after-trips-${W}.png`);
     await page.close();
+  }
+  if (what.includes('trees')) {
+    // (Made-up trees for every unit, two nodes a path (the owner's correction of 2026-11-30); names are placeholders.)
+    const N = (id, price, sign, fielding) => ({ id, price, sign, ...(fielding ? { fielding } : {}) });
+    const tree = (asset, std, a, b) => ({ asset, standard: N(`${asset}-${std}`, 400, 'rounds'), paths: [
+      { id: 'a', mark: `${asset}-a`, nodes: [N(`${asset}-${a[0]}`, 450, 'faster', 50), N(`${asset}-${a[1]}`, 900, 'dense')] },
+      { id: 'b', mark: `${asset}-b`, nodes: [N(`${asset}-${b[0]}`, 600, 'rounds', 50), N(`${asset}-${b[1]}`, 1200, 'armour')] }] });
+    const TREES = [
+      tree('hog', '3rd-pass', ['long-run', 'rockets'], ['4th-pass', 'flares']), tree('viper', 'tanks', ['low-level', 'two-bursts'], ['3rd-run', 'snakeye']),
+      tree('pig', 'radar', ['terrain', 'night'], ['big-load', 'chaff']), tree('buff', 'cells', ['long-line', 'dense'], ['wide', 'jammer']),
+      tree('weasel', 'seeker', ['quick', 'second'], ['decoy', 'armour']), tree('cobra', 'rotor', ['pop-up', 'rockets'], ['gun', 'armour']),
+      tree('light', 'crew', ['rate', 'range'], ['shell', 'dig-in']), tree('heavy', 'crew', ['rate', 'range'], ['shell', 'dig-in']),
+      tree('c130', 'ramp', ['two-drops', 'low'], ['flares', 'armour'])];
+    const mid = (path, depth) => ({ standard: true, path, depth });
+    const cases = [
+      // (The same table with no board first, for the frame times beside it.)
+      ['none', {}, 1650, null],
+      ['hog', { hog: mid('a', 1) }, 1650, 'a:1'],
+      ['worst', { hog: mid('a', 2), viper: mid('b', 1), pig: { standard: true, path: null, depth: 0 }, buff: mid('a', 1), weasel: mid('b', 2), cobra: { standard: false, path: null, depth: 0 }, light: mid('a', 1), heavy: mid('b', 1), c130: { standard: true, path: null, depth: 0 } }, 520, null],
+    ];
+    for (const [name, trees, currency, pick] of cases) {
+      const page = await browser.newPage({ viewport: { width: W, height: H } });
+      page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
+      page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
+      await page.addInitScript(([save, t]) => { window.__strikeTrees = t; localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, [{ ...SEEDED, currency, trees }, name === 'none' ? [] : TREES]);
+      await page.goto(base, { waitUntil: 'load', timeout: 180000 });
+      await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+      await page.waitForTimeout(2500);
+      // (The baseline pressed too, beside everything, as the others are.)
+      if (name === 'none') await page.mouse.click(W * 0.5, H * 0.95);
+      if (name === 'worst') await page.click('[data-unit="pig"]', { force: true });
+      if (pick) await page.click(`[data-lens="${pick}"]`, { force: true });
+      await page.waitForTimeout(1200);
+      if (name !== 'none') await shot(page, `tree-${name}-${W}x${H}.png`);
+      // (Twice, beside the same table without the board: the world built behind the table spikes frames of its own, a
+      // garbage collection and its woods' pieces, with or without the board.)
+      for (const run of [1, 2]) {
+        const f = await page.evaluate(() => window.__table.frames(300));
+        console.log(`tableShots: tree ${name} run ${run}: cpu ${f.cpuMs.toFixed(2)} ms, worst ${f.worstMs.toFixed(2)} ms, gpu ${f.gpuMs?.toFixed(2) ?? '-'} ms`);
+      }
+      if (pick) {
+        // The second press buys: the lens ticks, the funds count down.
+        await page.click(`[data-lens="${pick}"]`, { force: true });
+        await page.waitForTimeout(800);
+        await shot(page, `tree-${name}-bought-${W}x${H}.png`);
+      }
+      await page.close();
+    }
   }
 } finally {
   await browser.close();
