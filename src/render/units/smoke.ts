@@ -21,9 +21,10 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, cos, float, mx_noise_float, positionView, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
 import { facingOf, putFacing, putFlat } from '../facing';
+import { softAgainstScene } from './blast/gpuFx';
 import { set4, uploadUsed } from '../uploadUsed';
 import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
 
@@ -44,7 +45,9 @@ const SIGNAL = { puffs: 40, life: 18, rise: 4.5, from: 2.5, to: 32, density: 1.1
  * size); and a burning column's foot, glowing (linear, the puffs in its lowest share HOT_FOOT). */
 const COLUMN_LOOK = { lean: [0.55, 1.45], tall: [0.8, 1.25], turn: 0.5, billow: 0.55 } as const;
 const HOT_FOOT = 0.1, EMBER = [0.42, 0.16, 0.05] as const;
-const FIRE = { s: 50, fade: 40, puffs: 18, life: 10, rise: 7, from: 2, to: 15, density: 0.9, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
+// (Smaller, thinner and shorter than it was, 50 s and a 40 s fade, 2 to 15 m, 0.9: a town's wrecks stood as one black
+// wall over half of it and its ring, the owner's shots of 2026-11-30. It marks the burn; the play stays readable.)
+const FIRE = { s: 25, fade: 15, puffs: 14, life: 8, rise: 6, from: 1.5, to: 9, density: 0.6, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
 
 /** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
  * not given), and whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's). */
@@ -66,15 +69,21 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
   // The sun's direction on the screen (its right and up), set each frame.
   const sunScreen = uniform(new THREE.Vector2(0.3, 0.9));
+  // (Each puff's ragged edge turned with the sun on the screen, so it turns with the world as the camera goes round:
+  // left in the quad's own frame it stood still on the screen while the ground turned, and the eye read the smoke
+  // turning the other way, the owner, 2026-11-30.)
+  const sunTurn = uniform(0);
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const t = attribute<'float'>('aLife', 'float'), sd = attribute<'float'>('aSeed', 'float'), tn = attribute<'vec4'>('aTint', 'vec4');
-  const d = uv().sub(0.5).mul(2), r = d.length().add(mx_noise_float(vec3(d.mul(2.2), sd.mul(31))).mul(0.28));
+  const d = uv().sub(0.5).mul(2), c = cos(sunTurn), sn = sin(sunTurn), dw = vec2(d.x.mul(c).add(d.y.mul(sn)), d.y.mul(c).sub(d.x.mul(sn)));
+  const r = d.length().add(mx_noise_float(vec3(dw.mul(2.2), sd.mul(31))).mul(0.28));
   // Lit on the sun's side, shaded on the other; a little lighter on top (the sky's light).
   const lit = d.dot(vec2(sunScreen.x, sunScreen.y)).mul(0.45).add(1).mul(d.y.mul(0.15).add(1));
   mat.colorNode = vec3(tn.x, tn.y, tn.z).mul(lit).mul(t.mul(0.5).add(0.8));
   // Thick while fresh, thinning to nothing; soft and ragged at its edge (never over 1: a denser puff blended with more
   // than full opacity turns what is behind it to its negative, blue blobs at the black columns' feet).
-  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1);
+  // (Faded where it meets what stands behind it, over 3 m: a puff cut by a wood or a roof showed a hard, stepped edge.)
+  mat.opacityNode = float(1).sub(smoothstep(0.35, 1, r)).mul(float(1).sub(t).pow(1.3)).mul(smoothstep(0, 0.04, t)).mul(tn.w).min(1).mul(softAgainstScene(positionView.z.negate(), float(12)));
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
   // Their shadows: the same puffs laid flat on the ground, soft and faint, cast away from the sun.
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade = new Float32Array(MAX);
@@ -150,6 +159,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       up.setFromMatrixColumn(camera.matrixWorld, 1);
       sunScreen.value.set(sunDir.dot(right), sunDir.dot(up)).normalize();
+      sunTurn.value = Math.atan2(sunScreen.value.y, sunScreen.value.x);
       // Dust over each hit.
       for (let i = landed.length - 1; i >= 0; i--) {
         const hit = landed[i]!, age = time - hit.t;
