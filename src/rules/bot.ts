@@ -90,7 +90,8 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
   if (given === 'caller') callEarly(s, b);
   const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
   const enemies = running(s);
-  const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => q.along - p.along)[0];
+  // The lead: the foremost driving vehicle; a nest (src/rules/dismount.ts) only once none drives.
+  const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => Number(!!p.at) - Number(!!q.at) || q.along - p.along)[0];
   for (const a of s.fleet) {
     if (!isReady(s, a)) continue;
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;

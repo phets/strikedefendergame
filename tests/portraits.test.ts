@@ -21,6 +21,6 @@ describe('portraits', () => {
     expect(portraitOf('zsu234')).toBe(PORTRAITS.zsu23_4);
   });
   it('says none for what is not drawn', () => {
-    expect(portraitOf('bmp2')).toBeUndefined();
+    expect(portraitOf('bmp1')).toBeUndefined();
   });
 });
