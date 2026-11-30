@@ -1,0 +1,48 @@
+# The Brocken summit, 1985 (built here)
+
+A video game asset for the strike game's Harz chapter: the 1,141 m summit as it stood in 1985, a closed site of the
+Soviet GRU (station "Jenissej") and the Stasi (object "Urian") inside a concrete wall. `tools/gen_brocken.py` builds
+it in Blender from the period's photos and published facts; nothing is downloaded. The facts, with their sources and
+estimates, and the 21 reference photos are in the notes: `graphics-quality/models/brocken/` (FACTS.md, refs/).
+
+## The file
+
+- **`brocken.glb`:** glTF binary.
+  - **Axes:** metres, +X east, +Y up, +Z south, as the Geisa church.
+  - **Nodes:** each structure is its own node under the root `brocken`: one mesh, one material, one draw.
+  - **Origins:** each node's origin is on the ground in the middle of its footprint. Bases and wall feet go 1 m below
+    it, for the slope.
+  - **Placement:** the nodes stand at their 1985 places, `extras.at` (metres east, north of the summit stone,
+    51.7991 N, 10.6156 E), so the file previews as the whole summit. Rendering re-places the standing ones on
+    OpenStreetMap's footprints in `areas/harz-1985`.
+- **Material:** one, `brocken`, roughness 0.9, on a 64 px palette (`brocken_albedo.png`): flat colours matched to the
+  1983 and 1991 photos.
+
+| Node | What | Height | Triangles |
+|---|---|---|---|
+| `newtower` | the antenna carrier of 1973–76: four splayed concrete legs, three working decks with railings and dishes, the wide top saucer on the 53 m base, the steel tube in red and white bands to 123 m with its gallery ring | 123 m | 1,388 |
+| `oldtower` | the 1936/37 TV tower, cut to 40 m in 1948: granite foot, dark boarded 14 m shaft with small windows, the flared top storey and its window band, the 43 m roof mast; the sloping annex east and the two-storey technical block west | 84 m | 1,332 |
+| `moschee` | the Stasi radio intelligence building (1983–86, shown finished): a dark boarded box 19 × 13 m, three rows of small windows, its radome of about 12 m | 19 m | 1,090 |
+| `gru` | the Soviet station: two white radomes of about 14 m on drums, three barracks huts, two lattice masts. The layout is estimated: no plan was found | 30 m | 1,260 |
+| `hvamast` | the Stasi HV A lattice mast, dark green, its antennas facing west | 40 m | 864 |
+| `weather` | the 1939 weather station: granite foot under a skirt roof, dark boarded shaft, copper cornice, instrument mast | 27 m | 440 |
+| `station` | the 1924 granite railway station, steep dark hipped roof, dormers | 9 m | 168 |
+| `post` | the Deutsche Post building by the station, its gantry and two horn antennas | 12 m | 208 |
+| `wolkenhaeuschen` | the 1736 stone hut by the old tower | 6 m | 24 |
+| `wall_element` | one Stützwandelement UL 12.11: 1.2 m wide, 3.6 m high, bare concrete, plain top, its foot inward (+Z in its own frame). About 1,280 of them ring the summit | 3.6 m | 24 |
+| `gate` | the road gate: two steel-mesh leaves between concrete posts | 5 m | 60 |
+
+- **The wall's course:** `extras.wallCourse` on the root is an outline of 36 points (east, north) round the summit,
+  about 610 × 355 m and 1.5 km long. It is inferred from today's Gipfelrundweg, which very probably follows the wall;
+  take that path from OSM where it exists.
+- **Not modelled:**
+  - the SED's relay tower ("A-Turm"): no photo was found;
+  - the Stasi's small radomes: their places are unknown;
+  - the plateau's pale gravel, which is the ground's.
+- **Packed:** `npm run pack:assets` writes `packed/landmarks/brocken.glb`, its palette as ETC1S.
+
+## Making it again
+
+```
+blender -b --factory-startup -P assets/landmarks/brocken-1985/tools/gen_brocken.py -- <absolute path to assets/landmarks/brocken-1985>
+```
