@@ -5,13 +5,14 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { isFallen, slotsOf, starsEarned, type Chapter, type OuterRules } from '../src/rules/chapter';
+import { isFallen, slotsOf, starsEarned, type Chapter, type OuterRules, type Roster } from '../src/rules/chapter';
 import { buyOffer, chapterAt, chapterStars, isChapterOpen, isMissionOpen, newProgress, parseProgress, payOf, recordPlay } from '../src/rules/progress';
 import { BAD_KEY, loadProgress, SAVE_KEY, saveProgress } from '../src/game/save';
 import { OUTER } from '../src/missions';
 
 const R: OuterRules = { ...OUTER, stars: 'each', lostWhen: 'any', nextChapterStars: 8, pay: 'AB', order: 'inTurn', slots: 'everywhere' };
-const C: Chapter = { id: 'c', area: 'a', patch: 'p', missions: ['m1', 'm2', 'm3', 'm4'], offers: [{ id: 'viper', kind: 'aircraft', price: 300 }], pay: { win: 100, star: 50, killShare: 0.1, unspentShare: 0.5 } };
+const C: Chapter = { id: 'c', area: 'a', patch: 'p', missions: ['m1', 'm2', 'm3', 'm4'], pay: { win: 100, star: 50, killShare: 0.1, unspentShare: 0.5 } };
+const ROSTER: Roster = { start: ['hog'], offers: [{ id: 'viper', kind: 'aircraft', price: 300 }] };
 
 describe('the owner’s choices, one value each', () => {
   it('1, stars: each condition, the win as the first, or a ladder; none for a loss', () => {
@@ -75,11 +76,11 @@ describe('the progress', () => {
 
   it('buys an offer once, and only with the currency for it', () => {
     const poor = newProgress(['hog']);
-    expect(buyOffer(poor, C, 'viper')).toBe(poor);
-    const rich = buyOffer({ ...poor, currency: 350 }, C, 'viper');
+    expect(buyOffer(poor, ROSTER, 'viper')).toBe(poor);
+    const rich = buyOffer({ ...poor, currency: 350 }, ROSTER, 'viper');
     expect(rich.unlocked).toEqual(['hog', 'viper']);
     expect(rich.currency).toBe(50);
-    expect(buyOffer({ ...rich, currency: 999 }, C, 'viper').currency).toBe(999);
+    expect(buyOffer({ ...rich, currency: 999 }, ROSTER, 'viper').currency).toBe(999);
   });
 
   it('saves and reads back; a save it cannot read starts a new game and is kept aside', () => {

@@ -388,11 +388,27 @@ export const picksOf = (s: Battle, a: AssetSpec, w: WeaponSpec): number => (w.gu
  * presses near one vehicle take it twice: the player's choice), or null where none runs. */
 export const pickedTargets = (s: Battle, w: WeaponSpec, presses: readonly XY[]): (Vehicle | null)[] => presses.map(p => guidedTarget(s, p, w));
 
+/** How far from where it hovers a hovering aircraft takes a vehicle without a new pass: twice its launch stand-off. */
+export const HOVER_REACH = 2;
+
+/** Asset `a`'s flight hovering now (its hold not yet over, src/rules/air.ts Flight.holdUntil), or null. */
+export const hoverOf = (s: Battle, a: AssetSpec): Flight | null =>
+  s.flights.find(f => f.asset === a.id && f.holdUntil !== undefined && s.time >= f.releaseAt && s.time < f.holdUntil) ?? null;
+
+/** Flight `f` hovering until `until` (game time, s): its leaving moved by as much. */
+function holdTo(f: Flight, until: number): void {
+  f.endAt += until - (f.holdUntil ?? f.releaseAt);
+  f.holdUntil = until;
+}
+
 /** Orders asset `a`'s weapon `w` on the pattern drawn from `start` to `end` (src/rules/pattern.ts layPattern): its hits
  * land after its time to impact, each scattered; an aircraft asset flies the pass that carries them. A guided weapon
  * takes the vehicle nearest the press, and one more for each of `more` (the further presses of a call that picks
  * several, picksOf); its aircraft launches them short of the first vehicle (the drag, if any, sets the approach), all
- * at once, and each missile follows its own. One round of the weapon is spent a vehicle (one for an unguided order);
+ * at once, and each missile follows its own. An aircraft that hovers (its pass's `hover`, R4) stays over its launch
+ * point until `hover` s after its missiles strike while it has rounds left, and a call in that time launches from there
+ * at once, at vehicles within HOVER_REACH stand-offs (a call further off ends the hover and flies a new pass); it leaves
+ * when its last missile strikes. One round of the weapon is spent a vehicle (one for an unguided order);
  * the asset then turns, or rearms once it is empty. False (and nothing done) while it is not ready, has too few rounds
  * of `w`, is given more presses than it picks (any for an unguided weapon), or a press has nothing to take. */
 export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): boolean {
@@ -411,14 +427,27 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
     const targets = pickedTargets(s, w, [start, ...more]);
     if (targets.some(v => !v)) return false;
     const first = targets[0]!, g = w.guided, launchAt = s.time + g.lead, then = placeIn(s, s.cfg, first, g.lead);
-    const at = { x: then.x - Math.sin(laid.heading) * g.standOff, y: then.y - Math.cos(laid.heading) * g.standOff };
-    const flight = flightTo(`f${s.flown++}`, a.id, a.pass, at, laid.heading, s.time, launchAt, 200);
-    flight.side = breakSide(s, flight);
-    s.flights.push(flight);
-    // The first missile keeps the id it always had (m and the flights flown); the others follow it, lettered.
-    targets.forEach((v, k) => s.missiles.push({ id: k ? `m${s.flown}${String.fromCharCode(96 + k)}` : `m${s.flown}`, asset: a.id, weapon: w.id, target: v!.id, flight: flight.id, launchAt }));
-    impactAt = launchAt + g.standOff / g.speed;
+    let flight = hoverOf(s, a);
+    const over = flight ? flightAt(flight, flight.releaseAt) : null;
+    const far = (v: Vehicle) => { const p = vehiclePlace(s, v); return over ? Math.hypot(p.x - over.x, p.y - over.y) : 0; };
+    if (flight && targets.some(v => far(v!) > HOVER_REACH * g.standOff)) { holdTo(flight, s.time); flight = null; }
+    if (flight) impactAt = launchAt + Math.max(...targets.map(v => far(v!))) / g.speed;
+    else {
+      const at = { x: then.x - Math.sin(laid.heading) * g.standOff, y: then.y - Math.cos(laid.heading) * g.standOff };
+      flight = flightTo(`f${s.flown++}`, a.id, a.pass, at, laid.heading, s.time, launchAt, 200);
+      flight.side = breakSide(s, flight);
+      s.flights.push(flight);
+      impactAt = launchAt + g.standOff / g.speed;
+    }
+    const f = flight, tick = Math.round(s.time / STEP), letter = (k: number) => (k ? String.fromCharCode(96 + k) : '');
+    // The first missile keeps the id it always had (m and the flights flown); the others follow it, lettered; a
+    // hover's later calls by their flight and their step.
+    targets.forEach((v, k) => s.missiles.push({ id: over ? `m${f.id}h${tick}${letter(k)}` : `m${s.flown}${letter(k)}`, asset: a.id, weapon: w.id, target: v!.id, flight: f.id, launchAt }));
     spent = targets.length;
+    // It hovers while it has rounds left (until its hover is over), and stays until its last missile strikes.
+    const left = (s.rounds[a.id]?.[w.id] ?? 0) - spent;
+    if (a.pass.hover && left > 0) holdTo(f, impactAt + a.pass.hover);
+    else if (f.holdUntil !== undefined) holdTo(f, Math.max(s.time, impactAt));
   } else {
     // A point weapon unguided takes the vehicle nearest the press (the owner's "one chosen vehicle").
     const target = w.pattern.shape === 'point' ? nearestVehicle(s, start) : null;

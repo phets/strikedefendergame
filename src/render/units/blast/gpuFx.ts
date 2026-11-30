@@ -14,7 +14,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, cameraProjectionMatrix, cameraViewMatrix, cos, float, Fn, fract, max, mix, positionGeometry, select, sin, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, cos, float, Fn, fract, max, mix, positionGeometry, select, sin, smoothstep, uniform, varyingProperty, vec2, vec3, vec4, viewportLinearDepth } from 'three/tsl';
 
 type N<T extends string = 'float'> = THREE.Node<T>;
 
@@ -45,6 +45,8 @@ export interface ParticleSpec {
   order?: number;
   /** Thinned on the laptop's rungs (only `fxShare` of its particles drawn). */
   thins?: boolean;
+  /** false: not faded where it meets the scene behind it (softAgainstScene; on by default). */
+  soft?: boolean;
 }
 
 /** The most effects a layer draws at once. */
@@ -53,6 +55,28 @@ export const MAX_FX = 128;
 /** The shared uniforms: the game time, s; metres per pixel at 1 m from the camera; the share of a thinning layer's
  * particles drawn (the quality ladder's). */
 export const fxTime = uniform(0), fxPerPx = uniform(0.001), fxShare = uniform(1);
+/** The turn on the screen, rad, that brings a baked sheet's light (tools/fxBench.mjs bake: lit from the card's upper left,
+ * (-0.55, 0.75)) round to where the scene's sun is on the screen this frame. A card turned by it (and a small jitter of
+ * its own) is lit from the real sun and turns with the world as the camera goes round it: turned by a fixed angle on the
+ * screen, its baked light and its rolling stood still while the ground turned, and the eye read the smoke turning the
+ * other way (the owner, 2026-11-30). */
+export const fxSunTurn = uniform(0);
+/** The bake's light on the card, as an angle (atan2 of its up and right shares). */
+const BAKED_LIGHT = Math.atan2(0.75, -0.55);
+/** The scene's sun, toward it (three's frame): setFxSun. */
+const sunDir = new THREE.Vector3(-0.5, 0.75, 0.3).normalize(), right = new THREE.Vector3(), up = new THREE.Vector3();
+
+/** The sun the cards are turned to (the look's sun light, or a direction toward it). */
+export function setFxSun(sun: THREE.DirectionalLight | THREE.Vector3): void {
+  if ((sun as THREE.DirectionalLight).isDirectionalLight) { const l = sun as THREE.DirectionalLight; sunDir.subVectors(l.position, l.target.position).normalize(); } else sunDir.copy(sun as THREE.Vector3).normalize();
+}
+
+/** The angle on the screen of the sun seen from `camera` (by its right and up), rad. */
+export function sunAngleOn(camera: THREE.Camera): number {
+  right.setFromMatrixColumn(camera.matrixWorld, 0);
+  up.setFromMatrixColumn(camera.matrixWorld, 1);
+  return Math.atan2(sunDir.dot(up), sunDir.dot(right));
+}
 /** The wind, m/s (east, north: smoke.ts WIND). */
 export const WIND = [2.2, 1.1] as const;
 
@@ -60,6 +84,15 @@ export const WIND = [2.2, 1.1] as const;
 export function setFxFrame(time: number, camera: THREE.PerspectiveCamera, viewH: number) {
   fxTime.value = time;
   fxPerPx.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, viewH) / camera.zoom;
+  fxSunTurn.value = sunAngleOn(camera) - BAKED_LIGHT;
+}
+
+/** How much of a card is left where it meets what stands behind it: 0 where the scene's depth is at the card's, 1 a
+ * quarter of its width `w` (m) in front, so a card cut by a wood or a roof fades into it instead of a hard, stepped
+ * edge (the owner's shots of 2026-11-30). `depth`: the card's own distance from the camera, m. */
+export function softAgainstScene(depth: N, w: N): N {
+  const behind = viewportLinearDepth.mul(cameraFar.sub(cameraNear)).add(cameraNear);
+  return smoothstep(float(0), max(w.mul(0.25), 0.5), behind.sub(depth));
 }
 
 /** An effect as the layers take it: where (three's frame), when (game time, s), a seed (0 to 1), its scale (m), the
@@ -93,7 +126,7 @@ function quadGeometry(n: number): THREE.InstancedBufferGeometry {
 }
 
 /** The vertex stage of `spec`: each particle placed from its effect (instance attributes aFx, aFx2) and its index. */
-function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>) {
+function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>, vSoft: N<'vec2'>) {
   return Fn(() => {
     const a = attribute<'vec4'>('aFx', 'vec4'), b = attribute<'vec4'>('aFx2', 'vec4'), id = attribute<'float'>('pid', 'float');
     const corner = positionGeometry.xy;
@@ -122,6 +155,7 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>)
     vQ.assign(corner);
     vLife.assign(p.life);
     vData.assign(p.data);
+    vSoft.assign(vec2(out.z.negate(), p.tail ? float(0) : w));
     return cameraProjectionMatrix.mul(vec4(out, 1));
   })();
 }
@@ -137,12 +171,15 @@ export function particleLayer(scene: THREE.Scene, spec: ParticleSpec) {
   fxA[1] = -1e5; fxA[3] = -1e9;
 
   const mat = premultiplied(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
-  const vQ = varyingProperty('vec2', 'vFxQ'), vLife = varyingProperty('float', 'vFxLife'), vData = varyingProperty('vec4', 'vFxData');
-  mat.vertexNode = vertexOf(spec, vQ, vLife, vData);
+  const vQ = varyingProperty('vec2', 'vFxQ'), vLife = varyingProperty('float', 'vFxLife'), vData = varyingProperty('vec4', 'vFxData'), vSoft = varyingProperty('vec2', 'vFxSoft');
+  mat.vertexNode = vertexOf(spec, vQ, vLife, vData, vSoft);
   const shade = spec.fragment({ q: vQ, life: vLife, data: vData });
-  mat.colorNode = shade.rgb;
-  mat.opacityNode = shade.a;
-  glowOf.set(mat, vec4(shade.glow ?? vec3(0), shade.a));
+  // (A streak, its width 0 here, is not faded: a spark is thin, its edge never a cut.)
+  const fade = select(vSoft.y.greaterThan(0), softAgainstScene(vSoft.x, vSoft.y), float(1));
+  const soft = <T extends N<'float'> | N<'vec3'>>(v: T): T => (spec.soft === false ? v : (v.mul(fade) as T));
+  mat.colorNode = soft(shade.rgb);
+  mat.opacityNode = soft(shade.a);
+  glowOf.set(mat, vec4(soft(shade.glow ?? vec3(0)), soft(shade.a)));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = spec.order ?? 8;

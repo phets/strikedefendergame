@@ -89,7 +89,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   /** Every chapter's model (the map room shows them all), by the chapter's id. */
   const models = () => Object.fromEntries(CHAPTERS.map((q, k) => [q.id, chapterModel(p, OUTER, CHAPTERS, MISSIONS, k, TREES)]));
   const buy = (id: string, chapter: string = c.id) => {
-    const k = Math.max(0, CHAPTERS.findIndex(q => q.id === chapter)), after = buyOffer(p, CHAPTERS[k]!, id);
+    const k = Math.max(0, CHAPTERS.findIndex(q => q.id === chapter)), after = buyOffer(p, OUTER.roster, id);
     if (after === p) return null;
     p = after;
     saveProgress(store, p);
@@ -128,7 +128,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   const back = (id: string, run: BattleRun, shown: HTMLElement | null, next?: string) => {
     const end = run.end();
     shown?.remove();
-    p = loadProgress(store, CHAPTERS[0]?.start ?? []);
+    p = loadProgress(store, OUTER.roster.start);
     showScreen({ is: 'chapter' });
     // (After the rebuild behind the result, if it is still running: opened half built, the table has no flags yet.)
     const opening = { from: end.camera, models: models(), focus: (chapterOf(next ?? id) ?? c).id, ...(next ? { next } : {}) }, wait = preparing;
@@ -142,7 +142,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     run = await page!.run(() => playOf(store, p, id, table, {
       again: shown => leave(shown, id), next: (shown, n) => leave(shown, n), chapter: shown => leave(shown),
       // The table built again behind the result, in slices (src/ui/table/tableScreen.ts prepare): the way back only draws.
-      shown: () => { p = loadProgress(store, CHAPTERS[0]?.start ?? []); preparing = screen?.prepare?.({ models: models(), focus: (chapterOf(id) ?? c).id }) ?? null; },
+      shown: () => { p = loadProgress(store, OUTER.roster.start); preparing = screen?.prepare?.({ models: models(), focus: (chapterOf(id) ?? c).id }) ?? null; },
     })!, from, worldFor(id));
     await run.begun;
     // (After the cross-fade: the battle draws the table's last frame until then, and the table frees it.)
@@ -265,7 +265,7 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
 export function beginPlay(table: Balance, page?: InPage): Play | undefined {
   const id = new URLSearchParams(location.search).get('mission');
   if (id === 'free') return { seed: 1985 };
-  const store = storeOf(), g = loadProgress(store, CHAPTERS[0]?.start ?? []);
+  const store = storeOf(), g = loadProgress(store, OUTER.roster.start);
   const play = id ? playOf(store, g, id, table) : undefined;
   if (!play) showChapter(store, g, table, page);
   return play;

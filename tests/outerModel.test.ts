@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { chapterModel, onScreen, pinOf, resultModel, showScreen, type Screen } from '../src/game/outerModel';
-import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
+import { CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 import { buyOffer, newProgress, recordPlay } from '../src/rules/progress';
 import type { Tally } from '../src/rules/tally';
 
@@ -13,26 +13,26 @@ const c = CHAPTERS[0]!, m1 = MISSIONS[c.missions[0]!]!;
 
 describe('the chapter screen', () => {
   it('opens the first mission only, its pips hollow, the offers out of reach', () => {
-    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions.map(t => t.isOpen)).toEqual(c.missions.map((_, k) => k === 0));
     expect(v.missions[0]).toMatchObject({ isNext: true, stars: [false, false, false] });
     expect(v.offers.every(o => !o.canBuy)).toBe(true);
   });
 
   it('after a win: its stars kept, the next open, an offer bought with the pay', () => {
-    let g = recordPlay(newProgress(c.start ?? []), OUTER, c, m1.id, { won: true, stars: [true, true, false], kills: 0, unspent: 0 }, m1.pay);
+    let g = recordPlay(newProgress(OUTER.roster.start), OUTER, c, m1.id, { won: true, stars: [true, true, false], kills: 0, unspent: 0 }, m1.pay);
     g = { ...g, currency: g.currency + 1000 };
     const v = chapterModel(g, OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions[0]!.stars).toEqual([true, true, false]);
     expect(v.missions[1]).toMatchObject({ isOpen: true, isNext: true });
     const offer = v.offers.find(o => o.canBuy)!;
-    expect(chapterModel(buyOffer(g, c, offer.id), OUTER, CHAPTERS, MISSIONS, 0).offers.find(o => o.id === offer.id)!.isHad).toBe(true);
+    expect(chapterModel(buyOffer(g, OUTER.roster, offer.id), OUTER, CHAPTERS, MISSIONS, 0).offers.find(o => o.id === offer.id)!.isHad).toBe(true);
     // The tally: the stars got of all the chapter has to give.
     expect([v.stars, v.slots]).toEqual([2, 3 * c.missions.length]);
   });
 
   it('pins each mission at its own place on the map: its file’s, else its turn’s, always on the sheet', () => {
-    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions.map(t => t.pin)).toEqual(c.missions.map(id => (MISSIONS[id] as { pin?: [number, number] }).pin));
     expect(new Set(v.missions.map(t => t.pin.join())).size).toBe(c.missions.length);
     const turns = [0, 1, 2, 3].map(j => pinOf(undefined, j));
@@ -41,7 +41,7 @@ describe('the chapter screen', () => {
   });
 
   it('gives each mission its own place on the ground, the entry it adds, and the chapter its gate', () => {
-    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0), places = v.missions.map(t => t.entry?.join());
+    const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0), places = v.missions.map(t => t.entry?.join());
     expect(places.every(Boolean)).toBe(true);
     expect(new Set(places).size).toBe(c.missions.length);
     expect(v.missions[0]!.entry).toEqual(Object.values(m1.entries)[0]);
@@ -80,12 +80,12 @@ describe('the screen followed (the sound’s hook)', () => {
 });
 
 describe('what the dressed screens read', () => {
-  it('a short name per mission, the chapter’s year, its stands (its start, then its shop), the run’s time', () => {
-    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+  it('a short name per mission, the chapter’s year, its stands (the game’s start, then its shop), the run’s time', () => {
+    const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0);
     for (const t of v.missions) expect(t.name, t.id).toMatch(/^[A-Z]+$/);
     expect(v.year).toBe(1985);
-    // (One stand per type: the chapter's start, owned, then the types it sells (the owner, 2026-11-30).)
-    expect(v.offers.map(o => o.id)).toEqual([...(c.start ?? []), ...c.offers.map(o => o.id)]);
+    // (One stand per type: the game's start, owned, then the types it sells (the owner, 2026-11-30).)
+    expect(v.offers.map(o => o.id)).toEqual([...OUTER.roster.start, ...OUTER.roster.offers.map(o => o.id)]);
     expect(v.offers.filter(o => o.kind === 'start').every(o => o.isHad)).toBe(true);
     const t = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;
     const p = { won: true, stars: [true, true, true], kills: 0, unspent: 0, time: 412.3 }, g = newProgress([]);
@@ -93,9 +93,22 @@ describe('what the dressed screens read', () => {
   });
 });
 
+describe('every chapter’s table', () => {
+  it('shows the nine unit types’ stands, the game’s roster, owned by the progress alike on every table (the owner, 2026-11-30: "available on all tables")', () => {
+    const g = { ...newProgress(OUTER.roster.start), currency: 1e6, unlocked: [...OUTER.roster.start, 'viper'] };
+    const tables = OUTER.chapters.map((_, k) => chapterModel(g, OUTER, CHAPTERS, MISSIONS, k, TREES));
+    for (const [k, v] of tables.entries()) {
+      expect(v.offers, OUTER.chapters[k]).toHaveLength(9);
+      expect(v.offers.map(o => [o.id, o.isHad, o.canBuy]), OUTER.chapters[k]).toEqual(tables[0]!.offers.map(o => [o.id, o.isHad, o.canBuy]));
+      expect(v.trees.map(t => t.asset).sort(), OUTER.chapters[k]).toEqual(v.offers.map(o => o.id).sort());
+    }
+    expect(tables[0]!.offers.filter(o => o.isHad).map(o => o.id)).toEqual([...OUTER.roster.start, 'viper']);
+  });
+});
+
 describe('the stars as words and figures on the screens', () => {
   it('the chapter’s tiles carry each mission’s, the result its run’s', () => {
-    const v = chapterModel(newProgress(c.start ?? []), OUTER, CHAPTERS, MISSIONS, 0);
+    const v = chapterModel(newProgress(OUTER.roster.start), OUTER, CHAPTERS, MISSIONS, 0);
     expect(v.missions[0]!.starViews.map(s => s.target)[0]).toBe('TO END');
     expect(v.missions[0]!.starViews).toHaveLength(3);
     const t = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 5, spent: 0, strikes: [], open: 0 } as unknown as Tally;

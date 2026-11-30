@@ -19,7 +19,7 @@
 
 import * as THREE from 'three/webgpu';
 import { float, max, min, mix, mx_noise_float, select, texture, vec2, vec3, vec4 } from 'three/tsl';
-import { fireColour, flight, upDir, WIND, type ParticleSpec } from './gpuFx';
+import { fireColour, flight, fxSunTurn, upDir, WIND, type ParticleSpec } from './gpuFx';
 
 type N<T extends string = 'float'> = THREE.Node<T>;
 
@@ -29,7 +29,10 @@ const SMOKE = vec3(0.035, 0.032, 0.03), EARTH = vec3(0.11, 0.08, 0.05), SUN = ve
 const wind = vec3(WIND[0], 0, -WIND[1]);
 /** The column: how long it is fed, s, a puff every this many s, each puff's life, s, its rise over the scale, /s; the
  * ground fires' life, s. */
-export const COLUMN = { s: 9, every: 0.45, life: 13, rise: 0.36 } as const, FIRES_S = 16;
+export const COLUMN = { s: 5, every: 0.55, life: 8, rise: 0.36 } as const, FIRES_S = 12;
+/** A baked card's turn on the screen: the sun's (gpuFx.ts fxSunTurn: lit from the real sun, turning with the world as
+ * the camera goes round) and a jitter of its own of at most `spread` rad either way, from its random number `r`. */
+const sunTurned = (r: N, spread = 0.45) => fxSunTurn.add(r.sub(0.5).mul(spread * 2));
 /** The longest any layer lives after its blast, s (booms.ts keeps a blast this long). */
 export const BLAST_S = COLUMN.s + COLUMN.life + 1;
 
@@ -106,7 +109,7 @@ export const fireball = (tex: THREE.Texture, count = 6): ParticleSpec => ({
     const off = vec3(rnd(2).sub(0.5), rnd(3).mul(0.5), rnd(4).sub(0.5)).mul(scale.mul(0.5));
     const at = origin.add(select(main, vec3(0, 0, 0), off)).add(vec3(0, scale.mul(0.35).add(scale.mul(0.7).mul(life)), 0)).add(wind.mul(t.mul(0.6)));
     const size = scale.mul(select(main, float(1.9), float(1.1).add(rnd(5).mul(0.5)))).mul(float(0.4).add(t.mul(-7).exp().oneMinus().mul(0.6)));
-    return { at, size, life, turn: rnd(6).mul(6.28), data: vec4(rnd(7), 0, 0, 0) };
+    return { at, size, life, turn: sunTurned(rnd(6)), data: vec4(rnd(7), 0, 0, 0) };
   },
   fragment: ({ q, life }) => {
     const s = frame(tex, q, life.mul(0.95)), fade = float(1).sub(life.smoothstep(0.8, 1)), c = baked(s, SMOKE, 1.3);
@@ -212,7 +215,7 @@ export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
     const t = age.sub(float(0.1).add(rnd(0).mul(0.1))).max(0), v = upDir(rnd(1), rnd(2), 0.45).mul(scale.mul(float(1.0).add(rnd(3).mul(0.9))));
     const at = flight(origin, v, 2.4, 4, t).add(wind.mul(t.mul(0.6)));
     const life = t.div(float(3).add(rnd(5).mul(2)));
-    return { at, size: scale.mul(float(0.3).add(rnd(4).mul(0.15))).mul(float(0.5).add(float(1).sub(t.mul(-1.5).exp()).mul(1.7))), life, turn: rnd(6).mul(6.28), data: vec4(rnd(7), 0, 0, 0) };
+    return { at, size: scale.mul(float(0.3).add(rnd(4).mul(0.15))).mul(float(0.5).add(float(1).sub(t.mul(-1.5).exp()).mul(1.7))), life, turn: sunTurned(rnd(6)), data: vec4(rnd(7), 0, 0, 0) };
   },
   fragment: ({ q, life }) => {
     const s = frame(tex, q, life.mul(0.9)), fade = float(1).sub(life.smoothstep(0.55, 1)), c = baked(s, EARTH.mul(0.32));
@@ -226,15 +229,21 @@ export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
  * foot lit by the fires. */
 export const column = (tex: THREE.Texture, count = Math.ceil(COLUMN.s / COLUMN.every)): ParticleSpec => ({
   count, lifeS: BLAST_S, lift: 0.3, order: 7, thins: true,
-  vertex: ({ origin, age, scale, rnd, pid }) => {
-    const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), life = t.div(COLUMN.life).mul(float(0.9).add(rnd(4).mul(0.2)));
+  vertex: ({ origin, age, scale, rnd, pid, busy }) => {
+    // (A carpet's or a stick's many blasts feed fewer puffs each, by the share their sparks are thinned to (`busy`): two
+    // dozen full columns side by side stood as one wall.)
+    const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), fed = rnd(9).lessThan(busy.mul(0.7).add(0.3));
+    const life = select(fed, t.div(COLUMN.life).mul(float(0.9).add(rnd(4).mul(0.2))), float(2));
     const rise = scale.mul(COLUMN.rise).mul(t).mul(float(1).sub(life.mul(0.4)));
     const at = origin.add(wind.mul(t.mul(1.2))).add(vec3(rnd(1).sub(0.5).mul(scale.mul(0.3)), scale.mul(0.45).add(rise), rnd(2).sub(0.5).mul(scale.mul(0.3))));
-    const size = scale.mul(float(0.55).add(life.sqrt().mul(1.35))).mul(float(0.8).add(rnd(3).mul(0.4)));
-    return { at, size, life, turn: rnd(5).mul(6.28).add(t.mul(rnd(7).sub(0.5).mul(0.3))), data: vec4(age, rnd(6), 0, 0) };
+    const size = scale.mul(float(0.35).add(life.sqrt().mul(0.55))).mul(float(0.8).add(rnd(3).mul(0.4)));
+    // (A slow roll of its own, a tenth of a turn over its life at most, so the light stays the sun's.)
+    return { at, size, life, turn: sunTurned(rnd(5)).add(t.mul(rnd(7).sub(0.5).mul(0.08))), data: vec4(age, rnd(6), 0, 0) };
   },
   fragment: ({ q, life, data }) => {
-    const s = frame(tex, q, life.mul(0.92).add(0.04)), fade = life.smoothstep(0, 0.04).mul(float(1).sub(life.smoothstep(0.7, 1))).mul(0.97);
+    // (Thinner than it was: a carpet's columns in a town stood as one black wall over half of it and its ring, the owner's
+    // shots of 2026-11-30; the play under it stays readable through it.)
+    const s = frame(tex, q, life.mul(0.92).add(0.04)), fade = life.smoothstep(0, 0.04).mul(float(1).sub(life.smoothstep(0.55, 1))).mul(0.5);
     const foot = float(1).sub(life.smoothstep(0, 0.06)).mul(float(1).sub(data.x.smoothstep(FIRES_S - 4, FIRES_S))).mul(float(1).sub(s.y.mul(4)).max(0));
     const c = baked(s, SMOKE), glow = vec3(0.62, 0.095, 0.0).mul(foot).mul(s.w).mul(0.35);
     return { rgb: c.lit.add(glow).mul(fade), a: s.w.mul(fade), glow: glow.mul(fade) };
