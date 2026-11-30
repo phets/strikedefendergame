@@ -88,7 +88,7 @@ function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.Instanc
 
 /** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (once
  * the wreck parts are loaded by `loadParts`: `ready`). */
-export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts) {
+export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts, isWater: (x: number, y: number) => boolean = () => false) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
   // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).
@@ -190,10 +190,12 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
       pc.angle += pc.spin * dt;
       if (pc.z > lowest) return;
       pc.z = lowest;
+      // (On water it does not bounce or lie: it sinks at once, the owner's floating rocks of 2026-11-30.)
+      const wet = isWater(pc.x, pc.y);
       // A bounce while it hits hard; else it slides and lies.
-      if (pc.vz < -5) { pc.vz = -pc.vz * DEBRIS.bounce; pc.vx *= 0.6; pc.vy *= 0.6; pc.spin *= 0.6; return; }
+      if (pc.vz < -5 && !wet) { pc.vz = -pc.vz * DEBRIS.bounce; pc.vx *= 0.6; pc.vy *= 0.6; pc.spin *= 0.6; return; }
       pc.vz = 0;
-      pc.rest = time;
+      pc.rest = wet ? time - DEBRIS.lie : time;
     }
     const k = Math.max(0, 1 - DEBRIS.slide * dt);
     pc.vx *= k; pc.vy *= k; pc.spin *= k;
