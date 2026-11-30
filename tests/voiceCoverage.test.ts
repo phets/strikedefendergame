@@ -30,6 +30,8 @@ function missing(events: RadioEventLike[], missionId: string): string[] {
 
 describe('the radio voices cover every event', () => {
   for (const m of Object.values(MISSIONS)) {
+    // (A mission whose lines wait for the sound push, the owner's decision of 2026-11-30: owed, not missing.)
+    if (m.voice === 'pending') { it.todo(`in ${m.id}: its lines are owed to the sound push`); continue; }
     it(`in ${m.id}`, () => {
       const ev = (o: Record<string, unknown>): RadioEventLike => ({ t: 0, priority: 2, by: 'control', is: 'none', ...o });
       const out: RadioEventLike[] = [];

@@ -1,0 +1,184 @@
+{
+  "id": "harz-2",
+  "name": "DAM",
+  "seed": 62,
+  "pin": [
+    0.42,
+    0.18
+  ],
+  "look": {
+    "hour": 15,
+    "weather": "mist",
+    "camera": "frame"
+  },
+  "patch": "patch-eckerdam",
+  "position": {
+    "x": -1504,
+    "y": 7181
+  },
+  "entries": {
+    "crest": [
+      -811,
+      6860
+    ],
+    "reservoir": [
+      -150,
+      6700
+    ]
+  },
+  "landings": {
+    "reservoir": [
+      -840,
+      6690
+    ]
+  },
+  "waves": {
+    "first": 40,
+    "every": 50,
+    "list": [
+      {
+        "entry": "crest",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "reservoir",
+        "mix": [
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "crest",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "crest",
+        "mix": [
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "reservoir",
+        "mix": [
+          "pt76",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60"
+        ]
+      },
+      {
+        "entry": "crest",
+        "mix": [
+          "bmp2",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "reservoir",
+        "mix": [
+          "pt76",
+          "btr60",
+          "pt76",
+          "pt76",
+          "btr60",
+          "pt76",
+          "btr60",
+          "pt76"
+        ],
+        "before": 25
+      },
+      {
+        "entry": "crest",
+        "mix": [
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72",
+          "zsu234"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 300
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "weasel",
+    "cobra",
+    "c130",
+    "pig"
+  ],
+  "stars": [
+    {
+      "is": "thrift",
+      "x": 3600
+    },
+    {
+      "is": "early",
+      "n": 2
+    }
+  ],
+  "thirdStarNeeds": "pig-bombs",
+  "pay": {
+    "win": 200,
+    "star": 70
+  },
+  "spoken": {
+    "crest": "over the dam",
+    "reservoir": "across the reservoir"
+  },
+  "spokenAt": {
+    "main": "the valley road"
+  },
+  "voice": "pending",
+  "roofs": {
+    "least": 12,
+    "why": "The Ecker dam stands in forest, as the real one does: 14 roofs near its roads, enough for the C-130's drops (the lead, 2026-11-30: a weaker HERK here is fair, its third star is the PIG's)."
+  }
+}

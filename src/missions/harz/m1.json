@@ -1,0 +1,139 @@
+{
+  "id": "harz-1",
+  "name": "SUMMIT",
+  "seed": 61,
+  "pin": [
+    0.5,
+    0.42
+  ],
+  "look": {
+    "hour": 9,
+    "weather": "clear",
+    "camera": "frame"
+  },
+  "patch": "patch-brocken",
+  "position": {
+    "x": 2023,
+    "y": 1489
+  },
+  "entries": {
+    "summit": [
+      1926,
+      2078
+    ]
+  },
+  "waves": {
+    "first": 40,
+    "every": 70,
+    "list": [
+      {
+        "entry": "summit",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "summit",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "summit",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "summit",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "summit",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "summit",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      }
+    ]
+  },
+  "economy": {
+    "start": 400
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "weasel",
+    "cobra",
+    "c130"
+  ],
+  "stars": [
+    {
+      "is": "multiKill",
+      "n": 3,
+      "k": 3
+    },
+    {
+      "is": "noLoss",
+      "n": 0
+    }
+  ],
+  "thirdStarNeeds": "heavy-barrage",
+  "pay": {
+    "win": 200,
+    "star": 70
+  },
+  "spoken": {
+    "summit": "down from the summit"
+  },
+  "spokenAt": {
+    "main": "the foot of the hairpins"
+  },
+  "voice": "pending"
+}
