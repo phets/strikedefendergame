@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { signOf, starsEarned, type Chapter, type OuterRules } from '../rules/chapter';
+import { starsEarned, type Chapter, type OuterRules } from '../rules/chapter';
 import type { Mission } from '../rules/mission';
 import { chapterStars, isChapterOpen, isMissionOpen, payOf, type Played, type Progress } from '../rules/progress';
 import { figureOf, isMet, targetOf, type Condition } from '../rules/stars';
@@ -42,9 +42,9 @@ export function pinOf(m: Pinned | undefined, j: number): [number, number] {
   return [Math.min(0.96, Math.max(0.04, x)), Math.min(0.86, Math.max(0.06, y))];
 }
 
-/** An offer on the chapter screen: its id, kind and price, whether it is had and whether it can be bought now, and
- * for an upgrade the asset it changes and its sign (a pictogram's name, from what it does: src/rules/chapter.ts signOf). */
-export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean; asset?: string; picto?: string }
+/** A stand on the chapter screen: its unit type's id, its kind (`start`: a type the chapter starts with, else the
+ * shop's `aircraft` or `battery`), its price, whether it is had and whether it can be bought now. */
+export interface OfferTile { id: string; kind: string; price: number; isHad: boolean; canBuy: boolean; asset?: string }
 
 /** The chapter screen. */
 export interface ChapterModel {
@@ -69,7 +69,9 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
-  const offers = c.offers.map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price, ...(o.asset ? { asset: o.asset } : {}), ...(o.kind === 'upgrade' ? { picto: signOf(o) } : {}) }));
+  // (The chapter's stands: the types it starts with, then those it sells (the owner, 2026-11-30: one stand per type,
+  // where each is bought and upgraded); each owned once the progress has it.)
+  const offers = [...(c.start ?? []).map(id => ({ id, kind: 'start', price: 0 })), ...c.offers].map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
   return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, stateOf(g, t), g.currency)) };
 }

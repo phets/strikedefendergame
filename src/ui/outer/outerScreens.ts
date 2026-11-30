@@ -25,7 +25,6 @@ import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit } from '../kit';
 import consoleSheet from '../styles/console.outer.css?inline';
 import againGlyph from '../glyphs/again.svg?raw';
-import armourGlyph from '../glyphs/armour.svg?raw';
 import chapterGlyph from '../glyphs/chapter.svg?raw';
 import condAircraftGlyph from '../glyphs/cond-aircraft.svg?raw';
 import condAirdefenceGlyph from '../glyphs/cond-airdefence.svg?raw';
@@ -38,12 +37,9 @@ import condThriftGlyph from '../glyphs/cond-thrift.svg?raw';
 import condTimeGlyph from '../glyphs/cond-time.svg?raw';
 import crossGlyph from '../glyphs/cross.svg?raw';
 import currencyGlyph from '../glyphs/currency.svg?raw';
-import denseGlyph from '../glyphs/dense.svg?raw';
 import lockGlyph from '../glyphs/lock.svg?raw';
 import nextGlyph from '../glyphs/next.svg?raw';
 import playGlyph from '../glyphs/play.svg?raw';
-import rearmGlyph from '../glyphs/rearm.svg?raw';
-import roundsGlyph from '../glyphs/rounds.svg?raw';
 import tickGlyph from '../glyphs/tick.svg?raw';
 import sheet from './outer.css?inline';
 import { useOuterPlates } from './outerPlates';
@@ -64,10 +60,6 @@ const onMap = (meta: MapMeta, [x, y]: readonly [number, number]): [number, numbe
 
 /** The model (the baked portraits' key, src/ui/kit.ts `data-art`) of the portrait at `url`. */
 const artOf = (url: string | undefined) => Object.keys(PORTRAITS).find(k => PORTRAITS[k] === url) ?? '';
-
-/** An upgrade's pictogram by its sign (src/rules/chapter.ts signOf): one more pass, a denser pattern, a tougher
- * airframe, a quicker turnaround; another aircraft is its portrait with +1. */
-const PICTOS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries({ rounds: roundsGlyph, dense: denseGlyph, armour: armourGlyph, rearm: rearmGlyph }).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]));
 
 /** An upgrade's pictogram (a card with a plus) until each has its own. */
 const UPGRADE = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>';
@@ -150,9 +142,6 @@ function glyph(name: keyof typeof GLYPHS, cls = '', width = 2.3, filter = ''): s
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${filter ? `<g filter="url(#${filter})">${body}</g>` : body}</svg>`;
 }
 
-/** A drawing's SVG from its body (24-unit grid, in the colour of the text). */
-const drawing = (body: string, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-
 /** Seconds as the sheet's time: m:ss. */
 const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 
@@ -202,19 +191,14 @@ function missionTag(t: MissionTile, j: number, meta: MapMeta | undefined): strin
     + `<div class="slip paper"><div class="no">${t.n}</div><div class="nm${name.length > 7 ? ' long' : ''}">${name === `${t.n}` ? '' : name}</div><div class="stars"></div></div>${glyph('lock', 'lockmark')}<i class="pin"></i></button>`;
 }
 
-/** An offer on the table: its picture on a screen (an aircraft's or a battery's portrait on glass in a metal card; an
- * upgrade's pictogram on a paper card), its name, its price on a hanging tag, and the tick stamped on it once it is
- * bought. (The padlock, the lamp and OWNED are for a style whose offers are modules with a price window.) */
+/** An offer on the table: its unit's portrait on glass in a metal card, its name, its price on a hanging tag, and the
+ * tick stamped on it once it is bought. (The padlock, the lamp and OWNED are for a style whose offers are modules with a
+ * price window.) */
 function offerCard(o: OfferTile, j: number): string {
-  const name = o.id.replace(/-/g, ' ').toUpperCase(), isCard = o.kind === 'upgrade', picture = isCard ? undefined : portraitOf(o.id);
-  // An upgrade's unit: the asset it changes, else the unit its id names (a second aircraft's). Its short name is the
-  // unit's (with +1 for one more of it: its portrait says the rest, its pictogram what is added), else its last word.
-  const words = name.split(' '), unit = isCard ? o.asset ?? o.id.split('-').find(w => portraitOf(w)) : undefined, whose = unit ? portraitOf(unit) : undefined;
-  const isMore = isCard && o.picto === 'aircraft', short = unit ? `${unit.toUpperCase()}${isMore ? ' +1' : ''}` : words[words.length - 1]!;
-  const shown = picture ? `<img data-src="${picture}" data-art="${artOf(picture)}" alt="" draggable="false">`
-    : isCard ? `${whose ? `<img class="whose cx" data-src="${whose}" data-art="${artOf(whose)}" alt="" draggable="false">` : ''}${drawing(PICTOS[o.picto ?? ''] ?? GLYPHS.upgrade, 'pic')}` : glyph('cond-aircraft', 'pic');
-  return `<button class="offer ${isCard ? 'card' : 'unit'}${isMore ? ' more' : ''}" data-offer="${o.id}" data-sound="buy" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
-    + `<div class="body"><div class="screen ${isCard ? 'paper' : 'frame'}">${isCard ? '' : '<div class="glass kit-glass"></div>'}${shown}${isMore ? '<b class="badge cx">+1</b>' : ''}${glyph('lock', 'shut cx')}</div><div class="name${isCard ? '' : ' light'}${name.length > 8 ? ' long' : ''}"><span class="full">${name}</span><span class="short cx">${short}</span></div></div>`
+  const name = o.id.replace(/-/g, ' ').toUpperCase(), picture = portraitOf(o.id), words = name.split(' '), short = words[words.length - 1]!;
+  const shown = picture ? `<img data-src="${picture}" data-art="${artOf(picture)}" alt="" draggable="false">` : glyph('cond-aircraft', 'pic');
+  return `<button class="offer unit" data-offer="${o.id}" data-sound="buy" style="--tilt:${OFFER_TILT[j % OFFER_TILT.length]}deg;--tt:${PRICE_TILT[j % PRICE_TILT.length]}deg;animation-delay:${80 + j * 40}ms">`
+    + `<div class="body"><div class="screen frame"><div class="glass kit-glass"></div>${shown}${glyph('lock', 'shut cx')}</div><div class="name light${name.length > 8 ? ' long' : ''}"><span class="full">${name}</span><span class="short cx">${short}</span></div></div>`
     + `<div class="tag"><i class="led cx"></i><b>${o.price}</b><em class="cx">OWNED</em></div>`
     + '<svg class="stamp" viewBox="0 0 90 90"><g filter="url(#loop-ink)" fill="none" stroke="#2f8a3c" stroke-linecap="round" stroke-linejoin="round"><circle cx="45" cy="45" r="38" stroke-width="6"/><path d="M26 47l13 13 26-30" stroke-width="9"/></g></svg></button>';
 }

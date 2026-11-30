@@ -52,13 +52,15 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   columns run behind their lenses (through them, they showed across the faces); tags sized to their content
   (`drawTag` returns its width and lines; the card and its texture's repeat follow); the tag's paper 2.5 mm clear of its
   backing (nearer, they fought in the depth); the blur's taps skip the tree's pixels (else a halo doubled the tags'
-  edges); the unit whose tree is up rises 6 cm off its stand over a warm ring of light (tableScene.ts).
-  Round 4 (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"; one tree at a time): the shelf shows one stand per
-  unit type (`shelfUnits.ts`: sold units as their offers, a unit only upgraded (the HOG) as its own owned stand, the
-  extra-stand and upgrade cards left off the view until Gameplay removes them from the shop data), eight across a
-  centred span (SHELF in tableScene.ts); the tree smaller (TREE in treeLook.ts), straight above its unit (no lean: the
-  `leanOf`/`CROWN_X` of rounds 2–3 are gone); a press on another stand drops the tree up before the next grows
-  (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  edges); a warm ring of light round the stand whose tree is up (tableScene.ts).
+  Round 4–5 (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"; one tree at a time; the shop data of #316): the
+  shelf's stands are the chapter's `start` then its offers (`outerModel.ts chapterModel`, kind `start` for the first),
+  one per unit type, nine on GEISA, owned once `progress.unlocked` has the id; no upgrade cards anywhere (outerModel,
+  outerScreens and missions/index.ts no longer read the old upgrade offers' signs). The tree is smaller (TREE in
+  treeLook.ts) and straight above its unit; a press on another stand drops the tree up before the next grows
+  (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. The unit at the
+  tree's foot is picked as on the battle shelf: shelfMotion.ts `holdPose` for an aircraft, shelf.ts `aimParts` and
+  `spinParts` (exported from the battle shelf, shared, not copied) for a gun's aim and the propellers. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
   visibility now checks every parent (`isShown`).
 - **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
   frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame

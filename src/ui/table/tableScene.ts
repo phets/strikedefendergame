@@ -11,7 +11,8 @@
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
  * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
  *   the shelf (`treeUp`), dropped back into it.
- * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (shelfUnits.ts), its tag in front
+ * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (the chapter's
+ *   start, then its shop's), its tag in front
  *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
  *
  * Everything shown comes from the chapter's model (src/game/outerModel.ts) and its missions' files; `show` draws a new
@@ -35,7 +36,6 @@ import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { stepsOf, type Pickable } from './treeLook';
-import { shelfUnits } from './shelfUnits';
 import { aimParts, movingOf, spinParts, type Moving } from '../shelf/shelf';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
@@ -44,9 +44,9 @@ import type { TreeView } from '../../rules/trees';
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
 /** The start key's size and place (x, z) on the table, m. */
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
-/** The shelf's middle (z), and the room its stands share along it (x from, x to), m: eight units (the owner,
+/** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
  * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
-const SHELF = { z: 0.74, x0: -1.02, x1: 0.74 } as const;
+const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
 /** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
 const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
 
@@ -127,17 +127,14 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
   return { stand, ring, seat: part('seat').position.y };
 }
 
-/** The model, the unit's short name, what an upgrade adds (a pictogram's name, or "+1"), and the unit type (its asset
- * row's id: its upgrade tree's) of offer `o`. */
+/** The model, the short name and the unit type (its asset row's id: its upgrade tree's) of stand `o`. */
 function offerLook(o: OfferTile): { model?: string; name: string; adds: string; unit: string } {
-  const unit = o.asset ?? o.id.split('-').find(w => MODEL_OF[w] || PIECE_OF[w]) ?? o.id;
-  const model = MODEL_OF[unit] ?? PIECE_OF[unit];
-  if (o.kind !== 'upgrade') return { ...(model ? { model } : {}), name: o.id.replace(/-/g, ' ').toUpperCase(), adds: '', unit };
-  return { ...(model ? { model } : {}), name: unit.toUpperCase(), adds: o.picto === 'aircraft' ? '+1' : hasGlyph(o.picto ?? '') ? o.picto! : 'upgrade', unit };
+  const unit = o.id, model = MODEL_OF[unit] ?? PIECE_OF[unit];
+  return { ...(model ? { model } : {}), name: unit.replace(/-/g, ' ').toUpperCase(), adds: '', unit };
 }
 
-/** The shelf's stands of model `m`: one per unit type (shelfUnits.ts). */
-const standsOf = (m: ChapterModel): OfferTile[] => shelfUnits(m.offers, o => offerLook(o).unit, u => !!(MODEL_OF[u] ?? PIECE_OF[u]));
+/** The shelf's stands of model `m`: one per unit type, the chapter's start then its shop's (outerModel.ts). */
+const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
 
 /** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
  * length: back (the models' noses are toward -z), to the side and a little lower, in echelon; and the pair's heading
@@ -476,13 +473,13 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const grown = tree?.grown() ?? 0, up = treeAt ? shelf.get(treeAt) : undefined;
       glow.visible = !!up && grown > 0.01;
       if (up) { glow.position.set(up.spin.position.x, TABLE.top + 0.026, up.spin.position.z); glow.scale.setScalar(0.6 + 0.4 * grown); }
-      const dt = Number.isNaN(heldAt) ? 0 : Math.min(0.1, Math.max(0, t - heldAt));
+      const heldDt = Number.isNaN(heldAt) ? 0 : Math.min(0.1, Math.max(0, t - heldAt));
       heldAt = t;
       for (const [, s] of shelf) {
         s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
         s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
-        hold(s, s === up, t, dt);
+        hold(s, s === up, t, heldDt);
       }
     },
     flatten(ex, fade) {

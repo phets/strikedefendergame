@@ -8,7 +8,7 @@
 //   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
 //   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
 //   trees:  the upgrade tree grown out of a shelf stand's unit (the game's trees, src/missions/trees.json; the trees'
-//           states mid-way and every stand bought, through the seeded save): each of the eight units' stands in turn
+//           states mid-way and every stand bought, through the seeded save): each of the nine units' stands in turn
 //           (the HOG's next lens picked, then bought), each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
@@ -304,10 +304,10 @@ try {
     const mid = (path, depth) => ({ standard: true, path, depth });
     // (Every stand bought, so each one's unit has its tree to grow; the trees mid-way.)
     const trees = { hog: mid('a', 1), viper: mid('b', 1), pig: { standard: true, path: null, depth: 0 }, buff: mid('a', 1), weasel: mid('b', 2), cobra: { standard: false, path: null, depth: 0 }, light: mid('a', 1), heavy: mid('a', 1), c130: { standard: true, path: null, depth: 0 } };
-    const unlocked = [...SEEDED.unlocked, 'pig', 'cobra', 'stand-7', 'weasel', 'buff', 'c130', 'hog-rounds', 'second-hog'];
+    const unlocked = [...new Set([...SEEDED.unlocked, 'hog', 'light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'])];
     // [name, the stand pressed (null: none, the frames' baseline), the lens picked]
-    // (The eight units' stands, one tree at a time; the HOG's next lens picked, then bought.)
-    const cases = [['none', null, null], ...['viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'].map(u => [u, u, null]), ['hog', 'hog', 'a:1']];
+    // (The nine units' stands, one tree at a time; the HOG's next lens picked, then bought.)
+    const cases = [['none', null, null], ['hog', 'hog', 'a:1'], ...['light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'].map(u => [u, u, null])];
     for (const [name, stand, pick] of cases.filter(c => !process.env.TREE_ONLY || process.env.TREE_ONLY.split(',').includes(c[0]))) {
       const page = await browser.newPage({ viewport: { width: W, height: H } });
       page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
