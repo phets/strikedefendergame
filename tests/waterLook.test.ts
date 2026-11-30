@@ -1,30 +1,33 @@
 /**
- * The water look study (a video game; src/render/ground/waterLook.ts): the switch's reading, the waves' slope map
- * (gentle, from the swell to the ripples), and that today's look gives no rival surface.
+ * The water (a video game; src/render/ground/waterLook.ts): the waves stay gentle and run from the swell to the
+ * ripples, the plain rungs keep the longest, and the surface is made with every part the ground needs.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import { float } from 'three/tsl';
-import { WAVES, waterLookOf, waterSurface } from '../src/render/ground/waterLook';
+import { PLAIN_WAVES, WAVES, waterDetail, waterSurface } from '../src/render/ground/waterLook';
 
-describe('the water look study', () => {
-  it('reads ?water=1..4 and nothing else', () => {
-    expect(waterLookOf('?water=3')).toBe(3);
-    expect(waterLookOf('?rung=0&water=1')).toBe(1);
-    expect(waterLookOf('')).toBe(0);
-    expect(waterLookOf('?water=5')).toBe(0);
-    expect(waterLookOf('?water=2.5')).toBe(0);
-  });
-
+describe('the water', () => {
   it('keeps the waves gentle and runs from the swell down to the ripples', () => {
     // (Summed, the steepest slope stays under about 35 degrees: no wave folds over.)
     expect(WAVES.reduce((a, w) => a + w.slope, 0)).toBeLessThan(0.7);
     for (let k = 1; k < WAVES.length; k++) expect(WAVES[k]!.length).toBeLessThan(WAVES[k - 1]!.length);
   });
 
-  it('leaves today\'s water to hardEdges.ts', () => {
-    expect(waterSurface(float(0), float(0), float(-5), 0)).toBeNull();
-    expect(waterSurface(float(0), float(0), float(-5), 2)).not.toBeNull();
+  it('keeps fewer, longer waves on the plain rungs', () => {
+    expect(PLAIN_WAVES).toBeGreaterThan(0);
+    expect(PLAIN_WAVES).toBeLessThan(WAVES.length / 2);
+    // (The plain rungs' shortest wave still spans several of the laptop's pixels from the battle's camera.)
+    expect(WAVES[PLAIN_WAVES - 1]!.length).toBeGreaterThan(5);
+    expect(waterDetail.value).toBe(1);
+  });
+
+  it('gives the ground its colour, light, roughness and slope', () => {
+    const w = waterSurface(float(0), float(0), float(-5));
+    expect(w.color).toBeTruthy();
+    expect(w.light).toBeTruthy();
+    expect(w.rough).toBeTruthy();
+    expect(w.slope).toBeTruthy();
   });
 });

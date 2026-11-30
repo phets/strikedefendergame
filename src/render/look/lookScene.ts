@@ -35,6 +35,7 @@ import { hedgesInPieces, plotTextures } from '../houses/gardens';
 import colorStrip from '../../../assets/ground/ground-color.jpg?url';
 import normalStrip from '../../../assets/ground/ground-normal.jpg?url';
 import roughStrip from '../../../assets/ground/ground-roughness.jpg?url';
+import { waterDetail } from '../ground/waterLook';
 
 /** Geisa's middle in the area's frame, m (50.7155 N, 9.9524 E): its patch's middle (the look pages' views are set
  * round it). */
@@ -404,6 +405,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     full ??= ground.material as THREE.Material;
     if (on && !lite) { const b = groundBake(ground, full as THREE.MeshStandardNodeMaterial, p); drawBake(renderer, b); lite = b.material; }
     (ground as THREE.Mesh).material = on ? lite! : full;
+    // (The water's detail by the rung's ground: the plain rungs' fewer waves, waterLook.ts.)
+    waterDetail.value = on ? 0 : 1;
     for (const h of houseMats) h.mesh.material = houses ? h.plain : h.full;
   };
   const prepareGroundLite = async () => {
@@ -438,7 +441,11 @@ function drawBake(renderer: THREE.WebGPURenderer, bake: GroundBake): void {
   const was = renderer.getRenderTarget(), tone = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setRenderTarget(bake.target);
+  // (The water baked with its plain sky, waterLook.ts.)
+  const detail = waterDetail.value;
+  waterDetail.value = 0;
   renderer.render(bake.scene, bake.camera);
+  waterDetail.value = detail;
   renderer.setRenderTarget(was);
   renderer.toneMapping = tone;
 }

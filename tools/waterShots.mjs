@@ -1,19 +1,19 @@
-// The water look study's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served
-// by vite (closed at the end), headless on the GPU, a save with Geisa done; for each look asked (`?water=N`, 0 today's)
-// the Lübeck harbour (luebeck-1) and the Ulster at Geisa (geisa-1) at fixed cameras: the battle's own view and close
-// ones. At each, a shot (<out>/<look>-<view>.webp) and the frames' GPU time (`?gputime`: the passes' timestamps
-// summed, the median of 90 frames), into <out>/report.json.
+// The water's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served by vite
+// (closed at the end), headless on the GPU, a save with Geisa done; the Lübeck harbour (luebeck-1) and the Ulster at
+// Geisa (geisa-1) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
+// and the frames' GPU time (`?gputime`: the passes' timestamps summed, the median of 90 frames), into
+// <out>/report.json under <label>.
 //
-//   node tools/waterShots.mjs <out folder> [looks, 0,1,2,3,4] [query, rung=0]      VIEW=1920x1080 by default;
-//   MISSIONS=luebeck-1 only those missions
+//   node tools/waterShots.mjs <out folder> [label, after] [query, rung=0]      VIEW=1920x1080 by default;
+//   MISSIONS=luebeck-1 only those missions (each mission's load is about a minute: the heavy queue cuts a job at 10)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { createServer } from 'vite';
 
-const out = process.argv[2], looks = (process.argv[3] ?? '0,1,2,3,4').split(',').map(Number), query = process.argv[4] ?? 'rung=0';
-if (!out) throw new Error('waterShots: node tools/waterShots.mjs <out folder> [looks] [query]');
+const out = process.argv[2], looks = [process.argv[3] ?? 'after'], query = process.argv[4] ?? 'rung=0';
+if (!out) throw new Error('waterShots: node tools/waterShots.mjs <out folder> [label] [query]');
 mkdirSync(out, { recursive: true });
 /** The fixed cameras by mission: the area's point, turn (rad), tilt (rad) and distance (m). */
 const VIEWS = {
@@ -47,7 +47,7 @@ try {
     // (Lübeck through the sand table, as a player comes to it; Geisa, its chapter done in the save, straight from the
     // page's address, as tools/busyMinute.mjs: the table's start was refused for it.)
     const direct = mission.startsWith('geisa');
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}&gputime&water=${look}${direct ? `&mission=${mission}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}&gputime${direct ? `&mission=${mission}` : ''}`, { waitUntil: 'load', timeout: 180000 });
     if (!direct) {
       await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
       await page.evaluate(m => window.__table.pick(m), mission);
@@ -68,7 +68,7 @@ try {
       await page.screenshot({ path: png });
       await sharp(png).webp({ quality: 88 }).toFile(join(out, `${look}-${name}.webp`));
       (report.looks[look] ??= {})[name] = gpu;
-      console.log(`waterShots: look ${look} ${name} gpu ${JSON.stringify(gpu)}`);
+      console.log(`waterShots: ${look} ${name} gpu ${JSON.stringify(gpu)}`);
     }
     await page.close();
   }
