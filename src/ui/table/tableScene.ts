@@ -36,6 +36,8 @@ import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { stepsOf, type Pickable } from './treeLook';
 import { shelfUnits } from './shelfUnits';
+import { aimParts, movingOf, spinParts, type Moving } from '../shelf/shelf';
+import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
@@ -52,7 +54,7 @@ const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110
  * area), its scale, and its roads to the position (in the relief's frame). */
 interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
 /** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
-interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
+interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -102,8 +104,8 @@ const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map
 
 /** The walnut stands, the battle shelf's own (3D models' packed/props/stands.glb): the owner's "wood everywhere". */
 const STANDS = new URL('../../../packed/props/stands.glb', import.meta.url).href;
-/** How far the unit whose upgrade tree is up rises off its stand, m. */
-const UNIT_LIFT_M = 0.06;
+/** The held pose of the unit whose upgrade tree is up (the battle shelf's pick, shelfMotion.ts holdPose). */
+const HELD = pose();
 /** The ring inlay's colours on a depot stand: near-black enamel, gold once the offer is bought. */
 const RING = { open: 0x0f0f0e, had: 0xa8842e } as const;
 
@@ -330,7 +332,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, ECHELON.back * length / 2);
       unit.add(wing);
     }
-    if (unit) { unit.position.y = seat; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
+    if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
@@ -347,13 +349,14 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
     scene.add(base, spin, card, lampMesh, hit);
     dressing.push(base, spin, card, lampMesh);
-    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1 });
+    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1, isGun, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
   }
 
   await nextFrame();
   // The upgrade tree, grown out of a stand's model when its stand is pressed.
   const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
-  // (The unit whose tree is up: lifted off its stand by UNIT_LIFT_M as the tree grows, a warm ring of light round its
+  // (The unit whose tree is up: picked as on the battle shelf (an aircraft lifts off and flies in place, a gun aims:
+  // the owner, 2026-11-30, "it must animate like when it is selected in battle"), a warm ring of light round its
   // stand's foot, so it is plain which unit owns the tree.)
   const glow = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), toneMapped: false }));
   glow.rotation.x = Math.PI / 2; glow.visible = false;
@@ -366,9 +369,9 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const st = treeAt ? shelf.get(treeAt) : undefined, v = treeAt ? treeOf(treeAt, next) : null;
     if (!st || !v) { tree?.show(null, null, null); return; }
     modelTop.setFromObject(st.unit ?? st.spin);
-    // (Measured as it stands now, less how far it is raised, plus the lift it is given: its top once risen.)
-    const raised = st.spin.position.y - (TABLE.top + 0.024);
-    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - raised + UNIT_LIFT_M, (modelTop.min.z + modelTop.max.z) / 2);
+    // (Measured as it stands now, less how far it is held up, plus the hold's lift: its top once picked.)
+    const raised = st.unit ? st.unit.position.y - st.seat : 0;
+    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - raised + (st.isGun ? 0 : FLY.up), (modelTop.min.z + modelTop.max.z) / 2);
     scene.worldToLocal(top);
     tree?.show(v, top, treePicked);
   };
@@ -388,6 +391,19 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     mesh.material = on ? kept.dark! : kept.lit;
   });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
+  let heldAt = NaN;
+  /** Stand `s`'s unit picked (`on`: its tree up) or let go, at `t` s, `dt` since the last frame: an aircraft lifts off
+   * and flies in place, its propellers turning; a gun traverses and raises its barrel (the battle shelf's pick,
+   * shelfMotion.ts and shelf.ts, shared). */
+  const hold = (s: Shelved, on: boolean, t: number, dt: number) => {
+    if (!s.unit || !s.parts || (!on && s.hold === 0)) return;
+    s.hold = Math.min(1, Math.max(0, s.hold + (on ? dt : -dt) / (s.isGun ? AIM.s : FLY.liftS)));
+    if (s.isGun) { aimParts(s.parts, s.hold); return; }
+    holdPose(s.hold, t, HELD);
+    s.unit.position.y = s.seat + HELD.y;
+    s.unit.rotation.set(0.12 + HELD.pitch - REST.pitch, HELD.yaw - REST.yaw, HELD.roll - REST.roll);
+    spinParts(s.parts, dt * s.hold);
+  };
   const self: TableScene = {
     group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
     treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
@@ -460,11 +476,13 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const grown = tree?.grown() ?? 0, up = treeAt ? shelf.get(treeAt) : undefined;
       glow.visible = !!up && grown > 0.01;
       if (up) { glow.position.set(up.spin.position.x, TABLE.top + 0.026, up.spin.position.z); glow.scale.setScalar(0.6 + 0.4 * grown); }
+      const dt = Number.isNaN(heldAt) ? 0 : Math.min(0.1, Math.max(0, t - heldAt));
+      heldAt = t;
       for (const [, s] of shelf) {
         s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
-        const lift = s === up ? UNIT_LIFT_M * grown : 0;
-        s.spin.position.y = TABLE.top + 0.024 + lift + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
+        s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
+        hold(s, s === up, t, dt);
       }
     },
     flatten(ex, fade) {
