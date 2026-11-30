@@ -14,6 +14,7 @@
  */
 import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
 import { placesNear, PLACE_REACH } from './ground';
+import { climbingRoutes } from './climb';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 
@@ -103,9 +104,10 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
- * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = []): { balance: Balance; battle: Battle } {
-  const balance = missionBalance(b, m, unlocked), routes = routesOf(g, balance);
+ * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts).
+ * With the table's `column.climb`, the area's `heightAt` gives each route its climbs (src/rules/climb.ts). */
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = [], heightAt?: (x: number, y: number) => number): { balance: Balance; battle: Battle } {
+  const balance = missionBalance(b, m, unlocked), routes = climbingRoutes(routesOf(g, balance), balance, heightAt);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
   balance.spots = placesNear(routes, places, PLACE_REACH);
   return { balance, battle: newBattle(routes, balance, m.seed) };

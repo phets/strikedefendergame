@@ -10,7 +10,9 @@
  * absent). */
 export interface Route { pts: [number, number][]; cum: number[]; length: number; to?: number;
   /** From the sea: how far, m from its start, it runs on the water to its landing (src/rules/water.ts); absent on land. */
-  water?: number }
+  water?: number;
+  /** The ground's height at each point, m (src/rules/climb.ts withHeights); absent when the battle reads no climbs. */
+  zs?: number[] }
 
 /** The route along `pts`. */
 export function routeOf(pts: [number, number][]): Route {
