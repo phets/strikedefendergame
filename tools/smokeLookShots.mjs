@@ -43,7 +43,7 @@ try {
   if (!direct) {
     // (A save with Geisa's chapter done, so the table offers the next one.)
     const won = { won: true, stars: [true, true, true], bestKills: 10 };
-    const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
+    const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1'].map(id => [id, won])) };
     await page.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, save);
   }
   await page.goto(`${pathToFileURL(resolve(file)).href}?${direct ? `mission=${mission}` : ''}${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`, { waitUntil: 'load', timeout: 180000 });
