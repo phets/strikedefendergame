@@ -11,9 +11,9 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 31,794 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
-| `middle` | 3,170 | the same nodes, simplified from the near level (its texture layout kept) |
-| `far` | 496 | the airframe and its surfaces; no pylons, launchers or stores |
+| `near` | 32,302 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
+| `middle` | 3,173 | the same nodes, simplified from the near level (its texture layout kept) |
+| `far` | 497 | the airframe and its surfaces; no pylons, launchers or stores |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at the middle of its length on the
   fuselage's axis. There is no gear: it is always flying.
@@ -26,12 +26,14 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 | `stabilator_L/R` | −25…25 | the all-moving tailplanes, about their spindles (1.30 m out, 13.25 m aft) |
 | `rudder` | −30…30 | positive: trailing edge left |
 
-- **`canopy`:** the canopy's glass alone, its own node (its bow and sill rails are the fuselage's), on its own blended
+- **`canopy`:** the canopy's glass alone, its own node, on its own blended
   material `f16_glass` (`adopt.json` `glass`: a dark tint at 0.45, smooth). Glass is the owner's choice of 2026-11-30.
+  The bubble is frameless over the pilot, as on the real one: its only bow stands upright behind the headbox, and a
+  thin sill runs along its foot, both in the body's grey (`kindColours` `frame`; the fuselage's).
 - **The cockpit,** under the glass, in the fuselage, as seen from outside (the owner: the volumes of a real F-16):
-  - the opening cut out of the body under the canopy, the tub's walls up to the sill;
-  - the coaming over the instrument panel; the head-up display's base, frame and two combiner glasses;
-  - the ACES II seat reclined 30° with its tall headbox;
+  - the opening cut out of the body under the canopy, the tub's walls up to the sill, the side consoles along them;
+  - the coaming over the instrument panel, wall to wall; the head-up display's base, frame and two combiner glasses;
+  - the ACES II seat reclined 30° with its tall headbox and the parachute pack behind;
   - the pilot, sitting high: helmet and dark visor, oxygen mask and hose, neck, shoulders and chest in the flight suit,
     the life vest and the harness's straps, the upper arms (`kindColours` in `adopt.json` colour them).
 - **Stores,** the build's own, each its own node with `extras.station`:
@@ -61,9 +63,10 @@ point at s 8.26 (plan line 46). Each profile is measured from the three-view (`t
 The wings, tailplanes and fin are thin NACA-section surfaces on the measured planforms. The tailplanes have their 10°
 anhedral. The ventral fins are canted 15°. The pitot has its probe.
 
-The nozzle is the F100's: 24 outer petals overlapping like scales, converging and ending in points; 24 inner,
-divergent petals in burnt metal; inside, the afterburner liner with its cooling rings, the flame holder's rings and
-struts, and the turbine's dark cone (each part a closed thin shell, so its faces look the right way).
+The nozzle is the F100's: 24 outer petals in dull light metal, every other one riding over its neighbours, converging
+and ending in points, a dark burnt cone showing in the gaps between them; 24 inner, divergent petals in burnt metal; inside, the afterburner liner with its cooling rings, the flame holder's rings and
+struts, and the turbine's dark cone (each part a closed thin shell, so its faces look the right way). The nozzle has
+twice the texels along each side of the rest (`adopt.json` `texelBoost`), as it is seen close behind.
 
 The drawing's span is 7 % short of its length, so the lateral sizes are scaled to the real 9.45 m span on their own.
 
@@ -80,16 +83,16 @@ stores, the gear and the pitot masked):
 - **Paint:** the USAF F-16 two-tone scheme (`adopt.json` `scheme` and `finish.topside`): FS 36270 medium grey overall,
   FS 36118 gunship grey on the topside. The dark runs over every upper surface from behind the canopy (its front edge
   curving forward along the strakes), down the sides to the strake's line. The fin, the underside and the wingtip rails
-  are medium grey, the radome darker. The colours are then graded darker and bluer (`finish.grade`, linear 0.70, 0.74,
-  0.80) toward the reference's read. References: the notes' `graphics-quality/models/f16/refs/` (PAINT.md, SOURCES.md).
+  are medium grey, the radome darker. The colours are then graded darker and a little warm (`finish.grade`, linear 0.76,
+  0.75, 0.715), since the battle's sky light adds blue: the wing tops read a nearly neutral grey, as in the 1987 photo. References: the notes' `graphics-quality/models/f16/refs/` (PAINT.md, SOURCES.md).
 - **Panels:** the three-view's own panel lines (`tools/panel_maps.py` → `f16_panels_plan.png`, `f16_panels_side.png`).
   - **Projection:** the plan view's lines go on the faces looking up or down, the side view's on those looking
     sideways, blended by the normal.
   - **The bake:** lines 1.2 cm wide, each as strong as it is long (long seams full, short ones faint, under 0.3 m
     left out), recessed grooves in the normal map; rivet rows 20 mm either side of the long seams, at 32 mm.
-  - **Patches:** each panel its own tone (±14 %) and sheen.
+  - **Patches:** each panel its own tone (±10 %) and sheen.
   - **Grime:** run aft from the seams on the upper faces, up to about half a metre.
-- **Weathering:** soot aft over the nozzle, grime streaks along the belly, edge wear, the occlusion baked.
+- **Weathering:** soot aft over the nozzle (not on the fin), grime streaks along the belly, edge wear, the occlusion baked.
 - **Markings:** low visibility, light grey on the dark topside, dark grey elsewhere:
   - the national insignia on the upper left and lower right wing;
   - USAF on the upper right and lower left wing;

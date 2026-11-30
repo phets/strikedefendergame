@@ -20,7 +20,8 @@ from mathutils import Vector
 OUT = sys.argv[sys.argv.index("--") + 1:][0]
 S0, H0 = 7.515, 1.86
 MATS = ["gen_skin", "gen_glass", "gen_black", "gen_steel", "gen_store_white", "gen_seeker", "gen_seat", "gen_suit",
-        "gen_vest", "gen_harness", "gen_helmet", "gen_visor", "gen_mask", "gen_hud", "gen_band_yellow", "gen_nozzle", "gen_liner"]
+        "gen_vest", "gen_harness", "gen_helmet", "gen_visor", "gen_mask", "gen_hud", "gen_band_yellow", "gen_nozzle", "gen_liner",
+        "gen_frame", "gen_burnt"]
 M = {k: i for i, k in enumerate(MATS)}
 
 
@@ -289,23 +290,23 @@ def fairing(bm):
 
 
 def canopy_bow(bm):
-    """The canopy's frame: its bow between its forward and aft parts (its top at s 5.5, its foot 0.15 m ahead, the side
-    view), and along its foot a thin dark strip hugging the body, from the glass down onto the skin."""
+    """The canopy's frame: the bubble itself is frameless (one piece over the pilot); its only bow stands behind the
+    seat's headbox (s 5.97, upright), and along its foot a thin sill hugging the body, both in the body's grey."""
     rings = []
-    for s in (5.50, 5.545):
+    for s in (5.95, 5.99):
         zt, w = smooth_table(CAN_TOP, s), lerp_table(CAN_W, s)
         zs = body_top(s, w) - 0.01
-        arc = superq(0, zs, w + 0.008, max(zt - zs, 0.005) + 0.008, 2.3, 0, math.pi, 13)
-        rings.append([bm.verts.new(P(s - 0.15 * (1 - (b - zs) / max(zt - zs, 0.01)), a, b)) for a, b in arc])
-    loft(bm, rings, M["gen_black"], closed=False)
+        arc = superq(0, zs, w + 0.006, max(zt - zs, 0.005) + 0.006, 2.3, 0, math.pi, 13)
+        rings.append([bm.verts.new(P(s, a, b)) for a, b in arc])
+    loft(bm, rings, M["gen_frame"], closed=False)
     for side in (1, -1):
         strip = []
         for s in [3.36 + (6.6 - 3.36) * i / 32 for i in range(33)]:
             w = lerp_table(CAN_W, s)
-            pts = [(w - 0.035, body_top(s, w - 0.035) + 0.004), (w + 0.006, body_top(s, w + 0.006) + 0.004),
-                   (w + 0.004, body_top(s, w) + 0.022)]
+            pts = [(w - 0.012, body_top(s, w - 0.012) + 0.003), (w + 0.004, body_top(s, w + 0.004) + 0.003),
+                   (w + 0.002, body_top(s, w) + 0.010)]
             strip.append([bm.verts.new(P(s, side * a_, b_)) for a_, b_ in pts])
-        loft(bm, strip, M["gen_black"], closed=False)
+        loft(bm, strip, M["gen_frame"], closed=False)
 
 
 def blob(bm, c, r, mat, rot=0.0, n=12, rings=8, squash=None):
@@ -360,11 +361,17 @@ def cockpit(bm):
             w = max(lerp_table(CAN_W, s) - 0.03, 0.05)
             wall.append([bm.verts.new(P(s, sd * w, 2.08)), bm.verts.new(P(s, sd * w, body_top(s, w + 0.03) - 0.01))])
         loft(bm, wall, M["gen_seat"], closed=False)
-        box((4.95, sd * 0.30, 2.36), (0.7, 0.10, 0.05), M["gen_seat"])   # the side consoles
+        con = []                                                      # the side console: a ledge along the wall, its top
+        for s in [4.45 + (5.55 - 4.45) * i / 8 for i in range(9)]:    # flat below the sill, its face falling to the floor
+            w = max(lerp_table(CAN_W, s) - 0.03, 0.05); top = body_top(s, w + 0.03) - 0.16
+            con.append([bm.verts.new(P(s, sd * w, top)), bm.verts.new(P(s, sd * (w - 0.12), top)),
+                        bm.verts.new(P(s, sd * (w - 0.13), 2.09))])
+        loft(bm, con, M["gen_seat"], closed=False)
     box((5.95, 0.0, 2.4), (0.03, 0.62, 0.66), M["gen_seat"])         # the bulkhead behind the seat
     # the coaming: a wedge over the instrument panel, its top falling toward the nose
-    slab(bm, (4.06, 0.0, 2.43), (0.42, 0.62, 0.10), M["gen_black"], rot=math.radians(-12))
-    slab(bm, (4.27, 0.0, 2.30), (0.06, 0.58, 0.26), M["gen_black"])  # the instrument panel's face
+    cw = lambda s: 2 * (lerp_table(CAN_W, s) - 0.07)                 # meeting the walls, inside the skin
+    slab(bm, (4.06, 0.0, 2.43), (0.42, cw(4.06), 0.10), M["gen_black"], rot=math.radians(-12))
+    slab(bm, (4.27, 0.0, 2.30), (0.06, cw(4.27), 0.26), M["gen_black"])  # the instrument panel's face
     # the head-up display: its base on the coaming, its frame, its two combiner glasses leaning back
     slab(bm, (3.98, 0.0, 2.53), (0.20, 0.26, 0.10), M["gen_black"])
     for sd in (1, -1):                                                # its frame: two posts and a top bar, leaning back
@@ -377,9 +384,8 @@ def cockpit(bm):
     back = lambda u: (5.34 + 0.5 * math.sin(RECLINE) * u, 2.30 + 0.5 * math.cos(RECLINE) * u)   # (the pilot sits high: photos)
     s_, h_ = back(0.5)
     slab(bm, (s_ + 0.06, 0.0, h_), (0.12, 0.48, 0.58), M["gen_seat"], rot=-RECLINE)
-    s_, h_ = back(0.96)                                                # the ACES II headbox: its block, its chamfered top,
-    slab(bm, (s_ + 0.07, 0.0, h_ - 0.03), (0.17, 0.38, 0.24), M["gen_seat"], rot=-RECLINE)   # its pad, the pack behind
-    slab(bm, (s_ + 0.10, 0.0, h_ + 0.11), (0.11, 0.34, 0.08), M["gen_seat"], rot=-RECLINE - math.radians(35))
+    s_, h_ = back(0.96)                                                # the ACES II headbox: one block, its pad, the
+    slab(bm, (s_ + 0.07, 0.0, h_ - 0.02), (0.17, 0.38, 0.26), M["gen_seat"], rot=-RECLINE)   # parachute pack behind
     slab(bm, (s_ - 0.02, 0.0, h_ - 0.02), (0.03, 0.26, 0.18), M["gen_black"], rot=-RECLINE)
     slab(bm, (s_ + 0.19, 0.0, h_ - 0.10), (0.10, 0.36, 0.30), M["gen_seat"], rot=-RECLINE)
     slab(bm, (4.78, 0.0, 2.30), (0.05, 0.10, 0.10), M["gen_band_yellow"])
@@ -567,30 +573,33 @@ def shell_ring(bm, prof_out, prof_in, n, mat, at, a0=0.0, a1=2 * math.pi, cap=Tr
 
 
 def nozzle(bm):
-    """The F100's nozzle: 16 outer petals (the 'turkey feathers'), overlapping like scales and converging over the
-    exit; 16 inner, divergent petals in burnt metal; inside, the afterburner's liner (a heat-tinted tube with its
+    """The F100's nozzle: 24 outer petals (the 'turkey feathers') in dull light metal, every other one riding over its
+    neighbours, converging over the exit, a dark burnt cone showing in the gaps between them; 24 inner, divergent
+    petals in burnt metal; inside, the afterburner's liner (a heat-tinted tube with its
     cooling rings), the flame holder's rings and struts, and the turbine's dark cone deep in."""
     c = (0, 1.86); n_ = 24; da = 2 * math.pi / n_
     for k in range(n_):                                               # the outer petals, every other one a layer higher,
         lift = 0.010 if k % 2 else 0.0                                # converging, each ending in a point
-        a0, a1 = k * da - 0.05, (k + 1) * da + 0.05
+        a0, a1 = (k * da - 0.012, (k + 1) * da + 0.012) if k % 2 else (k * da + 0.006, (k + 1) * da - 0.006)
         r = lambda sv: 0.505 - 0.10 * max(0.0, sv - 14.12) / 0.58 + lift
         prof = [(sv, r(sv)) for sv in (14.10, 14.30, 14.50, 14.70)]
         shell_ring(bm, prof, [(sv, rv - 0.007) for sv, rv in prof], 4, M["gen_nozzle"], c, a0, a1, tip=0.06)
+    # under the petals, a dark burnt cone: it shows in the gaps between them
+    shell_ring(bm, [(14.10, 0.494), (14.62, 0.405)], [(14.10, 0.486), (14.62, 0.397)], 48, M["gen_burnt"], c)
     for k in range(n_):                                               # the inner, divergent petals
         a0, a1 = k * da - 0.02, (k + 1) * da + 0.02
         prof = [(14.40, 0.41), (14.60, 0.395), (14.73, 0.40)]
-        shell_ring(bm, prof, [(sv, rv - 0.008) for sv, rv in prof], 3, M["gen_nozzle"], c, a0, a1)
+        shell_ring(bm, prof, [(sv, rv - 0.008) for sv, rv in prof], 3, M["gen_burnt"], c, a0, a1)
     # the liner: a tube from the nozzle back to the flame holder, its cooling rings
     shell_ring(bm, [(13.45, 0.42), (14.45, 0.42)], [(13.45, 0.40), (14.45, 0.40)], 32, M["gen_liner"], c)
     for sv in (13.65, 13.85, 14.05, 14.25):
-        shell_ring(bm, [(sv, 0.40), (sv + 0.03, 0.40)], [(sv, 0.385), (sv + 0.03, 0.385)], 32, M["gen_nozzle"], c)
+        shell_ring(bm, [(sv, 0.40), (sv + 0.03, 0.40)], [(sv, 0.385), (sv + 0.03, 0.385)], 32, M["gen_burnt"], c)
     # the flame holder: two rings and eight struts; the turbine's cone behind them
     for r0 in (0.27, 0.15):
-        shell_ring(bm, [(13.55, r0 + 0.02), (13.60, r0 + 0.02)], [(13.55, r0), (13.60, r0)], 24, M["gen_nozzle"], c)
+        shell_ring(bm, [(13.55, r0 + 0.02), (13.60, r0 + 0.02)], [(13.55, r0), (13.60, r0)], 24, M["gen_burnt"], c)
     for k in range(8):
         a = k * math.pi / 4
-        shell_ring(bm, [(13.55, 0.40), (13.60, 0.40)], [(13.55, 0.06), (13.60, 0.06)], 1, M["gen_nozzle"], c, a - 0.03, a + 0.03)
+        shell_ring(bm, [(13.55, 0.40), (13.60, 0.40)], [(13.55, 0.06), (13.60, 0.06)], 1, M["gen_burnt"], c, a - 0.03, a + 0.03)
     lathe(bm, [(13.45, 0.40), (13.40, 0.30), (13.30, 0.05), (13.28, 0.0)], 24, M["gen_black"], c)
 
 

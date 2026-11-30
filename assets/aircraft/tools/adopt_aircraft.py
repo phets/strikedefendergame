@@ -29,6 +29,8 @@ SIZE = 2048
 REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0, 1832, 1024, 216)}
 # "atlas": "shared": the near level on the whole set, the middle and far levels simplified from it with its uv (no
 # regions of their own), so the near level has half as many texels again; baked from the near level only
+# "texelBoost": {kind: factor}: the faces of that kind given factor times the texels along each side (a nozzle seen
+# close behind)
 SHARED = CFG.get("atlas") == "shared"
 if SHARED:
     REGIONS = {"near": (0, 0, SIZE, SIZE)}
@@ -387,6 +389,26 @@ def unwrap(objs, region):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
+    boost = CFG.get("texelBoost", {})                                 # kinds given more texels: their faces' uv scaled up,
+    if boost:                                                         # then all of it back into the unit square (the packer
+        lo, hi = [1e9, 1e9], [-1e9, -1e9]                             # keeps the islands' bounds; it moves islands apart)
+        for o in objs:
+            bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
+            for f in bm.faces:
+                k_ = boost.get(kind_of(o.material_slots[f.material_index].material)) if f.material_index < len(o.material_slots) else None
+                for l in f.loops:
+                    if k_:
+                        l[uvl].uv = (l[uvl].uv[0] * k_, l[uvl].uv[1] * k_)
+                    for i in (0, 1):
+                        lo[i] = min(lo[i], l[uvl].uv[i]); hi[i] = max(hi[i], l[uvl].uv[i])
+            bmesh.update_edit_mesh(o.data)
+        span = max(hi[0] - lo[0], hi[1] - lo[1], 1e-9)
+        for o in objs:
+            bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
+            for f in bm.faces:
+                for l in f.loops:
+                    l[uvl].uv = ((l[uvl].uv[0] - lo[0]) / span, (l[uvl].uv[1] - lo[1]) / span)
+            bmesh.update_edit_mesh(o.data)
     x, y, w, h = region
     for o in objs:                                                    # into the region's shape, then packed there
         bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
