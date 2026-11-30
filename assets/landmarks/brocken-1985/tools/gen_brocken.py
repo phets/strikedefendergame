@@ -3,10 +3,10 @@ listening post on the 1,141 m summit, built in Blender from the period's photos 
 (graphics-quality/models/brocken: FACTS.md, refs/). No download.
 
 Run headless: blender -b --factory-startup -P assets/landmarks/brocken-1985/tools/gen_brocken.py -- <absolute out dir>
-It writes brocken.glb and brocken_albedo.png (one 64 px palette atlas, painted flat).
+It reads brocken_albedo.png and brocken_atlas.json (tools/paint_atlas.py, run first) and writes brocken.glb.
 
 File frame (glTF): metres, +X east, +Y up, +Z south (the Geisa church's). Each structure is its own node under the root
-`brocken`, its origin on the ground in the middle of its footprint, one mesh, one material (`brocken`): one draw each.
+`brocken`, its origin on the ground in the middle of its footprint, one mesh, one material (`brocken`, on a 1024 atlas of the photos' surfaces): one draw each.
 The nodes stand at their 1985 places in metres from the summit stone (extras.at: east, north), so the file previews as
 the whole summit; Rendering re-places the standing ones on OpenStreetMap's footprints. Every wall foot and building
 base goes 1 m below its origin, for the slope. Built for the battle camera at 300 to 1,500 m: the silhouettes (the red
@@ -14,28 +14,16 @@ and white tube, the old tower's mast, the domes, the white wall), a few hundred 
 
 @module
 """
-import bpy, bmesh, math, os, sys
+import bpy, bmesh, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.join(os.path.dirname(__file__), "..")
-ATLAS, CELL = 64, 16
-PALETTE = {                                   # sRGB, matched by eye to the 1983 and 1991 photos (refs 01, 04, 05)
-    "concrete": ((0, 0), (196, 198, 194)),    # the new tower's legs, core and platforms
-    "red": ((1, 0), (176, 54, 42)),           # the tube's bands
-    "white": ((2, 0), (226, 226, 220)),
-    "timber": ((3, 0), (84, 68, 56)),         # the old tower's, the Moschee's and the weather tower's dark boarding
-    "granite": ((0, 1), (122, 118, 110)),     # the bases, the station, the Wolkenhaeuschen
-    "roof": ((1, 1), (58, 56, 54)),           # roofs, felt and slate
-    "window": ((2, 1), (30, 32, 36)),
-    "dome": ((3, 1), (206, 208, 206)),        # the radomes, glass fibre
-    "rust": ((0, 2), (92, 58, 44)),           # the old tower's roof mast
-    "green": ((1, 2), (52, 68, 50)),          # the HV A lattice mast
-    "copper": ((2, 2), (96, 128, 108)),       # the weather tower's cornice
-    "hut": ((3, 2), (84, 88, 74)),            # the Soviet huts
-    "wall": ((0, 3), (214, 214, 206)),        # the summit wall, bare concrete reading almost white
-    "steel": ((1, 3), (72, 76, 76)),          # gates, masts' fittings, rails
-}
+# The atlas (tools/paint_atlas.py writes it and its regions): each kind of surface maps onto its region by metres; the
+# flat cells take their middle.
+ATL = json.load(open(os.path.join(OUT, "brocken_atlas.json")))["regions"]
+KIND = {"concrete": "galvanised", "timber": "timber", "granite": "granite", "roof": "roof", "dome": "dome", "wall": "wall",
+        "hut": "hut", "plinth": "concrete"}                    # the rest are flat cells of their own name
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
@@ -45,8 +33,8 @@ BM = None; UVL = None
 
 
 def cell_uv(kind):
-    (cx, cy), _ = PALETTE[kind]
-    return ((cx + 0.5) * CELL / ATLAS, (cy + 0.5) * CELL / ATLAS)
+    u0, v0, u1, v1 = ATL[kind]["uv"]
+    return ((u0 + u1) / 2, (v0 + v1) / 2)
 
 
 def begin():
@@ -66,15 +54,37 @@ def finish(name, at, extras=None):
     return o
 
 
-def add(tmp, kind, matrix=Matrix()):
+def add(tmp, kind, matrix=Matrix(), centre=None):
+    """Mesh `tmp` into the node, transformed by `matrix`, its faces mapped onto `kind`'s region: a flat cell's middle; a
+    textured surface by metres along the two axes its face turns least from (the region's size repeating, so boards
+    and joints run on across faces); a dome round its `centre` (u round it, v up it)."""
     bmesh.ops.transform(tmp, matrix=matrix, verts=tmp.verts)
     me = bpy.data.meshes.new("t"); tmp.to_mesh(me); tmp.free()
     n0 = len(BM.faces); BM.from_mesh(me); bpy.data.meshes.remove(me); BM.faces.ensure_lookup_table()
-    uv = cell_uv(kind)
+    reg = KIND.get(kind, kind); u0, v0, u1, v1 = ATL[reg]["uv"]; mw, mh = ATL[reg]["metres"]
     for f in BM.faces[n0:]:
         f.smooth = False
-        for l in f.loops:
-            l[UVL].uv = uv
+        f.normal_update()
+        if reg not in KIND.values():
+            for l in f.loops:
+                l[UVL].uv = cell_uv(reg)
+            continue
+        if reg == "dome" and centre is not None:
+            us = []
+            for l in f.loops:
+                p = l.vert.co - centre.xyz
+                us.append(((math.atan2(p.y, p.x) / (2 * math.pi)) % 1.0, min(max(p.z / centre.w, 0.0), 1.0)))
+            if max(u for u, _ in us) - min(u for u, _ in us) > 0.5:   # a face across the seam: keep it on one side
+                us = [((u + 1.0) if u < 0.5 else u, v) for u, v in us]
+            for l, (u, v) in zip(f.loops, us):
+                l[UVL].uv = (u0 + (u % 1.0 if u <= 1.0 else 1.0) * (u1 - u0), v0 + v * (v1 - v0))
+            continue
+        n = f.normal
+        ax = (0, 1) if abs(n.z) >= max(abs(n.x), abs(n.y)) else ((1, 2) if abs(n.x) >= abs(n.y) else (0, 2))
+        cs = [(l.vert.co[ax[0]], l.vert.co[ax[1]]) for l in f.loops]
+        ba = math.floor(min(c[0] for c in cs) / mw) * mw; bb = math.floor(min(c[1] for c in cs) / mh) * mh
+        for l, (a_, b_) in zip(f.loops, cs):
+            l[UVL].uv = (u0 + min((a_ - ba) / mw, 1.0) * (u1 - u0), v0 + min((b_ - bb) / mh, 1.0) * (v1 - v0))
 
 
 def box(kind, size, at, rz=0.0, taper=1.0):
@@ -98,12 +108,14 @@ def disc(kind, z, r, h, seg=20):
 
 
 def dome(kind, at, r, cut=0.25, seg=16, rings=8):
-    """A radome: a sphere of radius `r` cut `cut` of its radius below its centre, standing on `at`."""
+    """A radome: a sphere of radius `r` cut `cut` of its radius below its centre, standing on `at`; its panels mapped
+    round it."""
     t = bmesh.new(); bmesh.ops.create_uvsphere(t, u_segments=seg, v_segments=rings, radius=r)
     for v in [v for v in t.verts if v.co.z < -cut * r - 1e-3]:
         t.verts.remove(v)
     bmesh.ops.contextual_create(t, geom=[e for e in t.edges if e.is_boundary])
-    add(t, kind, Matrix.Translation(Vector(at) + Vector((0, 0, cut * r))))
+    base = Vector(at)
+    add(t, kind, Matrix.Translation(base + Vector((0, 0, cut * r))), centre=Vector((base.x, base.y, base.z, (1 + cut) * r)))
 
 
 def lattice(kind, h, w0, w1, step, z0=0.0, leg=0.12, bar=0.06):
@@ -169,8 +181,11 @@ for side in (-1, 1):                                                  # small wi
 box("timber", (14.0, 14.0, 2.0), (0, 0, 35.0), taper=1.36)            # the skirt flaring out to the top storey
 box("timber", (19.5, 19.5, 3.6), (0, 0, 37.8))                        # the top storey
 for side in (-1, 1):                                                  # its band of windows all round
-    box("window", (17.0, 0.12, 1.4), (0, side * 9.8, 38.0))
-    box("window", (0.12, 17.0, 1.4), (side * 9.8, 0, 38.0))
+    box("frame", (17.4, 0.10, 1.9), (0, side * 9.78, 38.0))
+    box("frame", (0.10, 17.4, 1.9), (side * 9.78, 0, 38.0))
+    for k in range(-6, 7):
+        box("window", (1.0, 0.12, 1.3), (k * 1.3, side * 9.82, 38.0))
+        box("window", (0.12, 1.0, 1.3), (side * 9.82, k * 1.3, 38.0))
 box("roof", (20.5, 20.5, 0.5), (0, 0, 39.85))                         # the flat roof's rim
 box("timber", (6.0, 6.0, 2.0), (0, 0, 41.0))                          # the mast's housing on the roof
 rod("rust", (0, 0, 42.0), (0, 0, 82.0), 0.9, seg=8, r2=0.55)          # the 43 m roof mast, its spiky slot antenna
@@ -203,9 +218,8 @@ for side in (-1, 1):
     windows(19, "x", side, (-7.5, -5.4, -3.2, -1.1, 1.1, 3.2, 5.4, 7.5), (2.0, 5.2, 8.4), 0.9, 0.9, 6.55)
     windows(13, "y", side, (-4.0, -1.3, 1.3, 4.0), (2.0, 5.2, 8.4), 0.9, 0.9, 9.55)
 box("roof", (19.4, 13.4, 0.4), (0, 0, 10.7))
-rod("concrete", (1.5, 0, 10.9), (1.5, 0, 11.9), 5.2, seg=20)          # the dome's ring
-dome("dome", (1.5, 0, 11.9), 6.0, cut=0.2)
-finish("moschee", (3, 153), {"height": 19.0, "about": "the MfS radio intelligence building, built 1983-86 (shown finished): a dark boarded box with three rows of small windows and its radome of about 12 m"})
+dome("dome", (0.0, 0, 10.9), 6.8, cut=0.45, seg=20, rings=10)     # 13.6 m, as wide against the block as in the 1991 photo
+finish("moschee", (3, 153), {"height": 19.0, "about": "the MfS radio intelligence building, built 1983-86 (shown finished): a dark boarded box with three rows of small windows and its radome of about 13.6 m, nearly as wide as the block"})
 
 # ---------------------------------------------------------------- 4. the Soviet GRU station "Jenissej": two radomes, huts, masts
 begin()
@@ -293,13 +307,9 @@ ROOT["about"] = ("The Brocken summit in 1985 (a video game landmark). Nodes at e
                  "sources: graphics-quality/models/brocken/FACTS.md in the notes.")
 
 # ---- out
-img = np.zeros((ATLAS, ATLAS, 4), np.float32); img[..., 3] = 1
-for (cx, cy), rgb in PALETTE.values():
-    img[cy * CELL:(cy + 1) * CELL, cx * CELL:(cx + 1) * CELL, :3] = np.array(rgb) / 255.0
-im = bpy.data.images.new("brocken_albedo", ATLAS, ATLAS); im.pixels.foreach_set(img.ravel())
-im.filepath_raw = os.path.join(OUT, "brocken_albedo.png"); im.file_format = "PNG"; im.save()
+im = bpy.data.images.load(os.path.join(OUT, "brocken_albedo.png"))
 nt = MAT.node_tree; bsdf = nt.nodes["Principled BSDF"]; tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = im
-tx.interpolation = "Closest"; nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"]); bsdf.inputs["Roughness"].default_value = 0.9
+tx.interpolation = "Linear"; nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"]); bsdf.inputs["Roughness"].default_value = 0.9
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "brocken.glb"), export_format="GLB", export_yup=True, export_apply=True,
                           export_extras=True, export_animations=False)
 print("wrote", os.path.join(OUT, "brocken.glb"))

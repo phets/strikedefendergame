@@ -7,5 +7,5 @@
   {"what": "shapes, proportions, colours and layout", "from": "photos of 1983-1995 on Wikimedia Commons (listed with their licences in the notes: graphics-quality/models/brocken/refs/SOURCES.md) and OpenStreetMap (© OpenStreetMap contributors, ODbL)"}
  ],
  "textures": [],
- "note": "the palette is painted flat in gen_brocken.py: no image sources"
+ "note": "the atlas is painted procedurally by tools/paint_atlas.py (a fixed seed): no image sources"
 }

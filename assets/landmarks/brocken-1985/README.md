@@ -15,14 +15,19 @@ estimates, and the 21 reference photos are in the notes: `graphics-quality/model
   - **Placement:** the nodes stand at their 1985 places, `extras.at` (metres east, north of the summit stone,
     51.7991 N, 10.6156 E), so the file previews as the whole summit. Rendering re-places the standing ones on
     OpenStreetMap's footprints in `areas/harz-1985`.
-- **Material:** one, `brocken`, roughness 0.9, on a 64 px palette (`brocken_albedo.png`): flat colours matched to the
-  1983 and 1991 photos.
+- **Material:** one, `brocken`, roughness 0.9, on a 1024 atlas (`brocken_albedo.png`) of the photos' surfaces, painted
+  by `tools/paint_atlas.py` for a view from 300 to 1,500 m: readable surfaces and panel lines, not close-up detail.
+  - **Surfaces:** the dark weathered vertical boarding with its joints and battens; the wall's bare concrete with its
+    1.2 m joints and rain streaks; the antenna carrier's galvanised grey with its seams and rust runs; the radomes'
+    panelled white, mapped round each dome; granite courses; roofing felt; the huts' panels; flat cells for the rest.
+  - **Layout:** `brocken_atlas.json` gives each region's rectangle and the metres it covers. Faces map onto their
+    region by size in metres, so boards and joints run on from one face to the next.
 
 | Node | What | Height | Triangles |
 |---|---|---|---|
 | `newtower` | the antenna carrier of 1973–76: four splayed concrete legs, three working decks with railings and dishes, the wide top saucer on the 53 m base, the steel tube in red and white bands to 123 m with its gallery ring | 123 m | 1,388 |
-| `oldtower` | the 1936/37 TV tower, cut to 40 m in 1948: granite foot, dark boarded 14 m shaft with small windows, the flared top storey and its window band, the 43 m roof mast; the sloping annex east and the two-storey technical block west | 84 m | 1,332 |
-| `moschee` | the Stasi radio intelligence building (1983–86, shown finished): a dark boarded box 19 × 13 m, three rows of small windows, its radome of about 12 m | 19 m | 1,090 |
+| `oldtower` | the 1936/37 TV tower, cut to 40 m in 1948: granite foot, dark boarded 14 m shaft with small windows, the flared top storey and its framed window band, the 43 m roof mast; the sloping annex east and the two-storey technical block west | 84 m | 1,956 |
+| `moschee` | the Stasi radio intelligence building (1983–86, shown finished): a dark boarded box 19 × 13 m (boarded, as the 1991 photo shows it), three rows of small windows, its radome of about 13.6 m, nearly as wide as the block, as in the photo | 21 m | 1,126 |
 | `gru` | the Soviet station: two white radomes of about 14 m on drums, three barracks huts, two lattice masts. The layout is estimated: no plan was found | 30 m | 1,260 |
 | `hvamast` | the Stasi HV A lattice mast, dark green, its antennas facing west | 40 m | 864 |
 | `weather` | the 1939 weather station: granite foot under a skirt roof, dark boarded shaft, copper cornice, instrument mast | 27 m | 440 |
@@ -44,5 +49,6 @@ estimates, and the 21 reference photos are in the notes: `graphics-quality/model
 ## Making it again
 
 ```
+python assets/landmarks/brocken-1985/tools/paint_atlas.py assets/landmarks/brocken-1985
 blender -b --factory-startup -P assets/landmarks/brocken-1985/tools/gen_brocken.py -- <absolute path to assets/landmarks/brocken-1985>
 ```
