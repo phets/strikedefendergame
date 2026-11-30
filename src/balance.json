@@ -487,7 +487,59 @@
       "hp": 200,
       "price": 0,
       "delay": 0
+    },
+    {
+      "id": "para-hard",
+      "name": "PARAS",
+      "model": "",
+      "shot": "tow",
+      "fits": "building",
+      "reach": 350,
+      "damage": 90,
+      "reload": 6,
+      "hp": 200,
+      "price": 0,
+      "delay": 0
+    },
+    {
+      "id": "para-far",
+      "name": "PARAS",
+      "model": "",
+      "shot": "tow",
+      "fits": "building",
+      "reach": 500,
+      "damage": 90,
+      "reload": 6,
+      "hp": 200,
+      "price": 0,
+      "delay": 0
+    },
+    {
+      "id": "para-tough",
+      "name": "PARAS",
+      "model": "",
+      "shot": "tow",
+      "fits": "building",
+      "reach": 350,
+      "damage": 60,
+      "reload": 6,
+      "hp": 300,
+      "price": 0,
+      "delay": 0
+    },
+    {
+      "id": "para-tougher",
+      "name": "PARAS",
+      "model": "",
+      "shot": "tow",
+      "fits": "building",
+      "reach": 350,
+      "damage": 60,
+      "reload": 6,
+      "hp": 450,
+      "price": 0,
+      "delay": 0
     }
   ],
-  "about_units": "Our ground forces (the owner, 2026-11-28: the prepared spots and the anti-tank team and tank are replaced by paratroopers): the C-130 (assets c130, bought and ordered like an aircraft) drops three teams on the free houses nearest the press (the owner, 2026-11-29; weapon paras: pattern.count teams, the drag only the C-130's heading, drop.cost money a drop, refused where any team would find no free roof within its glide, src/rules/battle.ts dropHouses); each team glides under canopy (drop.glide m) to the nearest free building place (the area's houses.json, tools/bake/houses.ts) and holds it as a unit of row para: it fires on the road (reach, damage, reload), and an enemy vehicle with it in reach halts and fights it (types[].ground), so its column jams behind (src/rules/ground.ts queueMoves). Nothing of ours moves on the ground. A team that comes down short of a building is lost (a white cloth where it fell). Faked figures, for play. types[].ground: an enemy type's fire on our units; the T-72's reach (280 m) is short so the halt happens on the road in front of the house. column.edge: how far onto the map a vehicle is before it fights or is fired at. types pt76 and btr60 (amphibious, src/rules/water.ts): slow in water, leaving it only at a beach."
+  "about_units": "Our ground forces (the owner, 2026-11-28: the prepared spots and the anti-tank team and tank are replaced by paratroopers): the C-130 (assets c130, bought and ordered like an aircraft) drops three teams on the free houses nearest the press (the owner, 2026-11-29; weapon paras: pattern.count teams, the drag only the C-130's heading, drop.cost money a drop, refused where any team would find no free roof within its glide, src/rules/battle.ts dropHouses); each team glides under canopy (drop.glide m) to the nearest free building place (the area's houses.json, tools/bake/houses.ts) and holds it as a unit of row para: it fires on the road (reach, damage, reload), and an enemy vehicle with it in reach halts and fights it (types[].ground), so its column jams behind (src/rules/ground.ts queueMoves). Nothing of ours moves on the ground. A team that comes down short of a building is lost (a white cloth where it fell). The HERK's tree (src/missions/trees.json, R5) drops other rows: path A para-hard (fire harder, damage 90) then para-far (and reach 500), path B para-tough (hp 300) then para-tougher (hp 450); a team keeps the row it was dropped as. Faked figures, for play. types[].ground: an enemy type's fire on our units; the T-72's reach (280 m) is short so the halt happens on the road in front of the house. column.edge: how far onto the map a vehicle is before it fights or is fired at. types pt76 and btr60 (amphibious, src/rules/water.ts): slow in water, leaving it only at a beach."
 }

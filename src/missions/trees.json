@@ -116,8 +116,14 @@
       "asset": "c130",
       "standard": { "id": "c130-four", "price": 400, "sign": "rounds", "set": { "weapon.pattern.count": 4 } },
       "paths": [
-        { "id": "a", "mark": "c130-a", "nodes": [] },
-        { "id": "b", "mark": "c130-b", "nodes": [] }
+        { "id": "a", "mark": "c130-a", "nodes": [
+          { "id": "c130-hard", "price": 500, "sign": "dense", "set": { "weapon.drop.row": "para-hard" } },
+          { "id": "c130-far", "price": 650, "sign": "cond-line", "set": { "weapon.drop.row": "para-far" } }
+        ] },
+        { "id": "b", "mark": "c130-b", "nodes": [
+          { "id": "c130-tough", "price": 450, "sign": "armour", "set": { "weapon.drop.row": "para-tough" } },
+          { "id": "c130-tougher", "price": 600, "sign": "armour", "set": { "weapon.drop.row": "para-tougher" } }
+        ] }
       ]
     }
   ]
