@@ -25,8 +25,8 @@ import { texture } from 'three/tsl';
 import { SUN } from '../look/daylight';
 
 /** Painted metal: the model's roughness times `smooth` (never under `leastRough`), its metalness at least `metal`; the
- * sky probe's strength on it (`env`). */
-export const SKIN = { smooth: 0.68, leastRough: 0.28, metal: 0.5, env: 0.85 } as const;
+ * sky probe's strength on it (`env`) and on a glass canopy (`glass`). */
+export const SKIN = { smooth: 0.68, leastRough: 0.28, metal: 0.5, env: 0.85, glass: 1.3 } as const;
 
 /** The sky probe's colours (linear, the light's units): the zenith, the horizon's haze over the ground's (a band
  * `band` high, of the sine of the height), the ground below (the sunlit meadows' bounce), and the sun side's glow
@@ -94,4 +94,12 @@ export function aircraftSkin(src: THREE.MeshStandardMaterial): THREE.MeshStandar
     mat.metalness = SKIN.metal;
   }
   return mat;
+}
+
+/** A blended material of a model (the F-16's glass canopy, `f16_glass`) given the sky probe, kept otherwise as the model
+ * has it: its smooth surface then shows the sky's reflection, bright at grazing angles, so it reads as glass. */
+export function glassUnderSky(glass: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  glass.envMap = skyProbe();
+  glass.envMapIntensity = SKIN.glass;
+  return glass;
 }

@@ -17,7 +17,7 @@
 import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
 import { gltfLoader, ktx2Loader } from '../src/render/look/ktx2';
-import { aircraftSkin, skyProbe } from '../src/render/units/aircraftSkin';
+import { aircraftSkin, glassUnderSky, skyProbe } from '../src/render/units/aircraftSkin';
 import { FILL } from '../src/render/look/daylight';
 import { graded } from '../src/render/look/grade';
 
@@ -42,7 +42,8 @@ root.traverse(o => {
   if (!o.isMesh) return;
   o.castShadow = o.receiveShadow = SHADOW;
   const src = o.material;
-  if (OLD || src.transparent || src.name.endsWith('muzzle_flash') || src.name.endsWith('_disc')) return;
+  if (OLD || src.name.endsWith('muzzle_flash') || src.name.endsWith('_disc')) return;
+  if (src.transparent) { glassUnderSky(src); o.castShadow = o.receiveShadow = false; return; }
   if (!skins.has(src)) skins.set(src, aircraftSkin(src));
   o.material = skins.get(src);
 });

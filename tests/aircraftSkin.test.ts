@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { aircraftSkin, PROBE, probeColour, SKIN, skyProbe } from '../src/render/units/aircraftSkin';
+import { aircraftSkin, glassUnderSky, PROBE, probeColour, SKIN, skyProbe } from '../src/render/units/aircraftSkin';
 
 const SUN = new THREE.Vector3(0, 0.6, -0.8).normalize();
 const at = (x: number, y: number, z: number) => probeColour(x, y, z, SUN, [0, 0, 0]);
@@ -54,5 +54,16 @@ describe('the skin', () => {
     const skin = aircraftSkin(new THREE.MeshStandardMaterial());
     expect(skin.metalness).toBe(SKIN.metal);
     expect(skin.roughness).toBeLessThan(1);
+  });
+});
+
+describe('the glass canopy', () => {
+  it("stays the model's blended glass and shows the sky", () => {
+    const src = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.45, roughness: 0.04 });
+    const glass = glassUnderSky(src);
+    expect(glass).toBe(src);
+    expect(glass.transparent).toBe(true);
+    expect(glass.opacity).toBe(0.45);
+    expect(glass.envMap).toBe(skyProbe());
   });
 });
