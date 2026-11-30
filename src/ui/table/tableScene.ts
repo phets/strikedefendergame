@@ -222,7 +222,7 @@ function standingPlate(w: number, h: number, lit: THREE.Texture, glow?: THREE.Te
 
 /** Each mission's balance in chapter `c` (its positions, entries), by the mission's id. */
 function balancesOf(c: Chapter, missions: Readonly<Record<string, Mission>>, b: Balance): Map<string, Balance> {
-  return new Map(c.missions.flatMap(id => (missions[id] ? [[id, missionBalance(b, missions[id]!, [], c.offers)] as const] : [])));
+  return new Map(c.missions.flatMap(id => (missions[id] ? [[id, missionBalance(b, missions[id]!, [])] as const] : [])));
 }
 /** The places a chapter's relief must hold: its missions' entries and positions (m, the area's frame). */
 const placesOf = (balances: Map<string, Balance>): [number, number][] => [...balances.values()].flatMap(q => [...q.entries, ...positionsOf(q).map(p => [p.x, p.y] as [number, number])]);

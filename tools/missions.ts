@@ -29,7 +29,7 @@ const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'lin
 /** One run of mission `m`: won or not, and each condition's figure and whether it was met. */
 export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, withUpgrade: boolean) {
   const had = [...(c.start ?? []), ...(m.expects ?? [])], table = withUpgrade && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
-  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, c.offers, placesOf(c)), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c)), t = newTally(s);
   for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)) };
 }

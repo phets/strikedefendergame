@@ -27,7 +27,7 @@ const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/house
 /** One run of mission `m` with table `b`: won, every star, kills, aircraft lost. */
 function run(b0: Balance, m: Mission, c: Chapter, how: Strategy, seed: number) {
   const had = [...(c.start ?? []), ...(m.expects ?? [])];
-  const { balance: b, battle: s } = startMission(graphOf(c), b0, { ...m, seed }, had, c.offers, placesOf(c)), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), b0, { ...m, seed }, had, placesOf(c)), t = newTally(s);
   for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   const won = outcomeOf(s, m) === 'won';
   return { won, all: won && m.stars.every(q => isMet(t, q)), kills: s.kills, lost: s.lost };

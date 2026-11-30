@@ -16,8 +16,6 @@ import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, 
 import { placesNear, PLACE_REACH } from './ground';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
-import type { Offer } from './chapter';
-import { standsWith, startAdds, withUpgrades } from './upgrade';
 
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
@@ -80,9 +78,9 @@ function wavesOf(b: Balance, m: Mission): WavesSpec {
 }
 
 /** The balance table with mission `m` laid over it (a copy): one entry a wave, the mission's waves, position, money,
- * and fleet (its building places come with its routes: startMission); `unlocked`, the types the player has, is what the shop sells (all the table's when absent), and
- * of `offers` (its chapter's) the upgrades the player has are laid over their rows (src/rules/upgrade.ts). */
-export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = []): Balance {
+ * and fleet (its building places come with its routes: startMission); `unlocked`, the types the player has, is what the shop sells (all the table's when absent). The
+ * upgrades the player has are laid over the table before (withTrees, src/rules/trees.ts). */
+export function missionBalance(b: Balance, m: Mission, unlocked?: readonly string[]): Balance {
   const entries = m.waves.list.map(w => {
     const at = m.entries[w.entry];
     if (!at) throw new Error(`mission ${m.id}: no entry ${w.entry}`);
@@ -99,17 +97,15 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     if (at) for (const t of w.mix) if (!b.types[t]?.amphibious) throw new Error(`mission ${m.id}: ${t} cannot come in from the sea`);
     return at ?? null;
   });
-  const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? []), ...startAdds(offers, unlocked ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  const stands = standsWith(m.fleet?.stands ?? b.fleet?.stands, offers, unlocked ?? []);
-  if (stands !== undefined) fleet.stands = stands;
-  return { ...withUpgrades(b, offers, unlocked ?? []), position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
+  const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
 }
 
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
  * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], offers: readonly Offer[] = [], places: readonly (readonly [number, number, number?])[] = []): { balance: Balance; battle: Battle } {
-  const balance = missionBalance(b, m, unlocked, offers), routes = routesOf(g, balance);
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = []): { balance: Balance; battle: Battle } {
+  const balance = missionBalance(b, m, unlocked), routes = routesOf(g, balance);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
   balance.spots = placesNear(routes, places, PLACE_REACH);
   return { balance, battle: newBattle(routes, balance, m.seed) };

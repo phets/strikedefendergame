@@ -1,17 +1,14 @@
 /**
- * The unit shelf's rules (a video game; the owner's unit shelf, 2026-11-28): six stands to start, a stand upgrade
- * adding more up to STANDS_MOST, and each unit's turnaround (away, turning, rearming, ready, down) with the share of
- * its rearm done, which drives the shelf's reload.
+ * The unit shelf's rules (a video game; the owner's unit shelf, 2026-11-28): six stands, and each unit's turnaround
+ * (away, turning, rearming, ready, down) with the share of its rearm done, which drives the shelf's reload.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step, type Balance, type Battle } from '../src/rules/battle';
-import { STANDS_MOST, type Offer } from '../src/rules/chapter';
 import { rearmOf, storesShown } from '../src/rules/rearm';
 import { routeOf } from '../src/rules/road';
-import { standsWith, startAdds } from '../src/rules/upgrade';
 import { CHAPTERS, MISSIONS } from '../src/missions';
 
 const SHIPPED = balance as unknown as Balance;
@@ -46,18 +43,11 @@ describe('the shelf’s stands', () => {
     expect(buy(s, 'buy-light')).toBe(false);
   });
 
-  it('the stand upgrades add one each, to STANDS_MOST at most; no mission starts with more units on its line than six stands', () => {
-    // Made up: the chapters sell no stands now (the owner, 2026-11-30: the battle's shelf keeps its six).
-    const stands: Offer[] = [{ id: 'stand-7', kind: 'upgrade', price: 300, stands: 1 }, { id: 'stand-8', kind: 'upgrade', price: 500, stands: 1 }, { id: 'stand-9', kind: 'upgrade', price: 500, stands: 1 }];
-    const offers = [...CHAPTERS.flatMap(c => c.offers), ...stands];
-    expect(standsWith(6, offers, [])).toBe(6);
-    expect(standsWith(6, offers, stands.map(o => o.id))).toBe(Math.min(STANDS_MOST, 6 + stands.length));
-    expect(standsWith(STANDS_MOST, offers, stands.map(o => o.id))).toBe(STANDS_MOST);
-    expect(standsWith(undefined, offers, stands.map(o => o.id))).toBeUndefined();
+  it('no mission starts with more units on its line than the six stands', () => {
     for (const c of CHAPTERS) for (const id of c.missions) {
-      // (The start line: the mission's own, and every unit an upgrade puts there; its `expects` are types to buy.)
-      const m = MISSIONS[id]!, n = [...(m.fleet?.start ?? c.start ?? []), ...startAdds(c.offers, c.offers.map(o => o.id))].length;
-      expect(n, id).toBeLessThanOrEqual(6);
+      // (The start line: the mission's own; its `expects` are types to buy.)
+      const m = MISSIONS[id]!;
+      expect((m.fleet?.start ?? c.start ?? []).length, id).toBeLessThanOrEqual(6);
     }
   });
 });
