@@ -6,8 +6,8 @@
   "height": 4.47
  },
  "triangles": {
-  "near": 12080,
-  "middle": 2656,
+  "near": 14898,
+  "middle": 3538,
   "far": 324
  },
  "regions": {
@@ -78,7 +78,8 @@
   "about": "muzzle_flash (under muzzle, under gun): two crossed quads with their own material, emissive, blended, double sided, hidden by default; its v runs from the muzzle forward."
  },
  "nodes": {
-  "fuselage": "everything fixed: the fuselage, the painted canopy, the wings and tail ahead of their hinges, the engines, the gear pods, the eleven pylons and the AGM-65's rails",
+  "canopy": "the canopy's glass alone (near and middle), on its own blended material a10_glass; the cockpit and the pilot under it are the fuselage's (the far level's canopy is painted)",
+  "fuselage": "everything fixed: the fuselage, the cockpit and pilot, the wings and tail ahead of their hinges, the engines, the gear pods, the eleven pylons and the AGM-65's rails",
   "aileron_L/R, airbrake_L/R": "the split ailerons: aileron the upper half, airbrake (its child) the lower; together they roll, apart they brake (aileron negative, airbrake positive)",
   "flap_L/R, flap_L_inner/R_inner": "the outer and inner flaps",
   "elevator_L/R, rudder_L/R": "the tail's surfaces",

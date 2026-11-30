@@ -326,8 +326,8 @@ def glass_canopy(b, n):
     own blended material; the cockpit shows through it."""
     rings = []
     for st, cw, ch in CANOPY:
-        zs = sill(st)
-        rings.append([P(cw * math.cos(math.pi * k / (n - 1)), st, zs + ch * math.sin(math.pi * k / (n - 1))) for k in range(n)])
+        zs = sill(st) + 0.005                                         # (its foot inside the sill strip)
+        rings.append([P(cw * math.cos(math.pi * k / (n - 1)), st, zs + (ch - 0.005) * math.sin(math.pi * k / (n - 1))) for k in range(n)])
     loft(b, rings, "glass", caps=False, close=False)
 
 
@@ -338,9 +338,6 @@ def canopy_frame(b, n):
         cw, ch, zs = canopy_w(st) + 0.012, canopy_h(st) + 0.012, sill(st)
         rings.append([P(cw * math.cos(math.pi * k / (n - 1)), st, zs + ch * math.sin(math.pi * k / (n - 1))) for k in range(n)])
     loft(b, rings, "skin", caps=False, close=False)
-    inner = [[P(0.96 * (canopy_w(st) + 0.012) * math.cos(math.pi * k / (n - 1)), st,
-                sill(st) + 0.96 * (canopy_h(st) + 0.012) * math.sin(math.pi * k / (n - 1))) for k in range(n)] for st in (2.52, 2.43)]
-    loft(b, inner, "skin", caps=False, close=False, inward=True)
     for m in (-1, 1):                                                  # the sills: a low strip along each side
         sts = [CANOPY[0][0] + (CANOPY[-1][0] - CANOPY[0][0]) * i / 16 for i in range(17)]
         for s0, s1 in zip(sts, sts[1:]):
@@ -367,7 +364,7 @@ def cockpit(b, detail):
         sts = [2.14 + (5.03 - 2.14) * i / 12 for i in range(13)]
         for s0, s1 in zip(sts, sts[1:]):
             w0, w1 = m * (canopy_w(s0) - 0.035), m * (canopy_w(s1) - 0.035)
-            b.poly([P(w0, s0, sill(s0) - 0.09), P(w1, s1, sill(s1) - 0.09), P(w1, s1, zf), P(w0, s0, zf)], "seat", away=P(m * 5.0, s0, 1.8))
+            b.poly([P(w0, s0, sill(s0) + 0.01), P(w1, s1, sill(s1) + 0.01), P(w1, s1, zf), P(w0, s0, zf)], "seat", away=P(m * 5.0, s0, 1.8))
         b.box(P(m * (canopy_w(4.0) - 0.10), 4.05, sill(4.0) - 0.22), (0.13, 1.1, 0.05), "seat")   # the side consoles
     b.box(P(0, 3.6, zf), (0.95, 2.9, 0.04), "seat")                   # the floor
     b.box(P(0, 5.02, sill(5.0) - 0.30), (0.62, 0.04, 0.50), "seat")  # the bulkhead behind the seat
@@ -379,23 +376,23 @@ def cockpit(b, detail):
             b.box(P(m * 0.10, 2.44, sill(2.4) + 0.24), (0.02, 0.02, 0.18), "black", rx=math.radians(18))
         b.box(P(0, 2.46, sill(2.4) + 0.25), (0.19, 0.006, 0.15), "hud", rx=math.radians(18))
     # the seat: pan, back, headbox, the pack behind; the handle between the knees
-    b.box(P(0, 3.70, 1.80), (0.50, 0.48, 0.12), "seat")
-    b.box(P(0, 4.05, 2.12), (0.48, 0.12, 0.70), "seat", rx=RECLINE)
-    b.box(P(0, 4.14, 2.47), (0.38, 0.18, 0.24), "seat", rx=RECLINE)
-    b.box(P(0, 4.30, 2.20), (0.36, 0.12, 0.40), "seat", rx=RECLINE)
+    b.box(P(0, 3.70, 1.92), (0.50, 0.48, 0.12), "seat")
+    b.box(P(0, 4.05, 2.22), (0.48, 0.12, 0.70), "seat", rx=RECLINE)
+    b.box(P(0, 4.16, 2.46), (0.38, 0.17, 0.22), "seat", rx=RECLINE)
+    b.box(P(0, 4.30, 2.28), (0.36, 0.12, 0.40), "seat", rx=RECLINE)
     if detail:
-        b.box(P(0, 3.45, 1.84), (0.05, 0.10, 0.10), "band_yellow")
+        b.box(P(0, 3.45, 1.96), (0.05, 0.10, 0.10), "band_yellow")
     # the pilot: chest, shoulders, arms, harness, vest; neck, helmet, visor, mask
     nr, rr = (16, 10) if detail else (8, 5)
-    b.blob(P(0, 3.86, 2.05), (0.20, 0.14, 0.27), "suit", rx=RECLINE, n=nr, rings=rr)
+    b.blob(P(0, 3.86, 2.17), (0.20, 0.14, 0.27), "suit", rx=RECLINE, n=nr, rings=rr)
     for m in (-1, 1):
-        b.blob(P(m * 0.17, 3.90, 2.24), (0.09, 0.11, 0.07), "suit", rx=RECLINE, n=nr // 2 + 4, rings=rr // 2 + 3)
-        b.blob(P(m * 0.24, 3.74, 2.02), (0.065, 0.065, 0.19), "suit", rx=math.radians(-25), n=nr // 2 + 2, rings=rr // 2 + 2)
+        b.blob(P(m * 0.17, 3.90, 2.36), (0.09, 0.11, 0.07), "suit", rx=RECLINE, n=nr // 2 + 4, rings=rr // 2 + 3)
+        b.blob(P(m * 0.24, 3.74, 2.14), (0.065, 0.065, 0.19), "suit", rx=math.radians(-25), n=nr // 2 + 2, rings=rr // 2 + 2)
         if detail:
-            b.blob(P(m * 0.11, 3.78, 2.10), (0.03, 0.035, 0.17), "harness", rx=RECLINE, n=8, rings=5)
-            b.blob(P(m * 0.12, 3.80, 1.98), (0.07, 0.06, 0.10), "vest", rx=RECLINE, n=10, rings=6)
-    b.blob(P(0, 3.92, 2.32), (0.06, 0.06, 0.07), "suit", n=8, rings=5)
-    hc = (3.92, 2.44)
+            b.blob(P(m * 0.11, 3.78, 2.22), (0.03, 0.035, 0.17), "harness", rx=RECLINE, n=8, rings=5)
+            b.blob(P(m * 0.12, 3.80, 2.10), (0.07, 0.06, 0.10), "vest", rx=RECLINE, n=10, rings=6)
+    b.blob(P(0, 3.92, 2.42), (0.06, 0.06, 0.07), "suit", n=8, rings=5)
+    hc = (3.92, 2.49)
     b.blob(P(0, hc[0], hc[1]), (0.15, 0.175, 0.17), "helmet", rx=RECLINE * 0.5, n=24 if detail else 10, rings=14 if detail else 6)
     b.blob(P(0, hc[0] - 0.07, hc[1] - 0.005), (0.142, 0.13, 0.09), "visor", rx=RECLINE * 0.5, n=20 if detail else 8, rings=10 if detail else 4)
     if detail:
@@ -1280,9 +1277,9 @@ def lin(c):
     return tuple(f(x / 255) for x in c) + (1.0,)
 
 
-GREEN_DARK = (50, 61, 51)       # FS 34092, the scheme's dark green
-GREEN = (78, 90, 58)            # FS 34102, its medium green
-GREY = (69, 71, 71)             # FS 36081, its dark grey
+GREEN_DARK = (52, 68, 58)       # FS 34092, the scheme's dark green  } as the 1985 photos read under the game's light:
+GREEN = (77, 97, 71)            # FS 34102, its medium green          } greener and cooler than the painting guide's
+GREY = (70, 78, 74)             # FS 36081, its dark grey             } swatches (refs/PAINT.md)
 FLAT = {"intake": ((16, 16, 16), 0.85, 0.0), "fanblade": ((118, 118, 122), 0.35, 0.9), "hub": ((34, 34, 34), 0.6, 0.3),
         "steel": ((160, 160, 155), 0.5, 0.2), "rubber": ((24, 24, 24), 0.92, 0.0), "wheelhub": ((150, 150, 146), 0.5, 0.2),
         "black": ((14, 14, 14), 0.7, 0.0), "well": ((64, 68, 60), 0.75, 0.0), "store_od": ((72, 72, 48), 0.6, 0.0),
