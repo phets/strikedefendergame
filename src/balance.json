@@ -337,7 +337,8 @@
           "lead": 5,
           "standOff": 1600,
           "speed": 400,
-          "only": "aa"
+          "only": "aa",
+          "share": 1
         }
       }
     },
@@ -356,7 +357,8 @@
         "fall": 0,
         "runOut": 200,
         "hp": 60,
-        "climb": 0
+        "climb": 0,
+        "gunShare": 1
       },
       "weapon": {
         "id": "tow",
