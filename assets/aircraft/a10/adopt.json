@@ -1,0 +1,615 @@
+{
+ "id": "a10",
+ "source": "source/a10_kog.glb",
+ "length": 15.956,
+ "nose": "-z",
+ "axis": 0.5,
+ "nodes": {
+  "gear_L": {
+   "source": "gear_L",
+   "pivot": [
+    -2.57,
+    -0.33,
+    2.15
+   ],
+   "extras": {
+    "hingeLimits": [
+     0,
+     76
+    ]
+   }
+  },
+  "gear_R": {
+   "source": "gear_R",
+   "pivot": [
+    2.57,
+    -0.33,
+    2.15
+   ],
+   "extras": {
+    "hingeLimits": [
+     0,
+     76
+    ]
+   }
+  },
+  "gun": {
+   "source": "gun",
+   "pivot": [
+    -0.09,
+    7.2,
+    1.9
+   ],
+   "extras": {
+    "weapon": "gau8"
+   }
+  },
+  "canopy": {
+   "source": "canopy",
+   "extras": {
+    "canopy": "glass: its own blended material a10_glass (the owner, 2026-11-30)"
+   }
+  }
+ },
+ "levels": {
+  "near": 40000,
+  "middle": 3500,
+  "far": 500
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.25,
+  "far": 0.8
+ },
+ "atlas": "shared",
+ "size": {
+  "length": 16.26,
+  "span": 17.53,
+  "height": 4.47
+ },
+ "scheme": {
+  "top": [
+   66,
+   83,
+   60
+  ],
+  "side": [
+   66,
+   83,
+   60
+  ],
+  "under": [
+   66,
+   83,
+   60
+  ]
+ },
+ "pattern": {
+  "colours": {
+   "FS34102": [
+    89,
+    91,
+    70
+   ],
+   "FS34092": [
+    69,
+    86,
+    79
+   ],
+   "FS36081": [
+    76,
+    79,
+    80
+   ]
+  },
+  "paint": {
+   "FS34102": [
+    66,
+    83,
+    60
+   ],
+   "FS34092": [
+    44,
+    58,
+    49
+   ],
+   "FS36081": [
+    56,
+    64,
+    60
+   ]
+  },
+  "views": [
+   {
+    "image": "paint/a10_left.png",
+    "normal": [
+     -1,
+     0,
+     0
+    ],
+    "a": "-y",
+    "b": "z",
+    "extent": [
+     -7.978,
+     -2.242,
+     7.978,
+     2.242
+    ],
+    "priority": 0.15
+   },
+   {
+    "image": "paint/a10_right.png",
+    "normal": [
+     1,
+     0,
+     0
+    ],
+    "a": "y",
+    "b": "z",
+    "extent": [
+     -7.978,
+     -2.242,
+     7.978,
+     2.242
+    ],
+    "priority": 0.15
+   },
+   {
+    "image": "paint/a10_top.png",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "a": "-x",
+    "b": "-y",
+    "extent": [
+     -8.763,
+     -7.978,
+     8.763,
+     7.978
+    ]
+   },
+   {
+    "image": "paint/a10_bottom.png",
+    "normal": [
+     0,
+     0,
+     -1
+    ],
+    "a": "-x",
+    "b": "y",
+    "extent": [
+     -8.763,
+     -7.978,
+     8.763,
+     7.978
+    ]
+   },
+   {
+    "image": "paint/a10_finInL.png",
+    "normal": [
+     1,
+     0,
+     0
+    ],
+    "a": "y",
+    "b": "z",
+    "extent": [
+     -7.821,
+     -0.653,
+     -5.701,
+     2.242
+    ],
+    "where": {
+     "x": [
+      -3.1,
+      -2.55
+     ]
+    },
+    "priority": 0.5
+   },
+   {
+    "image": "paint/a10_finInR.png",
+    "normal": [
+     -1,
+     0,
+     0
+    ],
+    "a": "-y",
+    "b": "z",
+    "extent": [
+     5.701,
+     -0.653,
+     7.821,
+     2.242
+    ],
+    "where": {
+     "x": [
+      2.55,
+      3.1
+     ]
+    },
+    "priority": 0.5
+   }
+  ],
+  "smooth": 3
+ },
+ "glass": {
+  "node": "canopy",
+  "colour": [
+   0.08,
+   0.11,
+   0.15,
+   0.45
+  ],
+  "roughness": 0.04
+ },
+ "grain": 0.08,
+ "grime": 0.03,
+ "chips": 0.35,
+ "normalStrength": 0.15,
+ "detail": [
+  0.8,
+  1.12
+ ],
+ "exhaust": [
+  [
+   1.57,
+   -4.95,
+   0.7949999999999999,
+   1.2
+  ],
+  [
+   -1.57,
+   -4.95,
+   0.7949999999999999,
+   1.2
+  ]
+ ],
+ "finish": {
+  "markColour": [
+   22,
+   22,
+   20
+  ],
+  "markings": [
+   {
+    "kind": "star",
+    "face": "top",
+    "at": [
+     -6.3,
+     -0.22
+    ],
+    "r": 0.48,
+    "where": {
+     "x": [
+      -8.9,
+      -4.5
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "top",
+    "text": "USAF",
+    "at": [
+     4.4,
+     -0.75
+    ],
+    "height": 0.55,
+    "where": {
+     "x": [
+      4.0,
+      8.9
+     ]
+    }
+   },
+   {
+    "kind": "star",
+    "face": "bottom",
+    "at": [
+     -6.3,
+     -0.22
+    ],
+    "r": 0.48,
+    "where": {
+     "x": [
+      4.5,
+      8.9
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "bottom",
+    "text": "USAF",
+    "at": [
+     4.4,
+     -0.75
+    ],
+    "height": 0.55,
+    "where": {
+     "x": [
+      -8.9,
+      -4.0
+     ]
+    }
+   },
+   {
+    "kind": "star",
+    "face": "right",
+    "at": [
+     -3.0,
+     0.8
+    ],
+    "r": 0.33,
+    "where": {
+     "x": [
+      1.9,
+      2.5
+     ],
+     "y": [
+      -4.5,
+      -1.5
+     ]
+    }
+   },
+   {
+    "kind": "star",
+    "face": "left",
+    "at": [
+     3.0,
+     0.8
+    ],
+    "r": 0.33,
+    "where": {
+     "x": [
+      -2.5,
+      -1.9
+     ],
+     "y": [
+      -4.5,
+      -1.5
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "WR",
+    "at": [
+     -7.55,
+     0.95
+    ],
+    "height": 0.48,
+    "where": {
+     "x": [
+      2.84,
+      3.2
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "WR",
+    "at": [
+     6.75,
+     0.95
+    ],
+    "height": 0.48,
+    "where": {
+     "x": [
+      -3.2,
+      -2.84
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "AF81 962",
+    "at": [
+     -7.55,
+     0.7
+    ],
+    "height": 0.12,
+    "where": {
+     "x": [
+      2.84,
+      3.2
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "AF81 962",
+    "at": [
+     6.3,
+     0.7
+    ],
+    "height": 0.12,
+    "where": {
+     "x": [
+      -3.2,
+      -2.84
+     ]
+    }
+   }
+  ]
+ },
+ "credit": "\"A-10 ThunderBolt II\" by KOG_THORNS (sketchfab.com/KOG_THORNS), CC BY 4.0, sketchfab.com/3d-models/a-10-thunderbolt-ii-623514b5f1f9483a9bbee7f25da77468; its load and the nose gear's doors left out, its parts grouped into the game's nodes (tools/prep_source.py), the game's own stores, repainted",
+ "about": "HOG, an A-10A of 1985, a video game asset: KOG_THORNS' A-10 (the owner's find of 2026-11-30) adopted (source/, made by tools/prep_source.py), scaled evenly by its largest dimension to the real span (17.53 m), packed in the game's aircraft format: levels near, middle and far, the same pivots in each. The main gear (gear_L, gear_R) rests down and folds forward to the far end of extras.hingeLimits; the nose gear is left out (the game flies it folded away). The canopy's glass its own node on a blended material. Stores: AGM-65 on stations 3 and 9 (extras.weapon agm65, extras.round 1 and 2), Mk 20 on 4, 5, 7 and 8 (extras.weapon mk20, round 1), an ECM pod on station 1; the gun node carries extras.weapon gau8. One paint set in the European I scheme (paint/, the painting guide's pattern); the A-10's damage mask. size: the real aircraft in metres.",
+ "stores": [
+  {
+   "name": "agm65_1",
+   "kind": "agm65",
+   "at": [
+    -3.78,
+    0.66,
+    -0.485
+   ],
+   "station": 3,
+   "weapon": "agm65",
+   "round": 1
+  },
+  {
+   "name": "agm65_2",
+   "kind": "agm65",
+   "at": [
+    3.78,
+    0.66,
+    -0.485
+   ],
+   "station": 9,
+   "weapon": "agm65",
+   "round": 2
+  },
+  {
+   "name": "mk20_1",
+   "kind": "mk20",
+   "at": [
+    -1.66,
+    0.74,
+    -0.615
+   ],
+   "station": 4,
+   "weapon": "mk20",
+   "round": 1
+  },
+  {
+   "name": "mk20_2",
+   "kind": "mk20",
+   "at": [
+    -0.56,
+    0.68,
+    -0.685
+   ],
+   "station": 5,
+   "weapon": "mk20",
+   "round": 1
+  },
+  {
+   "name": "mk20_3",
+   "kind": "mk20",
+   "at": [
+    0.56,
+    0.68,
+    -0.685
+   ],
+   "station": 7,
+   "weapon": "mk20",
+   "round": 1
+  },
+  {
+   "name": "mk20_4",
+   "kind": "mk20",
+   "at": [
+    1.66,
+    0.74,
+    -0.615
+   ],
+   "station": 8,
+   "weapon": "mk20",
+   "round": 1
+  },
+  {
+   "name": "ecm_pod",
+   "kind": "ecm",
+   "at": [
+    -6.23,
+    0.78,
+    -0.295
+   ],
+   "station": 1
+  }
+ ],
+ "nodesAbout": {
+  "fuselage": "everything fixed: the airframe, the cockpit and its instruments, the pylons, the fans",
+  "gun": "the GAU-8's barrels (extras.weapon gau8)",
+  "canopy": "the canopy's glass, on a10_glass",
+  "agm65_1, agm65_2": "AGM-65 on stations 3 and 9",
+  "mk20_1..mk20_4": "Mk 20 on stations 4, 5, 7 and 8",
+  "ecm_pod": "an ECM pod on station 1 (not a weapon)",
+  "gear_L/R": "the main legs and wheels, resting down, folding forward (extras.hingeLimits)"
+ },
+ "kindsLike": {
+  "cocpit": "seat",
+  "panels": "seat",
+  "switches": "black",
+  "gauges": "black",
+  "stick": "black",
+  "decals": "seat",
+  "Meshesaok": "seat",
+  "Meshesag1": "seat",
+  "Meshesah1": "seat",
+  "Meshesaj1": "seat",
+  "Meshesak1": "seat",
+  "Meshesal1": "seat",
+  "glass00": "seat",
+  "Meshesaglass1": "black",
+  "Wheel": "rubber",
+  "Main5": "gearleg",
+  "Main6": "gearleg",
+  "fans": "steel",
+  "Meshesayes": "steel",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "pilot_mask": "mask"
+ },
+ "kindColours": {
+  "seat": [
+   46,
+   47,
+   48,
+   0.75
+  ],
+  "rubber": [
+   24,
+   24,
+   24,
+   0.9
+  ],
+  "gearleg": [
+   200,
+   200,
+   194,
+   0.5,
+   0.2
+  ],
+  "suit": [
+   86,
+   92,
+   62,
+   0.85
+  ],
+  "helmet": [
+   196,
+   198,
+   194,
+   0.35
+  ],
+  "visor": [
+   16,
+   18,
+   22,
+   0.08
+  ],
+  "mask": [
+   78,
+   84,
+   74,
+   0.6
+  ]
+ },
+ "texelBoost": {
+  "seat": 0.35,
+  "black": 0.35,
+  "gearleg": 0.6,
+  "rubber": 0.6,
+  "steel": 0.6
+ }
+}

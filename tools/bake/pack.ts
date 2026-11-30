@@ -129,8 +129,6 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The amphibians that swim ashore (chapter 2: the PT-76 and the BTR-60PB), in the tank's format.
   await model('packed/vehicles/pt76.glb', ['assets/vehicles/pt76/pt76.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/pt76/pt76_${m}.png`), VEHICLE_TEXELS);
   await model('packed/vehicles/btr60.glb', ['assets/vehicles/btr60/btr60.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/btr60/btr60_${m}.png`), VEHICLE_TEXELS);
-  // The attack aircraft, and its damage mask on its own (the model names it in an extra, not a material slot).
-  await model('packed/aircraft/a10.glb', ['assets/aircraft/a10/a10.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'flash'].map(m => `assets/aircraft/a10/a10_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
   // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
   await model('packed/props/occupied.glb', ['assets/props/occupied/occupied.glb'], 'etc1s', ['assets/props/occupied/occupied_albedo.png']);
@@ -151,8 +149,6 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
   await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
-  packImage('assets/aircraft/a10/a10_damage.png', 'packed/aircraft/a10_damage.ktx2', 'data');
-  rows.push({ out: 'packed/aircraft/a10_damage.ktx2', from: ['assets/aircraft/a10/a10_damage.png'], before: size('assets/aircraft/a10/a10_damage.png'), after: size('packed/aircraft/a10_damage.ktx2') });
   // The player's placed vehicles (the M1, the M3 Bradley) and the prepared position they fill, in the tank's format
   // (3D MODELS' lines, 2026-11-26).
   await model('packed/vehicles/m1.glb', ['assets/vehicles/m1/m1.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/m1/m1_${m}.png`), VEHICLE_TEXELS);
@@ -168,10 +164,10 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
   await model('packed/positions/position.glb', ['assets/positions/prepared/position.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/positions/prepared/position_${m}.png`), VEHICLE_TEXELS);
-  // The roster's other aircraft, in the A-10's format, each with its damage mask (no muzzle flash but the A-10's); the
+  // The roster's aircraft, in the A-10's format, each with its damage mask (HOG adopted from KOG_THORNS' since 2026-11-30); the
   // look draws each type by its own (src/render/units/lookAircraft.ts); the Cobra and the Hercules with their rotor or
   // propeller discs' image too.
-  for (const id of ['f16', 'f111', 'f4g', 'b52', 'ah1', 'c130']) {
+  for (const id of ['a10', 'f16', 'f111', 'f4g', 'b52', 'ah1', 'c130']) {
     await model(`packed/aircraft/${id}.glb`, [`assets/aircraft/${id}/${id}.glb`], 'etc1s', ['albedo', 'normal', 'orm', ...(id === 'ah1' || id === 'c130' ? ['disc'] : [])].map(m => `assets/aircraft/${id}/${id}_${m}.png`), VEHICLE_TEXELS);
     packImage(`assets/aircraft/${id}/${id}_damage.png`, `packed/aircraft/${id}_damage.ktx2`, 'data');
     rows.push({ out: `packed/aircraft/${id}_damage.ktx2`, from: [`assets/aircraft/${id}/${id}_damage.png`], before: size(`assets/aircraft/${id}/${id}_damage.png`), after: size(`packed/aircraft/${id}_damage.ktx2`) });
