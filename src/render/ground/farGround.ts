@@ -26,6 +26,8 @@ type V = THREE.Node<'vec3'>;
  * over how far outside the patch its heights ease onto the grid's, m. */
 export const REACH = 6500;
 const BLEND = 260, EASE = 90;
+/** The far wood's canopy paints (linear): the near trees' darkest and a mid crown green (battleLook.ts paintTree). */
+const CANOPY = { dark: vec3(...([46, 74, 42].map(v => (v / 255) ** 2.2) as [number, number, number])), light: vec3(...([92, 122, 70].map(v => (v / 255) ** 2.2) as [number, number, number])) } as const;
 /** The land classes (src/area/area.ts LAND) as the far ground's six weights: meadow, farmland, forest floor, rock,
  * built-up (meadow and gravel), water. */
 const WEIGHTS: Record<number, readonly number[]> = {
@@ -168,13 +170,21 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   const farmPaint = mix(P(1), P(0).mul(1.05), step(float(0.72), crops.pick)).mul(crops.pick.mul(0.3).add(0.84)).mul(furrows);
   // (The woods' paint by a smoothed, wandering share: the 30 m cells' weights, blended across their triangles, drew
   // every wood's edge as a stair of 30 m steps; cut at a half through noise it runs as a painted line.)
-  const woodLine = smoothstep(float(0.4), float(0.6), A.z.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22)));
+  // (A forest cell's weights are 0.4 forest floor and 0.6 meadow, so pure wood reads 0.4: cut at 0.5, as it was, every far
+  // wood past the trees drawn was painted meadow, the Harz's forested mountains bald, the lead's shots of 2026-11-30.)
+  const woodLine = smoothstep(float(0.22), float(0.34), A.z.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.12)));
   const rest: V = P(0).mul(A.x).add(farmPaint.mul(A.y)).add(P(5).mul(A.w)).add(P(7).mul(B.x)).add(P(6).mul(B.y));
-  const painted: V = mix(rest.div(total.sub(A.z).max(0.001)), P(2), woodLine);
+  // The far wood's canopy as the trees' crowns read from above (battleLook.ts paintTree's dark to light wood greens):
+  // mottled by crowns (about 9 m) and stands (about 40 m), not the forest floor's flat paint.
+  const crowns = mx_noise_float(vec3(east.div(9), north.div(9), 31)).mul(0.6).add(mx_noise_float(vec3(east.div(40), north.div(40), 37)).mul(0.4)).mul(0.5).add(0.5);
+  const canopy: V = mix(CANOPY.dark, CANOPY.light, smoothstep(float(0.25), float(0.85), crowns));
+  const painted: V = mix(rest.div(total.sub(A.z).max(0.001)), canopy, woodLine);
   const ground: V = BATTLE_LOOK === 'painted' ? painted.mul(reliefShade(normalWorldGeometry)) : color.div(total);
   // The water (waterLook.ts): the coast cut where the water's share, wandering by noise as the woods' line does (else a
   // stair of 30 m cells), passes a half; its shore that far from it.
-  const share = B.y.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 23)).mul(0.22)), water = waterSurface(east, north, float(0.5).sub(share).mul(60));
+  // (No foam on the far ground's shore: its 30 m cells cut the band into a row of small white triangles along the
+  // waterline, the lead's Ecker reservoir of 2026-11-30; the patch's water keeps its foam.)
+  const share = B.y.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 23)).mul(0.22)), water = waterSurface(east, north, float(0.5).sub(share).mul(60).min(-2));
   const wet = smoothstep(float(0.44), float(0.52), share);
   mat.colorNode = mix(ground, water.color, wet);
   mat.emissiveNode = water.light.mul(wet);

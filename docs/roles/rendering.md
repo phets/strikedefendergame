@@ -100,6 +100,12 @@ This game is WebGPU (HOUSE-RULES 0).
   moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
   on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
 
+- **The BTR-80's smoke screens** (`look/smoke-screens`, the owner's rule of 2026-11-30, #337's src/rules/smoke.ts):
+  the snapshot's `smokes` (app.ts) drawn by smoke.ts as a low, wide white-grey bank over each cloud's radius (`SCREEN`:
+  44 puffs on a sunflower spiral, 12 to 30 m, billowing up over 3 s, drifting a little downwind, thinning over its
+  last 8 s), unlike a fire's black column. The forecast's broken ghost is the rules' own (catch.ts leaves a vehicle in
+  smoke out). `?swap=<type>` (outerLoop.ts) and tools/screenShots.mjs picture it.
+
 - **The Harz baked** (`bake/harz-1985`, chapter 3, the owner's pick of 2026-11-30): `tools/bake/areas/harz-1985.json`
   through `openArea.ts`, `package.ts`, `patch.ts` and `houses.ts` (the downloads cached outside the repository,
   `strike-bake-cache/harz`). The tool now takes from the area's config the 1985 line's two states (here Lower Saxony
@@ -115,8 +121,27 @@ This game is WebGPU (HOUSE-RULES 0).
   dismount.ts: a vehicle with a fixed place, its building's spot) is drawn by paraDrop.ts as our held houses are, in
   the enemy's colour: the occupied kit with a red flag, no recognition panel; the moment it is first seen, a trail of
   dust runs from its carrier to its door (puffs handed to the smoke). lookUnits.ts and the blob shadows skip it
-  (`NOT_VEHICLES`); the SAM launcher on its roof, 3D Models', comes when it does. `?bmp2` (outerLoop.ts, as
-  tools/missions.ts --bmp2) and tools/nestShots.mjs picture it.
+  (`NOT_VEHICLES`); the SAM set (3D Models' nest.glb) stands on its roof. Trap: the rules' roof is the map's top (the
+  eaves at most); the drawn houses raise their ridge over storeys' eaves, so a kit there stood 6 m inside the roof and
+  was never seen near. Both kits stand on the drawn roof (houseShapes.ts `Built.top`, roofTops.ts). `?bmp2` (the same
+  as `?swap=bmp2`, outerLoop.ts) and tools/nestShots.mjs picture it.
+
+- **The Harz's look** (`look/harz-terrain`, the lead's notes of 2026-11-30). The far ground painted pure forest cells
+  as meadow (a forest cell weighs 0.4 forest floor, the cut was at 0.5): now a dark canopy mottled by crowns and
+  stands (farGround.ts `CANOPY`), Geisa's and Lübeck's far woods too. The roads' cut corridors: a patch's trees keep
+  `treesFromRoads` m off a road's edge (the Harz's 6, Geisa's 2.5, patch.ts), and the area forest a road's half width
+  and 4 m (roadClear.ts, built in pieces). The relief is the survey's at 1:1: the Brocken is a broad dome, and under
+  the forest the slopes read only through the canopy's light. Trap: look/stressArea.html left out the battle's far
+  ground, water and houses; an asked `?place=` now draws them (the first Harz shots' brown lakes and bald hills).
+
+- **Blasts on water** (`look/water-blasts`, the owner's rule of 2026-11-30: the only fires on water are a wreck still
+  afloat or a rare petrol slick). The look view's `isWater` reads the area's land classes (lake, sea, pond: the rules'
+  own grid) for each blast (booms.ts `isWet`) and each landed piece (debris.ts). On water: no ground fires, embers,
+  smoke column, chunks or clods (blastLayers.ts `dry`, by the effect's `wet`, gpuFx.ts's fourth per-effect number), no
+  scorch (blastGround.ts), no CPU ground fires or embers (booms.ts); the crown's jets and the cloud white spray (the
+  owner's "hairy" smoke over water was the crown's dark earth jets, radial streaks on the flat water); the gun's hits
+  spray; a piece landing on water sinks at once. A wreck's own fire still burns (afloat). Trap: strikeLead
+  refuses until a vehicle is past its first 60 m: the picture tool waits for a lead on the map.
 
 - **The marks in the world's screen effects** (`look/marks-under-post`, the owner's ruling of 2026-11-30: the marks are
   part of the 3D world, "blurred, darkened and vignetted like the rest of it"). `dayPost`'s last pass draws the marks'

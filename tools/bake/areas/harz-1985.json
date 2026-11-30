@@ -1,5 +1,5 @@
 {
-  "about": "Chapter 3's area (a video game's terrain, the owner's pick of 2026-11-30): the Harz, where the 1985 inner German border ran over the Brocken's mountains. Read by tools/bake/openArea.ts. The box agreed with GAMEPLAY: its missions lie in 51.69-51.87 N, 10.44-10.74 E; the area reaches past it on every side (the lead: centre 51.78 N, 10.59 E, about 34 x 26 km). Patches: the hi-fi squares, the Brocken's summit with its walled station and the hairpins down toward Schierke, and the Ecker dam's crest, the line across its middle. patch-eckerdam is centred on OpenStreetMap's dam (51.8408 N, 10.5788 E, way 32790672), about 800 m from the Wikipedia point the box gave. pathsAsTracks: the Goetheweg's last stretch over the moor to the summit is a footpath in OSM; m1's column goes from the summit west to Torfhaus that way, so it is drawn and routed as a track.",
+  "about": "Chapter 3's area (a video game's terrain, the owner's pick of 2026-11-30): the Harz, where the 1985 inner German border ran over the Brocken's mountains. Read by tools/bake/openArea.ts. The box agreed with GAMEPLAY: its missions lie in 51.69-51.87 N, 10.44-10.74 E; the area reaches past it on every side (the lead: centre 51.78 N, 10.59 E, about 34 x 26 km). Patches: the hi-fi squares, the Brocken's summit with its walled station and the hairpins down toward Schierke, and the Ecker dam's crest, the line across its middle. patch-eckerdam is centred on OpenStreetMap's dam (51.8408 N, 10.5788 E, way 32790672), about 800 m from the Wikipedia point the box gave. pathsAsTracks: the Goetheweg's last stretch over the moor to the summit is a footpath in OSM; m1's column goes from the summit west to Torfhaus that way, so it is drawn and routed as a track. eckertal: Gameplay's valley road below the Ecker dam on the West's side (not the village or the hamlet), snapped to the nearest road there. treesFromRoads: the forest roads' cut corridor, 6 m from the road's edge either side (Geisa's 2.5), so the hairpins show from above. patch-braunlage: Gameplay's square at (1550, -5050) in the area frame, Braunlage's centre, the B 27's last 1.5 km into town and the Wurmberg road's first climb (FRONT's hill position).",
   "id": "harz-1985",
   "centre": {
     "lat": 51.78,
@@ -17,7 +17,8 @@
       },
       "size": 2000,
       "farming": "collective",
-      "church": null
+      "church": null,
+      "treesFromRoads": 6
     },
     {
       "id": "patch-eckerdam",
@@ -27,7 +28,30 @@
       },
       "size": 2000,
       "farming": "strips",
-      "church": null
+      "church": null,
+      "treesFromRoads": 6
+    },
+    {
+      "id": "patch-okerdam",
+      "at": {
+        "lat": 51.85108,
+        "lon": 10.45848
+      },
+      "size": 2000,
+      "farming": "strips",
+      "church": null,
+      "treesFromRoads": 6
+    },
+    {
+      "id": "patch-braunlage",
+      "at": {
+        "lat": 51.73464,
+        "lon": 10.61251
+      },
+      "size": 2000,
+      "farming": "strips",
+      "church": null,
+      "treesFromRoads": 6
     }
   ],
   "border": {
@@ -39,7 +63,7 @@
   },
   "named": [
     {
-      "id": "brocken-summit",
+      "id": "brocken",
       "at": {
         "lat": 51.7991,
         "lon": 10.6156
@@ -73,9 +97,9 @@
         "lat": 51.875,
         "lon": 10.582
       },
-      "snap": "node[place]",
-      "name": "^Eckertal$",
-      "within": 5000
+      "snap": "way[highway]",
+      "within": 800,
+      "nearest": true
     },
     {
       "id": "ecker-dam",
@@ -117,7 +141,7 @@
       "within": 1500
     },
     {
-      "id": "wurmberg-summit",
+      "id": "wurmberg",
       "at": {
         "lat": 51.756,
         "lon": 10.618

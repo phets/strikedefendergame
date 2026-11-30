@@ -70,7 +70,7 @@ export function areaTrees(g: LandGrid, box: Box, patch: Float32Array, patchBox: 
 
 /** `areaTrees` in pieces (src/render/look/paced.ts): a yield after each row of the lattice and each stretch of the
  * sort, so the sand table's frames go on while a world builds behind them. The same trees. */
-export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number): Pieces<AreaTrees> {
+export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, patchBox: Box, sink: number, isClear: (x: number, y: number) => boolean = () => true): Pieces<AreaTrees> {
   const rnd = seeded(1985), list: number[] = [];
   const cls = (x: number, y: number) => {
     const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
@@ -85,7 +85,8 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
   const isWood = woodsLine(g);
   for (let y = box.y0; y < box.y0 + box.h; y += SPACING, yield) for (let x = box.x0; x < box.x0 + box.w; x += SPACING) {
     const px = x + (rnd() - 0.5) * SPACING * 0.8, py = y + (rnd() - 0.5) * SPACING * 0.8;
-    if (inPatch(px, py) || !isWood(px, py)) continue;
+    // (Off the roads' corridors too: roadClear.ts.)
+    if (inPatch(px, py) || !isWood(px, py) || !isClear(px, py)) continue;
     let isEdge = false;
     for (let k = 0; k < 8 && !isEdge; k++) { const a = (k / 8) * Math.PI * 2; isEdge = cls(px + Math.cos(a) * 10, py + Math.sin(a) * 10) !== FOREST; }
     if (isEdge && rnd() < 0.3) continue;

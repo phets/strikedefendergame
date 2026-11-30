@@ -20,6 +20,7 @@ import { cameraPosition, float, instancedBufferAttribute, normalize, positionLoc
 import { sharedGeometry } from '../disposeScene';
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { AreaTrees } from './areaForest';
+import { slopeShadeAt } from './slopeShade';
 import { loadTree, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
 
@@ -132,7 +133,8 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   const local = positionLocal;
   mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
   const px = texture(pic.map, uv());
-  mat.colorNode = BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT);
+  // (Lit by the slope it stands on: slopeShade.ts.)
+  mat.colorNode = (BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT)).mul(slopeShadeAt(centre.x, centre.z.negate()));
   mat.opacityNode = px.a;
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
