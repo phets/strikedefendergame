@@ -70,7 +70,8 @@ const GUN = { hits: 30, m: 170, across: 4, high: 13, spread: 6, wide: 5, life: 1
 const LIGHT = { reach: 3, s: 0.5 } as const, HALO = { size: 2.5, life: 0.55 } as const, SHOCK = { reach: 2, s: 0.4, dust: 2.5 } as const;
 /** The column: how long it is fed, s, a puff every this many s, each puff's life, s; the ground fires' life, s, and the
  * embers' fall, s. */
-const COLUMN = { s: 30, every: 0.7, life: 16 } as const, FIRE_S = 18, EMBERS = { s: 6, n: 10 } as const;
+// (Fed half as long and thinner than it was: the owner, 2026-11-30, "the smoke is too big, dense and lasts too long".)
+const COLUMN = { s: 14, every: 0.7, life: 10 } as const, FIRE_S = 18, EMBERS = { s: 6, n: 10 } as const;
 /** How long the picture keeps a blast, s; how long after a vehicle is seen knocked out it pops again, s; the most
  * shake, px at 720 p; how long a shake and a punch last, s. */
 const KEEP_S = Math.max(COLUMN.s + COLUMN.life, BLAST_S), POP_S = 0.7, MOST_SHAKE = 12, SHAKE_S = 0.4, PUNCH_S = 0.3;
@@ -304,7 +305,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         const a = age - born;
         if (a > COLUMN.life) continue;
         const f = a / COLUMN.life, k = born / every;
-        puffs.push({ x: b.x + WIND[0] * a * 0.9 + (hash(b.seed, k) - 0.5) * 4, y: b.y + WIND[1] * a * 0.9 + (hash(k, b.seed) - 0.5) * 4, z: g + D * 0.4 + rise * a * (1 - 0.3 * f), size: D * width * (0.6 + 1.4 * Math.sqrt(f)), f, colour: [0.06, 0.055, 0.05], density: 0.85, seed: (b.seed + k * 0.137) % 1 });
+        puffs.push({ x: b.x + WIND[0] * a * 0.9 + (hash(b.seed, k) - 0.5) * 4, y: b.y + WIND[1] * a * 0.9 + (hash(k, b.seed) - 0.5) * 4, z: g + D * 0.4 + rise * a * (1 - 0.3 * f), size: D * width * (0.6 + 1.4 * Math.sqrt(f)), f, colour: [0.06, 0.055, 0.05], density: 0.6, seed: (b.seed + k * 0.137) % 1 });
       }
     }
     if (!isFull) return;

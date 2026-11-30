@@ -35,6 +35,7 @@ import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
 import { booms } from '../units/booms';
+import { setFxSun } from '../units/blast/gpuFx';
 import { blastSheets } from '../units/blast/blasts';
 import { debris } from '../units/debris';
 import { gunFire } from '../units/gunFire';
@@ -265,6 +266,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
   // their baked sheets loaded first, so the warm-up builds their pipelines with them.
   const boom = booms(scene, heightAt, await blastSheets(renderer));
+  // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
+  setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
   const bench = import.meta.env.DEV && new URLSearchParams(location.search).has('fxbench') ? (await import('../units/fxlab/bench')).fxBench(heightAt, () => lastGpu) : null;
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
