@@ -14,6 +14,7 @@ import { drain, vertexNormalsInPieces, type Pieces, type Step } from '../look/pa
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
+import { waterMaskOf } from './waterLook';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
 import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract } from 'three/tsl';
@@ -158,9 +159,11 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   const block = fract(mx_noise_float(vec3(east.div(220).floor(), north.div(160).floor(), 5)).mul(43.7)).mul(0.2).add(0.9);
   const painted = ground.mul(mix(float(1), block, weight[1]!)).mul(reliefShade(normalWorldGeometry));
   mat.colorNode = BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
-  // The river shines (the sun's glint on it): low roughness where the water is.
+  // The water's roughness its own (its glint is its own light, waterLook.ts).
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
-  mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), float(0.06), hard.wet) : rough.clamp(0.7, 1);
+  mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), hard.rough, hard.wet) : rough.clamp(0.7, 1);
+  // (The sky and the sun mirrored in the water, waterLook.ts; and where it is, for the reflections.)
+  if (hard) { mat.emissiveNode = hard.light; waterMaskOf.set(mat, hard.wet); }
   // The textures' normals (tangent space, the ground lying flat: x east, y north) tilting the mesh's own.
   let tilt = vec3(normal.x, float(0), normal.y.negate()).mul(BATTLE_LOOK === 'painted' ? 0.15 : NORMAL_STRENGTH);
   // The fields' rows and furrows tilt the ground across them (the field's direction turned a right angle).
