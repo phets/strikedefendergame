@@ -34,7 +34,7 @@ import { gzipSync } from 'node:zlib';
 /** The area's config (tools/bake/areas/<id>.json). */
 interface Config {
   id: string; centre: LatLon; width: number; height: number; step: number;
-  patches: { id: string; at: LatLon; size: number; farming: 'strips' | 'collective'; church: LatLon | null }[];
+  patches: { id: string; at: LatLon; size: number; farming: 'strips' | 'collective'; church: LatLon | null; treesFromRoads?: number }[];
   bridge1985?: { tunnelName: string; name: string };
   /** The 1985 line: the two states (OSM relation ids) whose shared boundary follows it here (Lübeck's: Schleswig-Holstein
    * and Mecklenburg-Vorpommern), and what border.json says of it. */
@@ -506,7 +506,7 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     const n = p.size / COVER_STEP + 1, r = raster(px0, py0, COVER_STEP, n, n, LAND.grass);
     paintCover(r, areas, coast, f);
     const church = p.church ? f.to(p.church).map(Math.round) : null;
-    return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: church ? { x: church[0]!, y: church[1]! } : null, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64') };
+    return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: church ? { x: church[0]!, y: church[1]! } : null, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64'), ...(p.treesFromRoads ? { treesFromRoads: p.treesFromRoads } : {}) };
   });
   writeFileSync(rawOut, JSON.stringify({ made: new Date().toISOString(), frame: { centre: f.centre, kx: f.kx, ky: f.ky }, sources: cfg.sources ?? SOURCES, cover,
     tiles: [{ key: cfg.id, attribution: cfg.credits ?? CREDITS, lines: rawLines, buildings: rawBuildings, worship, trees: { pts: treePts, scale, kinds } }] }));
