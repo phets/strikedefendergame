@@ -1,33 +1,28 @@
-# The nest team (built here)
+# The nest's kit (built here)
 
-A video game asset for the strike game: the BMP-2's dismounted SAM team (type id `nest`, the owner's rule), three 1985
-Soviet motor-rifle soldiers who run from the carrier to a house and take a roof or a window: the gunner with a 9K32
-Strela-2 (SA-7) launcher, his assistant with the spare round's tube on his back, a rifleman with an AK-74.
-`tools/gen_nest.py` builds them in Blender. Made for the battle camera: the silhouette reads (the helmet's dome, the
-tube on the shoulder), not the detail.
+A video game asset for the strike game: the BMP-2's SAM site on a roof (type id `nest`). As the owner ruled for it and
+for the paratroopers' houses, there are no people: it shows the kit the dismounted team has set up.
+`tools/gen_nest.py` builds it in Blender, painted flat to sit with the houses. Rendering adds the red flag and the
+sandbags.
 
 ## The file
 
-- **`nest.glb`:** glTF Y-up, metres at life size (the game draws units 1.5 × life), the team facing +Z.
-  - One mesh, `nest_team`, 1,354 triangles, rigidly skinned to one armature, `nest`: every part on one bone, so a team
-    is one draw.
-  - One material, `nest` (roughness 0.85), on a 64 px palette, `nest_albedo.png`: flat cells of the field kit's
-    colours (the M69 uniform's olive khaki, the SSh-68 helmet's green, the boots, the launcher's green, the rifle's
-    metal and wood).
-- **Bones:** each soldier's are prefixed `gunner_`, `loader_`, `rifle_`: `root` (on the ground under his hips), `hips`,
-  `spine`, `head`, `arm_L/R`, `fore_L/R`, `thigh_L/R`, `shin_L/R` and `kit` (what he carries: the launcher, the rifle).
-  Move or turn a soldier by his `root`, so one, two or all three can be placed apart (a roof, a window).
-- **Team at rest:** the gunner at the origin, the loader 1.2 m to his right and 1.1 m behind, the rifleman 1.1 m to his
-  left and 0.6 m behind.
+- **`nest.glb`:** glTF Y-up, metres at life size (the game draws units 1.5 × life), the launcher aiming out along +Z;
+  the origin on the roof under the set's middle.
+  - One mesh, `nest_kit`, 368 triangles: the set is one draw.
+  - One material, `nest` (roughness 0.85), on a 64 px palette, `nest_albedo.png`: flat cells.
+- **What's in it:**
 
-| Animation | Length | What |
-|---|---|---|
-| `run` | 0.64 s, a loop | the run-in from the carrier, two strides, in place (Rendering moves the roots); the gunner carries the launcher low across him |
-| `kneel` | 0.8 s, once | from the run's first frame into the firing position: on the right knee, the gunner's tube up on his right shoulder, the others' rifles up, looking out to either side |
-| `aim` | 2 s, a loop | held in the firing position, a slight sway |
+| Part | What |
+|---|---|
+| the launcher | a 9K32 Strela-2: its 1.47 m tube (10 % fatter than the real 72 mm so it holds a pixel), the grey front cover, the pistol grip with the battery under it, the sight, the sling; aimed out and 24° up, its tail on the roof |
+| the stand | two sticks crossed and lashed under the tube's forward third |
+| the crate | the round's transport crate, 1.78 × 0.46 × 0.30 m, olive-painted wood, its battens, latches and rope handles |
+| the spare round | its tube on the crate's lid, both covers on |
+| the tarp | a folded rain cape beside the crate |
 
-- **The launcher:** 1.47 m long, its tube 10 % fatter than the real 72 mm so it holds a pixel; the front cap, the
-  pistol grip with the battery under it, the sight. Rendering draws the launch.
+- **Reading from the battle camera:** the tube's long dark line over the pale crate. At the battle camera's usual height
+  the set at 1.5 × is a few pixels across, so Rendering gives it a least size on screen, as the flags have.
 - **Packed:** `npm run pack:assets` writes `packed/props/nest.glb`, its palette as ETC1S.
 
 ## Making it again

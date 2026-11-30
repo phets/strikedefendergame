@@ -1,8 +1,7 @@
 {
- "about": "What the strike game's nest team (a video game asset) is made from.",
+ "about": "What the strike game's nest kit (a video game asset) is made from.",
  "model": {"by": "the strike game's own build: tools/gen_nest.py", "licence": "the project's own"},
- "measures": [{"what": "the 9K32 Strela-2 launcher: 1.47 m long, a 72 mm missile, the pistol grip with the battery under it", "from": "published data of the 9K32 (general knowledge)"},
-              {"what": "the 1985 Soviet motor rifleman's field kit: the M69 olive-khaki uniform, the SSh-68 helmet, kirza boots, the AK-74", "from": "general knowledge of the period's kit"}],
+ "measures": [{"what": "the 9K32 Strela-2 launcher: 1.47 m long, a 72 mm missile, the pistol grip with the battery under it; its transport crate", "from": "published data of the 9K32 (general knowledge)"}],
  "textures": [],
  "note": "the palette is painted flat in gen_nest.py: no image sources"
 }
