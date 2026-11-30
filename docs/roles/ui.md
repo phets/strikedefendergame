@@ -60,7 +60,9 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   treeLook.ts) and straight above its unit; a press on another stand drops the tree up before the next grows
   (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. The unit at the
   tree's foot is picked as on the battle shelf: shelfMotion.ts `holdPose` for an aircraft, shelf.ts `aimParts` and
-  `spinParts` (exported from the battle shelf, shared, not copied) for a gun's aim and the propellers. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  `spinParts` (exported from the battle shelf, shared, not copied) for a gun's aim and the propellers.
+  Round 6 (the owner, 2026-11-30): no uncoupled joint; both paths hang from the fork on the same curved brass support,
+  the chosen one's lit in its colour, the other's (and both on an open fork) plain brass, a refit swapping which. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
   visibility now checks every parent (`isShown`).
 - **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
   frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame

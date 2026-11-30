@@ -23,6 +23,12 @@ export interface LensLook {
   badge: 'tick' | 'lock' | null; shutter: boolean; lifted: boolean;
 }
 
+/** Path `path`'s supports in tree `v`: shown (it has nodes; both join the fork, chosen or not, the owner's 2026-11-30)
+ * and lit (it is the chosen one; the other, and both on an open fork, plain brass). */
+export function supportOf(v: TreeView, path: 'a' | 'b'): { shown: boolean; lit: boolean } {
+  return { shown: (v.paths.find(p => p.id === path)?.nodes.length ?? 0) > 0, lit: v.chosen === path };
+}
+
 /** Whether two pickables are the same. */
 export const isSame = (a: Pickable | null, b: Pickable | null): boolean => !!a && !!b && a.path === b.path && a.k === b.k;
 

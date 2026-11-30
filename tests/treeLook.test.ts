@@ -8,8 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
-import { buyNode, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { branchCourse, isBuyable, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
+import { buyNode, refit, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
+import { branchCourse, isBuyable, supportOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -49,6 +49,18 @@ describe('the upgrade tree on the chapter table', () => {
     expect(pressOn(w, A0, { path: 'a', k: 1 })).toEqual({ picked: null, buy: null });
     // Too dear: nothing.
     expect(pressOn(at(rich(50)), null, STD)).toEqual({ picked: null, buy: null });
+  });
+
+  it('both paths join the fork on their supports; only the chosen one’s lit, swapped by a refit (the owner)', () => {
+    const open = at(buyNode(rich(), T, 'a'));
+    expect([supportOf(open, 'a'), supportOf(open, 'b')]).toEqual([{ shown: true, lit: false }, { shown: true, lit: false }]);
+    const g = buyNode(buyNode(rich(), T, 'a'), T, 'a'), chosen = at(g);
+    expect([supportOf(chosen, 'a'), supportOf(chosen, 'b')]).toEqual([{ shown: true, lit: true }, { shown: true, lit: false }]);
+    const swapped = at(refit(g, T));
+    expect([supportOf(swapped, 'a').lit, supportOf(swapped, 'b').lit]).toEqual([false, true]);
+    // A path with no nodes has no support.
+    const empty = treeViewOf({ ...T, paths: [T.paths[0], { ...T.paths[1], nodes: [] }] } as UnitTree, stateOf(g, T), g.currency);
+    expect(supportOf(empty, 'b').shown).toBe(false);
   });
 
   it('the refit cap: buyable once a path is chosen and paid for, picked then bought', () => {

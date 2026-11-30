@@ -8,9 +8,10 @@
  * it adds to the fielding price), sized to what it says.
  *
  * Owned lenses fill amber with a green tick; the next one, payable, has a lit green rim and a green price; too dear, it
- * is dimmed with a red price; a locked one carries a padlock. Once a path is chosen, the other's joint is uncoupled (a
- * dark socket) and its lenses capped by screwed metal shutters, the refit cap under its first lens (its price on a
- * tag). A picked lens (the first press) stands out from the tree and its tag swings. The tree grows up out of the
+ * is dimmed with a red price; a locked one carries a padlock. Both paths hang from the fork on the same curved brass
+ * supports (the owner, 2026-11-30: the dark path "also connected to the main stand with a curved support which should
+ * remain unlit"); once a path is chosen its supports glow in its colour, and the other's lenses are capped by screwed
+ * metal shutters, the refit cap beside its first lens (its price on a tag). A picked lens (the first press) stands out from the tree and its tag swings. The tree grows up out of the
  * model and drops back into it (GROW_S); one tree at a time: another stand's drops before the next grows. Logic in treeLook.ts, paintings in treeArt.ts; every mesh built at once with
  * the table (the warm-up builds their shaders), states shown by colours and visibility, the stems' shapes made again
  * only when a tree comes up on another stand.
@@ -21,12 +22,11 @@ import * as THREE from 'three/webgpu';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
 import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
-import { branchCourse, isSame, lensLook, nodeAt, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
+import { branchCourse, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
-/** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem), and dark brass
- * (the closed path's). */
-const STEM = { color: new THREE.Color(0.46, 0.34, 0.18), roughness: 0.38, metalness: 1, dark: new THREE.Color(0.07, 0.06, 0.05) } as const;
-/** The stems' light once their path is chosen. */
+/** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem). */
+const STEM = { color: new THREE.Color(0.46, 0.34, 0.18), roughness: 0.38, metalness: 1 } as const;
+/** The stems' light once their path is chosen (the other's, and both on an open fork, unlit). */
 const PATH_LIGHT = { a: new THREE.Color(0.45, 0.28, 0.02), b: new THREE.Color(0.08, 0.22, 0.4) } as const;
 /** The glass's colours by look, and the owned amber's glow. */
 const GLASS = { amber: 0xe0a32a, clear: 0x8cc7b4, dim: 0x23272a } as const;
@@ -116,10 +116,8 @@ export function buildTreeStand(steps: number): TreeStand {
   group.add(foot);
   const branch = (m: THREE.Material) => new THREE.Mesh(tube(stub), m);
   const couplings = { a: branch(stems.a), b: branch(stems.b) }, columns = { a: branch(stems.a), b: branch(stems.b) };
-  const socketMat = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.8 });
-  const sockets = { a: new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), socketMat), b: new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), socketMat) };
   group.add(trunk, upper, joint);
-  crown.add(couplings.a, couplings.b, columns.a, columns.b, sockets.a, sockets.b);
+  crown.add(couplings.a, couplings.b, columns.a, columns.b);
 
   const shutterMap = paint(128, 128, drawShutter).texture, lenses: Lens[] = [];
   const ids: LensId[] = [{ path: 'std', k: 0 }, ...(['a', 'b'] as const).flatMap(path => Array.from({ length: steps }, (_, k) => ({ path, k })))];
@@ -157,7 +155,6 @@ export function buildTreeStand(steps: number): TreeStand {
       set(couplings[path], tube(branchCourse(at.fork, first)));
       // (A column runs behind its lenses: through them, it showed across their faces.)
       set(columns[path], tube([first, { u: first.u, v: (first.v + last.v) / 2 }, { u: last.u, v: last.v + 1e-4 }], -0.016));
-      sockets[path].position.set(at.fork.u + (first.u - at.fork.u) * 0.3, at.fork.v + 0.004, 0);
     }
     for (const l of lenses) {
       const p = at.lens(l.id), q = at.hook(l.id);
@@ -190,13 +187,13 @@ export function buildTreeStand(steps: number): TreeStand {
     // deep, and the boards behind it stayed inside the focus's depth.)
     group.rotation.set(-TILT, 0, 0);
 
-    // (A path shows only the nodes it has: none (the HEAVY's b, the C130's both), its coupling and socket gone too; one,
-    // no column.)
+    // (A path shows only the nodes it has: none (the HEAVY's b, the C130's both), its support gone too; one, no column.
+    // Both supports always join the fork; the chosen path's glows, the other's (and both on an open fork) stay plain
+    // brass; a refit swaps which.)
     for (const path of ['a', 'b'] as const) {
-      const isClosed = !!next.chosen && next.chosen !== path, n = next.paths.find(p => p.id === path)?.nodes.length ?? 0;
-      couplings[path].visible = n > 0 && !isClosed; sockets[path].visible = n > 0 && isClosed; columns[path].visible = n > 1;
-      stems[path].color.copy(isClosed ? STEM.dark : STEM.color);
-      stems[path].emissive.copy(next.chosen === path ? PATH_LIGHT[path] : NO_GLOW);
+      const n = next.paths.find(p => p.id === path)?.nodes.length ?? 0, support = supportOf(next, path);
+      couplings[path].visible = support.shown; columns[path].visible = n > 1;
+      stems[path].emissive.copy(support.lit ? PATH_LIGHT[path] : NO_GLOW);
     }
     joint.visible = upper.visible = next.paths.some(p => p.nodes.length > 0);
     for (const l of lenses) {
