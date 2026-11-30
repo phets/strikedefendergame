@@ -112,8 +112,9 @@ This game is WebGPU (HOUSE-RULES 0).
   `tools/smokeLookShots.mjs` (two builds, the same strikes, paused, the same cameras and an orbit). Trap: today's geisa-1
   first wave does not reach 8 vehicles for minutes; a tool waiting for 8 sat until its `timeout` killed the browser,
   which Playwright reports as "Target crashed" (it is not a crash).
+
 - **The world behind the table, and its hitch** (`look/table-frames`, the lead's start-to-battle and #312's table
-  frames, 2026-11-30). `tools/_tableProbe.mjs`-style runs read `window.__look.stages` (no profiler: its 0.5 ms
+  frames, 2026-11-30). Headless runs of the look file read `window.__look.stages` (no profiler: its 0.5 ms
   sampling made every table frame look slow). The world takes 21 to 28 s behind the table: the scene ~12 s (the trees
   alone ~7.5 s), the warm-up 9 to 15 s; the table's frames stay at 16.7 ms but a few. What grew: #318's sky probe, an
   `envMap` on every aircraft skin, prefiltered by three (PMREM) and sampled in each aircraft shader: 1 to 3 s of
