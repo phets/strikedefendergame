@@ -65,8 +65,9 @@ export interface Mission {
   stars: Condition[];
   /** What a win pays, every run, and each star (the chapter's when absent; src/rules/progress.ts `payOf`). */
   pay?: { win: number; star: number };
-  /** The upgrade between missions (one of its chapter's offers) its last star is balanced against: out of reach
-   * without it (the bots' proof comes with OL5). */
+  /** The node of the units' trees (its id in src/missions/trees.json) its last star is balanced against: out of reach
+   * for most players without it (tests/thirdStar.test.ts). None: the last star needs no upgrade (the owner, 2026-11-30,
+   * of the thrift stars: "Keep thrift, no upgrade"). */
   thirdStarNeeds?: string;
 }
 

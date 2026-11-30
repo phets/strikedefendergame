@@ -1,22 +1,32 @@
 <!doctype html>
-<!-- One packed aircraft close up (3D Models' check of a model against its reference, a video game asset): the model as
-     packed (packed/aircraft/<id>.glb, its near level, its KTX2 textures), under the game's own light (the cards'
-     portraits' values, daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same exposure), from a
+<!-- One packed aircraft close up, in the strike video game (Rendering's check of the aircraft's light; 3D Models' of a
+     model against its reference): the model as packed (packed/aircraft/<id>.glb, its near level, its KTX2 textures),
+     under the battle's own light (daylight.ts: the sun's colour and strength, the sky's fill, AgX at the same exposure),
+     from a
      camera ?az (deg, 0 behind the tail, 90 its right), ?el (deg over its wings' plane), ?dist (m), ?fov (deg), at
      ?w x ?h px, over ?bg (an image's URL, a battle's screenshot; a sky to ground gradient without it).
-     ?env=1 lights the whole aircraft with that sky too (?envi its strength), the game having none. ?file names another packing of it (f16_2048). ?canopy=glass puts a glass material on the `canopy` node (its cockpit seen through it; a sky reflection added on
-     the glass alone, which the game has no environment for); ?bank, ?pitch (deg) turn the aircraft. -->
+     The skin is the battle's (src/render/units/aircraftSkin.ts: painted metal under the day's sky probe), the fill the
+     battle's (daylight.ts FILL), the picture graded as the battle's (grade.ts); ?light=old draws it as it was before the
+     sky probe (the model's own material, no sky in it), for a before and after. The sun casts its shadows on the
+     aircraft itself (its stores' and wings' on its skin), ?shadow=0 without. ?file names another packing of it
+     (f16_2048). A blended material of the model (a glass canopy) keeps its own, with the sky probe. ?canopy=glass puts a glass material on the `canopy` node (its cockpit seen through it, the sky probe in
+     it); ?bank, ?pitch (deg) turn the aircraft. -->
 <html><head><meta charset="utf-8"><title>Aircraft close up</title>
 <style>body{margin:0;background:#000}canvas{display:block}</style></head>
 <body><canvas id="c"></canvas>
 <script type="module">
 import * as THREE from 'three/webgpu';
+import { pass, vec4 } from 'three/tsl';
 import { gltfLoader, ktx2Loader } from '../src/render/look/ktx2';
+import { aircraftSkin, glassUnderSky, skyProbe } from '../src/render/units/aircraftSkin';
+import { FILL } from '../src/render/look/daylight';
+import { graded } from '../src/render/look/grade';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 const ID = q.get('id') ?? 'f16', W = num('w', 1366), H = num('h', 768);
-const LIGHT = { colour: 0xfff0dc, sun: 5.2, sky: 0x9ec4f0, ground: 0x6b5a3e, fill: 0.85, exposure: 1.15, el: 38 * Math.PI / 180, turn: 0.6 };
+const OLD = q.get('light') === 'old';
+const LIGHT = { colour: 0xfff0dc, sun: 5.2, sky: FILL.sky, ground: FILL.ground, fill: FILL.strength, exposure: 1.15, el: 38 * Math.PI / 180, turn: 0.6 };
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0x000000, 0);
@@ -27,6 +37,17 @@ const url = new URL(`../packed/aircraft/${q.get('file') ?? ID}.glb`, import.meta
 const root = (await gltfLoader().loadAsync(url)).scene;
 for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
 root.traverse(o => { if (o.userData?.hiddenByDefault) o.visible = false; });
+// the battle's skin (one per source material), or the model's own (?light=old); shadows cast and received
+const skins = new Map(), SHADOW = q.get('shadow') !== '0';
+root.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = o.receiveShadow = SHADOW;
+  const src = o.material;
+  if (OLD || src.name.endsWith('muzzle_flash') || src.name.endsWith('_disc')) return;
+  if (src.transparent) { glassUnderSky(src); o.castShadow = o.receiveShadow = false; return; }
+  if (!skins.has(src)) skins.set(src, aircraftSkin(src));
+  o.material = skins.get(src);
+});
 const scene = new THREE.Scene();
 const ac = new THREE.Group(); ac.add(root); scene.add(ac);
 ac.rotation.set(THREE.MathUtils.degToRad(num('pitch', 0)), 0, THREE.MathUtils.degToRad(-num('bank', 0)), 'YXZ');
@@ -43,25 +64,25 @@ const back = camera.position.clone().setY(0).normalize().applyAxisAngle(new THRE
 const sun = new THREE.DirectionalLight(LIGHT.colour, LIGHT.sun);
 sun.position.copy(back.multiplyScalar(Math.cos(LIGHT.el))).setY(Math.sin(LIGHT.el)).multiplyScalar(100);
 scene.add(sun, new THREE.HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.fill));
-let envMap = null;
-const skyEnv = () => {
-  if (envMap) return envMap;
-  // a small sky: a gradient room, prefiltered (the game has no environment; ?env=1 shows what one would give)
-  const env = new THREE.Scene();
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true }));
-  const pos = sky.geometry.getAttribute('position'), cols = [];
-  for (let k = 0; k < pos.count; k++) { const y = pos.getY(k) / 50; const c = y > 0 ? new THREE.Color(0xa9c4dd).lerp(new THREE.Color(0x6e8fb3), y) : new THREE.Color(0x6b6a55); cols.push(c.r, c.g, c.b); }
-  sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); env.add(sky);
-  envMap = new THREE.PMREMGenerator(renderer).fromScene(env, 0.02).texture;
-  return envMap;
-};
-if (q.get('env') === '1') { scene.environment = skyEnv(); scene.environmentIntensity = num('envi', 0.7); }
+if (SHADOW) {
+  // (A tight map round the aircraft: what the battle's nearest cascade gives a close camera, sharper.)
+  renderer.shadowMap.enabled = true;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 60, far: 140 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+}
 if (q.get('canopy') === 'glass') {
   const canopy = root.getObjectByName('canopy');
-  const envMap = skyEnv();
+  const envMap = skyProbe();
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x3a4656, metalness: 0.0, roughness: 0.04, transparent: true, opacity: 0.22, envMap, envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.03, depthWrite: false });
   canopy?.traverse(o => { if (o.isMesh) { o.material = glass; o.renderOrder = 2; } });
 }
-await renderer.renderAsync(scene, camera);
+// the battle's grade (grade.ts) over the picture, its alpha kept (the backdrop shows through)
+const pipeline = new THREE.RenderPipeline(renderer), lit = pass(scene, camera);
+pipeline.outputNode = vec4(graded(lit.rgb), lit.a);
+for (let k = 0; k < 3; k++) { pipeline.render(); await new Promise(r => requestAnimationFrame(r)); }
+await new Promise(r => setTimeout(r, 200));
 window.__shot = { ready: true };
 </script></body></html>

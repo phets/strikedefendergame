@@ -140,6 +140,12 @@ declare global {
       /** Puts the camera over prepared spot `id` (from `dist` m, when given); its screen point, or null when off the
        * screen; our units placed. */
       lookAtSpot(id: string, dist?: number): void;
+      /** The camera wholly as given (the water look study's frames, tools/waterShots.mjs): its point, turn, tilt and
+       * distance. */
+      lookFrom(c: CameraState): void;
+      /** The last frame's GPU time, ms, or null (only with `?gputime` in development: the timestamps cost on some
+       * drivers). */
+      gpuMs(): number | null;
       spotAt(id: string): { x: number; y: number } | null;
       /** The screen point of the next wave's entry and of position `k` (the main one at 0), or null off screen. */
       entryAt(): { x: number; y: number } | null;
@@ -224,7 +230,8 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   // The table's changes in this browser (F2): the page's, over every battle on it.
   balancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
-  const gpu = await pageGpu(), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
+  // (`?gputime` in development: GPU timestamps for the measures, window.__strike.gpuMs.)
+  const gpu = await pageGpu({ timestamps: import.meta.env.DEV && new URLSearchParams(location.search).has('gputime') }), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
   // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the
   // dive's hand-over (src/game/stage.ts).
   const play = beginPlay(BALANCE, { gpu, ...(prepareWorld ? { prepareWorld } : {}), run: (lay, from, world) => { freshBalance(isLookMode); return runBattle(kit, lay(), from, world.view); } });
@@ -558,6 +565,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     buyNow(id) { const a = BALANCE.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(BALANCE, w).aa)); if (!v) return null; const p = placeIn(battle, BALANCE, v, seconds); return { x: p.x, y: p.y }; },
+    lookFrom(c) { Object.assign(camera, { at: { ...c.at }, az: c.az, el: c.el, dist: c.dist }); },
+    gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },

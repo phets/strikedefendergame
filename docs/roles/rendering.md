@@ -45,6 +45,35 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The aircraft's light** (`look/aircraft-light-main`; the owner: graphics "AT LEAST AS GOOD as
+  Wargame AirLand Battle", "fix the light, then roll out the other models"). `src/render/units/aircraftSkin.ts`: every
+  battle aircraft's material (lookAircraft.ts) reads a **sky probe**, a 128×64 half-float equirectangular gradient made
+  in code (zenith blue, pale haze horizon, warm sun-side glow, the meadows' warm bounce below), set as the material's
+  own `envMap` (three prefilters it, PMREM, on its first draw). Not `scene.environment`: the ground, houses and trees
+  stay as they were. The skin is painted metal: the ORM's roughness × 0.68 (never under 0.28), metalness at least 0.5:
+  the sky shows in the skin with its fresnel, the grey goes blue-grey on top, the undersides get the ground's fill
+  instead of near-black, and the baked occlusion (ORM red) shades the recesses. The aircraft also receive the sun's
+  shadows (their wings' and stores' on the skin, where a rung draws shadows; at battle range the cascades are coarse,
+  so it mostly shows close up). Same material on every rung, so no new pipelines between rungs.
+  `look/aircraft.html` now draws the battle's skin, fill (`daylight.ts FILL`) and grade, with its own shadows;
+  `?light=old` is the material before. Shots: `node tools/aircraftLightShots.mjs <out> [ids] [views]`.
+  Not done: the shelf's desk models (`src/ui/table/deskModel.ts`, UI's) and the cards' portraits (baked webp) still
+  use the old material; the aircraft window trial (`aircraftWindow.ts`) too. The paint's own darkness (Wargame's
+  F-16 is darker blue-grey) is Models' (`adopt.json`).
+- **Water** (`look/water-study`, #315; the owner, 2026-11-30: water "at least as good as Wargame AirLand Battle", and
+  his pick of the study's look 3, "open water + reflections"). `src/render/ground/waterLook.ts`, drawn by the ground's
+  own materials (hardEdges.ts on the patch, farGround.ts beyond), no draw of its own: a navy body, green shallows, the
+  sky by Fresnel on nine summed sines (in groups, faded by pixel size), the sun's glint, shore foam; three's SSRNode
+  over a fourth MRT attachment (`water`, the mask, `waterMaskOf`) in daylight.ts, full chain only. Plain rungs
+  (`liteGround`): `waterDetail` 0 (a uniform branch, one shader) keeps the four longest waves without groups; the
+  plain ground's bake is drawn with it 0 so the baked water has a sky (`BAKED_SKY`). Shots and GPU times:
+  `node tools/waterShots.mjs <out> [label] [query]` (`?gputime` turns on timestamps in development; hooks
+  `__strike.lookFrom`, `__strike.gpuMs`). Traps: **the patch ground's material already samples 16 textures, the
+  per-stage limit** (a 17th failed every pipeline silently: the scene went black); the patch's water areas' distance
+  field stops at −12.8 m, so "deep" saturates by then; SSR shows only in low views (it mirrors what lies beyond the
+  water on screen); its mixed picture is its own texture (inlined, TRAA's resolve sampled 17 textures). For the map
+  data: the dashed blobs across the Trave mouth are a river line crossing a water area (edges bake), out of scope here.
+
 - **Busy-minute spikes** (`look/busy-spikes`; the busy minute: geisa-1, 1920×1080, rung 0, `tools/busyMinute.mjs`). Two
   causes found and fixed. (1) three r186 keeps an instanced mesh of up to 1024 instances in a uniform buffer of the
   object's group and writes all of it again for every draw in every pass, changed or not: some 8 MB a frame, which
