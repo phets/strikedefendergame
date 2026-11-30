@@ -194,7 +194,9 @@ FAN_ST = 10.05
 POD_Y = 2.58
 TAIL_LE, TAIL_TE, TAIL_Z, TAIL_SPAN = 14.05, 15.97, 1.19, 2.95
 FIN_Y = 2.85
-FIN = [(0.47, 13.95, 14.35), (0.70, 13.93, 15.25), (0.95, 13.93, 15.95), (2.10, 14.00, 15.80), (3.30, 14.17, 15.62), (3.48, 14.24, 15.58)]  # z, LE, TE
+FIN = [(0.47, 13.95, 14.35), (0.70, 13.93, 15.25), (0.95, 13.93, 15.95), (2.13, 14.00, 15.80), (3.36, 14.17, 15.62), (3.54, 14.24, 15.58)]  # z, LE, TE
+# (the fins' tops 4.48 m over the ground, the published 4.47: their upper part 6 cm taller than first measured, from
+# the silhouette check against the three-view, 2026-11-30)
 STATIONS = {1: -5.91, 2: -4.78, 3: -3.59, 4: -1.63, 5: -0.67, 6: 0.0, 7: 0.67, 8: 1.63, 9: 3.59, 10: 4.78, 11: 5.91}
 MAIN_PIVOT = (8.10, 0.75)                       # st, z of the main legs' pivots in the pods
 MAIN_WHEEL_R, NOSE_WHEEL_R = 0.457, 0.31        # tyres 36 x 11 and 24 x 7.7
@@ -281,10 +283,53 @@ def superellipse(hw, hh, zc, n, sq):
     return pts
 
 
+SECTIONS = json.load(open(os.path.join(OUT, "reference", "sections.json"), encoding="utf-8"))["sections"]
+WING_TE_ROOT = 9.95                                                   # behind it, no wing root's fairing in the sections
+
+
+def section_hw(st):
+    """The fuselage's half-widths at 21 heights (bottom to top) at a station: the owner's drawing's sections
+    (reference/sections.json) interpolated; ahead of the first and behind the last, the end one's shape scaled to the
+    three-view's width; behind the wing's trailing edge, the wing root's fairing clipped to the body."""
+    S = SECTIONS
+    fus_hw = lambda s_: next((hw for s0, hw, zb, zt, sq in FUS if s0 >= s_), FUS[-1][1])
+    if st <= S[0]["st"] or st >= S[-1]["st"]:
+        e = S[0] if st <= S[0]["st"] else S[-1]
+        k = fus_hw(st) / max(e["hw"])
+        return [h * k for h in e["hw"]]
+    for a_, b_ in zip(S, S[1:]):
+        if a_["st"] <= st <= b_["st"]:
+            u = (st - a_["st"]) / (b_["st"] - a_["st"])
+            ha, hb = a_["hw"], b_["hw"]
+            if st > WING_TE_ROOT:
+                ha = [min(h, 0.70) for h in ha]
+            return [x + (y - x) * u for x, y in zip(ha, hb)]
+
+
+def section_ring(st, zb, zt, n):
+    """A fuselage ring at a station: the section's outline, top centre round the right side to the bottom centre and
+    up the left, resampled to n points by its length (every station the same order)."""
+    hw = section_hw(st)
+    half = [(0.0, zt)] + [(hw[i], zb + (zt - zb) * i / 20) for i in range(20, -1, -1)] + [(0.0, zb)]
+    seg = [math.hypot(x1 - x0, z1 - z0) for (x0, z0), (x1, z1) in zip(half, half[1:])]
+    tot = sum(seg)
+    m = n // 2
+    pts, acc, j = [], 0.0, 0
+    for i in range(m + 1):
+        d = tot * i / m
+        while j < len(seg) - 1 and acc + seg[j] < d:
+            acc += seg[j]; j += 1
+        f = (d - acc) / max(seg[j], 1e-9)
+        (x0, z0), (x1, z1) = half[j], half[j + 1]
+        pts.append((x0 + (x1 - x0) * f, z0 + (z1 - z0) * f))
+    ring = pts + [(-x, z) for x, z in reversed(pts[1:-1])]
+    return [P(x, st, z) for x, z in ring]
+
+
 def fuselage(b, n, stations):
-    rings = []
-    for st, hw, zb, zt, sq in stations:
-        rings.append([P(x, st, z) for x, z in superellipse(hw, (zt - zb) / 2, (zt + zb) / 2, n, sq)])
+    """The fuselage lofted through its stations: each ring the owner's cross-sections' outline (section_ring) between
+    the three-view's bottom and top there; the nose's and the tail's tips as the three-view has them."""
+    rings = [section_ring(st, zb, zt, n) for st, hw, zb, zt, sq in stations]
     loft(b, rings, "skin", caps=True)
 
 
@@ -463,8 +508,8 @@ def tail(b, n, detail):
         surface_loft(b, [0.5, 2.75], 0.0, 0.62, "skin", n, mirror=m, tc_of=tc, le_of=le, te_of=te, z_of=zf, camber=0.0)
         surface_loft(b, [2.75, 2.88, 2.95], 0.0, 1.0, "skin", n, mirror=m, tc_of=tc, le_of=le, te_of=te, z_of=zf, camber=0.0)
         fin(b, m, n, 0.0, 1.0, [0.47, 0.70, 0.95])
-        fin(b, m, n, 0.0, 0.70, [0.95, 2.10, 3.30])
-        fin(b, m, n, 0.0, 1.0, [3.30, 3.48])
+        fin(b, m, n, 0.0, 0.70, [0.95, 2.13, 3.36])
+        fin(b, m, n, 0.0, 1.0, [3.36, 3.54])
 
 
 def fin_le_te(z):
@@ -725,7 +770,7 @@ for lvl in ("near", "middle", "far"):
         tc = lambda y: 0.11
         for m in (-1, 1):
             surface_loft(b, [0.0, 2.95], 0, 1, "skin", 2, mirror=m, tc_of=tc, le_of=lambda y: TAIL_LE, te_of=lambda y: TAIL_TE, z_of=lambda y: TAIL_Z, camber=0.0)
-            fin(b, m, 2, 0.0, 1.0, [0.45, 0.95, 3.48])
+            fin(b, m, 2, 0.0, 1.0, [0.45, 0.95, 3.54])
         for group in ((1, 3), (4, 5), (7, 8), (9,)):                  # the stores merged in, a block a group
             ys = [STATIONS[k] for k in group]; zb, stc = pylon_bottom(group[-1])
             b.box(P(sum(ys) / len(ys), stc, zb - 0.17), (abs(ys[-1] - ys[0]) + 0.32, 2.4, 0.32), "store_od", faces=("bottom", "left", "right", "front"))
@@ -752,7 +797,8 @@ for lvl in ("near", "middle", "far"):
         b.box(P(NOSE_Y, 3.30, 0.47), (0.34, 1.6, 0.04), "well", faces=("bottom", "front", "back", "left", "right"))
         # the refuelling receptacle and the aerials on the spine, the boarding ladder's door
         b.box(P(0, 1.25, 1.62), (0.18, 0.30, 0.04), "black", faces=("top",))
-        for st_, h, rake in ((12.50, 0.42, 0.0), (13.05, 0.40, 0.45), (13.30, 0.30, 0.55)):   # the aerials under the tail boom
+        for st_, h, rake in ((12.28, 0.46, 0.0), (12.72, 0.40, -0.45), (13.20, 0.30, -0.55)):   # the aerials under the tail boom
+            # (their tips raked aft, at the three-view's stations: the silhouette check, 2026-11-30)
             zb_ = next(zb for st0, hw, zb, zt, sq in FUS if st0 >= st_)
             b.poly([P(0, st_, zb_ + 0.02), P(0, st_ + 0.22, zb_ + 0.02), P(0, st_ + 0.22 - rake * h + 0.10, zb_ - h), P(0, st_ - rake * h, zb_ - h)], "black", away=P(1, 0, 0))
             b.poly([P(0, st_ - rake * h, zb_ - h), P(0, st_ + 0.22 - rake * h + 0.10, zb_ - h), P(0, st_ + 0.22, zb_ + 0.02), P(0, st_, zb_ + 0.02)], "black", away=P(-1, 0, 0))
@@ -780,10 +826,10 @@ for lvl in ("near", "middle", "far"):
         surface_loft(pe, [0.5, 2.75], 0.62, 1.0, "skin", 6 if detail else 3, mirror=m, tc_of=tc, le_of=lambda y: TAIL_LE, te_of=lambda y: TAIL_TE, z_of=lambda y: TAIL_Z, camber=0.0)
         hz = Vector(P(m * 0.5, TAIL_LE + 0.62 * (TAIL_TE - TAIL_LE), TAIL_Z))
         objs.append(node(f"{lvl}_elevator_{sd}", pe, f, frame(hz, (1, 0, 0)), {"hingeLimits": LIMITS["elevator"]}))
-        # the rudder: the fin's aft 30 % between 0.95 and 3.30 m, its hinge pointing down (positive: trailing edge left)
-        pr = Part(); fin(pr, m, 6 if detail else 3, 0.70, 1.0, [0.95, 2.10, 3.30])
-        lt, tt = fin_le_te(3.30); lb, tb = fin_le_te(0.95)
-        top = Vector(P(m * FIN_Y, lt + 0.70 * (tt - lt), 3.30)); bot = Vector(P(m * FIN_Y, lb + 0.70 * (tb - lb), 0.95))
+        # the rudder: the fin's aft 30 % between 0.95 and 3.36 m, its hinge pointing down (positive: trailing edge left)
+        pr = Part(); fin(pr, m, 6 if detail else 3, 0.70, 1.0, [0.95, 2.13, 3.36])
+        lt, tt = fin_le_te(3.36); lb, tb = fin_le_te(0.95)
+        top = Vector(P(m * FIN_Y, lt + 0.70 * (tt - lt), 3.36)); bot = Vector(P(m * FIN_Y, lb + 0.70 * (tb - lb), 0.95))
         objs.append(node(f"{lvl}_rudder_{sd}", pr, f, frame(top, bot - top), {"hingeLimits": LIMITS["rudder"]}))
         # the fan face
         objs.append(node(f"{lvl}_fan_{sd}", fan(22, detail), f, Matrix.Translation(P(m * NACELLE[0], FAN_ST, NACELLE[1])), built_local=True))
@@ -1277,9 +1323,9 @@ def lin(c):
     return tuple(f(x / 255) for x in c) + (1.0,)
 
 
-GREEN_DARK = (52, 68, 58)       # FS 34092, the scheme's dark green  } as the 1985 photos read under the game's light:
-GREEN = (77, 97, 71)            # FS 34102, its medium green          } greener and cooler than the painting guide's
-GREY = (70, 78, 74)             # FS 36081, its dark grey             } swatches (refs/PAINT.md)
+GREEN_DARK = (44, 58, 49)       # FS 34092, the scheme's dark green  } as the 1985 photos read under the game's light:
+GREEN = (66, 83, 60)            # FS 34102, its medium green          } greener and cooler than the painting guide's
+GREY = (60, 66, 63)             # FS 36081, its dark grey             } swatches (refs/PAINT.md)
 FLAT = {"intake": ((16, 16, 16), 0.85, 0.0), "fanblade": ((118, 118, 122), 0.35, 0.9), "hub": ((34, 34, 34), 0.6, 0.3),
         "steel": ((160, 160, 155), 0.5, 0.2), "rubber": ((24, 24, 24), 0.92, 0.0), "wheelhub": ((150, 150, 146), 0.5, 0.2),
         "black": ((14, 14, 14), 0.7, 0.0), "well": ((64, 68, 60), 0.75, 0.0), "store_od": ((72, 72, 48), 0.6, 0.0),
@@ -1357,9 +1403,8 @@ def material(kind):
         sp = nd("ShaderNodeSeparateColor"); L(tp.outputs["Color"], sp.inputs[0])
         col_ = mix(lin(GREEN), lin(GREEN_DARK), sp.outputs[1])
         col_ = mix(col_, lin(GREY), sp.outputs[2])
-        # the paint's grain and its fading on the tops
+        # the paint's grain (its fading on the tops left out: it read light and mottled against the photos, 2026-11-30)
         grain = noise(60.0, detail_=6.0)
-        col_ = mix(col_, mix(col_, (1, 1, 1, 1), 0.06), mth("MULTIPLY", ramp(nz, 0.5, 0.9), ramp(noise(1.5, detail_=5.0), 0.35, 0.75)))
         col_ = mix(col_, mix(col_, (0, 0, 0, 1), 0.10), ramp(grain, 0.45, 0.7))
         # the computed detail: the panel map and its fasteners (height), the markings, oil and gun gas, worn paint
         uvm = nd("ShaderNodeUVMap", uv_map="UVMap")
@@ -1374,7 +1419,7 @@ def material(kind):
         L(hv, bump.inputs["Height"]); nrm = bump.outputs[0]
         MK, OIL, WEAR = sm.outputs[0], sm.outputs[1], sm.outputs[2]
         # grime: streaks running aft and down the sides, the exhaust's soot over the tail, the gun's smoke on the nose
-        streak = mth("MULTIPLY", ramp(noise(2.5, (1, 0.2, 6)), 0.55, 0.85), 0.35)
+        streak = mth("MULTIPLY", ramp(noise(2.5, (1, 0.2, 6)), 0.55, 0.85), 0.15)
         col_ = mix(col_, lin((34, 36, 32)), streak)
         for side in (-1, 1):
             soot = mth("MULTIPLY", mth("MULTIPLY", gauss(X, side * NACELLE[0], 0.55), gauss(Z, NACELLE[1] - REF_Z, 0.5)),

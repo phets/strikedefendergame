@@ -9,8 +9,8 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 12,080 | every node below; the panel lines and rivets in its textures; the gear wells |
-| `middle` | 2,656 | the same nodes, simpler shapes, no wells |
+| `near` | 14,864 | every node below; the cockpit and pilot under the glass; the panel lines and rivets in its textures; the gear wells |
+| `middle` | 3,526 | the same nodes, simpler shapes, a simpler cockpit, no wells |
 | `far` | 324 | one mesh, `fuselage`, with the stores merged in and no gear; `gun` › `muzzle` › `muzzle_flash` kept |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at about the centre of gravity on the
@@ -37,8 +37,14 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
 
   The pylons and the AGM-65's rails stay in `fuselage` when a store is gone.
 - **Material:** one, `a10`, on a 2048 set beside the GLB: `a10_albedo.png` (sRGB), `a10_normal.png` (tangent space,
-  OpenGL), `a10_orm.png` (R occlusion, G roughness, B metalness). The canopy is painted skin: dark panes and frames in
-  the texture, no glass material.
+  OpenGL), `a10_orm.png` (R occlusion, G roughness, B metalness), packed at 1024 for the game.
+- **`canopy`** (near and middle): the canopy's glass alone, its own node on its own blended material `a10_glass` (a
+  dark tint at 0.45, smooth; canopies are glass, the owner's choice of 2026-11-30). The windscreen's arch and the
+  sills are the fuselage's, in its paint. The far level's canopy is painted.
+- **The cockpit,** under the glass, in the fuselage: the opening cut out of the deck, the tub, the side consoles, the
+  coaming and its panel, the head-up display's frame and combiner, the ACES II seat with its headbox and pack, and the
+  pilot (helmet and dark visor, mask and hose, the flight suit's chest, shoulders and arms, the vest and harness),
+  sitting high as in the photos. Pilots in cockpits are allowed in this game (`docs/roles/models.md`).
 - **Damage:** `a10_damage.png` on the same layout, named in the material's `extras.damage`:
   - R holes, G soot, B scorch;
   - each channel's value is the damage level beyond which that texel shows, 1 never;
@@ -51,7 +57,11 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
 
 ## The look
 
-- **Paint:** the three colours of the European I scheme in large wrap-around patches, darker than the meadow.
+- **Paint:** the European I scheme (FS 34102, FS 34092, FS 36081) as a painting guide lays it, wrapping round the top,
+  the sides, the underside and the fins' inner faces (`paint/`: `pattern.json` cuts the guide's six views out and
+  `assets/aircraft/tools/pattern_maps.py` sorts every pixel into the three colours; the builder lays each texel on the
+  view it faces most squarely, each view fitted to the aircraft's extent on its own axes). The colours as the 1985
+  photos read under the game's light, greener and cooler than the guide's swatches (the notes' `models/a10/refs`).
 - **Panels:** the panel map is the airframe's own structure, not a grid:
   - the fuselage's frames and longerons, and the doors a crew opens (gun bay, avionics, ladder, refuelling);
   - the wings' spars and ribs, and access panels underneath;
@@ -70,7 +80,7 @@ hi-fi look, seen close in the small live view and from above in play. Its shape 
   - scuffed paint along the leading edges and the walkways by the wing roots.
 - **Gear:** circumferential ribs on the tyres, black sidewalls round grey hubs with their bolts, chrome where the main
   legs' oleos slide.
-- **Canopy:** painted, its panes dark with a soft reflection strip across them.
+- **Canopy:** glass (above), the cockpit and pilot seen through it.
 
 All of this is worked out per texel at build time: the build bakes each texel's place, normal and part, then lays the
 lines, fasteners, markings, stains and wear over them. The three-view drawing is never traced; the panel layout and
@@ -79,25 +89,38 @@ markings are the build's own.
 ## Measures
 
 `sources.json` names the three-view (Kaboldy, CC BY-SA 3.0), which was measured and overlaid, never shipped or traced
-into a texture. Its silhouettes were sampled every 0.4 m and scaled by the published length. The model's silhouettes
-against the drawing's (intersection over union):
+into a texture. Its silhouettes were sampled every 0.4 m and scaled by the published length.
+
+**The sections** (2026-11-30): the fuselage is lofted through the owner's cross-sections drawing, not a superellipse. A
+Russian magazine's A-10A drawing (private reference, not shipped) has fourteen hatched sections from the nose to the tail
+cone; `tools/sections_trace.py` and `tools/sections_profiles.py` trace them into `reference/sections.json` (half-widths
+at 21 heights), and the builder lays each between the three-view's bottom and top at its station. A second drawing from
+the owner (A to L) gives the same stations within a few centimetres. Behind the wing the wing roots' fairings are clipped
+to the body. The notes' `models/a10/compare-sections.png` draws ours over the drawing's at each station.
+
+**The silhouettes** against the three-view (`tools/silhouette.py`: intersection over union, the stores hidden, the gear
+up; the drawing's gear, drawn down, the nose gear's open doors and the AGM-65's rails masked from both):
 
 | View | Agreement |
 |---|---|
-| side | 0.946 |
-| top | 0.979 |
-| front | 0.866 |
+| side | 0.959 |
+| top | 0.970 |
 
-The side's shortfall is mostly the inner pylons, which are real but stand below the fuselage, where the drawing has
-none. The front's is the thin wing seen edge on.
+The check raised the fins' tops 6 cm (to 4.48 m over the ground, the published 4.47) and set the three aerials under
+the tail boom where the drawing has them, raked aft.
 
 ## Making it again
 
 ```
 blender -b --factory-startup -P assets/aircraft/a10/tools/build_a10.py -- <unused folder> <absolute path to assets/aircraft/a10>
 blender -b --factory-startup -P assets/aircraft/a10/tools/render_a10.py -- <a10 dir> <t72 dir> <house dir> <out dir>
+blender -b --factory-startup -P assets/aircraft/a10/tools/silhouette.py -- <absolute path to a10.glb> <out folder>
+python assets/aircraft/a10/tools/silhouette.py <out folder> <the three-view's render>
 ```
 
-- The first folder is not read: the paint is procedural.
+- The first folder is not read. The builder reads `paint/` (the pattern maps) and `reference/sections.json` (the
+  fuselage's sections) beside it.
+- `python assets/aircraft/tools/pattern_maps.py assets/aircraft/a10/paint/pattern.json <the guide> assets/aircraft/a10/paint`
+  cuts the pattern maps again.
 - `A10_GEOMETRY_ONLY=1` stops after the shapes, without the bake, and saves `geometry_check.blend`.
 - The bake takes about four minutes on a GPU.

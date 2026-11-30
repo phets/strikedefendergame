@@ -7,7 +7,7 @@
   },
   {
    "what": "every other measure: the fuselage's stations, widths and heights, the canopy, the wing's planform, its 6.5 degree outer dihedral and its thickness, the engines' place and size, the gear pods, the tailplane, the fins, the eleven pylons' stations, the gun's place",
-   "from": "the three-view below, its silhouettes cut out and sampled every 0.4 m, scaled by the published length (the span then agrees within 0.4 %); the model's silhouettes checked against them: side 0.946, top 0.979, front 0.866 (intersection over union)"
+   "from": "the three-view below, its silhouettes cut out and sampled every 0.4 m, scaled by the published length (the span then agrees within 0.4 %); the model's silhouettes checked against them: side 0.959, top 0.970 (tools/silhouette.py, 2026-11-30) (intersection over union)"
   },
   {
    "what": "tyres 36 x 11 (main) and 24 x 7.7 (nose); the main gear retracting forward into the pods with the wheels half out, the nose leg right of the gun; the split ailerons as the air brakes",
@@ -20,6 +20,18 @@
   {
    "what": "the European I scheme: FS 34092, FS 34102 and FS 36081 wrapped round the airframe",
    "from": "the scheme A-10As wore in Germany in 1985; the colours approximated in sRGB"
+  },
+  {
+   "what": "the fuselage's cross-sections: fourteen stations from the nose to the tail cone (reference/sections.json)",
+   "from": "the owner's drawings (2026-11-30): a Russian magazine's A-10A drawing with hatched sections, traced (tools/sections_trace.py, tools/sections_profiles.py), and a 1990 Polish drawing with sections A to L for its stations; private references, not shipped"
+  },
+  {
+   "what": "the European I pattern: where each of the three colours lies on the sides, the top, the underside and the fins' inner faces (paint/)",
+   "from": "Afterburner Decals' A-10A European I painting guide (on Cybermodeler), private reference, not shipped: its views cut out and each pixel sorted into the three colours (assets/aircraft/tools/pattern_maps.py)"
+  },
+  {
+   "what": "the three colours' tone under the game's light",
+   "from": "a photo of an A-10A at Schleswig-Jagel, July 1985 (Wikimedia Commons, CC BY-SA 2.0), sampled"
   }
  ],
  "drawings": [
