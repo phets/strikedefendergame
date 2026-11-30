@@ -127,8 +127,9 @@ describe('the data', () => {
     for (const m of Object.values(MISSIONS)) {
       const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', places = (JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
       const { balance: b, battle: s } = startMission(graph(area), B, m, undefined, places);
-      // Enough houses near its roads to drop on, every one a building of the area within reach of a route.
-      expect(b.spots!.length, m.id).toBeGreaterThan(20);
+      // Enough houses near its roads to drop on (more than 20, or the mission's own least, with its reason), every one
+      // a building of the area within reach of a route.
+      expect(b.spots!.length, m.id).toBeGreaterThanOrEqual(m.roofs?.least ?? 21);
       for (const q of b.spots!) {
         expect(q.kind).toBe('building');
         // Its place and its building (the picture draws that building's outline).

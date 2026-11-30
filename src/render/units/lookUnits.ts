@@ -38,9 +38,9 @@ const COVERED = { tone: 0.45, highlight: 0.3 } as const;
 const TOW_RAISED = Math.PI / 2;
 
 /** Types drawn by another layer, not as a vehicle: a nest, the enemy's squad in a building (paraDrop.ts: his kit on
- * it; the SAM launcher on its roof, 3D Models', when it comes). */
+ * its roof, 3D Models' crewless SAM set, #333). */
 export const NOT_VEHICLES: ReadonlySet<string> = new Set(['nest']);
-export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', pt76: 'pt76', btr60: 'btr60', bmp2: 'bmp2', m1: 'm1', m3: 'm3' };
+export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', pt76: 'pt76', btr60: 'btr60', bmp2: 'bmp2', btr80: 'btr60', m1: 'm1', m3: 'm3' };
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
