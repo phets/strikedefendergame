@@ -106,7 +106,10 @@
           { "id": "heavy-rearm", "price": 450, "sign": "rearm", "set": { "rearm": 35 } },
           { "id": "heavy-rearm-again", "price": 600, "sign": "rearm", "set": { "rearm": 25 } }
         ] },
-        { "id": "b", "mark": "heavy-b", "nodes": [] }
+        { "id": "b", "mark": "heavy-b", "nodes": [
+          { "id": "heavy-barrage", "price": 450, "sign": "dense", "set": { "weapon.pattern": { "shape": "barrage", "count": 12, "length": 100, "width": 30 } } },
+          { "id": "heavy-barrage-16", "price": 600, "sign": "rounds", "set": { "weapon.pattern.count": 16 } }
+        ] }
       ]
     },
     {

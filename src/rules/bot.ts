@@ -51,12 +51,12 @@ function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle
   return orderStrike(s, a, w, p, q);
 }
 
-/** A line weapon (a strafe, a stick, a cluster) laid along the column behind `v`, at its least length: from where `v`
+/** A line weapon (a strafe, a stick, a cluster, a barrage) laid along the column behind `v`, at its least length: from where `v`
  * will be when the hits land back along its road, over the vehicles following it (the lesson of a road a column
  * cannot leave: chapter 2's SPIT). Another weapon as strikeReading. */
 function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
   const shape = w.pattern.shape;
-  if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster')) return strikeReading(s, b, a, w, v);
+  if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster' && shape !== 'barrage')) return strikeReading(s, b, a, w, v);
   const t = w.toImpact, back = limitsOf(w.pattern).min / Math.max(1, b.column.speed);
   return orderStrike(s, a, w, placeIn(s, b, v, t), placeIn(s, b, v, t - back));
 }
@@ -92,7 +92,7 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
     const has = (w: WeaponSpec) => (s.rounds[a.id]?.[w.id] ?? 0) > 0;
     if ((how === 'careful' || how === 'aaFirst' || isLiner) && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
-      const w = has(a.weapon) && (a.weapon.guided || a.weapon.pattern.shape === 'salvo') ? a.weapon : null;
+      const w = has(a.weapon) && (a.weapon.guided || a.weapon.pattern.shape === 'salvo' || a.weapon.pattern.shape === 'barrage') ? a.weapon : null;
       if (w && (how === 'aaFirst' || isLiner ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
       // Careful: an aircraft with no answer to them waits rather than flies into them; aaFirst flies at once.
       if (how === 'careful' && a.pass) continue;

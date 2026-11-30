@@ -24,7 +24,7 @@ import { loadPictures, useKit } from './kit';
 const seconds = (s: number) => { const n = Math.max(0, Math.ceil(s)); return n < 100 ? `${n}` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
 /** A tiny drawing of a weapon's pattern (24 × 14 px): a stick's dots in a row, a cluster's ellipse, a salvo's circle, a
- * strafe's dashes, a guided missile's crosshair (with a radar's arcs for one that takes only anti-aircraft, a trailing
+ * barrage's pillbox, a strafe's dashes, a guided missile's crosshair (with a radar's arcs for one that takes only anti-aircraft, a trailing
  * wire for a wire-guided one). */
 export function glyph(w: WeaponSpec): string {
   const s = w.pattern.shape;
@@ -33,6 +33,7 @@ export function glyph(w: WeaponSpec): string {
     : s === 'stick' ? [2, 6, 10, 14, 18, 22].map(x => `<circle cx="${x}" cy="7" r="1.6"/>`).join('')
     : s === 'cluster' ? '<ellipse cx="12" cy="7" rx="10" ry="4.5" fill="none" stroke="currentColor"/>' + [5, 9, 13, 17, 8, 15].map((x, k) => `<circle cx="${x}" cy="${k < 4 ? 6 : 9}" r="1"/>`).join('')
       : s === 'salvo' ? '<circle cx="12" cy="7" r="6" fill="none" stroke="currentColor"/>' + [[9, 5], [14, 6], [11, 9], [15, 9]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1"/>`).join('')
+        : s === 'barrage' ? '<rect x="2" y="3" width="20" height="8" rx="4" fill="none" stroke="currentColor"/>' + [[6, 6], [10, 8], [14, 6], [18, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1"/>`).join('')
         : s === 'strafe' ? '<line x1="1" y1="7" x2="23" y2="7" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/>'
           : '<circle cx="12" cy="7" r="5" fill="none" stroke="currentColor"/><path d="M12 0V4M12 10V14M5 7H9M15 7H19" stroke="currentColor"/>';
   return `<svg width="30" height="18" viewBox="0 0 24 14" fill="currentColor">${body}</svg>`;
