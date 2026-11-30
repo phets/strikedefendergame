@@ -14,8 +14,8 @@
  * 2. `lostWhen`: with several positions, the mission is lost when `any` falls, `all` fall, or the `main` (the first);
  * 3. `nextChapterStars`: the stars of a chapter that open the next;
  * 4. `pay`: `everyRun` (the owner's: every run won pays, replays too, its mission's `pay.win` and `pay.star` for each
- *    star; missions can be farmed, and a mission's third star is balanced against an upgrade, its `thirdStarNeeds`,
- *    priced at a couple of runs' pay), or as first scoped: `A` (fixed pay for a first win and each first star), `AB`
+ *    star; missions can be farmed, and a mission's third star may be balanced against a node of the units' trees, its
+ *    `thirdStarNeeds`, priced at a couple of runs' pay), or as first scoped: `A` (fixed pay for a first win and each first star), `AB`
  *    (and a share of the kills above the mission's best), `C` (a share of the kill money left unspent);
  * 5. `abilities`: once unlocked, a big strike or a protection is a `shop` item, a number of free `uses`, or carried in
  *    a flight `slot` (no ability exists yet: no rule reads it);
@@ -38,7 +38,8 @@ export interface OuterRules {
 }
 
 /** Something a chapter offers for the currency: an aircraft or battery type (by its row's id in src/balance.json
- * `assets`), or an upgrade between missions (its own id, the asset row it changes and the figures it sets there by
+ * `assets`; the only offers in the chapters' files since the owner's ruling of 2026-11-30, "Upgrades ONLY UPGRADE
+ * VEHICLES": the upgrades are the units' trees, src/rules/trees.ts), or (kept until the screens drop it) an upgrade between missions (its own id, the asset row it changes and the figures it sets there by
  * their path, src/rules/upgrade.ts, or another of an asset on the flight line from every mission's start, `adds`), and
  * its price. An upgrade's sign on the screens comes from what it does (`signOf`), never from a name in the file. */
 export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; adds?: string;
