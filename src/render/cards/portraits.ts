@@ -31,7 +31,7 @@ export const portraitsReady: Promise<void> = Promise.all(Object.entries(FILES).m
 
 /** The piece each artillery asset fires (src/balance.json's assets: the M102 105 mm, the M110 203 mm); the enemy's
  * vehicle types' models whose id differs from the type's (src/render/units/lookUnits.ts MODELS). */
-const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110', zsu234: 'zsu23_4' };
+const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110', zsu234: 'zsu23_4', nest: 'bmp2' };
 
 /** The portrait's URL for `id` (an asset's, a vehicle type's or a model's), or undefined if none is drawn. The enemy's
  * vehicles (t72, zsu234, sa9, pt76, btr60, bmp2) are drawn from the side, for their silhouettes. */

@@ -15,7 +15,8 @@ import { placeAlong, routeOf, type Route } from './road';
 import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { dropTargets, groundFire, hurtUnits, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { dismountSquads, type DismountSpec } from './dismount';
+import { dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 
@@ -52,7 +53,12 @@ export interface AssetSpec { id: string; name: string; model?: string; weapon: W
  * weapon if it has one, and its fire on our ground units if it has any (src/rules/ground.ts). */
 export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?: GroundFire;
   /** Whether it can come in from the sea (src/rules/water.ts): slow in water, it leaves it only at a beach. */
-  amphibious?: boolean }
+  amphibious?: boolean;
+  /** Its speed as a share of the column’s, 1 when absent (the BMP-2’s 1.3). A column keeps its gap, so a fast
+   * vehicle behind a slow one waits (src/rules/ground.ts queueMoves). */
+  speed?: number;
+  /** The squad it carries, dropped into the buildings it reaches as nests (src/rules/dismount.ts; the BMP-2). */
+  dismount?: DismountSpec }
 
 /** The waves (src/balance.json `waves`): when the first comes and the time between waves, s (or before wave n, `before[n]`, where a mission sets it); each wave's vehicles in
  * order (`mixes`, one list a wave); past the last, the last again with `growth` added once more for every wave further;
@@ -167,7 +173,13 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   /** The order that knocked it out (its strike's or missile's id, or our unit's), once it is. */
   by?: string;
   /** Held this step: fighting one of our units, or queued behind a vehicle that is (src/rules/ground.ts). */
-  isHalted?: boolean }
+  isHalted?: boolean;
+  /** Where it stands, when it does not drive (a nest in its building, src/rules/dismount.ts): its place, not its road’s. */
+  at?: XY;
+  /** The building place it holds (a nest). */
+  spot?: string;
+  /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
+  isEmptied?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
@@ -478,28 +490,29 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehic
 }
 
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
-export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && !v.isHalted && v.along >= 0 && v.along < s.routes[v.route]!.length ? driveSpeed(b, v) * (isAfloat(s.routes[v.route]!, v.along) ? shareOf(b) : 1) : 0);
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && !v.isHalted && !v.at && v.along >= 0 && v.along < s.routes[v.route]!.length ? driveSpeed(b, v) * (isAfloat(s.routes[v.route]!, v.along) ? shareOf(b) : 1) : 0);
 
 /** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 
-/** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts). */
-export const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt });
+/** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts); a nest, nowhere. */
+export const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => (v.at ? v.along : advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt }));
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
 
-/** A vehicle's speed while it drives, m/s: the column's, times its wave's pace (src/balance.json waves.pace). */
+/** A vehicle's speed while it drives, m/s: the column's, times its type's share and its wave's pace
+ * (src/balance.json waves.pace). */
 export function driveSpeed(b: Balance, v: Vehicle): number {
   const pace = b.waves?.pace;
-  return b.column.speed * (pace ? Math.min(1, pace.start + ((1 - pace.start) * v.wave) / Math.max(1, pace.waves)) : 1);
+  return b.column.speed * (typeOf(b, v).speed ?? 1) * (pace ? Math.min(1, pace.start + ((1 - pace.start) * v.wave) / Math.max(1, pace.waves)) : 1);
 }
 
 /** Where a vehicle is (m, the area's frame) and its heading. */
-export const vehiclePlace = (s: Battle, v: Vehicle) => placeAlong(s.routes[v.route]!, v.along);
+export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: 0 } : placeAlong(s.routes[v.route]!, v.along));
 
 /** Where a vehicle will be in `dt` s at the column's speed if nothing stops it. */
-export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, dt)));
+export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => (v.at ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, dt))));
 
 /** Each running vehicle on the map: where it is now and where it will be in `dt` s if nothing stops it. */
 export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: XY }[] {
@@ -530,6 +543,7 @@ export function step(s: Battle, b: Balance): void {
   // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
   for (const v of s.vehicles) v.isHalted = false;
   queueMoves(s, b, v => Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, STEP)), v => vehiclePlace(s, v));
+  dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);
   groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; pay(s, v); });
@@ -565,7 +579,7 @@ function wearHolds(s: Battle, b: Balance): void {
     const pos = ps[k]!;
     let here = 0;
     for (const v of s.vehicles) {
-      if (v.hp <= 0 || v.along < 0 || (s.routes[v.route]!.to ?? 0) !== k) continue;
+      if (v.hp <= 0 || v.along < 0 || v.at || (s.routes[v.route]!.to ?? 0) !== k) continue;
       const p = vehiclePlace(s, v);
       if (Math.hypot(p.x - pos.x, p.y - pos.y) <= pos.radius) here++;
     }

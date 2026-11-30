@@ -20,7 +20,7 @@ export interface Column { id: string; at(along: number): XY & { heading: number 
 /** The running columns of battle `s`, each vehicle's place at T = `inS` s worked out. */
 export function columnsOf(s: Battle, b: Balance, inS: number): Column[] {
   const by = new Map<string, Vehicle[]>();
-  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0) by.set(`${v.wave} ${v.route}`, [...(by.get(`${v.wave} ${v.route}`) ?? []), v]);
+  for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0 && !v.at) by.set(`${v.wave} ${v.route}`, [...(by.get(`${v.wave} ${v.route}`) ?? []), v]);
   return [...by].map(([id, vs]) => {
     const route = s.routes[vs[0]!.route]!, sorted = [...vs].sort((a, c) => c.along - a.along);
     const vehicles = sorted.map(v => {
