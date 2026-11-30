@@ -100,6 +100,12 @@ This game is WebGPU (HOUSE-RULES 0).
   moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
   on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
 
+- **The BTR-80's smoke screens** (`look/smoke-screens`, the owner's rule of 2026-11-30, #337's src/rules/smoke.ts):
+  the snapshot's `smokes` (app.ts) drawn by smoke.ts as a low, wide white-grey bank over each cloud's radius (`SCREEN`:
+  44 puffs on a sunflower spiral, 12 to 30 m, billowing up over 3 s, drifting a little downwind, thinning over its
+  last 8 s), unlike a fire's black column. The forecast's broken ghost is the rules' own (catch.ts leaves a vehicle in
+  smoke out). `?swap=<type>` (outerLoop.ts) and tools/screenShots.mjs picture it.
+
 - **The Harz baked** (`bake/harz-1985`, chapter 3, the owner's pick of 2026-11-30): `tools/bake/areas/harz-1985.json`
   through `openArea.ts`, `package.ts`, `patch.ts` and `houses.ts` (the downloads cached outside the repository,
   `strike-bake-cache/harz`). The tool now takes from the area's config the 1985 line's two states (here Lower Saxony
