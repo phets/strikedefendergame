@@ -49,9 +49,10 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
   - **The canopy:** glass (the owner's choice), its own node on the material `f16_glass` (`adopt.json` `glass`);
     `lookAircraft.ts` keeps a blended material as it is.
   - **The owner's second review** (2026-11-30): the spine, the cockpit and the paint's pattern were wrong.
-    - **Spine:** behind the canopy the F-16 has a narrow fairing tapering to a point on a broad, shallow deck (plan
-      line 46, the deck's edges line 36, their heights side line 86). The silhouette score cannot see this: check
-      cross-sections and 3/4 rear views against photos.
+    - **Spine:** behind the canopy the F-16A's top is one broad, rounded arch blending into the strakes and the wings,
+      with the canopy's narrow fairing tapering onto it to a point (plan line 46). A flat deck with high shoulders
+      reads as the Block 70's conformal-tank box (the owner rejected it). The silhouette score cannot see this: check
+      the chase and 3/4 rear views against photos.
     - **Cockpit:** the opening cut out of the body under the canopy; the tub walls; the coaming; the HUD's frame and
       two combiner glasses; the ACES II seat reclined 30 degrees with its tall headbox; the pilot, sitting high.
     - **Paint:** the two-tone F-16 scheme (FS 36270 overall, FS 36118 topside): the dark over every upper surface

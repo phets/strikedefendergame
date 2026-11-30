@@ -11,8 +11,8 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 31,984 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
-| `middle` | 3,171 | the same nodes, simplified from the near level (its texture layout kept) |
+| `near` | 32,068 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
+| `middle` | 3,173 | the same nodes, simplified from the near level (its texture layout kept) |
 | `far` | 495 | the airframe and its surfaces; no pylons, launchers or stores |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at the middle of its length on the
@@ -47,9 +47,10 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 ## The shape
 
 `tools/gen_f16.py` lofts the body from cross-sections every 0.1 to 0.2 m: a top lobe, the side down and the concave
-fillet out to the strake's edge, the strake, the fillet in to the belly. Behind the canopy the top is a broad, shallow
-deck (its edges: plan line 36, side line 86), with the canopy's narrow fairing tapering to a point on it at s 8.26 (plan
-line 46). Each profile is measured from the three-view (`tools/measure.py`):
+fillet out to the strake's edge, the strake, the fillet in to the belly. Behind the canopy the top is one broad, rounded
+arch from the middle out nearly to the strake, its shoulder low, so the side flows into the wing's root (the F-16A's
+spine; the owner, 2026-11-30: not the Block 70's boxy one). The canopy's narrow fairing tapers onto it to a point at
+s 8.26 (plan line 46). Each profile is measured from the three-view (`tools/measure.py`):
 
 - the top and the belly from the side view's outline;
 - the strakes' and the wing's edges from the plan view;

@@ -141,11 +141,18 @@ def _chined(s, zt, zb, wc, zc):
     t = max(smooth_table(T_C, s), 0.006)
     wt, wl = min(smooth_table(WT, s), wc - 0.01), min(smooth_table(WL, s), wc - 0.01)
     zs = zc + t + smooth_table(FS, s) * (zt - zc - t)
-    if s > 6.2:                                                       # behind the canopy: the deck's edge just under its crown
-        f = min(1.0, (s - 6.2) / 0.6); f = f * f * (3 - 2 * f)
-        zs = zs + (zt - smooth_table(CROWN, s) - zs) * f
+    nu = smooth_table(NU, s)
+    # behind the canopy (the owner, 2026-11-30: the F-16A's spine is rounded and blends into the fuselage and the wings,
+    # not a box): one broad, round arch from the top's middle out nearly to the strake, its shoulder low, so the side
+    # flows into the wing's root instead of dropping straight from a deck
+    f = min(1.0, max(0.0, (s - 6.2) / 1.8)) * min(1.0, max(0.0, (13.4 - s) / 0.8))
+    f = f * f * (3 - 2 * f)
+    if f > 0:                                                         # (its width steady, not following the strake's edge)
+        wt = wt + (min(0.97, wc - 0.03) - wt) * f
+        zs = zs + (zc + t + 0.06 - zs) * f
+        nu = nu + (2.0 - nu) * f
     zl = zc - t - smooth_table(FL, s) * (zc - t - zb)
-    nu, nl = smooth_table(NU, s), smooth_table(NL, s)
+    nl = smooth_table(NL, s)
     A = resample(superq(0, zs, wt, max(zt - zs, 0.01), nu, math.pi / 2, 0, 40), KA)
     # the side down from the deck's edge, then the concave fillet out to the strake
     B = resample(cubic((wt, zs), (wt + 0.02, zs - 0.55 * (zs - zc - t)), (wt + 0.3 * (wc - wt), zc + t + 0.02), (wc, zc + t), 40), KB)
