@@ -2,7 +2,8 @@
  * The rules the upgrade nodes need (a video game's rules; the owner's answers of 2026-11-30): a guided call that picks
  * several vehicles, one press each, then flies (R1); an aircraft that takes only a share of the guns' damage (R2, the
  * PIG's guns path); a radar-hunting missile that may take any vehicle at full damage (R3, the WEASEL's multi-role
- * path); and a node setting a word on a row (`only`), not just a number.
+ * path; at half damage off air defence on its first node, `share`); and a node setting a word on a row (`only`),
+ * not just a number.
  *
  * @module
  */
@@ -88,6 +89,22 @@ describe('the upgrade nodes’ rules', () => {
     expect(orderStrike(s, multi, multi.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
     while (s.missiles.length) step(s, B);
     expect(hp - Math.max(0, s.vehicles.find(q => q.id === v.id)!.hp)).toBe(Math.min(hp, multi.weapon.damage));
+  });
+
+  it('R3: on path A’s first node it takes a vehicle that is not air defence at half damage, air defence at full', () => {
+    const half = withSet('weasel', { 'weapon.guided.only': 'any', 'weapon.guided.share': 0.5 });
+    const lossOf = (type: string) => {
+      // Hit points no hit takes whole, so half and full damage differ.
+      const B0 = tableOf([type, type], swap(half)), B = { ...B0, types: { ...B0.types, [type]: { ...B0.types[type]!, hp: 1000 } } };
+      const s = newBattle([route], B, 1);
+      run(s, B, B.column.firstAt + 40);
+      const v = s.vehicles[0]!, hp = v.hp;
+      expect(orderStrike(s, half, half.weapon, vehiclePlace(s, v), vehiclePlace(s, v))).toBe(true);
+      while (s.missiles.length) step(s, B);
+      return hp - Math.max(0, s.vehicles.find(q => q.id === v.id)!.hp);
+    };
+    expect(lossOf('t72')).toBe(half.weapon.damage / 2);
+    expect(lossOf('zsu234')).toBe(half.weapon.damage);
   });
 
   it('a node may set a word where the row has one, never a number for a word or a figure the row lacks', () => {
