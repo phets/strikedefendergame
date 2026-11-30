@@ -33,7 +33,7 @@ import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { callMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
-import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, targetMarks, tetherMark, warningMarks, windowMarks } from './orderMarks';
+import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, crossedMarks, targetMarks, tetherMark, warningMarks, windowMarks } from './orderMarks';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -56,6 +56,9 @@ export interface OrderContext {
   order(start: XY, end: XY): void;
   /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
   target(at: XY): XY | null;
+  /** For a guided weapon, the vehicle under the pointer at `at` that it can't take (under forest: src/rules/cover.ts),
+   * where it is, else null. */
+  hidden?(at: XY): XY | null;
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
@@ -183,6 +186,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     if (inS !== null) count(layer, q, inS, alpha, name, 'target', { x: 0, y: 1 }, 24);
   };
 
+  /** The vehicle under `at` a guided call can't take (under forest): a crossed ring round it. */
+  const hiddenRing = (layer: MarkLayer, at: XY) => {
+    const h = c.hidden?.(at), q = h ? on(h) : null;
+    if (q?.isVisible) crossedMarks(layer, m, q);
+  };
+
   /** A laid call's countdown: by its start (the kit), or in its window by the lane's middle on the side with room (the
    * console; or as a `tag`). */
   const callCount = (layer: MarkLayer, laid: Laid, alpha: number, inS: number, name: string, key: string, tag: boolean, w: WeaponSpec) => {
@@ -202,6 +211,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     // A guided weapon's launch: a mark where it is let go, a line from there to its target (the aircraft's break away
     // is its pass's own path).
     if (taken && pass?.launch) { const l = on(pass.launch), t = on(taken); if (l.isVisible && t.isVisible) launchMarks(layer, m, l, t); }
+    hiddenRing(layer, from);
     if (taken) targetRing(layer, taken, 1, inS, name);
     else callCount(layer, laid, 1, inS, name, 'drawn', false, w);
     if (laid.isAtMax) tetherMark(layer, m, offset(laid.start, laid.heading, laid.length, 0), end);
@@ -216,6 +226,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     if (q.isVisible) chipMarks(layer, m, q, weapon(), c.rounds(), ready >= 1);
     if (ready < 1) { cursorRing(layer, v, m, p, ready, 0, time(c.readyIn())); return; }
     const taken = weapon().guided ? c.target(p) : null, t = taken ? on(taken) : null;
+    hiddenRing(layer, p);
     if (taken && t?.isVisible && q.isVisible) { snapLine(layer, m, q, t); targetRing(layer, taken, 0.85, null, ''); }
     // (The ring eases in as the asset comes ready.)
     cursorRing(layer, v, m, p, 1, 8 * (1 - appear(m, 'cursor ready')), '');

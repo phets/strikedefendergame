@@ -11,6 +11,8 @@
       "sa9",
       "t72"
     ],
+    "climb": 4,
+    "cover": true,
     "gap": 45,
     "jam": 22,
     "speed": 12,

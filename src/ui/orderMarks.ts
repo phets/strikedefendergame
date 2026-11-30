@@ -10,7 +10,8 @@
  *   under fire, a line from each weapon that reaches it, and what it would lose on a dark plate.
  * - **The cursor:** its ring on the ground (solid when ready; hollow with a filling arc and the seconds left when not),
  *   and the chip by it: the picked weapon's glyph and its rounds in a dark box.
- * - **Our own units under a call** (a warning ring and their loss), a guided weapon's target ring and its launch mark.
+ * - **Our own units under a call** (a warning ring and their loss), a guided weapon's target ring and its launch mark,
+ *   and the crossed ring of a vehicle under forest it can't take.
  *
  * @module
  */
@@ -233,6 +234,15 @@ export function targetMarks(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number
     const ca = Math.cos((j * Math.PI) / 2), sa = Math.sin((j * Math.PI) / 2);
     layer.screen.segment({ x: q.x + ca * (r - 6), y: q.y + sa * (r - 6) }, { x: q.x + ca * (r + 6), y: q.y + sa * (r + 6) }, tick);
   }
+}
+
+/** A vehicle a guided call can't take at screen point `q` (under forest, src/rules/cover.ts): a ring round it, struck
+ * through by a cross, never words (the owner's rule: no instruction text). */
+export function crossedMarks(layer: MarkLayer, m: MarkStyle, q: Pt): void {
+  const k = m.call, r = 16, d = r * Math.SQRT1_2, ink: Ink = { rgb: k.rgb, alpha: 0.9, width: 2.5, ...cased(m) };
+  layer.screen.arc(q, r, 0, 1, ink);
+  layer.screen.segment({ x: q.x - d, y: q.y - d }, { x: q.x + d, y: q.y + d }, ink);
+  layer.screen.segment({ x: q.x - d, y: q.y + d }, { x: q.x + d, y: q.y - d }, ink);
 }
 
 /** A guided weapon's launch at screen point `l`: a diamond where it is let go, a dashed line from there to its target `t`. */

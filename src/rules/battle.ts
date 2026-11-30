@@ -20,6 +20,8 @@ import { isInSmoke, setOffSmoke, type Smoke, type SmokeSpec } from './smoke';
 import { dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
+import { advanceClimbing, climbShareAt } from './climb';
+import { isCovered } from './cover';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
@@ -130,7 +132,13 @@ export interface Balance {
      * (src/rules/ground.ts EDGE_M when absent). */
     edge?: number;
     /** The share of its speed a vehicle keeps afloat (src/rules/water.ts WATER_SHARE when absent). */
-    waterShare?: number };
+    waterShare?: number;
+    /** The share of its speed a vehicle loses per unit of a climb's grade (src/rules/climb.ts; 4: −32 % on 8 %, the
+     * Harz design's climbs, 2026-11-30); no climbs read when absent. */
+    climb?: number;
+    /** Whether a vehicle under forest is hidden from a call that picks a vehicle (src/rules/cover.ts; the Harz
+     * design's forest cover, 2026-11-30). */
+    cover?: boolean };
   types: Record<string, VehicleType>;
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
    * inside it takes from the hold each second; the other positions held, when there are several (a mission's,
@@ -490,7 +498,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
 function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehicle | null {
   let best: Vehicle | null = null, bestD = Infinity;
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0 || (can && !can(v))) continue;
+    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || !isPickable(s, v)) continue;
     const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
     // (One in smoke can't be taken: src/rules/smoke.ts.)
     if (isInSmoke(s, p)) continue;
@@ -499,19 +507,44 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehic
   return best;
 }
 
+/** Whether vehicle `v` can be picked by a call that picks a vehicle: not under forest, with the table's cover on
+ * (src/rules/cover.ts); a nest stands in a building, never under trees. */
+export const isPickable = (s: Battle, v: Vehicle): boolean => !s.cfg.column.cover || !!v.at || !isCovered(s.routes[v.route]!, v.along);
+
+/** The running vehicle on the map nearest `at` within `reach` m, pickable or not (the picture's: what the pointer is
+ * over), or null. */
+export function vehicleUnder(s: Battle, at: XY, reach: number): Vehicle | null {
+  let best: Vehicle | null = null, bestD = reach;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.along < 0) continue;
+    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    if (d <= bestD) { best = v; bestD = d; }
+  }
+  return best;
+}
+
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
-export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => (v.hp > 0 && !v.isHalted && !v.at && v.along >= 0 && v.along < s.routes[v.route]!.length ? driveSpeed(b, v) * (isAfloat(s.routes[v.route]!, v.along) ? shareOf(b) : 1) : 0);
+export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
+  const r = s.routes[v.route]!;
+  if (v.hp <= 0 || v.isHalted || v.at || v.along < 0 || v.along >= r.length) return 0;
+  return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1);
+};
 
 /** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
 const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 
-/** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts); a nest, nowhere. */
-export const aheadIn = (s: Battle, b: Balance, v: Vehicle, dt: number): number => (v.at ? v.along : advance(s.routes[v.route]!, v.along, { speed: driveSpeed(b, v), share: shareOf(b), dt }));
+/** How far along its route vehicle `v` gets in `dt` s, slowed afloat (src/rules/water.ts) and, with the table's
+ * `column.climb`, on its route's climbs (src/rules/climb.ts); a nest, nowhere. */
+export function aheadIn(s: Battle, b: Balance, v: Vehicle, dt: number): number {
+  if (v.at) return v.along;
+  const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dt };
+  return b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
+}
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
 export const numberOf = (v: Vehicle): number => { const col = Number(v.id.slice(1, v.id.indexOf('-'))); return (col % 9 + 1) * 100 + v.slot + 1; };
 
-/** A vehicle's speed while it drives, m/s: the column's, times its type's share and its wave's pace
+/** A vehicle's speed while it drives on the level, m/s: the column's, times its type's share and its wave's pace
  * (src/balance.json waves.pace). */
 export function driveSpeed(b: Balance, v: Vehicle): number {
   const pace = b.waves?.pace;
