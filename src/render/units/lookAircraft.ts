@@ -19,7 +19,7 @@ import { cameraPosition, float, max, normalView, normalWorld, normalize, positio
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
-import { mergeStill } from './mergeStill';
+import { mergeAircraft } from './mergeStill';
 import { modelOf } from './modelIds';
 
 export { MODEL_OF, modelOf } from './modelIds';
@@ -90,11 +90,7 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     });
     // Each level's still parts one mesh a material (mergeStill.ts): what shows, hides or turns on its own kept, a store,
     // a rotor and its disc, a muzzle flash.
-    const isOwn = (o: THREE.Object3D) => {
-      const u = o.userData as { weapon?: string; spin?: unknown; hiddenByDefault?: boolean }, m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      return (!!u.weapon && u.weapon !== 'gau8') || !!u.spin || !!u.hiddenByDefault || (!!m && (isFlash(m) || isDisc(m)));
-    };
-    for (const n of ['near', 'middle', 'far']) { const level = source.getObjectByName(n); if (level) mergeStill(level, isOwn); }
+    mergeAircraft(source);
     const real = ((source.children[0]?.userData as { size?: { length: number } }).size?.length) ?? 16.26;
     const pool = Array.from({ length: PER_TYPE }, () => {
       const root = source.clone(true);

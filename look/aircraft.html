@@ -19,6 +19,7 @@ import * as THREE from 'three/webgpu';
 import { pass, vec4 } from 'three/tsl';
 import { gltfLoader, ktx2Loader } from '../src/render/look/ktx2';
 import { aircraftSkin, glassUnderSky, skyProbe } from '../src/render/units/aircraftSkin';
+import { mergeAircraft } from '../src/render/units/mergeStill';
 import { FILL } from '../src/render/look/daylight';
 import { graded } from '../src/render/look/grade';
 
@@ -50,6 +51,8 @@ root.traverse(o => {
   if (!skins.has(src)) skins.set(src, aircraftSkin(src));
   o.material = skins.get(src);
 });
+// its still parts merged, as the battle draws it (mergeStill.ts; ?merge=0: as the file has them)
+window.__merged = q.get('merge') !== '0' ? mergeAircraft(root) : 0;   // (for the checks: the meshes merged away)
 const scene = new THREE.Scene();
 const ac = new THREE.Group(); ac.add(root); scene.add(ac);
 ac.rotation.set(THREE.MathUtils.degToRad(num('pitch', 0)), 0, THREE.MathUtils.degToRad(-num('bank', 0)), 'YXZ');
