@@ -106,15 +106,24 @@
           { "id": "heavy-rearm", "price": 450, "sign": "rearm", "set": { "rearm": 35 } },
           { "id": "heavy-rearm-again", "price": 600, "sign": "rearm", "set": { "rearm": 25 } }
         ] },
-        { "id": "b", "mark": "heavy-b", "nodes": [] }
+        { "id": "b", "mark": "heavy-b", "nodes": [
+          { "id": "heavy-barrage", "price": 400, "sign": "dense", "set": { "weapon.pattern": { "shape": "barrage", "count": 12, "length": 100, "width": 30 } } },
+          { "id": "heavy-barrage-16", "price": 550, "sign": "rounds", "set": { "weapon.pattern.count": 16 } }
+        ] }
       ]
     },
     {
       "asset": "c130",
       "standard": { "id": "c130-four", "price": 400, "sign": "rounds", "set": { "weapon.pattern.count": 4 } },
       "paths": [
-        { "id": "a", "mark": "c130-a", "nodes": [] },
-        { "id": "b", "mark": "c130-b", "nodes": [] }
+        { "id": "a", "mark": "c130-a", "nodes": [
+          { "id": "c130-hard", "price": 500, "sign": "dense", "set": { "weapon.drop.row": "para-hard" } },
+          { "id": "c130-far", "price": 650, "sign": "cond-line", "set": { "weapon.drop.row": "para-far" } }
+        ] },
+        { "id": "b", "mark": "c130-b", "nodes": [
+          { "id": "c130-tough", "price": 450, "sign": "armour", "set": { "weapon.drop.row": "para-tough" } },
+          { "id": "c130-tougher", "price": 600, "sign": "armour", "set": { "weapon.drop.row": "para-tougher" } }
+        ] }
       ]
     }
   ]

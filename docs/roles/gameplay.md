@@ -34,8 +34,9 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   2 of each unit type (`fleet.perType`, counted like the stands).
 - **The trees' data** (the owner's card-by-card answers of 2026-11-30, the side notes `upgrade-paths-table.md`): every
   card's standard and both paths, priced with the bots (`tools/treeProbe.ts`). Left out until their rules exist: the
-  COBRA's hovering (A2, R4), the HEAVY's barrage and 16 shells (path B: a 100 m pillbox the drag turns), the HERK's
-  teams (both paths, R5).
+  COBRA's hovering (A2, R4) and the HERK's teams (both paths, R5). **In review:** the HEAVY's path B, the barrage
+  (a pattern `barrage`: 12 shells over a pillbox 100 m long from the press, the drag turning it, 30 m wide; a node may
+  replace a whole part of a row) and then 16 shells.
 - **The owner's direction** (2026-11-26):
   - one aircraft = one weapon, with its own lag, damage, spread and exposure;
   - chapters, stars and currency;
@@ -53,5 +54,5 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   `withNode`); the thrift stars need none (the owner: "Keep thrift, no upgrade"), their `x` at the careful bots' spend.
   **In review:** the offer machinery (`signOf`, `withUpgrades`, `standsWith`, `startAdds`) deleted; an `Offer` is
   a type and a price.
-- **Next:** the HEAVY's barrage shape (M), R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
+- **Next:** R5 the teams' figures (S), then R4 the COBRA hovering (L). `Laid.isAtMax`
   and `densityOf` are constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

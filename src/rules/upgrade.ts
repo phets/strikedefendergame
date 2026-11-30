@@ -7,14 +7,17 @@
  */
 import type { AssetSpec } from './battle';
 
+/** A figure a node sets: a number, a word (a guided weapon's `only`), or a whole part of the row replaced (a weapon's
+ * `pattern`: the HEAVY's barrage). */
+export type Figure = number | string | { readonly [key: string]: number | string };
+
 /** Row `a` with figure `path` (dotted, inside the row) set to `value`, a copy along the path (a tree node's,
- * src/rules/trees.ts). A figure is a number, or a word where the row has one (a guided weapon's `only`); it
- * must be on the row already, of the same kind. */
-export function setIn(a: AssetSpec, path: string, value: number | string): AssetSpec {
+ * src/rules/trees.ts). The figure must be on the row already, of the same kind (a part replaced by a part). */
+export function setIn(a: AssetSpec, path: string, value: Figure): AssetSpec {
   const keys = path.split('.'), top = { ...a } as Record<string, unknown>;
   let at = top;
   keys.slice(0, -1).forEach(k => { at[k] = { ...(at[k] as Record<string, unknown>) }; at = at[k] as Record<string, unknown>; });
   if (typeof at[keys[keys.length - 1]!] !== typeof value) throw new Error(`upgrade: ${a.id} has no figure ${path}`);
-  at[keys[keys.length - 1]!] = value;
+  at[keys[keys.length - 1]!] = typeof value === 'object' ? { ...value } : value;
   return top as unknown as AssetSpec;
 }
