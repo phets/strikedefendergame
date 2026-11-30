@@ -68,7 +68,8 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
     const rimmed = new Map<THREE.Material, THREE.Material>();
     source.traverse(o => {
       const m = o as THREE.Mesh, src = m.material as THREE.MeshStandardMaterial;
-      if (!m.isMesh || isFlash(src) || isDisc(src)) return;
+      // (A blended material, the glass canopy's, is kept as it is too: copied it would draw opaque.)
+      if (!m.isMesh || isFlash(src) || isDisc(src) || src.transparent) return;
       if (!rimmed.has(src)) {
         // (Painted metal under the day's sky probe: aircraftSkin.ts.)
         const mat = aircraftSkin(src);

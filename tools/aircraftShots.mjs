@@ -1,6 +1,5 @@
 // An aircraft model's pictures (a video game; 3D Models' check of a model against its reference): close up on
-// look/aircraft.html as packed, under the game's light, from the views in VIEWS (each with the painted canopy and the
-// glass one), then in the battle itself: the type's card flying a pass on the first column's lead (window.__strike
+// look/aircraft.html as packed, under the game's light, from the views in VIEWS, then in the battle itself: the type's card flying a pass on the first column's lead (window.__strike
 // strikeLead), the camera over it, a frame every FRAME_MS, and the shelf with the type picked. Served by vite, headless
 // on the GPU, closed at the end.
 //
@@ -32,11 +31,11 @@ try {
   page.on('pageerror', e => console.error(`aircraftShots: page error: ${e}`));
   const bg = process.env.BG ? `&bg=${encodeURIComponent(process.env.BG)}` : '', file = process.env.FILE ? `&file=${process.env.FILE}` : '', tag = process.env.FILE ?? id;
   for (const [name, view] of process.env.BATTLE_ONLY ? [] : Object.entries(VIEWS)) {
-    for (const canopy of ['paint', 'glass']) {
-      await page.goto(`${base}/look/aircraft.html?id=${id}&${view}&canopy=${canopy}${bg}${file}`, { waitUntil: 'load', timeout: 120000 });
+    {                                                                 // (the canopy as the file has it: glass since 2026-11-30)
+      await page.goto(`${base}/look/aircraft.html?id=${id}&${view}${bg}${file}`, { waitUntil: 'load', timeout: 120000 });
       await page.waitForFunction(() => window.__shot?.ready, null, { timeout: 120000 });
-      await page.screenshot({ path: join(out, `${tag}-${name}-${canopy}.png`) });
-      console.log(`aircraftShots: ${tag}-${name}-${canopy}.png`);
+      await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
+      console.log(`aircraftShots: ${tag}-${name}.png`);
     }
   }
   if (process.env.CLOSE_ONLY) process.exit(0);

@@ -22,8 +22,10 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
 - **Downloaded models** (SIpriv and the others): never modify the file. Scale it evenly by its largest dimension,
   and credit it in `NOTICES.md`. Downloads need the owner's yes.
 - **Generated aircraft** in the low-poly house style: scaled evenly to the real aircraft's size. Moving control
-  surfaces, gear in its real wells (no invented fairings), the spinner joined to the cowling, and the canopy painted
-  into the skin, not glass.
+  surfaces, gear in its real wells (no invented fairings), the spinner joined to the cowling.
+- **Canopies are glass in this game** (the owner, 2026-11-30, on the F-16 pilot; it ends the painted-canopy rule here,
+  which stays MERGE's). The canopy is its own node on its own blended material (`adopt.json` `glass`), with the
+  cockpit under it (tub, empty seat, coaming, head-up display; no figure).
 - **No modelled humans.**
 - **After any change to `assets/`, run `npm run pack:assets`:** the lead's land repacks too, but your shots must
   show the packed result.
@@ -42,8 +44,11 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
     - The lines become grooves and rivets in the normal map, with per-panel tone and seam grime.
     - Enabled by `adopt.json` `panelMaps` and `panelLook`; `"atlas": "shared"` gives the near level the whole 2048
       set; `"inGameFrame": true` takes a source built in metres in the game's frame.
-  - **The canopy:** its own node, painted (the house rule). The glass version, a material swap, is shown for the
-    owner to choose.
+  - **The canopy:** glass (the owner's choice), its own node on the material `f16_glass` (`adopt.json` `glass`);
+    `lookAircraft.ts` keeps a blended material as it is.
+  - **The grade** (the owner: darker, more contrast, like the reference): `finish.grade` multiplies the real colours
+    (Hill Grey II) toward a darker, bluer read; panel tones ±22 %, lines 2 cm (they read at 1024 texels and at shelf
+    size), longer grime runs from the seams. Textures stay packed at 1024.
   - **The pictures:** `tools/aircraftShots.mjs` (`look/aircraft.html` close up under the game's light, the battle's
     pass, the shelf); `tools/bake/packOne.ts` packs one aircraft.
 - **Traps:**
@@ -52,5 +57,6 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
   - Name clashes between a source's `gen_*` materials and the stores' get `.001`: `kind_of` reads the base name.
   - The aircraft are packed at 1024 texels (`VEHICLE_TEXELS`).
   - The battle draws aircraft 45 to 90 px long, so the detail shows on the shelf, the cards and close views only.
-- **Next:** wait for the owner's verdict on the F-16, then the other units one by one. Time measured for the F-16:
+- **Next:** the owner: "fix light, then roll out". Rendering adds sky reflections, sheen, a fill from below and contact
+  shadows to the aircraft; the roll-out starts when the F-16 matches the reference under that light. Time measured for the F-16:
   about 70 minutes of work, most of it the tools; another aircraft with a vector three-view, about 1.5 to 2.5 hours.

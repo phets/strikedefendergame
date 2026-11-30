@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 J = json.load(open(os.path.join(HERE, "..", "reference", "f16_threeview.json"), encoding="utf-8"))
 PPM = 400                                                            # pixels a metre
-LINE, RIVET, OFFSET = 0.009, 0.032, 0.016
+LINE, RIVET, OFFSET = 0.02, 0.032, 0.022
 LENGTH, SPAN, HEIGHT = 15.03, 9.45, 5.09
 S0, H0 = 7.515, 1.86
 # the side view's parts that are not on the skin's sides: the gear, its wheels and doors (under h 0.93 outside the

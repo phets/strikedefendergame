@@ -32,7 +32,7 @@
     0.87
    ],
    "extras": {
-    "canopy": "its glass only: painted dark, or a glass material put on it"
+    "canopy": "glass: its own blended material f16_glass (the owner, 2026-11-30); the cockpit under it"
    }
   }
  },
@@ -375,9 +375,9 @@
   "rudder": "positive: trailing edge left",
   "pylon_L/R, lau88_L/R": "stations 3 and 7: the pylons and the triple launchers (not weapons)",
   "agm65_1..agm65_6": "AGM-65 on the launchers, extras.round 1 to 6 alternating right and left",
-  "canopy": "the canopy's glass alone (its bow and rails are the fuselage's), painted dark; the cockpit (tub, empty seat, coaming, HUD frame) sits under it in the fuselage"
+  "canopy": "the canopy's glass alone (its bow and rails are the fuselage's), on its own blended material f16_glass; the cockpit (tub, empty seat, coaming, HUD frame) sits under it in the fuselage"
  },
- "chips": 0.3,
+ "chips": 0.5,
  "finish": {
   "dark": {
    "colour": [
@@ -420,7 +420,7 @@
    {
     "from": -5.0,
     "to": -7.2,
-    "strength": 0.45,
+    "strength": 0.675,
     "where": {
      "ax": [
       0,
@@ -435,7 +435,7 @@
    {
     "from": 2.0,
     "to": -7.2,
-    "strength": 0.3,
+    "strength": 0.44999999999999996,
     "where": {
      "nz": [
       -1,
@@ -702,10 +702,15 @@
      ]
     }
    }
+  ],
+  "grade": [
+   0.62,
+   0.7,
+   0.84
   ]
  },
  "normalStrength": 0.1,
- "grime": 0.06,
+ "grime": 0.18,
  "inGameFrame": true,
  "atlas": "shared",
  "panelMaps": {
@@ -729,13 +734,25 @@
   }
  },
  "panelLook": {
-  "tone": 0.1,
-  "lineDark": 0.7,
-  "seamGrime": 0.14,
-  "sheen": 0.12,
+  "tone": 0.22,
+  "lineDark": 0.8,
+  "seamGrime": 0.45,
+  "seamRun": 0.08,
+  "seamRunSteps": 6,
+  "sheen": 0.16,
   "rivet": 0.4,
   "bump": 1.0,
   "depth": 0.0025
  },
- "grain": 0.08
+ "grain": 0.08,
+ "glass": {
+  "node": "canopy",
+  "colour": [
+   0.08,
+   0.11,
+   0.15,
+   0.45
+  ],
+  "roughness": 0.04
+ }
 }

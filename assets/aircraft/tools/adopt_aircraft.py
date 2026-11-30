@@ -531,9 +531,10 @@ def panels(col_, rough, nrm, X, Y, Z, sepn, nd, mth, mix, mixf, ramp, noise):
     col_ = mix(col_, lin((40, 42, 44)), mth("MULTIPLY", line, P_.get("lineDark", 0.45)))
     # grime run aft from the seams, on the faces looking up: the plan's lines a little ahead, fading, broken by streaks
     run = None
-    for k in range(1, 6):
-        r_, _, _ = samp("plan", X, Y, dv=0.045 * k)
-        r_ = mth("MULTIPLY", r_, 1.0 - k / 6.0)
+    run_n, run_step = P_.get("seamRunSteps", 5), P_.get("seamRun", 0.045)
+    for k in range(1, run_n + 1):
+        r_, _, _ = samp("plan", X, Y, dv=run_step * k)
+        r_ = mth("MULTIPLY", r_, 1.0 - k / (run_n + 1.0))
         run = r_ if run is None else mth("MAXIMUM", run, r_)
     streak = ramp(noise(9.0, (6.0, 0.25, 6.0), detail_=3.0), 0.35, 0.75)
     run = mth("MULTIPLY", mth("MULTIPLY", run, streak), mth("MULTIPLY", ramp(sepn.outputs[2], 0.2, 0.6), keep))
@@ -929,6 +930,8 @@ def star_bar(a_, b_, ca, cb, r, stroke=0.05):
     return (np.abs(d - r) < w) | outline(a_, b_, star, w) | ((d > r) & (outline(a_, b_, bar(1), w) | outline(a_, b_, bar(-1), w)))
 
 
+if "grade" in FIN:                                                    # the paint graded (linear multipliers): darker, bluer
+    lin_ = np.where(PAINTED[..., None], lin_ * np.array(FIN["grade"], np.float32)[None, None, :], lin_)
 MARK = np.zeros(XS.shape, bool)
 MCOL = np.zeros(XS.shape + (3,), np.float32)                          # each marking's own colour (markColour by default)
 FACES = {"top": (XS, YS, NZ > 0.5), "bottom": (-XS, YS, NZ < -0.5), "right": (YS, ZS, NX > 0.45), "left": (-YS, ZS, NX < -0.45)}
@@ -1033,9 +1036,18 @@ def finish(path):
     if DISCS:                                                         # the rotor discs: their own blended material
         g["materials"].append({"name": NAME + "_disc", "pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0,
                                "roughnessFactor": 1}, "alphaMode": "BLEND", "doubleSided": True})
-    for m in g["meshes"]:
+    glass = None
+    if "glass" in CFG:                                                # the canopy's glass: its own blended material
+        gl_ = CFG["glass"]
+        glass = len(g["materials"]); g["materials"].append({"name": NAME + "_glass", "pbrMetallicRoughness": {
+            "baseColorFactor": gl_.get("colour", [0.10, 0.13, 0.17, 0.30]), "metallicFactor": 0, "roughnessFactor": gl_.get("roughness", 0.05)},
+            "alphaMode": "BLEND"})
+        glass_meshes = {nd_["mesh"] for nd_ in g["nodes"] if "mesh" in nd_ and nd_.get("name", "").split("_", 1)[-1] == gl_.get("node", "canopy")}
+    for i_, m in enumerate(g["meshes"]):
         for p in m["primitives"]:
             p["material"] = 1 if (DISCS and m.get("name", "").endswith("_disc")) else 0
+            if glass is not None and i_ in glass_meshes:
+                p["material"] = glass
     for nd_ in g["nodes"]:
         for lvl in ("near_", "middle_", "far_"):
             if nd_.get("name", "").startswith(lvl):
