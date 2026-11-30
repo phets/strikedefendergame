@@ -18,7 +18,8 @@ OUT = a[1]                      # a[0] is not read: the paint is procedural
 SIZE = 2048
 NAME = "a10"
 KINDS = ["skin", "canopy", "intake", "exhaust", "fanblade", "hub", "steel", "rubber", "wheelhub", "black", "well",
-         "store_od", "seeker", "band_yellow", "store_grey", "flash"]
+         "store_od", "seeker", "band_yellow", "store_grey", "flash", "glass", "seat", "suit", "vest", "harness", "helmet",
+         "visor", "mask", "hud"]
 RECTS = {}
 REGIONS = {"near": (0, 0, SIZE, 1504), "middle": (0, 1520, SIZE, 336), "far": (0, 1872, 1024, 176)}
 
@@ -118,6 +119,37 @@ class Part:
         if cap0:
             self.poly(list(reversed(A)), ck, list(reversed(circ)), away=tuple(c1 + ax * 0.01),
                       auv=list(reversed(caps_uv)) if caps_uv else None, wheel=wheel)
+
+    def blob(self, c, r, kind, rx=0.0, n=12, rings=8):
+        """An ellipsoid at c, radii r (across, along, up), pitched rx radians about X (as box: +rx tips its top aft)."""
+        R = []
+        for i in range(rings + 1):
+            th = math.pi * i / rings
+            ring = []
+            for k in range(n):
+                ph = 2 * math.pi * k / n
+                x, y, z = r[0] * math.sin(th) * math.cos(ph), r[1] * math.sin(th) * math.sin(ph), r[2] * math.cos(th)
+                y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+                ring.append((c[0] + x, c[1] + y, c[2] + z))
+            R.append(ring)
+        for i, (A, B) in enumerate(zip(R, R[1:])):
+            for k in range(n):
+                if i == 0:
+                    q = [A[k], B[(k + 1) % n], B[k]]
+                elif i == rings - 1:
+                    q = [A[k], A[(k + 1) % n], B[k]]
+                else:
+                    q = [A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]]
+                self.poly(q, kind, away=c)
+
+    def cut(self, inside):
+        """The faces whose centre (station, half-width, height) `inside` says is in the opening, deleted."""
+        gone = []
+        for f in self.bm.faces:
+            c = f.calc_center_median()
+            if inside(REF_ST - c.y, abs(c.x), c.z + REF_Z):
+                gone.append(f)
+        bmesh.ops.delete(self.bm, geom=gone, context="FACES")
 
     def done(self, name):
         me = bpy.data.meshes.new(name)
@@ -266,6 +298,109 @@ def canopy(b, n, stations, kind="canopy"):
         ring.append(P(0.0, st, zs - 0.06))
         rings.append(ring)
     loft(b, rings, kind, caps=True)
+
+
+def canopy_w(st):
+    """The canopy's half width at a station (its foot), 0 outside it."""
+    for (s0, w0, h0), (s1, w1, h1) in zip(CANOPY, CANOPY[1:]):
+        if s0 <= st <= s1:
+            return w0 + (w1 - w0) * (st - s0) / (s1 - s0)
+    return 0.0
+
+
+def canopy_h(st):
+    """The canopy's height over its sill at a station."""
+    for (s0, w0, h0), (s1, w1, h1) in zip(CANOPY, CANOPY[1:]):
+        if s0 <= st <= s1:
+            return h0 + (h1 - h0) * (st - s0) / (s1 - s0)
+    return 0.0
+
+
+def sill(st):
+    """The canopy's sill height at a station."""
+    return 2.12 + (st - 2.0) * 0.02
+
+
+def glass_canopy(b, n):
+    """The canopy's glass (the owner, 2026-11-30: canopies are glass): an open shell on the sill, its own node and its
+    own blended material; the cockpit shows through it."""
+    rings = []
+    for st, cw, ch in CANOPY:
+        zs = sill(st)
+        rings.append([P(cw * math.cos(math.pi * k / (n - 1)), st, zs + ch * math.sin(math.pi * k / (n - 1))) for k in range(n)])
+    loft(b, rings, "glass", caps=False, close=False)
+
+
+def canopy_frame(b, n):
+    """The windscreen's arch (its thick frame at st 2.45) and the sills along the canopy's foot, in the skin's paint."""
+    rings = []
+    for st in (2.43, 2.52):
+        cw, ch, zs = canopy_w(st) + 0.012, canopy_h(st) + 0.012, sill(st)
+        rings.append([P(cw * math.cos(math.pi * k / (n - 1)), st, zs + ch * math.sin(math.pi * k / (n - 1))) for k in range(n)])
+    loft(b, rings, "skin", caps=False, close=False)
+    inner = [[P(0.96 * (canopy_w(st) + 0.012) * math.cos(math.pi * k / (n - 1)), st,
+                sill(st) + 0.96 * (canopy_h(st) + 0.012) * math.sin(math.pi * k / (n - 1))) for k in range(n)] for st in (2.52, 2.43)]
+    loft(b, inner, "skin", caps=False, close=False, inward=True)
+    for m in (-1, 1):                                                  # the sills: a low strip along each side
+        sts = [CANOPY[0][0] + (CANOPY[-1][0] - CANOPY[0][0]) * i / 16 for i in range(17)]
+        for s0, s1 in zip(sts, sts[1:]):
+            pt = lambda st, k: [P(m * (canopy_w(st) + 0.03), st, sill(st) - 0.01), P(m * (canopy_w(st) + 0.005), st, sill(st) + 0.025),
+                                P(m * (canopy_w(st) - 0.025), st, sill(st) + 0.02)][k]
+            for k in (0, 1):
+                b.poly([pt(s0, k), pt(s0, k + 1), pt(s1, k + 1), pt(s1, k)], "skin", away=P(m * canopy_w(s0), s0, sill(s0) - 0.3))
+
+
+def in_opening(st, ax, z):
+    """Under the canopy's glass: the deck there is cut away for the cockpit."""
+    return 2.12 < st < 5.05 and ax < canopy_w(st) - 0.035 and z > sill(st) - 0.10
+
+
+RECLINE = math.radians(16)                                            # the A-10's ACES II seat back from the vertical
+
+
+def cockpit(b, detail):
+    """The cockpit as seen through the glass: the tub, the coaming over the instrument panel, the head-up display's
+    frame and combiner, the ACES II seat with its headbox, and the pilot (helmet and visor, mask, shoulders, chest in
+    the flight suit, vest, harness, arms): the volumes that read from outside, low-poly."""
+    zf = 1.45                                                         # the floor
+    for m in (-1, 1):                                                 # the tub's walls, from the opening's edge down
+        sts = [2.14 + (5.03 - 2.14) * i / 12 for i in range(13)]
+        for s0, s1 in zip(sts, sts[1:]):
+            w0, w1 = m * (canopy_w(s0) - 0.035), m * (canopy_w(s1) - 0.035)
+            b.poly([P(w0, s0, sill(s0) - 0.09), P(w1, s1, sill(s1) - 0.09), P(w1, s1, zf), P(w0, s0, zf)], "seat", away=P(m * 5.0, s0, 1.8))
+        b.box(P(m * (canopy_w(4.0) - 0.10), 4.05, sill(4.0) - 0.22), (0.13, 1.1, 0.05), "seat")   # the side consoles
+    b.box(P(0, 3.6, zf), (0.95, 2.9, 0.04), "seat")                   # the floor
+    b.box(P(0, 5.02, sill(5.0) - 0.30), (0.62, 0.04, 0.50), "seat")  # the bulkhead behind the seat
+    b.box(P(0, 2.48, sill(2.5) + 0.04), (2 * canopy_w(2.5) - 0.10, 0.36, 0.08), "black", rx=math.radians(-8))  # coaming
+    b.box(P(0, 2.68, sill(2.7) - 0.22), (2 * canopy_w(2.7) - 0.12, 0.05, 0.40), "black")                   # its panel
+    b.box(P(0, 2.40, sill(2.4) + 0.12), (0.22, 0.16, 0.07), "black")   # the head-up display: its base, posts, combiner
+    if detail:
+        for m in (-1, 1):
+            b.box(P(m * 0.10, 2.44, sill(2.4) + 0.24), (0.02, 0.02, 0.18), "black", rx=math.radians(18))
+        b.box(P(0, 2.46, sill(2.4) + 0.25), (0.19, 0.006, 0.15), "hud", rx=math.radians(18))
+    # the seat: pan, back, headbox, the pack behind; the handle between the knees
+    b.box(P(0, 3.70, 1.80), (0.50, 0.48, 0.12), "seat")
+    b.box(P(0, 4.05, 2.12), (0.48, 0.12, 0.70), "seat", rx=RECLINE)
+    b.box(P(0, 4.14, 2.47), (0.38, 0.18, 0.24), "seat", rx=RECLINE)
+    b.box(P(0, 4.30, 2.20), (0.36, 0.12, 0.40), "seat", rx=RECLINE)
+    if detail:
+        b.box(P(0, 3.45, 1.84), (0.05, 0.10, 0.10), "band_yellow")
+    # the pilot: chest, shoulders, arms, harness, vest; neck, helmet, visor, mask
+    nr, rr = (16, 10) if detail else (8, 5)
+    b.blob(P(0, 3.86, 2.05), (0.20, 0.14, 0.27), "suit", rx=RECLINE, n=nr, rings=rr)
+    for m in (-1, 1):
+        b.blob(P(m * 0.17, 3.90, 2.24), (0.09, 0.11, 0.07), "suit", rx=RECLINE, n=nr // 2 + 4, rings=rr // 2 + 3)
+        b.blob(P(m * 0.24, 3.74, 2.02), (0.065, 0.065, 0.19), "suit", rx=math.radians(-25), n=nr // 2 + 2, rings=rr // 2 + 2)
+        if detail:
+            b.blob(P(m * 0.11, 3.78, 2.10), (0.03, 0.035, 0.17), "harness", rx=RECLINE, n=8, rings=5)
+            b.blob(P(m * 0.12, 3.80, 1.98), (0.07, 0.06, 0.10), "vest", rx=RECLINE, n=10, rings=6)
+    b.blob(P(0, 3.92, 2.32), (0.06, 0.06, 0.07), "suit", n=8, rings=5)
+    hc = (3.92, 2.44)
+    b.blob(P(0, hc[0], hc[1]), (0.15, 0.175, 0.17), "helmet", rx=RECLINE * 0.5, n=24 if detail else 10, rings=14 if detail else 6)
+    b.blob(P(0, hc[0] - 0.07, hc[1] - 0.005), (0.142, 0.13, 0.09), "visor", rx=RECLINE * 0.5, n=20 if detail else 8, rings=10 if detail else 4)
+    if detail:
+        b.blob(P(0, hc[0] - 0.14, hc[1] - 0.09), (0.045, 0.045, 0.045), "mask", n=12, rings=8)
+        b.blob(P(0.05, hc[0] - 0.09, hc[1] - 0.22), (0.022, 0.03, 0.09), "mask", rx=math.radians(-30), n=8, rings=6)
 
 
 def nacelle(b, side, n, inner=True, profile=None):
@@ -607,7 +742,9 @@ for lvl in ("near", "middle", "far"):
     nf = 44 if detail else 12
     nw = 14 if detail else 3
     fuselage(b, nf, FUS if detail else [FUS[i] for i in range(0, len(FUS), 2)] + [FUS[-1]])
-    canopy(b, 16 if detail else 5, CANOPY if detail else CANOPY[::3] + [CANOPY[-1]])
+    b.cut(in_opening)                                                  # the cockpit's opening under the glass
+    canopy_frame(b, 16 if detail else 7)
+    cockpit(b, detail)
     wing_fixed(b, nw, detail)
     for m in (-1, 1):
         nacelle(b, m, 40 if detail else 8, inner=detail)
@@ -626,6 +763,8 @@ for lvl in ("near", "middle", "far"):
             b.box(P(0, st_, 2.27 + h / 2), (0.02, 0.22, h), "black")
     f = node(lvl + "_fuselage", b, e)
     objs.append(f)
+    gc = Part(); glass_canopy(gc, 18 if detail else 8)                 # the canopy's glass, its own node
+    objs.append(node(lvl + "_canopy", gc, f))
     # the control surfaces
     for m, sd in ((-1, "L"), (1, "R")):
         ys = [5.90, 7.20, 8.50]
@@ -1084,8 +1223,55 @@ def to_image(name, arr):
 
 MAP_H = to_image("map_h", H)
 MAP_M = to_image("map_m", M)
+
+# ---- the scheme's pattern (European I): the painting guide's views (paint/pattern.json, assets/aircraft/tools/
+# pattern_maps.py), each laid on the faces looking its way: a texel takes the view it faces most squarely, where that
+# view's map has paint (the fins' inner faces their own views first). Each view is fitted to the aircraft's own extent
+# on each axis (the guide's views are not to one scale). MAP_P: R FS 34102, G FS 34092, B FS 36081.
+PAT_DIR = os.path.join(OUT, "paint")
+FIN_X0, FIN_X1 = FIN_Y - 0.25, FIN_Y + 0.25
+Y_NOSE, Y_TAIL = REF_ST - 0.0, REF_ST - 16.26                       # the muzzle, the tail's end
+Z_LOW, Z_TOP = GROUND_Z - REF_Z, FIN[-1][0] - REF_Z                    # the wheels' bottom (gear down), the fins' tops
+HALF_SPAN = 17.53 / 2
+FIN_Y0, FIN_Y1 = REF_ST - max(t for z_, l_, t in FIN), REF_ST - min(l_ for z_, l_, t in FIN)
+PAT_VIEWS = [  # map, the axis across it (left to right) and up it (bottom to top) as (sign, axis), their extents, facing, where
+    ("left", (1, 1), (1, 2), (-Y_NOSE, -Y_TAIL), (Z_LOW, Z_TOP), (-1, 0, 0), None, 0.0),
+    ("right", (1, 1), (1, 2), (Y_TAIL, Y_NOSE), (Z_LOW, Z_TOP), (1, 0, 0), None, 0.0),
+    ("top", (-1, 0), (-1, 1), (-HALF_SPAN, HALF_SPAN), (-Y_NOSE, -Y_TAIL), (0, 0, 1), None, 0.0),
+    ("bottom", (-1, 0), (1, 1), (-HALF_SPAN, HALF_SPAN), (Y_TAIL, Y_NOSE), (0, 0, -1), None, 0.0),
+    ("finInL", (1, 1), (1, 2), (FIN_Y0, FIN_Y1), (FIN[0][0] - REF_Z, Z_TOP), (1, 0, 0), (-FIN_X1, -FIN_X0), 0.5),
+    ("finInR", (-1, 1), (1, 2), (-FIN_Y1, -FIN_Y0), (FIN[0][0] - REF_Z, Z_TOP), (-1, 0, 0), (FIN_X0, FIN_X1), 0.5)]
+PAT = np.zeros((SIZE, SIZE, 3), np.float32)
+if os.path.isdir(PAT_DIR):
+    def load_map(path):                                               # (Blender's own image reader: rows bottom up)
+        im_ = bpy.data.images.load(path); im_.colorspace_settings.name = "Non-Color"
+        w0, h0 = im_.size; a_ = np.zeros(w0 * h0 * 4, np.float32); im_.pixels.foreach_get(a_)
+        return a_.reshape(h0, w0, 4)[::-1] * 255.0
+    PAL = np.array([[89, 91, 70], [69, 86, 79], [76, 79, 80]], np.float32)   # the maps' own colours (pattern.json)
+    best = np.full((SIZE, SIZE), -9.0, np.float32); lab = np.full((SIZE, SIZE), -1, np.int64)
+    for nm, (sa, ia), (sb, ib), (a0, a1), (b0, b1), fac, xr, prio in PAT_VIEWS:
+        mp = load_map(os.path.join(PAT_DIR, f"a10_{nm}.png"))
+        Hm, Wm = mp.shape[:2]
+        ml = ((mp[..., None, :3] - PAL[None, None]) ** 2).sum(-1).argmin(-1)
+        av, bv = sa * POS[..., ia], sb * POS[..., ib]
+        u = ((av - a0) / (a1 - a0) * Wm).astype(np.int64); w_ = ((b1 - bv) / (b1 - b0) * Hm).astype(np.int64)
+        ok = SKIN & (u >= 0) & (u < Wm) & (w_ >= 0) & (w_ < Hm)
+        if xr is not None:
+            ok &= (XS >= xr[0]) & (XS <= xr[1])
+        uc, wc = np.clip(u, 0, Wm - 1), np.clip(w_, 0, Hm - 1)
+        ok &= mp[wc, uc, 3] > 127
+        sc_ = NX * fac[0] + NY * fac[1] + NZ * fac[2] + prio
+        take = ok & (sc_ > best)
+        best[take] = sc_[take]; lab[take] = ml[wc, uc][take]
+    lab[SKIN & (lab < 0)] = 0                                         # (nothing faces a map: the medium green)
+    for k in range(3):
+        PAT[..., k] = (lab == k)
+    print("pattern:", {n: int((lab == k).sum()) for k, n in enumerate(("FS34102", "FS34092", "FS36081"))})
+else:
+    PAT[..., 0] = 1.0
+MAP_P = to_image("map_p", PAT)
 if os.environ.get("A10_MAPS_DEBUG"):
-    for im in (MAP_H, MAP_M):
+    for im in (MAP_H, MAP_M, MAP_P):
         im.filepath_raw = os.path.join(OUT, im.name + ".png"); im.file_format = "PNG"; im.save()
 
 # ---------------------------------------------------------------- the bake's materials: 1985, the European I scheme
@@ -1101,7 +1287,10 @@ FLAT = {"intake": ((16, 16, 16), 0.85, 0.0), "fanblade": ((118, 118, 122), 0.35,
         "steel": ((160, 160, 155), 0.5, 0.2), "rubber": ((24, 24, 24), 0.92, 0.0), "wheelhub": ((150, 150, 146), 0.5, 0.2),
         "black": ((14, 14, 14), 0.7, 0.0), "well": ((64, 68, 60), 0.75, 0.0), "store_od": ((72, 72, 48), 0.6, 0.0),
         "seeker": ((20, 22, 26), 0.2, 0.0), "band_yellow": ((196, 158, 40), 0.6, 0.0), "store_grey": ((62, 70, 58), 0.65, 0.0),
-        "exhaust": ((44, 41, 38), 0.55, 0.6), "flash": ((255, 220, 160), 1.0, 0.0)}
+        "exhaust": ((44, 41, 38), 0.55, 0.6), "flash": ((255, 220, 160), 1.0, 0.0), "glass": ((20, 25, 31), 0.05, 0.0),
+        "seat": ((42, 43, 44), 0.7, 0.0), "suit": ((86, 92, 62), 0.85, 0.0), "vest": ((120, 104, 52), 0.8, 0.0),
+        "harness": ((132, 124, 98), 0.8, 0.0), "helmet": ((196, 198, 194), 0.35, 0.0), "visor": ((16, 18, 22), 0.08, 0.0),
+        "mask": ((78, 84, 74), 0.6, 0.0), "hud": ((70, 110, 100), 0.1, 0.0)}
 METAL_OUT, DAMAGE_OUT = {}, {}
 
 
@@ -1165,10 +1354,12 @@ def material(kind):
 
     nrm = None
     if kind == "skin":
-        # the scheme: three colours in large wrap-around patches, their edges soft over a few centimetres
-        c0 = noise(0.30, detail_=1.5); c1 = noise(0.30, detail_=1.5, offset=(17.3, 4.1, 9.7))
-        col_ = mix(lin(GREEN), lin(GREEN_DARK), ramp(c0, 0.47, 0.50))
-        col_ = mix(col_, lin(GREY), ramp(c1, 0.53, 0.56))
+        # the scheme: the European I's three colours as the painting guide lays them (MAP_P)
+        uvp = nd("ShaderNodeUVMap", uv_map="UVMap")                    # the pattern's map (MAP_P), R G B one colour each
+        tp = nd("ShaderNodeTexImage"); tp.image = MAP_P; L(uvp.outputs[0], tp.inputs[0])
+        sp = nd("ShaderNodeSeparateColor"); L(tp.outputs["Color"], sp.inputs[0])
+        col_ = mix(lin(GREEN), lin(GREEN_DARK), sp.outputs[1])
+        col_ = mix(col_, lin(GREY), sp.outputs[2])
         # the paint's grain and its fading on the tops
         grain = noise(60.0, detail_=6.0)
         col_ = mix(col_, mix(col_, (1, 1, 1, 1), 0.06), mth("MULTIPLY", ramp(nz, 0.5, 0.9), ramp(noise(1.5, detail_=5.0), 0.35, 0.75)))
@@ -1374,7 +1565,7 @@ fl = np.stack([np.clip(I * 1.0 + 0.2 * I, 0, 1), np.clip(I * 0.82, 0, 1), np.cli
 save_png(fl, NAME + "_flash", True, F)
 
 
-# ---------------------------------------------------------------- export: two materials (the aircraft, the flash), the images beside the GLB
+# ---------------------------------------------------------------- export: three materials (the aircraft, the flash, the glass), the images beside the GLB
 ALL = [o for lvl in LEVELS.values() for o in lvl[1] if o.type == "MESH"]
 for o in ALL:
     o.data.uv_layers.remove(o.data.uv_layers["detail"])
@@ -1410,10 +1601,13 @@ def finish(path):
                        "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2}, "extras": {"damage": DAMAGE}},
                       {"name": NAME + "_muzzle_flash", "pbrMetallicRoughness": {"baseColorFactor": [0, 0, 0, 1], "metallicFactor": 0,
                        "roughnessFactor": 1, "baseColorTexture": {"index": 4}}, "emissiveTexture": {"index": 4},
-                       "emissiveFactor": [1, 1, 1], "alphaMode": "BLEND", "doubleSided": True}]
+                       "emissiveFactor": [1, 1, 1], "alphaMode": "BLEND", "doubleSided": True},
+                      {"name": NAME + "_glass", "pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.11, 0.15, 0.45],
+                       "metallicFactor": 0.0, "roughnessFactor": 0.04}, "alphaMode": "BLEND", "doubleSided": True}]
     for m in g["meshes"]:
         for p in m["primitives"]:
-            p["material"] = 1 if "muzzle_flash" in m.get("name", "") else 0
+            nm_ = m.get("name", "")
+            p["material"] = 1 if "muzzle_flash" in nm_ else (2 if nm_.endswith("_canopy") else 0)
     for nd_ in g["nodes"]:
         for lvl in ("near_", "middle_", "far_"):
             if nd_.get("name", "").startswith(lvl):
@@ -1438,7 +1632,9 @@ layout = {
     "flash": {"image": NAME + "_flash.png", "about": "muzzle_flash (under muzzle, under gun): two crossed quads with their own "
               "material, emissive, blended, double sided, hidden by default; its v runs from the muzzle forward."},
     "nodes": {
-        "fuselage": "everything fixed: the fuselage, the painted canopy, the wings and tail ahead of their hinges, the "
+        "canopy": "the canopy's glass alone (near and middle), on its own blended material a10_glass; the cockpit and "
+                  "the pilot under it are the fuselage's (the far level's canopy is painted)",
+        "fuselage": "everything fixed: the fuselage, the cockpit and pilot, the wings and tail ahead of their hinges, the "
                     "engines, the gear pods, the eleven pylons and the AGM-65's rails",
         "aileron_L/R, airbrake_L/R": "the split ailerons: aileron the upper half, airbrake (its child) the lower; together "
                                      "they roll, apart they brake (aileron negative, airbrake positive)",

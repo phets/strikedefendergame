@@ -875,6 +875,32 @@ def where(w):
 
 
 FIN = CFG.get("finish", {})
+PAT = CFG.get("pattern")
+if PAT:                                                               # a camouflage pattern painted from its maps: each
+    # texel takes the view it faces most squarely (top, bottom, left, right, a fin's inner face: "normal"), where that
+    # view's map has paint; the map's colour, nearest of the scheme's, sets the texel's colour over the scheme's side
+    # (pattern_maps.py; adopt.json "pattern": {"colours", "views": [{"image", "normal", "a", "b", "extent", "where"}]})
+    from PIL import Image as _Img
+    names = list(PAT["colours"]); pal = np.array([PAT["colours"][n] for n in names], np.float32)
+    AX_OF = {"x": XS, "y": YS, "z": ZS, "-x": -XS, "-y": -YS, "-z": -ZS}
+    best = np.full(XS.shape, -2.0, np.float32); lab_ = np.full(XS.shape, -1, np.int64)
+    for v_ in PAT["views"]:
+        m_ = np.asarray(_Img.open(os.path.join(os.path.dirname(CFG_PATH), v_["image"])).convert("RGBA")).astype(np.float32)
+        H_, W_ = m_.shape[:2]
+        vl = ((m_[..., None, :3] - pal[None, None]) ** 2).sum(-1).argmin(-1)
+        a0, b0, a1, b1 = v_["extent"]
+        u = np.clip(((AX_OF[v_["a"]] - a0) / (a1 - a0) * W_).astype(np.int64), 0, W_ - 1)
+        w_ = np.clip(((b1 - AX_OF[v_["b"]]) / (b1 - b0) * H_).astype(np.int64), 0, H_ - 1)
+        inside = (AX_OF[v_["a"]] >= a0) & (AX_OF[v_["a"]] <= a1) & (AX_OF[v_["b"]] >= b0) & (AX_OF[v_["b"]] <= b1)
+        has = inside & (m_[w_, u, 3] > 127) & where(v_.get("where", {}))
+        nv = np.array(v_["normal"], np.float32)
+        score = NRM[..., 0] * nv[0] + NRM[..., 1] * nv[1] + NRM[..., 2] * nv[2]
+        take = has & (score > best)
+        best[take] = score[take]; lab_[take] = vl[w_, u][take]
+    ratio = np.stack([srgb2lin(c_) / srgb2lin(SCHEME["side"]) for c_ in pal])
+    got = lab_ >= 0
+    lin_[got] *= ratio[lab_[got]]
+    print("pattern: painted", int(got.sum()), "of", int(PAINTED.sum()), {n: int((lab_ == k).sum()) for k, n in enumerate(names)})
 if "dark" in FIN:                                                     # the scheme's darker tone, its edges soft and wavy
     dark = np.zeros(XS.shape, np.float32)
     wob = (vnoise(XS, YS, 0.9, 0.9, 21) - 0.5) * FIN["dark"].get("wobble", 0.3)
