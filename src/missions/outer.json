@@ -7,6 +7,18 @@
   "order": "inTurn",
   "slots": "everywhere",
   "friendlyStar": true,
+  "roster": {
+    "start": ["hog", "light"],
+    "offers": [
+      {"id": "viper", "kind": "aircraft", "price": 200},
+      {"id": "heavy", "kind": "battery", "price": 150},
+      {"id": "pig", "kind": "aircraft", "price": 400},
+      {"id": "cobra", "kind": "aircraft", "price": 300},
+      {"id": "weasel", "kind": "aircraft", "price": 250},
+      {"id": "buff", "kind": "aircraft", "price": 500},
+      {"id": "c130", "kind": "aircraft", "price": 300}
+    ]
+  },
   "chapters": [
     "geisa",
     "luebeck"
