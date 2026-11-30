@@ -54,7 +54,7 @@ export interface Screen { x: number; y: number; radius: number; t: number; until
 /** A smoke screen's look: its puffs, their size (m, rising and full), how high the bank stands, m, how long it takes to
  * billow up and to thin away, s, a puff's roll, s, its density and its colour (linear: a white-grey, unlike the black
  * of a fire's column). */
-const SCREEN = { puffs: 34, from: 10, to: 26, high: 9, buildS: 3, fadeS: 8, rollS: 9, density: 0.62, colour: [0.62, 0.63, 0.62] } as const;
+const SCREEN = { puffs: 44, from: 12, to: 30, high: 9, buildS: 3, fadeS: 8, rollS: 9, density: 0.8, colour: [0.62, 0.63, 0.62] } as const;
 
 /** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
  * not given), and whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's). */
