@@ -6,7 +6,7 @@
  * the type (all its cards share it); each next node of the chosen path after the one before. The other path is closed
  * while one is chosen; a refit gives up the old path's nodes (the standard is kept) and restarts the other path at its
  * first node, at that node's price (the owner, 2026-11-30: "switching path restarts the new path at step 1"). A node sets
- * figures on its unit's row (as an upgrade offer does, src/rules/upgrade.ts) and may raise the unit's fielding price.
+ * figures on its unit's row (src/rules/upgrade.ts setIn) and may raise the unit's fielding price.
  *
  * The screen reads treeViewOf: the whole tree, each node's state, whether the next node and the refit can be paid.
  * Pure: every function returns new data.
@@ -15,11 +15,11 @@
  */
 import type { Balance } from './battle';
 import type { Progress } from './progress';
-import { setIn } from './upgrade';
+import { setIn, type Figure } from './upgrade';
 
 /** A node: its id, price (campaign currency), the pictogram that shows what it does (src/ui/glyphs), the figures it
- * sets on its unit's row (dotted paths, as an upgrade offer's `set`), and what it adds to the unit's fielding price. */
-export interface TreeNode { id: string; price: number; sign: string; set?: Record<string, number | string>; fielding?: number }
+ * sets on its unit's row (dotted paths, src/rules/upgrade.ts setIn), and what it adds to the unit's fielding price. */
+export interface TreeNode { id: string; price: number; sign: string; set?: Record<string, Figure>; fielding?: number }
 
 /** One of a fork's two paths: `a` or `b`, its paint mark (how a card on it shows in battle) and its nodes in order. */
 export interface TreePath { id: 'a' | 'b'; mark: string; nodes: TreeNode[] }
