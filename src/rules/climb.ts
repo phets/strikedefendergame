@@ -7,7 +7,6 @@
  *
  * @module
  */
-import type { Balance } from './battle';
 import { routeOf, type Route } from './road';
 
 /** The least share of its speed a column keeps on the steepest climb. */
@@ -77,8 +76,3 @@ export function advanceClimbing(r: Route, along: number, o: { speed: number; sha
 
 /** The share of its speed a vehicle `along` m on route `r` keeps for the climb under it (`climb`); 1 without heights. */
 export const climbShareAt = (r: Route, along: number, climb: number): number => climbShare(gradeOf(r, legAt(r, Math.max(0, along))), climb);
-
-/** `routes` with their ground's heights when table `b` reads climbs (`column.climb`) and `heightAt` is given; else as
- * they are. */
-export const climbingRoutes = (routes: Route[], b: Pick<Balance, 'column'>, heightAt?: (x: number, y: number) => number): Route[] =>
-  (b.column.climb && heightAt ? routes.map(r => withHeights(r, heightAt)) : routes);

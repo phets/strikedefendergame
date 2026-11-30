@@ -11,11 +11,11 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
-import { climbingRoutes } from '../rules/climb';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
 import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
@@ -271,8 +271,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // mission's camera held to Geisa's box left the map at the first pan.
   const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
   // The battle's building places for paratroopers: the area's houses near its own routes (src/rules/ground.ts).
-  // (Each route with its ground's heights, for the climbs: src/rules/climb.ts.)
-  const routes = climbingRoutes(routesOf(graphOf(area.roads), BALANCE), BALANCE, (x, y) => area.heightAt(x, y));
+  // (Each route with its climbs and its stretches under trees: src/rules/mission.ts routesOnGround.)
+  const routes = routesOnGround(routesOf(graphOf(area.roads), BALANCE), BALANCE, area);
   BALANCE.spots = placesNear(routes, area.places, PLACE_REACH);
   const battle = newBattle(routes, BALANCE, play.seed);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
