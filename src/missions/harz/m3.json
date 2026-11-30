@@ -1,0 +1,158 @@
+{
+  "id": "harz-3",
+  "name": "GORGE",
+  "seed": 63,
+  "pin": [
+    0.16,
+    0.24
+  ],
+  "look": {
+    "hour": 7,
+    "weather": "mist",
+    "camera": "frame"
+  },
+  "patch": "patch-okerdam",
+  "position": {
+    "x": -9180,
+    "y": 7944
+  },
+  "entries": {
+    "altenau": [
+      -9701,
+      6917
+    ],
+    "forest": [
+      -8721,
+      6958
+    ]
+  },
+  "waves": {
+    "first": 40,
+    "every": 60,
+    "list": [
+      {
+        "entry": "altenau",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "forest",
+        "mix": [
+          "t72",
+          "bmp2",
+          "t72",
+          "t72",
+          "zsu234",
+          "t72"
+        ]
+      },
+      {
+        "entry": "altenau",
+        "mix": [
+          "t72",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "forest",
+        "mix": [
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "sa9",
+          "t72"
+        ]
+      },
+      {
+        "entry": "altenau",
+        "mix": [
+          "t72",
+          "zsu234",
+          "t72",
+          "bmp2",
+          "t72",
+          "sa9",
+          "t72"
+        ]
+      },
+      {
+        "entry": "forest",
+        "mix": [
+          "bmp2",
+          "t72",
+          "sa9",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "altenau",
+        "mix": [
+          "t72",
+          "zsu234",
+          "bmp2",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "zsu234"
+        ],
+        "before": 30
+      }
+    ]
+  },
+  "economy": {
+    "start": 350
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "weasel",
+    "cobra",
+    "c130",
+    "pig"
+  ],
+  "stars": [
+    {
+      "is": "noLoss",
+      "n": 0
+    },
+    {
+      "is": "overlap",
+      "n": 2
+    }
+  ],
+  "thirdStarNeeds": "cobra-hover",
+  "pay": {
+    "win": 220,
+    "star": 75
+  },
+  "voice": "pending",
+  "spoken": {
+    "altenau": "up the shore road from Altenau",
+    "forest": "out of the woods over the ridge"
+  },
+  "spokenAt": {
+    "main": "the dam"
+  }
+}
