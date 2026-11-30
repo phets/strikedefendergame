@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { Balance } from '../src/rules/battle';
 import { newProgress, parseProgress, type Progress } from '../src/rules/progress';
-import { buyNode, PATH_NODES, refit, stateOf, treeViewOf, withTrees, type UnitTree } from '../src/rules/trees';
+import { buyNode, owning, PATH_NODES, refit, stateOf, treeViewOf, withNode, withTrees, type UnitTree } from '../src/rules/trees';
 import { TREES } from '../src/missions';
 
 const SHIPPED = balance as unknown as Balance;
@@ -108,6 +108,15 @@ describe('the unit upgrade trees', () => {
         expect(() => withTrees(SHIPPED, [t], g)).not.toThrow();
       }
     }
+  });
+
+  it('a node owned with what it needs: the standard alone, or a path to that node; a node no tree has throws', () => {
+    expect(owning([T], 'std')).toEqual({ hog: { standard: true, path: null, depth: 0 } });
+    expect(owning([T], 'b2')).toEqual({ hog: { standard: true, path: 'b', depth: 2 } });
+    expect(owning([T], 'nope')).toBeNull();
+    const hog = withNode(SHIPPED, [T], 'a2').assets.find(a => a.id === 'hog')!;
+    expect([hog.weapon.rounds, hog.weapon.damage]).toEqual([3, 50]);
+    expect(() => withNode(SHIPPED, [T], 'nope')).toThrow(/nope/);
   });
 
   it('a save from before the trees reads as nothing bought', () => {
