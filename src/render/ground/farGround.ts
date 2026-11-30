@@ -14,9 +14,10 @@
 import { boundingSphereInPieces, drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
-import { attribute, cos, float, floor, fract, int, luminance, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3, normalWorldGeometry } from 'three/tsl';
+import { attribute, cos, normalize, transformNormalToView, float, floor, fract, int, luminance, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3, normalWorldGeometry } from 'three/tsl';
 import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 import { groundLife, groundSample, type PatchFile } from './patchGround';
+import { waterMaskOf, waterSurface } from './waterLook';
 
 type F = THREE.Node<'float'>;
 type V = THREE.Node<'vec3'>;
@@ -170,7 +171,18 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   const woodLine = smoothstep(float(0.4), float(0.6), A.z.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 9)).mul(0.22)));
   const rest: V = P(0).mul(A.x).add(farmPaint.mul(A.y)).add(P(5).mul(A.w)).add(P(7).mul(B.x)).add(P(6).mul(B.y));
   const painted: V = mix(rest.div(total.sub(A.z).max(0.001)), P(2), woodLine);
-  mat.colorNode = BATTLE_LOOK === 'painted' ? painted.mul(reliefShade(normalWorldGeometry)) : color.div(total);
+  const ground: V = BATTLE_LOOK === 'painted' ? painted.mul(reliefShade(normalWorldGeometry)) : color.div(total);
+  // (The water look study, `?water=1..4` in development (waterLook.ts): the coast cut where the water's share, wandering
+  // by noise as the woods' line does (else a stair of 30 m cells), passes a half; its shore that far from it.)
+  const share = B.y.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 23)).mul(0.22)), study = waterSurface(east, north, float(0.5).sub(share).mul(60));
+  if (study) {
+    const wet = smoothstep(float(0.44), float(0.52), share);
+    mat.colorNode = mix(ground, study.color, wet);
+    mat.emissiveNode = study.light.mul(wet);
+    mat.roughnessNode = mix(float(0.95), study.rough, wet);
+    mat.normalNode = transformNormalToView(normalize(normalWorldGeometry.add(vec3(study.slope.x.negate(), float(0), study.slope.y).mul(wet))));
+    waterMaskOf.set(mat, wet);
+  } else mat.colorNode = ground;
   // Dissolving into the patch over its outer BLEND m (opaque at its edge and beyond).
   const dx = float(b.x0).sub(east).max(east.sub(b.x0 + b.size)), dy = float(b.y0).sub(north).max(north.sub(b.y0 + b.size));
   // (Wholly opaque outside the patch: nothing lies under it there.)

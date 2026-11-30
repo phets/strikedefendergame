@@ -18,6 +18,8 @@
 import * as THREE from 'three/webgpu';
 import { convertToTexture, densityFogFactor, Fn, exponentialHeightFogFactor, float, fog, mrt, normalView, output, pass, rangeFogFactor, renderOutput, saturation, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import { WATER_LOOK, waterMaskOf } from '../ground/waterLook';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -180,8 +182,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // a wedge of its own.)
   const normal = Fn(({ material }: { material: THREE.Material }) => (writesNormal(material) ? vec4(normalView, 1) : vec4(0)));
   // (And the explosions' light alone, for their glare (glare.ts), blended as each material is.)
-  scenePass.setMRT(mrt({ output, normal: normal(), glow: glowOutput() }).setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending)).setBlendMode('glow', new THREE.BlendMode(THREE.MaterialBlending)));
-  const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth');
+  // (The water look study's reflections, `?water=3` in development (waterLook.ts): a fourth attachment, how much of
+  // each pixel is water, for three's screen-space reflections over it alone.)
+  const isMirrored = WATER_LOOK === 3, waterMask = Fn(({ material }: { material: THREE.Material }) => { const m = waterMaskOf.get(material); return m ? vec4(m, 0, 0, output.a) : vec4(0, 0, 0, output.a); });
+  scenePass.setMRT(mrt({ output, normal: normal(), glow: glowOutput(), ...(isMirrored ? { water: waterMask() } : {}) }).setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending)).setBlendMode('glow', new THREE.BlendMode(THREE.MaterialBlending)));
+  const depth = scenePass.getTextureNode('depth'), color = isMirrored ? mirrored(scenePass, camera) : scenePass.getTextureNode('output');
   // The explosions' glare (the full chain only): their light bloomed into the scene's, their colour given back after AgX.
   const glare = glareOf(scenePass.getTextureNode('glow'));
   // The camera's motion at each pixel, as three's velocity (this frame's NDC less the last's, unjittered): the point
@@ -277,4 +282,19 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
       pipeline.dispose();
     },
   };
+}
+
+/** The scene pass's picture with what stands on the banks mirrored in the water (the water look study's third rival,
+ * waterLook.ts): three's screen-space reflections at half size over the pass's water mask, laid over the water's own
+ * sky by the reflections' strength. */
+function mirrored(scenePass: ReturnType<typeof pass>, camera: THREE.Camera): THREE.Node<'vec4'> {
+  const color = scenePass.getTextureNode('output'), mask = scenePass.getTextureNode('water').r;
+  const node = ssr(color, scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal') as unknown as THREE.Node<'vec3'>, { metalnessNode: mask, roughnessNode: float(0.02), camera });
+  node.resolutionScale = 0.5;
+  node.maxDistance.value = 80;
+  node.thickness.value = 1.5;
+  node.quality.value = 0.5;
+  const refl = node.getTextureNode().sample(screenUV).rgb, hit = smoothstep(0.0005, 0.01, refl.r.add(refl.g).add(refl.b)).mul(mask);
+  // (Made a texture of its own: inlined, TRAA's resolve sampled 17 textures, over the per-stage limit of 16.)
+  return convertToTexture(vec4(color.rgb.mul(float(1).sub(hit.mul(0.45))).add(refl.mul(mask).mul(0.9)), color.a)) as unknown as THREE.Node<'vec4'>;
 }

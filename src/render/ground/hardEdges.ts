@@ -19,6 +19,7 @@ import * as THREE from 'three/webgpu';
 import { abs, cameraPosition, clamp, float, fwidth, int, ivec2, mix, mx_noise_float, normalize, positionWorld, select, smoothstep, texture, textureLoad, time, vec2, vec3 } from 'three/tsl';
 import { BATTLE_LOOK } from '../look/battleLook';
 import type { PatchFile } from './patchGround';
+import { waterSurface } from './waterLook';
 
 /** TSL values: a number, a pair, a colour. */
 type F = THREE.Node<'float'>;
@@ -60,7 +61,7 @@ const inside = (d: F): F => { const aa = fwidth(d).mul(0.75).add(0.01); return s
 
 /** The hard features over `base` (the natural ground's colour at (`east`, `north`)), with `farm` (the farm layer's
  * share there, for the gateways): the colour, and the tilt the ruts give. */
-export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base: V, farm: F, s: Surfaces): { color: V; tilt: V2; wet: F } {
+export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base: V, farm: F, s: Surfaces): { color: V; tilt: V2; wet: F; light: V | null; rough: F | null } {
   const uv = vec2(east.sub(p.box.x0).div(p.box.size), north.sub(p.box.y0).div(p.box.size));
   const r = texture(e.roads, uv), w = texture(e.water, uv);
   const cx = int(clamp(east.sub(p.box.x0).div(e.step).round(), 0, e.n - 1)), cy = int(clamp(north.sub(p.box.y0).div(e.step).round(), 0, e.n - 1));
@@ -76,7 +77,9 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // A bank of reeds and wet grass 2.5 m wide, darker and greener, then the water.
   const reeds = mx_noise_float(vec3(east.div(1.3), north.div(1.3), 91)).mul(0.25).add(0.75);
   color = mix(color, vec3(0.045, 0.075, 0.025).mul(reeds), inside(waterEdge.sub(2.5)).mul(0.75));
-  color = mix(color, water(east, north, waterEdge), inside(waterEdge));
+  // (The water look study, `?water=1..4` in development (waterLook.ts): a rival surface instead of today's.)
+  const study = waterSurface(east, north, waterEdge);
+  color = mix(color, study ? study.color : water(east, north, waterEdge), inside(waterEdge));
   // Roads: a verge of trodden, drier grass 1 m wide (not a drawn band), then the surface by kind.
   const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge);
   color = mix(color, color.mul(vec3(1.04, 0.98, 0.82)), inside(roadEdge.sub(1)).mul(onRoad.oneMinus()).mul(0.7));
@@ -96,7 +99,9 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   // The ruts sink a little: a tilt across them (the distance's gradient direction is across the track).
   const grad = vec2(texture(e.roads, uv.add(vec2(1 / p.box.size, 0))).r.sub(texture(e.roads, uv.sub(vec2(1 / p.box.size, 0))).r),
     texture(e.roads, uv.add(vec2(0, 1 / p.box.size))).r.sub(texture(e.roads, uv.sub(vec2(0, 1 / p.box.size))).r));
-  const tilt = grad.div(grad.length().max(1e-4)).mul(rut.mul(0.3)).mul(select(kind.equal(int(3)), float(1), float(0))).mul(onRoad);
-  // Where the water is, for the material's roughness (its glint).
-  return { color: vec3(color), tilt, wet: inside(waterEdge) };
+  const wet = inside(waterEdge);
+  const tilt = grad.div(grad.length().max(1e-4)).mul(rut.mul(0.3)).mul(select(kind.equal(int(3)), float(1), float(0))).mul(onRoad)
+    .add(study ? study.slope.mul(wet).mul(float(1).sub(onRoad)) : vec2(0, 0));
+  // Where the water is, for the material's roughness (its glint); a study's own light and roughness there.
+  return { color: vec3(color), tilt, wet, light: study ? study.light.mul(wet).mul(float(1).sub(onRoad)) : null, rough: study ? study.rough : null };
 }

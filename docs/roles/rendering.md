@@ -45,6 +45,21 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Water look study** (`look/water-study`, draft PR, for the owner to pick; the owner, 2026-11-30: water "at least as
+  good as Wargame AirLand Battle"). Four rival water surfaces behind `?water=1..4`, development pages only
+  (`src/render/ground/waterLook.ts`; the built game keeps today's water): 1 painted, 2 open water (sky by Fresnel,
+  waves as a sum of sines, sun glint, shore foam), 3 open water + three's SSRNode over a water mask, 4 resin. Drawn by
+  the ground's own materials (hardEdges.ts on the patch, farGround.ts beyond), no draw of its own. Shots and GPU times:
+  `node tools/waterShots.mjs <out> [looks] [query]` (`?gputime` turns on timestamps; `__strike.lookFrom` and
+  `__strike.gpuMs` are its hooks). The study's sheet and README are in the lead's notes, `graphics-quality/water/`.
+  Traps: **the patch ground's material already samples 16 textures, the per-stage limit** (a 17th, the first try's
+  slope map, failed every pipeline silently: the scene went black); the patch's water areas' distance field stops at
+  −12.8 m, so "deep" must saturate by then or the patch and far water differ; SSR's reflections are nearly invisible
+  from the battle's camera (it reflects only what lies beyond the water on screen) and its mixed picture must be its
+  own texture or TRAA's resolve samples 17 textures. The dashed blobs across the Trave mouth are the data's (a river
+  line crossing a water area), in today's look too. Next: the owner's pick, then the chosen look built for every rung
+  without the switch and warmed in warmUp.ts.
+
 - **Busy-minute spikes** (`look/busy-spikes`; the busy minute: geisa-1, 1920×1080, rung 0, `tools/busyMinute.mjs`). Two
   causes found and fixed. (1) three r186 keeps an instanced mesh of up to 1024 instances in a uniform buffer of the
   object's group and writes all of it again for every draw in every pass, changed or not: some 8 MB a frame, which
