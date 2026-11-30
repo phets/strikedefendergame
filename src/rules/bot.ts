@@ -30,12 +30,12 @@
  *
  * @module
  */
-import { buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, placeIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { callEarly } from './earlyCall';
 import type { Condition } from './stars';
 import type { Tally } from './tally';
 import { isFree } from './ground';
-import { limitsOf } from './pattern';
+import { limitsOf, offset } from './pattern';
 import { placeAlong } from './road';
 
 /** A way to play. */
@@ -44,11 +44,15 @@ export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
 
-/** Orders `w` of `a` drawn over where `v` will be when its hits land, along its road. */
+/** Orders `w` of `a` drawn over where `v` will be when its hits land, along its road; a barrage centred on it (its
+ * pillbox starts at the press, so the press goes half its length back along the road, as a player would lay it). */
 function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
   const p = placeIn(s, b, v, t - 2), q = placeIn(s, b, v, t + 6);
-  return orderStrike(s, a, w, p, q);
+  if (w.pattern.shape !== 'barrage') return orderStrike(s, a, w, p, q);
+  const at = placeIn(s, b, v, t), d = Math.hypot(q.x - p.x, q.y - p.y), heading = d > 1 ? Math.atan2(q.x - p.x, q.y - p.y) : approachOf(a);
+  const from = offset(at, heading, -w.pattern.length / 2, 0);
+  return orderStrike(s, a, w, from, offset(from, heading, w.pattern.length, 0));
 }
 
 /** A line weapon (a strafe, a stick, a cluster, a barrage) laid along the column behind `v`, at its least length: from where `v`
