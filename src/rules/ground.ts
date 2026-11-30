@@ -104,8 +104,9 @@ export const unitPlace = (b: Balance, u: Unit): XY => { const p = b.spots!.find(
 /** Whether a unit is in place and standing (it fights and can be hit). */
 export const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
 
-/** Whether spot `id` is free: no unit of ours standing on it or on its way to it. */
-export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.spot === id && u.hp > 0);
+/** Whether spot `id` is free: no unit of ours standing on it or on its way to it, and no enemy nest in it
+ * (src/rules/dismount.ts). */
+export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.spot === id && u.hp > 0) && !s.vehicles.some(v => v.spot === id && v.hp > 0);
 
 /** Places a unit of type `row` on spot `spot` if the money is there, the spot is free and fits it: it arrives after
  * its row's delay. False (and nothing done) otherwise, or once the battle is lost. */
@@ -181,6 +182,8 @@ export function queueMoves(s: Battle, b: Balance, move: (v: Vehicle) => number, 
     list.sort((p, q) => q.along - p.along || p.wave - q.wave || p.slot - q.slot);
     let ahead: number | null = null, isAheadStopped = false;
     for (const v of list) {
+      // A nest in its building (src/rules/dismount.ts): it never moves and holds no one up.
+      if (v.at) continue;
       if (s.units.length && isFighting(s, b, v, place(v))) { v.isHalted = true; ahead = v.along; isAheadStopped = true; continue; }
       const free = move(v), limit = ahead === null ? Infinity : ahead - (isAheadStopped ? jam : gap), end = s.routes[v.route]!.length;
       if (free > limit) {
