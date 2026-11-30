@@ -65,6 +65,13 @@ export interface Mission {
   /** The star conditions shown, in order (two under the owner's choice `winIsFirst`, src/rules/chapter.ts: the win is
    * the first star, these the second and third). */
   stars: Condition[];
+  /** `pending`: its radio lines wait for the sound push (the owner, 2026-11-30: all sound parked until he takes the
+   * voice subscription and records them in one go); its calls are silent until then, and the voices test lists them
+   * as owed. The lines' words come from its `spoken` and `spokenAt`. */
+  voice?: 'pending';
+  /** The fewest building places for paratroopers its routes must pass, when fewer than the usual (tests/mission.test.ts),
+   * and why. */
+  roofs?: { least: number; why: string };
   /** What a win pays, every run, and each star (the chapter's when absent; src/rules/progress.ts `payOf`). */
   pay?: { win: number; star: number };
   /** The node of the units' trees (its id in src/missions/trees.json) its last star is balanced against: out of reach

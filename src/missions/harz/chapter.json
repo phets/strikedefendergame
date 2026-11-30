@@ -1,0 +1,17 @@
+{
+  "id": "harz",
+  "name": "THE HARZ",
+  "area": "harz-1985",
+  "patch": "patch-brocken",
+  "year": 1985,
+  "missions": [
+    "harz-1",
+    "harz-2"
+  ],
+  "pay": {
+    "win": 120,
+    "star": 60,
+    "killShare": 0.02,
+    "unspentShare": 0.05
+  }
+}

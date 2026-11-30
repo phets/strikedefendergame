@@ -34,7 +34,7 @@ import { gzipSync } from 'node:zlib';
 /** The area's config (tools/bake/areas/<id>.json). */
 interface Config {
   id: string; centre: LatLon; width: number; height: number; step: number;
-  patches: { id: string; at: LatLon; size: number; farming: 'strips' | 'collective'; church: LatLon | null }[];
+  patches: { id: string; at: LatLon; size: number; farming: 'strips' | 'collective'; church: LatLon | null; treesFromRoads?: number }[];
   bridge1985?: { tunnelName: string; name: string };
   /** The 1985 line: the two states (OSM relation ids) whose shared boundary follows it here (Lübeck's: Schleswig-Holstein
    * and Mecklenburg-Vorpommern), and what border.json says of it. */
@@ -44,7 +44,7 @@ interface Config {
   /** Places the missions name, each snapped to the nearest OSM feature of its kind (`snap`: an Overpass filter, e.g.
    * `node[natural=peak]`, its name matching `name` when given) within `within` m of `at`, else kept at `at`; or (`cross`)
    * where the road with that ref crosses the 1985 line nearest `at`. */
-  named?: { id: string; at: LatLon; snap?: string; name?: string; within?: number; cross?: string }[];
+  named?: { id: string; at: LatLon; snap?: string; name?: string; within?: number; cross?: string; nearest?: boolean }[];
   /** Footpaths drawn and routed as tracks, by name (the Harz's Goetheweg: its last stretch over the moor to the Brocken
    * is mapped as a path; the missions' column goes that way). */
   pathsAsTracks?: string[];
@@ -506,7 +506,7 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     const n = p.size / COVER_STEP + 1, r = raster(px0, py0, COVER_STEP, n, n, LAND.grass);
     paintCover(r, areas, coast, f);
     const church = p.church ? f.to(p.church).map(Math.round) : null;
-    return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: church ? { x: church[0]!, y: church[1]! } : null, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64') };
+    return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: church ? { x: church[0]!, y: church[1]! } : null, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64'), ...(p.treesFromRoads ? { treesFromRoads: p.treesFromRoads } : {}) };
   });
   writeFileSync(rawOut, JSON.stringify({ made: new Date().toISOString(), frame: { centre: f.centre, kx: f.kx, ky: f.ky }, sources: cfg.sources ?? SOURCES, cover,
     tiles: [{ key: cfg.id, attribution: cfg.credits ?? CREDITS, lines: rawLines, buildings: rawBuildings, worship, trees: { pts: treePts, scale, kinds } }] }));
@@ -568,7 +568,8 @@ function namedPlace(n: NonNullable<Config['named']>[number], f: Frame, features:
       if (n.name && !new RegExp(n.name, 'i').test(t.name ?? '')) continue;
       const g = e.lat !== undefined ? [{ lat: e.lat, lon: e.lon! }] : e.geometry ?? [];
       if (!g.length) continue;
-      const pts = g.map(f.to), p: [number, number] = [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+      // (Its middle, or with `nearest` its point nearest `at`: a road's, where the column passes.)
+      const pts = g.map(f.to), p: [number, number] = n.nearest ? pts.reduce((m, q) => (d(q) < d(m) ? q : m)) : [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
       if (d(p) <= (n.within ?? 600) && (!best || d(p) < d(best))) best = p;
     }
     if (best) return best;

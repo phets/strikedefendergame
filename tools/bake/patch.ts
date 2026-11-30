@@ -71,7 +71,7 @@ const PAVED = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
 interface Raw { cover?: Cover[]; tiles: { lines: Line[]; buildings: { ring: number[] }[]; trees?: { pts: number[]; kinds: number[] }; mesh?: { vertices: number[]; triangles: number[]; faces: number[] } }[] }
 /** A patch's land cover as openArea.ts gives it: the box, its farming and its old town's middle (none: no old town), the classes every
  * `step` m (n × n, rows south to north, base64). */
-interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number } | null; step: number; n: number; ids: string }
+interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number } | null; step: number; n: number; ids: string; treesFromRoads?: number }
 /** The grid (ground.json `grid`). */
 interface Grid { x0: number; y0: number; step: number; nx: number; ny: number; heightScale: number }
 
@@ -340,7 +340,7 @@ function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFiel
   };
   const isClear = (x: number, y: number, fromHouses: number) => {
     const c = cellOf(x, y);
-    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > 2.5 && e.houses[c]! > fromHouses && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5;
+    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > ROAD_CLEAR && e.houses[c]! > fromHouses && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5;
   };
   const lines: TreeInputs['lines'] = [];
   for (const t of raw.tiles) for (const l of t.lines) {
@@ -359,6 +359,10 @@ function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFiel
   list.forEach((t, k) => out.set([t.x, t.y, t.z, t.scale, t.turn, t.variant], 6 * k));
   return out;
 }
+
+/** How far a tree stands from a road's edge, m: 2.5 (Geisa's and Lübeck's), or the area config's `treesFromRoads` for a
+ * patch (the Harz's forest roads: a cut corridor that shows from above, the lead's hairpins of 2026-11-30). */
+let ROAD_CLEAR = 2.5;
 
 /** Geisa's church (the old town's middle), the area's frame; the patch being baked's (makePatch sets it). */
 const GEISA_CHURCH = { x: 705, y: -4459 } as const;
@@ -424,7 +428,7 @@ function levelRiverBanks(raw: Raw, heights: Float32Array, n: number, waterArea?:
 export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string): Record<string, number> {
   const cover = id === undefined ? undefined : raw.cover?.find(c => c.id === id);
   if (id !== undefined && !cover) throw new Error(`the dump has no patch ${id}: ${(raw.cover ?? []).map(c => c.id).join(', ')}`);
-  PATCH = cover?.box ?? GEISA; CHURCH = cover ? cover.church ?? NO_TOWN : GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND;
+  PATCH = cover?.box ?? GEISA; CHURCH = cover ? cover.church ?? NO_TOWN : GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND; ROAD_CLEAR = cover?.treesFromRoads ?? 2.5;
   const materials = cover ? MATERIALS.map(m => (m.id === 'rock' ? SAND : m)) : MATERIALS;
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);

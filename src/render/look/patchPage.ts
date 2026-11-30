@@ -115,8 +115,10 @@ async function start(s: PatchStep): Promise<void> {
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('three chose a backend other than WebGPU');
   document.body.appendChild(renderer.domElement);
   ktx2Loader(renderer);
+  // (Another area's place drawn as the battle draws it: its far ground, water and houses too (lookView.ts's flags); the
+  // full-area page alone leaves them out, and showed the Harz's far woods and lakes as its plain backdrop.)
   const at = placeAsked();
-  const look = await lookScene(renderer, at ? { ...s, place: at } : s), { scene, camera, groundAt, woods } = look;
+  const look = await lookScene(renderer, at ? { ...s, place: at, far: true, houses: true } : s), { scene, camera, groundAt, woods } = look;
   Object.assign(window.__look, look.info);
   const views = at ? PLACE_VIEWS[at.area] ?? {} : s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   const draw = { render: look.render };
