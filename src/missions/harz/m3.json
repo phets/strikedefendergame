@@ -28,7 +28,7 @@
   },
   "waves": {
     "first": 40,
-    "every": 60,
+    "every": 66,
     "list": [
       {
         "entry": "altenau",
@@ -44,7 +44,7 @@
         "entry": "forest",
         "mix": [
           "t72",
-          "bmp2",
+          "t72",
           "t72",
           "t72",
           "zsu234",
@@ -57,7 +57,7 @@
           "t72",
           "sa9",
           "t72",
-          "bmp2",
+          "t72",
           "t72",
           "t72"
         ]
@@ -80,7 +80,7 @@
           "t72",
           "zsu234",
           "t72",
-          "bmp2",
+          "t72",
           "t72",
           "sa9",
           "t72"
@@ -104,7 +104,7 @@
         "mix": [
           "t72",
           "zsu234",
-          "bmp2",
+          "t72",
           "t72",
           "sa9",
           "t72",
@@ -116,7 +116,7 @@
     ]
   },
   "economy": {
-    "start": 350
+    "start": 400
   },
   "fleet": {
     "start": [
@@ -154,5 +154,9 @@
   },
   "spokenAt": {
     "main": "the dam"
+  },
+  "roofs": {
+    "least": 6,
+    "why": "The Oker dam stands in a forested gorge with only its keepers’ houses nearby: 7 roofs near its roads, enough for one C-130 drop of three teams (the lead, 2026-11-30: no invented buildings)."
   }
 }
