@@ -1,0 +1,57 @@
+{
+ "id": "btr80",
+ "source": "source/btr80_shape.glb",
+ "length": 7.6,
+ "nose": "-z",
+ "centre": [
+  0.0,
+  0.0
+ ],
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.2,
+  "far": 0.6
+ },
+ "kinds": {
+  "paint": "paint",
+  "steel": "steel",
+  "track": "track",
+  "black": "black"
+ },
+ "size": {
+  "length": 7.65,
+  "width": 2.9,
+  "height": 2.41
+ },
+ "nodes": {
+  "turret": {
+   "source": "turret",
+   "pivot": "turret"
+  },
+  "gun": {
+   "source": "gun",
+   "pivot": "gun",
+   "parent": "turret"
+  }
+ },
+ "empties": {
+  "muzzle": {
+   "node": "gun",
+   "at": [
+    -0.07,
+    3.27,
+    2.2
+   ]
+  }
+ },
+ "levels": {
+  "near": 3000,
+  "middle": 900,
+  "far": 160
+ },
+ "credit": "the strike game's own build (no downloaded model): simple parts at the BTR-80's published dimensions, grown from our BTR-60PB's generator, painted like the T-72",
+ "about": "BTR-80 (1985), a video game asset: the Soviet amphibious eight-wheeled armoured personnel carrier, the smoke-grenade carrier of Harz mission 4. Built by tools/gen_btr80.py (the BTR-60PB's generator grown into the BTR-80: the six 902V smoke dischargers on the turret's rear, the side doors, the raised engine deck), packed in the T-72's format: levels near, middle and far, hull (the wheels in it) > turret (traverses about +Y; the dischargers on it) > gun (the KPVT and the PKT, elevating about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres. waterline: the water's height above the origin when it swims, m: the renderer sinks an afloat unit by it.",
+ "rootExtras": {
+  "waterline": 1.1
+ }
+}

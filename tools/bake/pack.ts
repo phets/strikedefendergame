@@ -129,6 +129,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The amphibians that swim ashore (chapter 2: the PT-76 and the BTR-60PB), in the tank's format.
   await model('packed/vehicles/pt76.glb', ['assets/vehicles/pt76/pt76.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/pt76/pt76_${m}.png`), VEHICLE_TEXELS);
   await model('packed/vehicles/btr60.glb', ['assets/vehicles/btr60/btr60.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/btr60/btr60_${m}.png`), VEHICLE_TEXELS);
+  // The BTR-80 (Harz mission 4's smoke-grenade carrier), in the tank's format.
+  await model('packed/vehicles/btr80.glb', ['assets/vehicles/btr80/btr80.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/btr80/btr80_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
   // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
   await model('packed/props/occupied.glb', ['assets/props/occupied/occupied.glb'], 'etc1s', ['assets/props/occupied/occupied_albedo.png']);

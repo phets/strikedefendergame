@@ -1,0 +1,26 @@
+{
+ "about": "What the strike game's BTR-80 (a video game asset) is made from.",
+ "model": {
+  "by": "the strike game's own build: tools/gen_btr80.py, grown from the BTR-60PB's tools/gen_btr60.py",
+  "licence": "the project's own"
+ },
+ "measures": [
+  {
+   "what": "7.65 m long over all, 2.90 m wide, 2.41 m high to the turret's roof; ground clearance 0.475 m; a 4.4 m wheelbase; the six 81 mm 902V smoke dischargers on the turret's rear; the split side doors",
+   "from": "the vehicle's published figures"
+  }
+ ],
+ "scheme": {
+  "what": "Soviet protective green, the T-72's",
+  "from": "the period's paint, as on the T-72"
+ },
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, as on the T-72"
+  }
+ ]
+}
