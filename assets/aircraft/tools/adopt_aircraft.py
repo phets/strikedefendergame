@@ -653,6 +653,9 @@ def material(src):
         col_, rough, metal = mix(col_, lin((70, 70, 68)), 0.7), 0.45, 0.6
     elif kind in STORE_COL:
         col_ = lin(STORE_COL[kind]); rough = 0.25 if kind == "seeker" else 0.55
+    elif kind in CFG.get("kindColours", {}):                          # a generated part's own colour and roughness
+        kc_ = CFG["kindColours"][kind]
+        col_, rough = lin(kc_[:3]), kc_[3] if len(kc_) > 3 else 0.6
     # the source's drawn detail: its texture's brightness over its mean, by its own uv
     im = next((x.image for x in src.node_tree.nodes if x.type == "TEX_IMAGE"), None) if src.use_nodes else None
     if im and kind == "paint":
@@ -668,7 +671,7 @@ def material(src):
         L(cmb.outputs[0], dm.inputs[7]); col_ = dm.outputs[2]
     if PMAPS and kind == "paint":
         col_, rough, nrm = panels(col_, rough, nrm, X, Y, Z, sepn, nd, mth, mix, mixf, ramp, noise)
-    if kind not in ("glass",):
+    if kind not in ("glass",) and kind not in CFG.get("kindColours", {}):
         # light wear on the edges, grime streaking aft, the exhaust's soot, the occlusion
         bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.02; L(nrm, bev.inputs["Normal"])
         dot = nd("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["Normal"], dot.inputs[1])
@@ -865,6 +868,21 @@ if "dark" in FIN:                                                     # the sche
         np.save(os.path.join(OUT, "debug_painted.npy"), PAINTED)
     ratio = srgb2lin(FIN["dark"]["colour"]) / srgb2lin(SCHEME["side"])
     lin_ *= 1 + dark[..., None] * (ratio - 1)
+if "topside" in FIN:                                                  # a topside pattern: the dark grey over every upper
+    T_ = FIN["topside"]                                               # surface behind a front edge curving forward from the
+    # middle behind the canopy (yCentre) to the strakes' edges (yEdge at |x| xEdge); on the body, down to the strake's line
+    # (zChine); on the wings and tails, their upper faces; not on the fin, the missile rails or the stores under the wings
+    soft = T_.get("soft", 0.04)
+    front = T_["yCentre"] + (T_["yEdge"] - T_["yCentre"]) * np.clip(AX / T_["xEdge"], 0, 1.4) ** T_.get("curve", 1.5)
+    f_front = np.clip((front - YS) / soft + 0.5, 0, 1)
+    body = AX <= T_.get("bodyHalfWidth", 1.15)
+    f_body = np.clip((ZS - T_.get("zChine", -0.02)) / soft + 0.5, 0, 1)
+    f_wing = np.clip((NZ - 0.05) / 0.2, 0, 1) * (ZS > -0.12)
+    fin_ = (AX < T_.get("finHalfWidth", 0.2)) & (ZS > T_.get("finZ", 0.75)) & (YS < T_.get("finY", -1.6))
+    top_ = np.where(body, f_body, f_wing) * f_front * (~fin_) * (AX < T_.get("xMax", 4.5))
+    top_ = np.where(PAINTED, top_, 0)
+    ratio = srgb2lin(T_["colour"]) / srgb2lin(SCHEME["side"])
+    lin_ *= 1 + top_[..., None] * (ratio - 1)
 lines = np.zeros(XS.shape, bool)
 for pl in FIN.get("panels", []):                                      # the panel lines: frames, ribs, spars
     arr = {"x": AX, "y": YS, "z": ZS}[pl["axis"]]

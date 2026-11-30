@@ -63,10 +63,16 @@
    140
   ],
   "under": [
-   165,
-   170,
-   173
-  ]
+   132,
+   137,
+   140
+  ],
+  "radome": [
+   100,
+   106,
+   110
+  ],
+  "radomeFrom": 4.6
  },
  "credit": "the strike game's own build (no downloaded model): its airframe lofted from the public-domain F-16 three-view on Wikimedia Commons (reference/f16_threeview.svg) by tools/gen_f16.py",
  "about": "F-16C (1985), a video game asset: the strike game's own airframe (tools/gen_f16.py, measured from the three-view in reference/, agreement 0.955 side and 0.977 top), packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits (degrees). Stores: six AGM-65 on two LAU-88 (extras.weapon agm65, extras.round 1 to 6, alternating sides). One paint set in the Hill Grey II scheme; the A-10's damage mask. size: the real aircraft in metres.",
@@ -379,42 +385,6 @@
  },
  "chips": 0.5,
  "finish": {
-  "dark": {
-   "colour": [
-    78,
-    84,
-    88
-   ],
-   "wobble": 0.18,
-   "regions": [
-    {
-     "ax": [
-      0,
-      0.85
-     ],
-     "y": [
-      -6.9,
-      3.6
-     ],
-     "nzMin": 0.3
-    },
-    {
-     "ax": [
-      0,
-      1.9
-     ],
-     "y": [
-      -3.0,
-      0.4
-     ],
-     "z": [
-      -0.3,
-      0.45
-     ],
-     "nzMin": 0.6
-    }
-   ]
-  },
   "panelShade": 0.7,
   "streaks": [
    {
@@ -471,7 +441,12 @@
       -0.3,
       0.3
      ]
-    }
+    },
+    "colour": [
+     148,
+     154,
+     160
+    ]
    },
    {
     "kind": "text",
@@ -491,7 +466,12 @@
       -0.3,
       0.3
      ]
-    }
+    },
+    "colour": [
+     148,
+     154,
+     160
+    ]
    },
    {
     "kind": "star",
@@ -631,7 +611,12 @@
       -0.3,
       0.3
      ]
-    }
+    },
+    "colour": [
+     120,
+     126,
+     132
+    ]
    },
    {
     "kind": "text",
@@ -652,7 +637,12 @@
       -0.3,
       0.3
      ]
-    }
+    },
+    "colour": [
+     120,
+     126,
+     132
+    ]
    },
    {
     "kind": "triangle",
@@ -707,10 +697,29 @@
    0.62,
    0.7,
    0.84
-  ]
+  ],
+  "topside": {
+   "colour": [
+    78,
+    84,
+    88
+   ],
+   "yCentre": 0.915,
+   "yEdge": 2.315,
+   "xEdge": 0.9,
+   "curve": 1.5,
+   "soft": 0.04,
+   "bodyHalfWidth": 1.15,
+   "zChine": -0.02,
+   "finHalfWidth": 0.2,
+   "finZ": 0.75,
+   "finY": -1.6,
+   "xMax": 4.5,
+   "about": "the two-tone USAF F-16 scheme (FS 36270 overall, FS 36118 topside): the dark from behind the canopy over the spine, the strakes, the wing and tailplane tops and the booms, down the sides to the strake's line; the fin, the underside and the missile rails medium grey; the radome darker (Afterburner Decals' two-tone sheet and 1980s USAF photos, graphics-quality/models/f16/refs)"
+  }
  },
  "normalStrength": 0.1,
- "grime": 0.18,
+ "grime": 0.1,
  "inGameFrame": true,
  "atlas": "shared",
  "panelMaps": {
@@ -754,5 +763,55 @@
    0.45
   ],
   "roughness": 0.04
+ },
+ "kindColours": {
+  "seat": [
+   42,
+   43,
+   44,
+   0.7
+  ],
+  "suit": [
+   86,
+   92,
+   62,
+   0.85
+  ],
+  "vest": [
+   120,
+   104,
+   52,
+   0.8
+  ],
+  "harness": [
+   132,
+   124,
+   98,
+   0.8
+  ],
+  "helmet": [
+   196,
+   198,
+   194,
+   0.35
+  ],
+  "visor": [
+   16,
+   18,
+   22,
+   0.08
+  ],
+  "mask": [
+   78,
+   84,
+   74,
+   0.6
+  ],
+  "hud": [
+   70,
+   110,
+   100,
+   0.1
+  ]
  }
 }

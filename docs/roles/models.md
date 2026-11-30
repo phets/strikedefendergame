@@ -26,7 +26,9 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
 - **Canopies are glass in this game** (the owner, 2026-11-30, on the F-16 pilot; it ends the painted-canopy rule here,
   which stays MERGE's). The canopy is its own node on its own blended material (`adopt.json` `glass`), with the
   cockpit under it (tub, empty seat, coaming, head-up display; no figure).
-- **No modelled humans.**
+- **No modelled humans, except the pilots in their cockpits** (the owner, 2026-11-30: "the pilot's head is missing").
+  A pilot is low-poly but in the right volumes: helmet with its visor, oxygen mask and hose, neck, shoulders and chest
+  in the flight suit, the life vest and the harness, sitting high on the reclined seat (check against photos).
 - **After any change to `assets/`, run `npm run pack:assets`:** the lead's land repacks too, but your shots must
   show the packed result.
 - **Disk:** C: is nearly full. Remove your merged worktrees.
@@ -46,6 +48,16 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
       set; `"inGameFrame": true` takes a source built in metres in the game's frame.
   - **The canopy:** glass (the owner's choice), its own node on the material `f16_glass` (`adopt.json` `glass`);
     `lookAircraft.ts` keeps a blended material as it is.
+  - **The owner's second review** (2026-11-30): the spine, the cockpit and the paint's pattern were wrong.
+    - **Spine:** behind the canopy the F-16 has a narrow fairing tapering to a point on a broad, shallow deck (plan
+      line 46, the deck's edges line 36, their heights side line 86). The silhouette score cannot see this: check
+      cross-sections and 3/4 rear views against photos.
+    - **Cockpit:** the opening cut out of the body under the canopy; the tub walls; the coaming; the HUD's frame and
+      two combiner glasses; the ACES II seat reclined 30 degrees with its tall headbox; the pilot, sitting high.
+    - **Paint:** the two-tone F-16 scheme (FS 36270 overall, FS 36118 topside): the dark over every upper surface
+      from behind the canopy, down the sides to the strake's line; the fin, underside and rails medium; the radome
+      darker (`finish.topside`). References and sources: notes `graphics-quality/models/f16/refs/` (PAINT.md,
+      SOURCES.md). A 1985 jet was strictly three-tone (FS 36375 underneath); the owner asked for the two greys.
   - **The grade** (the owner: darker, more contrast, like the reference): `finish.grade` multiplies the real colours
     (Hill Grey II) toward a darker, bluer read; panel tones ±22 %, lines 2 cm (they read at 1024 texels and at shelf
     size), longer grime runs from the seams. Textures stay packed at 1024.

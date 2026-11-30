@@ -11,8 +11,8 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 23,934 | every node below, the cockpit under the canopy |
-| `middle` | 3,128 | the same nodes, simplified from the near level (its texture layout kept) |
+| `near` | 25,534 | every node below, the cockpit and pilot under the canopy |
+| `middle` | 3,142 | the same nodes, simplified from the near level (its texture layout kept) |
 | `far` | 493 | the airframe and its surfaces; no pylons, launchers or stores |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at the middle of its length on the
@@ -27,8 +27,13 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 | `rudder` | −30…30 | positive: trailing edge left |
 
 - **`canopy`:** the canopy's glass alone, its own node (its bow and sill rails are the fuselage's), on its own blended
-  material `f16_glass` (`adopt.json` `glass`: a dark tint at 0.45, smooth). The cockpit under it shows: tub, empty seat
-  reclined 30°, coaming, the head-up display's frame; no figure. Glass is the owner's choice of 2026-11-30.
+  material `f16_glass` (`adopt.json` `glass`: a dark tint at 0.45, smooth). Glass is the owner's choice of 2026-11-30.
+- **The cockpit,** under the glass, in the fuselage, as seen from outside (the owner: the volumes of a real F-16):
+  - the opening cut out of the body under the canopy, the tub's walls up to the sill;
+  - the coaming over the instrument panel; the head-up display's base, frame and two combiner glasses;
+  - the ACES II seat reclined 30° with its tall headbox;
+  - the pilot, sitting high: helmet and dark visor, oxygen mask and hose, neck, shoulders and chest in the flight suit,
+    the life vest and the harness's straps, the upper arms (`kindColours` in `adopt.json` colour them).
 - **Stores,** the build's own, each its own node with `extras.station`:
   - `pylon_L/R` and `lau88_L/R`: the pylons and the LAU-88 triple launchers on stations 3 and 7 (near and middle);
   - `agm65_1`…`agm65_6`: AGM-65s, `extras.weapon` `agm65`, `extras.round` 1 to 6 alternating right and left;
@@ -41,8 +46,10 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 
 ## The shape
 
-`tools/gen_f16.py` lofts the body from cross-sections every 0.1 to 0.2 m: a top lobe, the fillet down to the strake's
-edge, the strake, the fillet in to the belly. Each profile is measured from the three-view (`tools/measure.py`):
+`tools/gen_f16.py` lofts the body from cross-sections every 0.1 to 0.2 m: a top lobe, the side down and the concave
+fillet out to the strake's edge, the strake, the fillet in to the belly. Behind the canopy the top is a broad, shallow
+deck (its edges: plan line 36, side line 86), with the canopy's narrow fairing tapering to a point on it at s 8.26 (plan
+line 46). Each profile is measured from the three-view (`tools/measure.py`):
 
 - the top and the belly from the side view's outline;
 - the strakes' and the wing's edges from the plan view;
@@ -63,10 +70,11 @@ stores, the gear and the pitot masked):
 
 ## The look
 
-- **Paint:** the Hill Grey II scheme of 1985 (`adopt.json` `scheme` and `finish.dark`). Gunship grey runs over the
-  spine and the wings' roots, with soft wavy edges. The rest of the top and the sides are medium grey, the underside
-  light grey. The real colours are then graded darker and bluer (`finish.grade`, linear 0.62, 0.70, 0.84) toward the
-  reference's read (the owner, 2026-11-30).
+- **Paint:** the USAF F-16 two-tone scheme (`adopt.json` `scheme` and `finish.topside`): FS 36270 medium grey overall,
+  FS 36118 gunship grey on the topside. The dark runs over every upper surface from behind the canopy (its front edge
+  curving forward along the strakes), down the sides to the strake's line. The fin, the underside and the wingtip rails
+  are medium grey, the radome darker. The colours are then graded darker and bluer (`finish.grade`, linear 0.62, 0.70,
+  0.84) toward the reference's read. References: the notes' `graphics-quality/models/f16/refs/` (PAINT.md, SOURCES.md).
 - **Panels:** the three-view's own panel lines (`tools/panel_maps.py` → `f16_panels_plan.png`, `f16_panels_side.png`).
   - **Projection:** the plan view's lines go on the faces looking up or down, the side view's on those looking
     sideways, blended by the normal.
@@ -75,7 +83,7 @@ stores, the gear and the pitot masked):
   - **Patches:** each panel its own tone (±22 %) and sheen.
   - **Grime:** run aft from the seams on the upper faces, up to about half a metre.
 - **Weathering:** soot aft over the nozzle, grime streaks along the belly, edge wear, the occlusion baked.
-- **Markings:** low visibility, dark grey:
+- **Markings:** low visibility, light grey on the dark topside, dark grey elsewhere:
   - the national insignia on the upper left and lower right wing;
   - USAF on the upper right and lower left wing;
   - HR with AF84 296 on both sides of the fin;

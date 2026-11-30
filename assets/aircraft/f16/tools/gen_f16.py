@@ -19,7 +19,8 @@ from mathutils import Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1:][0]
 S0, H0 = 7.515, 1.86
-MATS = ["gen_skin", "gen_glass", "gen_black", "gen_steel", "gen_store_white", "gen_seeker"]
+MATS = ["gen_skin", "gen_glass", "gen_black", "gen_steel", "gen_store_white", "gen_seeker", "gen_seat", "gen_suit",
+        "gen_vest", "gen_harness", "gen_helmet", "gen_visor", "gen_mask", "gen_hud", "gen_band_yellow"]
 M = {k: i for i, k in enumerate(MATS)}
 
 
@@ -58,9 +59,8 @@ def smooth_table(t, s):
 # ---------------------------------------------------------------- the body's profiles (the three-view, measured)
 TIP = 0.93                                                            # the radome's tip (the pitot ahead of it)
 ZT = [(TIP, 1.70), (1.0, 1.768), (1.25, 1.878), (1.5, 1.964), (1.75, 2.037), (2.0, 2.102), (2.25, 2.159), (2.5, 2.211),
-      (2.75, 2.259), (3.0, 2.303), (3.25, 2.343), (3.31, 2.35), (4.5, 2.49), (5.5, 2.60), (6.4, 2.70), (6.75, 2.70),
-      (7.0, 2.651), (7.25, 2.615), (7.5, 2.587), (7.75, 2.565), (8.0, 2.549), (8.5, 2.538), (9.5, 2.533), (11.0, 2.512),
-      (12.5, 2.493), (13.25, 2.484), (13.5, 2.47), (13.75, 2.43), (14.0, 2.39), (14.25, 2.34), (14.45, 2.29)]
+      (2.75, 2.259), (3.0, 2.303), (3.25, 2.343), (3.31, 2.35), (4.5, 2.49), (5.5, 2.60), (6.4, 2.70), (6.8, 2.62),
+      (7.1, 2.59), (7.5, 2.575), (8.3, 2.545), (9.5, 2.533), (11.0, 2.512), (12.5, 2.493), (13.25, 2.484), (13.5, 2.47), (13.75, 2.43), (14.0, 2.39), (14.25, 2.34), (14.45, 2.29)]
 ZB = [(TIP, 1.70), (1.0, 1.63), (1.25, 1.597), (1.5, 1.568), (1.75, 1.543), (2.0, 1.522), (2.25, 1.506), (2.5, 1.496),
       (2.75, 1.492), (3.5, 1.50), (4.0, 1.51), (4.75, 1.537), (5.0, 1.52), (6.0, 1.46), (6.8, 1.36), (7.4, 1.12),
       (7.8, 0.975), (8.5, 0.99), (9.5, 1.01), (10.8, 1.03), (12.21, 1.095), (12.5, 1.119), (13.0, 1.166),
@@ -73,10 +73,13 @@ ZC = [(TIP, 1.70), (2.0, 1.78), (3.0, 1.82), (3.6, 1.83), (5.0, 1.84), (7.4, 1.8
       (14.45, 1.86)]
 T_C = [(TIP, 0.0), (3.55, 0.0), (3.7, 0.012), (7.0, 0.016), (7.6, 0.03), (8.5, 0.06), (11.0, 0.08), (11.6, 0.14),
        (12.2, 0.17), (14.0, 0.17), (14.45, 0.12)]
-WT = [(3.55, 0.59), (3.75, 0.53), (4.0, 0.50), (5.0, 0.50), (6.0, 0.51), (6.6, 0.52), (7.25, 0.53), (7.75, 0.62),
-      (8.25, 0.68), (9.5, 0.72), (10.3, 0.78), (12.6, 0.78), (13.4, 0.66), (14.0, 0.54), (14.45, 0.50)]
+WT = [(3.55, 0.59), (3.75, 0.53), (4.0, 0.50), (5.0, 0.48), (6.0, 0.50), (6.6, 0.507), (7.1, 0.513), (7.34, 0.557),
+      (7.48, 0.593), (7.77, 0.646), (8.28, 0.698), (9.5, 0.72), (10.3, 0.78), (12.6, 0.78), (13.4, 0.66), (14.0, 0.54),
+      (14.45, 0.50)]                                                 # (the deck's edges behind the canopy: plan line 36)
+# the deck's crown over its edges behind the canopy (side line 86 under the outline): a shallow arch, not a hump
+CROWN = [(6.5, 0.10), (7.1, 0.045), (8.2, 0.085), (9.4, 0.09), (13.0, 0.09), (14.45, 0.08)]
 FS = [(3.55, 0.0), (3.9, 0.45), (7.0, 0.45), (9.0, 0.5), (12.6, 0.55), (13.6, 0.35), (14.45, 0.25)]
-NU = [(TIP, 2.0), (3.55, 2.0), (4.0, 2.4), (8.0, 2.6), (14.45, 2.4)]
+NU = [(TIP, 2.0), (3.55, 2.0), (4.0, 2.4), (6.4, 2.4), (7.0, 2.0), (14.45, 2.0)]
 WL = [(3.55, 0.59), (3.8, 0.57), (4.8, 0.56), (6.0, 0.60), (7.8, 0.72), (9.0, 0.78), (11.0, 0.78), (12.2, 0.70),
       (13.4, 0.58), (14.0, 0.50), (14.45, 0.48)]
 FL = [(3.55, 0.0), (3.9, 0.40), (4.8, 0.40), (6.5, 0.35), (7.8, 0.45), (12.6, 0.35), (13.6, 0.25), (14.45, 0.2)]
@@ -96,6 +99,11 @@ def superq(cy, cz, ry, rz, n, a0, a1, k):
 def bezier(p0, p1, p2, k):
     return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
             for t in (i / (k - 1) for i in range(k))]
+
+
+def cubic(p0, p1, p2, p3, k):
+    return [tuple((1 - t) ** 3 * p0[i] + 3 * (1 - t) ** 2 * t * p1[i] + 3 * (1 - t) * t * t * p2[i] + t ** 3 * p3[i] for i in (0, 1))
+            for t in (j / (k - 1) for j in range(k))]
 
 
 def resample(pts, k):
@@ -133,10 +141,14 @@ def _chined(s, zt, zb, wc, zc):
     t = max(smooth_table(T_C, s), 0.006)
     wt, wl = min(smooth_table(WT, s), wc - 0.01), min(smooth_table(WL, s), wc - 0.01)
     zs = zc + t + smooth_table(FS, s) * (zt - zc - t)
+    if s > 6.2:                                                       # behind the canopy: the deck's edge just under its crown
+        f = min(1.0, (s - 6.2) / 0.6); f = f * f * (3 - 2 * f)
+        zs = zs + (zt - smooth_table(CROWN, s) - zs) * f
     zl = zc - t - smooth_table(FL, s) * (zc - t - zb)
     nu, nl = smooth_table(NU, s), smooth_table(NL, s)
     A = resample(superq(0, zs, wt, max(zt - zs, 0.01), nu, math.pi / 2, 0, 40), KA)
-    B = resample(bezier((wt, zs), (wt + 0.18 * (wc - wt), zc + t + 0.02), (wc, zc + t), 30), KB)
+    # the side down from the deck's edge, then the concave fillet out to the strake
+    B = resample(cubic((wt, zs), (wt + 0.02, zs - 0.55 * (zs - zc - t)), (wt + 0.3 * (wc - wt), zc + t + 0.02), (wc, zc + t), 40), KB)
     C = [(wc, zc + t), (wc + min(0.012, t), zc), (wc, zc - t)]
     D = resample(bezier((wc, zc - t), (wl + 0.18 * (wc - wl), zc - t - 0.02), (wl, zl), 30), KD)
     E = resample(superq(0, zl, wl, max(zl - zb, 0.01), nl, 0, -math.pi / 2, 40), KE)
@@ -207,6 +219,13 @@ def body(bm):
         a = math.atan2(h - cz, w)
         inner.append(bm.verts.new(P(s_end, 0.47 * math.cos(a), cz + 0.47 * math.sin(a))))
     loft(bm, [rings[-1], inner], M["gen_skin"])
+    # the cockpit's opening under the canopy: the body's top inside the canopy's foot taken away (the tub shows through)
+    cut_ = []
+    for f in bm.faces:
+        c = f.calc_center_median(); s_ = S0 - c.y
+        if 3.5 < s_ < 6.0 and abs(c.x) < lerp_table(CAN_W, s_) - 0.02 and c.z + H0 > smooth_table(ZT, s_) - 0.15:
+            cut_.append(f)
+    bmesh.ops.delete(bm, geom=cut_, context="FACES")
 
 
 # ---------------------------------------------------------------- the canopy, on its sill
@@ -226,43 +245,129 @@ def canopy(bm):
     loft(bm, rings, M["gen_glass"], closed=False)
 
 
+FAIR_W = [(5.56, 0.338), (6.02, 0.295), (6.27, 0.264), (6.52, 0.224), (6.77, 0.176), (7.03, 0.14), (7.21, 0.116),
+          (7.40, 0.091), (7.60, 0.065), (7.81, 0.041), (7.99, 0.021), (8.15, 0.007), (8.263, 0.0)]   # plan line 46
+FAIR_TOP = [(5.56, 2.90), (6.25, 2.80), (6.5, 2.762), (6.75, 2.70), (7.0, 2.651), (7.25, 2.615), (7.5, 2.587),
+            (7.75, 2.565), (8.0, 2.549), (8.263, 2.545)]             # the side's outline
+
+
+def fairing(bm):
+    """The canopy's fairing behind the glass: a ridge narrowing and falling to a point on the deck at s 8.26 (the plan's
+    line 46, the side's outline), its foot sunk into the deck."""
+    rings = []
+    ss = [5.56 + (8.263 - 5.56) * i / 30 for i in range(31)]
+    for s in ss:
+        w = max(lerp_table(FAIR_W, s), 0.004)
+        top = smooth_table(FAIR_TOP, s)
+        foot = smooth_table(ZT, s) - smooth_table(CROWN, s) - 0.03 if s > 6.2 else smooth_table(ZT, s) - 0.05
+        arc = superq(0, foot, w, max(top - foot, 0.004), 2.2, 0, math.pi, 15)
+        rings.append([bm.verts.new(P(s, a, b)) for a, b in arc])
+    loft(bm, rings, M["gen_skin"], closed=False)
+
+
 def canopy_bow(bm):
     """The canopy's bow between its forward and aft parts (s 5.53 to 5.59), and its sill rail along both sides: painted."""
     rings = []
-    for s in (5.53, 5.59):
+    for s in (5.50, 5.56):                                            # its top at s 5.5, its foot 0.15 m ahead (the side view)
         zs, zt, w = smooth_table(ZT, s) - 0.02, smooth_table(CAN_TOP, s), lerp_table(CAN_W, s)
         arc = superq(0, zs, w + 0.012, max(zt - zs, 0.005) + 0.012, 2.3, 0, math.pi, 13)
-        rings.append([bm.verts.new(P(s, a, b)) for a, b in arc])
+        rings.append([bm.verts.new(P(s - 0.15 * (1 - (b - zs) / max(zt - zs, 0.01)), a, b)) for a, b in arc])
     loft(bm, rings, M["gen_skin"], closed=False)
     for side in (1, -1):                                              # the sill rails, a thin strip on the canopy's foot
         rail_ = []
         for s in [3.36 + (6.6 - 3.36) * i / 24 for i in range(25)]:
             zs, w = smooth_table(ZT, s) - 0.02, lerp_table(CAN_W, s)
             rail_.append([bm.verts.new(P(s, side * (w + 0.016), zs)), bm.verts.new(P(s, side * (w + 0.012), zs + 0.05))])
-        loft(bm, rail_, M["gen_skin"], closed=False)
+        loft(bm, rail_, M["gen_black"], closed=False)              # (the canopy's frame along its foot is dark)
+
+
+def blob(bm, c, r, mat, rot=0.0, n=12, rings=8, squash=None):
+    """An ellipsoid about c (s, w, h), radii r (along s, across, up), pitched `rot` radians (nose up positive) about the
+    across axis; `squash` (a, b) flattens it where its forward coordinate is past a (the visor's or mask's cut)."""
+    from mathutils import Matrix
+    R = Matrix.Rotation(rot, 3, "X")
+    verts = []
+    for i in range(rings + 1):
+        th = math.pi * i / rings
+        ring = []
+        for k in range(n):
+            ph = 2 * math.pi * k / n
+            v = Vector((r[1] * math.sin(th) * math.cos(ph), -r[0] * math.cos(th), r[2] * math.sin(th) * math.sin(ph)))
+            v = R @ v
+            ring.append(bm.verts.new(P(c[0], c[1], c[2]) + v))
+        verts.append(ring)
+    for A, B in zip(verts, verts[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            bm.faces.new([A[k], A[j], B[j], B[k]]).material_index = mat
+
+
+def slab(bm, c, size, mat, rot=0.0):
+    """A box about c (s, w, h), sizes (along s, across, up), pitched `rot` radians about the across axis."""
+    from mathutils import Matrix
+    R = Matrix.Rotation(rot, 3, "X")
+    vs = []
+    for sz in (-1, 1):
+        for sy in (-1, 1):
+            for sx in (-1, 1):
+                v = R @ Vector((sx * size[1] / 2, -sy * size[0] / 2, sz * size[2] / 2))
+                vs.append(bm.verts.new(P(c[0], c[1], c[2]) + v))
+    for q in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
+        bm.faces.new([vs[i] for i in q]).material_index = mat
+
+
+RECLINE = math.radians(30)                                            # the ACES II seat's back from the vertical
 
 
 def cockpit(bm):
-    """The cockpit under the canopy (seen only through glass): its tub, the empty seat reclined 30 degrees, the
-    instrument coaming and the head-up display's frame. No figure in it."""
+    """The cockpit as seen through the canopy (low-poly, the volumes that read from outside): the tub, the coaming over
+    the instrument panel, the head-up display's base, frame and two combiner glasses, the ACES II seat reclined 30
+    degrees with its headbox, and the pilot (the owner's request, 2026-11-30): helmet with its dark visor, oxygen mask
+    and hose, neck, shoulders and chest in the flight suit, the life vest and the harness's straps, the upper arms."""
     def box(c, sz, mat):
-        vs = [bm.verts.new(P(c[0] + sx * sz[0] / 2, c[1] + sy * sz[1] / 2, c[2] + sz_ * sz[2] / 2))
-              for sz_ in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
-        for q in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
-            bm.faces.new([vs[i] for i in q]).material_index = mat
-    box((4.75, 0.0, 2.08), (1.9, 0.70, 0.06), M["gen_black"])        # the floor (s, w, h: centre; sizes)
+        slab(bm, c, sz, mat)
+    box((4.75, 0.0, 2.08), (1.9, 0.70, 0.06), M["gen_seat"])         # the floor
+    for sd in (1, -1):                                                # the tub's walls, up to the sill along the opening
+        wall = []
+        for s in [3.55 + (5.95 - 3.55) * i / 16 for i in range(17)]:
+            w = max(lerp_table(CAN_W, s) - 0.03, 0.05)
+            wall.append([bm.verts.new(P(s, sd * w, 2.08)), bm.verts.new(P(s, sd * w, smooth_table(ZT, s) - 0.01))])
+        loft(bm, wall, M["gen_seat"], closed=False)
+        box((4.95, sd * 0.30, 2.36), (0.7, 0.10, 0.05), M["gen_seat"])   # the side consoles
+    box((5.95, 0.0, 2.4), (0.03, 0.62, 0.66), M["gen_seat"])         # the bulkhead behind the seat
+    # the coaming: a wedge over the instrument panel, its top falling toward the nose
+    slab(bm, (4.06, 0.0, 2.43), (0.42, 0.62, 0.10), M["gen_black"], rot=math.radians(-12))
+    slab(bm, (4.27, 0.0, 2.30), (0.06, 0.58, 0.26), M["gen_black"])  # the instrument panel's face
+    # the head-up display: its base on the coaming, its frame, its two combiner glasses leaning back
+    slab(bm, (3.98, 0.0, 2.53), (0.20, 0.26, 0.10), M["gen_black"])
+    for sd in (1, -1):                                                # its frame: two posts and a top bar, leaning back
+        slab(bm, (4.03, sd * 0.115, 2.67), (0.025, 0.02, 0.22), M["gen_black"], rot=math.radians(-22))
+    slab(bm, (4.07, 0.0, 2.775), (0.025, 0.25, 0.02), M["gen_black"], rot=math.radians(-22))
+    slab(bm, (4.02, 0.0, 2.67), (0.006, 0.21, 0.19), M["gen_hud"], rot=math.radians(-22))   # its two combiner glasses
+    slab(bm, (4.06, 0.0, 2.68), (0.006, 0.21, 0.17), M["gen_hud"], rot=math.radians(-22))
+    # the seat: its pan, its back reclined 30 degrees, its headbox, the yellow and black handle between the knees
+    slab(bm, (5.05, 0.0, 2.26), (0.48, 0.50, 0.12), M["gen_seat"])
+    back = lambda u: (5.34 + 0.5 * math.sin(RECLINE) * u, 2.30 + 0.5 * math.cos(RECLINE) * u)   # (the pilot sits high: photos)
+    s_, h_ = back(0.5)
+    slab(bm, (s_ + 0.06, 0.0, h_), (0.12, 0.48, 0.58), M["gen_seat"], rot=-RECLINE)
+    s_, h_ = back(1.0)
+    slab(bm, (s_ + 0.06, 0.0, h_ + 0.02), (0.18, 0.38, 0.36), M["gen_seat"], rot=-RECLINE)   # the headbox, wide, under the glass
+    slab(bm, (4.78, 0.0, 2.30), (0.05, 0.10, 0.10), M["gen_band_yellow"])
+    # the pilot, leaning back with the seat: chest and shoulders, the life vest, the harness, the arms
+    s_, h_ = back(0.62)
+    blob(bm, (s_ - 0.11, 0.0, h_), (0.15, 0.27, 0.27), M["gen_suit"], rot=RECLINE, n=14, rings=8)
+    blob(bm, (s_ - 0.16, 0.0, h_ - 0.02), (0.11, 0.22, 0.20), M["gen_vest"], rot=RECLINE, n=12, rings=6)
     for sd in (1, -1):
-        box((4.75, sd * 0.36, 2.25), (1.9, 0.04, 0.36), M["gen_black"])
-        box((4.9, sd * 0.30, 2.36), (0.7, 0.12, 0.05), M["gen_steel"])   # the side consoles
-    box((4.15, 0.0, 2.42), (0.22, 0.60, 0.22), M["gen_black"])       # the coaming over the instruments
-    box((5.05, 0.0, 2.17), (0.48, 0.50, 0.12), M["gen_black"])       # the seat's pan
-    for k in range(6):                                                # its back, reclined 30 degrees, and the headrest
-        t = k / 5
-        box((5.28 + 0.30 * t, 0.0, 2.25 + 0.55 * t), (0.10, 0.46 - 0.08 * t, 0.12), M["gen_black"])
-    box((5.62, 0.0, 2.86), (0.16, 0.34, 0.14), M["gen_skin"])        # the headrest's box, grey
-    for sd in (1, -1):                                                # the head-up display: two posts, a frame
-        box((3.98, sd * 0.09, 2.62), (0.03, 0.02, 0.20), M["gen_steel"])
-    box((3.98, 0.0, 2.73), (0.04, 0.20, 0.02), M["gen_steel"])
+        slab(bm, (s_ - 0.22, sd * 0.10, h_ + 0.05), (0.02, 0.05, 0.34), M["gen_harness"], rot=-RECLINE)
+        blob(bm, (s_ - 0.20, sd * 0.24, h_ - 0.10), (0.20, 0.07, 0.07), M["gen_suit"], rot=math.radians(-20), n=8, rings=6)
+    # the neck, the helmet with its visor, the oxygen mask and its hose
+    s_, h_ = back(0.98)
+    blob(bm, (s_ - 0.13, 0.0, h_ - 0.11), (0.06, 0.06, 0.07), M["gen_suit"], n=8, rings=5)
+    hc = (s_ - 0.15, 0.0, h_ + 0.02)
+    blob(bm, hc, (0.18, 0.155, 0.175), M["gen_helmet"], rot=RECLINE * 0.5, n=16, rings=10)
+    blob(bm, (hc[0] - 0.045, 0.0, hc[2] + 0.015), (0.15, 0.148, 0.12), M["gen_visor"], rot=RECLINE * 0.5, n=16, rings=8)
+    blob(bm, (hc[0] - 0.13, 0.0, hc[2] - 0.08), (0.06, 0.055, 0.06), M["gen_mask"], n=10, rings=6)
+    blob(bm, (hc[0] - 0.08, 0.05, hc[2] - 0.20), (0.035, 0.025, 0.09), M["gen_mask"], rot=math.radians(30), n=8, rings=5)
 
 
 # ---------------------------------------------------------------- the chin intake: outer skin, lip, duct, its dark end
@@ -502,9 +607,8 @@ def blade(bm, s0, s1, h0, h1, w=0.012, under=False):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
 MAT = {}
-for k, c in (("gen_skin", (0.32, 0.34, 0.36)), ("gen_glass", (0.05, 0.06, 0.08)), ("gen_black", (0.02, 0.02, 0.02)),
-             ("gen_steel", (0.25, 0.24, 0.23)), ("gen_store_white", (0.8, 0.8, 0.78)), ("gen_seeker", (0.1, 0.1, 0.1))):
-    MAT[k] = bpy.data.materials.new(k); MAT[k].diffuse_color = c + (1,)
+for k in MATS:
+    MAT[k] = bpy.data.materials.new(k)
 
 
 def obj(name, build, parent=None, origin=(0, 0, 0)):
@@ -528,6 +632,7 @@ obj("fuselage_body", body, root)
 obj("fuselage_intake", intake, root)
 obj("canopy", canopy, root)
 obj("fuselage_canopy_bow", canopy_bow, root)
+obj("fuselage_fairing", fairing, root)
 obj("fuselage_cockpit", cockpit, root)
 obj("fuselage_wings", lambda bm: (wing(bm, 1), wing(bm, -1)), root)
 obj("fuselage_fin", fin, root)

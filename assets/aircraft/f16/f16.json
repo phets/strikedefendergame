@@ -6,8 +6,8 @@
   "height": 5.09
  },
  "triangles": {
-  "near": 23934,
-  "middle": 3128,
+  "near": 25534,
+  "middle": 3142,
   "far": 493
  },
  "kinds": {
@@ -15,6 +15,15 @@
   "gen_store_white": "store_white",
   "gen_seeker": "seeker",
   "gen_black": "black",
+  "gen_seat": "seat",
+  "gen_suit": "suit",
+  "gen_vest": "vest",
+  "gen_harness": "harness",
+  "gen_helmet": "helmet",
+  "gen_visor": "visor",
+  "gen_mask": "mask",
+  "gen_hud": "hud",
+  "gen_band_yellow": "band_yellow",
   "gen_steel": "steel",
   "gen_glass": "glass",
   "gen_store_od": "store_od",
@@ -22,7 +31,7 @@
   "gen_store_grey": "store_grey",
   "gen_seeker.001": "seeker",
   "gen_steel.001": "steel",
-  "gen_band_yellow": "band_yellow",
+  "gen_band_yellow.001": "band_yellow",
   "gen_skin.001": "paint"
  },
  "regions": {
