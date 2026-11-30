@@ -42,6 +42,26 @@ export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Pro
 /** The next animation frame (or 100 ms, in a hidden tab, where frames stop). */
 const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
 
+/** The longest the bounds are worked out before the page draws a frame, ms (boundInSlices). */
+const BOUND_SLICE_MS = 4;
+
+/** Every mesh's bounds in `scenes` worked out now, a few at a time between frames (an instanced mesh's own sphere too):
+ * the first draw works out each one it lacks (to cull it), and over the relief's and the sheets' large geometries that
+ * held one of the sand table's frames for 27 ms; in the world built behind it, the warm-up's first draw worked out
+ * the battle's, some 20 ms of its first slice (2026-11-30). Stopped by `signal`. */
+export async function boundInSlices(scenes: readonly THREE.Object3D[], signal?: AbortSignal): Promise<void> {
+  const geometries = new Set<THREE.BufferGeometry>(), instanced: THREE.InstancedMesh[] = [];
+  for (const s of scenes) s.traverse(o => {
+    const m = o as THREE.Mesh, g = m.geometry;
+    if (m.isMesh && g && !g.boundingSphere) geometries.add(g);
+    if ((o as THREE.InstancedMesh).isInstancedMesh && !(o as THREE.InstancedMesh).boundingSphere) instanced.push(o as THREE.InstancedMesh);
+  });
+  let from = performance.now();
+  const pace = async () => { if (performance.now() - from > BOUND_SLICE_MS) { await nextFrame(); signal?.throwIfAborted(); from = performance.now(); } };
+  for (const g of geometries) { await pace(); g.computeBoundingSphere(); }
+  for (const m of instanced) { await pace(); m.computeBoundingSphere(); }
+}
+
 /** How the warm-up behind another screen spends its frames: the CPU it may take of each, ms, and the most meshes it
  * shows in its first batch (the batches then grow or shrink to fit the budget). One first: a mesh whose material is
  * new costs some 20 ms of three's node building, and a first batch of 8 held the sand table's frame 200 to 380 ms
