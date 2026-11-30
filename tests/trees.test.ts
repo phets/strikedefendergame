@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { Balance } from '../src/rules/battle';
 import { newProgress, parseProgress, type Progress } from '../src/rules/progress';
-import { buyNode, refit, stateOf, treeViewOf, withTrees, type UnitTree } from '../src/rules/trees';
+import { buyNode, PATH_NODES, refit, stateOf, treeViewOf, withTrees, type UnitTree } from '../src/rules/trees';
 import { TREES } from '../src/missions';
 
 const SHIPPED = balance as unknown as Balance;
@@ -94,17 +94,17 @@ describe('the unit upgrade trees', () => {
     expect(withTrees(SHIPPED, [T], rich()).assets.find(a => a.id === 'hog')).toEqual(was);
   });
 
-  it('the shipped trees: one per unit type, two paths a and b, every node’s figure on its row, ids unique', () => {
+  it('the shipped trees: one per unit type, two paths a and b of at most two nodes, every node’s figure on its row, ids unique', () => {
     const ids = TREES.flatMap(t => [t.standard, ...t.paths.flatMap(p => p.nodes)].map(n => n.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(TREES.map(t => t.asset)).size).toBe(TREES.length);
     for (const t of TREES) {
       expect(t.paths.map(p => p.id), t.asset).toEqual(['a', 'b']);
-      for (const p of t.paths) expect(p.nodes.length, t.asset).toBeLessThanOrEqual(3);
+      for (const p of t.paths) expect(p.nodes.length, t.asset).toBeLessThanOrEqual(PATH_NODES);
       // Everything bought on each path: every figure exists on the row (setIn throws otherwise).
       for (const on of ['a', 'b'] as const) {
         let g = rich(1e6);
-        for (let k = 0; k < 4; k++) g = buyNode(g, t, on);
+        for (let k = 0; k <= PATH_NODES; k++) g = buyNode(g, t, on);
         expect(() => withTrees(SHIPPED, [t], g)).not.toThrow();
       }
     }

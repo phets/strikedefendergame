@@ -24,7 +24,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   (`src/rules/pattern.ts layPattern`); the drag sets only its direction. A hit takes its whole damage anywhere inside
   its area. The C-130's teams go to the free houses nearest the press.
 - **Upgrade trees** (`src/rules/trees.ts`, data `src/missions/trees.json`): per unit type a standard upgrade, then two
-  paths; a path's first node chooses it for the type; a refit gives the old path up and restarts the other at its first
+  paths of two nodes each (`PATH_NODES`; three upgrades in all); a path's first node chooses it for the type; a refit gives the old path up and restarts the other at its first
   node, at that node's price. `withTrees` lays the nodes owned over the table before the chapter's upgrades
   (`src/game/outerLoop.ts`). A node sets numbers on its row, or a word where the row has one (`weapon.guided.only`).
 - **The nodes' rules** (the owner, 2026-11-30): a guided card may pick several vehicles a call, one press each

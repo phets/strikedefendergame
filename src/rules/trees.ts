@@ -1,6 +1,7 @@
 /**
  * The unit upgrade trees (a video game's rules; the owner's answers of 2026-11-28 and 2026-11-29): every unit type has
- * a standard upgrade, then a fork into two paths of up to three nodes each. Bought between missions with the campaign
+ * a standard upgrade, then a fork into two paths of up to PATH_NODES (two) nodes each, three upgrades in all (the
+ * owner's correction of 2026-11-30). Bought between missions with the campaign
  * currency, one node at a time: the standard first, then the first node of either path, which chooses that path for
  * the type (all its cards share it); each next node of the chosen path after the one before. The other path is closed
  * while one is chosen; a refit gives up the old path's nodes (the standard is kept) and restarts the other path at its
@@ -42,6 +43,9 @@ export interface TreeView {
   asset: string; fielding: number; standard: NodeView; paths: { id: 'a' | 'b'; mark: string; nodes: NodeView[] }[];
   chosen: 'a' | 'b' | null; refit: { to: 'a' | 'b'; price: number; canPay: boolean } | null;
 }
+
+/** The most nodes a path has after the standard (the owner, 2026-11-30: "two steps after the standard upgrade"). */
+export const PATH_NODES = 2;
 
 /** A tree with nothing bought. */
 export const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
