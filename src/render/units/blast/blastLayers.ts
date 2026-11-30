@@ -229,18 +229,21 @@ export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
  * foot lit by the fires. */
 export const column = (tex: THREE.Texture, count = Math.ceil(COLUMN.s / COLUMN.every)): ParticleSpec => ({
   count, lifeS: BLAST_S, lift: 0.3, order: 7, thins: true,
-  vertex: ({ origin, age, scale, rnd, pid }) => {
-    const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), life = t.div(COLUMN.life).mul(float(0.9).add(rnd(4).mul(0.2)));
+  vertex: ({ origin, age, scale, rnd, pid, busy }) => {
+    // (A carpet's or a stick's many blasts feed fewer puffs each, by the share their sparks are thinned to (`busy`): two
+    // dozen full columns side by side stood as one wall.)
+    const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), fed = rnd(9).lessThan(busy.mul(0.7).add(0.3));
+    const life = select(fed, t.div(COLUMN.life).mul(float(0.9).add(rnd(4).mul(0.2))), float(2));
     const rise = scale.mul(COLUMN.rise).mul(t).mul(float(1).sub(life.mul(0.4)));
     const at = origin.add(wind.mul(t.mul(1.2))).add(vec3(rnd(1).sub(0.5).mul(scale.mul(0.3)), scale.mul(0.45).add(rise), rnd(2).sub(0.5).mul(scale.mul(0.3))));
-    const size = scale.mul(float(0.45).add(life.sqrt().mul(0.8))).mul(float(0.8).add(rnd(3).mul(0.4)));
+    const size = scale.mul(float(0.35).add(life.sqrt().mul(0.55))).mul(float(0.8).add(rnd(3).mul(0.4)));
     // (A slow roll of its own, a tenth of a turn over its life at most, so the light stays the sun's.)
     return { at, size, life, turn: sunTurned(rnd(5)).add(t.mul(rnd(7).sub(0.5).mul(0.08))), data: vec4(age, rnd(6), 0, 0) };
   },
   fragment: ({ q, life, data }) => {
     // (Thinner than it was: a carpet's columns in a town stood as one black wall over half of it and its ring, the owner's
     // shots of 2026-11-30; the play under it stays readable through it.)
-    const s = frame(tex, q, life.mul(0.92).add(0.04)), fade = life.smoothstep(0, 0.04).mul(float(1).sub(life.smoothstep(0.55, 1))).mul(0.72);
+    const s = frame(tex, q, life.mul(0.92).add(0.04)), fade = life.smoothstep(0, 0.04).mul(float(1).sub(life.smoothstep(0.55, 1))).mul(0.5);
     const foot = float(1).sub(life.smoothstep(0, 0.06)).mul(float(1).sub(data.x.smoothstep(FIRES_S - 4, FIRES_S))).mul(float(1).sub(s.y.mul(4)).max(0));
     const c = baked(s, SMOKE), glow = vec3(0.62, 0.095, 0.0).mul(foot).mul(s.w).mul(0.35);
     return { rgb: c.lit.add(glow).mul(fade), a: s.w.mul(fade), glow: glow.mul(fade) };

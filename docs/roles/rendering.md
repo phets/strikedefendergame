@@ -100,6 +100,19 @@ This game is WebGPU (HOUSE-RULES 0).
   moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
   on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
 
+- **The owner's smoke** (`look/smoke-owner`, 2026-11-30: "too big, dense and lasts too long", and seen turning the
+  wrong way as the camera goes round it). The town's wall was the blasts' GPU column (`blastLayers.ts`), a carpet's two
+  dozen of them side by side: now fed 5 s, each puff 8 s (9 and 13), two thirds the size, half the cover, and a carpet's
+  or a stick's blasts feed fewer puffs (by their sparks' `busy` share); the wrecks' columns (`smoke.ts` FIRE, `booms.ts`
+  COLUMN) shorter, smaller and thinner too. The turning: the baked sheets' cards were turned by a fixed angle on the
+  screen, so their baked light and rolling stood still while the ground turned; they are now turned by `fxSunTurn`
+  (gpuFx.ts: the sun's angle on the screen less the bake's light, (-0.55, 0.75)) and a small jitter, so they are lit from
+  the real sun and turn with the world. The stepped edges against woods and roofs: every card fades by the scene's depth
+  behind it (`softAgainstScene`, three's `viewportLinearDepth`: one depth copy a pass). Pictures by
+  `tools/smokeLookShots.mjs` (two builds, the same strikes, paused, the same cameras and an orbit). Trap: today's geisa-1
+  first wave does not reach 8 vehicles for minutes; a tool waiting for 8 sat until its `timeout` killed the browser,
+  which Playwright reports as "Target crashed" (it is not a crash).
+
 - **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
   notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but
   a gun's, at 1.6× the old fireball width, with the glare (`glare.ts`). Measured on the 5080: the busy minute

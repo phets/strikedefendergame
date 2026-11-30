@@ -6,7 +6,8 @@
 // orbit of ORBIT steps round the same point (the swirls must turn with the ground, not stand still on the screen).
 //
 //   node tools/smokeLookShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
-//   SMOKE_AT=8,20: the game times after the first strike, s, a set of pictures each (the smoke young, then old)
+//   SMOKE_QUERY=rung=5: the page asked for a rung (a laptop's)
+//   SMOKE_AT=40,75: the game times after the first strike, s, a set of pictures each (the carpet's smoke risen, then old)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +17,7 @@ import sharp from 'sharp';
 const [file, out, label = 'shot', size = '1600x900'] = process.argv.slice(2);
 if (!file || !out) throw new Error('smokeLookShots: node tools/smokeLookShots.mjs <look file> <out folder> [label] [WxH]');
 mkdirSync(out, { recursive: true });
-const [W, H] = size.split('x').map(Number), AT = (process.env.SMOKE_AT ?? '8,20').split(',').map(Number), ORBIT = 6;
+const [W, H] = size.split("x").map(Number), AT = (process.env.SMOKE_AT ?? "40,75").split(",").map(Number), ORBIT = 4;
 /** The cameras round the lead's point: turn (rad, added to the orbit's), tilt (rad), distance (m). */
 const VIEWS = { wide: { az: 0.4, el: 0.62, dist: 1500 }, near: { az: 1.2, el: 0.42, dist: 600 } };
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
@@ -36,9 +37,10 @@ try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
   page.on('console', m => { if (m.type() === 'error') report.errors.push(m.text().slice(0, 300)); });
-  await page.goto(`${pathToFileURL(resolve(file)).href}?mission=geisa-1&rung=0`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${pathToFileURL(resolve(file)).href}?mission=geisa-1${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
-  await page.waitForFunction(() => window.__strike.onMap() >= 8, null, { timeout: 300000, polling: 500 });
+  // (Three vehicles on the map, the column's head: today's first wave does not reach eight for minutes.)
+  await page.waitForFunction(() => window.__strike.onMap() >= 3, null, { timeout: 300000, polling: 500 });
   const at = await page.evaluate(() => window.__strike.leadIn(0));
   if (!at) throw new Error('smokeLookShots: no lead on the map');
   const t0 = await page.evaluate(() => window.__strike.time());
@@ -57,9 +59,9 @@ try {
       await page.evaluate(c => window.__strike.lookFrom(c), { at, ...v });
       await shoot(page, `${s}s-${name}`);
     }
-    // The orbit: the near camera turned round the same point, ORBIT steps of 20 degrees.
+    // The orbit: the near camera turned round the same point, ORBIT steps of 30 degrees.
     for (let k = 0; k < ORBIT; k++) {
-      await page.evaluate(c => window.__strike.lookFrom(c), { at, ...VIEWS.near, az: VIEWS.near.az + (k * 20 * Math.PI) / 180 });
+      await page.evaluate(c => window.__strike.lookFrom(c), { at, ...VIEWS.near, az: VIEWS.near.az + (k * 30 * Math.PI) / 180 });
       await shoot(page, `${s}s-orbit${k}`);
     }
     await page.keyboard.press('KeyP');
