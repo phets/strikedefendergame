@@ -27,7 +27,7 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 // The grade's numbers are shared with the chapter screen's sand table (grade.ts; saturation 1.25 in step 4, the lead on
 // step 6: "rich but natural", not acid meadows and orange roofs).
 import { GRADE, graded as gradeOf } from './grade';
-import { lookGrade } from './battleLook';
+import { BATTLE_LOOK, lampPool, lookGrade, tiltShifted } from './battleLook';
 import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
@@ -152,15 +152,20 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // style's mock-up; nothing in the other styles).
   // Dip (0 to 1): an explosion's flash (booms.ts), the picture down to 0.8 for a moment, so the flash reads as blinding.
   const paused = uniform(0), hit = uniform(0), graded = uniform(0), dip = uniform(0);
+  /** The pause's darkened edges (0 in the middle, 1 at the frame's corners) and the hit's band (its outer 11 %). */
+  const pauseEdge = smoothstep(0.18, 0.7, screenUV.sub(0.5).mul(vec2(1.25, 1)).length());
+  const hitBand = () => { const near = screenUV.x.min(float(1).sub(screenUV.x)).min(screenUV.y).min(float(1).sub(screenUV.y)); return float(1).sub(smoothstep(0, 0.11, near)).mul(hit); };
+  /** How much the mood darkens this pixel (linear light): the pause's tenth and its edges, the console style's tenth,
+   * a flash's dip and the hit's band; its drain of colour and the hit's red left out (the marks', below, keep theirs). */
+  const moodShade = () => float(1).sub(paused.mul(0.1)).sub(graded.mul(0.1)).mul(float(1).sub(dip.mul(0.2))).mul(float(1).sub(pauseEdge.mul(paused.mul(0.7)))).mul(float(1).sub(hitBand().mul(0.3)));
   const mood = (c: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => {
-    const edge = smoothstep(0.18, 0.7, screenUV.sub(0.5).mul(vec2(1.25, 1)).length());
+    const edge = pauseEdge;
     const drained = saturation((c as THREE.Node<'vec4'>).rgb, float(1).sub(paused.mul(0.6)).sub(graded.mul(0.15))).mul(float(1).sub(paused.mul(0.1)).sub(graded.mul(0.1)));
     const dipped = drained.mul(float(1).sub(dip.mul(0.2)));
     const shut = dipped.mul(float(1).sub(edge.mul(paused.mul(0.7))));
     // (The hit darkens the band and lays a pure red in it: a red wash, mixed or multiplied, came out orange and brown
     // through AgX.)
-    const near = screenUV.x.min(float(1).sub(screenUV.x)).min(screenUV.y).min(float(1).sub(screenUV.y));
-    const band = float(1).sub(smoothstep(0, 0.11, near)).mul(hit);
+    const band = hitBand();
     return vec4(shut.mul(float(1).sub(band.mul(0.3))).add(vec3(0.06, 0, 0).mul(band)), 1) as unknown as THREE.Node<'vec4'>;
   };
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
@@ -234,7 +239,20 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     if (!marks || !d) return shown;
     const bareToned = (renderOutput(world) as unknown as THREE.Node<'vec4'>).rgb;
     const bare = ui ? (isFull ? glare.recolour(bareToned) : bareToned) : shown.rgb, marked = marksOver(marks.gpu, marks.u, bare, d as THREE.TextureNode, scale);
-    return vec4(ui ? shown.rgb.add(marked.sub(bare).mul(float(1).sub(ui.a))) : marked, 1) as unknown as THREE.Node<'vec4'>;
+    // The marks in the world's own screen effects (the owner's ruling, 2026-11-30: "part of the 3D world, so they get
+    // blurred, darkened and vignetted like the rest of it"): their change to the picture drawn to a target of its own,
+    // blurred by the tilt-shift's own taps and radius (battleLook.ts), darkened by the lamp's pool and the mood's
+    // darkening, then laid on after AgX: their colours stay the screen's own where they are in focus and lit, clear of
+    // the grade's wash-out (#302: the amber read brown through AgX, the path grey-green through the pause's drain).
+    // (A darkening of linear light shows weaker after AgX: its factor to the power 0.6, about the curve's slope there.)
+    const change = marked.sub(bare), shade = moodShade().mul(BATTLE_LOOK === 'painted' ? lampPool() : float(1)).pow(0.6);
+    let laid: THREE.Node<'vec3'> = change.mul(shade);
+    if (BATTLE_LOOK === 'painted') {
+      const own = convertToTexture(vec4(change, 1)) as THREE.TextureNode;
+      made.push(own as unknown as { dispose(): void });
+      laid = tiltShifted(own, own.sample(screenUV).rgb).mul(shade);
+    }
+    return vec4(ui ? shown.rgb.add(laid.mul(float(1).sub(ui.a))) : shown.rgb.add(laid), 1) as unknown as THREE.Node<'vec4'>;
   };
   // A sharpened plain picture (the lowest rungs, drawn well below the screen's size and scaled up by the page): the
   // picture less a quarter of its four neighbours, each a pixel away.

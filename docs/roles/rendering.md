@@ -100,6 +100,14 @@ This game is WebGPU (HOUSE-RULES 0).
   moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
   on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
 
+- **The marks in the world's screen effects** (`look/marks-under-post`, the owner's ruling of 2026-11-30: the marks are
+  part of the 3D world, "blurred, darkened and vignetted like the rest of it"). `dayPost`'s last pass draws the marks'
+  change to the picture (`marksOver` less the bare picture, after AgX) to a target of its own, blurs it with the
+  tilt-shift's own taps and radius (`battleLook.ts` `tiltShifted`, shared with `lookGrade`), darkens it by the lamp's
+  pool (`lampPool`) and the mood's darkening (the pause's tenth and edges, a flash's dip, the hit's band:
+  `moodShade`, to the power 0.6 for AgX's slope), and adds it after AgX: in focus and lit they keep the screen's own
+  colours, clear of the grade's wash-out (#302); the pause's drain of colour and the hit's red are left off them.
+
 - **The owner's smoke** (`look/smoke-owner`, 2026-11-30: "too big, dense and lasts too long", and seen turning the
   wrong way as the camera goes round it). The town's wall was the blasts' GPU column (`blastLayers.ts`), a carpet's two
   dozen of them side by side: now fed 5 s, each puff 8 s (9 and 13), two thirds the size, half the cover, and a carpet's
@@ -128,6 +136,10 @@ This game is WebGPU (HOUSE-RULES 0).
   SSR, GTAO) in one task; building them a pass a frame (the plain chain first, then TRAA, then the full) is the next
   lever. The room's situation map and the far tables' painted maps (0.2 to 0.4 s each) are painted behind the loading
   screen, not over the table's frames.
+  Later (`look/post-in-steps`): the post chain's own builds (TRAA, SSR, GTAO) are small in the first slice's profile; its
+  ~120 ms is three's render objects made for the scene (~40 ms), the first lit material's nodes (~27 ms), the bounds
+  (~22 ms, now worked out before the warm-up: `boundInSlices`, warmUp.ts, shared with the table) and the first shadow
+  render (~18 ms), each one task three does not split.
 
 - **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
   notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but

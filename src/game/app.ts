@@ -11,6 +11,7 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
+import { climbingRoutes } from '../rules/climb';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
@@ -270,7 +271,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // mission's camera held to Geisa's box left the map at the first pan.
   const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
   // The battle's building places for paratroopers: the area's houses near its own routes (src/rules/ground.ts).
-  const routes = routesOf(graphOf(area.roads), BALANCE);
+  // (Each route with its ground's heights, for the climbs: src/rules/climb.ts.)
+  const routes = climbingRoutes(routesOf(graphOf(area.roads), BALANCE), BALANCE, (x, y) => area.heightAt(x, y));
   BALANCE.spots = placesNear(routes, area.places, PLACE_REACH);
   const battle = newBattle(routes, BALANCE, play.seed);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
