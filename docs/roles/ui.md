@@ -45,8 +45,8 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   rises into the frame's top. It reads `ChapterModel.trees` (`treeViewOf`); lens presses land on
   `data-lens="std:0|a:k|b:k|refit:0"`; the first press picks, the second buys (`TableControls.buyTree`,
   `outerLoop.ts`). The rows come from the data (`stepsOf`). Refit price and restart are the rules' (#311). Shots:
-  `node tools/tableShots.mjs <out> trees 0 WxH` (made-up trees for every unit through `window.__strikeTrees`; the
-  game ships only the HOG's). Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  `node tools/tableShots.mjs <out> trees 0 WxH` (the game's trees from #313; their states through the seeded save).
+  Paths may be short or empty (the HEAVY's b, the C130's both): the stand hides the stems and lenses a path lacks. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
   visibility now checks every parent (`isShown`).
 - **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
   frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame

@@ -139,7 +139,6 @@ export function buildTreeStand(steps: number): TreeStand {
       const first = at.lens({ path, k: 0 }), last = at.lens({ path, k: steps - 1 });
       set(couplings[path], tube([v3(at.fork.u, at.fork.v), v3(at.fork.u + (first.u - at.fork.u) * 0.55, at.fork.v + 0.05), v3(first.u, first.v - TREE.lens * 0.9)], STEM.branch));
       set(columns[path], tube([v3(first.u, first.v), v3(first.u, (first.v + last.v) / 2), v3(last.u, last.v + 1e-4)], STEM.branch));
-      columns[path].visible = steps > 1;
       sockets[path].position.set(at.fork.u + (first.u - at.fork.u) * 0.3, at.fork.v + 0.02, 0);
     }
     for (const l of lenses) {
@@ -165,12 +164,15 @@ export function buildTreeStand(steps: number): TreeStand {
     // deep, and the boards behind it stayed inside the focus's depth); the crown leaning in near the shelf's ends.)
     group.rotation.set(-TILT, 0, 0);
     shape(leanOf(top.x));
+    // (A path shows only the nodes it has: none (the HEAVY's b, the C130's both), its coupling and socket gone too; one,
+    // no column.)
     for (const path of ['a', 'b'] as const) {
-      const isClosed = !!next.chosen && next.chosen !== path;
-      couplings[path].visible = !isClosed; sockets[path].visible = isClosed;
+      const isClosed = !!next.chosen && next.chosen !== path, n = next.paths.find(p => p.id === path)?.nodes.length ?? 0;
+      couplings[path].visible = n > 0 && !isClosed; sockets[path].visible = n > 0 && isClosed; columns[path].visible = n > 1;
       stems[path].color.copy(isClosed ? STEM.dark : STEM.color);
       stems[path].emissive.copy(next.chosen === path ? PATH_LIGHT[path] : NO_GLOW);
     }
+    joint.visible = next.paths.some(p => p.nodes.length > 0);
     for (const l of lenses) {
       const n = nodeAt(next, l.id);
       l.group.visible = l.tag.visible = !!n;

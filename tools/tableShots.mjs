@@ -7,8 +7,8 @@
 //   build:  Start pressed at once, at the first rung given: frames every BUILD_EVERY s through the world's build to the dive;
 //   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
 //   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
-//   trees:  the upgrade tree grown out of a shelf stand's unit (made-up trees for every unit, two nodes a path, every
-//           stand bought): VIPER (the left end), HOG (its next lens picked, then bought), the last HOG (the right end),
+//   trees:  the upgrade tree grown out of a shelf stand's unit (the game's trees, src/missions/trees.json; the trees'
+//           states mid-way and every stand bought, through the seeded save): VIPER (the left end), HOG (its next lens picked, then bought), the last HOG (the right end),
 //           each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
@@ -301,20 +301,9 @@ try {
     await page.close();
   }
   if (what.includes('trees')) {
-    // (Made-up trees for every unit, two nodes a path (the owner's correction of 2026-11-30); names are placeholders.)
-    const N = (id, price, sign, fielding) => ({ id, price, sign, ...(fielding ? { fielding } : {}) });
-    const tree = (asset, std, a, b) => ({ asset, standard: N(`${asset}-${std}`, 400, 'rounds'), paths: [
-      { id: 'a', mark: `${asset}-a`, nodes: [N(`${asset}-${a[0]}`, 450, 'faster', 50), N(`${asset}-${a[1]}`, 900, 'dense')] },
-      { id: 'b', mark: `${asset}-b`, nodes: [N(`${asset}-${b[0]}`, 600, 'rounds', 50), N(`${asset}-${b[1]}`, 1200, 'armour')] }] });
-    const TREES = [
-      tree('hog', 'third-pass', ['long-run', 'rockets'], ['fourth-pass', 'flares']), tree('viper', 'tanks', ['low-level', 'two-bursts'], ['third-run', 'snakeye']),
-      tree('pig', 'radar', ['terrain', 'night'], ['big-load', 'chaff']), tree('buff', 'cells', ['long-line', 'dense'], ['wide', 'jammer']),
-      tree('weasel', 'seeker', ['quick', 'second'], ['decoy', 'armour']), tree('cobra', 'rotor', ['pop-up', 'rockets'], ['gun', 'armour']),
-      tree('light', 'crew', ['rate', 'range'], ['shell', 'dig-in']), tree('heavy', 'crew', ['rate', 'range'], ['shell', 'dig-in']),
-      tree('c130', 'ramp', ['two-drops', 'low'], ['flares', 'armour'])];
     const mid = (path, depth) => ({ standard: true, path, depth });
     // (Every stand bought, so each one's unit has its tree to grow; the trees mid-way.)
-    const trees = { hog: mid('a', 1), viper: mid('b', 1), pig: { standard: true, path: null, depth: 0 }, buff: mid('a', 1), weasel: mid('b', 2), cobra: { standard: false, path: null, depth: 0 }, light: mid('a', 1), heavy: mid('b', 1), c130: { standard: true, path: null, depth: 0 } };
+    const trees = { hog: mid('a', 1), viper: mid('b', 1), pig: { standard: true, path: null, depth: 0 }, buff: mid('a', 1), weasel: mid('b', 2), cobra: { standard: false, path: null, depth: 0 }, light: mid('a', 1), heavy: mid('a', 1), c130: { standard: true, path: null, depth: 0 } };
     const unlocked = [...SEEDED.unlocked, 'pig', 'cobra', 'stand-7', 'weasel', 'buff', 'c130', 'hog-rounds', 'second-hog'];
     // [name, the stand pressed (null: none, the frames' baseline), the lens picked]
     const cases = [['none', null, null], ['viper', 'viper', null], ['hog', 'hog-rounds', 'a:1'], ['hog-end', 'second-hog', null]];
@@ -322,7 +311,7 @@ try {
       const page = await browser.newPage({ viewport: { width: W, height: H } });
       page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
-      await page.addInitScript(([save, t]) => { window.__strikeTrees = t; localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, [{ ...SEEDED, unlocked, currency: 1650, trees }, TREES]);
+      await page.addInitScript(save => { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, { ...SEEDED, unlocked, currency: 1650, trees });
       await page.goto(base, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
       await page.waitForTimeout(2500);
