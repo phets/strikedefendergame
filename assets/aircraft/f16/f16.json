@@ -64,6 +64,6 @@
   "rudder": "positive: trailing edge left",
   "pylon_L/R, lau88_L/R": "stations 3 and 7: the pylons and the triple launchers (not weapons)",
   "agm65_1..agm65_6": "AGM-65 on the launchers, extras.round 1 to 6 alternating right and left",
-  "canopy": "the canopy's glass alone (its bow and rails are the fuselage's), painted dark; the cockpit (tub, empty seat, coaming, HUD frame) sits under it in the fuselage"
+  "canopy": "the canopy's glass alone (its bow and rails are the fuselage's), on its own blended material f16_glass; the cockpit (tub, empty seat, coaming, HUD frame) sits under it in the fuselage"
  }
 }

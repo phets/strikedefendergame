@@ -26,16 +26,16 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 | `stabilator_L/R` | −25…25 | the all-moving tailplanes, about their spindles (1.30 m out, 13.25 m aft) |
 | `rudder` | −30…30 | positive: trailing edge left |
 
-- **`canopy`:** the canopy's glass alone, its own node (its bow and sill rails are the fuselage's). It is painted dark,
-  the house rule. A glass material can be put on it instead: the cockpit under it (tub, empty seat reclined 30°,
-  coaming, the head-up display's frame; no figure) then shows. The owner chooses (the pilot's pictures show both).
+- **`canopy`:** the canopy's glass alone, its own node (its bow and sill rails are the fuselage's), on its own blended
+  material `f16_glass` (`adopt.json` `glass`: a dark tint at 0.45, smooth). The cockpit under it shows: tub, empty seat
+  reclined 30°, coaming, the head-up display's frame; no figure. Glass is the owner's choice of 2026-11-30.
 - **Stores,** the build's own, each its own node with `extras.station`:
   - `pylon_L/R` and `lau88_L/R`: the pylons and the LAU-88 triple launchers on stations 3 and 7 (near and middle);
   - `agm65_1`…`agm65_6`: AGM-65s, `extras.weapon` `agm65`, `extras.round` 1 to 6 alternating right and left;
   - in `fuselage`: the wingtip rails with their AIM-9s, and the 370-gallon tanks on stations 4 and 6.
-- **Material:** one, `f16`, on one 2048 set shared by the three levels (`adopt.json` `"atlas": "shared"`): the near
-  level has the whole set, the others its layout. `f16_albedo.png` (sRGB), `f16_normal.png`, `f16_orm.png` (R
-  occlusion, G roughness, B metalness).
+- **Materials:** `f16`, and `f16_glass` on the canopy. `f16` is on one 2048 set shared by the three levels
+  (`adopt.json` `"atlas": "shared"`): the near level has the whole set, the others its layout. `f16_albedo.png`
+  (sRGB), `f16_normal.png`, `f16_orm.png` (R occlusion, G roughness, B metalness).
 - **Damage:** `f16_damage.png` on the same layout, the A-10's rule (R holes, G soot, B scorch; levels 0.33, 0.66, 1.0).
 - **Credit:** on the root (`extras.credit`) and in the file's `asset.copyright`.
 
@@ -65,15 +65,16 @@ stores, the gear and the pitot masked):
 
 - **Paint:** the Hill Grey II scheme of 1985 (`adopt.json` `scheme` and `finish.dark`). Gunship grey runs over the
   spine and the wings' roots, with soft wavy edges. The rest of the top and the sides are medium grey, the underside
-  light grey.
+  light grey. The real colours are then graded darker and bluer (`finish.grade`, linear 0.62, 0.70, 0.84) toward the
+  reference's read (the owner, 2026-11-30).
 - **Panels:** the three-view's own panel lines (`tools/panel_maps.py` → `f16_panels_plan.png`, `f16_panels_side.png`).
   - **Projection:** the plan view's lines go on the faces looking up or down, the side view's on those looking
     sideways, blended by the normal.
-  - **The bake:** lines 9 mm wide and dark in recessed grooves (in the normal map), with rivet rows 16 mm either side
-    at 32 mm.
-  - **Patches:** each panel its own slight tone and sheen.
-  - **Grime:** run aft from the seams on the upper faces.
-- **Weathering:** soot aft over the nozzle, grime along the belly, light edge wear, the occlusion baked.
+  - **The bake:** lines 2 cm wide, so they read at 1024 texels and at shelf size, dark in recessed grooves (in the
+    normal map), with rivet rows 22 mm either side at 32 mm.
+  - **Patches:** each panel its own tone (±22 %) and sheen.
+  - **Grime:** run aft from the seams on the upper faces, up to about half a metre.
+- **Weathering:** soot aft over the nozzle, grime streaks along the belly, edge wear, the occlusion baked.
 - **Markings:** low visibility, dark grey:
   - the national insignia on the upper left and lower right wing;
   - USAF on the upper right and lower left wing;
@@ -99,6 +100,5 @@ The adoption takes about 2.5 minutes on the RTX 5080.
 
 ## Packing
 
-`tools/bake/pack.ts` packs it with the other aircraft at 1024 texels (`VEHICLE_TEXELS`, the one-file build's limit).
-At 2048 the packed file is 2.30 MB instead of 1.38 MB, and its three maps take about 16 MB of GPU memory instead of
-about 4 MB (BC7, with mipmaps). The lead decides.
+`tools/bake/pack.ts` packs it with the other aircraft at 1024 texels (`VEHICLE_TEXELS`): the owner kept 1024 on
+2026-11-30. The packed file is 1.38 MB; its three maps take about 4 MB of GPU memory (BC7, with mipmaps).
