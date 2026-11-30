@@ -537,7 +537,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   /** A press on shelf stand `offer`: an owned unit with a tree grows it (again: drops it); else bought as before. */
   const pressShelf = (offer: string) => {
-    const o = modelAt().offers.find(q => q.id === offer), r = pressStand(offer, treeAt, !!o?.isHad, !!s?.treeOf(offer));
+    const o = s?.standOf(offer), r = pressStand(offer, treeAt, !!o?.isHad, !!s?.treeOf(offer));
     if (r.up !== treeAt) treeUp(r.up);
     if (r.buy) { const next = controls.buy(offer, chapters[at]!.id); if (next) show(next); }
   };

@@ -8,8 +8,8 @@
 //   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
 //   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
 //   trees:  the upgrade tree grown out of a shelf stand's unit (the game's trees, src/missions/trees.json; the trees'
-//           states mid-way and every stand bought, through the seeded save): VIPER (the left end), HOG (its next lens picked, then bought), the last HOG (the right end),
-//           each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
+//           states mid-way and every stand bought, through the seeded save): each of the eight units' stands in turn
+//           (the HOG's next lens picked, then bought), each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
 import { existsSync, mkdirSync } from 'node:fs';
@@ -306,7 +306,8 @@ try {
     const trees = { hog: mid('a', 1), viper: mid('b', 1), pig: { standard: true, path: null, depth: 0 }, buff: mid('a', 1), weasel: mid('b', 2), cobra: { standard: false, path: null, depth: 0 }, light: mid('a', 1), heavy: mid('a', 1), c130: { standard: true, path: null, depth: 0 } };
     const unlocked = [...SEEDED.unlocked, 'pig', 'cobra', 'stand-7', 'weasel', 'buff', 'c130', 'hog-rounds', 'second-hog'];
     // [name, the stand pressed (null: none, the frames' baseline), the lens picked]
-    const cases = [['none', null, null], ['viper', 'viper', null], ['hog', 'hog-rounds', 'a:1'], ['hog-end', 'second-hog', null]];
+    // (The eight units' stands, one tree at a time; the HOG's next lens picked, then bought.)
+    const cases = [['none', null, null], ...['viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'].map(u => [u, u, null]), ['hog', 'hog', 'a:1']];
     for (const [name, stand, pick] of cases.filter(c => !process.env.TREE_ONLY || process.env.TREE_ONLY.split(',').includes(c[0]))) {
       const page = await browser.newPage({ viewport: { width: W, height: H } });
       page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));

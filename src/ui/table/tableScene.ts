@@ -11,7 +11,7 @@
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
  * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
  *   the shelf (`treeUp`), dropped back into it.
- * - The depot: a felt shelf along the near edge, a desk model of each offer turning on its stand, its tag in front
+ * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (shelfUnits.ts), its tag in front
  *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
  *
  * Everything shown comes from the chapter's model (src/game/outerModel.ts) and its missions' files; `show` draws a new
@@ -35,14 +35,16 @@ import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { stepsOf, type Pickable } from './treeLook';
+import { shelfUnits } from './shelfUnits';
 import type { TreeView } from '../../rules/trees';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
 /** The start key's size and place (x, z) on the table, m. */
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
-/** The shelf's middle (z), and the room its offers share along it (x from, x to), m. */
-const SHELF = { z: 0.74, x0: -1.46, x1: 0.68 } as const;
+/** The shelf's middle (z), and the room its stands share along it (x from, x to), m: eight units (the owner,
+ * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
+const SHELF = { z: 0.74, x0: -1.02, x1: 0.74 } as const;
 /** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
 const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
 
@@ -64,6 +66,8 @@ export interface TableScene {
   treeUp(offer: string | null, picked: Pickable | null): void;
   /** The tree of the unit on shelf stand `offer` (null: none, the stand's unit has no tree). */
   treeOf(offer: string): TreeView | null;
+  /** Shelf stand `offer`'s tile (its offer, or its unit's own stand: shelfUnits.ts); null: no such stand. */
+  standOf(offer: string): OfferTile | null;
   /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
   treeStand(): THREE.Object3D | null;
   /** The status plate and the mission plate's places, for the camera. */
@@ -129,6 +133,9 @@ function offerLook(o: OfferTile): { model?: string; name: string; adds: string; 
   if (o.kind !== 'upgrade') return { ...(model ? { model } : {}), name: o.id.replace(/-/g, ' ').toUpperCase(), adds: '', unit };
   return { ...(model ? { model } : {}), name: unit.toUpperCase(), adds: o.picto === 'aircraft' ? '+1' : hasGlyph(o.picto ?? '') ? o.picto! : 'upgrade', unit };
 }
+
+/** The shelf's stands of model `m`: one per unit type (shelfUnits.ts). */
+const standsOf = (m: ChapterModel): OfferTile[] => shelfUnits(m.offers, o => offerLook(o).unit, u => !!(MODEL_OF[u] ?? PIECE_OF[u]));
 
 /** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
  * length: back (the models' noses are toward -z), to the side and a little lower, in echelon; and the pair's heading
@@ -306,10 +313,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
   scene.add(felt);
   dressing.push(felt);
-  const shelf = new Map<string, Shelved>(), n = m.offers.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
+  // (One stand per unit type (shelfUnits.ts), not per offer.)
+  const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
     if (k) await nextFrame();
-    const o = m.offers[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
+    const o = stands[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const { stand: base, ring, seat } = await depotStand(isGun);
     base.position.set(x, y, SHELF.z - 0.06);
     // (Another aircraft, "+1", stands as a pair, each the same size: smaller, one would read as farther or a lesser type.)
@@ -350,15 +358,17 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const glow = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), toneMapped: false }));
   glow.rotation.x = Math.PI / 2; glow.visible = false;
   if (tree) scene.add(tree.group, glow);
-  let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m, lifted = 0;
-  const treeOf = (offer: string, model: ChapterModel) => { const o = model.offers.find(q => q.id === offer); return o ? model.trees.find(v => v.asset === offerLook(o).unit) ?? null : null; };
+  let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m;
+  const treeOf = (offer: string, model: ChapterModel) => { const o = standsOf(model).find(q => q.id === offer); return o ? model.trees.find(v => v.asset === offerLook(o).unit) ?? null : null; };
   const modelTop = new THREE.Box3(), top = new THREE.Vector3();
   /** The tree shown for model `next`: up out of its stand's model top (the table's frame), or dropped. */
   const showTree = (next: ChapterModel) => {
     const st = treeAt ? shelf.get(treeAt) : undefined, v = treeAt ? treeOf(treeAt, next) : null;
     if (!st || !v) { tree?.show(null, null, null); return; }
     modelTop.setFromObject(st.unit ?? st.spin);
-    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - lifted + UNIT_LIFT_M, (modelTop.min.z + modelTop.max.z) / 2);
+    // (Measured as it stands now, less how far it is raised, plus the lift it is given: its top once risen.)
+    const raised = st.spin.position.y - (TABLE.top + 0.024);
+    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - raised + UNIT_LIFT_M, (modelTop.min.z + modelTop.max.z) / 2);
     scene.worldToLocal(top);
     tree?.show(v, top, treePicked);
   };
@@ -382,6 +392,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
     treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
     treeOf: offer => treeOf(offer, lastModel),
+    standOf: offer => standsOf(lastModel).find(q => q.id === offer) ?? null,
     treeStand: () => (treeAt && tree && tree.grown() > 0 ? shelf.get(treeAt)?.spin ?? null : null),
     show(next, pick, t) {
       picked = pick; lastModel = next;
@@ -414,7 +425,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const tile = next.missions.find(x => x.id === pick);
       once('key', [tile?.n], () => keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, FACE.num, 'center'); }));
       go.visible = goRing.visible = !!tile;
-      next.offers.forEach((o, k) => {
+      standsOf(next).forEach((o, k) => {
         const s = shelf.get(o.id);
         if (!s) return;
         if (o.isHad && !s.tile.isHad) s.boughtAt = t;
@@ -453,7 +464,6 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
         const lift = s === up ? UNIT_LIFT_M * grown : 0;
-        if (s === up) lifted = lift;
         s.spin.position.y = TABLE.top + 0.024 + lift + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
       }
     },

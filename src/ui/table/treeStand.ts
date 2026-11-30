@@ -3,15 +3,15 @@
  * concept 4 "SHELF TREE", and his round-2 change: "the whole upgrade tree should spawn out of the actual 3d model of the
  * unit along the bottom ... held up by the lines of the tree which should have a 3d presence like the stems of the 3d
  * model pedestals"). A brass stem, as thick as the pedestals' rods, rises straight out of the unit's model through the
- * standard lens, bends (near the shelf's ends, a run sideways, so the whole tree shows), and forks at a brass knuckle
- * into each path's column of glass lenses, each lens holding its paper tag (its path's chip, its name, its price, what
+ * standard lens to a brass knuckle, where it forks into each path's column of glass lenses (the whole tree straight
+ * above its unit, small enough to show at every stand), each lens holding its paper tag (its path's chip, its name, its price, what
  * it adds to the fielding price), sized to what it says.
  *
  * Owned lenses fill amber with a green tick; the next one, payable, has a lit green rim and a green price; too dear, it
  * is dimmed with a red price; a locked one carries a padlock. Once a path is chosen, the other's joint is uncoupled (a
  * dark socket) and its lenses capped by screwed metal shutters, the refit cap under its first lens (its price on a
  * tag). A picked lens (the first press) stands out from the tree and its tag swings. The tree grows up out of the
- * model and drops back into it (GROW_S). Logic in treeLook.ts, paintings in treeArt.ts; every mesh built at once with
+ * model and drops back into it (GROW_S); one tree at a time: another stand's drops before the next grows. Logic in treeLook.ts, paintings in treeArt.ts; every mesh built at once with
  * the table (the warm-up builds their shaders), states shown by colours and visibility, the stems' shapes made again
  * only when a tree comes up on another stand.
  *
@@ -21,7 +21,7 @@ import * as THREE from 'three/webgpu';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
 import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
-import { branchCourse, isSame, leanOf, lensLook, nodeAt, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
+import { branchCourse, isSame, lensLook, nodeAt, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
 /** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem), and dark brass
  * (the closed path's). */
@@ -103,8 +103,8 @@ export function buildTreeStand(steps: number): TreeStand {
   group.rotation.order = 'YXZ';
   group.visible = false;
   const trunkMat = stemMat(), stems = { a: stemMat(), b: stemMat() }, stub = [{ u: 0, v: 0 }, { u: 0, v: 0.1 }];
-  // (Placeholder shapes, made again for each stand's lean by `shape`.)
-  const trunk = new THREE.Mesh(tube(stub), trunkMat);
+  // (Placeholder shapes, made by `shape`.)
+  const trunk = new THREE.Mesh(tube(stub), trunkMat), upper = new THREE.Mesh(tube(stub), trunkMat);
   // The fork's knuckle: a brass ball in a collar, the branches leaving it sideways; a collar where the trunk leaves the
   // model, as the pedestals' rods sit in their seats.
   const joint = new THREE.Group(), knuckle = new THREE.Mesh(new THREE.SphereGeometry(TREE.stem * 2.3, 18, 14), trunkMat);
@@ -118,7 +118,7 @@ export function buildTreeStand(steps: number): TreeStand {
   const couplings = { a: branch(stems.a), b: branch(stems.b) }, columns = { a: branch(stems.a), b: branch(stems.b) };
   const socketMat = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.8 });
   const sockets = { a: new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), socketMat), b: new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), socketMat) };
-  group.add(trunk, joint);
+  group.add(trunk, upper, joint);
   crown.add(couplings.a, couplings.b, columns.a, columns.b, sockets.a, sockets.b);
 
   const shutterMap = paint(128, 128, drawShutter).texture, lenses: Lens[] = [];
@@ -146,14 +146,11 @@ export function buildTreeStand(steps: number): TreeStand {
     tex.repeat.set(sx, sy); tex.offset.set(0, 1 - sy);
   };
 
-  /** The stems made and the parts placed for a tree leaning `lean` m (again only when the lean changes). */
-  let lean = NaN;
-  const crownBox = new THREE.Box3();
-  const shape = (to: number) => {
-    if (to === lean) return;
-    lean = to;
-    const at = treeSpots(steps, lean), set = (m: THREE.Mesh, g: THREE.BufferGeometry) => { m.geometry.dispose(); m.geometry = g; };
-    set(trunk, tube(trunkCourse(lean)));
+  /** The stems made and the parts placed (once: every tree stands straight above its unit). */
+  const crownBox = new THREE.Box3(), spots = treeSpots(steps);
+  const shape = () => {
+    const at = spots, set = (m: THREE.Mesh, g: THREE.BufferGeometry) => { m.geometry.dispose(); m.geometry = g; };
+    set(trunk, tube(trunkCourse().lower)); set(upper, tube(trunkCourse().upper));
     joint.position.set(at.fork.u, at.fork.v, 0);
     for (const path of ['a', 'b'] as const) {
       const first = at.lens({ path, k: 0 }), last = at.lens({ path, k: steps - 1 });
@@ -174,19 +171,25 @@ export function buildTreeStand(steps: number): TreeStand {
     for (const l of lenses) { const p = at.lens(l.id), q = at.hook(l.id); crownBox.expandByPoint(v3(p.u - TREE.lens, p.v - TREE.lens)).expandByPoint(v3(q.u + l.side * TREE.tag.w, q.v + TREE.tag.h / 2)).expandByPoint(v3(q.u, q.v - TREE.tag.h / 2)); }
     crownBox.expandByVector(new THREE.Vector3(0.03, 0.03, 0.04));
   };
+  shape();
 
+  let pending: { next: TreeView; top: THREE.Vector3; picked: Pickable | null } | null = null;
   let view: TreeView | null = null, pickedNow: Pickable | null = null, lastT = NaN, grow = 0, growing = false, refitLift = 0;
   const show: TreeStand['show'] = (next, top, picked) => {
     pickedNow = picked;
-    if (!next || !top) { growing = false; return; }
-    // (On another stand: grown again from its model.)
-    if (view?.asset !== next.asset || !group.position.equals(top)) grow = 0;
+    if (!next || !top) { growing = false; pending = null; return; }
+    // (On another stand, with a tree up: that one drops into its model first, then this one grows (the owner: one tree
+    // at a time); with none up, it grows at once.)
+    const isElsewhere = view?.asset !== next.asset || !group.position.equals(top);
+    if (isElsewhere && grow > 0.001) { pending = { next, top: top.clone(), picked }; growing = false; return; }
+    if (isElsewhere) grow = 0;
+    pending = null;
     view = next; growing = true;
     group.position.copy(top);
-    // (Square to the table's front, leaned back toward the camera above (turned to face it, an end tree's far side went
-    // deep, and the boards behind it stayed inside the focus's depth); the crown leaning in near the shelf's ends.)
+    // (Square to the table's front, leaned back toward the camera above: turned to face it, an end tree's far side went
+    // deep, and the boards behind it stayed inside the focus's depth.)
     group.rotation.set(-TILT, 0, 0);
-    shape(leanOf(top.x));
+
     // (A path shows only the nodes it has: none (the HEAVY's b, the C130's both), its coupling and socket gone too; one,
     // no column.)
     for (const path of ['a', 'b'] as const) {
@@ -195,7 +198,7 @@ export function buildTreeStand(steps: number): TreeStand {
       stems[path].color.copy(isClosed ? STEM.dark : STEM.color);
       stems[path].emissive.copy(next.chosen === path ? PATH_LIGHT[path] : NO_GLOW);
     }
-    joint.visible = next.paths.some(p => p.nodes.length > 0);
+    joint.visible = upper.visible = next.paths.some(p => p.nodes.length > 0);
     for (const l of lenses) {
       const n = nodeAt(next, l.id);
       l.group.visible = l.tag.visible = !!n;
@@ -210,7 +213,7 @@ export function buildTreeStand(steps: number): TreeStand {
     // The refit cap, once a path is chosen and the other has a node: under the closed path's first lens.
     refitGroup.visible = !!next.refit && !!next.paths.find(p => p.id === next.refit!.to)?.nodes.length;
     if (next.refit) {
-      const spot = treeSpots(steps, lean).refit(next.refit.to), side = next.refit.to === 'a' ? -1 : 1;
+      const spot = spots.refit(next.refit.to), side = next.refit.to === 'a' ? -1 : 1;
       refitGroup.position.set(spot.u, spot.v, 0);
       priceTag.position.set(side * 0.12, 0, 0.006);
       const from = next.chosen!, to = next.refit.to, price = next.refit.price, canPay = next.refit.canPay;
@@ -223,6 +226,8 @@ export function buildTreeStand(steps: number): TreeStand {
     const dt = Number.isNaN(lastT) ? 0 : Math.min(0.1, Math.max(0, t - lastT)), k = 1 - Math.exp(-FOLLOW * dt);
     lastT = t;
     grow = Math.min(1, Math.max(0, grow + (growing ? dt : -dt) / GROW_S));
+    // (Dropped: the next tree waiting grows now.)
+    if (grow === 0 && pending) { const p = pending; pending = null; show(p.next, p.top, p.picked); }
     group.visible = grow > 0.001;
     if (!group.visible) return;
     // (Grown up out of the model: the whole tree scaled from its foot, the tags opening last.)

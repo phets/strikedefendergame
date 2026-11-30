@@ -2,14 +2,14 @@
  * The upgrade tree on the chapter table (a video game; the owner's pick of 2026-11-30, concept 4 "SHELF TREE"): each
  * lens's look for its node's state, pick-then-confirm on lenses and the refit cap, a press on a shelf stand (its tree up
  * or down), the tags' names, and the tree's parts: rows from the trees' data (two nodes a path, the owner's correction
- * of 2026-11-30, never a fixed count), leaning inward at the shelf's ends.
+ * of 2026-11-30, never a fixed count), straight above the unit; one tree at a time.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
 import { buyNode, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { branchCourse, CROWN_X, isBuyable, leanOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
+import { branchCourse, isBuyable, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -67,40 +67,39 @@ describe('the upgrade tree on the chapter table', () => {
   it('a press on a stand: an owned unit with a tree puts it up, again takes it down; others buy as before', () => {
     expect(pressStand('viper', null, true, true)).toEqual({ up: 'viper', buy: false });
     expect(pressStand('viper', 'viper', true, true)).toEqual({ up: null, buy: false });
-    expect(pressStand('pig', 'viper', true, true)).toEqual({ up: 'pig', buy: false });
     // Not bought yet: bought as before, the tree up taken down.
     expect(pressStand('pig', 'viper', false, true)).toEqual({ up: null, buy: true });
     // Owned, no tree: nothing but the tree down.
-    expect(pressStand('stand-7', 'viper', true, false)).toEqual({ up: null, buy: false });
+    expect(pressStand('c130', 'viper', true, false)).toEqual({ up: null, buy: false });
   });
 
-  it('the tree: rows from the data (two today), leaning inward at the shelf ends, every part inside the frame', () => {
+  it('one tree at a time (the owner): another unit’s stand pressed with a tree up puts that one down and this one up', () => {
+    let up: string | null = null;
+    for (const stand of ['viper', 'pig', 'hog']) {
+      up = pressStand(stand, up, true, true).up;
+      expect(up).toBe(stand);
+    }
+    // Never two: the stand up is one id, the last pressed.
+    expect(pressStand('pig', 'hog', true, true)).toEqual({ up: 'pig', buy: false });
+  });
+
+  it('the tree: rows from the data (two today), straight above its unit, every part clear of the next', () => {
     expect(stepsOf([at(rich())])).toBe(2);
     const three = { ...T, paths: [{ ...T.paths[0], nodes: [...T.paths[0].nodes, node('hog-x', 1)] }, T.paths[1]] } as UnitTree;
     expect(stepsOf([treeViewOf(three, stateOf(rich(), three), 0)])).toBe(3);
-    expect(leanOf(0)).toBe(0);
-    expect(leanOf(-1.46)).toBeGreaterThan(0);
-    expect(leanOf(1.4)).toBeLessThan(0);
-    const reach = CROWN_X + TREE.column + TREE.lens + TREE.gap + TREE.tag.w + 1e-9;
-    for (const x of [-1.46, -0.5, 0, 0.68, 1.4]) {
-      const lean = leanOf(x), t = treeSpots(2, lean);
-      for (const id of [{ path: 'a', k: 1 }, { path: 'b', k: 1 }] as const) expect(Math.abs(x + t.hook(id).u + t.side(id) * TREE.tag.w), `${x} ${id.path}`).toBeLessThanOrEqual(reach);
-      // The standard stands straight above the model (on screen with it), its tag toward the table's middle.
-      expect(t.std.u).toBe(0);
-      if (lean) expect(t.side({ path: 'std', k: 0 })).toBe(Math.sign(lean));
-      // The trunk rises straight out of the model before it leans, and ends at the fork.
-      const trunk = trunkCourse(lean);
-      expect(trunk.filter(p => p.v <= TREE.std).every(p => p.u === 0)).toBe(true);
-      expect(trunk[trunk.length - 1]).toEqual(t.fork);
-      const branch = branchCourse(t.fork, t.lens({ path: 'b', k: 0 }));
-      expect(branch[branch.length - 1]!.u).toBe(t.lens({ path: 'b', k: 0 }).u);
-      // Path a on the left, b on the right; each row above the last, all above the standard, the standard above the model.
-      expect(t.lens({ path: 'a', k: 0 }).u).toBeLessThan(t.lens({ path: 'b', k: 0 }).u);
-      expect(t.lens({ path: 'a', k: 1 }).v).toBeGreaterThan(t.lens({ path: 'a', k: 0 }).v);
-      expect(t.lens({ path: 'a', k: 0 }).v).toBeGreaterThan(t.std.v);
-      expect(t.std.v).toBeGreaterThan(0);
-      // The refit cap under its path's first lens, clear of it.
-      expect(t.lens({ path: 'b', k: 0 }).v - t.refit('b').v).toBeGreaterThan(TREE.lens);
-    }
+    const t = treeSpots(2);
+    // No lean: the trunk and the standard straight up the unit's middle, the paths either side of it.
+    expect([...trunkCourse().lower, ...trunkCourse().upper].every(p => p.u === 0)).toBe(true);
+    expect(t.std.u).toBe(0); expect(t.fork.u).toBe(0);
+    expect(t.lens({ path: 'a', k: 0 }).u).toBe(-t.lens({ path: 'b', k: 0 }).u);
+    // Each row above the last, all above the fork, the fork above the standard, the standard above the model.
+    expect(t.lens({ path: 'a', k: 1 }).v).toBeGreaterThan(t.lens({ path: 'a', k: 0 }).v + 2 * TREE.lens);
+    expect(t.lens({ path: 'a', k: 0 }).v).toBeGreaterThan(t.fork.v);
+    expect(t.fork.v).toBeGreaterThan(t.std.v); expect(t.std.v).toBeGreaterThan(0);
+    // The standard's tag clear of path b's first lens; the refit cap clear of its path's first lens.
+    expect(t.lens({ path: 'b', k: 0 }).v - TREE.lens).toBeGreaterThan(t.std.v + TREE.tag.h / 2);
+    expect(Math.abs(t.refit('b').u - t.lens({ path: 'b', k: 0 }).u)).toBeGreaterThan(TREE.lens);
+    const branch = branchCourse(t.fork, t.lens({ path: 'b', k: 0 }));
+    expect(branch[branch.length - 1]!.u).toBe(t.lens({ path: 'b', k: 0 }).u);
   });
 });

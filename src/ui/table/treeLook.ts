@@ -77,45 +77,32 @@ export function pressStand(stand: string, up: string | null, isHad: boolean, has
   return { up: null, buy: !isHad };
 }
 
-/** The tree's size, m: its lenses' radius, its tags' largest size, the rise to the standard lens, the height of the
- * trunk's run sideways (a lean), the fork's height, the paths' columns either side of the fork, the first row's height,
- * the step between rows, the gap from a lens to its tag, and the stems' radius (the pedestals' rods', stands.glb). */
-export const TREE = { lens: 0.062, tag: { w: 0.26, h: 0.13 }, std: 0.22, run: 0.33, fork: 0.41, column: 0.23, row: 0.54, step: 0.27, gap: 0.015, stem: 0.0082 } as const;
-
-/** The table's x the tree's crown may lean to at most either side (its half width inside the overview's frame), m. */
-export const CROWN_X = 0.5;
-
-/** How far the crown leans sideways (m, along the table) from a stand at table x `x`: none in the middle, toward the
- * middle near the shelf's ends, so the whole tree stays on screen. */
-export const leanOf = (x: number): number => Math.min(CROWN_X, Math.max(-CROWN_X, x)) - x;
+/** The tree's size, m (small enough that every unit's tree rises straight above it on screen, the owner's
+ * 2026-11-30): its lenses' radius, its tags' largest size, the standard lens's and the fork's heights, the paths'
+ * columns either side of the trunk, the first row's height, the step between rows, the gap from a lens to its tag, and
+ * the stems' radius (the pedestals' rods', stands.glb). */
+export const TREE = { lens: 0.05, tag: { w: 0.24, h: 0.12 }, std: 0.17, fork: 0.27, column: 0.17, row: 0.4, step: 0.21, gap: 0.012, stem: 0.0082 } as const;
 
 /** A part's place in the tree's own frame (u along the table, v up, m, from its unit's model top). */
 export interface TreeSpot { u: number; v: number }
 
-/** The tree's parts for paths of `steps` nodes leaning `lean` m: the standard lens (straight above the model), the
- * fork, each lens's middle (path a's column on the left, b's on the right, rows upward), each tag's side (-1 left, 1
- * right: a's to the left of its lens, b's to the right, the standard's toward the table's middle) and its hook (where it
- * hangs from its lens), and the refit cap's under the closed path's first lens. */
-export function treeSpots(steps: number, lean: number): {
+/** The tree's parts for paths of `steps` nodes, straight above its unit: the standard lens on the trunk, the fork, each
+ * lens's middle (path a's column on the left, b's on the right, rows upward), each tag's side (-1 left, 1 right: a's to
+ * the left of its lens, b's and the standard's to the right) and its hook (where it hangs from its lens), and the refit
+ * cap's, beside the closed path's first lens, outward and lower. */
+export function treeSpots(steps: number): {
   std: TreeSpot; fork: TreeSpot; lens(id: LensId): TreeSpot; side(id: LensId): number; hook(id: LensId): TreeSpot; refit(path: 'a' | 'b'): TreeSpot;
 } {
-  const std = { u: 0, v: TREE.std }, fork = { u: lean, v: TREE.fork }, sideOf = (p: 'a' | 'b') => (p === 'a' ? -1 : 1);
-  const lens = (id: LensId): TreeSpot => (id.path === 'std' ? std : { u: lean + sideOf(id.path) * TREE.column, v: TREE.row + Math.min(id.k, steps - 1) * TREE.step });
-  const side = (id: LensId) => (id.path === 'std' ? (lean < 0 ? -1 : 1) : sideOf(id.path));
+  const std = { u: 0, v: TREE.std }, fork = { u: 0, v: TREE.fork }, sideOf = (p: 'a' | 'b') => (p === 'a' ? -1 : 1);
+  const lens = (id: LensId): TreeSpot => (id.path === 'std' ? std : { u: sideOf(id.path) * TREE.column, v: TREE.row + Math.min(id.k, steps - 1) * TREE.step });
+  const side = (id: LensId) => (id.path === 'std' ? 1 : sideOf(id.path));
   const hook = (id: LensId): TreeSpot => { const at = lens(id); return { u: at.u + side(id) * (TREE.lens + TREE.gap), v: at.v }; };
-  return { std, fork, lens, side, hook, refit: p => ({ u: lean + sideOf(p) * TREE.column, v: TREE.row - TREE.lens - 0.075 }) };
+  return { std, fork, lens, side, hook, refit: p => ({ u: sideOf(p) * (TREE.column + TREE.lens + 0.05), v: TREE.row - TREE.lens - 0.06 }) };
 }
 
-/** The trunk's course for a lean of `lean` m: straight up out of the model through the standard lens, then (leaning)
- * a rounded turn into a run sideways at TREE.run and another turn up to the fork, as a pipe bends; points to thread a
- * smooth curve through. */
-export function trunkCourse(lean: number): TreeSpot[] {
-  const up = [{ u: 0, v: -0.03 }, { u: 0, v: 0.12 }, { u: 0, v: TREE.std }];
-  const e = 0.045, s = Math.sign(lean);
-  if (Math.abs(lean) < 2.5 * e) return [...up, { u: lean * 0.5, v: (TREE.std + TREE.fork) / 2 + 0.02 }, { u: lean, v: TREE.fork }];
-  return [...up, { u: 0, v: TREE.run - e }, { u: s * e * 0.3, v: TREE.run - e * 0.3 }, { u: s * e, v: TREE.run }, { u: lean - s * e, v: TREE.run },
-    { u: lean - s * e * 0.3, v: TREE.run + e * 0.3 }, { u: lean, v: TREE.run + e }, { u: lean, v: TREE.fork }];
-}
+/** The trunk's course: straight up out of the model to the standard lens (`lower`), and on from it to the fork
+ * (`upper`: none on a tree with no paths, the C130's). */
+export const trunkCourse = (): { lower: TreeSpot[]; upper: TreeSpot[] } => ({ lower: [{ u: 0, v: -0.03 }, { u: 0, v: 0.1 }, { u: 0, v: TREE.std }], upper: [{ u: 0, v: TREE.std }, { u: 0, v: TREE.fork }] });
 
 /** Path `path`'s branch from the fork to its first lens (`first`): out of the fork's knuckle sideways, turning up into
  * its column. */

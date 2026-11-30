@@ -52,14 +52,20 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   columns run behind their lenses (through them, they showed across the faces); tags sized to their content
   (`drawTag` returns its width and lines; the card and its texture's repeat follow); the tag's paper 2.5 mm clear of its
   backing (nearer, they fought in the depth); the blur's taps skip the tree's pixels (else a halo doubled the tags'
-  edges); the unit whose tree is up rises 6 cm off its stand over a warm ring of light (tableScene.ts). Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  edges); the unit whose tree is up rises 6 cm off its stand over a warm ring of light (tableScene.ts).
+  Round 4 (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"; one tree at a time): the shelf shows one stand per
+  unit type (`shelfUnits.ts`: sold units as their offers, a unit only upgraded (the HOG) as its own owned stand, the
+  extra-stand and upgrade cards left off the view until Gameplay removes them from the shop data), eight across a
+  centred span (SHELF in tableScene.ts); the tree smaller (TREE in treeLook.ts), straight above its unit (no lean: the
+  `leanOf`/`CROWN_X` of rounds 2–3 are gone); a press on another stand drops the tree up before the next grows
+  (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
   visibility now checks every parent (`isShown`).
 - **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
   frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame
   some 5–10 s after the page opens showed in most round-1 runs with the board, and once with it hidden: the CPU profile puts the
   long frames in the world built behind the table (a garbage collection, `areaTreesInPieces`), the 80 ms one not on the
   CPU at all (a GPU wait). Not settled: for Rendering.
-- **Next on the tree:** real node names and signs from Gameplay; the paint mark on the shelf models; the fielding
+- **Next on the tree:** shorter node labels from Gameplay where a name crowds its tag; the paint mark on the shelf models; the fielding
   price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`); whether a stand not bought yet should also
   show its tree (today a press buys it, as before).
 
