@@ -60,9 +60,13 @@ try {
   if (!at) throw new Error('smokeLookShots: no lead on the map');
   const t0 = await page.evaluate(() => window.__strike.time());
   // (The three strikes a little apart in game time, each tried until a vehicle is there to strike.)
+  // (The clock running and a lead on the map first: strikeLead refuses while no vehicle is past its first 60 m; each
+  // strike tried again until the rules take it, 30 s at most.)
+  if (await page.evaluate(() => window.__strike.isPaused?.() ?? false)) await page.keyboard.press('KeyP');
+  await page.waitForFunction(() => window.__strike.onMap() > 0 && window.__strike.leadIn(0) !== null, null, { timeout: 300000, polling: 250 });
   for (const [kind, after] of [['buff', 0], ['pig', 2], ['hog', 4]]) {
     await page.waitForFunction(t => window.__strike.time() >= t, t0 + after, { timeout: 120000, polling: 50 });
-    (report.struck ??= {})[kind] = await page.evaluate(k => window.__strike.strikeLead(k), kind);
+    (report.struck ??= {})[kind] = await page.waitForFunction(k => window.__strike.strikeLead(k), kind, { timeout: 30000, polling: 500 }).then(() => true, () => false);
   }
   report.at = at;
   for (const s of AT) {
