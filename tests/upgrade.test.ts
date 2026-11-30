@@ -9,9 +9,14 @@ import balance from '../src/balance.json';
 import { buy, newBattle, shopOf, type Balance } from '../src/rules/battle';
 import { missionBalance } from '../src/rules/mission';
 import { withUpgrades } from '../src/rules/upgrade';
+import type { Offer } from '../src/rules/chapter';
 import { CHAPTERS, MISSIONS } from '../src/missions';
 
-const B = balance as unknown as Balance, c = CHAPTERS[0]!, m = MISSIONS['geisa-1']!;
+const B = balance as unknown as Balance, m = MISSIONS['geisa-1']!;
+/** Upgrade offers made up for the tests: the chapters sell unit types only now (the owner, 2026-11-30: "Upgrades ONLY
+ * UPGRADE VEHICLES"; the units' trees hold the upgrades), and the offer machinery goes once the screens drop it. */
+const UPS: Offer[] = [{ id: 'hog-rounds', kind: 'upgrade', price: 400, asset: 'hog', set: { 'weapon.rounds': 3 } }, { id: 'second-hog', kind: 'upgrade', price: 500, adds: 'hog' }];
+const c = { ...CHAPTERS[0]!, offers: [...CHAPTERS[0]!.offers, ...UPS] };
 const route = { pts: [[0, -200], [0, 0]] as [number, number][], length: 200 } as never;
 
 describe('the shop in a mission', () => {

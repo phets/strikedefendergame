@@ -160,7 +160,7 @@
   "stars": [
     {
       "is": "thrift",
-      "x": 2700
+      "x": 3300
     },
     {
       "is": "overlap",
@@ -171,7 +171,6 @@
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "second-hog",
   "spoken": {
     "south": "from the south road",
     "northWest": "from the north-west",

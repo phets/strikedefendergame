@@ -10,47 +10,7 @@
     "luebeck-3",
     "luebeck-4"
   ],
-  "offers": [
-    {
-      "id": "hog-dense",
-      "kind": "upgrade",
-      "price": 400,
-      "asset": "hog",
-      "set": {
-        "weapon.pattern.count": 60
-      }
-    },
-    {
-      "id": "light-rearm",
-      "kind": "upgrade",
-      "price": 400,
-      "asset": "light",
-      "set": {
-        "rearm": 8
-      }
-    },
-    {
-      "id": "second-viper",
-      "kind": "upgrade",
-      "price": 500,
-      "adds": "viper"
-    },
-    {
-      "id": "hog-armour",
-      "kind": "upgrade",
-      "price": 450,
-      "asset": "hog",
-      "set": {
-        "pass.hp": 250
-      }
-    },
-    {
-      "id": "stand-8",
-      "kind": "upgrade",
-      "price": 500,
-      "stands": 1
-    }
-  ],
+  "offers": [],
   "pay": {
     "win": 100,
     "star": 50,

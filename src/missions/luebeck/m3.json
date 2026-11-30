@@ -144,14 +144,13 @@
     },
     {
       "is": "thrift",
-      "x": 3400
+      "x": 3800
     }
   ],
   "pay": {
     "win": 150,
     "star": 55
   },
-  "thirdStarNeeds": "second-viper",
   "spoken": {
     "schlutup": "from Schlutup, along the south bank"
   },

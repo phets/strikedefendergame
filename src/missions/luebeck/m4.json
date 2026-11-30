@@ -178,7 +178,7 @@
   "stars": [
     {
       "is": "thrift",
-      "x": 3400
+      "x": 3700
     },
     {
       "is": "multiKill",
@@ -190,7 +190,6 @@
     "win": 180,
     "star": 60
   },
-  "thirdStarNeeds": "second-viper",
   "spoken": {
     "brodten": "down the Brodten road",
     "sea-north": "north of the mole",

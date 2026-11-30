@@ -51,7 +51,7 @@ export const PATH_NODES = 2;
 export const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
 
 /** The player's state of tree `t` (none bought when the progress has none). */
-export const stateOf = (g: Progress, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
+export const stateOf = (g: Pick<Progress, 'trees'>, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
 
 /** The nodes owned in state `s` of tree `t`: the standard, then the chosen path's first `depth`. */
 export function ownedNodes(t: UnitTree, s: TreeState): TreeNode[] {
@@ -108,7 +108,7 @@ export function refit(g: Progress, t: UnitTree): Progress {
 
 /** Table `b` with every node the player owns of `trees` laid over its unit's row (a copy): each node's figures, in
  * the tree's order, and the fielding price raised by its nodes'. */
-export function withTrees(b: Balance, trees: readonly UnitTree[], g: Progress): Balance {
+export function withTrees(b: Balance, trees: readonly UnitTree[], g: Pick<Progress, 'trees'>): Balance {
   const assets = b.assets.map(a => {
     const t = trees.find(q => q.asset === a.id), owned = t ? ownedNodes(t, stateOf(g, t)) : [];
     const row = owned.reduce((r, q) => Object.entries(q.set ?? {}).reduce((s, [p, v]) => setIn(s, p, v), r), a);
@@ -116,4 +116,26 @@ export function withTrees(b: Balance, trees: readonly UnitTree[], g: Progress): 
     return raise && row.price !== undefined ? { ...row, price: row.price + raise } : row;
   });
   return { ...b, assets };
+}
+
+/** The least of trees `trees` that owns node `id` (its standard, and on a path every node before it), as a progress's
+ * `trees`; null when no tree has it. A mission's third star names the node it is balanced against
+ * (`Mission.thirdStarNeeds`); the bots and the pacing test play with this. */
+export function owning(trees: readonly UnitTree[], id: string): Record<string, TreeState> | null {
+  for (const t of trees) {
+    if (t.standard.id === id) return { [t.asset]: { standard: true, path: null, depth: 0 } };
+    for (const p of t.paths) {
+      const k = p.nodes.findIndex(n => n.id === id);
+      if (k >= 0) return { [t.asset]: { standard: true, path: p.id, depth: k + 1 } };
+    }
+  }
+  return null;
+}
+
+/** Table `b` with node `id` of trees `trees` owned, and what it needs before it (owning): the table a mission's third
+ * star is balanced against. Throws on a node no tree has. */
+export function withNode(b: Balance, trees: readonly UnitTree[], id: string): Balance {
+  const owned = owning(trees, id);
+  if (!owned) throw new Error(`trees: no node ${id}`);
+  return withTrees(b, trees, { trees: owned });
 }
