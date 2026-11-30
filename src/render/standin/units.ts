@@ -26,6 +26,8 @@ export interface UnitPose {
   /** Its tactical number, painted on it: its column's digit then its place in the column (e.g. 315). */
   number: number;
   health: number; body: number;
+  /** Whether it is under forest, so a call can't pick it (src/rules/cover.ts): drawn dimmed. */
+  isCovered?: boolean;
   /** Whose it is: the player's (`ours`, marked by its deck's recognition panel: src/render/units/recognitionPanels.ts)
    * or the enemy's (`theirs`, the same when not given). */
   side?: 'ours' | 'theirs';

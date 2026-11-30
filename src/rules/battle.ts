@@ -501,6 +501,18 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehic
  * (src/rules/cover.ts); a nest stands in a building, never under trees. */
 export const isPickable = (s: Battle, v: Vehicle): boolean => !s.cfg.column.cover || !!v.at || !isCovered(s.routes[v.route]!, v.along);
 
+/** The running vehicle on the map nearest `at` within `reach` m, pickable or not (the picture's: what the pointer is
+ * over), or null. */
+export function vehicleUnder(s: Battle, at: XY, reach: number): Vehicle | null {
+  let best: Vehicle | null = null, bestD = reach;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.along < 0) continue;
+    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    if (d <= bestD) { best = v; bestD = d; }
+  }
+  return best;
+}
+
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
 export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
   const r = s.routes[v.route]!;

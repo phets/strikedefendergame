@@ -31,6 +31,8 @@ const MAX_UNITS = 400;
 const LENGTH_PER_BODY = 1.75;
 /** A knocked-out vehicle's tone (burnt), and a hurt one's at no health left (it darkens as it is hurt). */
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
+/** A vehicle under forest (src/rules/cover.ts): its tone and its highlight's share, dimmed into the trees' shade. */
+const COVERED = { tone: 0.45, highlight: 0.3 } as const;
 /** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb); any other type drawn as the tank. */
 /** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
 const TOW_RAISED = Math.PI / 2;
@@ -171,6 +173,7 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
   const lay = (model: Model, level: Level, k: number, u: UnitPose, len: number, scale: number, strength: number, time: number) => {
     drape(u, len, scale);
     c.copy(u.health <= 0 ? BURNT : WORN).lerp(WHOLE, u.health <= 0 ? 0 : Math.max(0, Math.min(1, u.health)));
+    if (u.isCovered) c.multiplyScalar(COVERED.tone);
     // Each node after its parent: its rest under the parent, then its own motion.
     level.nodes.forEach((nd, j) => {
       const w = level.world[j]!.multiplyMatrices(nd.parent < 0 ? base : level.world[nd.parent]!, nd.rest);
@@ -183,7 +186,7 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
     });
     const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
     // (Ours carry no enemy highlight: their mark is the recognition panel, recognitionPanels.ts.)
-    level.hi.setXYZW(k, col.r, col.g, col.b, u.side === 'ours' ? 0 : strength);
+    level.hi.setXYZW(k, col.r, col.g, col.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   const deck = new THREE.Vector3();

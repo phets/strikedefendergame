@@ -14,7 +14,7 @@ import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/grou
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, placeIn, vehicleUnder, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
@@ -109,6 +109,8 @@ declare global {
       dropLine(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
       /** The enemy vehicles on the map and running now. */
       onMap(): number;
+      /** The first running vehicle under forest (src/rules/cover.ts): where it is, or null (the cover's pictures). */
+      coveredAt(): { x: number; y: number } | null;
       /** The early calls made so far (Battle.called). */
       called(): number;
       lookAtPosition(dist: number): void;
@@ -184,6 +186,8 @@ const GROUP_AHEAD = { from: 25, step: 12, points: 14 } as const, GROUP_ROAD = { 
 
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
+/** How near the pointer a vehicle under forest is for its crossed ring (a guided call can't take it), m. */
+const HIDDEN_PICK_M = 40;
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
 /** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
@@ -350,6 +354,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       columns.release();
     },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
+    // (The vehicle under the pointer that a guided call can't take, under forest: src/rules/cover.ts.)
+    hidden: at => { if (!weapon().guided) return null; const v = vehicleUnder(battle, at, HIDDEN_PICK_M); if (!v || isPickable(battle, v)) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
@@ -578,6 +584,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     lastShot: () => { const q = battle.unitShots[battle.unitShots.length - 1], u = q && battle.units.find(w => w.id === q.unit); return q && u ? { weapon: rowOf(BALANCE, u).shot, age: battle.time - q.t } : null; },
     halted: () => battle.vehicles.filter(v => v.hp > 0 && v.isHalted).length,
     onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
+    coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     strikeLead(template) {
       const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = BALANCE.assets.find(q => q.id === template);
       if (!lead || !t) return false;
@@ -651,7 +658,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       if (ending?.afterStep(BALANCE)) { clock.isPaused = true; isEnded = true; break; }
     }
     input.keyPan(dt);
-    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
+    const theirs = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, side: 'theirs' as const, isCovered: !isPickable(battle, v), x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, BALANCE, v), number: numberOf(v), health: v.hp / typeOf(BALANCE, v).hp, body: BALANCE.column.body }; });
     // Our ground units in place (by their row's model), facing out of their spot's entrance.
     // (A row without a model, the paratroopers in their house, draws no unit: nothing of ours stands in the open.)
     const ours = battle.units.filter(u => battle.time >= u.readyAt && rowOf(BALANCE, u).model).map(u => { const r = rowOf(BALANCE, u), sp = BALANCE.spots!.find(q => q.id === u.spot)!; return { id: u.id, type: r.model, side: 'ours' as const, x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y), heading: sp.heading, turret: 0, gun: 0, speed: 0, number: 0, health: u.hp / r.hp, body: BALANCE.column.body }; });
