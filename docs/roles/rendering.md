@@ -111,6 +111,14 @@ This game is WebGPU (HOUSE-RULES 0).
   4.5 million trees. Trap: the height models' licences are written "to confirm" (download.mapterhorn.com did not
   resolve at the bake).
 
+- **The Harz's look** (`look/harz-terrain`, the lead's notes of 2026-11-30). The far ground painted pure forest cells
+  as meadow (a forest cell weighs 0.4 forest floor, the cut was at 0.5): now a dark canopy mottled by crowns and
+  stands (farGround.ts `CANOPY`), Geisa's and Lübeck's far woods too. The roads' cut corridors: a patch's trees keep
+  `treesFromRoads` m off a road's edge (the Harz's 6, Geisa's 2.5, patch.ts), and the area forest a road's half width
+  and 4 m (roadClear.ts, built in pieces). The relief is the survey's at 1:1: the Brocken is a broad dome, and under
+  the forest the slopes read only through the canopy's light. Trap: look/stressArea.html left out the battle's far
+  ground, water and houses; an asked `?place=` now draws them (the first Harz shots' brown lakes and bald hills).
+
 - **The marks in the world's screen effects** (`look/marks-under-post`, the owner's ruling of 2026-11-30: the marks are
   part of the 3D world, "blurred, darkened and vignetted like the rest of it"). `dayPost`'s last pass draws the marks'
   change to the picture (`marksOver` less the bare picture, after AgX) to a target of its own, blurs it with the
