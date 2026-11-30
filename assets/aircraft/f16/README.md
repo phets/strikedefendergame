@@ -11,7 +11,7 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 31,904 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
+| `near` | 31,794 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
 | `middle` | 3,170 | the same nodes, simplified from the near level (its texture layout kept) |
 | `far` | 496 | the airframe and its surfaces; no pylons, launchers or stores |
 
@@ -47,9 +47,11 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 ## The shape
 
 `tools/gen_f16.py` lofts the body from cross-sections every 0.1 to 0.2 m, shaped as the F-16's own cross-sections
-draw them (the owner's drawing, 2026-11-30): the top a bell (`BELL_K`, `BELL_IN`), crowned near the middle, then a
-long, gentle concave flare out to the strake's thin edge, met nearly flat; the strake; the fillet in to the lower body;
-the belly. Not the Block 70's boxy spine, nor a broad arch. The canopy's narrow fairing tapers onto the crown to a
+draw them (the owner's drawing, 2026-11-30, its ten stations s 2.06 to 13.45 read and overlaid on ours:
+`TOP_M`, `TOP_P`, `TOP_E`). The top: steep under the canopy, a rounded crown then a straight slope to the sharp strake
+edge mid-body, a little concave near the edge forward of the wing, a quick fall onto the booms' long flat top aft of the
+wing, and at the tail a round barrel with the booms' blocks on its sides. Under the strake the body runs nearly level,
+then down to the rounded belly. Not the Block 70's boxy spine, nor a broad arch. The canopy's narrow fairing tapers onto the crown to a
 point at s 8.26 (plan line 46). Each profile is measured from the three-view (`tools/measure.py`):
 
 - the top and the belly from the side view's outline;

@@ -82,7 +82,7 @@ FS = [(3.55, 0.0), (3.9, 0.45), (7.0, 0.45), (9.0, 0.5), (12.6, 0.55), (13.6, 0.
 NU = [(TIP, 2.0), (3.55, 2.0), (4.0, 2.4), (6.4, 2.4), (7.0, 2.0), (14.45, 2.0)]
 WL = [(3.55, 0.59), (3.8, 0.57), (4.8, 0.56), (6.0, 0.60), (7.8, 0.72), (9.0, 0.78), (11.0, 0.78), (12.2, 0.70),
       (13.4, 0.58), (14.0, 0.50), (14.45, 0.48)]
-FL = [(3.55, 0.0), (3.9, 0.40), (4.8, 0.40), (6.5, 0.35), (7.8, 0.45), (12.6, 0.35), (13.6, 0.25), (14.45, 0.2)]
+FL = [(3.55, 0.0), (3.9, 0.40), (4.8, 0.40), (6.5, 0.35), (7.8, 0.2), (8.4, 0.12), (14.45, 0.12)]   # (the drawing: under the strake nearly level, then down)
 NL = [(TIP, 2.0), (3.55, 2.0), (4.5, 2.2), (7.8, 2.7), (12.0, 2.6), (14.45, 2.2)]
 
 
@@ -124,7 +124,15 @@ def resample(pts, k):
 
 
 KA, KB, KD, KE = 10, 7, 6, 10                                       # points: top lobe, upper fillet, lower fillet, belly
-BELL_K, BELL_IN = 1.2, 0.5                                           # the top's bell: its shape, where its convex part ends
+BELL_IN = 0.5                                                         # where the top's points split between its two segments
+# the top of each section, read from the owner's cross-sections drawing (2026-11-30; stations s 2.06 to 13.45): its
+# height over the strake, h(u) = min(1, M (1 - u)^P) with a rounded crown (u the share of the half-width): under the
+# canopy steep (M 2.2), mid-body a straight slope to a sharp strake edge (P 1), forward of the wing a little concave near
+# the edge (P 1.35), aft of the wing a quick fall onto the booms' long flat top (P 2.2); at the tail a round barrel
+# (an ellipse 0.64 of the half-width, E 1) with the booms' blocks on its sides
+TOP_M = [(3.6, 2.2), (4.6, 2.2), (5.8, 1.35), (7.1, 1.6), (8.4, 1.24), (9.7, 1.15), (10.9, 1.8), (12.2, 1.8), (14.45, 1.8)]
+TOP_P = [(3.6, 1.35), (5.8, 1.35), (7.1, 1.8), (8.4, 1.0), (9.7, 1.0), (10.9, 2.2), (14.45, 2.2)]
+TOP_E = [(12.2, 0.0), (13.45, 1.0), (14.45, 1.0)]
 
 
 def _nose(s, zt, zb, wc, zc):
@@ -147,7 +155,10 @@ def _chined(s, zt, zb, wc, zc):
     # the top: a bell, as the F-16's own cross-sections draw it (the owner's sections, 2026-11-30): rounded only near the
     # middle, then a long, gentle concave flare out to the strake's thin edge, meeting it nearly flat; never a deck with
     # shoulders, never a broad arch
-    top_h = lambda u: zc + t + (zt - zc - t) * 0.5 * (1 + math.cos(math.pi * u ** BELL_K))
+    m, pw, e = smooth_table(TOP_M, s), smooth_table(TOP_P, s), smooth_table(TOP_E, s)
+    smin = lambda a, b: -0.08 * math.log(math.exp(-a / 0.08) + math.exp(-b / 0.08))
+    top_h = lambda u: zc + t + (zt - zc - t) * ((1 - e) * min(1.0, smin(1.0, m * (1 - u) ** pw) + 0.055)
+                                                 + e * math.sqrt(max(0.0, 1 - (u / 0.64) ** 2)))
     A = resample([(u * wc, top_h(u)) for u in (BELL_IN * i / 40 for i in range(41))], KA)
     B = resample([(u * wc, top_h(u)) for u in (BELL_IN + (1 - BELL_IN) * i / 60 for i in range(61))], KB)
     C = [(wc, zc + t), (wc + min(0.012, t), zc), (wc, zc - t)]

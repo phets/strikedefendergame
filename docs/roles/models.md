@@ -50,9 +50,10 @@ Every change to a binary is declared in its commit: `Binary-change: <path>`.
     `lookAircraft.ts` keeps a blended material as it is.
   - **The owner's second review** (2026-11-30): the spine, the cockpit and the paint's pattern were wrong.
     - **Sections:** ask for (or find) the type's cross-sections drawing first. The F-16's top is a bell: crowned near
-      the middle, then a long concave flare to the strake's thin edge. A flat deck with high shoulders read as the
-      Block 70's box, a broad arch as a swollen body; the owner rejected both. The silhouette score cannot see this:
-      plot the generator's sections beside the drawing's (the notes' `compare-sections.png`).
+      the middle, then a slope to the strake's sharp edge, its shape changing along the body (read station by station:
+      `TOP_M`, `TOP_P`, `TOP_E`). A flat deck read as the Block 70's box, a broad arch as a swollen body, a single
+      bell for every station did not match either; the owner rejected all three. The silhouette score cannot see
+      this: draw the generator's sections in red over the drawing's own (the notes' `compare-sections.png`).
     - **Cockpit:** the opening cut out of the body under the canopy; the tub walls; the coaming; the HUD's frame and
       two combiner glasses; the ACES II seat reclined 30 degrees with its tall headbox; the pilot, sitting high.
     - **Paint:** the two-tone F-16 scheme (FS 36270 overall, FS 36118 topside): the dark over every upper surface
