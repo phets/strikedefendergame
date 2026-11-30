@@ -5,10 +5,10 @@
  *
  * @module
  */
-import type { Balance, Battle } from '../rules/battle';
+import { vehiclePlace, type Balance, type Battle } from '../rules/battle';
 import { flightAt, flightHeight } from '../rules/air';
 import { boxOf } from '../render/marks/markLayer';
-import type { ClothPose, DropPose, HeldPose } from '../render/units/paraDrop';
+import type { ClothPose, DropPose, HeldPose, NestPose } from '../render/units/paraDrop';
 
 /** The C-130's ramp from its middle, m (the drawn aircraft, 1.5 × its 29.8 m, so half its length back), and how far
  * under its middle a team leaves it. */
@@ -18,7 +18,7 @@ const RAMP = { back: 20, under: 3 } as const;
 type Footprint = (k: number) => { ring: Float32Array; height: number } | null;
 
 /** The paratroopers of battle `s` for the picture: the teams in the air, the chutes on the ground, the houses held. */
-export function paraOf(s: Battle, b: Balance, footprint: Footprint, heightAt: (x: number, y: number) => number): { drops: DropPose[]; cloths: ClothPose[]; held: HeldPose[] } {
+export function paraOf(s: Battle, b: Balance, footprint: Footprint, heightAt: (x: number, y: number) => number): { drops: DropPose[]; cloths: ClothPose[]; held: HeldPose[]; nests: NestPose[] } {
   const roofOf = (id: string) => {
     const sp = b.spots?.find(q => q.id === id), f = sp?.building !== undefined ? footprint(sp.building) : null;
     return sp ? { sp, f, ground: heightAt(sp.x, sp.y) } : null;
@@ -44,5 +44,13 @@ export function paraOf(s: Battle, b: Balance, footprint: Footprint, heightAt: (x
     const h = u.hp > 0 ? roofOf(u.spot) : null;
     return h?.f && h.sp.kind === 'building' ? [{ id: u.id, box: boxOf(h.f.ring), ground: h.ground, roof: h.ground + h.f.height }] : [];
   });
-  return { drops, cloths, held };
+  // The enemy's nests (src/rules/dismount.ts: a BMP-2's squad in a building), each with where its carrier is now (its id
+  // the nest's less `-n<k>`), for the picture's run in to the door.
+  const nests: NestPose[] = s.vehicles.flatMap(v => {
+    const h = v.at && v.spot && v.hp > 0 ? roofOf(v.spot) : null;
+    if (!h?.f || h.sp.kind !== 'building') return [];
+    const carrier = s.vehicles.find(c => c.id === v.id.replace(/-n\d+$/, '')), from = carrier ? vehiclePlace(s, carrier) : null;
+    return [{ id: v.id, box: boxOf(h.f.ring), ground: h.ground, roof: h.ground + h.f.height, from: from ? { x: from.x, y: from.y } : null }];
+  });
+  return { drops, cloths, held, nests };
 }
