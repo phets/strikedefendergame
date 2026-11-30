@@ -100,6 +100,13 @@ This game is WebGPU (HOUSE-RULES 0).
   moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
   on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
 
+- **The BMP-2's nests** (`look/nests`, the owner's choice of 2026-11-30: the kit, no figures). A nest (src/rules/
+  dismount.ts: a vehicle with a fixed place, its building's spot) is drawn by paraDrop.ts as our held houses are, in
+  the enemy's colour: the occupied kit with a red flag, no recognition panel; the moment it is first seen, a trail of
+  dust runs from its carrier to its door (puffs handed to the smoke). lookUnits.ts and the blob shadows skip it
+  (`NOT_VEHICLES`); the SAM launcher on its roof, 3D Models', comes when it does. `?bmp2` (outerLoop.ts, as
+  tools/missions.ts --bmp2) and tools/nestShots.mjs picture it.
+
 - **The marks in the world's screen effects** (`look/marks-under-post`, the owner's ruling of 2026-11-30: the marks are
   part of the 3D world, "blurred, darkened and vignetted like the rest of it"). `dayPost`'s last pass draws the marks'
   change to the picture (`marksOver` less the bare picture, after AgX) to a target of its own, blurs it with the
