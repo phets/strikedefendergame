@@ -203,6 +203,9 @@ export function weaponGlyph(layer: MarkLayer, o: Pt, w: WeaponSpec, rgb: string)
   } else if (s === 'salvo') {
     ring(12, 7, 6);
     for (const [x, y] of [[9, 5], [14, 6], [11, 9], [15, 9]] as const) dot(x, y, 1.1);
+  } else if (s === 'barrage') {
+    layer.screen.polyline([...Array.from({ length: 13 }, (_, j) => at(18 + 4 * Math.sin((j * Math.PI) / 12), 7 - 4 * Math.cos((j * Math.PI) / 12))), ...Array.from({ length: 13 }, (_, j) => at(6 - 4 * Math.sin((j * Math.PI) / 12), 7 + 4 * Math.cos((j * Math.PI) / 12))), at(18, 3)], line);
+    for (const [x, y] of [[6, 6], [10, 8], [14, 6], [18, 8]] as const) dot(x, y, 1.1);
   } else if (s === 'strafe') layer.screen.segment(at(1, 7), at(23, 7), { rgb, width: 2 * u, dash: [2 * u, 2 * u], keep: true });
   else {
     ring(12, 7, 5);
