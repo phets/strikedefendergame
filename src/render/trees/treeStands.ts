@@ -17,7 +17,8 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, sin, texture, time, uv, vec3 } from 'three/tsl';
+import { attribute, dFdx, dFdy, dot, float, hash, instanceIndex, log2, max, mix, normalViewGeometry, positionLocal, positionWorld, sin, texture, time, uv, vec3 } from 'three/tsl';
+import { slopeShadeAt } from './slopeShade';
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
@@ -53,7 +54,8 @@ function swaying(m: THREE.MeshStandardMaterial, isWindy: boolean): THREE.MeshSta
     // a card (three's back-face flip would turn half the cards dark), and _CROWN.w how deep the card sits in the crown.
     const leaf = texture(m.map, uv()), depth = attribute<'vec4'>('_crown', 'vec4').w;
     out.normalNode = normalViewGeometry;
-    out.colorNode = BATTLE_LOOK === 'painted' ? paintTree(leaf.rgb).mul(mix(float(1), float(0.7), depth)) : leaf.rgb.mul(mix(float(1), float(0.55), depth));
+    // (Lit by the slope it stands on: slopeShade.ts.)
+    out.colorNode = (BATTLE_LOOK === 'painted' ? paintTree(leaf.rgb).mul(mix(float(1), float(0.7), depth)) : leaf.rgb.mul(mix(float(1), float(0.55), depth))).mul(slopeShadeAt(positionWorld.x, positionWorld.z.negate()));
     // The light through and round the crown (wrap), less in its core.
     out.emissiveNode = leaf.rgb.mul(THROUGH).mul(float(1).sub(depth.mul(0.7)));
     if (BATTLE_LOOK === 'painted') out.emissiveNode = vec3(0);
