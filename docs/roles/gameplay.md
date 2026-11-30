@@ -47,8 +47,11 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
 
 - **Done:** #301, fixed footprints; #304, the upgrade trees' rules; #311, the nodes' rules (R1 one press a vehicle, R2
   the guns' share, R3 any vehicle, the refit restart, at most 2 of each type).
-- **In review:** every card's tree as data, with the WEASEL's half damage off air defence.
-- **Next:** the HEAVY's barrage shape (M), R5 the teams' figures (S), then R4 the COBRA hovering (L); then the chapters'
-  upgrade offers moved onto the trees (not before the UI's tree screen exists: the trees can't be bought without it;
-  until then Lübeck's `light-rearm` offer, rearm 8, lies over the tree's 10 and 7). `Laid.isAtMax` and `densityOf` are
+- **In review:** the chapter shop sells unit types only (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"): the
+  stand, upgrade and second-card offers are gone; the table has 9 stands, one a type, to buy and upgrade it; the battle
+  keeps 6 stands, a second unit bought in battle (at most 2 a type). Third stars name a tree node (`thirdStarNeeds`,
+  `withNode`); the thrift stars need none (the owner: "Keep thrift, no upgrade"), their `x` at the careful bots' spend.
+  The offer machinery (`signOf`, `withUpgrades`, `standsWith`, `startAdds`) goes once the screens drop it.
+- **Next:** the HEAVY's barrage shape (M), R5 the teams' figures (S), then R4 the COBRA hovering (L); the offer machinery goes once
+  UI's tree screen replaces it. `Laid.isAtMax` and `densityOf` are
   constant now; they go once the UI's order marks drop them. The roadblock proposal waits for the owner.

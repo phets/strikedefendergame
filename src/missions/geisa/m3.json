@@ -136,7 +136,7 @@
   "stars": [
     {
       "is": "thrift",
-      "x": 2700
+      "x": 3300
     },
     {
       "is": "hold",
@@ -147,7 +147,6 @@
     "win": 140,
     "star": 50
   },
-  "thirdStarNeeds": "second-hog",
   "spoken": {
     "south": "from the south road",
     "northWest": "from the north-west",
