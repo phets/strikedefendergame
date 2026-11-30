@@ -37,7 +37,8 @@ export interface HeldPose { id: string; box: readonly number[]; ground: number; 
 export interface NestPose extends HeldPose { from: { x: number; y: number } | null }
 /** The enemy's kit: its flag's colour (linear, a faded red cloth); the run to the door: how long it takes, s, how long
  * its dust hangs after, s, its puffs, their size (m, birth and end), density and colour (DUST's, smoke.ts). */
-const NEST = { flag: [0.55, 0.06, 0.04], runS: 2.2, hangS: 2.5, puffs: 8, from: 2.5, to: 6, density: 0.45, dust: [0.42, 0.36, 0.28] } as const;
+// (The dust larger and darker than a hit's: at 2.5 to 6 m and a hit's pale colour it did not read on the pale fields.)
+const NEST = { flag: [0.55, 0.06, 0.04], runS: 2.2, hangS: 3, puffs: 10, from: 5, to: 12, density: 0.7, dust: [0.3, 0.26, 0.2] } as const;
 
 /** How far over the drawn ground a chute lies, m: the ground is drawn up to about a metre over its sampled height. The
  * billowed cloth (3D Models' chute_ground, about 0.6 m tall on average, 1.4 m at most, at 1.5 x) clears it at 0.6, and
