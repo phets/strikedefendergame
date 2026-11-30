@@ -19,6 +19,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { CELL, PICTURE_PX, layoutText, sharedAtlas, type Atlas, type TextSet } from './faces';
+import { uploadRows, wholeData } from '../uploadUsed';
 
 /** The shapes' kinds (markNode.ts draws each). */
 export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7, roof: 8, dome: 9 } as const;
@@ -105,8 +106,14 @@ export interface MarkGpu {
   box: { x0: number; y0: number; size: number };
 }
 
+/** The colours read so far, by their "r,g,b" (a frame's shapes use a few dozen: read once, not split every frame). */
+const RGB = new Map<string, readonly [number, number, number]>();
 /** A colour "r,g,b" as 0 to 1. */
-const rgbOf = (s: string): [number, number, number] => { const [r = 0, g = 0, b = 0] = s.split(',').map(Number); return [r / 255, g / 255, b / 255]; };
+const rgbOf = (s: string): readonly [number, number, number] => {
+  let c = RGB.get(s);
+  if (!c) { const [r = 0, g = 0, b = 0] = s.split(',').map(Number); RGB.set(s, c = [r / 255, g / 255, b / 255]); }
+  return c;
+};
 
 /** A quadratic curve's points, its pull moved a hair off a straight line (the shader's closed form needs a bend). */
 function curve(a: Pt, via: Pt, b: Pt): number[] {
@@ -235,7 +242,8 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       const sent = send(gpu, shapes, anchors, camera, w, h, heightAt);
       sentShapes = shapes.slice();
       // (Sent only when something changed: the same frame's textures stay.)
-      if (sent !== lastSent) { lastSent = sent; for (const t of [gpu.shapes, gpu.heads, gpu.list, gpu.anchors]) t.needsUpdate = true; }
+      // (The shapes' and the lists' used rows only: the rest is never read, the heads say how far each list runs.)
+      if (sent !== lastSent) { lastSent = sent; uploadRows(gpu.shapes, shapes.length / SHAPE_ROW); uploadRows(gpu.list, listUsed / LIST_ROW); gpu.heads.needsUpdate = gpu.anchors.needsUpdate = true; }
     },
     async setGround(at, step) {
       heightAt = at;
@@ -270,7 +278,7 @@ function hashOf(data: Float32Array, n: number, seed: number): number {
 
 /** The frame's shapes, anchors and tiles written into the textures; a hash of what was written. */
 function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: number; y: number; z: number }[], camera: THREE.PerspectiveCamera, w: number, h: number, heightAt: (x: number, y: number) => number): number {
-  const data = gpu.shapes.image.data as Float32Array, a = gpu.anchors.image.data as Float32Array;
+  const data = wholeData(gpu.shapes), a = gpu.anchors.image.data as Float32Array;
   data.fill(0);
   a.fill(0);
   anchors.forEach((p, k) => { v.set(p.x, p.z, -p.y).project(camera); a.set([(v.x + 1) / 2, (1 - v.y) / 2, v.z, v.z < 1 && v.z > -1 ? 1 : 0], k * 4); });
@@ -283,25 +291,37 @@ function send(gpu: MarkGpu, shapes: readonly Shape[], anchors: readonly { x: num
   shapes.forEach((s, k) => writeShape(data, k, s));
   const lists = binShapes(shapes, camera, w, h, gpu.box, heightAt);
   writeTiles(gpu, lists);
-  const heads = gpu.heads.image.data as Float32Array;
+  const heads = wholeData(gpu.heads);
   return hashOf(data, shapes.length * TEXELS * 4 + SHAPE_ROW * TEXELS * 4, hashOf(heads, heads.length, hashOf(a, anchors.length * 4, w * 7919 + h)));
 }
 
 /** Shape `k` into the shapes' texture: kind, space (and vital, pulse), points; widths (a glyph's cell's far corner),
  * colour, dashes, casing, anchor. */
 function writeShape(data: Float32Array, k: number, s: Shape): void {
-  const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, [r, g, b] = rgbOf(i.rgb);
+  const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, rgb = rgbOf(i.rgb), p = s.p;
   const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind, glyph = s.kind === KIND.glyph;
-  data.set([kind, s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0), s.p[0]!, s.p[1]!, s.p[2]!, s.p[3]!, s.p[4]!, s.p[5]!, glyph ? s.p[6]! : (i.width ?? 0) / 2, glyph ? s.p[7]! : (i.metres ?? 0) / 2, s.anchor, i.glow ?? 0, r, g, b, i.alpha ?? 1, glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0, i.dash?.[1] ?? 0, glyph && i.hollow ? -i.hollow : i.casing ?? 0, i.under ?? 0], at);
+  // (Written in place: an array of twenty a shape, every frame, was a gigabyte of a busy minute's garbage.)
+  data[at] = kind; data[at + 1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0);
+  data[at + 2] = p[0]!; data[at + 3] = p[1]!; data[at + 4] = p[2]!; data[at + 5] = p[3]!; data[at + 6] = p[4]!; data[at + 7] = p[5]!;
+  data[at + 8] = glyph ? p[6]! : (i.width ?? 0) / 2; data[at + 9] = glyph ? p[7]! : (i.metres ?? 0) / 2;
+  data[at + 10] = s.anchor; data[at + 11] = i.glow ?? 0;
+  data[at + 12] = rgb[0]; data[at + 13] = rgb[1]; data[at + 14] = rgb[2]; data[at + 15] = i.alpha ?? 1;
+  data[at + 16] = glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0; data[at + 17] = i.dash?.[1] ?? 0;
+  data[at + 18] = glyph && i.hollow ? -i.hollow : i.casing ?? 0; data[at + 19] = i.under ?? 0;
 }
+
+/** The tiles' lists, emptied and filled again each frame (made afresh, 8192 arrays a frame). */
+const LISTS: number[][] = Array.from({ length: TILES * TILES * 2 }, () => []);
 
 /** Each tile's shapes (the ground's tiles, then the screen's), by each shape's reach: its points' box widened by its
  * width (px turned to metres at the shape's distance from `camera` on the ground). */
 function binShapes(shapes: readonly Shape[], camera: THREE.PerspectiveCamera, w: number, h: number, box: MarkGpu['box'], heightAt: (x: number, y: number) => number): number[][] {
-  const lists: number[][] = Array.from({ length: TILES * TILES * 2 }, () => []), tile = box.size / TILES;
+  const lists = LISTS, tile = box.size / TILES;
+  for (const l of lists) l.length = 0;
   const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));
   shapes.forEach((s, k) => {
-    const [x0, y0, x1, y1] = reachOf(s);
+    reachOf(s, REACH);
+    const x0 = REACH[0]!, y0 = REACH[1]!, x1 = REACH[2]!, y1 = REACH[3]!;
     if (s.space === 0) {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * perPx);
       // (A roof's pixels find their tile by the ground behind them, along the ray: as far again as a tall house.)
@@ -320,20 +340,32 @@ function cover(lists: number[][], base: number, k: number, i0: number, j0: numbe
   for (let j = Math.max(0, Math.floor(j0)); j <= Math.min(ny - 1, Math.floor(j1)); j++) for (let i = Math.max(0, Math.floor(i0)); i <= Math.min(nx - 1, Math.floor(i1)); i++) lists[base + j * TILES + i]!.push(k);
 }
 
-/** A shape's points' box (x0, y0, x1, y1). */
-function reachOf(s: Shape): [number, number, number, number] {
+/** reachOf's box, written in place each shape. */
+const REACH = new Float64Array(4);
+
+/** A shape's points' box (x0, y0, x1, y1), into `out`. */
+function reachOf(s: Shape, out: Float64Array): Float64Array {
   const p = s.p;
-  if (s.kind === KIND.arc || s.kind === KIND.disc) return [p[0]! - p[2]!, p[1]! - p[2]!, p[0]! + p[2]!, p[1]! + p[2]!];
-  if (s.kind === KIND.rect) return [p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]! + p[3]!];
-  if (s.kind === KIND.dome) return [p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]!];
-  if (s.kind === KIND.roof) { const r = Math.hypot(p[2]!, p[3]!); return [p[0]! - r, p[1]! - r, p[0]! + r, p[1]! + r]; }
-  const three = s.kind === KIND.triangle || s.kind === KIND.quad, xs = three ? [p[0]!, p[2]!, p[4]!] : [p[0]!, p[2]!], ys = three ? [p[1]!, p[3]!, p[5]!] : [p[1]!, p[3]!];
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  if (s.kind === KIND.arc || s.kind === KIND.disc) return box4(out, p[0]! - p[2]!, p[1]! - p[2]!, p[0]! + p[2]!, p[1]! + p[2]!);
+  if (s.kind === KIND.rect) return box4(out, p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]! + p[3]!);
+  if (s.kind === KIND.dome) return box4(out, p[0]! - p[2]!, p[1]! - p[3]!, p[0]! + p[2]!, p[1]!);
+  if (s.kind === KIND.roof) { const r = Math.hypot(p[2]!, p[3]!); return box4(out, p[0]! - r, p[1]! - r, p[0]! + r, p[1]! + r); }
+  if (s.kind === KIND.triangle || s.kind === KIND.quad) return box4(out, Math.min(p[0]!, p[2]!, p[4]!), Math.min(p[1]!, p[3]!, p[5]!), Math.max(p[0]!, p[2]!, p[4]!), Math.max(p[1]!, p[3]!, p[5]!));
+  return box4(out, Math.min(p[0]!, p[2]!), Math.min(p[1]!, p[3]!), Math.max(p[0]!, p[2]!), Math.max(p[1]!, p[3]!));
 }
+
+/** `out` set to (a, b, c, d). */
+function box4(out: Float64Array, a: number, b: number, c: number, d: number): Float64Array {
+  out[0] = a; out[1] = b; out[2] = c; out[3] = d;
+  return out;
+}
+
+/** How much of the lists' texture the last writeTiles filled. */
+let listUsed = 0;
 
 /** The tiles' heads (where each tile's list starts, how long) and their lists written. */
 function writeTiles(gpu: MarkGpu, lists: readonly number[][]): void {
-  const heads = gpu.heads.image.data as Float32Array, list = gpu.list.image.data as Float32Array;
+  const heads = wholeData(gpu.heads), list = wholeData(gpu.list);
   heads.fill(0);
   let at = 0;
   lists.forEach((l, t) => {
@@ -343,6 +375,7 @@ function writeTiles(gpu: MarkGpu, lists: readonly number[][]): void {
     for (let k = 0; k < n; k++) list[at + k] = l[k]!;
     at += n;
   });
+  listUsed = at;
 }
 
 /** The topmost screen shape with an id within `slop` px of `px`, else the nearest ground one's within `slop` px. */
