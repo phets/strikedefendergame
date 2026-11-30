@@ -151,8 +151,8 @@ for x in (-1.0, -0.5, 0.0, 0.5, 1.0):                                 # the spad
     prism(bm, [(-2.95, 1.0), (-3.0, 1.06), (-3.88, 0.18), (-3.82, 0.12)], x - 0.03, x + 0.03, "paint")
 box(bm, (0, -3.92, 0.04), (2.6, 0.08, 0.1), "steel")                  # its worn cutting edge
 # ---------------------------------------------------------------- the running gear: five dual road wheels, the sprocket forward
-WHEELS = [1.95, 1.0, 0.05, -0.9, -1.85]
-TRACK = [(2.45, 0.0), (2.95, 0.42), (2.9, 0.85), (2.55, 1.06), (-2.5, 1.0), (-2.92, 0.7), (-2.85, 0.28), (-2.5, 0.0)]
+WHEELS = [1.85, 0.8, -0.25, -1.3, -2.35]                              # five a side, the last the idler (lowered to fire)
+TRACK = [(2.45, 0.0), (2.95, 0.42), (2.9, 0.85), (2.55, 1.06), (-2.35, 0.95), (-2.82, 0.62), (-2.75, 0.2), (-2.35, 0.0)]
 for s in (-1, 1):
     x0, x1 = s * 1.115, s * 1.575
     band(bm, TRACK, min(x0, x1), max(x0, x1), 0.05, "track")
@@ -169,14 +169,17 @@ for s in (-1, 1):
         z = 0.405 + 0.05
         for xa, xb in ((1.15, 1.31), (1.38, 1.54)):                   # the two tyres of the dual wheel
             cyl(bm, (s * xa, y, z), (s * xb, y, z), 0.405, 18, "rubber")
-            cyl(bm, (s * (xa - 0.005), y, z), (s * (xb + 0.005), y, z), 0.3, 14, "paint")   # the wheel discs
-        cyl(bm, (s * 1.545, y, z), (s * 1.6, y, z), 0.14, 10, "steel")                       # the hub cap
+        # the outer wheel's dished disc: a flat rim ring, then dished in to the hub, with six lightening holes
+        cyl(bm, (s * 1.535, y, z), (s * 1.545, y, z), 0.33, 18, "paint")
+        cyl(bm, (s * 1.545, y, z), (s * 1.5, y, z), 0.3, 18, "paint", 0.16)
+        for k in range(6):
+            a_ = 2 * math.pi * k / 6 + 0.3
+            cy_h, cz_h = y + math.cos(a_) * 0.22, z + math.sin(a_) * 0.22
+            cyl(bm, (s * 1.548, cy_h, cz_h), (s * 1.552, cy_h, cz_h), 0.05, 8, "black")
+        cyl(bm, (s * 1.5, y, z), (s * 1.57, y, z), 0.12, 10, "steel")                         # the hub cap
         cyl(bm, (s * 1.09, y, z), (s * 1.15, y, z), 0.1, 8, "steel")                         # the road arm's end
         cyl(bm, (s * 1.11, y, z), (s * 1.11, y + 0.45, 0.85), 0.05, 6, "paint")              # the road arm
-    # the idler, lowered at the rear (the firing support), and the drive sprocket forward with its teeth
-    cyl(bm, (s * 1.15, -2.58, 0.42), (s * 1.54, -2.58, 0.42), 0.33, 16, "paint")
-    cyl(bm, (s * 1.25, -2.58, 0.42), (s * 1.44, -2.58, 0.42), 0.335, 16, "rubber")
-    cyl(bm, (s * 1.54, -2.58, 0.42), (s * 1.6, -2.58, 0.42), 0.13, 10, "steel")
+    # the drive sprocket forward with its teeth (no separate idler: the fifth road wheel is the idler)
     cyl(bm, (s * 1.15, 2.6, 0.72), (s * 1.54, 2.6, 0.72), 0.3, 14, "paint")
     for k in range(11):
         a_ = 2 * math.pi * k / 11

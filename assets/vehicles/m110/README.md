@@ -20,9 +20,10 @@ packs and paints it like the M1 and the Bradley.
 ## The measures
 
 - **Hull:** 5.72 m long and 3.15 m wide over the tracks.
-- **Running gear:** five dual road wheels a side, 0.81 m across: rubber tyres (the ground tool's `rubber` kind) on
-  green dished discs, steel hub caps, the road arms. The drive sprocket forward with its teeth, and the idler lowered at
-  the rear. The track has a shoe every 0.155 m round its run.
+- **Running gear:** five dual road wheels a side, 0.81 m across, the fifth the idler (it lowers to fire), as on the
+  M107/M110 chassis. Rubber tyres (the ground tool's `rubber` kind) on flat dished discs with six lightening holes,
+  steel hub caps, the road arms. The drive sprocket forward with its teeth. The track has a shoe every 0.155 m round its
+  run.
 - **Gun:** the L/39 tube is about 8 m, with its double-baffle muzzle brake.
 
 - **Detail (2026-12-01):**
@@ -33,7 +34,7 @@ packs and paints it like the M1 and the Bradley.
   - **Mount:** the handwheels, the sight, the crew's rails and the loader-rammer's boom.
   - **Gun:** the equilibrators, the elevating arcs and trunnion caps; the tube's thick rear; and the double-baffle
     brake, open at the sides.
-  - **Triangles:** near 8,384, middle 2,496, far 912.
+  - **Triangles:** near 10,024, middle 2,496, far 912.
 
 These are the M110A2's published figures. No drawing was traced; the cards show the model as a 512 × 320 portrait,
 where the shape and the paint matter more than small parts.
