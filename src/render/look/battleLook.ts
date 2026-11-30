@@ -54,6 +54,28 @@ const LOOK: Record<Exclude<BattleLook, 'today'>, { tint: readonly [number, numbe
   painted: { tint: [1.04, 1.0, 0.93], pool: 0.4, blur: 4, focus: 0.72, paint: 0, sat: 1.0, lift: 0.02 },
 };
 
+/** The tilt-shift's blur at this pixel, px at 720 p: none in the band in focus, growing above and below it (`tilt`, the
+ * look's own when none). */
+export function tiltRadius(tilt?: THREE.Node<'float'>): THREE.Node<'float'> {
+  const L = LOOK.painted, off = screenUV.y.sub(0.52).abs();
+  return smoothstep(float(L.focus / 2), float(L.focus / 2 + 0.25), off).mul(tilt ?? float(L.blur));
+}
+
+/** `tex` at this pixel through the tilt-shift: `base` (its own sample, or a filtered one) in the band in focus, a disc
+ * blur of 12 taps away from it, the more the farther (the world's in lookGrade, and the marks' in daylight.ts, so they
+ * blur alike). */
+export function tiltShifted(tex: THREE.TextureNode, base: THREE.Node<'vec3'>, tilt?: THREE.Node<'float'>): THREE.Node<'vec3'> {
+  const px = vec2(1, 1).div(screenSize).mul(screenSize.y.div(720)), r = tiltRadius(tilt);
+  let blur: THREE.Node<'vec3'> = vec3(0);
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, d = k % 2 ? 1 : 0.55; blur = blur.add(tex.sample(screenUV.add(px.mul(vec2(Math.cos(a) * d, Math.sin(a) * d)).mul(r))).rgb); }
+  return mix(base, blur.div(12), smoothstep(float(0.3), float(1.5), r));
+}
+
+/** The lamp's pool at this pixel: 1 in the middle, darker toward the frame's corners (a factor, linear light). */
+export function lampPool(): THREE.Node<'float'> {
+  return float(1).sub(smoothstep(0.3, 0.85, screenUV.sub(0.5).mul(vec2(1.4, 1)).length()).mul(LOOK.painted.pool));
+}
+
 /** The look's last grade laid over the finished picture `c` (after the mood, before the overlay); `c` itself for today's.
  * `tilt`, the tilt-shift's in px at 720 p (the look's own when none: the table's chain gives its own, larger at the
  * table's scale, closing to the battle's as the dive lands). */
@@ -74,12 +96,9 @@ export function lookGrade(c: THREE.Node<'vec4'>, tilt?: THREE.Node<'float'>): TH
     for (const q of quads.slice(1)) { const pick = q.v.lessThan(best); base = pick.select(q.mean, base); best = pick.select(q.v, best); }
   }
   // The tilt-shift: a disc blur growing away from the band in focus (12 taps).
-  const off = screenUV.y.sub(0.52).abs(), r = smoothstep(float(L.focus / 2), float(L.focus / 2 + 0.25), off).mul(tilt ?? float(L.blur));
-  let blur: THREE.Node<'vec3'> = vec3(0);
-  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, d = k % 2 ? 1 : 0.55; blur = blur.add(at(Math.cos(a) * d, Math.sin(a) * d, r)); }
-  const shifted = mix(base, blur.div(12), smoothstep(float(0.3), float(1.5), r));
+  const shifted = tiltShifted(tex, base, tilt);
   // The lamp: its warm tint, its pool darkening toward the corners; the palette's saturation.
-  const pool = float(1).sub(smoothstep(0.3, 0.85, screenUV.sub(0.5).mul(vec2(1.4, 1)).length()).mul(L.pool));
+  const pool = lampPool();
   // (The shade lifted a little, as the table's plaster is: no deep blacks under the lamp.)
   const lifted = shifted.mul(1 - L.lift).add(L.lift);
   return vec4(saturation(lifted.mul(vec3(...L.tint)), float(L.sat)).mul(pool), 1) as unknown as THREE.Node<'vec4'>;
