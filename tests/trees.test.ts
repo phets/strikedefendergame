@@ -62,16 +62,23 @@ describe('the unit upgrade trees', () => {
     expect(states(rich()).refit).toBeNull();
   });
 
-  it('a refit buys the other path to the same depth at its prices, gives the old one up, keeps the standard', () => {
+  it('a refit restarts the other path at its first node, at that node’s price, gives the old one up, keeps the standard', () => {
     let g = buyNode(buyNode(buyNode(rich(), T, 'a'), T, 'a'), T, 'a');
     const before = g.currency;
+    expect(states(g).refit).toEqual({ to: 'b', price: 250, canPay: true });
     g = refit(g, T);
-    expect(stateOf(g, T)).toEqual({ standard: true, path: 'b', depth: 2 });
-    expect(g.currency).toBe(before - 250 - 350);
-    expect(states(g).paths[0]!.nodes.map(n => n.state)).toEqual(['closed', 'closed']);
-    // Going back pays the old path again.
+    expect(stateOf(g, T)).toEqual({ standard: true, path: 'b', depth: 1 });
+    expect(g.currency).toBe(before - 250);
+    let v = states(g);
+    expect(v.paths[0]!.nodes.map(n => n.state)).toEqual(['closed', 'closed']);
+    expect(v.paths[1]!.nodes.map(n => n.state)).toEqual(['owned', 'next']);
+    // The new path goes on from its first node; going back restarts the old one at its first too.
+    g = buyNode(g, T, 'b');
+    v = states(g);
+    expect(v.paths[1]!.nodes.map(n => n.state)).toEqual(['owned', 'owned']);
     const back = refit(g, T);
-    expect(back.currency).toBe(g.currency - 200 - 300);
+    expect(stateOf(back, T)).toEqual({ standard: true, path: 'a', depth: 1 });
+    expect(back.currency).toBe(g.currency - 200);
     // Not enough: nothing changes.
     const poor = { ...g, currency: 100 };
     expect(refit(poor, T)).toBe(poor);

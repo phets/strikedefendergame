@@ -15,7 +15,10 @@ import type { Laid, XY } from './pattern';
 /** An aircraft asset's pass (src/balance.json `assets[].pass`): its height above the ground, m, its speed, m/s, how long
  * its load falls, s, how far it flies on past the pattern, m, its hit points, and the share of the break's climb it
  * flies (1 when absent; 0 stays at its height, under the missile launchers' floor). */
-export interface PassSpec { height: number; speed: number; fall: number; runOut: number; hp: number; climb?: number }
+export interface PassSpec { height: number; speed: number; fall: number; runOut: number; hp: number; climb?: number;
+  /** The share of a gun's damage it takes, 1 when absent (the owner, 2026-11-30, R2: "guns do half damage to the
+   * PIG"; its path A's first node sets 0.5). */
+  gunShare?: number }
 
 /** An anti-aircraft weapon (src/balance.json `types[].aa`): a gun (damage each second it has a target) or a missile
  * (one hit each reload); its reach on the ground, its ceiling and its floor (the least height it engages, 0 when
