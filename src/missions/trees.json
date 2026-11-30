@@ -79,7 +79,7 @@
           { "id": "cobra-six", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 6 } }
         ] },
         { "id": "b", "mark": "cobra-b", "nodes": [
-          { "id": "cobra-armour", "price": 450, "sign": "armour", "set": { "pass.gunShare": 0.5 } },
+          { "id": "cobra-armour", "price": 500, "sign": "armour", "set": { "pass.gunShare": 0.5 } },
           { "id": "cobra-stand-off", "price": 600, "sign": "armour", "set": { "weapon.guided.standOff": 800 } }
         ] }
       ]
