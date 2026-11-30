@@ -46,7 +46,9 @@ export interface FxExtra {
 /** The most streaks and glows drawn at once. */
 const MAX = 6000, MAX_GLOWS = 600;
 
-type Pt = Xyz & { t: number };
+/** A track's point at `t`; an aircraft's with its ground track's height under it, `g` (worked out once, when the point
+ * is laid: the ground does not move). */
+type Pt = Xyz & { t: number; g?: number };
 
 /** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
 function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
@@ -85,27 +87,40 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
   const missiles = new Map<string, { pts: Pt[]; ended: number | null }>(), planes = new Map<string, { pts: Pt[]; hurt: boolean; seen: number }>();
   /** Each anti-aircraft missile's aim, fixed when first seen (its aircraft may be gone the next frame). */
   const aims = new Map<string, Xyz>();
-  const m = new THREE.Matrix4(), a = new THREE.Vector3(), b = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), toEye = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(), s3 = new THREE.Vector3();
+  const m = new THREE.Matrix4(), a = new THREE.Vector3(), s3 = new THREE.Vector3();
   let ns = 0, nb = 0, ng = 0;
-  /** A streak from `p` to `q` (the rules' frame), `px` wide at least (else `metres`), coloured. */
+  /** A streak from `p` to `q` (the rules' frame), `px` wide at least (else `metres`), coloured. Its matrix worked out in
+   * numbers and written straight into the instances (the busy minute, 2026-11-30: through Vector3 and Matrix4 calls,
+   * each number boxed on the way, some 230 bytes of garbage a streak, thousands of streaks a frame: 6 GB a minute, and
+   * the collector's 5 to 7 ms pauses in its slow frames). The same sums as makeBasis(side × w, dir × len, side × dir)
+   * at the midpoint, in the same order. */
   const streak = (layer: 'smoke' | 'bright', p: Xyz, q: Xyz, px: number, metres: number, r: number, g: number, bl: number, alpha: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
     const L = layer === 'smoke' ? smoke : bright, k = layer === 'smoke' ? ns : nb;
     if (k >= MAX || alpha <= 0.003) return;
-    a.set(p.x, p.z, -p.y);
-    b.set(q.x, q.z, -q.y);
-    dir.subVectors(b, a);
-    const len = dir.length();
+    // (The rules' frame to the scene's: x, z, −y.)
+    const ax = p.x, ay = p.z, az = -p.y, bx = q.x, by = q.z, bz = -q.y;
+    let dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (len < 1e-3) return;
-    dir.divideScalar(len);
-    mid.addVectors(a, b).multiplyScalar(0.5);
-    toEye.subVectors(camera.position, mid).normalize();
-    side.crossVectors(dir, toEye);
-    if (side.lengthSq() < 1e-8) return;
-    side.normalize();
-    n.crossVectors(side, dir);
+    const inv = 1 / len;
+    dx *= inv; dy *= inv; dz *= inv;
+    const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5, mz = (az + bz) * 0.5, eye = camera.position;
+    let ex = eye.x - mx, ey = eye.y - my, ez = eye.z - mz;
+    const toEye = 1 / (Math.sqrt(ex * ex + ey * ey + ez * ez) || 1);
+    ex *= toEye; ey *= toEye; ez *= toEye;
+    // Across the streak, turned to the eye; and the third axis, square to both.
+    let sx = dy * ez - dz * ey, sy = dz * ex - dx * ez, sz = dx * ey - dy * ex;
+    const across = sx * sx + sy * sy + sz * sz;
+    if (across < 1e-8) return;
+    const unit = 1 / (Math.sqrt(across) || 1);
+    sx *= unit; sy *= unit; sz *= unit;
+    const nx = sy * dz - sz * dy, ny = sz * dx - sx * dz, nz = sx * dy - sy * dx;
     const w = Math.max(metres, px * perPx((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2));
-    m.makeBasis(side.multiplyScalar(w), dir.multiplyScalar(len), n).setPosition(mid);
-    L.mesh.setMatrixAt(k, m);
+    const e = L.mesh.instanceMatrix.array as Float32Array, o = k * 16;
+    e[o] = sx * w; e[o + 1] = sy * w; e[o + 2] = sz * w; e[o + 3] = 0;
+    e[o + 4] = dx * len; e[o + 5] = dy * len; e[o + 6] = dz * len; e[o + 7] = 0;
+    e[o + 8] = nx; e[o + 9] = ny; e[o + 10] = nz; e[o + 11] = 0;
+    e[o + 12] = mx; e[o + 13] = my; e[o + 14] = mz; e[o + 15] = 1;
     set4(L.tint, k * 4, r, g, bl, alpha);
     if (layer === 'smoke') ns++; else nb++;
   };
@@ -119,9 +134,9 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     ng++;
   };
   /** Adds `p` at `t` to a track if it has moved, and drops what is older than `keep` s. */
-  const track = (pts: Pt[], p: Xyz, t: number, keep: number) => {
+  const track = (pts: Pt[], p: Xyz, t: number, keep: number, onGround = false) => {
     const last = pts[pts.length - 1];
-    if (!last || Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) > 4) pts.push({ ...p, t });
+    if (!last || Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) > 4) pts.push(onGround ? { ...p, t, g: heightAt(p.x, p.y) + 0.6 } : { ...p, t });
     while (pts.length && t - pts[0]!.t > keep) pts.shift();
   };
   /** The decoy flares (the lead, for show, no rule): while an aircraft's pose says `flares`, a pair popped every
@@ -153,13 +168,14 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     }
   };
   /** The aircraft's contrails (smoke when hurt) and their tracks on the ground. */
+  const gp: Xyz = { x: 0, y: 0, z: 0 }, gq: Xyz = { x: 0, y: 0, z: 0 };
   const drawPlanes = (aircraft: readonly AircraftPose[], time: number, camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) => {
     for (const pl of aircraft) {
       let tr = planes.get(pl.id);
       if (!tr) planes.set(pl.id, tr = { pts: [], hurt: false, seen: time });
       tr.hurt = pl.health < 0.5;
       tr.seen = time;
-      track(tr.pts, { x: pl.x, y: pl.y, z: pl.z }, time, TRAIL.ground);
+      track(tr.pts, { x: pl.x, y: pl.y, z: pl.z }, time, TRAIL.ground, true);
     }
     for (const [id, tr] of planes) {
       while (tr.pts.length && time - tr.pts[0]!.t > TRAIL.ground) tr.pts.shift();
@@ -167,8 +183,9 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
       const keep = tr.hurt ? TRAIL.smoke : TRAIL.contrail;
       for (let k = 1; k < tr.pts.length; k++) {
         const p = tr.pts[k - 1]!, q = tr.pts[k]!, age = time - q.t;
-        // Its pass on the ground: a dark track under it.
-        const gp = { x: p.x, y: p.y, z: heightAt(p.x, p.y) + 0.6 }, gq = { x: q.x, y: q.y, z: heightAt(q.x, q.y) + 0.6 };
+        // Its pass on the ground: a dark track under it (its two ends in the same two points every time: one pair a
+        // segment a frame was a third of the minute's garbage).
+        gp.x = p.x; gp.y = p.y; gp.z = p.g!; gq.x = q.x; gq.y = q.y; gq.z = q.g!;
         // (A wide, soft shadow band, not a line: thin and dark it read as one more road, the lead did not see it.)
         streak('smoke', gp, gq, PX.ground, 12, 0.02, 0.025, 0.03, 0.42 * (1 - age / TRAIL.ground), camera, perPx);
         if (age > keep) continue;
@@ -222,8 +239,7 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
         const len = Math.hypot(gun.to.x - gun.from.x, gun.to.y - gun.from.y, gun.to.z - gun.from.z), part = Math.min(1, TRACER.length / Math.max(1, len));
         for (let k = 0; k < TRACER.streaks; k++) {
           const f0 = (time * TRACER.rate + k / TRACER.streaks) % 1, f1 = Math.min(1, f0 + part);
-          const at = (f: number): Xyz => ({ x: gun.from.x + (gun.to.x - gun.from.x) * f, y: gun.from.y + (gun.to.y - gun.from.y) * f, z: gun.from.z + (gun.to.z - gun.from.z) * f });
-          streak('bright', at(f0), at(f1), PX.tracer, 0.6, 1, 0.62, 0.18, 0.95, camera, perPx);
+          streak('bright', along(gun, f0, gp), along(gun, f1, gq), PX.tracer, 0.6, 1, 0.62, 0.18, 0.95, camera, perPx);
         }
       }
       // The anti-aircraft missiles: a pale trail from the launcher to the aircraft, a flash there.
@@ -248,6 +264,14 @@ export function flightFx(scene: THREE.Scene, heightAt: (x: number, y: number) =>
     },
     dispose() { for (const L of [smoke, bright, glows]) { scene.remove(L.mesh); L.mesh.geometry.dispose(); (L.mesh.material as THREE.Material).dispose(); } },
   };
+}
+
+/** The point `f` of the way along `line`'s from and to, into `out`. */
+function along(line: { from: Xyz; to: Xyz }, f: number, out: Xyz): Xyz {
+  out.x = line.from.x + (line.to.x - line.from.x) * f;
+  out.y = line.from.y + (line.to.y - line.from.y) * f;
+  out.z = line.from.z + (line.to.z - line.from.z) * f;
+  return out;
 }
 
 /** The aircraft nearest `p`, or none. */

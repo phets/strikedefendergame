@@ -23,6 +23,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mx_noise_float, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { BurstPose, UnitPose } from '../view';
+import { facingOf, putFacing, putFlat } from '../facing';
 import { set4, uploadUsed } from '../uploadUsed';
 import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
 
@@ -95,21 +96,21 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   let lightCount: number = FIRE.lights;
   /** When each wreck was first seen knocked out (its fire's start), s. */
   const burning = new Map<string, number>();
-  const deck = [0, 0], m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const deck = [0, 0], m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   let n = 0;
-  /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed. */
-  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, sdv: number, camera: THREE.Camera, ground: number) => {
+  /** The camera's turn this frame (facing.ts: each puff's matrix written in numbers, not composed). */
+  const turn = new Float64Array(9), puffs = mesh.instanceMatrix.array as Float32Array, shadowAt = shadows.instanceMatrix.array as Float32Array;
+  /** Adds a puff: at (x, y, z), `size` m, its life share `f`, its colour and density, its seed (turned by `turn`). */
+  const puff = (x: number, y: number, z: number, size: number, f: number, c: readonly number[], density: number, sdv: number, ground: number) => {
     if (n >= MAX) return;
-    m.compose(p.set(x, z, -y), camera.quaternion, s.set(size, size, size));
-    mesh.setMatrixAt(n, m);
+    putFacing(puffs, n, turn, x, z, -y, size);
     life[n] = f;
     seed[n] = sdv;
     set4(tint, n * 4, c[0]!, c[1]!, c[2]!, density);
     // Its shadow: on the ground under it, moved away from the sun by its height.
     const h = Math.max(0, z - ground), k = sunDir.y > 0.1 ? h / sunDir.y : 0;
     const gx = x - sunDir.x * k, gy = y + sunDir.z * k;
-    m.compose(p.set(gx, heightAt(gx, gy) + 0.3, -gy), q.identity(), s.set(size * 1.2, 1, size * 1.2));
-    shadows.setMatrixAt(n, m);
+    putFlat(shadowAt, n, gx, heightAt(gx, gy) + 0.3, -gy, size * 1.2, 1);
     shade[n] = density * 0.22 * (1 - f) * Math.min(1, 40 / (h + 20));
     n++;
   };
@@ -124,7 +125,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const phase = (time / look.life + k / look.puffs + id) % 1, a = phase * look.life;
       deckAt(u, a, deck);
       const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * hash(id, k));
-      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, hash(id, k + 50), camera, ground);
+      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, hash(id, k + 50), ground);
     }
     if (stage !== 'burning' || g >= 64) return g;
     deckAt(u, 0, deck);
@@ -143,6 +144,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
      * `units`, each smoke pot's stream in `signals`, and the puffs `loose` as placed, turned to `camera`. */
     update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = [], loose: readonly LoosePuff[] = []) {
       n = 0;
+      facingOf(camera.quaternion, turn);
       if (sun) sunDir.subVectors(sun.position, sun.target.position).normalize();
       else sunDir.set(-0.5, 0.75, 0.3).normalize();
       right.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -160,7 +162,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
           const f = Math.min(1, a / DUST.s), ox = (hash(key, k + 10) - 0.5) * hit.radius * 0.8, oy = (hash(key, k + 20) - 0.5) * hit.radius * 0.8;
           const rise = (DUST.rise / DUST.decay) * (1 - Math.exp(-DUST.decay * a));
           const size = hit.radius * (DUST.from + (DUST.to - DUST.from) * Math.sqrt(f)) * (0.8 + hash(key, k + 40) * 0.4);
-          puff(hit.x + ox + WIND[0] * a * 0.5, hit.y + oy + WIND[1] * a * 0.5, ground + size * 0.35 + rise, size, f, DUST.colour, DUST.density, hash(key, k + 50), camera, ground);
+          puff(hit.x + ox + WIND[0] * a * 0.5, hit.y + oy + WIND[1] * a * 0.5, ground + size * 0.35 + rise, size, f, DUST.colour, DUST.density, hash(key, k + 50), ground);
         }
       }
       // Each smoke pot's stream, leaning far downwind.
@@ -179,10 +181,10 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
           // Billows: each puff off the column's line sideways, the more the higher, slowly rolling.
           const off = size * COLUMN_LOOK.billow * Math.sin(hash(key, k + 70) * 6.283 + phase * 3);
           const isHot = sg.isBurning && phase < HOT_FOOT, colour = isHot ? EMBER : sg.colour;
-          puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), hash(key, k + 50), camera, ground);
+          puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), hash(key, k + 50), ground);
         }
       }
-      for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, camera, heightAt(l.x, l.y));
+      for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, heightAt(l.x, l.y));
       // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
       const fires: { x: number; y: number; z: number; heat: number; dist: number }[] = [];
       let g = 0;
@@ -196,7 +198,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         for (let k = 0; k < FIRE.puffs; k++) {
           const phase = (age / FIRE.life + k / FIRE.puffs + hash(key, k) * 0.05) % 1, a = phase * FIRE.life;
           const size = FIRE.from + (FIRE.to - FIRE.from) * Math.sqrt(phase), rise = FIRE.rise * a * (1 - phase * 0.35);
-          puff(u.x + WIND[0] * a, u.y + WIND[1] * a, ground + 1.5 + rise, size, phase, FIRE.colour, FIRE.density * heat, hash(key, k + 50), camera, ground);
+          puff(u.x + WIND[0] * a, u.y + WIND[1] * a, ground + 1.5 + rise, size, phase, FIRE.colour, FIRE.density * heat, hash(key, k + 50), ground);
         }
         if (age < FIRE.s && g < 64) {
           const flick = 0.75 + 0.25 * Math.sin(time * 17 + key) * Math.sin(time * 7.3 + key * 2);
