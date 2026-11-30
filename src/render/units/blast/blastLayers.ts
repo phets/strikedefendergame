@@ -245,8 +245,9 @@ export const column = (tex: THREE.Texture, count = Math.ceil(COLUMN.s / COLUMN.e
     // shots of 2026-11-30; the play under it stays readable through it.)
     const s = frame(tex, q, life.mul(0.92).add(0.04)), fade = life.smoothstep(0, 0.04).mul(float(1).sub(life.smoothstep(0.55, 1))).mul(0.5);
     const foot = float(1).sub(life.smoothstep(0, 0.06)).mul(float(1).sub(data.x.smoothstep(FIRES_S - 4, FIRES_S))).mul(float(1).sub(s.y.mul(4)).max(0));
-    const c = baked(s, SMOKE), glow = vec3(0.62, 0.095, 0.0).mul(foot).mul(s.w).mul(0.35);
-    return { rgb: c.lit.add(glow).mul(fade), a: s.w.mul(fade), glow: glow.mul(fade) };
+    // (A wider falloff to the card's edge than the sheet's own: thin, big cards showed their round rims.)
+    const rim = float(1).sub(q.length().smoothstep(0.35, 1)), c = baked(s, SMOKE), glow = vec3(0.62, 0.095, 0.0).mul(foot).mul(s.w).mul(0.35);
+    return { rgb: c.lit.add(glow).mul(fade).mul(rim), a: s.w.mul(fade).mul(rim), glow: glow.mul(fade).mul(rim) };
   },
 });
 
