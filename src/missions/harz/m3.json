@@ -138,11 +138,11 @@
       "n": 0
     },
     {
-      "is": "overlap",
-      "n": 2
+      "is": "aaQuick",
+      "t": 20
     }
   ],
-  "thirdStarNeeds": "cobra-hover",
+  "thirdStarNeeds": "light-rearm",
   "pay": {
     "win": 220,
     "star": 75
