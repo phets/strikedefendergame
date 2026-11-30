@@ -151,6 +151,8 @@ export function cardCanvas(tag: THREE.Object3D, w: number, h: number) {
  * edge (a label). */
 function printer(tag: THREE.Object3D): (callsign: string, key: number) => Promise<void> {
   const pen = cardCanvas(tag, TAG.w, TAG.h), g = pen.g;
+  // (Blank and sent with the shelf's warm-up, behind the table: its first print in a battle made the texture then.)
+  g.fillStyle = TAG.card; g.fillRect(0, 0, TAG.w, TAG.h); pen.commit();
   let printed = '';
   return async (callsign, key) => {
     if (printed === `${key}${callsign}`) return;

@@ -237,7 +237,7 @@ const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
 /** The unit shelf's model on `renderer`, made once a page. */
 function shelfOf(renderer: Parameters<typeof loadShelf>[0]): Promise<ShelfModel> {
   let m = SHELVES.get(renderer);
-  if (!m) { m = loadShelf(renderer); SHELVES.set(renderer, m); }
+  if (!m) { m = loadShelf(renderer, BALANCE.assets); SHELVES.set(renderer, m); }
   return m;
 }
 

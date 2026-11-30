@@ -49,6 +49,7 @@ import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
+import { storageInstances } from './storageInstances';
 import { uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from './warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
@@ -820,6 +821,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
   gather();
+  // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
+  report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
   if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
   ladder.reapply();
