@@ -100,6 +100,17 @@ This game is WebGPU (HOUSE-RULES 0).
   moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
   on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
 
+- **The Harz baked** (`bake/harz-1985`, chapter 3, the owner's pick of 2026-11-30): `tools/bake/areas/harz-1985.json`
+  through `openArea.ts`, `package.ts`, `patch.ts` and `houses.ts` (the downloads cached outside the repository,
+  `strike-bake-cache/harz`). The tool now takes from the area's config the 1985 line's two states (here Lower Saxony
+  62771 and Saxony-Anhalt 62607), the credits, the named places (each snapped to its nearest OSM feature, or a road's
+  crossing of the line) and footpaths routed as tracks (the Goetheweg over the moor, m1's column). 34 x 26 km at 30 m,
+  forest 69 %, the summit 1,141 m; the Brocken road keeps every point (bends of about 105 degrees). The engine check:
+  the look's patch page takes `?place=<area>/<patch>` with the place's own views (`PLACE_VIEWS`), and
+  `tools/reliefShots.mjs` pictures and times them: 1.8 to 5.7 ms of GPU a frame at 1920 x 1080 over the full area's
+  4.5 million trees. Trap: the height models' licences are written "to confirm" (download.mapterhorn.com did not
+  resolve at the bake).
+
 - **Blasts on water** (`look/water-blasts`, the owner's rule of 2026-11-30: the only fires on water are a wreck still
   afloat or a rare petrol slick). The look view's `isWater` reads the area's land classes (lake, sea, pond: the rules'
   own grid) for each blast (booms.ts `isWet`) and each landed piece (debris.ts). On water: no ground fires, embers,

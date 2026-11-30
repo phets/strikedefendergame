@@ -14,7 +14,10 @@
  */
 import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
 import { placesNear, PLACE_REACH } from './ground';
-import { climbingRoutes } from './climb';
+import { withHeights } from './climb';
+import { withCover } from './cover';
+import { LAND } from '../area/area';
+import type { Route } from './road';
 import type { RoadGraph } from './roadGraph';
 import type { Condition } from './stars';
 
@@ -102,12 +105,27 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
   return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
 }
 
+/** The area's ground as a battle reads it once at its start: its height and its land class at a point (src/area/area.ts
+ * Area). */
+export interface Ground { heightAt(x: number, y: number): number; classAt(x: number, y: number): number | null }
+
+/** `routes` as table `b` reads them on `ground`: with `column.climb`, each with its ground's heights (src/rules/climb.ts);
+ * with `column.cover`, each with its stretches under forest (src/rules/cover.ts); as they are without a ground. */
+export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, ground?: Ground): Route[] {
+  if (!ground) return routes;
+  const { climb, cover } = b.column;
+  return routes.map(r => {
+    const high = climb ? withHeights(r, (x, y) => ground.heightAt(x, y)) : r;
+    return cover ? withCover(high, (x, y) => ground.classAt(x, y) === LAND.forest) : high;
+  });
+}
+
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
  * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts).
- * With the table's `column.climb`, the area's `heightAt` gives each route its climbs (src/rules/climb.ts). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = [], heightAt?: (x: number, y: number) => number): { balance: Balance; battle: Battle } {
-  const balance = missionBalance(b, m, unlocked), routes = climbingRoutes(routesOf(g, balance), balance, heightAt);
+ * The area's `ground` gives each route its climbs and its stretches under trees (routesOnGround). */
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = [], ground?: Ground): { balance: Balance; battle: Battle } {
+  const balance = missionBalance(b, m, unlocked), routes = routesOnGround(routesOf(g, balance), balance, ground);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
   balance.spots = placesNear(routes, places, PLACE_REACH);
   return { balance, battle: newBattle(routes, balance, m.seed) };

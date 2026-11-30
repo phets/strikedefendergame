@@ -1,0 +1,210 @@
+{
+  "about": "Chapter 3's area (a video game's terrain, the owner's pick of 2026-11-30): the Harz, where the 1985 inner German border ran over the Brocken's mountains. Read by tools/bake/openArea.ts. The box agreed with GAMEPLAY: its missions lie in 51.69-51.87 N, 10.44-10.74 E; the area reaches past it on every side (the lead: centre 51.78 N, 10.59 E, about 34 x 26 km). Patches: the hi-fi squares, the Brocken's summit with its walled station and the hairpins down toward Schierke, and the Ecker dam's crest, the line across its middle. patch-eckerdam is centred on OpenStreetMap's dam (51.8408 N, 10.5788 E, way 32790672), about 800 m from the Wikipedia point the box gave. pathsAsTracks: the Goetheweg's last stretch over the moor to the summit is a footpath in OSM; m1's column goes from the summit west to Torfhaus that way, so it is drawn and routed as a track.",
+  "id": "harz-1985",
+  "centre": {
+    "lat": 51.78,
+    "lon": 10.59
+  },
+  "width": 34000,
+  "height": 26000,
+  "step": 30,
+  "patches": [
+    {
+      "id": "patch-brocken",
+      "at": {
+        "lat": 51.7992,
+        "lon": 10.6157
+      },
+      "size": 2000,
+      "farming": "collective",
+      "church": null
+    },
+    {
+      "id": "patch-eckerdam",
+      "at": {
+        "lat": 51.8408,
+        "lon": 10.5788
+      },
+      "size": 2000,
+      "farming": "strips",
+      "church": null
+    }
+  ],
+  "border": {
+    "states": [
+      62771,
+      62607
+    ],
+    "about": "The inner German border of 1985 (the Lower Saxony / Saxony-Anhalt boundary, which follows it here, over the Brocken's massif and across the Ecker dam's crest), m in the area frame."
+  },
+  "named": [
+    {
+      "id": "brocken-summit",
+      "at": {
+        "lat": 51.7991,
+        "lon": 10.6156
+      },
+      "snap": "node[natural=peak]",
+      "name": "Brocken",
+      "within": 400
+    },
+    {
+      "id": "brocken-gate",
+      "at": {
+        "lat": 51.7975,
+        "lon": 10.618
+      },
+      "snap": "node[barrier=gate]",
+      "within": 350
+    },
+    {
+      "id": "torfhaus",
+      "at": {
+        "lat": 51.8,
+        "lon": 10.542
+      },
+      "snap": "node[place]",
+      "name": "^Torfhaus$",
+      "within": 1200
+    },
+    {
+      "id": "eckertal",
+      "at": {
+        "lat": 51.875,
+        "lon": 10.582
+      },
+      "snap": "node[place]",
+      "name": "^Eckertal$",
+      "within": 5000
+    },
+    {
+      "id": "ecker-dam",
+      "at": {
+        "lat": 51.8356,
+        "lon": 10.5875
+      },
+      "snap": "way[waterway=dam]",
+      "within": 1200
+    },
+    {
+      "id": "oker-dam",
+      "at": {
+        "lat": 51.8414,
+        "lon": 10.4528
+      },
+      "snap": "way[waterway=dam]",
+      "within": 1500,
+      "name": "Okertalsperre"
+    },
+    {
+      "id": "altenau",
+      "at": {
+        "lat": 51.801,
+        "lon": 10.443
+      },
+      "snap": "node[place]",
+      "name": "Altenau$",
+      "within": 2000
+    },
+    {
+      "id": "braunlage",
+      "at": {
+        "lat": 51.726,
+        "lon": 10.611
+      },
+      "snap": "node[place]",
+      "name": "^Braunlage$",
+      "within": 1500
+    },
+    {
+      "id": "wurmberg-summit",
+      "at": {
+        "lat": 51.756,
+        "lon": 10.618
+      },
+      "snap": "node[natural=peak]",
+      "name": "Wurmberg",
+      "within": 800
+    },
+    {
+      "id": "b27-border",
+      "at": {
+        "lat": 51.737,
+        "lon": 10.66
+      },
+      "cross": "B 27"
+    },
+    {
+      "id": "elend",
+      "at": {
+        "lat": 51.744,
+        "lon": 10.689
+      },
+      "snap": "node[place]",
+      "name": "^Elend$",
+      "within": 2000
+    },
+    {
+      "id": "sorge",
+      "at": {
+        "lat": 51.725,
+        "lon": 10.716
+      },
+      "snap": "node[place]",
+      "name": "^Sorge$",
+      "within": 5000
+    },
+    {
+      "id": "schierke",
+      "at": {
+        "lat": 51.766,
+        "lon": 10.666
+      },
+      "snap": "node[place]",
+      "name": "^Schierke$",
+      "within": 2000
+    }
+  ],
+  "map": {
+    "about": "The chapter map's cut (src/ui/outer/maps/bakeMap.mjs) until the chapter's file says its own: held for the box's chapter map.",
+    "at": [
+      0,
+      0
+    ],
+    "width": 24000
+  },
+  "pathsAsTracks": [
+    "Goetheweg",
+    "Neuer Goetheweg"
+  ],
+  "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution) · DGM Niedersachsen © LGLN · DGM Sachsen-Anhalt © GeoBasis-DE/LVermGeo LSA",
+    "Roads, railways, buildings, water, land use, the border: © OpenStreetMap contributors (ODbL)"
+  ],
+  "sources": [
+    {
+      "name": "Mapterhorn terrain tiles",
+      "gives": "the heights (zoom 12)",
+      "read": "https://tiles.mapterhorn.com; https://download.mapterhorn.com/attribution.json",
+      "licence": "per source, below"
+    },
+    {
+      "name": "DGM Niedersachsen (LGLN), through Mapterhorn",
+      "gives": "heights west of the line",
+      "licence": "to confirm against Mapterhorn's attribution list (download.mapterhorn.com did not resolve at the bake, 2026-11-30)",
+      "attribution": "© LGLN"
+    },
+    {
+      "name": "DGM Sachsen-Anhalt (LVermGeo LSA), through Mapterhorn",
+      "gives": "heights east of the line",
+      "licence": "to confirm against Mapterhorn's attribution list",
+      "attribution": "© GeoBasis-DE/LVermGeo LSA"
+    },
+    {
+      "name": "OpenStreetMap, through the Overpass API",
+      "gives": "roads, railways, rivers, buildings, land use and cover, the state boundary, trees, places, peaks, dams, gates",
+      "read": "Overpass API servers maps.mail.ru and overpass-api.de",
+      "licence": "ODbL"
+    }
+  ]
+}

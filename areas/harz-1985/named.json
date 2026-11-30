@@ -1,0 +1,58 @@
+{
+ "version": "plain-1",
+ "about": "Places the missions name (m in the area frame), snapped to the map (tools/bake/areas/<id>.json named).",
+ "places": {
+  "altenau": [
+   -9829.5,
+   2612.7
+  ],
+  "b27-border": [
+   3145.3,
+   -5058.7
+  ],
+  "braunlage": [
+   1345.9,
+   -5941.1
+  ],
+  "brocken-gate": [
+   1926.4,
+   2078.3
+  ],
+  "brocken-summit": [
+   1765.6,
+   2129
+  ],
+  "ecker-dam": [
+   -768.4,
+   6767.3
+  ],
+  "eckertal": [
+   -551,
+   10575.4
+  ],
+  "elend": [
+   6481.6,
+   -4000
+  ],
+  "oker-dam": [
+   -9057.8,
+   7912.6
+  ],
+  "schierke": [
+   4797.1,
+   -1698.3
+  ],
+  "sorge": [
+   7472.8,
+   -9676.2
+  ],
+  "torfhaus": [
+   -3653.6,
+   2466.5
+  ],
+  "wurmberg-summit": [
+   1942.7,
+   -2613.9
+  ]
+ }
+}
