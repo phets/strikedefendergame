@@ -36,6 +36,18 @@ interface Config {
   id: string; centre: LatLon; width: number; height: number; step: number;
   patches: { id: string; at: LatLon; size: number; farming: 'strips' | 'collective'; church: LatLon | null }[];
   bridge1985?: { tunnelName: string; name: string };
+  /** The 1985 line: the two states (OSM relation ids) whose shared boundary follows it here (Lübeck's: Schleswig-Holstein
+   * and Mecklenburg-Vorpommern), and what border.json says of it. */
+  border?: { states: [number, number]; about: string };
+  /** The credits the game shows and the sources' list, where they differ from Lübeck's (the height models' states). */
+  credits?: string[]; sources?: unknown[];
+  /** Places the missions name, each snapped to the nearest OSM feature of its kind (`snap`: an Overpass filter, e.g.
+   * `node[natural=peak]`, its name matching `name` when given) within `within` m of `at`, else kept at `at`; or (`cross`)
+   * where the road with that ref crosses the 1985 line nearest `at`. */
+  named?: { id: string; at: LatLon; snap?: string; name?: string; within?: number; cross?: string }[];
+  /** Footpaths drawn and routed as tracks, by name (the Harz's Goetheweg: its last stretch over the moor to the Brocken
+   * is mapped as a path; the missions' column goes that way). */
+  pathsAsTracks?: string[];
 }
 interface LatLon { lat: number; lon: number }
 /** An Overpass element with its geometry (`out geom` / `out center`). */
@@ -312,7 +324,7 @@ function areaClass(t: Record<string, string>): [number, number] | null {
   const lu = t.landuse, na = t.natural;
   if (t.waterway === 'riverbank' || na === 'water' || lu === 'reservoir' || lu === 'basin') return [LAND.lake, 7];
   if (lu === 'forest' || na === 'wood') return [LAND.forest, 6];
-  if (na === 'beach' || na === 'sand' || na === 'dune') return [LAND.bare, 5];
+  if (na === 'beach' || na === 'sand' || na === 'dune' || na === 'bare_rock' || na === 'scree' || na === 'rock') return [LAND.bare, 5];
   if (na === 'wetland' || na === 'reedbed') return [LAND.wetland, 4];
   if (na === 'scrub' || na === 'heath') return [LAND.shrub, 3];
   if (t.aeroway === 'runway') return [LAND.runway, 3];
@@ -358,7 +370,7 @@ function linesOf(els: El[], f: Frame, heightAt: (x: number, y: number) => number
     const t = e.tags ?? {}, g = e.geometry;
     if (!g || g.length < 2) continue;
     if (t.highway) {
-      const cls = t.highway.replace(/_link$/, '');
+      const cls = t.highway === 'path' && cfg.pathsAsTracks?.includes(t.name ?? '') ? 'track' : t.highway.replace(/_link$/, '');
       if (!(cls in ROAD_WIDTH)) continue;
       const isOld = !!cfg.bridge1985 && `${t.name ?? ''} ${t['tunnel:name'] ?? ''}`.includes(cfg.bridge1985.tunnelName);
       if (t.tunnel && t.tunnel !== 'no' && !isOld) continue;
@@ -407,7 +419,11 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
   const areas = await overpass(cache, `${cfg.id}-areas`, bb, `${head}(way[landuse]({bb});rel[landuse]({bb});way[natural]({bb});rel[natural]({bb});way[waterway=riverbank]({bb});rel[waterway=riverbank]({bb});way[leisure~"^(park|golf_course)$"]({bb});way[aeroway~"^(runway|apron)$"]({bb}););out geom;`);
   const buildings = await overpass(cache, `${cfg.id}-buildings`, bb, `${head}way[building]({bb});out geom;`);
   const points = await overpass(cache, `${cfg.id}-points`, bb, `${head}(nwr[amenity=place_of_worship]({bb});node[natural=tree]({bb});way[natural=tree_row]({bb});way[route=ferry]({bb});nwr[man_made=lighthouse]({bb});nwr[natural=beach]({bb}););out geom;`, 1);
-  const border = await overpass(cache, `${cfg.id}-border`, bb, `${head}rel(28322);way(r)->.a;rel(51529);way(r)->.b;way.a.b({bb});out geom;`, 1);
+  const [stateA, stateB] = cfg.border?.states ?? [28322, 51529];
+  const border = await overpass(cache, `${cfg.id}-border`, bb, `${head}rel(${stateA});way(r)->.a;rel(${stateB});way(r)->.b;way.a.b({bb});out geom;`, 1);
+  // (The kinds of feature the named places snap to, one query: tools/bake/areas/<id>.json `named`.)
+  const snaps = [...new Set((cfg.named ?? []).flatMap(n => (n.snap ? [n.snap] : [])))];
+  const features = snaps.length ? await overpass(cache, `${cfg.id}-named`, bb, `${head}(${snaps.map(q => `${q}({bb});`).join('')});out geom;`, 1) : [];
   for (const e of buildings) if (e.tags?.building === 'ship' || e.tags?.floating === 'yes') SHIPS.add(e.id);
   const coast = areas.filter(e => e.type === 'way' && e.tags?.natural === 'coastline' && e.geometry).map(e => e.geometry!.map(f.to));
   console.log(`map: ${lines.length} lines, ${areas.length} areas (${coast.length} coastlines), ${buildings.length} buildings, ${points.length} points, ${border.length} border ways`);
@@ -448,15 +464,15 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     grid: { x0, y0, step: cfg.step, nx, ny, heightScale: HEIGHT_SCALE, floor: Math.ceil(hi) },
     frame: { centre: f.centre, kx: f.kx, ky: f.ky },
     file: { bytes: gz.length, sha256: createHash('sha256').update(gz).digest('hex') },
-    tiles: [{ key: cfg.id, credits: CREDITS }],
-    sources: SOURCES,
+    tiles: [{ key: cfg.id, credits: cfg.credits ?? CREDITS }],
+    sources: cfg.sources ?? SOURCES,
     classes: counts,
     made: { day: new Date().toISOString().slice(0, 10), tool: 'tools/bake/openArea.ts', osm: 'Overpass API, the day above' },
   }, null, 1));
 
   // The 1985 border: the state boundary's ways (it follows the old line here), as [x, y] lines.
   const round = (v: number) => Math.round(v * 10) / 10;
-  writeFileSync(`${dir}/border.json`, JSON.stringify({ version: 'plain-1', about: 'The inner German border of 1985 (the Schleswig-Holstein / Mecklenburg-Vorpommern boundary, which follows it here; on land and on the water), m in the area frame.', lines: border.filter(e => e.geometry).map(e => e.geometry!.map(p => f.to(p).map(round))) }));
+  writeFileSync(`${dir}/border.json`, JSON.stringify({ version: 'plain-1', about: cfg.border?.about ?? 'The inner German border of 1985 (the Schleswig-Holstein / Mecklenburg-Vorpommern boundary, which follows it here; on land and on the water), m in the area frame.', lines: border.filter(e => e.geometry).map(e => e.geometry!.map(p => f.to(p).map(round))) }));
 
   // The raw dump (dump.mjs's shape), one tile for the whole area, and each patch's cover at 2 m.
   const rawLines = linesOf(lines, f, heightAt, cfg);
@@ -492,13 +508,14 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     const church = p.church ? f.to(p.church).map(Math.round) : null;
     return { id: p.id, box: { x0: px0, y0: py0, size: p.size }, farming: p.farming, church: church ? { x: church[0]!, y: church[1]! } : null, step: COVER_STEP, n, ids: Buffer.from(r.ids).toString('base64') };
   });
-  writeFileSync(rawOut, JSON.stringify({ made: new Date().toISOString(), frame: { centre: f.centre, kx: f.kx, ky: f.ky }, sources: SOURCES, cover,
-    tiles: [{ key: cfg.id, attribution: CREDITS, lines: rawLines, buildings: rawBuildings, worship, trees: { pts: treePts, scale, kinds } }] }));
+  writeFileSync(rawOut, JSON.stringify({ made: new Date().toISOString(), frame: { centre: f.centre, kx: f.kx, ky: f.ky }, sources: cfg.sources ?? SOURCES, cover,
+    tiles: [{ key: cfg.id, attribution: cfg.credits ?? CREDITS, lines: rawLines, buildings: rawBuildings, worship, trees: { pts: treePts, scale, kinds } }] }));
 
   // The places the missions name: the ferries' ramps, the lighthouses, the beaches, the 1985 bridge's ends.
   const named: Record<string, [number, number]> = {};
   const nameOf = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  for (const e of points) {
+  // (Lübeck's kinds of place: its ferries, lighthouses and beaches; an area that lists its own places names only those.)
+  for (const e of cfg.named ? [] : points) {
     const t = e.tags ?? {};
     if (t.route === 'ferry' && e.geometry && (t.name ?? '').match(/Priwall|Nordermole/)) {
       const g = e.geometry.map(f.to), [a, b] = [g[0]!, g[g.length - 1]!], west = a[0] < b[0] ? a : b, east = a[0] < b[0] ? b : a;
@@ -509,14 +526,63 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     }
   }
   // The 1985 bridge's two ends, west and east: each the mean of its carriageways' ends there.
-  const ends = rawLines.filter(l => l.name === cfg.bridge1985?.name).flatMap(l => [[l.pts[0]!, l.pts[1]!], [l.pts.at(-3)!, l.pts.at(-2)!]] as [number, number][]);
+  const ends = rawLines.filter(l => !!cfg.bridge1985 && l.name === cfg.bridge1985.name).flatMap(l => [[l.pts[0]!, l.pts[1]!], [l.pts.at(-3)!, l.pts.at(-2)!]] as [number, number][]);
   if (ends.length) {
     const mid = ends.reduce((s, p) => s + p[0], 0) / ends.length, mean = (ps: [number, number][]) => [round(ps.reduce((s, p) => s + p[0], 0) / ps.length), round(ps.reduce((s, p) => s + p[1], 0) / ps.length)] as [number, number];
     named[`${cfg.bridge1985!.name}-west`] = mean(ends.filter(p => p[0] < mid)); named[`${cfg.bridge1985!.name}-east`] = mean(ends.filter(p => p[0] >= mid));
   }
+  // The config's places: each snapped to its feature, or where its road crosses the line.
+  const borderLines = border.filter(e => e.geometry).map(e => e.geometry!.map(f.to));
+  for (const n of cfg.named ?? []) named[n.id] = namedPlace(n, f, features, lines, borderLines).map(round) as [number, number];
   const inGrid = ([x, y]: [number, number]) => x >= x0 && y >= y0 && x <= x0 + (nx - 1) * cfg.step && y <= y0 + (ny - 1) * cfg.step;
-  writeFileSync(`${dir}/named.json`, JSON.stringify({ version: 'plain-1', about: 'Places the missions name (m in the area frame): ferry ramps, lighthouses, beaches, the 1985 bridge\'s ends.', places: Object.fromEntries(Object.entries(named).filter(([, p]) => inGrid(p)).sort()) }, null, 1));
+  writeFileSync(`${dir}/named.json`, JSON.stringify({ version: 'plain-1', about: cfg.named ? 'Places the missions name (m in the area frame), snapped to the map (tools/bake/areas/<id>.json named).' : 'Places the missions name (m in the area frame): ferry ramps, lighthouses, beaches, the 1985 bridge\'s ends.', places: Object.fromEntries(Object.entries(named).filter(([, p]) => inGrid(p)).sort()) }, null, 1));
   console.log({ classes: counts, lines: rawLines.length, buildings: rawBuildings.length, worship: worship.length / 3, trees: kinds.length, patches: cover.map(c => [c.id, c.box]), named: Object.keys(named).length });
+}
+
+/** A named place (the config's `named`): `n.at` snapped to the nearest of `features` matching its `snap` (and `name`)
+ * within its `within` m, or where the road whose ref is `n.cross` crosses one of `border`'s lines nearest `n.at`; else
+ * `n.at` itself (said on the console). */
+function namedPlace(n: NonNullable<Config['named']>[number], f: Frame, features: El[], roads: El[], border: [number, number][][]): [number, number] {
+  const at = f.to(n.at);
+  const d = (p: [number, number]) => Math.hypot(p[0] - at[0], p[1] - at[1]);
+  const bare = (v: string) => v.replace(/ /g, '');
+  if (n.cross) {
+    let best: [number, number] | null = null;
+    for (const r of roads) {
+      if (!r.tags?.ref || bare(r.tags.ref) !== bare(n.cross) || !r.geometry) continue;
+      const g = r.geometry.map(f.to);
+      for (let i = 1; i < g.length; i++) for (const line of border) for (let j = 1; j < line.length; j++) {
+        const p = crossing(g[i - 1]!, g[i]!, line[j - 1]!, line[j]!);
+        if (p && (!best || d(p) < d(best))) best = p;
+      }
+    }
+    if (best) return best;
+  } else if (n.snap) {
+    // (The filter's kind and its [key=value] parts; a value may be a regex after ~.)
+    const kind = n.snap.slice(0, n.snap.indexOf('[')), want = [...n.snap.matchAll(/\[([^=\]]+)(?:=~?"?([^"\]]*)"?)?\]/g)].map(m => [m[1]!, m[2]] as const);
+    let best: [number, number] | null = null;
+    for (const e of features) {
+      const t = e.tags ?? {};
+      if ((kind === 'node' && e.type !== 'node') || (kind === 'way' && e.type !== 'way')) continue;
+      if (!want.every(([k, v]) => (v === undefined ? k in t : new RegExp(`^(${v})$`).test(t[k] ?? '')))) continue;
+      if (n.name && !new RegExp(n.name, 'i').test(t.name ?? '')) continue;
+      const g = e.lat !== undefined ? [{ lat: e.lat, lon: e.lon! }] : e.geometry ?? [];
+      if (!g.length) continue;
+      const pts = g.map(f.to), p: [number, number] = [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+      if (d(p) <= (n.within ?? 600) && (!best || d(p) < d(best))) best = p;
+    }
+    if (best) return best;
+  }
+  console.log(`named: ${n.id} not snapped, kept at the config's point`);
+  return at;
+}
+
+/** Where segments a-b and c-d cross, or null. */
+function crossing(a: [number, number], b: [number, number], c: [number, number], e: [number, number]): [number, number] | null {
+  const rx = b[0] - a[0], ry = b[1] - a[1], sx = e[0] - c[0], sy = e[1] - c[1], den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + t * rx, a[1] + t * ry] : null;
 }
 
 /** The credits the game shows (the Credits panel reads the tiles' credits). */

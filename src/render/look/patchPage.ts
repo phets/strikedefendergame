@@ -12,6 +12,7 @@ import { ktx2Loader } from './ktx2';
 import { GEISA, lookScene, type PatchStep } from './lookScene';
 import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../view';
+import type { Place } from './patchFiles';
 
 export type { PatchStep };
 
@@ -56,6 +57,28 @@ export const AREA_VIEWS: typeof VIEWS = {
   play1500: { dist: 2121, el: 45, from: 110, at: { x: 1100, y: -4750 } },
 };
 
+/** The views of another chapter's area (`?place=<area>/<patch>`), by area: the Harz's (chapter 3, the mountain relief's
+ * check, 2026-11-30) round the Brocken's summit (the area frame's m: tools/bake/areas/harz-1985.json, named.json): the
+ * play camera at 300, 800 and 1,500 m up over the summit, the summit road's hairpins down to Schierke from 300 m, the
+ * Ecker valley up from below its dam, and Torfhaus's view east over the moor to the summit. */
+export const PLACE_VIEWS: Readonly<Record<string, typeof VIEWS>> = {
+  'harz-1985': {
+    play300: { dist: 424, el: 45, from: 200, at: { x: 1766, y: 2129 } },
+    play800: { dist: 1131, el: 45, from: 200, at: { x: 1766, y: 2129 } },
+    play1500: { dist: 2121, el: 45, from: 200, at: { x: 1766, y: 2129 } },
+    hairpins: { dist: 1100, el: 16, from: 130, at: { x: 2300, y: 1500 } },
+    eckerValley: { dist: 1400, el: 9, from: 10, at: { x: -200, y: 5200 } },
+    torfhausEast: { dist: 2600, el: 7, from: 275, at: { x: 1000, y: 2200 } },
+  },
+};
+
+/** The place `?place=<area>/<patch>` names, or none. */
+function placeAsked(): Place | undefined {
+  const q = new URLSearchParams(location.search).get('place');
+  const [area, patch] = q ? q.split('/') : [];
+  return area && patch ? { area, patch } : undefined;
+}
+
 /** The bytes of every buffer the scene's meshes hold (vertices, indices, instance lists): the GPU memory they take,
  * less the textures'. */
 function bufferBytes(scene: THREE.Scene): number {
@@ -92,9 +115,10 @@ async function start(s: PatchStep): Promise<void> {
   if (!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) throw new Error('three chose a backend other than WebGPU');
   document.body.appendChild(renderer.domElement);
   ktx2Loader(renderer);
-  const look = await lookScene(renderer, s), { scene, camera, groundAt, woods } = look;
+  const at = placeAsked();
+  const look = await lookScene(renderer, at ? { ...s, place: at } : s), { scene, camera, groundAt, woods } = look;
   Object.assign(window.__look, look.info);
-  const views = s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
+  const views = at ? PLACE_VIEWS[at.area] ?? {} : s.area ? { ...AREA_VIEWS, mid: VIEWS.mid!, wood: VIEWS.wood! } : VIEWS;
   const draw = { render: look.render };
   Object.assign(window.__look, {
     // (`?only=a,b` pictures only those views.)
@@ -116,7 +140,7 @@ async function start(s: PatchStep): Promise<void> {
       return { cpuMs: cpu / count, gpuMs: gpuN ? gpu / gpuN : null, ...extra };
     },
   });
-  place(camera, VIEWS.high!, groundAt);
+  place(camera, at ? Object.values(views)[0]! : VIEWS.high!, groundAt);
   await draw.render();
   if (s.fly) fly(renderer, camera, draw, groundAt);
   window.__look.adapter = 'webgpu';
