@@ -20,7 +20,7 @@ from mathutils import Vector
 OUT = sys.argv[sys.argv.index("--") + 1:][0]
 S0, H0 = 7.515, 1.86
 MATS = ["gen_skin", "gen_glass", "gen_black", "gen_steel", "gen_store_white", "gen_seeker", "gen_seat", "gen_suit",
-        "gen_vest", "gen_harness", "gen_helmet", "gen_visor", "gen_mask", "gen_hud", "gen_band_yellow"]
+        "gen_vest", "gen_harness", "gen_helmet", "gen_visor", "gen_mask", "gen_hud", "gen_band_yellow", "gen_nozzle", "gen_liner"]
 M = {k: i for i, k in enumerate(MATS)}
 
 
@@ -169,6 +169,16 @@ def section(s):
     return [(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) for (x0, y0), (x1, y1) in zip(a_, b_)]
 
 
+def body_top(s, w):
+    """The body's surface height at station s, half-width w, on its upper side (from the section's top to the strake)."""
+    half = section(s)
+    up = half[:KA + KB - 1]
+    for (w0, h0), (w1, h1) in zip(up, up[1:]):
+        if (w0 - w) * (w1 - w) <= 0 and abs(w1 - w0) > 1e-6:
+            return h0 + (h1 - h0) * (w - w0) / (w1 - w0)
+    return up[-1][1] if w > up[-1][0] else up[0][1]
+
+
 def stations():
     """The loft's stations: close at the nose and round the canopy's ends and the intake, sparse along the middle."""
     out, s = [], TIP
@@ -239,7 +249,8 @@ def canopy(bm):
     rings, k = [], 13
     ss = [3.31 + (6.64 - 3.31) * i / 40 for i in range(41)]
     for s in ss:
-        zs, zt, w = smooth_table(ZT, s) - 0.02, smooth_table(CAN_TOP, s), lerp_table(CAN_W, s)
+        zt, w = smooth_table(CAN_TOP, s), lerp_table(CAN_W, s)
+        zs = body_top(s, w) - 0.01                                    # its foot on the body's own surface
         arc = superq(0, zs, w, max(zt - zs, 0.005), 2.3, 0, math.pi, k)
         rings.append([bm.verts.new(P(s, a, b)) for a, b in arc])
     loft(bm, rings, M["gen_glass"], closed=False)
@@ -266,21 +277,23 @@ def fairing(bm):
 
 
 def canopy_bow(bm):
-    """The canopy's bow between its forward and aft parts (s 5.53 to 5.59), and its sill rail along both sides: painted."""
+    """The canopy's frame: its bow between its forward and aft parts (its top at s 5.5, its foot 0.15 m ahead, the side
+    view), and along its foot a thin dark strip hugging the body, from the glass down onto the skin."""
     rings = []
-    for s in (5.50, 5.56):                                            # its top at s 5.5, its foot 0.15 m ahead (the side view)
-        zs, zt, w = smooth_table(ZT, s) - 0.02, smooth_table(CAN_TOP, s), lerp_table(CAN_W, s)
-        arc = superq(0, zs, w + 0.012, max(zt - zs, 0.005) + 0.012, 2.3, 0, math.pi, 13)
+    for s in (5.50, 5.545):
+        zt, w = smooth_table(CAN_TOP, s), lerp_table(CAN_W, s)
+        zs = body_top(s, w) - 0.01
+        arc = superq(0, zs, w + 0.008, max(zt - zs, 0.005) + 0.008, 2.3, 0, math.pi, 13)
         rings.append([bm.verts.new(P(s - 0.15 * (1 - (b - zs) / max(zt - zs, 0.01)), a, b)) for a, b in arc])
-    loft(bm, rings, M["gen_skin"], closed=False)
-    for side in (1, -1):                                              # the sill rails, a thin strip on the canopy's foot
-        rail_ = []
-        for s in [3.36 + (6.6 - 3.36) * i / 24 for i in range(25)]:
-            zs, w = smooth_table(ZT, s) - 0.02, lerp_table(CAN_W, s)
-            body_w = smooth_table(WT, s)                                # (down over the opening's cut edge, a clean strip)
-            rail_.append([bm.verts.new(P(s, side * max(w + 0.03, min(body_w, w + 0.09)), zs - 0.07)),
-                          bm.verts.new(P(s, side * (w + 0.016), zs)), bm.verts.new(P(s, side * (w + 0.012), zs + 0.05))])
-        loft(bm, rail_, M["gen_black"], closed=False)              # (the canopy's frame along its foot is dark)
+    loft(bm, rings, M["gen_black"], closed=False)
+    for side in (1, -1):
+        strip = []
+        for s in [3.36 + (6.6 - 3.36) * i / 32 for i in range(33)]:
+            w = lerp_table(CAN_W, s)
+            pts = [(w - 0.035, body_top(s, w - 0.035) + 0.004), (w + 0.006, body_top(s, w + 0.006) + 0.004),
+                   (w + 0.004, body_top(s, w) + 0.022)]
+            strip.append([bm.verts.new(P(s, side * a_, b_)) for a_, b_ in pts])
+        loft(bm, strip, M["gen_black"], closed=False)
 
 
 def blob(bm, c, r, mat, rot=0.0, n=12, rings=8, squash=None):
@@ -333,7 +346,7 @@ def cockpit(bm):
         wall = []
         for s in [3.55 + (5.95 - 3.55) * i / 16 for i in range(17)]:
             w = max(lerp_table(CAN_W, s) - 0.03, 0.05)
-            wall.append([bm.verts.new(P(s, sd * w, 2.08)), bm.verts.new(P(s, sd * w, smooth_table(ZT, s) - 0.01))])
+            wall.append([bm.verts.new(P(s, sd * w, 2.08)), bm.verts.new(P(s, sd * w, body_top(s, w + 0.03) - 0.01))])
         loft(bm, wall, M["gen_seat"], closed=False)
         box((4.95, sd * 0.30, 2.36), (0.7, 0.10, 0.05), M["gen_seat"])   # the side consoles
     box((5.95, 0.0, 2.4), (0.03, 0.62, 0.66), M["gen_seat"])         # the bulkhead behind the seat
@@ -352,24 +365,30 @@ def cockpit(bm):
     back = lambda u: (5.34 + 0.5 * math.sin(RECLINE) * u, 2.30 + 0.5 * math.cos(RECLINE) * u)   # (the pilot sits high: photos)
     s_, h_ = back(0.5)
     slab(bm, (s_ + 0.06, 0.0, h_), (0.12, 0.48, 0.58), M["gen_seat"], rot=-RECLINE)
-    s_, h_ = back(0.96)
-    slab(bm, (s_ + 0.06, 0.0, h_), (0.18, 0.38, 0.32), M["gen_seat"], rot=-RECLINE)   # the headbox, wide, under the glass
+    s_, h_ = back(0.96)                                                # the ACES II headbox: its block, its chamfered top,
+    slab(bm, (s_ + 0.07, 0.0, h_ - 0.03), (0.17, 0.38, 0.24), M["gen_seat"], rot=-RECLINE)   # its pad, the pack behind
+    slab(bm, (s_ + 0.10, 0.0, h_ + 0.11), (0.11, 0.34, 0.08), M["gen_seat"], rot=-RECLINE - math.radians(35))
+    slab(bm, (s_ - 0.02, 0.0, h_ - 0.02), (0.03, 0.26, 0.18), M["gen_black"], rot=-RECLINE)
+    slab(bm, (s_ + 0.19, 0.0, h_ - 0.10), (0.10, 0.36, 0.30), M["gen_seat"], rot=-RECLINE)
     slab(bm, (4.78, 0.0, 2.30), (0.05, 0.10, 0.10), M["gen_band_yellow"])
-    # the pilot, leaning back with the seat: chest and shoulders, the life vest, the harness, the arms
+    # the pilot, leaning back with the seat: the chest, the two shoulders, the life vest's lobes, the harness's straps
+    # over the shoulders and down the chest, the upper arms
     s_, h_ = back(0.62)
-    blob(bm, (s_ - 0.11, 0.0, h_), (0.15, 0.27, 0.27), M["gen_suit"], rot=RECLINE, n=14, rings=8)
-    blob(bm, (s_ - 0.16, 0.0, h_ - 0.02), (0.11, 0.22, 0.20), M["gen_vest"], rot=RECLINE, n=12, rings=6)
+    blob(bm, (s_ - 0.11, 0.0, h_ - 0.02), (0.14, 0.20, 0.26), M["gen_suit"], rot=RECLINE, n=16, rings=10)
     for sd in (1, -1):
-        slab(bm, (s_ - 0.22, sd * 0.10, h_ + 0.05), (0.02, 0.05, 0.34), M["gen_harness"], rot=-RECLINE)
-        blob(bm, (s_ - 0.20, sd * 0.24, h_ - 0.10), (0.20, 0.07, 0.07), M["gen_suit"], rot=math.radians(-20), n=8, rings=6)
+        blob(bm, (s_ - 0.08, sd * 0.17, h_ + 0.07), (0.11, 0.09, 0.07), M["gen_suit"], rot=RECLINE, n=12, rings=8)   # the shoulders
+        for t in range(4):                                            # a strap: over the shoulder, down the chest
+            u = t / 3
+            blob(bm, (s_ - 0.04 - 0.17 * u, sd * 0.11, h_ + 0.18 - 0.26 * u), (0.03, 0.03, 0.06), M["gen_harness"], rot=RECLINE * u, n=8, rings=5)
+        blob(bm, (s_ - 0.17, sd * 0.25, h_ - 0.10), (0.19, 0.065, 0.065), M["gen_suit"], rot=math.radians(-20), n=10, rings=7)
     # the neck, the helmet with its visor, the oxygen mask and its hose
     s_, h_ = back(0.98)
     blob(bm, (s_ - 0.13, 0.0, h_ - 0.11), (0.06, 0.06, 0.07), M["gen_suit"], n=8, rings=5)
     hc = (s_ - 0.15, 0.0, h_ + 0.02)
-    blob(bm, hc, (0.18, 0.155, 0.175), M["gen_helmet"], rot=RECLINE * 0.5, n=16, rings=10)
-    blob(bm, (hc[0] - 0.045, 0.0, hc[2] + 0.015), (0.15, 0.148, 0.12), M["gen_visor"], rot=RECLINE * 0.5, n=16, rings=8)
-    blob(bm, (hc[0] - 0.13, 0.0, hc[2] - 0.08), (0.06, 0.055, 0.06), M["gen_mask"], n=10, rings=6)
-    blob(bm, (hc[0] - 0.08, 0.05, hc[2] - 0.20), (0.035, 0.025, 0.09), M["gen_mask"], rot=math.radians(30), n=8, rings=5)
+    blob(bm, hc, (0.175, 0.15, 0.17), M["gen_helmet"], rot=RECLINE * 0.5, n=24, rings=14)            # the shell
+    blob(bm, (hc[0] - 0.07, 0.0, hc[2] - 0.005), (0.13, 0.142, 0.09), M["gen_visor"], rot=RECLINE * 0.5, n=20, rings=10)  # the visor down
+    blob(bm, (hc[0] - 0.135, 0.0, hc[2] - 0.085), (0.045, 0.045, 0.045), M["gen_mask"], n=12, rings=8)  # the mask
+    blob(bm, (hc[0] - 0.09, 0.05, hc[2] - 0.21), (0.03, 0.022, 0.09), M["gen_mask"], rot=math.radians(30), n=8, rings=6)
 
 
 # ---------------------------------------------------------------- the chin intake: outer skin, lip, duct, its dark end
@@ -514,13 +533,53 @@ def lathe(bm, prof, n, mat, at, axis_y=True, petals=0):
     return rings
 
 
+def shell_ring(bm, prof_out, prof_in, n, mat, at, a0=0.0, a1=2 * math.pi, cap=True, tip=0.0):
+    """A closed thin shell of revolution (or a sector of one, a0 to a1): its outer surface on prof_out [(s, r)], its
+    inner on prof_in, joined at both ends, so its faces all look outward from the solid (the inside of a tube looks in)."""
+    full = abs(a1 - a0 - 2 * math.pi) < 1e-6
+    k = n if full else n + 1
+
+    def ring(sv, r, last):                                            # (a sector's end pointed: its edges `tip` m shorter)
+        cut = lambda i: tip * abs(2 * i / n - 1) if last else 0.0
+        return [bm.verts.new(P(sv - cut(i), at[0] + r * math.cos(a0 + (a1 - a0) * i / n), at[1] + r * math.sin(a0 + (a1 - a0) * i / n))) for i in range(k)]
+    outer = [ring(sv, r, j == len(prof_out) - 1) for j, (sv, r) in enumerate(prof_out)]
+    inner = [ring(sv, r, j == len(prof_in) - 1) for j, (sv, r) in enumerate(prof_in)]
+    loft(bm, outer, mat, closed=full)
+    loft(bm, inner, mat, closed=full)
+    loft(bm, [outer[0], inner[0]], mat, closed=full)
+    loft(bm, [outer[-1], inner[-1]], mat, closed=full)
+    if not full:                                                      # a sector's two long edges
+        for j in (0, k - 1):
+            for A, B, C, D in zip([o[j] for o in outer], [o[j] for o in outer[1:]], [i_[j] for i_ in inner[1:]], [i_[j] for i_ in inner]):
+                bm.faces.new([A, B, C, D]).material_index = mat
+
+
 def nozzle(bm):
-    """The nozzle: its petals (32 ridges) converging to the exit, its dark inside, the flame holder's rings."""
-    c = (0, 1.86)
-    out = lathe(bm, [(13.95, 0.50), (14.2, 0.485), (14.45, 0.455), (14.62, 0.42)], 32, M["gen_steel"], c, petals=1)
-    inn = lathe(bm, [(14.62, 0.40), (14.45, 0.38), (14.15, 0.33)], 32, M["gen_black"], c)
-    loft(bm, [out[-1], inn[0]], M["gen_steel"])                       # the exit's rim
-    f = bm.faces.new(list(dict.fromkeys(inn[-1]))[::-1]); f.material_index = M["gen_black"]
+    """The F100's nozzle: 16 outer petals (the 'turkey feathers'), overlapping like scales and converging over the
+    exit; 16 inner, divergent petals in burnt metal; inside, the afterburner's liner (a heat-tinted tube with its
+    cooling rings), the flame holder's rings and struts, and the turbine's dark cone deep in."""
+    c = (0, 1.86); n_ = 24; da = 2 * math.pi / n_
+    for k in range(n_):                                               # the outer petals, every other one a layer higher,
+        lift = 0.010 if k % 2 else 0.0                                # converging, each ending in a point
+        a0, a1 = k * da - 0.05, (k + 1) * da + 0.05
+        r = lambda sv: 0.505 - 0.10 * max(0.0, sv - 14.12) / 0.58 + lift
+        prof = [(sv, r(sv)) for sv in (14.10, 14.30, 14.50, 14.70)]
+        shell_ring(bm, prof, [(sv, rv - 0.007) for sv, rv in prof], 4, M["gen_nozzle"], c, a0, a1, tip=0.06)
+    for k in range(n_):                                               # the inner, divergent petals
+        a0, a1 = k * da - 0.02, (k + 1) * da + 0.02
+        prof = [(14.40, 0.41), (14.60, 0.395), (14.73, 0.40)]
+        shell_ring(bm, prof, [(sv, rv - 0.008) for sv, rv in prof], 3, M["gen_nozzle"], c, a0, a1)
+    # the liner: a tube from the nozzle back to the flame holder, its cooling rings
+    shell_ring(bm, [(13.45, 0.42), (14.45, 0.42)], [(13.45, 0.40), (14.45, 0.40)], 32, M["gen_liner"], c)
+    for sv in (13.65, 13.85, 14.05, 14.25):
+        shell_ring(bm, [(sv, 0.40), (sv + 0.03, 0.40)], [(sv, 0.385), (sv + 0.03, 0.385)], 32, M["gen_nozzle"], c)
+    # the flame holder: two rings and eight struts; the turbine's cone behind them
+    for r0 in (0.27, 0.15):
+        shell_ring(bm, [(13.55, r0 + 0.02), (13.60, r0 + 0.02)], [(13.55, r0), (13.60, r0)], 24, M["gen_nozzle"], c)
+    for k in range(8):
+        a = k * math.pi / 4
+        shell_ring(bm, [(13.55, 0.40), (13.60, 0.40)], [(13.55, 0.06), (13.60, 0.06)], 1, M["gen_nozzle"], c, a - 0.03, a + 0.03)
+    lathe(bm, [(13.45, 0.40), (13.40, 0.30), (13.30, 0.05), (13.28, 0.0)], 24, M["gen_black"], c)
 
 
 def pitot(bm):

@@ -11,9 +11,9 @@ low-poly F-16 on 2026-11-30 (the owner: the models at least as good as Wargame A
 
 | Level | Triangles | What is in it |
 |---|---|---|
-| `near` | 25,534 | every node below, the cockpit and pilot under the canopy |
-| `middle` | 3,142 | the same nodes, simplified from the near level (its texture layout kept) |
-| `far` | 493 | the airframe and its surfaces; no pylons, launchers or stores |
+| `near` | 31,984 | every node below, the cockpit and pilot under the canopy, the nozzle's petals and liner |
+| `middle` | 3,171 | the same nodes, simplified from the near level (its texture layout kept) |
+| `far` | 495 | the airframe and its surfaces; no pylons, launchers or stores |
 
 - **Axes:** glTF +Y up, forward −Z, +X the aircraft's right. The origin is at the middle of its length on the
   fuselage's axis. There is no gear: it is always flying.
@@ -56,7 +56,11 @@ line 46). Each profile is measured from the three-view (`tools/measure.py`):
 - the canopy from its own outline, the chin intake hollow and raked.
 
 The wings, tailplanes and fin are thin NACA-section surfaces on the measured planforms. The tailplanes have their 10°
-anhedral. The ventral fins are canted 15°. The nozzle has its petals, and the pitot its probe.
+anhedral. The ventral fins are canted 15°. The pitot has its probe.
+
+The nozzle is the F100's: 24 outer petals overlapping like scales, converging and ending in points; 24 inner,
+divergent petals in burnt metal; inside, the afterburner liner with its cooling rings, the flame holder's rings and
+struts, and the turbine's dark cone (each part a closed thin shell, so its faces look the right way).
 
 The drawing's span is 7 % short of its length, so the lateral sizes are scaled to the real 9.45 m span on their own.
 
@@ -65,8 +69,8 @@ stores, the gear and the pitot masked):
 
 | View | Agreement |
 |---|---|
-| Side | 0.955 |
-| Top | 0.977 |
+| Side | 0.953 |
+| Top | 0.979 |
 
 ## The look
 
@@ -78,9 +82,9 @@ stores, the gear and the pitot masked):
 - **Panels:** the three-view's own panel lines (`tools/panel_maps.py` → `f16_panels_plan.png`, `f16_panels_side.png`).
   - **Projection:** the plan view's lines go on the faces looking up or down, the side view's on those looking
     sideways, blended by the normal.
-  - **The bake:** lines 2 cm wide, so they read at 1024 texels and at shelf size, dark in recessed grooves (in the
-    normal map), with rivet rows 22 mm either side at 32 mm.
-  - **Patches:** each panel its own tone (±22 %) and sheen.
+  - **The bake:** lines 1.2 cm wide, each as strong as it is long (long seams full, short ones faint, under 0.3 m
+    left out), recessed grooves in the normal map; rivet rows 20 mm either side of the long seams, at 32 mm.
+  - **Patches:** each panel its own tone (±14 %) and sheen.
   - **Grime:** run aft from the seams on the upper faces, up to about half a metre.
 - **Weathering:** soot aft over the nozzle, grime streaks along the belly, edge wear, the occlusion baked.
 - **Markings:** low visibility, light grey on the dark topside, dark grey elsewhere:
@@ -109,4 +113,4 @@ The adoption takes about 2.5 minutes on the RTX 5080.
 ## Packing
 
 `tools/bake/pack.ts` packs it with the other aircraft at 1024 texels (`VEHICLE_TEXELS`): the owner kept 1024 on
-2026-11-30. The packed file is 1.38 MB; its three maps take about 4 MB of GPU memory (BC7, with mipmaps).
+2026-11-30. The packed file is 1.8 MB; its three maps take about 4 MB of GPU memory (BC7, with mipmaps).

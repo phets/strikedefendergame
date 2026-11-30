@@ -37,7 +37,7 @@
   }
  },
  "levels": {
-  "near": 30000,
+  "near": 40000,
   "middle": 3000,
   "far": 500
  },
@@ -443,9 +443,9 @@
      ]
     },
     "colour": [
-     148,
-     154,
-     160
+     118,
+     124,
+     130
     ]
    },
    {
@@ -468,9 +468,9 @@
      ]
     },
     "colour": [
-     148,
-     154,
-     160
+     118,
+     124,
+     130
     ]
    },
    {
@@ -719,7 +719,7 @@
   }
  },
  "normalStrength": 0.1,
- "grime": 0.1,
+ "grime": 0.05,
  "inGameFrame": true,
  "atlas": "shared",
  "panelMaps": {
@@ -743,13 +743,13 @@
   }
  },
  "panelLook": {
-  "tone": 0.22,
-  "lineDark": 0.8,
+  "tone": 0.14,
+  "lineDark": 0.5,
   "seamGrime": 0.45,
   "seamRun": 0.08,
   "seamRunSteps": 6,
   "sheen": 0.16,
-  "rivet": 0.4,
+  "rivet": 0.25,
   "bump": 1.0,
   "depth": 0.0025
  },
@@ -812,6 +812,20 @@
    110,
    100,
    0.1
+  ],
+  "nozzle": [
+   74,
+   68,
+   62,
+   0.55,
+   0.6
+  ],
+  "liner": [
+   150,
+   136,
+   112,
+   0.65,
+   0.3
   ]
  }
 }

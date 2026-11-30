@@ -21,6 +21,8 @@ const VIEWS = {
   under: 'az=150&el=-18&dist=22&fov=32&ahead=0.5&bank=-15',
   rear34: 'az=38&el=22&dist=19&fov=34&ahead=-0.5&look=0.2',
   cockpit: 'az=118&el=14&dist=5.2&fov=30&ahead=2.6&look=0.75',
+  cockpitRear: 'az=20&el=22&dist=6&fov=30&ahead=2.4&look=0.9',
+  nozzle: 'az=24&el=8&dist=14&fov=16&ahead=-7.0&look=0',
 };
 const FRAME_MS = 400, FRAMES = 30;
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5411, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });

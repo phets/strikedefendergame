@@ -6,8 +6,8 @@ faces looking up or down, the side view's onto the faces looking sideways.
 
 Writes f16_panels_plan.png and f16_panels_side.png beside adopt.json, PPM pixels a metre (row 0 the far +y or +z
 edge), each RGB:
-- R the panel lines (white on black), LINE metres wide;
-- G the rivet rows: dots every RIVET metres, OFFSET metres either side of each line;
+- R the panel lines (white on black), LINE metres wide, each as strong as it is long (SHORTEST, MIDDLE, LONG);
+- G the rivet rows: dots every RIVET metres, OFFSET metres either side of each long seam;
 - B each panel's own tone, a random value per region the lines enclose (the touch-up paint's patchiness).
 Their extents in the game's frame are printed for adopt.json.
 """
@@ -17,7 +17,10 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 J = json.load(open(os.path.join(HERE, "..", "reference", "f16_threeview.json"), encoding="utf-8"))
 PPM = 400                                                            # pixels a metre
-LINE, RIVET, OFFSET = 0.02, 0.032, 0.022
+LINE, RIVET, OFFSET = 0.012, 0.032, 0.02
+# each line's strength by its length (the lead, 2026-11-30: the grid too heavy and too even): the long seams full, the
+# middling half, the short ones faint, those under SHORTEST left out; rivets along the long seams only
+SHORTEST, MIDDLE, LONG = 0.3, 1.0, 3.0
 LENGTH, SPAN, HEIGHT = 15.03, 9.45, 5.09
 S0, H0 = 7.515, 1.86
 # the side view's parts that are not on the skin's sides: the gear, its wheels and doors (under h 0.93 outside the
@@ -55,8 +58,14 @@ def draw(lines, ext, name, mirror_x=False):
     L = Image.new("L", (W, H), 0); dl = ImageDraw.Draw(L)
     R = Image.new("L", (W, H), 0); dr = ImageDraw.Draw(R)
     for pl in lines:
+        length = sum(math.hypot(c - a, d - b) for (a, b), (c, d) in zip(pl, pl[1:]))
+        if length < SHORTEST:
+            continue
+        strength = 255 if length >= LONG else 165 if length >= MIDDLE else 90
         for q in ([pl] + ([[(-a, b) for a, b in pl]] if mirror_x else [])):
-            dl.line([px(a, b) for a, b in q], fill=255, width=max(1, round(LINE * PPM)))
+            dl.line([px(a, b) for a, b in q], fill=strength, width=max(1, round(LINE * PPM)))
+            if length < LONG:
+                continue
             for (a, b), (c, d) in zip(q, q[1:]):                      # the rivets either side, along each segment
                 seg = math.hypot(c - a, d - b)
                 if seg < 1e-6:

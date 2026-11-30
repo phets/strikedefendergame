@@ -654,8 +654,9 @@ def material(src):
     elif kind in STORE_COL:
         col_ = lin(STORE_COL[kind]); rough = 0.25 if kind == "seeker" else 0.55
     elif kind in CFG.get("kindColours", {}):                          # a generated part's own colour and roughness
-        kc_ = CFG["kindColours"][kind]
+        kc_ = CFG["kindColours"][kind]                                # (r, g, b, roughness, metalness)
         col_, rough = lin(kc_[:3]), kc_[3] if len(kc_) > 3 else 0.6
+        metal = kc_[4] if len(kc_) > 4 else 0.0
     # the source's drawn detail: its texture's brightness over its mean, by its own uv
     im = next((x.image for x in src.node_tree.nodes if x.type == "TEX_IMAGE"), None) if src.use_nodes else None
     if im and kind == "paint":
