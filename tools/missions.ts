@@ -4,7 +4,8 @@
 // runs (quartiles) and how often it is met, so the thresholds can be set where the last star is out of reach without
 // the upgrade and within reach with it (the owner: "Gaining the last star must require an upgrade"). The player has the
 // chapter's start and the types the mission expects (its `expects`). Not part of the check (minutes):
-// npx vite-node tools/missions.ts [runs] [mission ids...]
+// npx vite-node tools/missions.ts [runs] [--bmp2] [mission ids...]
+// (--bmp2: every wave's first t72 a BMP-2, which drops its squad into the buildings it reaches: src/rules/dismount.ts.)
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
 import { lookBalance, step, type Balance } from '../src/rules/battle';
@@ -18,7 +19,10 @@ import { ALL_CHAPTERS, CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions'
 import { withNode } from '../src/rules/trees';
 
 const B = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
-const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a));
+const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a) && !a.startsWith('--'));
+const BMP2 = process.argv.includes('--bmp2');
+/** Mission `m`, with --bmp2 each wave's first t72 a BMP-2. */
+const asFlagged = (m: Mission): Mission => (BMP2 ? { ...m, waves: { ...m.waves, list: m.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? 'bmp2' : t)) }; }) } } : m);
 /** The roads of chapter `c`'s area, read once. */
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set(c.area, (g = roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads))); return g; };
@@ -29,7 +33,7 @@ const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'lin
 /** One run of mission `m`: won or not, and each condition's figure and whether it was met. */
 export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, withUpgrade: boolean) {
   const had = [...OUTER.roster.start, ...(m.expects ?? [])], table = withUpgrade && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
-  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c)), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...asFlagged(m), seed }, had, placesOf(c)), t = newTally(s);
   for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)) };
 }

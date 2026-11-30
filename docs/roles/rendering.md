@@ -111,7 +111,9 @@ This game is WebGPU (HOUSE-RULES 0).
   behind it (`softAgainstScene`, three's `viewportLinearDepth`: one depth copy a pass). Pictures by
   `tools/smokeLookShots.mjs` (two builds, the same strikes, paused, the same cameras and an orbit). Trap: today's geisa-1
   first wave does not reach 8 vehicles for minutes; a tool waiting for 8 sat until its `timeout` killed the browser,
-  which Playwright reports as "Target crashed" (it is not a crash).
+  which Playwright reports as "Target crashed" (it is not a crash). Low cameras (the lead's orbit views): the column's nearest cards hung between the camera and the town, thin
+  and wider than the screen's top, a ceiling of round outlines; cards now fade out within about one and a half of their
+  widths of the camera (`softAgainstScene`), and the column's own rim falls off wider (`blastLayers.ts` column).
 
 - **The world behind the table, and its hitch** (`look/table-frames`, the lead's start-to-battle and #312's table
   frames, 2026-11-30). Headless runs of the look file read `window.__look.stages` (no profiler: its 0.5 ms
