@@ -14,7 +14,7 @@ Short on purpose. This is a video game: a tower defence in 1985 at Point Alpha w
    import neither three nor the page.
 2. **One ground.** The rules and the picture read the same area package (`areas/<id>/`) through `src/area`. Its
    format changes only by agreement between the game track and the engine track, in a PR both look at.
-3. **Balance before realism.** Every number a player would feel lives in one table (`src/balance.json`), each weapon's pattern shape among them (stick, cluster, point, salvo, strafe: `src/rules/pattern.ts`). Sizes and speeds are faked freely
+3. **Balance before realism.** Every number a player would feel lives in one table (`src/balance.json`), each weapon's pattern shape among them (stick, cluster, point, salvo, strafe, barrage: `src/rules/pattern.ts`). Sizes and speeds are faked freely
    wherever that reads and plays better.
 4. **The check:** `npm run check` (lint, types and build, the rules' tests, a headless smoke), under 3 minutes. It
    runs in the pre-push hook (`npm run hooks` installs it). Never skip hooks, never force-push.
