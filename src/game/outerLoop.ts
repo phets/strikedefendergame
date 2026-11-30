@@ -189,7 +189,7 @@ function positionsOn(place: Place, table: Balance, g: Progress): PositionPose[] 
   const seen = new Set<string>(), out: PositionPose[] = [];
   for (const c of CHAPTERS) for (const id of c.missions) {
     if (!isSamePlace(placeOf(id), place)) continue;
-    positionsOf(missionBalance(withTrees(table, TREES, g), MISSIONS[id]!, g.unlocked, c.offers)).forEach((q, k) => {
+    positionsOf(missionBalance(withTrees(table, TREES, g), MISSIONS[id]!, g.unlocked)).forEach((q, k) => {
       const key = `${q.x},${q.y}`;
       if (!seen.has(key)) { seen.add(key); out.push({ id: k ? q.id ?? `p${k}` : 'p0', x: q.x, y: q.y, radius: q.radius, hold: 1, inside: 0 }); }
     });
@@ -214,7 +214,7 @@ function playOf(store: Store, g: Progress, id: string, table: Balance, onward: O
   const m = MISSIONS[id], c = chapterOf(id);
   if (!m || !c) return undefined;
   // The unit trees the player has bought first, then the chapter's upgrades over them.
-  Object.assign(table, missionBalance(withTrees(table, TREES, g), m, g.unlocked, c.offers));
+  Object.assign(table, missionBalance(withTrees(table, TREES, g), m, g.unlocked));
   showScreen({ is: 'mission', id: m.id });
   // The mission played, for the checks (tools/smokeOwner.mjs): from the table, the page's address does not name it.
   document.body.dataset.mission = m.id;

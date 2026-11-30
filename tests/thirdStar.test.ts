@@ -31,7 +31,7 @@ const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/house
 /** Whether a run of `m` by `how` won with every star, with or without its upgrade. */
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {
   const had = [...(c.start ?? []), ...(m.expects ?? [])], table = up && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
-  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, c.offers, placesOf(c)), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c)), t = newTally(s);
   for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);
