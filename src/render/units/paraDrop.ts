@@ -51,15 +51,18 @@ const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0, fall: 
 /** The least sizes on the screen, px: a canopy's span (8.1 m), a chute's length (8 m), a held house's flag (2.3 m);
  * how far past its own size the flag may grow (it must not tower over its house). */
 const LEAST = { canopy: 34, canopySpan: 8.1, chute: 24, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
+/** A nest's least sizes on the screen, px: its flag (larger than ours: the enemy's ring tints the ground round it) and
+ * its SAM set (3D Models' nest.glb, about 1.8 m long); how far past their own size each may grow. */
+const NEST_LEAST = { flag: 28, flagMost: 7, sam: 18, samLength: 1.8, samMost: 6 } as const;
 /** The cloth's wave: how far it swings, m, its speed, rad/s, and its waves along it. */
 const WAVE = { reach: 0.12, speed: 5, along: 7 } as const;
 
-const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.url).href, cloth: new URL('../../../packed/props/chute_ground.glb', import.meta.url).href, kit: new URL('../../../packed/props/occupied.glb', import.meta.url).href };
+const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.url).href, cloth: new URL('../../../packed/props/chute_ground.glb', import.meta.url).href, kit: new URL('../../../packed/props/occupied.glb', import.meta.url).href, nest: new URL('../../../packed/props/nest.glb', import.meta.url).href };
 
 /** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt`; `update` puts them where the frame's
  * drops, chutes and held houses are. */
 export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number) {
-  const [canopyFile, clothFile, kitFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit)]);
+  const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit), gltfLoader().loadAsync(files.nest)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
   scene.add(group);
@@ -78,6 +81,10 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
       if (!red.has(src)) { const c = src.clone(); c.color.setRGB(NEST.flag[0], NEST.flag[1], NEST.flag[2]); if (c.map) c.map = null; red.set(src, c); }
       m.material = red.get(src)!;
     });
+    // The SAM team's set (3D Models', #333: the launcher on its stand, its crate and spare round, no one).
+    const sam = nestFile.scene.clone(true);
+    sam.name = 'sam';
+    g.add(sam);
     g.userData.kind = 'nest';
     return g;
   }, group);
@@ -135,8 +142,15 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
       for (const h of nests) {
         const g = enemyKits.take(h.id);
         placeKit(g, { ...h, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
-        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, h.roof)) / (LEAST.flagHeight * LOOK.scale)));
-        flag.scale.multiplyScalar(grow);
+        // The set on the roof's middle, aimed out with the front wall; the flag a third of the way along the ridge
+        // (beside the set, not hidden by it); each kept to its least size on the screen.
+        const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, sn = 0] = h.box, long = hx >= hy, along = long ? { x: c, y: sn } : { x: -sn, y: c }, mpp = perPx(cx, cy, h.roof);
+        const flag = g.getObjectByName('flag')!, sam = g.getObjectByName('sam')!, half = (long ? hx : hy) * 0.35;
+        flag.position.set(cx + along.x * half, h.roof, -(cy + along.y * half));
+        flag.scale.multiplyScalar(Math.min(NEST_LEAST.flagMost, Math.max(1, (NEST_LEAST.flag * mpp) / (LEAST.flagHeight * LOOK.scale))));
+        sam.position.set(cx, h.roof, -cy);
+        sam.rotation.set(0, flag.rotation.y, 0);
+        sam.scale.setScalar(LOOK.scale * Math.min(NEST_LEAST.samMost, Math.max(1, (NEST_LEAST.sam * mpp) / (NEST_LEAST.samLength * LOOK.scale))));
         const seen = runs.get(h.id);
         // (Seen again from the start: a restart's clock went back.)
         if (!seen || t < seen.t0) runs.set(h.id, { t0: t, from: h.from, door: doorOf(h) });
