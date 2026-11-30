@@ -39,11 +39,17 @@ const walk = dir => readdirSync(dir).flatMap(f => { const p = join(dir, f); retu
 // A file the build already emitted (the same bytes) is named once and its other key points at it.
 // The area played first (the first chapter's: src/missions/outer.json, its chapter.json), whose files go in the main
 // payload; each other area's files, known by their bytes, in that area's own.
-const firstChapter = JSON.parse(readFileSync('src/missions/outer.json', 'utf8')).chapters[0];
-const FIRST_AREA = JSON.parse(readFileSync(`src/missions/${firstChapter}/chapter.json`, 'utf8')).area;
+const chapters = JSON.parse(readFileSync('src/missions/outer.json', 'utf8')).chapters;
+const FIRST_AREA = JSON.parse(readFileSync(`src/missions/${chapters[0]}/chapter.json`, 'utf8')).area;
+// The areas a chapter plays: only theirs ride in the page. An area baked ahead of its chapter (the Harz, chapter 3,
+// 2026-11-30: 14 MB more in the owner's file, 90.6 to 104.5 MB, and his start the slower) stays out until its chapter
+// is in outer.json.
+const PLAYED = new Set(chapters.map(c => JSON.parse(readFileSync(`src/missions/${c}/chapter.json`, 'utf8')).area));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const areaOf = new Map();
 for (const id of readdirSync('areas')) if (id !== FIRST_AREA) for (const p of walk(join('areas', id))) areaOf.set(sha(readFileSync(p)), id);
+/** An area no chapter plays (its files left out of the page). */
+const isUnplayed = id => !!id && !PLAYED.has(id);
 // (A file the first area has too, the same bytes, stays in the main payload.)
 for (const p of walk(join('areas', FIRST_AREA))) areaOf.delete(sha(readFileSync(p)));
 /** The payloads: the main one (''), and one an area other than the first's; a file the build emitted twice (the same
@@ -51,6 +57,7 @@ for (const p of walk(join('areas', FIRST_AREA))) areaOf.delete(sha(readFileSync(
 const payloads = new Map([['', { files: {}, alias: {}, emitted: new Map() }]]);
 const add = (key, path) => {
   const bytes = readFileSync(path), group = (!key.includes('/') && areaOf.get(sha(bytes))) || '';
+  if (isUnplayed(group)) return;
   if (!payloads.has(group)) payloads.set(group, { files: {}, alias: {}, emitted: new Map() });
   const g = payloads.get(group), same = g.emitted.get(bytes.length)?.find(e => readFileSync(e.path).equals(bytes));
   if (same) { g.alias[key] = same.key; return; }
