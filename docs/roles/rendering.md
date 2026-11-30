@@ -88,6 +88,18 @@ This game is WebGPU (HOUSE-RULES 0).
   (call `storageInstances` on it before its first draw); the shelf's pool is used once a page (a later battle's stand
   builds its node material again, its pipelines and textures already made).
 
+- **Busy-minute spikes, part 2** (`look/busy-gpu`). Each pass's GPU time (a measurement build with `trackTimestamp`):
+  median 6.3 ms, worst 7.3, so the card's own work is not what makes a frame slow. Two causes left: the collector's
+  pauses (5 to 7 ms; the minute allocated ~21.7 GB, ~1 MB a frame: the streaks' and planes' Vector3/Matrix4 sums 9.4 GB,
+  the marks' lists and tiles 2.9 GB, the smoke's compose 1.4 GB) and queue writes waiting 3 to 8 ms on Chrome's GPU
+  process. The streaks are now written as plain numbers into the instance array (`flightFx.ts`), the puffs through
+  `facing.ts` (the camera's turn once a frame), the marks reuse their lists and send only the rows in use
+  (`uploadRows`, `uploadUsed.ts`; three's WebGPU backend ignores `updateRanges` on textures, so the image is cut to the
+  rows and given back whole in `onUpdate`). The minute's sampled allocation 21.8 → 7.4 GB (unminified builds); the
+  largest left is the burning units' update (~0.8 GB: an object a fire a frame). Still open: ~920 uniform writes a frame (three's per-object groups for the
+  moving units' parts, in every pass); next lever, fewer objects per unit (instancing or merged parts). Trap: measuring
+  on this shared computer, a median far above 7 ms means another session's browser was on the card: discard the run.
+
 - **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
   notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but
   a gun's, at 1.6× the old fireball width, with the glare (`glare.ts`). Measured on the 5080: the busy minute
