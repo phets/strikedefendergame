@@ -47,13 +47,13 @@ import type { Handover, TableControls, TableOpening, TableScreen } from '../../g
 import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
-import { uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
+import { boundInSlices, uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
 import { RUNGS } from '../../render/look/quality';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { sweepOn, type BuildSweep } from './buildSweep';
-import { EXAGGERATION, nextFrame, RELIEF_MARK, WORLD_GAIN } from './relief';
+import { EXAGGERATION, RELIEF_MARK, WORLD_GAIN } from './relief';
 import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
@@ -209,21 +209,6 @@ function seatsOf(chapters: readonly Chapter[], models: Readonly<Record<string, C
     return { chapter: c, n: k + 1, name: models[c.id]?.name ?? c.name ?? c.id.toUpperCase(), state: isOpen ? 'open' : 'locked', ...(before ? { stars: before.stars, need: before.need } : {}) };
   });
   return [...made, ...Array.from({ length: TO_COME }, (_, j): Seat => ({ n: chapters.length + j + 1, name: '', state: 'coming' }))];
-}
-
-/** The longest the bounds are worked out before the page draws a frame, ms (boundInSlices). */
-const BOUND_SLICE_MS = 4;
-
-/** Every mesh's bounds in `scenes` worked out now, a few at a time between frames: the first draw works out each one
- * it lacks (to cull it), and over the relief's and the sheets' large geometries that held one frame for 27 ms. */
-async function boundInSlices(scenes: readonly THREE.Object3D[]): Promise<void> {
-  const geometries = new Set<THREE.BufferGeometry>();
-  for (const s of scenes) s.traverse(o => { const g = (o as THREE.Mesh).geometry; if ((o as THREE.Mesh).isMesh && g && !g.boundingSphere) geometries.add(g); });
-  let from = performance.now();
-  for (const g of geometries) {
-    if (performance.now() - from > BOUND_SLICE_MS) { await nextFrame(); from = performance.now(); }
-    g.computeBoundingSphere();
-  }
 }
 
 /** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `b`
