@@ -4,7 +4,8 @@
 // on the GPU, closed at the end.
 //
 //   node tools/aircraftShots.mjs <out folder> [model id, f16] [card template, viper] [mission, geisa-1]
-//   (FILE=f16_2048: the close views of another packing of it; CLOSE_ONLY=1: the close views alone; BG: a backdrop's URL)
+//   (FILE=f16_2048: the close views of another packing of it; CLOSE_ONLY=1: the close views alone; BG: a backdrop's URL;
+//   VIEW_<name>: that view's query instead, as for a cockpit further forward)
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -36,7 +37,7 @@ try {
   const bg = process.env.BG ? `&bg=${encodeURIComponent(process.env.BG)}` : '', file = process.env.FILE ? `&file=${process.env.FILE}` : '', tag = process.env.FILE ?? id;
   for (const [name, view] of process.env.BATTLE_ONLY ? [] : Object.entries(VIEWS)) {
     {                                                                 // (the canopy as the file has it: glass since 2026-11-30)
-      await page.goto(`${base}/look/aircraft.html?id=${id}&${view}${bg}${file}`, { waitUntil: 'load', timeout: 120000 });
+      await page.goto(`${base}/look/aircraft.html?id=${id}&${process.env[`VIEW_${name}`] ?? view}${bg}${file}`, { waitUntil: 'load', timeout: 120000 });
       await page.waitForFunction(() => window.__shot?.ready, null, { timeout: 120000 });
       await page.screenshot({ path: join(out, `${tag}-${name}.png`) });
       console.log(`aircraftShots: ${tag}-${name}.png`);

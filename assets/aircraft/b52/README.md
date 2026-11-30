@@ -32,11 +32,14 @@ from bohmerang's "Boeing B-52 Stratofortress" (CC BY 4.0, the owner's find), ado
 
 ## The look
 
-- **Paint:** the 1985 strategic camouflage: FS 34086 green and FS 36081 grey in large soft patches over FS 36118 grey
-  undersides, dark and low in contrast as the photos of the time show it. A warm grade keeps it olive under the sky's
-  light. References: the notes' `models/b52/refs` (PAINT.md, SOURCES.md).
+- **Paint:** the 1985 strategic camouflage: FS 34086 green and FS 36081 grey in large patches over FS 36118 grey
+  undersides. The patches come from the pattern maps in `paint/` (`make_pattern.py`, a fixed seed: each patch one flat
+  colour with a clean soft edge, about 7 m across) and are laid by the adoption's `pattern`. One warm olive palette on
+  the wings and the fuselage alike, dark and low in contrast as the photos of the time show it, and a matter paint
+  (`roughBase` 0.8) so the wide wing tops don't turn sky-blue at a grazing look. References: the notes'
+  `models/b52/refs` (PAINT.md, SOURCES.md).
 - **Detail:** the source's own panel lines and rivets under the paint; no grain, light grime and chips.
-- **Markings:** low visibility in black: the national insignia on the upper left and lower right wing; USAF and the
+- **Markings:** low visibility in light grey, as in the photos: the national insignia on the upper left and lower right wing; USAF and the
   serial 92564 on both faces of the fin.
 - **Crew:** the pilot and co-pilot side by side behind the windows (flight suit, helmet, dark visor), on their seats;
   the cockpit's interior dark behind them.
@@ -44,6 +47,7 @@ from bohmerang's "Boeing B-52 Stratofortress" (CC BY 4.0, the owner's find), ado
 ## Making it again
 
 ```
+python assets/aircraft/b52/paint/make_pattern.py assets/aircraft/b52/paint
 blender -b --factory-startup --disable-autoexec <B-52.blend> -P assets/aircraft/b52/tools/prep_source.py -- <absolute path to assets/aircraft/b52/source/b52_bohmerang.glb>
 blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- <absolute path to assets/aircraft/b52/adopt.json> <CC0 folder> <absolute path to assets/aircraft/b52>
 ```

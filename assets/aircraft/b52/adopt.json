@@ -62,23 +62,20 @@
   "height": 12.4
  },
  "scheme": {
-  "camo": [
-   [
-    44,
-    50,
-    38
-   ],
-   [
-    48,
-    50,
-    50
-   ]
+  "top": [
+   40,
+   54,
+   34
   ],
-  "camoScale": 0.045,
+  "side": [
+   40,
+   54,
+   34
+  ],
   "under": [
-   56,
-   60,
-   62
+   40,
+   54,
+   34
   ]
  },
  "glass": {
@@ -92,8 +89,8 @@
   "roughness": 0.04
  },
  "grain": 0.0,
- "grime": 0.02,
- "chips": 0.15,
+ "grime": 0.0,
+ "chips": 0.12,
  "normalStrength": 0.05,
  "credit": "\"Boeing B-52 Stratofortress\" by bohmerang (sketchfab.com/bohmerang), CC BY 4.0, sketchfab.com/3d-models/boeing-b-52-stratofortress-38b0c64bd552431394efa8625d7f5144; its .blend exported to glTF as it is (source/), conventional bombs of the build's own, repainted",
  "about": "B-52 (1985), a video game asset: bohmerang's B-52 adopted untouched (source/, the owner's find of 2026-11-30), scaled evenly to the real length, packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. The canopy's glass its own node on a blended material. Stores: two heavy stores adapter beams under the inner wings, each with twelve M117 (extras.weapon m117, extras.round 1: the stick goes together). One paint set in the 1985 strategic camouflage (FS 34086 green and FS 36081 grey over FS 36118 grey; the notes' models/b52/refs/PAINT.md); the A-10's damage mask. size: the real aircraft in metres.",
@@ -589,9 +586,9 @@
  },
  "finish": {
   "markColour": [
-   22,
-   22,
-   20
+   112,
+   116,
+   118
   ],
   "markings": [
    {
@@ -601,8 +598,8 @@
      -17.9,
      -4.61
     ],
-    "r": 1.0,
-    "stroke": 0.07,
+    "r": 1.3,
+    "stroke": 0.08,
     "where": {
      "x": [
       -24,
@@ -617,8 +614,8 @@
      -17.9,
      -4.61
     ],
-    "r": 1.0,
-    "stroke": 0.07,
+    "r": 1.3,
+    "stroke": 0.08,
     "where": {
      "x": [
       12,
@@ -631,10 +628,10 @@
     "face": "right",
     "text": "USAF",
     "at": [
-     -19.35,
-     5.22
+     -20.3,
+     7.3
     ],
-    "height": 0.6,
+    "height": 0.45,
     "stroke": 0.2,
     "where": {
      "x": [
@@ -648,10 +645,10 @@
     "face": "left",
     "text": "USAF",
     "at": [
-     16.86,
-     5.22
+     18.75,
+     7.3
     ],
-    "height": 0.6,
+    "height": 0.45,
     "stroke": 0.2,
     "where": {
      "x": [
@@ -665,11 +662,11 @@
     "face": "right",
     "text": "92564",
     "at": [
-     -18.95,
-     4.42
+     -20.3,
+     6.55
     ],
     "height": 0.45,
-    "stroke": 0.2,
+    "stroke": 0.15,
     "where": {
      "x": [
       0.1,
@@ -682,11 +679,11 @@
     "face": "left",
     "text": "92564",
     "at": [
-     16.86,
-     4.42
+     18.3,
+     6.55
     ],
     "height": 0.45,
-    "stroke": 0.2,
+    "stroke": 0.15,
     "where": {
      "x": [
       -0.5,
@@ -696,9 +693,138 @@
    }
   ],
   "grade": [
-   1.08,
+   1.04,
    1.0,
-   0.84
+   0.92
   ]
- }
+ },
+ "pattern": {
+  "colours": {
+   "FS34086": [
+    60,
+    90,
+    50
+   ],
+   "FS36081": [
+    90,
+    90,
+    95
+   ],
+   "FS36118": [
+    170,
+    175,
+    180
+   ]
+  },
+  "paint": {
+   "FS34086": [
+    42,
+    54,
+    32
+   ],
+   "FS36081": [
+    58,
+    60,
+    46
+   ],
+   "FS36118": [
+    62,
+    64,
+    54
+   ]
+  },
+  "smooth": 2,
+  "views": [
+   {
+    "image": "paint/b52_left.png",
+    "normal": [
+     -1,
+     0,
+     0
+    ],
+    "a": "-y",
+    "b": "z",
+    "extent": [
+     -24.25,
+     -2.1,
+     24.25,
+     9.0
+    ],
+    "priority": 0.15
+   },
+   {
+    "image": "paint/b52_right.png",
+    "normal": [
+     1,
+     0,
+     0
+    ],
+    "a": "y",
+    "b": "z",
+    "extent": [
+     -24.25,
+     -2.1,
+     24.25,
+     9.0
+    ],
+    "priority": 0.15
+   },
+   {
+    "image": "paint/b52_top.png",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "a": "-x",
+    "b": "-y",
+    "extent": [
+     -27.85,
+     -24.25,
+     27.85,
+     24.25
+    ]
+   },
+   {
+    "image": "paint/b52_bottom.png",
+    "normal": [
+     0,
+     0,
+     -1
+    ],
+    "a": "-x",
+    "b": "y",
+    "extent": [
+     -27.85,
+     -24.25,
+     27.85,
+     24.25
+    ]
+   }
+  ]
+ },
+ "detail": [
+  0.8,
+  1.0
+ ],
+ "texelBoostWhere": [
+  {
+   "where": {
+    "ax": [
+     0,
+     0.6
+    ],
+    "y": [
+     -21,
+     -12
+    ],
+    "z": [
+     1.0,
+     9.5
+    ]
+   },
+   "k": 4.0
+  }
+ ],
+ "roughBase": 0.8
 }
