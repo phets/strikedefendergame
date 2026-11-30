@@ -19,6 +19,7 @@ import { cameraPosition, float, max, normalView, normalWorld, normalize, positio
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
 import { aircraftSkin, glassUnderSky } from './aircraftSkin';
+import { mergeStill } from './mergeStill';
 import { modelOf } from './modelIds';
 
 export { MODEL_OF, modelOf } from './modelIds';
@@ -80,6 +81,20 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       }
       m.material = rimmed.get(src)!;
     });
+    // Its gear up, as it flies (3D MODELS: each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the
+    // legs up and the doors shut; the cards' portraits fold it the same way): once, on the model, before its still parts
+    // are merged and it is cloned.
+    source.traverse(o => {
+      const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
+      if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
+    });
+    // Each level's still parts one mesh a material (mergeStill.ts): what shows, hides or turns on its own kept, a store,
+    // a rotor and its disc, a muzzle flash.
+    const isOwn = (o: THREE.Object3D) => {
+      const u = o.userData as { weapon?: string; spin?: unknown; hiddenByDefault?: boolean }, m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      return (!!u.weapon && u.weapon !== 'gau8') || !!u.spin || !!u.hiddenByDefault || (!!m && (isFlash(m) || isDisc(m)));
+    };
+    for (const n of ['near', 'middle', 'far']) { const level = source.getObjectByName(n); if (level) mergeStill(level, isOwn); }
     const real = ((source.children[0]?.userData as { size?: { length: number } }).size?.length) ?? 16.26;
     const pool = Array.from({ length: PER_TYPE }, () => {
       const root = source.clone(true);
@@ -89,10 +104,6 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
         // (Receiving too: its stores' and wings' shadows on its own skin, where the rung draws the sun's shadows; its glass
         // casts none on the cockpit.)
         if (m.isMesh) { m.receiveShadow = true; m.castShadow = !(m.material as THREE.Material).transparent; if (isFlash(m.material as THREE.Material)) m.visible = false; }
-        // Its gear up, as it flies (3D MODELS: each `gear_*` node turned about its +X to the far end of its
-        // `hingeLimits`, the legs up and the doors shut; the cards' portraits fold it the same way).
-        const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
-        if (o.name.startsWith('gear_') && limits) o.rotateX(THREE.MathUtils.degToRad(limits[1]!));
       });
       const levels = ['near', 'middle', 'far'].map(n => root.getObjectByName(n)!).filter(Boolean);
       const stores: Kind['pool'][number]['stores'] = [], spins: THREE.Object3D[] = [];
