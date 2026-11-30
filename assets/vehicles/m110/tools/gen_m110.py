@@ -11,7 +11,7 @@ import bpy, bmesh, math, sys
 from mathutils import Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1:][0]
-ORDER = ["paint", "steel", "track", "black"]
+ORDER = ["paint", "steel", "track", "black", "rubber"]
 ELEV = math.radians(25)                                              # the gun's elevation in the pose
 PIVOT = (0.0, -1.35, 2.3)                                            # the trunnions, over the rear of the hull
 
@@ -86,7 +86,7 @@ def band(bm, poly, x0, x1, t, kind):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 col = bpy.context.scene.collection
 MATS = {k: bpy.data.materials.new(k) for k in ORDER}
-for k, c in (("paint", (0.06, 0.08, 0.05)), ("steel", (0.2, 0.2, 0.2)), ("track", (0.03, 0.03, 0.03)), ("black", (0.01, 0.01, 0.01))):
+for k, c in (("paint", (0.06, 0.08, 0.05)), ("steel", (0.2, 0.2, 0.2)), ("track", (0.03, 0.03, 0.03)), ("black", (0.01, 0.01, 0.01)), ("rubber", (0.02, 0.02, 0.02))):
     MATS[k].diffuse_color = c + (1,)
 
 # ---------------------------------------------------------------- the hull: low and boxy, the engine and driver forward
@@ -103,8 +103,39 @@ for k in range(5):                                                   # the engin
 box(bm, (0.55, 0.15, 1.56), (1.0, 0.6, 0.12), "paint")               # the exhaust's box
 cyl(bm, (1.0, 0.2, 1.6), (1.18, 0.2, 1.75), 0.08, 8, "black")
 box(bm, (-0.6, 0.9, 1.57), (0.9, 1.1, 0.14), "paint")                # the stowage box behind the driver
-for x in (-0.8, 0.8):                                                # the travel lock, folded down at the front
-    cyl(bm, (x * 0.3, 2.4, 1.5), (x * 0.25, 2.75, 1.62), 0.05, 6, "steel")
+for x in (-0.8, 0.8):                                                # the travel lock, an A-frame folded down at the front
+    cyl(bm, (x * 0.45, 2.3, 1.52), (x * 0.08, 2.92, 1.6), 0.05, 6, "steel")
+cyl(bm, (-0.12, 2.92, 1.6), (0.12, 2.92, 1.6), 0.08, 8, "steel")       # its cradle for the tube
+# the weld seams along the hull's edges and the glacis, raised a little (what reads as panel lines at a distance)
+for y0, z0, y1, z1 in ((2.86, 0.55, 2.98, 0.95), (2.98, 0.95, 2.35, 1.5), (2.35, 1.5, -2.7, 1.5), (-2.7, 1.5, -2.86, 1.35)):
+    for s_ in (-1, 1):
+        cyl(bm, (s_ * 1.115, y0, z0), (s_ * 1.115, y1, z1), 0.022, 4, "steel")
+cyl(bm, (-1.1, 2.35, 1.5), (1.1, 2.35, 1.5), 0.022, 4, "steel")
+cyl(bm, (-1.1, 2.98, 0.95), (1.1, 2.98, 0.95), 0.022, 4, "steel")
+for y in (1.35, 0.45, -0.6, -1.6):                                    # the deck's plate joints across
+    box(bm, (0, y, 1.505), (2.2, 0.03, 0.012), "black")
+for s_ in (-1, 1):
+    # the headlight clusters on the glacis with their brush guards, the tow eyes and shackles
+    box(bm, (s_ * 0.85, 2.72, 1.24), (0.24, 0.12, 0.18), "steel")
+    cyl(bm, (s_ * 0.85, 2.79, 1.25), (s_ * 0.85, 2.81, 1.25), 0.07, 8, "black")
+    for dx in (-0.14, 0.14):
+        cyl(bm, (s_ * 0.85 + dx, 2.7, 1.12), (s_ * 0.85 + dx, 2.86, 1.38), 0.015, 4, "steel")
+    cyl(bm, (s_ * 0.85 - 0.14, 2.86, 1.38), (s_ * 0.85 + 0.14, 2.86, 1.38), 0.015, 4, "steel")
+    cyl(bm, (s_ * 0.6, 2.93, 0.62), (s_ * 0.6, 3.05, 0.62), 0.09, 8, "steel")
+    cyl(bm, (s_ * 0.6, 3.05, 0.55), (s_ * 0.6, 3.05, 0.7), 0.04, 6, "steel")
+    cyl(bm, (s_ * 0.75, -2.88, 0.7), (s_ * 0.75, -2.98, 0.7), 0.08, 8, "steel")   # the rear tow eyes
+    # the fenders' stowage boxes and the tools: a shovel, a mattock, a crowbar, the tow cable
+    box(bm, (s_ * 1.36, -0.6, 1.3), (0.46, 1.1, 0.32), "paint")
+    box(bm, (s_ * 1.36, 0.85, 1.25), (0.46, 0.7, 0.22), "paint")
+    cyl(bm, (s_ * 1.34, 1.5, 1.2), (s_ * 1.34, 2.5, 1.2), 0.02, 4, "steel")
+    box(bm, (s_ * 1.34, 2.55, 1.2), (0.03, 0.2, 0.26), "steel")
+    cyl(bm, (s_ * 1.42, -1.4, 1.2), (s_ * 1.42, -2.4, 1.2), 0.025, 4, "steel")
+    cyl(bm, (s_ * 1.07, 2.0, 1.3), (s_ * 1.07, -1.4, 1.3), 0.03, 4, "black")
+    box(bm, (s_ * 1.0, -1.2, 1.56), (0.1, 0.1, 0.12), "steel")        # lifting eyes
+    box(bm, (s_ * 1.0, 1.9, 1.56), (0.1, 0.1, 0.12), "steel")
+for k in range(3):                                                    # the driver's periscopes round his hatch
+    box(bm, (-0.62 + (k - 1) * 0.22, 2.38, 1.66), (0.14, 0.06, 0.08), "black")
+cyl(bm, (0.2, 0.55, 1.5), (0.2, 0.55, 1.62), 0.09, 8, "black")        # the fuel filler
 # the open rear deck the crew stands on, its rails, and the hydraulic spade lowered behind
 box(bm, (0, -2.25, 1.52), (2.2, 1.2, 0.06), "steel")
 for s in (-1, 1):
@@ -113,20 +144,43 @@ for s in (-1, 1):
     cyl(bm, (s * 1.08, -2.8, 2.15), (s * 1.08, -1.7, 2.15), 0.03, 6, "steel")
 SPADE = [(-2.85, 0.95), (-2.95, 1.05), (-3.95, 0.12), (-3.95, 0.0), (-3.7, 0.0)]
 prism(bm, SPADE, -1.3, 1.3, "paint")
-for s in (-1, 1):                                                    # its rams
-    cyl(bm, (s * 0.9, -2.75, 1.3), (s * 0.9, -3.4, 0.6), 0.07, 8, "steel")
-# ---------------------------------------------------------------- the running gear: five road wheels, the sprocket forward
+for s in (-1, 1):                                                    # its rams, their rods bright
+    cyl(bm, (s * 0.9, -2.75, 1.3), (s * 0.9, -3.1, 0.92), 0.09, 8, "paint")
+    cyl(bm, (s * 0.9, -3.1, 0.92), (s * 0.9, -3.45, 0.55), 0.05, 8, "steel")
+for x in (-1.0, -0.5, 0.0, 0.5, 1.0):                                 # the spade's ribs
+    prism(bm, [(-2.95, 1.0), (-3.0, 1.06), (-3.88, 0.18), (-3.82, 0.12)], x - 0.03, x + 0.03, "paint")
+box(bm, (0, -3.92, 0.04), (2.6, 0.08, 0.1), "steel")                  # its worn cutting edge
+# ---------------------------------------------------------------- the running gear: five dual road wheels, the sprocket forward
 WHEELS = [1.95, 1.0, 0.05, -0.9, -1.85]
+TRACK = [(2.45, 0.0), (2.95, 0.42), (2.9, 0.85), (2.55, 1.06), (-2.5, 1.0), (-2.92, 0.7), (-2.85, 0.28), (-2.5, 0.0)]
 for s in (-1, 1):
     x0, x1 = s * 1.115, s * 1.575
-    band(bm, [(2.45, 0.0), (2.95, 0.42), (2.9, 0.85), (2.55, 1.06), (-2.5, 1.0), (-2.92, 0.7), (-2.85, 0.28), (-2.5, 0.0)],
-         min(x0, x1), max(x0, x1), 0.06, "track")
-    for y in WHEELS + [-2.58]:
-        r = 0.4 if y != -2.58 else 0.33
-        z = r + 0.07 if y != -2.58 else 0.42
-        cyl(bm, (s * 1.15, y, z), (s * 1.54, y, z), r, 16, "track")
-        cyl(bm, (s * 1.54, y, z), (s * 1.6, y, z), 0.13, 10, "steel")  # the hubs
-    cyl(bm, (s * 1.15, 2.6, 0.72), (s * 1.54, 2.6, 0.72), 0.32, 14, "steel")
+    band(bm, TRACK, min(x0, x1), max(x0, x1), 0.05, "track")
+    # the shoes: a grouser across the track every 0.155 m round its run
+    cy_ = sum(p[0] for p in TRACK) / len(TRACK); cz_ = sum(p[1] for p in TRACK) / len(TRACK)
+    for k_ in range(len(TRACK)):
+        (ya, za), (yb, zb) = TRACK[k_], TRACK[(k_ + 1) % len(TRACK)]
+        n_ = max(1, int(math.hypot(yb - ya, zb - za) / 0.155))
+        for j in range(n_):
+            t_ = (j + 0.5) / n_; y_, z_ = ya + (yb - ya) * t_, za + (zb - za) * t_
+            d_ = math.hypot(y_ - cy_, z_ - cz_); oy, oz = (y_ - cy_) / d_ * 0.025, (z_ - cz_) / d_ * 0.025
+            box(bm, (s * 1.345, y_ + oy, z_ + oz), (0.46, 0.04, 0.04), "track")
+    for y in WHEELS:
+        z = 0.405 + 0.05
+        for xa, xb in ((1.15, 1.31), (1.38, 1.54)):                   # the two tyres of the dual wheel
+            cyl(bm, (s * xa, y, z), (s * xb, y, z), 0.405, 18, "rubber")
+            cyl(bm, (s * (xa - 0.005), y, z), (s * (xb + 0.005), y, z), 0.3, 14, "paint")   # the wheel discs
+        cyl(bm, (s * 1.545, y, z), (s * 1.6, y, z), 0.14, 10, "steel")                       # the hub cap
+        cyl(bm, (s * 1.09, y, z), (s * 1.15, y, z), 0.1, 8, "steel")                         # the road arm's end
+        cyl(bm, (s * 1.11, y, z), (s * 1.11, y + 0.45, 0.85), 0.05, 6, "paint")              # the road arm
+    # the idler, lowered at the rear (the firing support), and the drive sprocket forward with its teeth
+    cyl(bm, (s * 1.15, -2.58, 0.42), (s * 1.54, -2.58, 0.42), 0.33, 16, "paint")
+    cyl(bm, (s * 1.25, -2.58, 0.42), (s * 1.44, -2.58, 0.42), 0.335, 16, "rubber")
+    cyl(bm, (s * 1.54, -2.58, 0.42), (s * 1.6, -2.58, 0.42), 0.13, 10, "steel")
+    cyl(bm, (s * 1.15, 2.6, 0.72), (s * 1.54, 2.6, 0.72), 0.3, 14, "paint")
+    for k in range(11):
+        a_ = 2 * math.pi * k / 11
+        box(bm, (s * 1.345, 2.6 + math.cos(a_) * 0.33, 0.72 + math.sin(a_) * 0.33), (0.36, 0.07, 0.07), "steel")
     cyl(bm, (s * 1.54, 2.6, 0.72), (s * 1.62, 2.6, 0.72), 0.16, 10, "steel")
 body = obj("hull_mesh", bm)
 
@@ -139,6 +193,16 @@ for s in (-1, 1):                                                    # the trunn
     box(bm, (s * 0.95, -0.25, 0.55), (0.5, 0.5, 0.08), "steel")      # the gun crew's seats either side
     box(bm, (s * 0.95, -0.5, 0.82), (0.5, 0.06, 0.5), "steel")
     box(bm, (s * 0.72, 0.05, 0.75), (0.08, 0.3, 0.3), "black")       # the laying handwheels' boxes
+    cyl(bm, (s * 0.78, 0.05, 0.8), (s * 0.82, 0.05, 0.8), 0.17, 10, "steel")   # the handwheels
+    cyl(bm, (s * 1.2, -0.9, 0.24), (s * 1.2, -0.9, 0.95), 0.025, 5, "steel")    # the crew's rails
+    cyl(bm, (s * 1.2, 0.3, 0.24), (s * 1.2, 0.3, 0.95), 0.025, 5, "steel")
+    cyl(bm, (s * 1.2, -0.9, 0.95), (s * 1.2, 0.3, 0.95), 0.025, 5, "steel")
+box(bm, (-0.62, 0.15, 1.12), (0.16, 0.3, 0.22), "black")              # the panoramic sight on the left
+cyl(bm, (-0.62, 0.15, 1.23), (-0.62, 0.15, 1.36), 0.06, 8, "black")
+# the loader-rammer on the right: its column and its boom with the tray, swung back to load
+cyl(bm, (0.72, -0.55, 0.24), (0.72, -0.55, 1.05), 0.08, 8, "paint")
+box(bm, (0.72, -1.15, 1.0), (0.18, 1.3, 0.16), "paint")
+box(bm, (0.72, -1.55, 0.88), (0.34, 0.9, 0.08), "steel")
 obj("mount_mesh", bm, mount)
 
 # ---------------------------------------------------------------- the gun: elevates about +X at the trunnions
@@ -148,6 +212,10 @@ box(bm, (0, -0.5, 0), (0.7, 1.25, 0.62), "paint")                    # the cradl
 for z in (0.3, -0.3):                                                # the recoil and recuperator cylinders
     cyl(bm, (0, -0.9, z), (0, 1.6, z), 0.11, 10, "paint")
 cyl(bm, (0, 0.1, 0), (0, 1.7, 0), 0.3, 16, "paint")                  # the cradle's sleeve
+for s in (-1, 1):
+    cyl(bm, (s * 0.42, -0.3, -0.55), (s * 0.42, 1.2, 0.05), 0.09, 8, "paint")   # the equilibrators
+    prism(bm, [(-0.6, -0.3), (-0.2, -0.75), (0.3, -0.75), (0.2, -0.3)], s * 0.36, s * 0.4, "paint")   # the elevating arcs
+    cyl(bm, (s * 0.4, -0.45, 0.0), (s * 0.62, -0.45, 0.0), 0.16, 10, "steel")   # the trunnion caps
 
 
 def raised(bm):
@@ -163,9 +231,16 @@ obj("gun_mesh", bm, gun)
 barrel = empty("barrel", (0, 0, 0), gun)
 bm = bmesh.new()
 box(bm, (0, -1.25, 0.02), (0.56, 0.35, 0.5), "steel")                # the breech block
-cyl(bm, (0, 1.7, 0), (0, 7.0, 0), 0.19, 16, "steel", 0.15)          # the tube, tapering
-cyl(bm, (0, 7.0, 0), (0, 7.55, 0), 0.22, 16, "steel")               # the muzzle brake's two baffles
-cyl(bm, (0, 7.16, 0), (0, 7.36, 0), 0.24, 16, "black")
+box(bm, (0.2, -1.32, -0.1), (0.06, 0.25, 0.06), "steel")             # the breech's operating handle
+cyl(bm, (0, -1.05, 0), (0, 1.7, 0), 0.26, 16, "paint")               # the tube's thick rear, in the cradle
+cyl(bm, (0, 1.7, 0), (0, 3.2, 0), 0.21, 16, "paint", 0.19)           # the tube, tapering
+cyl(bm, (0, 3.2, 0), (0, 7.0, 0), 0.19, 16, "paint", 0.15)
+cyl(bm, (0, 6.98, 0), (0, 7.06, 0), 0.2, 16, "steel")               # the brake's collar
+for y0 in (7.06, 7.34):                                               # its two baffles, open at the sides
+    box(bm, (0, y0 + 0.09, 0), (0.46, 0.18, 0.44), "paint")
+for s in (-1, 1):
+    box(bm, (0, 7.335, s * 0.2), (0.46, 0.56, 0.05), "paint")         # the cheeks top and bottom, the gas out sideways
+cyl(bm, (0, 7.06, 0), (0, 7.53, 0), 0.12, 12, "black")              # the bore through it
 raised(bm)
 obj("barrel_mesh", bm, barrel)
 m = Vector((0, 7.55 * math.cos(ELEV), 7.55 * math.sin(ELEV)))

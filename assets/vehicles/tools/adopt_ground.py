@@ -429,6 +429,8 @@ def material(src):
         col_, rough, metal = lin((18, 24, 28)), 0.12, 0.0
     elif kind == "black":
         col_, rough, metal = lin((14, 14, 13)), 0.7, 0.0
+    elif kind == "rubber":                                            # tyres: dark, matt (a model asks for it by its kinds)
+        col_, rough, metal = lin((28, 28, 26)), 0.92, 0.0
     if detail is not None and kind != "glass":
         dm = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); dm.inputs[0].default_value = 1.0
         if isinstance(col_, tuple):

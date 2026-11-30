@@ -20,16 +20,27 @@ packs and paints it like the M1 and the Bradley.
 ## The measures
 
 - **Hull:** 5.72 m long and 3.15 m wide over the tracks.
-- **Running gear:** five road wheels a side, 0.81 m across, with the drive sprocket forward and the idler lowered at
-  the rear.
+- **Running gear:** five dual road wheels a side, 0.81 m across: rubber tyres (the ground tool's `rubber` kind) on
+  green dished discs, steel hub caps, the road arms. The drive sprocket forward with its teeth, and the idler lowered at
+  the rear. The track has a shoe every 0.155 m round its run.
 - **Gun:** the L/39 tube is about 8 m, with its double-baffle muzzle brake.
+
+- **Detail (2026-12-01):**
+  - **Hull:** the weld seams along its edges and the deck's plate joints; the headlights with their brush guards; the
+    tow eyes and shackles; the driver's periscopes; the fuel filler; the lifting eyes.
+  - **Stowage:** the travel lock's A-frame, the fenders' boxes and the tools.
+  - **Spade:** its ribs, worn edge and rams.
+  - **Mount:** the handwheels, the sight, the crew's rails and the loader-rammer's boom.
+  - **Gun:** the equilibrators, the elevating arcs and trunnion caps; the tube's thick rear; and the double-baffle
+    brake, open at the sides.
+  - **Triangles:** near 8,384, middle 2,496, far 912.
 
 These are the M110A2's published figures. No drawing was traced; the cards show the model as a 512 × 320 portrait,
 where the shape and the paint matter more than small parts.
 
 ## The paint
 
-The MERDC four-colour verdant pattern, as on the M1 and the Bradley, with the same wear, dust, streaks and mud.
+The MERDC four-colour verdant pattern, as on the M1 and the Bradley, with the same wear, dust and streaks; the mud only on the lowest half metre (`mud` in adopt.json), so the tyres read dark.
 
 ## Damage
 
