@@ -23,7 +23,7 @@ const graphOf = (id: string) => roadGraph(JSON.parse(readFileSync(`areas/${CHAPT
 /** Mission `id` played by `how` for at most `seconds` (to its end), the radio read once a second: every event. */
 function heard(id: string, how: Strategy, seconds = 900): { events: RadioEvent[]; s: Battle; m: Mission } {
   const m = MISSIONS[id]!, c = CHAPTER_OF[id]!, had = [...(c.start ?? []), ...(m.expects ?? [])];
-  const { balance: b, battle: s } = startMission(graphOf(id), B, m, had, c.offers), w = newRadioWatch(s), events: RadioEvent[] = [];
+  const { balance: b, battle: s } = startMission(graphOf(id), B, m, had), w = newRadioWatch(s), events: RadioEvent[] = [];
   for (let k = 0; k < seconds * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     if (k % 50 === 0) { play(s, b, how); events.push(...radioEvents(w, s, b, m)); }
@@ -137,7 +137,7 @@ describe('the amphibians, SURF', () => {
 
 describe('the battle nudged', () => {
   const m = MISSIONS['geisa-1']!, c = CHAPTER_OF['geisa-1']!;
-  const fresh = () => startMission(graphOf('geisa-1'), B, m, c.start, c.offers);
+  const fresh = () => startMission(graphOf('geisa-1'), B, m, c.start);
 
   it('says an aircraft taking fire by its own voice, once a pass, and one down by the controller', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s);

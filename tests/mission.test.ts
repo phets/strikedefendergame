@@ -70,7 +70,7 @@ describe('a wave’s own time', () => {
   });
   it('stops at the last wave of the list: no endless tail for a slow player, and no next wave shown', () => {
     const m = { ...MISSIONS['luebeck-3']!, position: { hold: 1e9 } }, c = CHAPTER_OF['luebeck-3']!;
-    const { balance: b, battle: s } = startMission(graph(c.area), B, m, c.start, c.offers);
+    const { balance: b, battle: s } = startMission(graph(c.area), B, m, c.start);
     for (let k = 0; k < 30 * 60 * 50; k++) step(s, b);
     expect(s.sent).toBe(m.waves.list.length);
     expect(s.nextColumn).toBe(Infinity);
@@ -105,10 +105,9 @@ describe('the data', () => {
     expect(CHAPTERS.map(c => c.id)).toEqual(OUTER.chapters);
     for (const c of CHAPTERS) {
       for (const id of c.missions) expect(MISSIONS[id], id).toBeDefined();
-      for (const o of c.offers) if (o.kind !== 'upgrade') expect(types.has(o.id), o.id).toBe(true);
       // The chapter shop sells unit types only (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); each
       // mission's third star is balanced against a node of the units' trees.
-      for (const o of c.offers) expect(o.kind, o.id).not.toBe('upgrade');
+      for (const o of c.offers) expect(types.has(o.id), o.id).toBe(true);
       for (const id of c.missions) {
         const up = MISSIONS[id]?.thirdStarNeeds;
         if (up) expect(owning(TREES, up), `${id} ${up}`).not.toBeNull();
@@ -125,7 +124,7 @@ describe('the data', () => {
   it('takes its building places for paratroopers from its area, near its own routes (the owner, 2026-11-28)', () => {
     for (const m of Object.values(MISSIONS)) {
       const area = CHAPTER_OF[m.id]?.area ?? 'pointalpha-1985', places = (JSON.parse(readFileSync(`areas/${area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
-      const { balance: b, battle: s } = startMission(graph(area), B, m, undefined, [], places);
+      const { balance: b, battle: s } = startMission(graph(area), B, m, undefined, places);
       // Enough houses near its roads to drop on, every one a building of the area within reach of a route.
       expect(b.spots!.length, m.id).toBeGreaterThan(20);
       for (const q of b.spots!) {

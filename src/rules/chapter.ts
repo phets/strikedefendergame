@@ -37,34 +37,10 @@ export interface OuterRules {
   chapters: string[];
 }
 
-/** Something a chapter offers for the currency: an aircraft or battery type (by its row's id in src/balance.json
- * `assets`; the only offers in the chapters' files since the owner's ruling of 2026-11-30, "Upgrades ONLY UPGRADE
- * VEHICLES": the upgrades are the units' trees, src/rules/trees.ts), or (kept until the screens drop it) an upgrade between missions (its own id, the asset row it changes and the figures it sets there by
- * their path, src/rules/upgrade.ts, or another of an asset on the flight line from every mission's start, `adds`), and
- * its price. An upgrade's sign on the screens comes from what it does (`signOf`), never from a name in the file. */
-export interface Offer { id: string; kind: 'aircraft' | 'battery' | 'upgrade'; price: number; asset?: string; set?: Record<string, number>; adds?: string;
-  /** Stands added to the shelf (an upgrade of the shelf, not of an asset; src/rules/upgrade.ts standsWith). */
-  stands?: number }
-
-/** The most stands the shelf can have, however many stand upgrades are bought (the shelf's room on the screen). */
-export const STANDS_MOST = 8;
-
-/** The sign (a pictogram's name, src/ui/glyphs) of each figure an upgrade can set, by its path in the asset's row:
- * one more pass of the weapon, a denser pattern, a tougher airframe, a quicker turnaround. */
-export const SIGN_OF_PATH: Readonly<Record<string, string>> = { 'weapon.rounds': 'rounds', 'weapon.pattern.count': 'dense', 'pass.hp': 'armour', rearm: 'rearm' };
-
-/** The sign of an upgrade on the screens, from what it does: `aircraft` for another of an asset (`adds`), else the
- * sign of the figure it sets (SIGN_OF_PATH). Undefined for an offer that is not an upgrade. Throws on an effect with no
- * sign yet, or one setting figures of different signs, so an offer moved or changed in a chapter's file never shows a
- * wrong or borrowed sign. */
-export function signOf(o: Offer): string | undefined {
-  if (o.kind !== 'upgrade') return undefined;
-  if (o.adds) return 'aircraft';
-  if (o.stands) return 'stand';
-  const paths = Object.keys(o.set ?? {}), signs = new Set(paths.map(path => SIGN_OF_PATH[path]));
-  if (!paths.length || signs.has(undefined) || signs.size !== 1) throw new Error(`offer ${o.id}: no single sign for what it sets (${paths.join(', ') || 'nothing'}); give each path one in SIGN_OF_PATH, src/rules/chapter.ts`);
-  return [...signs][0]!;
-}
+/** Something a chapter offers for the currency: an aircraft or battery type, by its row's id in src/balance.json
+ * `assets`, and its price. Only unit types are sold (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); the
+ * upgrades are the units' trees, src/rules/trees.ts. */
+export interface Offer { id: string; kind: 'aircraft' | 'battery'; price: number }
 
 /** A chapter's file: its area and patch, its year (for the screens), the types a new game starts with (`start`, the first chapter's), its
  * missions in order (by id), its offers, and its pay: for a first win, for
