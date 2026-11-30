@@ -901,8 +901,8 @@ if PAT:                                                               # a camouf
     names = list(PAT["colours"]); pal = np.array([PAT["colours"][n] for n in names], np.float32)
     paint = [PAT.get("paint", PAT["colours"])[n] for n in names]       # (the maps' colours, then the paint's own)
     AX_OF = {"x": XS, "y": YS, "z": ZS, "-x": -XS, "-y": -YS, "-z": -ZS}
-    best = np.full(XS.shape, -2.0, np.float32); lab_ = np.full(XS.shape, -1, np.int64)
-    for v_ in PAT["views"]:
+    best = np.full(XS.shape, -2.0, np.float32); lab_ = np.full(XS.shape, -1, np.int64); vix = np.full(XS.shape, -1, np.int64)
+    for vi_, v_ in enumerate(PAT["views"]):
         m_ = load_map(os.path.join(os.path.dirname(CFG_PATH), v_["image"]))
         H_, W_ = m_.shape[:2]
         vl = ((m_[..., None, :3] - pal[None, None]) ** 2).sum(-1).argmin(-1)
@@ -914,7 +914,7 @@ if PAT:                                                               # a camouf
         nv = np.array(v_["normal"], np.float32)
         score = NRM[..., 0] * nv[0] + NRM[..., 1] * nv[1] + NRM[..., 2] * nv[2] + v_.get("priority", 0.0)
         take = has & (score > best)
-        best[take] = score[take]; lab_[take] = vl[w_, u][take]
+        best[take] = score[take]; lab_[take] = vl[w_, u][take]; vix[take] = vi_
     if PAT.get("smooth", 0):                                          # the labels' majority over a few texels: no
         r_ = PAT["smooth"]; k_ = 2 * r_ + 1                           # speckle where neighbouring texels face two views
         votes = []
@@ -926,6 +926,10 @@ if PAT:                                                               # a camouf
     ratio = np.stack([srgb2lin(c_) / srgb2lin(SCHEME["side"]) for c_ in paint])
     got = lab_ >= 0
     lin_[got] *= ratio[lab_[got]]
+    # a view's "shade" (linear, one number or r, g, b; 1 by default): the upper faces darker and warmer, so a wide wing
+    # top lit by the sky holds the scheme's darkness and tone (BUFF)
+    shade = np.array([np.broadcast_to(np.array(v_.get("shade", 1.0), np.float32), (3,)) for v_ in PAT["views"]])
+    lin_[got] *= shade[vix[got]]
     print("pattern: painted", int(got.sum()), "of", int(PAINTED.sum()), {n: int((lab_ == k).sum()) for k, n in enumerate(names)})
 if "dark" in FIN:                                                     # the scheme's darker tone, its edges soft and wavy
     dark = np.zeros(XS.shape, np.float32)

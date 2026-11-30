@@ -17,6 +17,7 @@ PX = 40                                                               # pixels a
 GREEN, GREY, UNDER = (60, 90, 50), (90, 90, 95), (170, 175, 180)
 SPAN, LENGTH, Z0, Z1 = 55.7, 48.5, -2.1, 9.0                          # the game frame's extents (adopt.json pattern)
 BELLY = -0.9                                                          # below it, the sides' lower fuselage is grey
+FIN_Z = 2.0                                                           # above it only the fin: one grey
 
 
 def patches(w_m, h_m, seed, cell=7.0):
@@ -44,6 +45,7 @@ save("top", patches(SPAN, LENGTH, 11))
 for name, seed in (("left", 23), ("right", 37)):
     m = patches(LENGTH, Z1 - Z0, seed)
     zs = Z1 - (np.arange(m.shape[0]) + 0.5) / PX                     # each row's height (the map's top row the highest)
+    m[zs > FIN_Z] = False                                             # the fin one grey, as in the photos
     save(name, m, under=np.broadcast_to((zs < BELLY)[:, None], m.shape))
 b = np.zeros((int(LENGTH * PX), int(SPAN * PX)), bool)
 save("bottom", b, under=np.ones(b.shape, bool))

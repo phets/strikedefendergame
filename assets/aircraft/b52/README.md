@@ -32,15 +32,16 @@ from bohmerang's "Boeing B-52 Stratofortress" (CC BY 4.0, the owner's find), ado
 
 ## The look
 
-- **Paint:** the 1985 strategic camouflage: FS 34086 green and FS 36081 grey in large patches over FS 36118 grey
-  undersides. The patches come from the pattern maps in `paint/` (`make_pattern.py`, a fixed seed: each patch one flat
-  colour with a clean soft edge, about 7 m across) and are laid by the adoption's `pattern`. One warm olive palette on
-  the wings and the fuselage alike, dark and low in contrast as the photos of the time show it, and a matter paint
-  (`roughBase` 0.8) so the wide wing tops don't turn sky-blue at a grazing look. References: the notes'
+- **Paint:** the 1980s strategic scheme: dark grey FS 36081 and gunship grey FS 36118 with dark green FS 34086 patches,
+  barely apart, so at a distance it reads as one dark grey-green, as in the photos of the time. The colours were picked
+  from the 1989 photo and matched under the battle's light. The patches come from the pattern maps in `paint/`
+  (`make_pattern.py`, a fixed seed: each patch one flat colour with a clean soft edge, about 7 m across; the fin one
+  grey). The paint is more matte (`roughBase` 0.8), and the top view has a darker, warmer `shade` (0.62, 0.56, 0.46),
+  so the wide wing tops lit by the sky keep the scheme's darkness in the chase. References: the notes'
   `models/b52/refs` (PAINT.md, SOURCES.md).
 - **Detail:** the source's own panel lines and rivets under the paint; no grain, light grime and chips.
-- **Markings:** low visibility in light grey, as in the photos: the national insignia on the upper left and lower right wing; USAF and the
-  serial 92564 on both faces of the fin.
+- **Markings:** low visibility, as on the strategic B-52s of the 1980s: the national insignia in black on the upper left
+  and lower right wing; USAF and the serial 92564 in dark grey on both faces of the fin.
 - **Crew:** the pilot and co-pilot side by side behind the windows (flight suit, helmet, dark visor), on their seats;
   the cockpit's interior dark behind them.
 
