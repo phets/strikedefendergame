@@ -24,19 +24,22 @@ try {
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // (The first nest taken: its door, when.)
   await page.waitForFunction(() => window.__look?.para?.nests > 0, null, { timeout: 400000, polling: 50 });
+  // (A second on, the squad's dust half way to the door.)
+  const taken = await page.evaluate(() => window.__look.para.taken);
+  await page.waitForFunction(t => window.__strike.time() >= t, taken + 1.1, { timeout: 60000, polling: 16 });
   await page.keyboard.press('KeyP');
   const first = await page.evaluate(() => window.__look.para);
   report.first = first;
   const shoot = async name => { await page.mouse.move(W - 4, 4); await page.waitForTimeout(600); await page.screenshot({ path: join(out, `${label}-${name}.png`) }); report.shots.push(name); };
   const at = async dist => { await page.evaluate(([x, y, d]) => window.__strike.lookAtPoint(x, y, d), [first.door[0], first.door[1], dist]); };
-  await at(260); await shoot('run-near');
-  await at(700); await shoot('run-far');
+  await at(90); await shoot('run-near');
+  await at(300); await shoot('run-far');
   // (On, paused again once the dust has settled and the kit stands.)
   await page.keyboard.press('KeyP');
   await page.waitForFunction(t => window.__strike.time() >= t, first.taken + 6, { timeout: 60000, polling: 50 });
   await page.keyboard.press('KeyP');
-  await at(260); await shoot('kit-near');
-  await at(700); await shoot('kit-far');
+  await at(90); await shoot('kit-near');
+  await at(300); await shoot('kit-far');
   report.after = await page.evaluate(() => window.__look.para);
 } catch (e) { report.errors.push(String(e)); code = 1; } finally {
   writeFileSync(join(out, `${label}-report.json`), JSON.stringify(report, null, 1));
