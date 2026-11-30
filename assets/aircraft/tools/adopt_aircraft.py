@@ -30,7 +30,8 @@ REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0
 # "atlas": "shared": the near level on the whole set, the middle and far levels simplified from it with its uv (no
 # regions of their own), so the near level has half as many texels again; baked from the near level only
 # "texelBoost": {kind: factor}: the faces of that kind given factor times the texels along each side (a nozzle seen
-# close behind)
+# close behind); "texelBoostWhere": [{"where": {"ax"|"x"|"y"|"z": [lo, hi]}, "k": factor}]: the faces in a region
+# (a fin carrying its code)
 SHARED = CFG.get("atlas") == "shared"
 if SHARED:
     REGIONS = {"near": (0, 0, SIZE, SIZE)}
@@ -398,12 +399,17 @@ def unwrap(objs, region):
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
     boost = CFG.get("texelBoost", {})                                 # kinds given more texels: their faces' uv scaled up,
-    if boost:                                                         # then all of it back into the unit square (the packer
+    if boost or CFG.get("texelBoostWhere"):                           # then all of it back into the unit square (the packer
         lo, hi = [1e9, 1e9], [-1e9, -1e9]                             # keeps the islands' bounds; it moves islands apart)
         for o in objs:
             bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
             for f in bm.faces:
                 k_ = boost.get(kind_of(o.material_slots[f.material_index].material)) if f.material_index < len(o.material_slots) else None
+                c_ = o.matrix_world @ f.calc_center_median()
+                for zone in CFG.get("texelBoostWhere", []):             # a region given more texels (a fin's code)
+                    w_ = zone["where"]
+                    if all(w_[ax][0] <= (abs(c_.x) if ax == "ax" else c_["xyz".index(ax)]) <= w_[ax][1] for ax in w_):
+                        k_ = (k_ or 1.0) * zone["k"]
                 for l in f.loops:
                     if k_:
                         l[uvl].uv = (l[uvl].uv[0] * k_, l[uvl].uv[1] * k_)
@@ -425,7 +431,7 @@ def unwrap(objs, region):
                 l[uvl].uv = (l[uvl].uv[0] * w / SIZE, l[uvl].uv[1] * h / SIZE)
         bmesh.update_edit_mesh(o.data)
     if SHARED:                                                        # the whole set for one level: packed tight, by shape
-        bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.003, rotate=True, shape_method="CONCAVE")
+        bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", margin=0.002, rotate=True, shape_method="CONCAVE")   # (the whole square)
     else:
         bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.004, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")

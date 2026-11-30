@@ -37,6 +37,8 @@ const url = new URL(`../packed/aircraft/${q.get('file') ?? ID}.glb`, import.meta
 const root = (await gltfLoader().loadAsync(url)).scene;
 for (const name of ['middle', 'far']) { const l = root.getObjectByName(name); if (l) l.visible = false; }
 root.traverse(o => { if (o.userData?.hiddenByDefault) o.visible = false; });
+// the gear up, as the game flies it (lookAircraft.ts: each gear_* node to the far end of its hingeLimits); ?gear=down
+if (q.get('gear') !== 'down') root.traverse(o => { const l = o.userData?.hingeLimits; if (o.name.startsWith('gear_') && l) o.rotateX(THREE.MathUtils.degToRad(l[1])); });
 // the battle's skin (one per source material), or the model's own (?light=old); shadows cast and received
 const skins = new Map(), SHADOW = q.get('shadow') !== '0';
 root.traverse(o => {

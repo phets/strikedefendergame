@@ -91,14 +91,24 @@ bpy.context.scene.collection.objects.link(bpy.data.objects.new("pilot", me_))
 
 def high_pass(im, r=5):
     """Its own paint job out (its grey scheme, its markings, its soot), its fine detail kept (the panel lines, the
-    rivets, the access panels): each texel over its neighbourhood's mean (2r+1 texels), around a flat grey."""
+    rivets, the access panels): each texel against its neighbourhood's mean (2r+1 texels); only what is distinctly
+    darker than its neighbourhood kept, as a line on a flat grey (no mottle inside the paint's patches)."""
     w, h = im.size
     a = np.zeros(w * h * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)
     lum = a[..., :3].mean(-1)
     p = np.pad(lum, r + 1, mode="edge").cumsum(0).cumsum(1)
     k = 2 * r + 1
     blur = (p[k:, k:] - p[:-k, k:] - p[k:, :-k] + p[:-k, :-k])[:h, :w] / (k * k)
-    v = np.clip(0.6 + (lum - blur) * 2.0, 0, 1)
+    d = lum - blur                                                    # only what is distinctly darker than round it:
+    dark = d < -0.04                                                  # the grooves and rivets; the rest one flat grey
+    thick = dark.copy()                                               # and only the thin: a stroke still there after
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):                 # a texel's erosion is a letter or an insignia
+        thick &= np.roll(np.roll(dark, dy, 0), dx, 1)                 # (its own markings: "SP 649", its stars), not a
+    grown = thick.copy()                                              # panel line; it and its rim go
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+        grown |= np.roll(np.roll(thick, dy, 0), dx, 1)
+    d = np.where(grown, 0.0, d)
+    v = np.clip(0.6 + np.minimum(d + 0.04, 0.0) * 3.0, 0, 1)
     a[..., 0] = a[..., 1] = a[..., 2] = v
     im.pixels.foreach_set(a.ravel())
 

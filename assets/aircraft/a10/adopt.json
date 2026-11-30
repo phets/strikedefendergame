@@ -57,7 +57,7 @@
   "far": 500
  },
  "minPart": {
-  "near": 0.0,
+  "near": 0.06,
   "middle": 0.25,
   "far": 0.8
  },
@@ -245,13 +245,13 @@
   ],
   "roughness": 0.04
  },
- "grain": 0.08,
- "grime": 0.03,
- "chips": 0.35,
- "normalStrength": 0.15,
+ "grain": 0.0,
+ "grime": 0.0,
+ "chips": 0.15,
+ "normalStrength": 0.05,
  "detail": [
-  0.8,
-  1.12
+  0.7,
+  1.0
  ],
  "exhaust": [
   [
@@ -269,9 +269,9 @@
  ],
  "finish": {
   "markColour": [
-   22,
-   22,
-   20
+   14,
+   14,
+   14
   ],
   "markings": [
    {
@@ -295,15 +295,16 @@
     "text": "USAF",
     "at": [
      4.4,
-     -0.75
+     -0.25
     ],
-    "height": 0.55,
+    "height": 0.6,
     "where": {
      "x": [
       4.0,
       8.9
      ]
-    }
+    },
+    "stroke": 0.2
    },
    {
     "kind": "star",
@@ -326,118 +327,130 @@
     "text": "USAF",
     "at": [
      4.4,
-     -0.75
+     -0.25
     ],
-    "height": 0.55,
+    "height": 0.6,
     "where": {
      "x": [
       -8.9,
       -4.0
      ]
-    }
+    },
+    "stroke": 0.2
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "WR",
+    "at": [
+     -7.35,
+     1.25
+    ],
+    "height": 0.45,
+    "where": {
+     "x": [
+      2.55,
+      3.35
+     ]
+    },
+    "stroke": 0.24
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "WR",
+    "at": [
+     6.57,
+     1.25
+    ],
+    "height": 0.45,
+    "where": {
+     "x": [
+      -3.35,
+      -2.55
+     ]
+    },
+    "stroke": 0.24
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "AF81 962",
+    "at": [
+     -7.35,
+     1.04
+    ],
+    "height": 0.11,
+    "where": {
+     "x": [
+      2.55,
+      3.35
+     ]
+    },
+    "stroke": 0.24
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "AF81 962",
+    "at": [
+     6.57,
+     1.04
+    ],
+    "height": 0.11,
+    "where": {
+     "x": [
+      -3.35,
+      -2.55
+     ]
+    },
+    "stroke": 0.24
    },
    {
     "kind": "star",
     "face": "right",
-    "at": [
-     -3.0,
-     0.8
-    ],
-    "r": 0.33,
-    "where": {
-     "x": [
-      1.9,
-      2.5
-     ],
-     "y": [
-      -4.5,
-      -1.5
-     ]
-    }
-   },
-   {
-    "kind": "star",
-    "face": "left",
     "at": [
      3.0,
-     0.8
+     0.12
     ],
-    "r": 0.33,
+    "r": 0.36,
+    "stroke": 0.07,
     "where": {
      "x": [
-      -2.5,
-      -1.9
+      0.45,
+      1.0
      ],
      "y": [
-      -4.5,
-      -1.5
+      1.8,
+      4.2
      ]
     }
    },
    {
-    "kind": "text",
-    "face": "right",
-    "text": "WR",
-    "at": [
-     -7.55,
-     0.95
-    ],
-    "height": 0.48,
-    "where": {
-     "x": [
-      2.84,
-      3.2
-     ]
-    }
-   },
-   {
-    "kind": "text",
+    "kind": "star",
     "face": "left",
-    "text": "WR",
     "at": [
-     6.75,
-     0.95
+     -3.0,
+     0.12
     ],
-    "height": 0.48,
+    "r": 0.36,
+    "stroke": 0.07,
     "where": {
      "x": [
-      -3.2,
-      -2.84
-     ]
-    }
-   },
-   {
-    "kind": "text",
-    "face": "right",
-    "text": "AF81 962",
-    "at": [
-     -7.55,
-     0.7
-    ],
-    "height": 0.12,
-    "where": {
-     "x": [
-      2.84,
-      3.2
-     ]
-    }
-   },
-   {
-    "kind": "text",
-    "face": "left",
-    "text": "AF81 962",
-    "at": [
-     6.3,
-     0.7
-    ],
-    "height": 0.12,
-    "where": {
-     "x": [
-      -3.2,
-      -2.84
+      -1.0,
+      -0.45
+     ],
+     "y": [
+      1.8,
+      4.2
      ]
     }
    }
+  ],
+  "grade": [
+   1.05,
+   1.0,
+   0.9
   ]
  },
  "credit": "\"A-10 ThunderBolt II\" by KOG_THORNS (sketchfab.com/KOG_THORNS), CC BY 4.0, sketchfab.com/3d-models/a-10-thunderbolt-ii-623514b5f1f9483a9bbee7f25da77468; its load and the nose gear's doors left out, its parts grouped into the game's nodes (tools/prep_source.py), the game's own stores, repainted",
@@ -606,10 +619,30 @@
   ]
  },
  "texelBoost": {
-  "seat": 0.35,
-  "black": 0.35,
-  "gearleg": 0.6,
-  "rubber": 0.6,
-  "steel": 0.6
- }
+  "paint": 1.6,
+  "seat": 0.18,
+  "black": 0.18,
+  "gearleg": 0.35,
+  "rubber": 0.35,
+  "steel": 0.35,
+  "suit": 0.4,
+  "helmet": 0.4,
+  "visor": 0.4,
+  "mask": 0.4
+ },
+ "texelBoostWhere": [
+  {
+   "where": {
+    "ax": [
+     2.45,
+     3.35
+    ],
+    "y": [
+     -8.5,
+     -5.3
+    ]
+   },
+   "k": 2.0
+  }
+ ]
 }

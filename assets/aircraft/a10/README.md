@@ -5,9 +5,10 @@ starts from KOG_THORNS' "A-10 ThunderBolt II" (CC BY 4.0, the owner's find: far 
 own it replaced), adopted with the shared tool:
 
 - **`source/a10_kog.glb`:** the model made into the adoption's source by `tools/prep_source.py`. Its geometry is as
-  drawn. Its own load, the nose gear and its doors are left out. Its parts are grouped into the game's nodes. Its
-  textures are kept at 512 and high-passed: their own paint job (a grey scheme, its markings, soot) out, their fine
-  detail (panel lines, rivets, access panels) kept for the bake.
+  drawn. Its own load, the nose gear and its doors are left out. Its parts are grouped into the game's nodes, and a
+  pilot is added (the model has none). Its textures are kept at 512 and reduced to their panel lines and rivets: only
+  what is distinctly darker than round it and thin is kept, on a flat grey, so its own paint job (a grey scheme, "SP
+  649", its insignia, soot) does not come through.
 - **`a10.glb`:** a packed copy in the game's aircraft format, our paint baked on. Scaled evenly by its largest
   dimension to the real span (17.53 m); its length is then 15.96 m (the real one 16.26).
 
@@ -49,14 +50,17 @@ The nose gear is left out: the game flies the gear folded, and folded it is out 
   `assets/aircraft/tools/pattern_maps.py` sorts every pixel into the three colours. The adoption lays each texel on the
   view it faces most squarely (`adopt.json` `pattern`), the sides favoured, the labels smoothed over a few texels. The
   colours are tuned to the 1985 photos under the game's light (the notes' `models/a10/refs`).
-- **Detail:** the source's own panel lines, rivets and access panels (its high-passed textures) under the paint.
+- **Each patch one even colour** (the lead's gate, 2026-11-30): the source's panel lines and rivets are the only
+  detail under the paint; no grain, no grime, light chips. A slight warm grade (`finish.grade`) keeps the tops olive
+  under the sky's light, as in the 1985 photo.
 - **Parts in their own colours** (`kindsLike`, `kindColours`): the cockpit dark grey, the tyres rubber, the gear legs
   light grey, the fans and the gun steel. The cockpit, wheels and legs take a smaller share of the texture
   (`texelBoost`), so the airframe gets more.
-- **Markings,** low visibility in black as the scheme carried them: the national insignia on the engines' outer sides,
-  the left upper and right lower wing; USAF on the right upper and left lower wing; WR and AF81 962 on the fins' outer
-  faces.
-- **Weathering:** soot behind the engines, grime, worn edges, the occlusion baked.
+- **Markings,** low visibility in black as the 81st TFW's A-10As carried them in 1985: the national insignia on the
+  fuselage's sides behind the cockpit, the left upper and right lower wing; USAF on the right upper and left lower wing;
+  WR and AF81 962 on the fins' outer faces. The fins take twice the texels (`texelBoostWhere`), so the code reads.
+- **Weathering:** light: soot behind the engines, worn edges, the occlusion baked.
+- **Gear:** the look page (`look/aircraft.html`) now shows it folded, as the game flies it; `?gear=down` lowers it.
 
 ## Measures
 
@@ -74,4 +78,5 @@ python assets/aircraft/tools/pattern_maps.py assets/aircraft/a10/paint/pattern.j
 ```
 
 The `.obj` is in the Sketchfab download's `source/A-10.rar`. The adoption tool gained here: the `pattern` maps (with
-`paint`, `priority` and `smooth`), `kindsLike`, `texelBoost` and the `mk20` store.
+`paint`, `priority` and `smooth`), `kindsLike`, `texelBoost`, `texelBoostWhere`, the `mk20` store, and the shared
+atlas packed into the whole square.
