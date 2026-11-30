@@ -69,9 +69,10 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
   const tiles = c.missions.map((id, j) => ({ id, n: j + 1, name: missions[id]?.name ?? String(j + 1), isOpen: isMissionOpen(g, r, c, j), stars: pips(id), starViews: missions[id] ? plannedStars(missions[id], g.missions[id]?.stars) : [], isNext: false, pin: pinOf(missions[id], j), entry: entryOf(missions[id], missions[c.missions[j - 1] ?? '']) }));
   const next = tiles.find(t => t.isOpen && !g.missions[t.id]?.won) ?? tiles.filter(t => t.isOpen).pop();
   if (next) next.isNext = true;
-  // (The chapter's stands: the types it starts with, then those it sells (the owner, 2026-11-30: one stand per type,
-  // where each is bought and upgraded); each owned once the progress has it.)
-  const offers = [...(c.start ?? []).map(id => ({ id, kind: 'start', price: 0 })), ...c.offers].map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
+  // (The table's stands, the same on every chapter's: the game's roster, the types a new game starts with, then those
+  // it sells (the owner, 2026-11-30: one stand per type, where each is bought and upgraded, on all tables); each owned
+  // once the progress has it.)
+  const offers = [...r.roster.start.map(id => ({ id, kind: 'start', price: 0 })), ...r.roster.offers].map(o => ({ id: o.id, kind: o.kind, price: o.price, isHad: g.unlocked.includes(o.id), canBuy: !g.unlocked.includes(o.id) && g.currency >= o.price }));
   const after = chapters[k + 1] ? { stars: chapterStars(g, c), need: r.nextChapterStars, isOpen: isChapterOpen(g, r, chapters, k + 1) } : null;
   return { id: c.id, name: c.name ?? c.id.toUpperCase(), year: c.year ?? null, gate: r.nextChapterStars, currency: g.currency, missions: tiles, offers, stars: chapterStars(g, c), slots: tiles.reduce((n, t) => n + t.stars.length, 0), next: after, trees: trees.map(t => treeViewOf(t, stateOf(g, t), g.currency)) };
 }

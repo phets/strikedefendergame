@@ -23,7 +23,8 @@
  * 7. `slots`: the flight slots are the table's `everywhere`, set `perMission` (its file's `fleet.slots`), or grow
  *    `byChapter` (`slotsByChapter`, one figure a chapter);
  * 8. `friendlyStar`: an eighth condition in the pool, "our ground units never hit by our strikes" (not counted yet);
- * 9. `chapters`: the chapters in order, by their folder's name. */
+ * 9. `chapters`: the chapters in order, by their folder's name;
+ * and the game's units for every chapter's table (`roster`). */
 export interface OuterRules {
   stars: 'each' | 'winIsFirst' | 'ladder';
   lostWhen: 'any' | 'all' | 'main';
@@ -34,23 +35,29 @@ export interface OuterRules {
   slots: 'everywhere' | 'perMission' | 'byChapter';
   slotsByChapter?: number[];
   friendlyStar: boolean;
+  roster: Roster;
   chapters: string[];
 }
 
-/** Something a chapter offers for the currency: an aircraft or battery type, by its row's id in src/balance.json
+/** Something the tables offer for the currency: an aircraft or battery type, by its row's id in src/balance.json
  * `assets`, and its price. Only unit types are sold (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); the
  * upgrades are the units' trees, src/rules/trees.ts. */
 export interface Offer { id: string; kind: 'aircraft' | 'battery'; price: number }
 
-/** A chapter's file: its area and patch, its year (for the screens), the types a new game starts with (`start`, the first chapter's), its
- * missions in order (by id), its offers, and its pay: for a first win, for
+/** The game's unit types for the tables, one for the whole game (the owner, 2026-11-30: the unit models, where each is
+ * bought and upgraded, "should be available on all tables"): the types a new game starts with (`start`), and every
+ * other type for sale (`offers`). Every chapter's table shows them all; which are owned is the progress's. */
+export interface Roster { start: string[]; offers: Offer[] }
+
+/** A chapter's file: its area and patch, its year (for the screens), its missions in order (by id), and its pay (the
+ * units on its table are the game's, OuterRules `roster`): for a first win, for
  * each first star (or every run's, `everyRun`, unless the mission sets its own), the share of the kills above a
  * mission's best (`AB`), the share of the kill money unspent (`C`). */
 export interface Chapter {
   id: string;
   /** The chapter's name as the screens write it, in capitals ("LÜBECK BAY"); its id in capitals when absent. */
   name?: string;
-  area: string; patch: string; year?: number; start?: string[]; missions: string[]; offers: Offer[];
+  area: string; patch: string; year?: number; missions: string[];
   pay: { win: number; star: number; killShare: number; unspentShare: number };
 }
 

@@ -6,7 +6,7 @@
  *
  * @module
  */
-import type { Chapter, OuterRules } from './chapter';
+import type { Chapter, OuterRules, Roster } from './chapter';
 import type { TreeState } from './trees';
 
 /** The save's format version; a save of another is not read. */
@@ -69,10 +69,10 @@ export function chapterAt(g: Progress, r: OuterRules, chapters: readonly Chapter
 export const isMissionOpen = (g: Progress, r: OuterRules, c: Chapter, k: number): boolean =>
   r.order === 'allOpen' || k === 0 || !!g.missions[c.missions[k - 1] ?? '']?.won;
 
-/** The progress after buying offer `id` of chapter `c`: unchanged when it is not offered, already had, or dearer
- * than the currency. */
-export function buyOffer(g: Progress, c: Chapter, id: string): Progress {
-  const o = c.offers.find(q => q.id === id);
+/** The progress after buying offer `id` of the game's roster `r`: unchanged when it is not offered, already had, or
+ * dearer than the currency. */
+export function buyOffer(g: Progress, r: Roster, id: string): Progress {
+  const o = r.offers.find(q => q.id === id);
   if (!o || g.unlocked.includes(id) || g.currency < o.price) return g;
   return { ...g, currency: g.currency - o.price, unlocked: [...g.unlocked, id] };
 }
