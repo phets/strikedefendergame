@@ -15,6 +15,7 @@ import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/p
 import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
 import { sharedGeometry } from '../disposeScene';
+import { roofTops } from './roofTops';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
@@ -61,9 +62,9 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
   return out;
 }
 
-/** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), and the houses' counts by
- * look. */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number }> {
+/** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
+ * look, and the drawn roof's top at a place (roofTops.ts). */
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const houses = await paced(houseMesh(s, tex), step);
@@ -79,7 +80,7 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
   const foot = groundAt ? await orNone('wall foot', () => wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt, step)) : null;
   if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
-  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3 };
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built) };
 }
 
 /** What `make` makes, or none with a console warning when it fails (its model missing from packed/ or broken). */

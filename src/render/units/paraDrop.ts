@@ -38,7 +38,7 @@ export interface NestPose extends HeldPose { from: { x: number; y: number } | nu
 /** The enemy's kit: its flag's colour (linear, a faded red cloth); the run to the door: how long it takes, s, how long
  * its dust hangs after, s, its puffs, their size (m, birth and end), density and colour (DUST's, smoke.ts). */
 // (The dust larger and darker than a hit's: at 2.5 to 6 m and a hit's pale colour it did not read on the pale fields.)
-const NEST = { flag: [0.55, 0.06, 0.04], runS: 2.2, hangS: 3, puffs: 10, from: 5, to: 12, density: 0.7, dust: [0.3, 0.26, 0.2] } as const;
+const NEST = { flag: [0.85, 0.07, 0.04], runS: 2.2, hangS: 3, puffs: 10, from: 5, to: 12, density: 0.7, dust: [0.3, 0.26, 0.2] } as const;
 
 /** How far over the drawn ground a chute lies, m: the ground is drawn up to about a metre over its sampled height. The
  * billowed cloth (3D Models' chute_ground, about 0.6 m tall on average, 1.4 m at most, at 1.5 x) clears it at 0.6, and
@@ -53,15 +53,16 @@ const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0, fall: 
 const LEAST = { canopy: 34, canopySpan: 8.1, chute: 24, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
 /** A nest's least sizes on the screen, px: its flag (larger than ours: the enemy's ring tints the ground round it) and
  * its SAM set (3D Models' nest.glb, about 1.8 m long); how far past their own size each may grow. */
-const NEST_LEAST = { flag: 28, flagMost: 7, sam: 18, samLength: 1.8, samMost: 6 } as const;
+const NEST_LEAST = { flag: 48, flagMost: 14, sam: 30, samLength: 1.8, samMost: 12 } as const;
 /** The cloth's wave: how far it swings, m, its speed, rad/s, and its waves along it. */
 const WAVE = { reach: 0.12, speed: 5, along: 7 } as const;
 
 const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.url).href, cloth: new URL('../../../packed/props/chute_ground.glb', import.meta.url).href, kit: new URL('../../../packed/props/occupied.glb', import.meta.url).href, nest: new URL('../../../packed/props/nest.glb', import.meta.url).href };
 
-/** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt`; `update` puts them where the frame's
- * drops, chutes and held houses are. */
-export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number) {
+/** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt` and the drawn roofs `roofAt` (a house's
+ * highest roof point at a place, src/render/houses/roofTops.ts; none: the rules' roof, the map's top); `update` puts
+ * them where the frame's drops, chutes and held houses are. */
+export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number, roofAt: (x: number, y: number) => number | null = () => null) {
   const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit), gltfLoader().loadAsync(files.nest)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
@@ -132,8 +133,9 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
       kits.begin();
       for (const h of held) {
         const g = kits.take(h.id);
-        placeKit(g, { ...h, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
-        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, h.roof)) / (LEAST.flagHeight * LOOK.scale)));
+        const roof = roofAt(h.box[0] ?? 0, h.box[1] ?? 0) ?? h.roof;
+        placeKit(g, { ...h, roof, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
+        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, roof)) / (LEAST.flagHeight * LOOK.scale)));
         flag.scale.multiplyScalar(grow);
       }
       kits.end();
@@ -141,14 +143,16 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
       enemyKits.begin();
       for (const h of nests) {
         const g = enemyKits.take(h.id);
-        placeKit(g, { ...h, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
+        // (On the drawn roof, as ours: the rules' roof is the map's top, inside the drawn one.)
+        const roof = roofAt(h.box[0] ?? 0, h.box[1] ?? 0) ?? h.roof;
+        placeKit(g, { ...h, roof, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
         // The set on the roof's middle, aimed out with the front wall; the flag a third of the way along the ridge
         // (beside the set, not hidden by it); each kept to its least size on the screen.
-        const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, sn = 0] = h.box, long = hx >= hy, along = long ? { x: c, y: sn } : { x: -sn, y: c }, mpp = perPx(cx, cy, h.roof);
+        const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, sn = 0] = h.box, long = hx >= hy, along = long ? { x: c, y: sn } : { x: -sn, y: c }, mpp = perPx(cx, cy, roof);
         const flag = g.getObjectByName('flag')!, sam = g.getObjectByName('sam')!, half = (long ? hx : hy) * 0.35;
-        flag.position.set(cx + along.x * half, h.roof, -(cy + along.y * half));
+        flag.position.set(cx + along.x * half, roof, -(cy + along.y * half));
         flag.scale.multiplyScalar(Math.min(NEST_LEAST.flagMost, Math.max(1, (NEST_LEAST.flag * mpp) / (LEAST.flagHeight * LOOK.scale))));
-        sam.position.set(cx, h.roof, -cy);
+        sam.position.set(cx, roof, -cy);
         sam.rotation.set(0, flag.rotation.y, 0);
         sam.scale.setScalar(LOOK.scale * Math.min(NEST_LEAST.samMost, Math.max(1, (NEST_LEAST.sam * mpp) / (NEST_LEAST.samLength * LOOK.scale))));
         const seen = runs.get(h.id);
@@ -157,9 +161,10 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
       }
       enemyKits.end();
       dustNow(t);
-      // (For the checks: the nests drawn, the first one's door and when it was taken, and the dust's puffs now.)
-      const firstNest = nests[0] ? runs.get(nests[0].id) : undefined;
-      group.userData.report = { ...group.userData.report, nests: nests.length, door: firstNest ? [Math.round(firstNest.door.x), Math.round(firstNest.door.y)] : null, taken: firstNest ? +firstNest.t0.toFixed(1) : null, dust: self.dust.length };
+      // (For the checks: the nests drawn, the first one's middle with its rules' and drawn roof, its door and when it was
+      // taken, and the dust's puffs now.)
+      const firstNest = nests[0] ? runs.get(nests[0].id) : undefined, n0 = nests[0];
+      group.userData.report = { ...group.userData.report, nests: nests.length, nest: n0 ? [Math.round(n0.box[0] ?? 0), Math.round(n0.box[1] ?? 0), +n0.roof.toFixed(1), +(roofAt(n0.box[0] ?? 0, n0.box[1] ?? 0) ?? NaN).toFixed(1)] : null, door: firstNest ? [Math.round(firstNest.door.x), Math.round(firstNest.door.y)] : null, taken: firstNest ? +firstNest.t0.toFixed(1) : null, dust: self.dust.length };
     },
     /** The dust of the nests' runs this frame, as loose puffs for the smoke (smoke.ts LoosePuff). */
     dust: [] as LoosePuff[],
