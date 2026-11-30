@@ -609,7 +609,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       fire.update(s.unitShots ?? [], s.clock.time);
       units.update(s.units, perPx, s.clock.time, fire.isRaised);
       panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
-      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx);
+      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx, s.para?.nests ?? []);
       (report as Record<string, unknown>).para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
       spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
@@ -621,7 +621,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs);
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);

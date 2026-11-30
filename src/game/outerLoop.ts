@@ -211,8 +211,13 @@ const RELOAD: Onward = { again: () => location.reload(), next: (_, id) => go(id)
 /** Mission `id` laid over `table` (changed in place, so the game reads it) at progress `g`, as the page plays it, its
  * result's controls going on by `onward`; undefined when there is no such mission. */
 function playOf(store: Store, g: Progress, id: string, table: Balance, onward: Onward = RELOAD): Play | undefined {
-  const m = MISSIONS[id], c = chapterOf(id);
-  if (!m || !c) return undefined;
+  const m0 = MISSIONS[id], c = chapterOf(id);
+  if (!m0 || !c) return undefined;
+  // (The checks' and pictures' ?bmp2: each wave's first T-72 a BMP-2, which drops its squad into the buildings it
+  // reaches (src/rules/dismount.ts), as tools/missions.ts --bmp2; until a mission sends BMP-2s of its own.)
+  const m = new URLSearchParams(globalThis.location?.search ?? '').has('bmp2')
+    ? { ...m0, waves: { ...m0.waves, list: m0.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? 'bmp2' : t)) }; }) } }
+    : m0;
   // The unit trees the player has bought first, then the chapter's upgrades over them.
   Object.assign(table, missionBalance(withTrees(table, TREES, g), m, g.unlocked));
   showScreen({ is: 'mission', id: m.id });

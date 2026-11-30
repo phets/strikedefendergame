@@ -6,7 +6,7 @@
  *
  * @module
  */
-import type { ClothPose, DropPose, HeldPose } from './units/paraDrop';
+import type { ClothPose, DropPose, HeldPose, NestPose } from './units/paraDrop';
 import type { MarkLayer } from './marks/markLayer';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
@@ -82,8 +82,8 @@ export interface Snapshot {
   /** What the player's panels show (src/game/hudModel.ts): the look view's aircraft window reads it. */
   hud?: HudModel;
   /** The paratroopers (src/render/units/paraDrop.ts): the teams under their canopies, the chutes of the teams lost, the
-   * houses held. */
-  para?: { drops: readonly DropPose[]; cloths: readonly ClothPose[]; held: readonly HeldPose[] };
+   * houses held, and the enemy's nests (the BMP-2's squads in their buildings). */
+  para?: { drops: readonly DropPose[]; cloths: readonly ClothPose[]; held: readonly HeldPose[]; nests?: readonly NestPose[] };
 }
 
 /** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet. */

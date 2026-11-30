@@ -10,6 +10,7 @@ import * as THREE from 'three/webgpu';
 import { float, smoothstep, uv } from 'three/tsl';
 import type { UnitPose } from '../view';
 import { uploadUsed } from '../uploadUsed';
+import { NOT_VEHICLES } from './lookUnits';
 
 /** The most ovals drawn. */
 const MAX = 800;
@@ -47,6 +48,7 @@ export function blobShadows(scene: THREE.Scene, surfaceAt: (x: number, y: number
       let n = 0;
       for (const u of units) {
         if (n >= MAX) break;
+        if (NOT_VEHICLES.has(u.type)) continue;
         const len = LENGTH_PER_BODY * u.body, x = u.x + away.x * len * PUSH, y = u.y - away.z * len * PUSH;
         q.setFromAxisAngle(up, -u.heading);
         mesh.setMatrixAt(n++, m.compose(p.set(x, surfaceAt(x, y) + LIFT, -y), q, s.set(len * WIDTH, 1, len * LENGTH)));
