@@ -17,7 +17,7 @@ import { glowOf, premultiplied } from './gpuFx';
 export const FLASH = { s: 0.12, size: 1.6 } as const, SPLAT = { reach: 2.4, s: 0.8 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
 
 /** A blast as the ground takes it: where (the area's frame, m), when (game time, s), its seed, its fireball's width, m. */
-export interface GroundSpot { x: number; y: number; t: number; seed: number; width: number }
+export interface GroundSpot { x: number; y: number; t: number; seed: number; width: number; wet?: boolean }
 
 /** Instanced quads with a vec4 per instance (`aTint`), lying flat or turned to the camera. */
 function quads(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
@@ -89,7 +89,8 @@ export function blastGround(scene: THREE.Scene, heightAt: (x: number, y: number)
      * as it is let go: groundMarks.ts's mark stays), seen from `camera`; `withFlash`. */
     add(b: GroundSpot, age: number, fireK: number, keep: number, camera: THREE.Camera, withFlash: boolean) {
       const D = b.width;
-      lay(scorch, b.x, b.y, D * SCORCH.size * (0.85 + 0.3 * b.seed), 0, Math.max(0, 1 - age / SCORCH.glowS) ** 1.5, b.seed, Math.min(1, age / 0.25) * keep);
+      // (No scorch on water: the blast's light on it only.)
+      if (!b.wet) lay(scorch, b.x, b.y, D * SCORCH.size * (0.85 + 0.3 * b.seed), 0, Math.max(0, 1 - age / SCORCH.glowS) ** 1.5, b.seed, Math.min(1, age / 0.25) * keep);
       // The splat: the flash's white-yellow at once, then the fireball's orange as long as it burns.
       const flashK = Math.max(0, 1 - age / SPLAT.s) ** 2;
       if (flashK + fireK > 0.003) lay(splat, b.x, b.y, D * SPLAT.reach, 1.2 * flashK + 1.5 * fireK, 0.85 * flashK + 0.45 * fireK, 0.4 * flashK + 0.06 * fireK, 1.2);

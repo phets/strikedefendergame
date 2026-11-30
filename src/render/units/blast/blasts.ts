@@ -87,8 +87,8 @@ export function blasts(scene: THREE.Scene, heightAt: (x: number, y: number) => n
       if (age < 0 || age > BLAST_S) return;
       ground.add(b, age, fireLight(age, time), Math.min(1, (BLAST_S - age) / 4), camera, withFlash);
       // (The spots reused frame to frame: no allocation.)
-      const s = spots[used] ?? (spots[used] = { x: 0, y: 0, z: 0, t: 0, seed: 0, scale: 0, sparks: 1 });
-      s.x = b.x; s.y = b.z; s.z = -b.y; s.t = b.t; s.seed = b.seed; s.scale = b.width; s.sparks = b.sparks ?? 1;
+      const s = spots[used] ?? (spots[used] = { x: 0, y: 0, z: 0, t: 0, seed: 0, scale: 0, sparks: 1, wet: 0 });
+      s.x = b.x; s.y = b.z; s.z = -b.y; s.t = b.t; s.seed = b.seed; s.scale = b.width; s.sparks = b.sparks ?? 1; s.wet = b.wet ? 1 : 0;
       used++;
     },
     /** Ends the frame: the blasts added sent to the GPU. */

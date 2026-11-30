@@ -119,6 +119,15 @@ This game is WebGPU (HOUSE-RULES 0).
   the forest the slopes read only through the canopy's light. Trap: look/stressArea.html left out the battle's far
   ground, water and houses; an asked `?place=` now draws them (the first Harz shots' brown lakes and bald hills).
 
+- **Blasts on water** (`look/water-blasts`, the owner's rule of 2026-11-30: the only fires on water are a wreck still
+  afloat or a rare petrol slick). The look view's `isWater` reads the area's land classes (lake, sea, pond: the rules'
+  own grid) for each blast (booms.ts `isWet`) and each landed piece (debris.ts). On water: no ground fires, embers,
+  smoke column, chunks or clods (blastLayers.ts `dry`, by the effect's `wet`, gpuFx.ts's fourth per-effect number), no
+  scorch (blastGround.ts), no CPU ground fires or embers (booms.ts); the crown's jets and the cloud white spray (the
+  owner's "hairy" smoke over water was the crown's dark earth jets, radial streaks on the flat water); the gun's hits
+  spray; a piece landing on water sinks at once. A wreck's own fire still burns (afloat). Trap: strikeLead
+  refuses until a vehicle is past its first 60 m: the picture tool waits for a lead on the map.
+
 - **The marks in the world's screen effects** (`look/marks-under-post`, the owner's ruling of 2026-11-30: the marks are
   part of the 3D world, "blurred, darkened and vignetted like the rest of it"). `dayPost`'s last pass draws the marks'
   change to the picture (`marksOver` less the bare picture, after AgX) to a target of its own, blurs it with the
