@@ -358,7 +358,8 @@
         "runOut": 200,
         "hp": 60,
         "climb": 0,
-        "gunShare": 1
+        "gunShare": 1,
+        "hover": 0
       },
       "weapon": {
         "id": "tow",
