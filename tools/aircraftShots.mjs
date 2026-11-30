@@ -20,7 +20,6 @@ const VIEWS = {
   front34: 'az=215&el=12&dist=21&fov=32&ahead=0.5',
   side: 'az=90&el=3&dist=24&fov=36&ahead=0',
   under: 'az=150&el=-18&dist=22&fov=32&ahead=0.5&bank=-15',
-  chaseEnv: 'az=10&el=34&dist=15&fov=36&ahead=3.2&look=-0.3&bank=-12&env=1',
 };
 const FRAME_MS = 400, FRAMES = 30;
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5411, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });

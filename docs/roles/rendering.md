@@ -45,6 +45,22 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **The aircraft's light** (`look/aircraft-light`, based on #314's F-16; the owner: graphics "AT LEAST AS GOOD as
+  Wargame AirLand Battle", "fix the light, then roll out the other models"). `src/render/units/aircraftSkin.ts`: every
+  battle aircraft's material (lookAircraft.ts) reads a **sky probe**, a 128×64 half-float equirectangular gradient made
+  in code (zenith blue, pale haze horizon, warm sun-side glow, the meadows' warm bounce below), set as the material's
+  own `envMap` (three prefilters it, PMREM, on its first draw). Not `scene.environment`: the ground, houses and trees
+  stay as they were. The skin is painted metal: the ORM's roughness × 0.68 (never under 0.28), metalness at least 0.5:
+  the sky shows in the skin with its fresnel, the grey goes blue-grey on top, the undersides get the ground's fill
+  instead of near-black, and the baked occlusion (ORM red) shades the recesses. The aircraft also receive the sun's
+  shadows (their wings' and stores' on the skin, where a rung draws shadows; at battle range the cascades are coarse,
+  so it mostly shows close up). Same material on every rung, so no new pipelines between rungs.
+  `look/aircraft.html` now draws the battle's skin, fill (`daylight.ts FILL`) and grade, with its own shadows;
+  `?light=old` is the material before. Shots: `node tools/aircraftLightShots.mjs <out> [ids] [views]`.
+  Not done: the shelf's desk models (`src/ui/table/deskModel.ts`, UI's) and the cards' portraits (baked webp) still
+  use the old material; the aircraft window trial (`aircraftWindow.ts`) too. The paint's own darkness (Wargame's
+  F-16 is darker blue-grey) is Models' (`adopt.json`).
+
 - **Busy-minute spikes** (`look/busy-spikes`; the busy minute: geisa-1, 1920×1080, rung 0, `tools/busyMinute.mjs`). Two
   causes found and fixed. (1) three r186 keeps an instanced mesh of up to 1024 instances in a uniform buffer of the
   object's group and writes all of it again for every draw in every pass, changed or not: some 8 MB a frame, which

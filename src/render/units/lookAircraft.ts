@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { cameraPosition, float, max, normalView, normalWorld, normalize, positionViewDirection, positionWorld, uniform, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import type { AircraftPose, Snapshot } from '../view';
+import { aircraftSkin } from './aircraftSkin';
 import { modelOf } from './modelIds';
 
 export { MODEL_OF, modelOf } from './modelIds';
@@ -69,7 +70,8 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       const m = o as THREE.Mesh, src = m.material as THREE.MeshStandardMaterial;
       if (!m.isMesh || isFlash(src) || isDisc(src)) return;
       if (!rimmed.has(src)) {
-        const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap });
+        // (Painted metal under the day's sky probe: aircraftSkin.ts.)
+        const mat = aircraftSkin(src);
         mat.emissiveNode = isLow ? lowRim : rim;
         rimmed.set(src, mat);
       }
@@ -81,7 +83,8 @@ export async function lookAircraft(scene: THREE.Scene, urls: Readonly<Record<str
       root.traverse(o => {
         o.layers.set(layer);
         const m = o as THREE.Mesh;
-        if (m.isMesh) { m.castShadow = true; if (isFlash(m.material as THREE.Material)) m.visible = false; }
+        // (Receiving too: its stores' and wings' shadows on its own skin, where the rung draws the sun's shadows.)
+        if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (isFlash(m.material as THREE.Material)) m.visible = false; }
         // Its gear up, as it flies (3D MODELS: each `gear_*` node turned about its +X to the far end of its
         // `hingeLimits`, the legs up and the doors shut; the cards' portraits fold it the same way).
         const limits = (o.userData as { hingeLimits?: readonly number[] }).hingeLimits;
