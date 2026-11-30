@@ -128,6 +128,10 @@ This game is WebGPU (HOUSE-RULES 0).
   SSR, GTAO) in one task; building them a pass a frame (the plain chain first, then TRAA, then the full) is the next
   lever. The room's situation map and the far tables' painted maps (0.2 to 0.4 s each) are painted behind the loading
   screen, not over the table's frames.
+  Later (`look/post-in-steps`): the post chain's own builds (TRAA, SSR, GTAO) are small in the first slice's profile; its
+  ~120 ms is three's render objects made for the scene (~40 ms), the first lit material's nodes (~27 ms), the bounds
+  (~22 ms, now worked out before the warm-up: `boundInSlices`, warmUp.ts, shared with the table) and the first shadow
+  render (~18 ms), each one task three does not split.
 
 - **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
   notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but
