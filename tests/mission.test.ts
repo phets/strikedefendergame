@@ -70,7 +70,7 @@ describe('a wave’s own time', () => {
   });
   it('stops at the last wave of the list: no endless tail for a slow player, and no next wave shown', () => {
     const m = { ...MISSIONS['luebeck-3']!, position: { hold: 1e9 } }, c = CHAPTER_OF['luebeck-3']!;
-    const { balance: b, battle: s } = startMission(graph(c.area), B, m, c.start);
+    const { balance: b, battle: s } = startMission(graph(c.area), B, m);
     for (let k = 0; k < 30 * 60 * 50; k++) step(s, b);
     expect(s.sent).toBe(m.waves.list.length);
     expect(s.nextColumn).toBe(Infinity);
@@ -103,11 +103,13 @@ describe('the data', () => {
   it('names only chapters, missions, offers and conditions that exist', () => {
     const types = new Set(B.assets.map(a => a.id));
     expect(CHAPTERS.map(c => c.id)).toEqual(OUTER.chapters);
+    // The tables sell unit types only (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"), each once.
+    const roster = [...OUTER.roster.start, ...OUTER.roster.offers.map(o => o.id)];
+    for (const id of roster) expect(types.has(id), id).toBe(true);
+    expect(new Set(roster).size).toBe(roster.length);
     for (const c of CHAPTERS) {
       for (const id of c.missions) expect(MISSIONS[id], id).toBeDefined();
-      // The chapter shop sells unit types only (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); each
-      // mission's third star is balanced against a node of the units' trees.
-      for (const o of c.offers) expect(types.has(o.id), o.id).toBe(true);
+      // Each mission's third star is balanced against a node of the units' trees.
       for (const id of c.missions) {
         const up = MISSIONS[id]?.thirdStarNeeds;
         if (up) expect(owning(TREES, up), `${id} ${up}`).not.toBeNull();

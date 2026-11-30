@@ -15,7 +15,7 @@ import { newTally, watch } from '../src/rules/tally';
 import { newProgress } from '../src/rules/progress';
 import { withTrees, type TreeState, type UnitTree } from '../src/rules/trees';
 import type { Chapter } from '../src/rules/chapter';
-import { CHAPTERS, MISSIONS, TREES } from '../src/missions';
+import { CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 
 const B = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 3), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a));
@@ -26,7 +26,7 @@ const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/house
 
 /** One run of mission `m` with table `b`: won, every star, kills, aircraft lost. */
 function run(b0: Balance, m: Mission, c: Chapter, how: Strategy, seed: number) {
-  const had = [...(c.start ?? []), ...(m.expects ?? [])];
+  const had = [...OUTER.roster.start, ...(m.expects ?? [])];
   const { balance: b, battle: s } = startMission(graphOf(c), b0, { ...m, seed }, had, placesOf(c)), t = newTally(s);
   for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   const won = outcomeOf(s, m) === 'won';
@@ -41,7 +41,7 @@ const variants = (t: UnitTree): [string, TreeState | null][] => [
 
 for (const t of TREES) {
   if (only.length && !only.includes(t.asset)) continue;
-  const plays = CHAPTERS.flatMap(c => c.missions.map(id => ({ c, m: MISSIONS[id]! }))).filter(({ c, m }) => [...(c.start ?? []), ...(m.expects ?? [])].includes(t.asset));
+  const plays = CHAPTERS.flatMap(c => c.missions.map(id => ({ c, m: MISSIONS[id]! }))).filter(({ m }) => [...OUTER.roster.start, ...(m.expects ?? [])].includes(t.asset));
   console.log(`\n${t.asset}: ${plays.map(p => p.m.id).join(' ') || '(no mission has it)'}`);
   for (const [name, st] of variants(t)) {
     const b = st ? withTrees(B, [t], { ...newProgress([]), trees: { [t.asset]: st } }) : B;
