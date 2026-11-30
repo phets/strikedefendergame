@@ -45,6 +45,9 @@ interface Config {
    * `node[natural=peak]`, its name matching `name` when given) within `within` m of `at`, else kept at `at`; or (`cross`)
    * where the road with that ref crosses the 1985 line nearest `at`. */
   named?: { id: string; at: LatLon; snap?: string; name?: string; within?: number; cross?: string }[];
+  /** Footpaths drawn and routed as tracks, by name (the Harz's Goetheweg: its last stretch over the moor to the Brocken
+   * is mapped as a path; the missions' column goes that way). */
+  pathsAsTracks?: string[];
 }
 interface LatLon { lat: number; lon: number }
 /** An Overpass element with its geometry (`out geom` / `out center`). */
@@ -367,7 +370,7 @@ function linesOf(els: El[], f: Frame, heightAt: (x: number, y: number) => number
     const t = e.tags ?? {}, g = e.geometry;
     if (!g || g.length < 2) continue;
     if (t.highway) {
-      const cls = t.highway.replace(/_link$/, '');
+      const cls = t.highway === 'path' && cfg.pathsAsTracks?.includes(t.name ?? '') ? 'track' : t.highway.replace(/_link$/, '');
       if (!(cls in ROAD_WIDTH)) continue;
       const isOld = !!cfg.bridge1985 && `${t.name ?? ''} ${t['tunnel:name'] ?? ''}`.includes(cfg.bridge1985.tunnelName);
       if (t.tunnel && t.tunnel !== 'no' && !isOld) continue;
@@ -511,7 +514,8 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
   // The places the missions name: the ferries' ramps, the lighthouses, the beaches, the 1985 bridge's ends.
   const named: Record<string, [number, number]> = {};
   const nameOf = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  for (const e of points) {
+  // (Lübeck's kinds of place: its ferries, lighthouses and beaches; an area that lists its own places names only those.)
+  for (const e of cfg.named ? [] : points) {
     const t = e.tags ?? {};
     if (t.route === 'ferry' && e.geometry && (t.name ?? '').match(/Priwall|Nordermole/)) {
       const g = e.geometry.map(f.to), [a, b] = [g[0]!, g[g.length - 1]!], west = a[0] < b[0] ? a : b, east = a[0] < b[0] ? b : a;
@@ -522,7 +526,7 @@ async function main(cfgPath: string, cache: string, rawOut: string): Promise<voi
     }
   }
   // The 1985 bridge's two ends, west and east: each the mean of its carriageways' ends there.
-  const ends = rawLines.filter(l => l.name === cfg.bridge1985?.name).flatMap(l => [[l.pts[0]!, l.pts[1]!], [l.pts.at(-3)!, l.pts.at(-2)!]] as [number, number][]);
+  const ends = rawLines.filter(l => !!cfg.bridge1985 && l.name === cfg.bridge1985.name).flatMap(l => [[l.pts[0]!, l.pts[1]!], [l.pts.at(-3)!, l.pts.at(-2)!]] as [number, number][]);
   if (ends.length) {
     const mid = ends.reduce((s, p) => s + p[0], 0) / ends.length, mean = (ps: [number, number][]) => [round(ps.reduce((s, p) => s + p[0], 0) / ps.length), round(ps.reduce((s, p) => s + p[1], 0) / ps.length)] as [number, number];
     named[`${cfg.bridge1985!.name}-west`] = mean(ends.filter(p => p[0] < mid)); named[`${cfg.bridge1985!.name}-east`] = mean(ends.filter(p => p[0] >= mid));

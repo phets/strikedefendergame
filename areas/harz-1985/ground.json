@@ -1,0 +1,77 @@
+{
+ "about": "harz-1985's battle ground (a video game's terrain), made by tools/bake/openArea.ts from open data (tools/bake/areas/harz-1985.json). Heights a 16-bit row step each (heightScale m), then one land class byte a cell (src/area/area.ts LAND), rows south to north, gzipped.",
+ "grid": {
+  "x0": -17010,
+  "y0": -12990,
+  "step": 30,
+  "nx": 1134,
+  "ny": 867,
+  "heightScale": 0.1,
+  "floor": 1141
+ },
+ "frame": {
+  "centre": {
+   "lat": 51.78,
+   "lon": 10.59
+  },
+  "kx": 68871.44017453695,
+  "ky": 111319.49079327357
+ },
+ "file": {
+  "bytes": 1150597,
+  "sha256": "2ca7b85fc48db9e7ae6196cc9a28fda9557adbaf05af99463a7b7cef4a306531"
+ },
+ "tiles": [
+  {
+   "key": "harz-1985",
+   "credits": [
+    "Elevation: Mapterhorn (mapterhorn.com/attribution) · DGM Niedersachsen © LGLN · DGM Sachsen-Anhalt © GeoBasis-DE/LVermGeo LSA",
+    "Roads, railways, buildings, water, land use, the border: © OpenStreetMap contributors (ODbL)"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "name": "Mapterhorn terrain tiles",
+   "gives": "the heights (zoom 12)",
+   "read": "https://tiles.mapterhorn.com; https://download.mapterhorn.com/attribution.json",
+   "licence": "per source, below"
+  },
+  {
+   "name": "DGM Niedersachsen (LGLN), through Mapterhorn",
+   "gives": "heights west of the line",
+   "licence": "to confirm against Mapterhorn's attribution list (download.mapterhorn.com did not resolve at the bake, 2026-11-30)",
+   "attribution": "© LGLN"
+  },
+  {
+   "name": "DGM Sachsen-Anhalt (LVermGeo LSA), through Mapterhorn",
+   "gives": "heights east of the line",
+   "licence": "to confirm against Mapterhorn's attribution list",
+   "attribution": "© GeoBasis-DE/LVermGeo LSA"
+  },
+  {
+   "name": "OpenStreetMap, through the Overpass API",
+   "gives": "roads, railways, rivers, buildings, land use and cover, the state boundary, trees, places, peaks, dams, gates",
+   "read": "Overpass API servers maps.mail.ru and overpass-api.de",
+   "licence": "ODbL"
+  }
+ ],
+ "classes": {
+  "grass": 83549,
+  "farm": 48319,
+  "forest": 676652,
+  "lake": 8431,
+  "sea": 0,
+  "urban": 39186,
+  "runway": 0,
+  "shrub": 113858,
+  "bare": 6480,
+  "wetland": 6703,
+  "apron": 0
+ },
+ "made": {
+  "day": "2026-11-30",
+  "tool": "tools/bake/openArea.ts",
+  "osm": "Overpass API, the day above"
+ }
+}

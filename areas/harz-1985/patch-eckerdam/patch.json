@@ -1,0 +1,98 @@
+{
+ "version": "patch-3",
+ "edges": {
+  "step": 2,
+  "n": 1001,
+  "roads": "edges.bin RGBA8: road centre distance, half-width (0.1 m), kind (1 asphalt, 2 unpaved, 3 track, 4 concrete), house signed distance (0.1 m, +12.8 m)",
+  "water": "edges2.bin RGBA8: water centre distance, half-width (0.1 m), gateways bare soil (0-255), water area signed distance (0.1 m, +12.8 m)"
+ },
+ "box": {
+  "x0": -1772,
+  "y0": 5768,
+  "size": 2000
+ },
+ "oldTown": null,
+ "heights": {
+  "step": 4,
+  "n": 501
+ },
+ "weights": {
+  "step": 2,
+  "n": 1001,
+  "layers": 2
+ },
+ "materials": [
+  {
+   "id": "meadow",
+   "source": "ambientCG Grass004"
+  },
+  {
+   "id": "field",
+   "source": "ambientCG Ground048"
+  },
+  {
+   "id": "forest",
+   "source": "ambientCG Ground037"
+  },
+  {
+   "id": "gravel",
+   "source": "ambientCG Gravel023"
+  },
+  {
+   "id": "asphalt",
+   "source": "ambientCG Asphalt031"
+  },
+  {
+   "id": "sand",
+   "source": "ambientCG Ground054 (to be packed by Rendering; drawn as rock until then)"
+  },
+  {
+   "id": "water",
+   "source": "generated (flat; water is drawn in step 7)"
+  },
+  {
+   "id": "yard",
+   "source": "ambientCG Gravel023, darker"
+  }
+ ],
+ "trees": {
+  "file": "trees.bin Float32: x, y, z, scale, turn, variant per tree",
+  "variants": [
+   "spruce_a",
+   "spruce_b",
+   "beech_a",
+   "beech_b",
+   "oak_a",
+   "oak_b",
+   "apple_a"
+  ]
+ },
+ "plots": {
+  "file": "plots.bin RGBA8: use (0 none, 1 lawn, 2 yard, 3 vegetable beds, 4 orchard grass), plot hash, distance to the plot edge (0.1 m), spare",
+  "uses": {
+   "none": 0,
+   "lawn": 1,
+   "yard": 2,
+   "beds": 3,
+   "orchard": 4
+  },
+  "hedges": "hedges.bin Float32: runs, each its point count then x, y, z per point"
+ },
+ "fields": {
+  "step": 2,
+  "n": 1001,
+  "cells": "RGBA8: field id low, high, edge distance (1/8 m), wetness (0-255)",
+  "edgeUnit": 0.125,
+  "crops": [
+   "wheat",
+   "barley",
+   "rye",
+   "maize",
+   "potato",
+   "clover",
+   "stubble",
+   "ploughed"
+  ],
+  "list": []
+ }
+}
