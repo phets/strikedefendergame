@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
 import { buyNode, refit, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { branchCourse, isBuyable, supportOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
+import { branchCourse, isBuyable, lockedView, supportOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -76,13 +76,30 @@ describe('the upgrade tree on the chapter table', () => {
     expect(tagName('hog', 'third-pass')).toBe('THIRD PASS');
   });
 
-  it('a press on a stand: an owned unit with a tree puts it up, again takes it down; others buy as before', () => {
+  it('a press on an owned stand: its tree up, again down; a unit with no tree: nothing but the tree down', () => {
     expect(pressStand('viper', null, true, true)).toEqual({ up: 'viper', buy: false });
     expect(pressStand('viper', 'viper', true, true)).toEqual({ up: null, buy: false });
-    // Not bought yet: bought as before, the tree up taken down.
-    expect(pressStand('pig', 'viper', false, true)).toEqual({ up: null, buy: true });
-    // Owned, no tree: nothing but the tree down.
     expect(pressStand('c130', 'viper', true, false)).toEqual({ up: null, buy: false });
+  });
+
+  it('an unowned stand (the owner): the first press shows its tree without buying, all locked', () => {
+    expect(pressStand('pig', null, false, true, true)).toEqual({ up: 'pig', buy: false });
+    // From another tree up: that one down, this one up, still nothing bought.
+    expect(pressStand('pig', 'viper', false, true, true)).toEqual({ up: 'pig', buy: false });
+    const v = lockedView(at(buyNode(buyNode(rich(), T, 'a'), T, 'a')));
+    expect([v.standard, ...v.paths.flatMap(p => p.nodes)].every(n => n.state === 'locked' && !n.canPay)).toBe(true);
+    expect(v.chosen).toBeNull(); expect(v.refit).toBeNull();
+    expect([supportOf(v, 'a').lit, supportOf(v, 'b').lit]).toEqual([false, false]);
+    expect(lensLook(v.standard, false)).toMatchObject({ badge: 'lock', glass: 'dim' });
+  });
+
+  it('an unowned stand: the second press buys it; too dear, nothing; another press drops it unbought', () => {
+    expect(pressStand('pig', 'pig', false, true, true)).toEqual({ up: 'pig', buy: true });
+    expect(pressStand('pig', 'pig', false, true, false)).toEqual({ up: 'pig', buy: false });
+    // Another stand pressed instead: its tree up, the first dropped, nothing bought (outside presses: the screen drops it).
+    expect(pressStand('viper', 'pig', true, true, true)).toEqual({ up: 'viper', buy: false });
+    // Once bought, the same stand's tree is an owned one: the standard next (rules: treeViewOf).
+    expect(at(rich()).standard.state).toBe('next');
   });
 
   it('one tree at a time (the owner): another unit’s stand pressed with a tree up puts that one down and this one up', () => {

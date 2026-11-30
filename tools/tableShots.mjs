@@ -307,26 +307,27 @@ try {
     const unlocked = [...new Set([...SEEDED.unlocked, 'hog', 'light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'])];
     // [name, the stand pressed (null: none, the frames' baseline), the lens picked]
     // (The nine units' stands, one tree at a time; the HOG's next lens picked, then bought.)
-    const cases = [['none', null, null], ['hog', 'hog', 'a:1'], ...['light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'].map(u => [u, u, null])];
+    // (And the PIG not bought yet: its tree shown first, all locked, its price at the foot; the second press buys it.)
+    const cases = [['none', null, null], ['hog', 'hog', 'a:1'], ...['light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'].map(u => [u, u, null]), ['pig-unowned', 'pig', 'stand']];
     for (const [name, stand, pick] of cases.filter(c => !process.env.TREE_ONLY || process.env.TREE_ONLY.split(',').includes(c[0]))) {
       const page = await browser.newPage({ viewport: { width: W, height: H } });
       page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
       page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
-      await page.addInitScript(save => { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, { ...SEEDED, unlocked, currency: 1650, trees });
+      await page.addInitScript(save => { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, { ...SEEDED, unlocked: name.endsWith('-unowned') ? unlocked.filter(u => u !== stand) : unlocked, currency: 1650, trees: name.endsWith('-unowned') ? {} : trees });
       await page.goto(base, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
       await page.waitForTimeout(2500);
       // (The baseline pressed too, beside everything, as the others are.)
       if (stand) await page.click(`[data-offer="${stand}"]`, { force: true }); else await page.mouse.click(W * 0.5, H * 0.95);
-      if (pick) { await page.waitForTimeout(500); await page.click(`[data-lens="${pick}"]`, { force: true }); }
+      if (pick && pick !== 'stand') { await page.waitForTimeout(500); await page.click(`[data-lens="${pick}"]`, { force: true }); }
       await page.waitForTimeout(1200);
       if (stand) await shot(page, `tree-${name}-${W}x${H}.png`);
       if (stand) console.log(`tableShots: tree ${name} focus ${JSON.stringify(await page.evaluate(() => window.__table.focus?.map(v => +v.toFixed(3))))}`);
       const f = await page.evaluate(() => window.__table.frames(300));
       console.log(`tableShots: tree ${name}: cpu ${f.cpuMs.toFixed(2)} ms, worst ${f.worstMs.toFixed(2)} ms, gpu ${f.gpuMs?.toFixed(2) ?? '-'} ms`);
       if (pick) {
-        // The second press buys: the lens ticks, the funds count down.
-        await page.click(`[data-lens="${pick}"]`, { force: true });
+        // The second press buys: the lens ticks (an unowned unit's stand: the unit, its price torn off), the funds count down.
+        await page.click(pick === 'stand' ? `[data-offer="${stand}"]` : `[data-lens="${pick}"]`, { force: true });
         await page.waitForTimeout(800);
         await shot(page, `tree-${name}-bought-${W}x${H}.png`);
       }

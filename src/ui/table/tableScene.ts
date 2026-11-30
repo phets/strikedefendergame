@@ -35,7 +35,7 @@ import type { Road } from '../../area/area';
 import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted, type Pen } from './tableArt';
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
-import { stepsOf, type Pickable } from './treeLook';
+import { lockedView, stepsOf, type Pickable } from './treeLook';
 import { aimParts, movingOf, spinParts, type Moving } from '../shelf/shelf';
 import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
 import type { TreeView } from '../../rules/trees';
@@ -359,7 +359,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   glow.rotation.x = Math.PI / 2; glow.visible = false;
   if (tree) scene.add(tree.group, glow);
   let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m;
-  const treeOf = (offer: string, model: ChapterModel) => { const o = standsOf(model).find(q => q.id === offer); return o ? model.trees.find(v => v.asset === offerLook(o).unit) ?? null : null; };
+  /** Stand `offer`'s tree in `model`: as the rules give it once the unit is owned, all locked before (lockedView). */
+  const treeOf = (offer: string, model: ChapterModel) => {
+    const o = standsOf(model).find(q => q.id === offer), v = o ? model.trees.find(q => q.asset === offerLook(o).unit) ?? null : null;
+    return v && o && !o.isHad ? lockedView(v) : v;
+  };
   const modelTop = new THREE.Box3(), top = new THREE.Vector3();
   /** The tree shown for model `next`: up out of its stand's model top (the table's frame), or dropped. */
   const showTree = (next: ChapterModel) => {
@@ -370,7 +374,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const raised = st.unit ? st.unit.position.y - st.seat : 0;
     top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - raised + (st.isGun ? 0 : FLY.up), (modelTop.min.z + modelTop.max.z) / 2);
     scene.worldToLocal(top);
-    tree?.show(v, top, treePicked);
+    const o = standsOf(next).find(q => q.id === treeAt);
+    tree?.show(v, top, treePicked, o && !o.isHad ? { price: o.price, canPay: o.canBuy } : null);
   };
 
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;

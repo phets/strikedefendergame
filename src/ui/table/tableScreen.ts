@@ -22,7 +22,8 @@
  *   chapter the result opened is unlocked in the room (the camera pulled back and pushed in on it: the lamp, the
  *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next: the lead's ruling).
  * - A press on a desk model buys its offer (when the funds allow).
- * - The upgrade tree (treeStand.ts): a press on an owned unit's stand grows its tree out of its model (again: drops it),
+ * - The upgrade tree (treeStand.ts): a press on a unit's stand grows its tree out of its model (again: drops it; an
+ *   unowned unit's tree all locked with its price at the foot, and a second press buys it),
  *   the rest of the table blurred (treeFocus.ts); a press on a lens (or the refit cap) picks it, a second press on it
  *   buys it (when the funds allow); any other press, or Escape, drops the tree.
  *
@@ -523,7 +524,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     }
   };
   /** The tree of stand `offer` up (null: down), nothing picked. */
-  const treeUp = (offer: string | null) => { treeAt = offer; treePicked = null; s?.treeUp(offer, null); treeSounds(); };
+  const treeUp = (offer: string | null) => { treeAt = offer; treePicked = null; s?.treeUp(offer, null); treeSounds(); standSounds(); };
   /** A press on a lens or the refit cap of the tree up: picked, then bought. */
   const pressTree = (el: HTMLElement) => {
     const v = treeNow(), [path, k] = el.dataset.lens!.split(':');
@@ -535,11 +536,22 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     s.treeUp(treeAt, treePicked);
     treeSounds();
   };
-  /** A press on shelf stand `offer`: an owned unit with a tree grows it (again: drops it); else bought as before. */
+  /** Each stand's sound for what a press does next: its tree up (tile), or, its unowned tree up, buying it (buy, or
+   * refused when too dear). */
+  const standSounds = () => {
+    for (const h of hits) {
+      const id = h.el.dataset.offer, o = id ? s?.standOf(id) : null;
+      if (!id || !o) continue;
+      h.el.dataset.sound = treeAt === id && !o.isHad ? (o.canBuy ? 'buy' : 'refused') : 'tile';
+    }
+  };
+  /** A press on shelf stand `offer`: its tree up (an unowned unit's all locked, its price at the foot); again, an owned
+   * unit's tree down, an unowned unit bought (pick-then-confirm). */
   const pressShelf = (offer: string) => {
-    const o = s?.standOf(offer), r = pressStand(offer, treeAt, !!o?.isHad, !!s?.treeOf(offer));
+    const o = s?.standOf(offer), r = pressStand(offer, treeAt, !!o?.isHad, !!s?.treeOf(offer), !!o?.canBuy);
     if (r.up !== treeAt) treeUp(r.up);
     if (r.buy) { const next = controls.buy(offer, chapters[at]!.id); if (next) show(next); }
+    standSounds();
   };
   /** The focus on the tree up (treeFocus.ts): its crown's and its stand's frames on the screen and its depth, the blur
    * as far in as the tree has grown. */
@@ -794,7 +806,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // (Every chapter's table: the funds on each one's plate are the company's.)
     tables.forEach((t, k) => { if (t && chapters[k]) t.show(all[chapters[k].id]!, k === at ? picked : nextOf(k), now); });
     room?.status(statusLines());
-    for (const h of hits) if (h.el.dataset.offer) h.el.dataset.sound = next.offers.find(o => o.id === h.el.dataset.offer)?.canBuy ? 'buy' : 'refused';
+    standSounds();
     treeSounds();
   };
 

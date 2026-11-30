@@ -62,7 +62,10 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   tree's foot is picked as on the battle shelf: shelfMotion.ts `holdPose` for an aircraft, shelf.ts `aimParts` and
   `spinParts` (exported from the battle shelf, shared, not copied) for a gun's aim and the propellers.
   Round 6 (the owner, 2026-11-30): no uncoupled joint; both paths hang from the fork on the same curved brass support,
-  the chosen one's lit in its colour, the other's (and both on an open fork) plain brass, a refit swapping which. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  the chosen one's lit in its colour, the other's (and both on an open fork) plain brass, a refit swapping which.
+  Round 7 (the owner, 2026-11-30: "Pressing a unit you haven't bought should show its tree first"): an unowned stand's
+  first press shows its tree all locked (`lockedView`), its price on a tag at the stem's foot; the second press buys it
+  (`pressStand`'s pick-then-confirm), the tag tearing off; any other press drops it unbought. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
   visibility now checks every parent (`isShown`).
 - **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
   frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame
@@ -70,8 +73,7 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   long frames in the world built behind the table (a garbage collection, `areaTreesInPieces`), the 80 ms one not on the
   CPU at all (a GPU wait). Not settled: for Rendering.
 - **Next on the tree:** shorter node labels from Gameplay where a name crowds its tag; the paint mark on the shelf models; the fielding
-  price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`); whether a stand not bought yet should also
-  show its tree (today a press buys it, as before).
+  price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`).
 
 ## Earlier state (2026-11-29)
 

@@ -75,12 +75,22 @@ export function tagName(asset: string, id: string): string {
  * at least 1. */
 export const stepsOf = (views: readonly TreeView[]): number => Math.max(1, ...views.flatMap(v => v.paths.map(p => p.nodes.length)));
 
-/** What a press on shelf stand `stand` does, with the stand whose tree is up (`up`, null: none): an owned unit with a
- * tree (`hasTree`) puts its tree up, or takes it down when it is the one up; any other stand is bought as before
- * (`buy`), any tree up taken down. */
-export function pressStand(stand: string, up: string | null, isHad: boolean, hasTree: boolean): { up: string | null; buy: boolean } {
-  if (isHad && hasTree) return { up: up === stand ? null : stand, buy: false };
-  return { up: null, buy: !isHad };
+/** What a press on shelf stand `stand` does, with the stand whose tree is up (`up`, null: none), the unit owned or
+ * not (`isHad`), with a tree or not (`hasTree`), and payable (`canBuy`; the owner, 2026-11-30: "pressing a unit you
+ * haven't bought should show its tree first"): a unit with a tree puts it up (any other down); pressed again, an owned
+ * unit's tree comes down, an unowned unit is bought (the chapter screen's pick-then-confirm; too dear, nothing). A
+ * unit with no tree: bought at once when unowned, as before. */
+export function pressStand(stand: string, up: string | null, isHad: boolean, hasTree: boolean, canBuy = false): { up: string | null; buy: boolean } {
+  if (!hasTree) return { up: null, buy: !isHad && canBuy };
+  if (up !== stand) return { up: stand, buy: false };
+  return isHad ? { up: null, buy: false } : { up: stand, buy: canBuy };
+}
+
+/** Tree `v` as an unowned unit's shows it: every node locked, nothing payable, no path chosen, no refit (both supports
+ * plain): what buying the unit opens, not yet open. */
+export function lockedView(v: TreeView): TreeView {
+  const lock = (n: TreeView['standard']): TreeView['standard'] => ({ ...n, state: 'locked', canPay: false });
+  return { ...v, standard: lock(v.standard), paths: v.paths.map(p => ({ ...p, nodes: p.nodes.map(lock) })), chosen: null, refit: null };
 }
 
 /** The tree's size, m (small enough that every unit's tree rises straight above it on screen, the owner's

@@ -36,6 +36,9 @@ const TILT = 0.28;
 /** How long the tree takes to grow or drop, s; how far a picked lens stands out (m) and its tag swings (rad); how fast
  * both follow (1/s). */
 const GROW_S = 0.28, LIFT_M = 0.02, SWING = 0.12, FOLLOW = 12;
+/** How long the unit's price tag takes to tear off and fall as the unit is bought, s; the tag's size and its hook's
+ * height on the stem, m. */
+const TEAR_S = 0.35, UNIT_TAG = { w: 0.17, h: 0.07, v: 0.1 } as const;
 
 /** A lens: its id, its group (stands out when picked), bezel and glass materials, painted face, shutter, tag (its
  * group swings) and painting, and the hit's anchor. */
@@ -54,8 +57,9 @@ export interface TreeStand {
   /** Each press's anchor and its data (`lens`: "std:0", "a:1", "refit:0"). */
   hits: { at: THREE.Object3D; data: Record<string, string> }[];
   /** Grows tree `view` out of the model whose top is at `top` (the table's frame; null: the tree drops), `picked`
-   * picked. */
-  show(view: TreeView | null, top: THREE.Vector3 | null, picked: Pickable | null): void;
+   * picked; `unit` the unit's own price while it is not bought (a tag at the stem's foot; null once bought: it tears
+   * off). */
+  show(view: TreeView | null, top: THREE.Vector3 | null, picked: Pickable | null, unit?: { price: number; canPay: boolean } | null): void;
   /** Moves what moves at time `t`, s. */
   update(t: number): void;
   /** How far the tree has grown, 0 (none) to 1. */
@@ -132,6 +136,14 @@ export function buildTreeStand(steps: number): TreeStand {
   // (Nothing of the tree casts a shadow: the lamp's shadow pass draws every caster each frame.)
   group.traverse(o => { if ((o as THREE.Mesh).isMesh) { o.castShadow = false; o.receiveShadow = true; } });
 
+  // The unit's price while it is not bought: a tag hung on the stem's foot (torn off as it is bought).
+  // (In the crown, so the focus keeps it sharp.)
+  const unitArt = paint(220, 90, () => {}), unitTag = new THREE.Group(), unitCard = face(UNIT_TAG.w, UNIT_TAG.h, unitArt.texture);
+  unitCard.position.set(UNIT_TAG.w / 2 + TREE.stem + 0.01, -UNIT_TAG.h / 2, 0.006);
+  unitTag.add(unitCard); unitTag.position.set(0, UNIT_TAG.v, 0); unitTag.visible = false;
+  crown.add(unitTag);
+  let tornAt = -1, priced = false;
+
   const hits: TreeStand['hits'] = [...lenses.map(l => ({ at: l.hit, data: { lens: `${l.id.path}:${l.id.k}` } })), { at: refitHit, data: { lens: 'refit:0' } }];
   const shown = new Map<string, string>();
   const once = (name: string, what: unknown, draw: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); draw(); } };
@@ -166,14 +178,21 @@ export function buildTreeStand(steps: number): TreeStand {
     // (The crown's bounds in its own frame: its parts' places, its tags' and lenses' reach, a margin for the lift.)
     crownBox.makeEmpty();
     for (const l of lenses) { const p = at.lens(l.id), q = at.hook(l.id); crownBox.expandByPoint(v3(p.u - TREE.lens, p.v - TREE.lens)).expandByPoint(v3(q.u + l.side * TREE.tag.w, q.v + TREE.tag.h / 2)).expandByPoint(v3(q.u, q.v - TREE.tag.h / 2)); }
+    // (And the unit's price tag, while it hangs.)
+    crownBox.expandByPoint(v3(0, UNIT_TAG.v - UNIT_TAG.h)).expandByPoint(v3(UNIT_TAG.w + 0.02, UNIT_TAG.v));
     crownBox.expandByVector(new THREE.Vector3(0.03, 0.03, 0.04));
   };
   shape();
 
   let pending: { next: TreeView; top: THREE.Vector3; picked: Pickable | null } | null = null;
   let view: TreeView | null = null, pickedNow: Pickable | null = null, lastT = NaN, grow = 0, growing = false, refitLift = 0;
-  const show: TreeStand['show'] = (next, top, picked) => {
+  const show: TreeStand['show'] = (next, top, picked, unit = null) => {
     pickedNow = picked;
+    // (The unit's price: shown while it is not bought; bought, the tag tears off (update).)
+    if (unit) {
+      priced = true; tornAt = -1; unitTag.visible = true; unitTag.rotation.z = 0; unitTag.position.y = UNIT_TAG.v; unitTag.scale.setScalar(1);
+      once('unit price', [unit.price, unit.canPay], () => unitArt.redraw(p => drawRefitPrice(p, unit.price, unit.canPay)));
+    } else if (priced) { priced = false; tornAt = lastT; }
     if (!next || !top) { growing = false; pending = null; return; }
     // (On another stand, with a tree up: that one drops into its model first, then this one grows (the owner: one tree
     // at a time); with none up, it grows at once.)
@@ -237,6 +256,12 @@ export function buildTreeStand(steps: number): TreeStand {
       l.tag.position.z = 0.004 + LIFT_M * l.lift;
       l.tag.rotation.z = (l.id.path === 'b' ? -1 : 1) * SWING * l.lift * (1 + 0.25 * Math.sin(t * 7));
       l.tag.scale.setScalar(Math.max(0.001, ease(grow * 1.6 - 0.6)));
+    }
+    // (The unit's price tag torn off as it is bought: it swings away and falls, shrinking, in TEAR_S.)
+    if (tornAt >= 0) {
+      const u = Math.min(1, (t - tornAt) / TEAR_S);
+      unitTag.rotation.z = -1.4 * u; unitTag.position.y = UNIT_TAG.v - 0.12 * u * u; unitTag.scale.setScalar(Math.max(0.001, 1 - u));
+      if (u >= 1) { tornAt = -1; unitTag.visible = false; }
     }
     refitLift += ((pickedNow?.path === 'refit' ? 1 : 0) - refitLift) * k;
     refitGroup.position.z = LIFT_M * refitLift;
