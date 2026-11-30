@@ -24,6 +24,7 @@ import { farGroundInPieces, farHeight, farRoadsInPieces, REACH as FAR_REACH } fr
 import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { roadClearanceInPieces } from '../trees/roadClear';
+import { useSlopeShadeInPieces } from '../trees/slopeShade';
 import { areaTreesInPieces, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
@@ -287,6 +288,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts.)
     const lanes = ((await (await fetch(networkJson)).json()) as { roads: { pts: [number, number][]; width?: number }[] }).roads;
     const t = await paced(areaTreesInPieces(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
+    // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)
+    await paced(useSlopeShadeInPieces(grid), s.step);
     woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
     await s.step?.();
     const hull = await paced(canopyHullInPieces(grid, PLAY, 1.5, hullFrom), s.step);
