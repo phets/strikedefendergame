@@ -7,6 +7,8 @@
 //
 //   node tools/smokeLookShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
 //   SMOKE_QUERY=rung=5: the page asked for a rung (a laptop's)
+//   SMOKE_MISSION=luebeck-2: another mission (one past Geisa started from the sand table, its chapter's way; the
+//   strikes then on its column's lead while it may still be afloat: the blasts on water)
 //   SMOKE_AT=40,75: the game times after the first strike, s, a set of pictures each (the carpet's smoke risen, then old)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -37,17 +39,34 @@ try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
   page.on('console', m => { if (m.type() === 'error') report.errors.push(m.text().slice(0, 300)); });
-  await page.goto(`${pathToFileURL(resolve(file)).href}?mission=geisa-1${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`, { waitUntil: 'load', timeout: 180000 });
+  const mission = process.env.SMOKE_MISSION ?? 'geisa-1', direct = mission.startsWith('geisa');
+  if (!direct) {
+    // (A save with Geisa's chapter done, so the table offers the next one.)
+    const won = { won: true, stars: [true, true, true], bestKills: 10 };
+    const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1'].map(id => [id, won])) };
+    await page.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, save);
+  }
+  await page.goto(`${pathToFileURL(resolve(file)).href}?${direct ? `mission=${mission}` : ''}${process.env.SMOKE_QUERY ? `&${process.env.SMOKE_QUERY}` : ""}`, { waitUntil: 'load', timeout: 180000 });
+  if (!direct) {
+    await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+    await page.evaluate(m => window.__table.pick(m), mission);
+    await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
+    await page.evaluate(m => window.__table.start(m), mission);
+  }
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // (Three vehicles on the map, the column's head: today's first wave does not reach eight for minutes.)
-  await page.waitForFunction(() => window.__strike.onMap() >= 3, null, { timeout: 300000, polling: 500 });
+  await page.waitForFunction(n => window.__strike.onMap() >= n, direct ? 3 : 1, { timeout: 300000, polling: 500 });
   const at = await page.evaluate(() => window.__strike.leadIn(0));
   if (!at) throw new Error('smokeLookShots: no lead on the map');
   const t0 = await page.evaluate(() => window.__strike.time());
   // (The three strikes a little apart in game time, each tried until a vehicle is there to strike.)
+  // (The clock running and a lead on the map first: strikeLead refuses while no vehicle is past its first 60 m; each
+  // strike tried again until the rules take it, 30 s at most.)
+  if (await page.evaluate(() => window.__strike.isPaused?.() ?? false)) await page.keyboard.press('KeyP');
+  await page.waitForFunction(() => window.__strike.onMap() > 0 && window.__strike.leadIn(0) !== null, null, { timeout: 300000, polling: 250 });
   for (const [kind, after] of [['buff', 0], ['pig', 2], ['hog', 4]]) {
     await page.waitForFunction(t => window.__strike.time() >= t, t0 + after, { timeout: 120000, polling: 50 });
-    await page.evaluate(k => window.__strike.strikeLead(k), kind);
+    (report.struck ??= {})[kind] = await page.waitForFunction(k => window.__strike.strikeLead(k), kind, { timeout: 30000, polling: 500 }).then(() => true, () => false);
   }
   report.at = at;
   for (const s of AT) {
