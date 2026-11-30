@@ -13,16 +13,17 @@
  */
 import { aimsOf, layPattern, type XY } from './pattern';
 import { createRng } from './rng';
-import { aheadIn, approachOf, guidedTarget, placeIn, type AssetSpec, type Battle, type WeaponSpec } from './battle';
+import { aheadIn, approachOf, pickedTargets, placeIn, type AssetSpec, type Battle, type WeaponSpec } from './battle';
 
 /** An aim's catch: when its hits land (game time, s), the ids of the vehicles they would touch, and each running
  * vehicle's place then (its id; m, the area's frame), the ghost column; all empty when the order could not be given. */
 export interface Catch { at: number; caught: string[]; ghosts: { id: string; x: number; y: number }[] }
 
-/** What an order of asset `a`'s weapon `w`, pressed at `start` and dragged to `end`, would catch. */
-export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): Catch {
+/** What an order of asset `a`'s weapon `w`, pressed at `start` and dragged to `end`, would catch (with `more`, a
+ * guided call's further presses, src/rules/battle.ts picksOf: every vehicle it picks). */
+export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[] = []): Catch {
   const none: Catch = { at: s.time, caught: [], ghosts: [] };
-  const hits = hitsOf(s, a, w, start, end);
+  const hits = hitsOf(s, a, w, start, end, more);
   if (!hits) return none;
   const dt = hits.at - s.time, body = s.cfg.column.body;
   const ghosts = s.vehicles.filter(v => v.hp > 0 && aheadIn(s, s.cfg, v, dt) >= 0).map(v => { const p = placeIn(s, s.cfg, v, dt); return { id: v.id, x: p.x, y: p.y }; });
@@ -31,12 +32,12 @@ export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: 
 }
 
 /** When and where an order's hits would land, or null when it could not be given (a guided one with nothing to take). */
-function hitsOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): { at: number; points: XY[] } | null {
+function hitsOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more: readonly XY[]): { at: number; points: XY[] } | null {
   if (w.guided) {
-    const target = guidedTarget(s, start, w), g = w.guided;
-    if (!target || !a.pass) return null;
-    const at = s.time + g.lead + g.standOff / g.speed, p = placeIn(s, s.cfg, target, at - s.time);
-    return { at, points: [{ x: p.x, y: p.y }] };
+    const targets = pickedTargets(s, w, [start, ...more]), g = w.guided;
+    if (targets.some(v => !v) || !a.pass) return null;
+    const at = s.time + g.lead + g.standOff / g.speed;
+    return { at, points: targets.map(v => { const p = placeIn(s, s.cfg, v!, at - s.time); return { x: p.x, y: p.y }; }) };
   }
   const rng = createRng(1);
   rng.state = s.rng.state;

@@ -11,12 +11,13 @@ import type { AssetSpec, Balance } from './battle';
 import { STANDS_MOST, type Offer } from './chapter';
 
 /** Row `a` with figure `path` (dotted, inside the row) set to `value`, a copy along the path (an upgrade's, or a tree
- * node's, src/rules/trees.ts). */
-export function setIn(a: AssetSpec, path: string, value: number): AssetSpec {
+ * node's, src/rules/trees.ts). A figure is a number, or a word where the row has one (a guided weapon's `only`); it
+ * must be on the row already, of the same kind. */
+export function setIn(a: AssetSpec, path: string, value: number | string): AssetSpec {
   const keys = path.split('.'), top = { ...a } as Record<string, unknown>;
   let at = top;
   keys.slice(0, -1).forEach(k => { at[k] = { ...(at[k] as Record<string, unknown>) }; at = at[k] as Record<string, unknown>; });
-  if (typeof at[keys[keys.length - 1]!] !== 'number') throw new Error(`upgrade: ${a.id} has no figure ${path}`);
+  if (typeof at[keys[keys.length - 1]!] !== typeof value) throw new Error(`upgrade: ${a.id} has no figure ${path}`);
   at[keys[keys.length - 1]!] = value;
   return top as unknown as AssetSpec;
 }
