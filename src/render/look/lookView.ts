@@ -761,7 +761,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         report[`warmMore${k}`] = await warmShown(scene, offScreenNow, signal, {
           enter: () => { table.setOnTable(false); applyRung(r, r.scale, k, true); },
           leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
-        });
+        }, renderer);
         stages[`warmMore${k}`] = Math.round(performance.now() - t0);
         warmedRungs.add(k);
       }
@@ -805,7 +805,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       const rungs = likelyRungs(warmFrom).slice(0, 1);
       for (const [n, k] of rungs.entries()) {
         applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
-        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
+        const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)), { renderer });
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
         warmedRungs.add(k);

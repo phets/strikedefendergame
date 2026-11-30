@@ -42,6 +42,126 @@ export async function warmUp(scene: THREE.Scene, draw: () => Promise<void>): Pro
 /** The next animation frame (or 100 ms, in a hidden tab, where frames stop). */
 const nextFrame = () => new Promise<void>(resolve => { requestAnimationFrame(() => resolve()); setTimeout(resolve, 100); });
 
+/** What of three's renderer the deferred builds reach (r186): its draw of one object, its objects' store, its node
+ * manager (its builders, its cache of built states by key) and the state a builder reads as it builds. */
+interface Internals {
+  _renderObjectDirect(object: unknown, material: unknown, scene: unknown, camera: unknown, lightsNode: unknown, group: unknown, clipping: unknown, passId: unknown): void;
+  _objects: { get(object: unknown, material: unknown, scene: unknown, camera: unknown, lightsNode: unknown, context: unknown, clipping: unknown, passId: unknown): RenderObject };
+  _currentRenderContext: unknown;
+  _nodes: {
+    get(o: unknown): { nodeBuilderState?: unknown };
+    getForRenderCacheKey(ro: RenderObject): string;
+    nodeBuilderCache: Map<string, unknown>;
+    _createNodeBuilder(ro: RenderObject, material: unknown): Builder;
+    _createNodeBuilderState(b: Builder): unknown;
+  };
+  shadowMap: { enabled: boolean; type: number };
+  [field: string]: unknown;
+}
+/** A render object, as far as the builds need it. */
+interface RenderObject { material: unknown }
+/** A node builder (three's NodeBuilder), as far as its stages are run here. */
+interface Builder {
+  context: { position?: { isNode?: boolean } };
+  flowNodes: Record<string, { build(b: Builder): void }[]>;
+  prebuild(): void; setBuildStage(s: string | null): void; setShaderStage(s: string | null): void;
+  flowNodeFromShaderStage(stage: string, node: unknown): void; flowNode(node: unknown): void;
+  buildCode(): void; buildUpdateNodes(): void;
+}
+
+/** The renderer's fields a node builder reads as it builds (its target, its MRT, its context node, the output's target,
+ * tone mapping, colour space, precision; and the shadow map's on and type, apart). */
+const BUILD_STATE = ['_renderTarget', '_activeCubeFace', '_activeMipmapLevel', '_mrt', '_outputRenderTarget', 'contextNode', 'toneMapping', 'outputColorSpace', 'highPrecision'] as const;
+/** A renderer's build state, as BUILD_STATE and its shadow map's. */
+interface BuildState { fields: unknown[]; shadow: [boolean, number] }
+const stateOf = (r: Internals): BuildState => ({ fields: BUILD_STATE.map(k => r[k]), shadow: [r.shadowMap.enabled, r.shadowMap.type] });
+const putState = (r: Internals, s: BuildState) => { BUILD_STATE.forEach((k, i) => { r[k] = s.fields[i]; }); [r.shadowMap.enabled, r.shadowMap.type] = s.shadow; };
+
+/** The objects whose shader nodes are left to build between frames, each with the renderer's state as its draw had it,
+ * by the key three keeps the built state under (one build a key). */
+const queued = new Map<string, { ro: RenderObject; state: BuildState }>();
+
+/** The most times a slice is drawn again for builds it deferred (an object whose build never ends is then drawn as
+ * three draws it, at once). */
+const DEFER_TRIES = 4;
+
+/** `draw` called with every object whose shader nodes three has not built yet left out of it, its build queued instead
+ * (buildsDone: a material's nodes built a stage at a time between frames, not in the draw: the ground's 197 ms, the far
+ * villages' 60, each in one frame of the sand table's, 2026-12-01); and how many were. Only `draw`'s own synchronous
+ * part is changed (every warm-up's draw sends its passes at once): the page's frames in between draw as three does. */
+function drawDeferring<T>(renderer: THREE.WebGPURenderer | undefined, draw: () => T): { out: T; deferred: number } {
+  if (!renderer) return { out: draw(), deferred: 0 };
+  const r = renderer as unknown as Internals, own = Object.getOwnPropertyDescriptor(r, '_renderObjectDirect');
+  let deferred = 0;
+  r._renderObjectDirect = function (this: Internals, object, material, scene, camera, lightsNode, group, clipping, passId) {
+    const ro = this._objects.get(object, material, scene, camera, lightsNode, this._currentRenderContext, clipping, passId), nodes = this._nodes;
+    if (nodes.get(ro).nodeBuilderState === undefined) {
+      const key = nodes.getForRenderCacheKey(ro);
+      if (!nodes.nodeBuilderCache.has(key)) {
+        if (!queued.has(key)) queued.set(key, { ro, state: stateOf(this) });
+        deferred++;
+        return;
+      }
+    }
+    Object.getPrototypeOf(this)._renderObjectDirect.call(this, object, material, scene, camera, lightsNode, group, clipping, passId);
+  };
+  try { return { out: draw(), deferred }; } finally {
+    if (own) Object.defineProperty(r, '_renderObjectDirect', own); else delete (r as Partial<Internals>)._renderObjectDirect;
+  }
+}
+
+/** `draw` with `scene`'s matrices worked out once before it and not again inside it: nothing moves in a warm-up's draw,
+ * and three worked out every one of the world's again for each pass it drew (the scene's, the shadow map's), up to
+ * 60 ms of a slice (2026-12-01). */
+function withMatricesKept<T>(scene: THREE.Object3D, draw: () => T): T {
+  scene.updateMatrixWorld();
+  const auto = scene.matrixWorldAutoUpdate;
+  scene.matrixWorldAutoUpdate = false;
+  try { return draw(); } finally { scene.matrixWorldAutoUpdate = auto; }
+}
+
+/** Node builder `b`'s build (three's NodeBuilder.build) in pieces: each build stage's each shader stage one. */
+function* buildPieces(b: Builder): Generator<void, void, void> {
+  b.prebuild();
+  for (const buildStage of ['setup', 'analyze', 'generate']) {
+    b.setBuildStage(buildStage);
+    if (b.context.position?.isNode) b.flowNodeFromShaderStage('vertex', b.context.position);
+    for (const shaderStage of ['fragment', 'vertex', 'compute']) {
+      b.setShaderStage(shaderStage);
+      for (const node of b.flowNodes[shaderStage] ?? []) { if (buildStage === 'generate') b.flowNode(node); else node.build(b); }
+      yield;
+    }
+  }
+  b.setBuildStage(null);
+  b.setShaderStage(null);
+  b.buildCode();
+  b.buildUpdateNodes();
+}
+
+/** The builds drawDeferring queued, done a piece at a time (buildPieces), each with the renderer's state put as its
+ * draw had it and put back after, SLICE.budgetMs of a frame at most but a piece at least; each built state kept in
+ * three's cache under its key, where the slice's next draw finds it. A build that fails is left to three's own (the
+ * next draw builds it at once, and reports it). Stopped by `signal`. */
+async function buildsDone(renderer: THREE.WebGPURenderer, signal?: AbortSignal): Promise<void> {
+  const r = renderer as unknown as Internals, nodes = r._nodes;
+  let from = performance.now();
+  for (const [key, { ro, state }] of queued) {
+    queued.delete(key);
+    if (nodes.nodeBuilderCache.has(key)) continue;
+    const inState = <T>(work: () => T): T => { const was = stateOf(r); putState(r, state); try { return work(); } finally { putState(r, was); } };
+    try {
+      const b = inState(() => nodes._createNodeBuilder(ro, ro.material)), pieces = buildPieces(b);
+      while (!inState(() => pieces.next()).done) {
+        if (performance.now() - from > SLICE.budgetMs) { await nextFrame(); signal?.throwIfAborted(); from = performance.now(); }
+      }
+      if (!nodes.nodeBuilderCache.has(key)) nodes.nodeBuilderCache.set(key, nodes._createNodeBuilderState(b));
+    } catch (e) {
+      // (Stopped: what is left was the world handed back's; else the failed build is three's to make, and report.)
+      if (signal?.aborted) { queued.clear(); throw e; }
+    }
+  }
+}
+
 /** The longest the bounds are worked out before the page draws a frame, ms (boundInSlices). */
 const BOUND_SLICE_MS = 4;
 
@@ -65,8 +185,11 @@ export async function boundInSlices(scenes: readonly THREE.Object3D[], signal?: 
 /** How the warm-up behind another screen spends its frames: the CPU it may take of each, ms, and the most meshes it
  * shows in its first batch (the batches then grow or shrink to fit the budget). One first: a mesh whose material is
  * new costs some 20 ms of three's node building, and a first batch of 8 held the sand table's frame 200 to 380 ms
- * (the lead's table hitch, 2026-11-30); from one, the batches double while they fit. */
-export const SLICE = { budgetMs: 6, first: 1, most: 256, inFlight: 4 } as const;
+ * (the lead's table hitch, 2026-11-30); from one, the batches double while they fit. 48 meshes at most and two
+ * slices' pipelines in the GPU's compiler at once: with the node building moved out of the draws (drawDeferring), the
+ * batches doubled to 256 meshes, whose pipelines the GPU made together, frames of 100 to 200 ms with the page idle
+ * (2026-12-01). */
+export const SLICE = { budgetMs: 6, first: 1, most: 48, inFlight: 2 } as const;
 
 /** Meshes `meshes` from `at` to `end` shown, each with the meshes it hangs under (a mesh child of a mesh, the wave
  * sign's face on its plate: with its parent hidden by the batch's boundary between them, it was never drawn in the
@@ -94,7 +217,7 @@ async function keepInFlight(pending: Promise<unknown>[], wait: Promise<unknown> 
  * building a draw causes (three's node building, on the main thread) is spread over frames, SLICE.budgetMs at most of
  * each, the batch sized from the last one's time. The draw is the real chain (the shadow pass, the post chain's
  * targets), so what it builds is what the battle uses. Stopped by `signal` (the scene put back as it was). */
-export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void | Sent>, signal?: AbortSignal, onProgress?: (share: number) => void, options: { overDraw?: boolean } = {}): Promise<{ frames: number; meshes: number }> {
+export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void | Sent>, signal?: AbortSignal, onProgress?: (share: number) => void, options: { overDraw?: boolean; renderer?: THREE.WebGPURenderer } = {}): Promise<{ frames: number; meshes: number; deferred: number }> {
   const undo: (() => void)[] = [], meshes: THREE.Object3D[] = [];
   scene.traverse(o => {
     if ((o as THREE.Light).isLight) return;
@@ -109,7 +232,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
   // (Every mesh hidden but the batch drawn: the batch's ancestors stay shown, as the traversal left them.)
   for (const m of meshes) m.visible = false;
   const isMesh = new Set(meshes);
-  let at = 0, batch: number = SLICE.first, frames = 0, base = 0;
+  let at = 0, batch: number = SLICE.first, frames = 0, base = 0, deferredAll = 0, tries = 0;
   const pending: Promise<unknown>[] = [];
   // (`overDraw`: what `draw` costs with nothing of `scene` shown (the sand table's whole chain round its world pass),
   // measured first and left out of each slice's budget: counted in, it held every slice to a few meshes, 1,034 slices
@@ -122,12 +245,16 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
       const end = Math.min(meshes.length, at + batch);
       showBatch(meshes, at, end, isMesh);
       const t = performance.now();
-      const sent = await draw();
+      // (A new material's nodes built between frames first (`options.renderer`), the slice drawn again once they are.)
+      const { out, deferred } = withMatricesKept(scene, () => drawDeferring(tries < DEFER_TRIES ? options.renderer : undefined, draw));
+      const sent = await out;
       const ms = Math.max(0, performance.now() - t - base);
       for (const m of meshes) m.visible = false;
       await keepInFlight(pending, sent?.wait);
-      at = end;
       frames++;
+      if (deferred && options.renderer) { deferredAll += deferred; tries++; await buildsDone(options.renderer, signal); continue; }
+      tries = 0;
+      at = end;
       onProgress?.(at / meshes.length);
       // (The next batch sized to the budget from this one's time a mesh; doubled at most, never under one.)
       batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, ms)) * batch)));
@@ -139,7 +266,7 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
     for (const m of meshes) m.visible = true;
     for (const u of undo.reverse()) u();
   }
-  return { frames, meshes: meshes.length };
+  return { frames, meshes: meshes.length, deferred: deferredAll };
 }
 
 /** Builds `scene`'s shaders a slice a frame as warmInSlices does, while another pass shows the very same scene (the
@@ -147,8 +274,8 @@ export async function warmInSlices(scene: THREE.Scene, draw: () => Promise<void 
  * again inside one task, `around.enter()` first (the scene set as the warm wants it) and `around.leave()` last, so no
  * frame of the page ever sees the scene shown in part. `draw` sends the slice's draw and returns what it waits for (the
  * pipelines), waited for after the scene is put back. */
-export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }): Promise<{ frames: number; meshes: number; longestMs: number }> {
-  let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0;
+export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>, signal: AbortSignal, around: { enter(): void; leave(): void }, renderer?: THREE.WebGPURenderer): Promise<{ frames: number; meshes: number; longestMs: number; deferred: number }> {
+  let at = 0, batch: number = SLICE.first, frames = 0, total = 0, drawMs = 0, longest = 0, deferredAll = 0, tries = 0, deferred = 0;
   const pending: Promise<unknown>[] = [];
   while (total === 0 || at < total) {
     signal.throwIfAborted();
@@ -167,9 +294,10 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
       for (const m of meshes) m.visible = false;
       showBatch(meshes, at, end, new Set(meshes));
       const d = performance.now();
-      wait = draw();
+      // (A new material's nodes built between frames first, as warmInSlices does; the slice drawn again once they are.)
+      ({ out: wait, deferred } = withMatricesKept(scene, () => drawDeferring(tries < DEFER_TRIES ? renderer : undefined, draw)));
       drawMs = performance.now() - d;
-      at = end;
+      if (!deferred) at = end;
     } finally {
       for (const w of was) { w.o.visible = w.visible; w.o.frustumCulled = w.culled; if (w.count !== undefined) (w.o as { count?: number }).count = w.count; }
       around.leave();
@@ -178,11 +306,13 @@ export async function warmShown(scene: THREE.Scene, draw: () => Promise<unknown>
     longest = Math.max(longest, performance.now() - t);
     frames++;
     await keepInFlight(pending, wait);
+    if (deferred && renderer) { deferredAll += deferred; tries++; await buildsDone(renderer, signal); continue; }
+    tries = 0;
     batch = Math.max(1, Math.min(SLICE.most, batch * 2, Math.floor((SLICE.budgetMs / Math.max(0.05, drawMs)) * batch)));
     if (total === 0) break;
   }
   await Promise.all(pending);
-  return { frames, meshes: total, longestMs: Math.round(longest) };
+  return { frames, meshes: total, longestMs: Math.round(longest), deferred: deferredAll };
 }
 
 /** Uploads every texture `scene`'s materials hold, one after another, a frame given back once SLICE.budgetMs is spent

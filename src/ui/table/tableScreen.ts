@@ -698,7 +698,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     };
     try {
       layShare = 0;
-      await warmInSlices(scene, draw, signal, f => { layShare = f; }, { overDraw: true });
+      await warmInSlices(scene, draw, signal, f => { layShare = f; }, { overDraw: true, renderer });
       // (The table's own frame once more, as it will be drawn: every object as it stands, culled by the camera.)
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
       for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
@@ -989,7 +989,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // 664 ms of one frame writing them, the Architect measured.)
     await uploadInSlices(renderer, room.scene, undefined, [room.haze]);
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), warm = new THREE.RenderTarget(size.x, size.y);
-    try { await warmInSlices(room.scene, () => warmDraw(chain, warm)); } finally { warm.dispose(); }
+    try { await warmInSlices(room.scene, () => warmDraw(chain, warm), undefined, undefined, { renderer }); } finally { warm.dispose(); }
     // (The GPU's own share of it, the pipelines' and uploads' last work, done before the table is shown.)
     await (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device.queue.onSubmittedWorkDone();
   }
