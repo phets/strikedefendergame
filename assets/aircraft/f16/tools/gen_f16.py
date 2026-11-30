@@ -124,6 +124,7 @@ def resample(pts, k):
 
 
 KA, KB, KD, KE = 10, 7, 6, 10                                       # points: top lobe, upper fillet, lower fillet, belly
+BELL_K, BELL_IN = 1.2, 0.5                                           # the top's bell: its shape, where its convex part ends
 
 
 def _nose(s, zt, zb, wc, zc):
@@ -141,21 +142,14 @@ def _chined(s, zt, zb, wc, zc):
     t = max(smooth_table(T_C, s), 0.006)
     wt, wl = min(smooth_table(WT, s), wc - 0.01), min(smooth_table(WL, s), wc - 0.01)
     zs = zc + t + smooth_table(FS, s) * (zt - zc - t)
-    nu = smooth_table(NU, s)
-    # behind the canopy (the owner, 2026-11-30: the F-16A's spine is rounded and blends into the fuselage and the wings,
-    # not a box): one broad, round arch from the top's middle out nearly to the strake, its shoulder low, so the side
-    # flows into the wing's root instead of dropping straight from a deck
-    f = min(1.0, max(0.0, (s - 6.2) / 1.8)) * min(1.0, max(0.0, (13.4 - s) / 0.8))
-    f = f * f * (3 - 2 * f)
-    if f > 0:                                                         # (its width steady, not following the strake's edge)
-        wt = wt + (min(0.97, wc - 0.03) - wt) * f
-        zs = zs + (zc + t + 0.06 - zs) * f
-        nu = nu + (2.0 - nu) * f
     zl = zc - t - smooth_table(FL, s) * (zc - t - zb)
     nl = smooth_table(NL, s)
-    A = resample(superq(0, zs, wt, max(zt - zs, 0.01), nu, math.pi / 2, 0, 40), KA)
-    # the side down from the deck's edge, then the concave fillet out to the strake
-    B = resample(cubic((wt, zs), (wt + 0.02, zs - 0.55 * (zs - zc - t)), (wt + 0.3 * (wc - wt), zc + t + 0.02), (wc, zc + t), 40), KB)
+    # the top: a bell, as the F-16's own cross-sections draw it (the owner's sections, 2026-11-30): rounded only near the
+    # middle, then a long, gentle concave flare out to the strake's thin edge, meeting it nearly flat; never a deck with
+    # shoulders, never a broad arch
+    top_h = lambda u: zc + t + (zt - zc - t) * 0.5 * (1 + math.cos(math.pi * u ** BELL_K))
+    A = resample([(u * wc, top_h(u)) for u in (BELL_IN * i / 40 for i in range(41))], KA)
+    B = resample([(u * wc, top_h(u)) for u in (BELL_IN + (1 - BELL_IN) * i / 60 for i in range(61))], KB)
     C = [(wc, zc + t), (wc + min(0.012, t), zc), (wc, zc - t)]
     D = resample(bezier((wc, zc - t), (wl + 0.18 * (wc - wl), zc - t - 0.02), (wl, zl), 30), KD)
     E = resample(superq(0, zl, wl, max(zl - zb, 0.01), nl, 0, -math.pi / 2, 40), KE)
