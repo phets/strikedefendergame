@@ -73,8 +73,8 @@ stores, the gear and the pitot masked):
 - **Paint:** the USAF F-16 two-tone scheme (`adopt.json` `scheme` and `finish.topside`): FS 36270 medium grey overall,
   FS 36118 gunship grey on the topside. The dark runs over every upper surface from behind the canopy (its front edge
   curving forward along the strakes), down the sides to the strake's line. The fin, the underside and the wingtip rails
-  are medium grey, the radome darker. The colours are then graded darker and bluer (`finish.grade`, linear 0.62, 0.70,
-  0.84) toward the reference's read. References: the notes' `graphics-quality/models/f16/refs/` (PAINT.md, SOURCES.md).
+  are medium grey, the radome darker. The colours are then graded darker and bluer (`finish.grade`, linear 0.70, 0.74,
+  0.80) toward the reference's read. References: the notes' `graphics-quality/models/f16/refs/` (PAINT.md, SOURCES.md).
 - **Panels:** the three-view's own panel lines (`tools/panel_maps.py` → `f16_panels_plan.png`, `f16_panels_side.png`).
   - **Projection:** the plan view's lines go on the faces looking up or down, the side view's on those looking
     sideways, blended by the normal.

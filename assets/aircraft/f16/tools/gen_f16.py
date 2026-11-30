@@ -277,7 +277,9 @@ def canopy_bow(bm):
         rail_ = []
         for s in [3.36 + (6.6 - 3.36) * i / 24 for i in range(25)]:
             zs, w = smooth_table(ZT, s) - 0.02, lerp_table(CAN_W, s)
-            rail_.append([bm.verts.new(P(s, side * (w + 0.016), zs)), bm.verts.new(P(s, side * (w + 0.012), zs + 0.05))])
+            body_w = smooth_table(WT, s)                                # (down over the opening's cut edge, a clean strip)
+            rail_.append([bm.verts.new(P(s, side * max(w + 0.03, min(body_w, w + 0.09)), zs - 0.07)),
+                          bm.verts.new(P(s, side * (w + 0.016), zs)), bm.verts.new(P(s, side * (w + 0.012), zs + 0.05))])
         loft(bm, rail_, M["gen_black"], closed=False)              # (the canopy's frame along its foot is dark)
 
 
@@ -350,8 +352,8 @@ def cockpit(bm):
     back = lambda u: (5.34 + 0.5 * math.sin(RECLINE) * u, 2.30 + 0.5 * math.cos(RECLINE) * u)   # (the pilot sits high: photos)
     s_, h_ = back(0.5)
     slab(bm, (s_ + 0.06, 0.0, h_), (0.12, 0.48, 0.58), M["gen_seat"], rot=-RECLINE)
-    s_, h_ = back(1.0)
-    slab(bm, (s_ + 0.06, 0.0, h_ + 0.02), (0.18, 0.38, 0.36), M["gen_seat"], rot=-RECLINE)   # the headbox, wide, under the glass
+    s_, h_ = back(0.96)
+    slab(bm, (s_ + 0.06, 0.0, h_), (0.18, 0.38, 0.32), M["gen_seat"], rot=-RECLINE)   # the headbox, wide, under the glass
     slab(bm, (4.78, 0.0, 2.30), (0.05, 0.10, 0.10), M["gen_band_yellow"])
     # the pilot, leaning back with the seat: chest and shoulders, the life vest, the harness, the arms
     s_, h_ = back(0.62)
