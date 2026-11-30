@@ -20,6 +20,7 @@ import { dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roads
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
+import { isCovered } from './cover';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
@@ -130,7 +131,10 @@ export interface Balance {
     waterShare?: number;
     /** The share of its speed a vehicle loses per unit of a climb's grade (src/rules/climb.ts; 4: −32 % on 8 %, the
      * Harz design's climbs, 2026-11-30); no climbs read when absent. */
-    climb?: number };
+    climb?: number;
+    /** Whether a vehicle under forest is hidden from a call that picks a vehicle (src/rules/cover.ts; the Harz
+     * design's forest cover, 2026-11-30). */
+    cover?: boolean };
   types: Record<string, VehicleType>;
   /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
    * inside it takes from the hold each second; the other positions held, when there are several (a mission's,
@@ -486,9 +490,25 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
 function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehicle | null {
   let best: Vehicle | null = null, bestD = Infinity;
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0 || (can && !can(v))) continue;
+    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || !isPickable(s, v)) continue;
     const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
     if (d < bestD) { best = v; bestD = d; }
+  }
+  return best;
+}
+
+/** Whether vehicle `v` can be picked by a call that picks a vehicle: not under forest, with the table's cover on
+ * (src/rules/cover.ts); a nest stands in a building, never under trees. */
+export const isPickable = (s: Battle, v: Vehicle): boolean => !s.cfg.column.cover || !!v.at || !isCovered(s.routes[v.route]!, v.along);
+
+/** The running vehicle on the map nearest `at` within `reach` m, pickable or not (the picture's: what the pointer is
+ * over), or null. */
+export function vehicleUnder(s: Battle, at: XY, reach: number): Vehicle | null {
+  let best: Vehicle | null = null, bestD = reach;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.along < 0) continue;
+    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    if (d <= bestD) { best = v; bestD = d; }
   }
   return best;
 }
