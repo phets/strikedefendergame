@@ -1,16 +1,120 @@
 {
-  "about": "The unit upgrade trees (a video game; the owner's answers of 2026-11-28 and 2026-11-29, src/rules/trees.ts): per unit type a standard upgrade, then two paths. Bought between missions with the campaign currency. A node's set: figures on the unit's row (as an upgrade offer's); fielding: added to its shop price; sign: its pictogram; mark: the paint mark of a card on that path. Only the HOG's first nodes so far: the others come with the next design round. Faked figures, for play.",
+  "about": "The unit upgrade trees (a video game; the owner's answers of 2026-11-28, 2026-11-29 and his card-by-card answers of 2026-11-30, src/rules/trees.ts): per unit type a standard upgrade, then two paths of up to two nodes. Bought between missions with the campaign currency. A node's set: figures on the unit's row (as an upgrade offer's); fielding: added to its shop price; sign: its pictogram (src/ui/glyphs); mark: the paint mark of a card on that path. Prices set with the bots (tools/treeProbe.ts). Nodes still waiting for a rule are left out: the COBRA's hovering (path A, node 2), the HEAVY's barrage and its 16 shells (path B), the HERK's teams (both paths). Faked figures, for play.",
   "trees": [
     {
       "asset": "hog",
       "standard": { "id": "hog-third-pass", "price": 400, "sign": "rounds", "set": { "weapon.rounds": 3 } },
       "paths": [
         { "id": "a", "mark": "hog-a", "nodes": [
-          { "id": "hog-long-run", "price": 450, "sign": "length", "set": { "weapon.pattern.minLength": 250 } }
+          { "id": "hog-long-run", "price": 450, "sign": "dense", "set": { "weapon.pattern.minLength": 250 } },
+          { "id": "hog-rockets", "price": 650, "sign": "dense", "set": { "weapon.pattern.width": 24 } }
         ] },
         { "id": "b", "mark": "hog-b", "nodes": [
-          { "id": "hog-fourth-pass", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 4 }, "fielding": 100 }
+          { "id": "hog-fourth-pass", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 4 }, "fielding": 100 },
+          { "id": "hog-quick-rearm", "price": 600, "sign": "rearm", "set": { "rearm": 45 } }
         ] }
+      ]
+    },
+    {
+      "asset": "viper",
+      "standard": { "id": "viper-rearm", "price": 350, "sign": "rearm", "set": { "rearm": 45 } },
+      "paths": [
+        { "id": "a", "mark": "viper-a", "nodes": [
+          { "id": "viper-both", "price": 500, "sign": "cond-multi", "set": { "weapon.picks": 2 } },
+          { "id": "viper-rearm-again", "price": 600, "sign": "rearm", "set": { "rearm": 30 } }
+        ] },
+        { "id": "b", "mark": "viper-b", "nodes": [
+          { "id": "viper-third", "price": 450, "sign": "rounds", "set": { "weapon.rounds": 3 } },
+          { "id": "viper-fourth", "price": 650, "sign": "rounds", "set": { "weapon.rounds": 4 }, "fielding": 100 }
+        ] }
+      ]
+    },
+    {
+      "asset": "pig",
+      "standard": { "id": "pig-armour", "price": 450, "sign": "armour", "set": { "pass.gunShare": 0.5 } },
+      "paths": [
+        { "id": "a", "mark": "pig-a", "nodes": [
+          { "id": "pig-bombs", "price": 500, "sign": "dense", "set": { "weapon.pattern.count": 12 } },
+          { "id": "pig-two-runs", "price": 700, "sign": "rounds", "set": { "weapon.rounds": 2, "turn": 15 } }
+        ] },
+        { "id": "b", "mark": "pig-b", "nodes": [
+          { "id": "pig-sooner", "price": 500, "sign": "faster", "set": { "weapon.toImpact": 10 } },
+          { "id": "pig-rearm", "price": 600, "sign": "rearm", "set": { "rearm": 55 } }
+        ] }
+      ]
+    },
+    {
+      "asset": "buff",
+      "standard": { "id": "buff-turnaround", "price": 500, "sign": "rearm", "set": { "rearm": 130 } },
+      "paths": [
+        { "id": "a", "mark": "buff-a", "nodes": [
+          { "id": "buff-rearm", "price": 550, "sign": "rearm", "set": { "rearm": 110 } },
+          { "id": "buff-rearm-again", "price": 700, "sign": "rearm", "set": { "rearm": 80 } }
+        ] },
+        { "id": "b", "mark": "buff-b", "nodes": [
+          { "id": "buff-carpet", "price": 600, "sign": "dense", "set": { "weapon.pattern.minLength": 450, "weapon.pattern.count": 27 } },
+          { "id": "buff-carpet-long", "price": 750, "sign": "dense", "set": { "weapon.pattern.minLength": 600, "weapon.pattern.count": 36 } }
+        ] }
+      ]
+    },
+    {
+      "asset": "weasel",
+      "standard": { "id": "weasel-third", "price": 400, "sign": "rounds", "set": { "weapon.rounds": 3 } },
+      "paths": [
+        { "id": "a", "mark": "weasel-a", "nodes": [
+          { "id": "weasel-multi", "price": 500, "sign": "cond-multi", "set": { "weapon.guided.only": "any", "weapon.guided.share": 0.5 } },
+          { "id": "weasel-multi-full", "price": 650, "sign": "cond-multi", "set": { "weapon.guided.share": 1 } }
+        ] },
+        { "id": "b", "mark": "weasel-b", "nodes": [
+          { "id": "weasel-two", "price": 500, "sign": "cond-airdefence", "set": { "weapon.picks": 2 } },
+          { "id": "weasel-three", "price": 650, "sign": "cond-airdefence", "set": { "weapon.picks": 3 } }
+        ] }
+      ]
+    },
+    {
+      "asset": "cobra",
+      "standard": { "id": "cobra-rearm", "price": 350, "sign": "rearm", "set": { "rearm": 40 } },
+      "paths": [
+        { "id": "a", "mark": "cobra-a", "nodes": [
+          { "id": "cobra-six", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 6 } }
+        ] },
+        { "id": "b", "mark": "cobra-b", "nodes": [
+          { "id": "cobra-armour", "price": 450, "sign": "armour", "set": { "pass.gunShare": 0.5 } },
+          { "id": "cobra-stand-off", "price": 600, "sign": "armour", "set": { "weapon.guided.standOff": 800 } }
+        ] }
+      ]
+    },
+    {
+      "asset": "light",
+      "standard": { "id": "light-sooner", "price": 300, "sign": "faster", "set": { "weapon.toImpact": 2.5 } },
+      "paths": [
+        { "id": "a", "mark": "light-a", "nodes": [
+          { "id": "light-rearm", "price": 400, "sign": "rearm", "set": { "rearm": 10 } },
+          { "id": "light-rearm-again", "price": 550, "sign": "rearm", "set": { "rearm": 7 } }
+        ] },
+        { "id": "b", "mark": "light-b", "nodes": [
+          { "id": "light-wide", "price": 400, "sign": "dense", "set": { "weapon.pattern.minRadius": 45 } },
+          { "id": "light-six", "price": 550, "sign": "rounds", "set": { "weapon.pattern.count": 6 } }
+        ] }
+      ]
+    },
+    {
+      "asset": "heavy",
+      "standard": { "id": "heavy-blast", "price": 400, "sign": "dense", "set": { "weapon.radius": 50 } },
+      "paths": [
+        { "id": "a", "mark": "heavy-a", "nodes": [
+          { "id": "heavy-rearm", "price": 450, "sign": "rearm", "set": { "rearm": 35 } },
+          { "id": "heavy-rearm-again", "price": 600, "sign": "rearm", "set": { "rearm": 25 } }
+        ] },
+        { "id": "b", "mark": "heavy-b", "nodes": [] }
+      ]
+    },
+    {
+      "asset": "c130",
+      "standard": { "id": "c130-four", "price": 400, "sign": "rounds", "set": { "weapon.pattern.count": 4 } },
+      "paths": [
+        { "id": "a", "mark": "c130-a", "nodes": [] },
+        { "id": "b", "mark": "c130-b", "nodes": [] }
       ]
     }
   ]

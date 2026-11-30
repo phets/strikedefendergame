@@ -22,9 +22,10 @@ import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
  * anti-aircraft vehicle, a radar-hunting missile; `any` or absent: any vehicle, at full damage; a tree node may set
- * `any`, the WEASEL's multi-role path, the owner 2026-11-30), and whether it is wire-guided (its glyph trails a wire;
- * no rule reads it). */
-export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; wire?: boolean }
+ * `any`, the WEASEL's multi-role path, the owner 2026-11-30), the share of its damage on a vehicle that is not
+ * anti-aircraft (`share`, 1 when absent: the WEASEL's path A takes them at half, then full damage, the owner
+ * 2026-11-30), and whether it is wire-guided (its glyph trails a wire; no rule reads it). */
+export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
 
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
  * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
@@ -564,6 +565,10 @@ function payWaves(s: Battle, b: Balance): void {
 /** The weapon of asset `asset` (by its id: one of the fleet, or a template's copy). */
 const weaponOfAsset = (s: Battle, asset: string): WeaponSpec => (s.fleet.find(q => q.id === asset) ?? s.cfg.assets.find(q => q.id === asset || asset.startsWith(`${q.id}-`))!).weapon;
 
+/** The share of guided weapon `g`'s damage on its target `v`: `g.share` on a vehicle that is not anti-aircraft, else
+ * the whole. */
+const missileShare = (s: Battle, g: GuidedSpec, v: Vehicle | undefined): number => (v && g.share !== undefined && !typeOf(s.cfg, v).aa ? g.share : 1);
+
 /** The guided missiles: launched from their aircraft when it reaches its launch point (none if it was shot down first),
  * then flown straight at their target's place each step; a hit bursts on the target (where it was, if it is gone). */
 function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
@@ -578,7 +583,7 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
     }
     const w = weaponOfAsset(s, m.asset), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
-    if (d <= stepM) { burst(s, w.radius, w.damage, { x: to.x, y: to.y }, b.column.body, m.id); done.add(m.id); continue; }
+    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id); done.add(m.id); continue; }
     m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
   }
   s.missiles = s.missiles.filter(m => !done.has(m.id));
