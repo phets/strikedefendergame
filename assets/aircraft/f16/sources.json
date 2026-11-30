@@ -1,19 +1,24 @@
 {
  "about": "What the strike game's F-16C (a video game asset) is made from.",
  "model": {
-  "title": "lowpoly_f16_block_70.glb",
-  "by": "\"Lowpoly F16 Block 70\" by SIpriv",
-  "licence": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/lowpoly-f16-block-70-52c6f5ad114c48adad7a3205a53a56ab",
-  "file": "source/lowpoly_f16_block_70.glb",
-  "kept": "untouched, as it is in phets/merge (src/data/aircraft/f16block70/)",
-  "changes": "the packed copy leaves out the conformal tanks, dorsal spine, gear and stores; corrects the span (x scaled by 0.836); cuts the flaperons and rudder out at their hinges; merges its parts into the game's nodes; adds the build's own pylons, LAU-88s and AGM-65s; makes three levels by simplification and carries a new paint; the source file is not modified"
+  "title": "the strike game's own airframe",
+  "by": "tools/gen_f16.py (generated here; no downloaded model)",
+  "file": "source/f16_shape.glb",
+  "changes": "lofted and built from simple parts at the three-view's measures, then cut, levelled and painted by assets/aircraft/tools/adopt_aircraft.py"
+ },
+ "reference": {
+  "title": "General Dynamics F-16 Fighting Falcon, three-view line drawing (SVG)",
+  "source": "Wikimedia Commons, GENERAL_DYNAMICS_F-16_FIGHTING_FALCON.svg (derived from the public-domain PNG three-view)",
+  "licence": "public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:GENERAL_DYNAMICS_F-16_FIGHTING_FALCON.svg",
+  "file": "reference/f16_threeview.svg",
+  "use": "the shape's measures (tools/measure.py), the silhouette check (tools/silhouette.py) and the panel lines (tools/panel_maps.py)"
  },
  "measures": [
-  {"what": "length 15.03 m, the model scaled evenly to it", "from": "the F-16C's published length"},
-  {"what": "span 9.45 m at the wingtips (without missiles): the x correction 0.836", "from": "the F-16's published span; the source's wingtips at 3.0 of its 3.99 length"},
-  {"what": "stations 3 and 7 at 3.0 m from the axis; the LAU-88 triple launcher; the AGM-65A/B at 2.49 m by 0.305 m", "from": "published F-16 station and store figures"},
-  {"what": "flaperon chord 0.62 m, from 1.25 to 3.65 m out; limits -23 to 20 degrees; stabilators +-25; rudder +-30", "from": "published F-16 control surface figures, placed on the source's wing"}
+  {"what": "length 15.03 m with the pitot; span 9.45 m over the wingtip rails; height 5.09 m on the gear", "from": "the F-16C's published figures; the drawing's lateral scale set by the span (its span drawn 7 % short of its length)"},
+  {"what": "every station's top, belly, strake and canopy", "from": "the three-view's outlines (tools/measure.py)"},
+  {"what": "stations 3 and 7 at 3.0 m from the axis, 4 and 6 at 2.05 m; the LAU-88; the AGM-65A/B at 2.49 m by 0.305 m; the AIM-9 at 2.87 m by 0.127 m; the 370-gallon tank at 4.65 m by 0.66 m", "from": "published F-16 station and store figures, as flight games publish them"},
+  {"what": "flaperon from the hinge to the trailing edge, 1.16 m to 3.56 m out; limits -23 to 20 degrees; stabilators +-25; rudder +-30; tailplane anhedral 10 degrees; ventral fins canted 15 degrees", "from": "the three-view's lines and published F-16 figures"}
  ],
  "scheme": {"what": "Hill Grey II: FS 36118 gunship grey, FS 36270 medium grey, FS 36375 light ghost grey", "from": "the period's published F-16 paint scheme"},
  "textures": [

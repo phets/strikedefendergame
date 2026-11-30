@@ -1,27 +1,12 @@
 {
  "id": "f16",
- "source": "source/lowpoly_f16_block_70.glb",
+ "source": "source/f16_shape.glb",
  "length": 15.03,
- "xScale": 0.836,
  "nose": "-z",
- "axis": 0.31,
- "hide": [
-  "bone9_61",
-  "bone10_70",
-  "bone18_11",
-  "bone19_13",
-  "bone12_75",
-  "bone13_90",
-  "bone14_99"
- ],
  "nodes": {
   "stabilator_R": {
-   "source": "cuboid_28",
-   "at": [
-    1.3,
-    -4.65,
-    0.01
-   ],
+   "source": "stab_R",
+   "pivot": "stab_R",
    "extras": {
     "hingeLimits": [
      -25,
@@ -30,24 +15,31 @@
    }
   },
   "stabilator_L": {
-   "source": "cuboid_29",
-   "at": [
-    -1.3,
-    -4.65,
-    0.01
-   ],
+   "source": "stab_L",
+   "pivot": "stab_L",
    "extras": {
     "hingeLimits": [
      -25,
      25
     ]
    }
+  },
+  "canopy": {
+   "source": "canopy",
+   "at": [
+    0,
+    0.915,
+    0.87
+   ],
+   "extras": {
+    "canopy": "its glass only: painted dark, or a glass material put on it"
+   }
   }
  },
  "levels": {
-  "near": 9000,
-  "middle": 1500,
-  "far": 300
+  "near": 30000,
+  "middle": 3000,
+  "far": 500
  },
  "minPart": {
   "near": 0.0,
@@ -76,44 +68,44 @@
    173
   ]
  },
- "credit": "\"Lowpoly F16 Block 70\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/lowpoly-f16-block-70-52c6f5ad114c48adad7a3205a53a56ab; made a 1985 F-16C: conformal tanks, spine, gear and stores left out, span corrected, repainted",
- "about": "F-16C (1985), a video game asset: SIpriv's F-16 Block 70 adopted untouched (source/), made a 1985 F-16C (conformal tanks, dorsal spine, gear and its stores left out; its span corrected, xScale) and packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits (degrees). Stores: six AGM-65 on two LAU-88 (extras.weapon agm65, extras.round 1 to 6, alternating sides). One paint set in the Hill Grey II scheme; the A-10's damage mask. size: the real aircraft in metres.",
+ "credit": "the strike game's own build (no downloaded model): its airframe lofted from the public-domain F-16 three-view on Wikimedia Commons (reference/f16_threeview.svg) by tools/gen_f16.py",
+ "about": "F-16C (1985), a video game asset: the strike game's own airframe (tools/gen_f16.py, measured from the three-view in reference/, agreement 0.955 side and 0.977 top), packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits (degrees). Stores: six AGM-65 on two LAU-88 (extras.weapon agm65, extras.round 1 to 6, alternating sides). One paint set in the Hill Grey II scheme; the A-10's damage mask. size: the real aircraft in metres.",
  "cuts": [
   {
    "name": "flaperon_R",
    "view": "plan",
    "poly": [
     [
-     1.25,
-     -2.7399999999999998
+     1.16,
+     -3.02
     ],
     [
-     3.65,
-     -2.7399999999999998
+     3.56,
+     -3.375
     ],
     [
-     3.65,
-     -1.9699999999999998
+     3.56,
+     -3.8
     ],
     [
-     1.25,
-     -1.9699999999999998
+     1.16,
+     -3.8
     ]
    ],
    "range": [
-    -0.05,
-    0.5
+    -0.2,
+    0.2
    ],
    "hinge": [
     [
-     1.25,
-     -1.9699999999999998,
-     0.11
+     1.16,
+     -3.02,
+     0.02
     ],
     [
-     3.65,
-     -1.9699999999999998,
-     0.11
+     3.56,
+     -3.375,
+     0.02
     ]
    ],
    "limits": [
@@ -126,36 +118,36 @@
    "view": "plan",
    "poly": [
     [
-     -1.25,
-     -2.7399999999999998
+     -1.16,
+     -3.02
     ],
     [
-     -3.65,
-     -2.7399999999999998
+     -3.56,
+     -3.375
     ],
     [
-     -3.65,
-     -1.9699999999999998
+     -3.56,
+     -3.8
     ],
     [
-     -1.25,
-     -1.9699999999999998
+     -1.16,
+     -3.8
     ]
    ],
    "range": [
-    -0.05,
-    0.5
+    -0.2,
+    0.2
    ],
    "hinge": [
     [
-     -3.65,
-     -1.9699999999999998,
-     0.11
+     -3.56,
+     -3.375,
+     0.02
     ],
     [
-     -1.25,
-     -1.9699999999999998,
-     0.11
+     -1.16,
+     -3.02,
+     0.02
     ]
    ],
    "limits": [
@@ -168,20 +160,20 @@
    "view": "side",
    "poly": [
     [
-     -5.6,
-     1.2
+     -5.882,
+     1.21
     ],
     [
-     -6.75,
-     1.2
+     -6.9,
+     1.21
     ],
     [
-     -7.65,
-     2.6
+     -7.6,
+     3.04
     ],
     [
-     -6.48,
-     2.6
+     -7.072,
+     3.04
     ]
    ],
    "range": [
@@ -191,13 +183,13 @@
    "hinge": [
     [
      0,
-     -6.48,
-     2.6
+     -7.072,
+     3.04
     ],
     [
      0,
-     -5.6,
-     1.2
+     -5.882,
+     1.21
     ]
    ],
    "limits": [
@@ -212,7 +204,7 @@
    "kind": "pylon",
    "at": [
     3.0,
-    -1.3,
+    -2.4,
     -0.16
    ],
    "station": 7
@@ -222,7 +214,7 @@
    "kind": "lau88",
    "at": [
     3.0,
-    -1.2,
+    -2.3,
     -0.5
    ],
    "station": 7
@@ -232,7 +224,7 @@
    "kind": "pylon",
    "at": [
     -3.0,
-    -1.3,
+    -2.4,
     -0.16
    ],
    "station": 3
@@ -242,7 +234,7 @@
    "kind": "lau88",
    "at": [
     -3.0,
-    -1.2,
+    -2.3,
     -0.5
    ],
    "station": 3
@@ -252,7 +244,7 @@
    "kind": "agm65",
    "at": [
     3.0,
-    -1.1,
+    -2.2,
     -0.86
    ],
    "station": 7,
@@ -265,7 +257,7 @@
    "kind": "agm65",
    "at": [
     3.33,
-    -1.1,
+    -2.2,
     -0.62
    ],
    "station": 7,
@@ -278,7 +270,7 @@
    "kind": "agm65",
    "at": [
     2.67,
-    -1.1,
+    -2.2,
     -0.62
    ],
    "station": 7,
@@ -291,7 +283,7 @@
    "kind": "agm65",
    "at": [
     -3.0,
-    -1.1,
+    -2.2,
     -0.86
    ],
    "station": 3,
@@ -304,7 +296,7 @@
    "kind": "agm65",
    "at": [
     -3.33,
-    -1.1,
+    -2.2,
     -0.62
    ],
    "station": 3,
@@ -317,7 +309,7 @@
    "kind": "agm65",
    "at": [
     -2.67,
-    -1.1,
+    -2.2,
     -0.62
    ],
    "station": 3,
@@ -329,8 +321,8 @@
  "exhaust": [
   [
    0,
-   -7.0,
-   0.05,
+   -7.1,
+   0.0,
    1.3
   ]
  ],
@@ -382,19 +374,10 @@
   "stabilator_L/R": "the all-moving tailplanes, about their spindles",
   "rudder": "positive: trailing edge left",
   "pylon_L/R, lau88_L/R": "stations 3 and 7: the pylons and the triple launchers (not weapons)",
-  "agm65_1..agm65_6": "AGM-65 on the launchers, extras.round 1 to 6 alternating right and left"
+  "agm65_1..agm65_6": "AGM-65 on the launchers, extras.round 1 to 6 alternating right and left",
+  "canopy": "the canopy's glass alone (its bow and rails are the fuselage's), painted dark; the cockpit (tub, empty seat, coaming, HUD frame) sits under it in the fuselage"
  },
- "kinds": {
-  "material_6": "glass",
-  "material_5": "store_white"
- },
- "kindsNote": "material_6 is the canopy (painted dark), material_5 the wingtip AIM-9s",
- "detail": [
-  1.0,
-  1.0
- ],
- "grain": 0.1,
- "chips": 0.1,
+ "chips": 0.3,
  "finish": {
   "dark": {
    "colour": [
@@ -402,152 +385,41 @@
     84,
     88
    ],
-   "wobble": 0.35,
+   "wobble": 0.18,
    "regions": [
     {
      "ax": [
       0,
-      1.2
+      0.85
      ],
      "y": [
-      -4.6,
-      3.8
+      -6.9,
+      3.6
      ],
-     "nzMin": 0.25
+     "nzMin": 0.3
     },
     {
      "ax": [
       0,
-      2.9
+      1.9
      ],
      "y": [
-      -3.2,
-      2.0
+      -3.0,
+      0.4
      ],
      "z": [
-      -0.4,
-      0.6
+      -0.3,
+      0.45
      ],
-     "nzMin": 0.5
+     "nzMin": 0.6
     }
    ]
   },
   "panelShade": 0.7,
-  "panels": [
-   {
-    "axis": "y",
-    "every": 1.05,
-    "from": 0.3,
-    "where": {
-     "ax": [
-      0,
-      1.25
-     ],
-     "y": [
-      -7.0,
-      5.8
-     ]
-    }
-   },
-   {
-    "axis": "z",
-    "at": [
-     0.35,
-     -0.25
-    ],
-    "where": {
-     "ax": [
-      0.5,
-      1.3
-     ],
-     "y": [
-      -6.0,
-      5.0
-     ],
-     "nz": [
-      -0.6,
-      0.6
-     ]
-    }
-   },
-   {
-    "axis": "x",
-    "every": 0.85,
-    "from": 1.2,
-    "where": {
-     "ax": [
-      1.2,
-      4.6
-     ],
-     "z": [
-      -0.4,
-      0.6
-     ],
-     "nz": [
-      0.5,
-      1
-     ]
-    }
-   },
-   {
-    "axis": "x",
-    "every": 0.85,
-    "from": 1.2,
-    "where": {
-     "ax": [
-      1.2,
-      4.6
-     ],
-     "z": [
-      -0.4,
-      0.6
-     ],
-     "nz": [
-      -1,
-      -0.5
-     ]
-    }
-   },
-   {
-    "axis": "y",
-    "at": [
-     -0.9
-    ],
-    "where": {
-     "ax": [
-      1.2,
-      4.6
-     ],
-     "z": [
-      -0.4,
-      0.6
-     ]
-    }
-   },
-   {
-    "axis": "z",
-    "every": 0.5,
-    "from": 1.0,
-    "where": {
-     "ax": [
-      0,
-      0.35
-     ],
-     "z": [
-      1.0,
-      2.9
-     ],
-     "y": [
-      -7.6,
-      -3.6
-     ]
-    }
-   }
-  ],
   "streaks": [
    {
-    "from": -4.5,
-    "to": -7.5,
+    "from": -5.0,
+    "to": -7.2,
     "strength": 0.45,
     "where": {
      "ax": [
@@ -555,14 +427,14 @@
       1.1
      ],
      "y": [
-      -7.6,
-      -4.5
+      -7.3,
+      -5.0
      ]
     }
    },
    {
     "from": 2.0,
-    "to": -7.5,
+    "to": -7.2,
     "strength": 0.3,
     "where": {
      "nz": [
@@ -570,7 +442,7 @@
       -0.3
      ],
      "y": [
-      -7.6,
+      -7.3,
       2.0
      ]
     }
@@ -586,18 +458,18 @@
     "kind": "star",
     "face": "top",
     "at": [
-     -3.2,
-     -1.5
+     -3.4,
+     -2.45
     ],
-    "r": 0.36,
+    "r": 0.33,
     "where": {
      "ax": [
-      2.2,
-      4.6
+      1.3,
+      4.5
      ],
      "z": [
-      -0.4,
-      0.6
+      -0.3,
+      0.3
      ]
     }
    },
@@ -606,18 +478,18 @@
     "face": "top",
     "text": "USAF",
     "at": [
-     2.48,
-     -1.75
+     2.2,
+     -2.7
     ],
-    "height": 0.42,
+    "height": 0.4,
     "where": {
      "ax": [
-      2.2,
-      4.6
+      1.3,
+      4.5
      ],
      "z": [
-      -0.4,
-      0.6
+      -0.3,
+      0.3
      ]
     }
    },
@@ -625,18 +497,18 @@
     "kind": "star",
     "face": "bottom",
     "at": [
-     -4.0,
-     -1.66
+     -3.4,
+     -2.5
     ],
-    "r": 0.28,
+    "r": 0.3,
     "where": {
      "ax": [
-      2.2,
-      4.6
+      1.3,
+      4.5
      ],
      "z": [
-      -0.4,
-      0.6
+      -0.3,
+      0.3
      ]
     }
    },
@@ -645,18 +517,18 @@
     "face": "bottom",
     "text": "USAF",
     "at": [
-     3.4,
-     -1.85
+     2.2,
+     -2.75
     ],
     "height": 0.32,
     "where": {
      "ax": [
-      2.2,
-      4.6
+      1.3,
+      4.5
      ],
      "z": [
-      -0.4,
-      0.6
+      -0.3,
+      0.3
      ]
     }
    },
@@ -665,18 +537,18 @@
     "face": "right",
     "text": "HR",
     "at": [
-     -6.55,
-     1.95
+     -6.5,
+     1.85
     ],
     "height": 0.45,
     "where": {
      "ax": [
       0,
-      0.35
+      0.3
      ],
      "z": [
       1.0,
-      2.9
+      3.3
      ]
     }
    },
@@ -685,18 +557,18 @@
     "face": "left",
     "text": "HR",
     "at": [
-     5.85,
-     1.95
+     5.72,
+     1.85
     ],
     "height": 0.45,
     "where": {
      "ax": [
       0,
-      0.35
+      0.3
      ],
      "z": [
       1.0,
-      2.9
+      3.3
      ]
     }
    },
@@ -705,18 +577,18 @@
     "face": "right",
     "text": "AF84 296",
     "at": [
-     -6.12,
-     1.6
+     -6.4,
+     1.55
     ],
     "height": 0.13,
     "where": {
      "ax": [
       0,
-      0.35
+      0.3
      ],
      "z": [
       1.0,
-      2.9
+      3.3
      ]
     }
    },
@@ -725,23 +597,145 @@
     "face": "left",
     "text": "AF84 296",
     "at": [
-     5.22,
-     1.6
+     5.5,
+     1.55
     ],
     "height": 0.13,
     "where": {
      "ax": [
       0,
-      0.35
+      0.3
      ],
      "z": [
       1.0,
-      2.9
+      3.3
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "top",
+    "text": "NO STEP",
+    "at": [
+     1.6,
+     -3.15
+    ],
+    "height": 0.06,
+    "stroke": 0.2,
+    "where": {
+     "ax": [
+      1.3,
+      4.5
+     ],
+     "z": [
+      -0.3,
+      0.3
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "top",
+    "text": "NO STEP",
+    "at": [
+     -3.0,
+     -3.15
+    ],
+    "height": 0.06,
+    "stroke": 0.2,
+    "where": {
+     "ax": [
+      1.3,
+      4.5
+     ],
+     "z": [
+      -0.3,
+      0.3
+     ]
+    }
+   },
+   {
+    "kind": "triangle",
+    "face": "right",
+    "at": [
+     3.55,
+     0.38
+    ],
+    "r": 0.07,
+    "colour": [
+     176,
+     48,
+     36
+    ],
+    "where": {
+     "ax": [
+      0.3,
+      0.9
+     ],
+     "z": [
+      0.1,
+      0.7
+     ]
+    }
+   },
+   {
+    "kind": "triangle",
+    "face": "left",
+    "at": [
+     -3.55,
+     0.38
+    ],
+    "r": 0.07,
+    "colour": [
+     176,
+     48,
+     36
+    ],
+    "where": {
+     "ax": [
+      0.3,
+      0.9
+     ],
+     "z": [
+      0.1,
+      0.7
      ]
     }
    }
   ]
  },
  "normalStrength": 0.1,
- "grime": 0.0
+ "grime": 0.06,
+ "inGameFrame": true,
+ "atlas": "shared",
+ "panelMaps": {
+  "plan": {
+   "image": "f16_panels_plan.png",
+   "extent": [
+    -4.85,
+    -7.6,
+    4.85,
+    7.6
+   ]
+  },
+  "side": {
+   "image": "f16_panels_side.png",
+   "extent": [
+    -7.6,
+    -1.4,
+    7.6,
+    3.3
+   ]
+  }
+ },
+ "panelLook": {
+  "tone": 0.1,
+  "lineDark": 0.7,
+  "seamGrime": 0.14,
+  "sheen": 0.12,
+  "rivet": 0.4,
+  "bump": 1.0,
+  "depth": 0.0025
+ },
+ "grain": 0.08
 }

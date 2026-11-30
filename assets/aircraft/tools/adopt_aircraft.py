@@ -27,6 +27,11 @@ CFG = json.load(open(CFG_PATH, encoding="utf-8"))
 NAME = CFG["id"]
 SIZE = 2048
 REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0, 1832, 1024, 216)}
+# "atlas": "shared": the near level on the whole set, the middle and far levels simplified from it with its uv (no
+# regions of their own), so the near level has half as many texels again; baked from the near level only
+SHARED = CFG.get("atlas") == "shared"
+if SHARED:
+    REGIONS = {"near": (0, 0, SIZE, SIZE)}
 SCHEME = CFG["scheme"]
 
 # ---------------------------------------------------------------- the source, untouched, and its parts by node
@@ -71,6 +76,8 @@ S_ = CFG["length"] / (hi.y - lo.y)
 cz = lo.z + CFG.get("axis", 0.35) * (hi.z - lo.z)
 XS = CFG.get("xScale", 1.0)                                           # the span's correction, where the source is drawn wide
 W = Matrix.Diagonal((S_ * XS, S_, S_, 1.0)) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -cz)) @ turn
+if CFG.get("inGameFrame"):                                            # a source built in the game's frame, in metres
+    S_, W = 1.0, turn
 print("scale", round(S_, 4), "span", round((hi.x - lo.x) * S_ * XS, 3), "height", round((hi.z - lo.z) * S_, 3),
       "ground", round((lo.z - cz) * S_, 3))
 
@@ -95,7 +102,8 @@ def kind_of(mat):
     if mat.name in KIND_OF:
         return KIND_OF[mat.name]
     if mat.name.startswith("gen_"):                                   # a part of the build's own: "skin" is the airframe's paint
-        KIND_OF[mat.name] = "paint" if mat.name == "gen_skin" else mat.name[4:]; return KIND_OF[mat.name]
+        base = mat.name.split(".")[0]                                 # (a generated source's gen_ names meet the stores': .001)
+        KIND_OF[mat.name] = "paint" if base == "gen_skin" else base[4:]; return KIND_OF[mat.name]
     if mat.name in CFG.get("kinds", {}):
         KIND_OF[mat.name] = CFG["kinds"][mat.name]; return KIND_OF[mat.name]
     im = next((x.image for x in mat.node_tree.nodes if x.type == "TEX_IMAGE"), None) if mat.use_nodes else None
@@ -250,6 +258,7 @@ def store_mesh(kind, n):
         L, r = 2.49, 0.1525
         lathe(bm, [(-L / 2, 0.11), (-L / 2 + 0.06, r), (L / 2 - 0.30, r)], n, M["store_white"])
         lathe(bm, [(L / 2 - 0.30, r), (L / 2 - 0.12, 0.12), (L / 2, 0.0)], n, M["seeker"])
+        lathe(bm, [(L / 2 - 0.62, r + 0.002), (L / 2 - 0.56, r + 0.002)], n, M["band_yellow"])   # its yellow band
         fins(bm, 4, r, -0.15, 0.55, 0.22, M["store_white"], sweep=0.15)
         fins(bm, 4, r, -L / 2 + 0.05, -L / 2 + 0.35, 0.16, M["store_white"], sweep=0.1)
     elif kind == "lau88":                                             # LAU-88: the triple launcher's beam, 2.4 m
@@ -367,17 +376,51 @@ def drop_small(me, size):
     bm.to_mesh(me); bm.free()
 
 
+# ---------------------------------------------------------------- the atlas: each level packed in its region
+def unwrap(objs, region):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True); o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.average_islands_scale()
+    x, y, w, h = region
+    for o in objs:                                                    # into the region's shape, then packed there
+        bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
+        for f in bm.faces:
+            for l in f.loops:
+                l[uvl].uv = (l[uvl].uv[0] * w / SIZE, l[uvl].uv[1] * h / SIZE)
+        bmesh.update_edit_mesh(o.data)
+    if SHARED:                                                        # the whole set for one level: packed tight, by shape
+        bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.003, rotate=True, shape_method="CONCAVE")
+    else:
+        bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.004, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in objs:
+        uv = o.data.uv_layers["UVMap"].data
+        for l in uv:
+            u_, v_ = l.uv
+            l.uv = (x / SIZE + u_, 1 - (y + h) / SIZE + v_)
+
+
 # ---------------------------------------------------------------- the levels
 root = bpy.data.objects.new(NAME, None); col.objects.link(root)
 LEVELS = {}
 for lvl in ("near", "middle", "far"):
     e = bpy.data.objects.new(lvl, None); col.objects.link(e); e.parent = root
     keep = [n for n in ORDER if lvl in CFG.get("levelsOf", {}).get(n, ["near", "middle", "far"])]
-    base = {n: to_mesh(n) for n in keep}
+    if SHARED and lvl != "near":                                      # simplified from the near level, its uv kept
+        near_of = {o.name[len("near_"):]: o for o in LEVELS["near"][1]}
+        base = {n: near_of[n].data.copy() for n in keep}
+    else:
+        base = {n: to_mesh(n) for n in keep}
     for n in keep:                                                    # small parts left out, unless the whole node would go
         drop_small(base[n], CFG.get("minPart", {}).get(lvl, 0.0))
         if not base[n].polygons:
-            bpy.data.meshes.remove(base[n]); base[n] = to_mesh(n)
+            bpy.data.meshes.remove(base[n]); base[n] = near_of[n].data.copy() if SHARED and lvl != "near" else to_mesh(n)
     have = sum(sum(len(p.vertices) - 2 for p in base[n].polygons) for n in keep)
     ratio = min(1.0, CFG["levels"][lvl] / max(1, have))
     objs, by = [], {}
@@ -408,39 +451,15 @@ for lvl in ("near", "middle", "far"):
             o.data.uv_layers.new(name="UVMap")
         by[nm] = o; objs.append(o)
     LEVELS[lvl] = (e, objs)
+    if SHARED and lvl == "near":                                      # unwrapped now: the others copy its uv
+        unwrap(objs, REGIONS["near"])
 tris = {lvl: sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs) for lvl, (e, objs) in LEVELS.items()}
 print("triangles", tris)
 
 
-# ---------------------------------------------------------------- the atlas: each level packed in its region
-def unwrap(objs, region):
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in objs:
-        o.select_set(True); o.data.uv_layers.active = o.data.uv_layers["UVMap"]
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.context.scene.tool_settings.use_uv_select_sync = True
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
-    bpy.ops.uv.average_islands_scale()
-    x, y, w, h = region
-    for o in objs:                                                    # into the region's shape, then packed there
-        bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv["UVMap"]
-        for f in bm.faces:
-            for l in f.loops:
-                l[uvl].uv = (l[uvl].uv[0] * w / SIZE, l[uvl].uv[1] * h / SIZE)
-        bmesh.update_edit_mesh(o.data)
-    bpy.ops.uv.pack_islands(udim_source="ORIGINAL_AABB", margin=0.004, rotate=True)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    for o in objs:
-        uv = o.data.uv_layers["UVMap"].data
-        for l in uv:
-            u_, v_ = l.uv
-            l.uv = (x / SIZE + u_, 1 - (y + h) / SIZE + v_)
-
-
 for lvl, (e, objs) in LEVELS.items():
-    unwrap(objs, REGIONS[lvl])
+    if not SHARED:
+        unwrap(objs, REGIONS[lvl])
 if os.environ.get("ADOPT_GEOMETRY_ONLY"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "geometry_check.blend"))
     sys.exit(0)
@@ -468,10 +487,64 @@ def mean_lin(im):
 
 
 PM = load("PaintedMetal005_2K-JPG", "_Color", True)
+# the panel maps (adopt.json "panelMaps"): the aircraft's own panel lines, rivets and panel tones in its plan and side
+# views (R, G, B), each with its extent in the game's frame; projected onto the skin by the facing of each face
+PMAPS = {}
+for k_, v_ in CFG.get("panelMaps", {}).items():
+    im_ = bpy.data.images.load(os.path.join(os.path.dirname(CFG_PATH), v_["image"]), check_existing=True)
+    im_.colorspace_settings.name = "Non-Color"
+    PMAPS[k_] = (im_, v_["extent"])
 PM_MEAN = mean_lin(PM)[1]
 METAL_OUT, DAMAGE_OUT = {}, {}
 STORE_COL = {"store_od": (78, 82, 62), "store_white": (196, 198, 192), "store_grey": (118, 122, 124),
              "seeker": (30, 34, 36), "steel": (92, 92, 90), "band_yellow": (196, 160, 40)}
+
+
+def panels(col_, rough, nrm, X, Y, Z, sepn, nd, mth, mix, mixf, ramp, noise):
+    """The panel maps on the skin: the plan's on the faces looking up or down, the side's on those looking sideways
+    (weighted by the normal's z and x squared); the lines darker and recessed, the rivets raised, each panel's own tone
+    and sheen, and grime run aft from the seams on the upper faces. Not on what hangs under the wings (|x| > 1.15
+    below z -0.12: the tanks and their pylons)."""
+    def samp(name, ua, va, dv=0.0):
+        im, (a0, b0, a1, b1) = PMAPS[name]
+        u = mth("DIVIDE", mth("SUBTRACT", ua, a0), a1 - a0)
+        v = mth("DIVIDE", mth("SUBTRACT", mth("ADD", va, dv) if dv else va, b0), b1 - b0)
+        cmb = nd("ShaderNodeCombineXYZ"); TREE.links.new(u, cmb.inputs[0]); TREE.links.new(v, cmb.inputs[1])
+        t = nd("ShaderNodeTexImage", interpolation="Linear", extension="CLIP"); t.image = im
+        TREE.links.new(cmb.outputs[0], t.inputs[0])
+        sp = nd("ShaderNodeSeparateColor"); TREE.links.new(t.outputs["Color"], sp.inputs[0])
+        return sp.outputs[0], sp.outputs[1], sp.outputs[2]
+    nx2 = mth("MULTIPLY", sepn.outputs[0], sepn.outputs[0]); nz2 = mth("MULTIPLY", sepn.outputs[2], sepn.outputs[2])
+    wp = mth("DIVIDE", nz2, mth("ADD", mth("ADD", nz2, nx2), 1e-4))
+    pr, pg, pb = samp("plan", X, Y); sr, sg, sb = samp("side", Y, Z)
+    keep = mth("SUBTRACT", 1.0, mth("MULTIPLY", ramp(mth("ABSOLUTE", X), 1.12, 1.18), ramp(Z, -0.10, -0.14)))
+    line = mth("MULTIPLY", mixf(sr, pr, wp), keep); rivet = mth("MULTIPLY", mixf(sg, pg, wp), keep)
+    tone = mth("SUBTRACT", mixf(sb, pb, wp), 0.5)
+    P_ = CFG.get("panelLook", {})
+    # each panel's own tone (the touch-up paint) and sheen; the lines dark in their grooves
+    tint = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); tint.inputs[0].default_value = 1.0
+    TREE.links.new(col_, tint.inputs[6]); cm = nd("ShaderNodeCombineColor")
+    f_ = mth("ADD", 1.0, mth("MULTIPLY", tone, mth("MULTIPLY", keep, P_.get("tone", 0.09))))
+    for i in range(3):
+        TREE.links.new(f_, cm.inputs[i])
+    TREE.links.new(cm.outputs[0], tint.inputs[7]); col_ = tint.outputs[2]
+    col_ = mix(col_, lin((40, 42, 44)), mth("MULTIPLY", line, P_.get("lineDark", 0.45)))
+    # grime run aft from the seams, on the faces looking up: the plan's lines a little ahead, fading, broken by streaks
+    run = None
+    for k in range(1, 6):
+        r_, _, _ = samp("plan", X, Y, dv=0.045 * k)
+        r_ = mth("MULTIPLY", r_, 1.0 - k / 6.0)
+        run = r_ if run is None else mth("MAXIMUM", run, r_)
+    streak = ramp(noise(9.0, (6.0, 0.25, 6.0), detail_=3.0), 0.35, 0.75)
+    run = mth("MULTIPLY", mth("MULTIPLY", run, streak), mth("MULTIPLY", ramp(sepn.outputs[2], 0.2, 0.6), keep))
+    col_ = mix(col_, lin((58, 58, 54)), mth("MULTIPLY", run, P_.get("seamGrime", 0.35)))
+    rough = mth("ADD", rough, mth("ADD", mth("MULTIPLY", tone, P_.get("sheen", 0.12)), mth("MULTIPLY", line, 0.12)))
+    # the grooves and the rivets in the normal map
+    h_ = mth("SUBTRACT", mth("MULTIPLY", rivet, P_.get("rivet", 0.35)), line)
+    bump = nd("ShaderNodeBump"); bump.inputs["Strength"].default_value = P_.get("bump", 0.6)
+    bump.inputs["Distance"].default_value = P_.get("depth", 0.0012)
+    TREE.links.new(h_, bump.inputs["Height"]); TREE.links.new(nrm, bump.inputs["Normal"])
+    return col_, rough, bump.outputs["Normal"]
 
 
 def material(src):
@@ -481,6 +554,8 @@ def material(src):
     kind = kind_of(src)
     m = bpy.data.materials.new("bake_" + src.name); m.use_nodes = True
     N, L = m.node_tree.nodes, m.node_tree.links.new
+    global TREE
+    TREE = m.node_tree
     bsdf = N["Principled BSDF"]
 
     def nd(t, **kw):
@@ -590,6 +665,8 @@ def material(src):
         for i in range(3):
             L(detail, cmb.inputs[i])
         L(cmb.outputs[0], dm.inputs[7]); col_ = dm.outputs[2]
+    if PMAPS and kind == "paint":
+        col_, rough, nrm = panels(col_, rough, nrm, X, Y, Z, sepn, nd, mth, mix, mixf, ramp, noise)
     if kind not in ("glass",):
         # light wear on the edges, grime streaking aft, the exhaust's soot, the occlusion
         bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.02; L(nrm, bev.inputs["Normal"])
@@ -675,6 +752,8 @@ def bake(kind, name, colour, samples, **kw):
     sc.cycles.samples = samples
     first = True
     for lvl, (e, objs) in LEVELS.items():
+        if SHARED and lvl != "near":
+            continue
         for l2, (e2, o2) in LEVELS.items():
             for o in o2:
                 o.hide_render = l2 != lvl
@@ -851,15 +930,28 @@ def star_bar(a_, b_, ca, cb, r, stroke=0.05):
 
 
 MARK = np.zeros(XS.shape, bool)
+MCOL = np.zeros(XS.shape + (3,), np.float32)                          # each marking's own colour (markColour by default)
 FACES = {"top": (XS, YS, NZ > 0.5), "bottom": (-XS, YS, NZ < -0.5), "right": (YS, ZS, NX > 0.45), "left": (-YS, ZS, NX < -0.45)}
 for mk in FIN.get("markings", []):                                    # a, b: the face as seen from outside
     a_, b_, facing = FACES[mk["face"]]
     sel = facing & where(mk.get("where", {}))
     if mk["kind"] == "star":
-        MARK |= sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"], mk.get("stroke", 0.05))
+        here = sel & star_bar(a_, b_, mk["at"][0], mk["at"][1], mk["r"], mk.get("stroke", 0.05))
+    elif mk["kind"] == "triangle":                                    # a warning triangle, filled
+        r_, (ca, cb) = mk["r"], mk["at"]
+        tri = [(ca, cb + r_), (ca - r_ * 0.87, cb - r_ * 0.5), (ca + r_ * 0.87, cb - r_ * 0.5)]
+        here = np.ones(XS.shape, bool)
+        for (x0, y0), (x1, y1) in zip(tri, tri[1:] + tri[:1]):
+            here &= ((x1 - x0) * (b_ - y0) - (y1 - y0) * (a_ - x0)) >= 0
+        here &= sel
+    elif mk["kind"] == "box":                                         # a filled rectangle (a walkway's edge, a band)
+        (ca, cb), (wa, wb) = mk["at"], mk["size"]
+        here = sel & (np.abs(a_ - ca) < wa / 2) & (np.abs(b_ - cb) < wb / 2)
     else:
-        MARK |= sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"], mk.get("stroke", 0.16))
-lin_ = np.where(MARK[..., None], srgb2lin(FIN.get("markColour", (48, 52, 56)))[None, None, :], lin_)
+        here = sel & text_mask(a_, b_, mk["text"], mk["at"][0], mk["at"][1], mk["height"], mk.get("stroke", 0.16))
+    MARK |= here
+    MCOL[here] = srgb2lin(mk.get("colour", FIN.get("markColour", (48, 52, 56))))
+lin_ = np.where(MARK[..., None], lin_ * (1 - FIN.get("markOpacity", 1.0)) + MCOL * FIN.get("markOpacity", 1.0), lin_)
 out_ = np.where(lin_ <= 0.0031308, lin_ * 12.92, 1.055 * np.power(np.clip(lin_, 0, None), 1 / 2.4) - 0.055)
 alb[..., :3] = np.clip(out_, 0, 1)
 IMGS["albedo"].pixels.foreach_set(np.ascontiguousarray(alb, np.float32).ravel())
