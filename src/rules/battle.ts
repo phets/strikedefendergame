@@ -16,6 +16,7 @@ import { STEP } from './clock';
 import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import { dismountSquads, type DismountSpec } from './dismount';
+import { isInSmoke, setOffSmoke, type Smoke, type SmokeSpec } from './smoke';
 import { dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
@@ -58,7 +59,10 @@ export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?
    * vehicle behind a slow one waits (src/rules/ground.ts queueMoves). */
   speed?: number;
   /** The squad it carries, dropped into the buildings it reaches as nests (src/rules/dismount.ts; the BMP-2). */
-  dismount?: DismountSpec }
+  dismount?: DismountSpec;
+  /** Its smoke, fired once when a hit lands near it, hiding the forecast of the vehicles in its cloud
+   * (src/rules/smoke.ts; the BTR-80). */
+  smoke?: SmokeSpec }
 
 /** The waves (src/balance.json `waves`): when the first comes and the time between waves, s (or before wave n, `before[n]`, where a mission sets it); each wave's vehicles in
  * order (`mixes`, one list a wave); past the last, the last again with `growth` added once more for every wave further;
@@ -179,7 +183,9 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   /** The building place it holds (a nest). */
   spot?: string;
   /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
-  isEmptied?: boolean }
+  isEmptied?: boolean;
+  /** Whether it has fired its smoke (src/rules/smoke.ts). */
+  hasSmoked?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
 export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
@@ -227,6 +233,8 @@ export interface Battle {
   rounds: Record<string, Record<string, number>>;
   /** The bursts so far (the picture draws the recent ones by time, and a mark for each). */
   bursts: Burst[];
+  /** The smoke clouds fired so far (src/rules/smoke.ts; the picture draws those still standing). */
+  smokes?: Smoke[];
   /** When each asset is ready again (game time, s), by its id. */
   readyAt: Record<string, number>;
   /** The main position's hold left, and every position's (positionsOf's order); the battle is lost when any reaches 0
@@ -484,6 +492,8 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehic
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0 || (can && !can(v))) continue;
     const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
+    // (One in smoke can't be taken: src/rules/smoke.ts.)
+    if (isInSmoke(s, p)) continue;
     if (d < bestD) { best = v; bestD = d; }
   }
   return best;
@@ -510,6 +520,10 @@ export function driveSpeed(b: Balance, v: Vehicle): number {
 
 /** Where a vehicle is (m, the area's frame) and its heading. */
 export const vehiclePlace = (s: Battle, v: Vehicle) => (v.at ? { x: v.at.x, y: v.at.y, heading: 0 } : placeAlong(s.routes[v.route]!, v.along));
+
+/** Where a player can tell a vehicle will be in `dt` s: placeIn, or, for one in smoke (src/rules/smoke.ts), where it is
+ * now. */
+export const seenIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => { const now = vehiclePlace(s, v); return isInSmoke(s, now) ? now : placeIn(s, b, v, dt); };
 
 /** Where a vehicle will be in `dt` s at the column's speed if nothing stops it. */
 export const placeIn = (s: Battle, b: Balance, v: Vehicle, dt: number) => (v.at ? vehiclePlace(s, v) : placeAlong(s.routes[v.route]!, Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, dt))));
@@ -676,6 +690,8 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
     v.hp -= damage;
     if (v.hp <= 0) { v.hp = 0; v.by = by; s.kills++; pay(s, v); }
   }
+  // A carrier of smoke near it, still running, fires it (src/rules/smoke.ts).
+  setOffSmoke(s, p, v => vehiclePlace(s, v), v => typeOf(s.cfg, v));
   // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
   hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
 }

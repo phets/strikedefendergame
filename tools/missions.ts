@@ -4,8 +4,9 @@
 // runs (quartiles) and how often it is met, so the thresholds can be set where the last star is out of reach without
 // the upgrade and within reach with it (the owner: "Gaining the last star must require an upgrade"). The player has the
 // chapter's start and the types the mission expects (its `expects`). Not part of the check (minutes):
-// npx vite-node tools/missions.ts [runs] [--bmp2] [mission ids...]
-// (--bmp2: every wave's first t72 a BMP-2, which drops its squad into the buildings it reaches: src/rules/dismount.ts.)
+// npx vite-node tools/missions.ts [runs] [--bmp2 | --btr80] [--nosmoke] [mission ids...]
+// (--bmp2: every wave's first t72 a BMP-2, which drops its squad into the buildings it reaches: src/rules/dismount.ts;
+// --btr80: a BTR-80 instead, which fires its smoke when hit near, src/rules/smoke.ts; --nosmoke: smoke taken off every type.)
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
 import { lookBalance, step, type Balance } from '../src/rules/battle';
@@ -18,11 +19,12 @@ import type { Chapter } from '../src/rules/chapter';
 import { ALL_CHAPTERS, CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 import { withNode } from '../src/rules/trees';
 
-const B = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
+const SHIPPED = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
+const B: Balance = process.argv.includes('--nosmoke') ? { ...SHIPPED, types: Object.fromEntries(Object.entries(SHIPPED.types).map(([k, v]) => [k, { ...v, smoke: undefined }])) } : SHIPPED;
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 12), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a) && !a.startsWith('--'));
-const BMP2 = process.argv.includes('--bmp2');
-/** Mission `m`, with --bmp2 each wave's first t72 a BMP-2. */
-const asFlagged = (m: Mission): Mission => (BMP2 ? { ...m, waves: { ...m.waves, list: m.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? 'bmp2' : t)) }; }) } } : m);
+const SWAP = process.argv.includes('--bmp2') ? 'bmp2' : process.argv.includes('--btr80') ? 'btr80' : null;
+/** Mission `m`, with --bmp2 or --btr80 each wave's first t72 that type. */
+const asFlagged = (m: Mission): Mission => (SWAP ? { ...m, waves: { ...m.waves, list: m.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? SWAP : t)) }; }) } } : m);
 /** The roads of chapter `c`'s area, read once. */
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set(c.area, (g = roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads))); return g; };

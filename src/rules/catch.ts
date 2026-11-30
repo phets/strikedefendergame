@@ -7,13 +7,15 @@
  * It reads the order as orderStrike lays it (src/rules/battle.ts): the fixed footprint, its aims and each hit's scatter
  * drawn from a copy of the battle's random stream (so the same draws the order will take, as long as nothing draws in
  * between: the battle stepped), a guided missile on the vehicle it would take, and the column driven on to the impact
- * as if nothing stops it (a halt or a jam before then is not foreseen). A drop catches nothing. Pure; read-only.
+ * as if nothing stops it (a halt or a jam before then is not foreseen); a vehicle in smoke has no ghost and is never lit
+ * (src/rules/smoke.ts). A drop catches nothing. Pure; read-only.
  *
  * @module
  */
 import { aimsOf, layPattern, type XY } from './pattern';
 import { createRng } from './rng';
-import { aheadIn, approachOf, pickedTargets, placeIn, type AssetSpec, type Battle, type WeaponSpec } from './battle';
+import { isInSmoke } from './smoke';
+import { aheadIn, approachOf, pickedTargets, placeIn, vehiclePlace, type AssetSpec, type Battle, type WeaponSpec } from './battle';
 
 /** An aim's catch: when its hits land (game time, s), the ids of the vehicles they would touch, and each running
  * vehicle's place then (its id; m, the area's frame), the ghost column; all empty when the order could not be given. */
@@ -26,7 +28,8 @@ export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: 
   const hits = hitsOf(s, a, w, start, end, more);
   if (!hits) return none;
   const dt = hits.at - s.time, body = s.cfg.column.body;
-  const ghosts = s.vehicles.filter(v => v.hp > 0 && aheadIn(s, s.cfg, v, dt) >= 0).map(v => { const p = placeIn(s, s.cfg, v, dt); return { id: v.id, x: p.x, y: p.y }; });
+  // (None for a vehicle in smoke: its forecast is hidden, src/rules/smoke.ts.)
+  const ghosts = s.vehicles.filter(v => v.hp > 0 && aheadIn(s, s.cfg, v, dt) >= 0 && !isInSmoke(s, vehiclePlace(s, v))).map(v => { const p = placeIn(s, s.cfg, v, dt); return { id: v.id, x: p.x, y: p.y }; });
   const caught = w.drop || w.damage <= 0 ? [] : ghosts.filter(g => hits.points.some(p => Math.hypot(g.x - p.x, g.y - p.y) - body < w.radius)).map(g => g.id);
   return { at: hits.at, caught, ghosts };
 }
