@@ -76,7 +76,8 @@
       "standard": { "id": "cobra-rearm", "price": 350, "sign": "rearm", "set": { "rearm": 40 } },
       "paths": [
         { "id": "a", "mark": "cobra-a", "nodes": [
-          { "id": "cobra-six", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 6 } }
+          { "id": "cobra-six", "price": 500, "sign": "rounds", "set": { "weapon.rounds": 6 } },
+          { "id": "cobra-hover", "price": 650, "sign": "cond-position", "set": { "pass.hover": 20 } }
         ] },
         { "id": "b", "mark": "cobra-b", "nodes": [
           { "id": "cobra-armour", "price": 500, "sign": "armour", "set": { "pass.gunShare": 0.5 } },
