@@ -45,7 +45,10 @@ describe('the skin', () => {
     const skin = aircraftSkin(src);
     expect(skin.map).toBe(map);
     expect(skin.aoMap).toBe(orm);
-    expect(skin.envMap).toBe(skyProbe());
+    // (The sky worked out in the shader: no picture to prefilter.)
+    expect(skin.envMap).toBeNull();
+    expect(skin.envNode).not.toBeNull();
+    expect(aircraftSkin(new THREE.MeshStandardMaterial()).envNode).toBe(skin.envNode);
     expect(skin.envMapIntensity).toBe(SKIN.env);
     expect(skin.roughnessNode).not.toBeNull();
     expect(skin.metalnessNode).not.toBeNull();
