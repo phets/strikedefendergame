@@ -98,6 +98,8 @@ const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map
 
 /** The walnut stands, the battle shelf's own (3D models' packed/props/stands.glb): the owner's "wood everywhere". */
 const STANDS = new URL('../../../packed/props/stands.glb', import.meta.url).href;
+/** How far the unit whose upgrade tree is up rises off its stand, m. */
+const UNIT_LIFT_M = 0.06;
 /** The ring inlay's colours on a depot stand: near-black enamel, gold once the offer is bought. */
 const RING = { open: 0x0f0f0e, had: 0xa8842e } as const;
 
@@ -343,8 +345,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   await nextFrame();
   // The upgrade tree, grown out of a stand's model when its stand is pressed.
   const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
-  if (tree) scene.add(tree.group);
-  let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m;
+  // (The unit whose tree is up: lifted off its stand by UNIT_LIFT_M as the tree grows, a warm ring of light round its
+  // stand's foot, so it is plain which unit owns the tree.)
+  const glow = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), toneMapped: false }));
+  glow.rotation.x = Math.PI / 2; glow.visible = false;
+  if (tree) scene.add(tree.group, glow);
+  let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m, lifted = 0;
   const treeOf = (offer: string, model: ChapterModel) => { const o = model.offers.find(q => q.id === offer); return o ? model.trees.find(v => v.asset === offerLook(o).unit) ?? null : null; };
   const modelTop = new THREE.Box3(), top = new THREE.Vector3();
   /** The tree shown for model `next`: up out of its stand's model top (the table's frame), or dropped. */
@@ -352,7 +358,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const st = treeAt ? shelf.get(treeAt) : undefined, v = treeAt ? treeOf(treeAt, next) : null;
     if (!st || !v) { tree?.show(null, null, null); return; }
     modelTop.setFromObject(st.unit ?? st.spin);
-    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y, (modelTop.min.z + modelTop.max.z) / 2);
+    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - lifted + UNIT_LIFT_M, (modelTop.min.z + modelTop.max.z) / 2);
     scene.worldToLocal(top);
     tree?.show(v, top, treePicked);
   };
@@ -440,10 +446,15 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         s.tank.lookAt(w3.copy(p3).multiplyScalar(2).sub(q3).add(table.position));
       });
       tree?.update(t);
+      const grown = tree?.grown() ?? 0, up = treeAt ? shelf.get(treeAt) : undefined;
+      glow.visible = !!up && grown > 0.01;
+      if (up) { glow.position.set(up.spin.position.x, TABLE.top + 0.026, up.spin.position.z); glow.scale.setScalar(0.6 + 0.4 * grown); }
       for (const [, s] of shelf) {
         s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
-        s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
+        const lift = s === up ? UNIT_LIFT_M * grown : 0;
+        if (s === up) lifted = lift;
+        s.spin.position.y = TABLE.top + 0.024 + lift + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
       }
     },
     flatten(ex, fade) {

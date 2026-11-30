@@ -2,9 +2,10 @@
  * The upgrade tree growing out of a unit on the chapter table's shelf (a video game; the owner's pick of 2026-11-30,
  * concept 4 "SHELF TREE", and his round-2 change: "the whole upgrade tree should spawn out of the actual 3d model of the
  * unit along the bottom ... held up by the lines of the tree which should have a 3d presence like the stems of the 3d
- * model pedestals"). A brass stem, as the pedestals' rods are, rises out of the unit's model to the standard lens,
- * forks, and climbs each path's column of glass lenses, each lens holding its paper tag (its path's chip, its name, its
- * price, what it adds to the fielding price). Near the shelf's ends the crown leans in so the whole tree shows.
+ * model pedestals"). A brass stem, as thick as the pedestals' rods, rises straight out of the unit's model through the
+ * standard lens, bends (near the shelf's ends, a run sideways, so the whole tree shows), and forks at a brass knuckle
+ * into each path's column of glass lenses, each lens holding its paper tag (its path's chip, its name, its price, what
+ * it adds to the fielding price), sized to what it says.
  *
  * Owned lenses fill amber with a green tick; the next one, payable, has a lit green rim and a green price; too dear, it
  * is dimmed with a red price; a locked one carries a padlock. Once a path is chosen, the other's joint is uncoupled (a
@@ -20,11 +21,11 @@ import * as THREE from 'three/webgpu';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
 import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
-import { isSame, leanOf, lensLook, nodeAt, tagName, TREE, treeSpots, type LensId, type Pickable } from './treeLook';
+import { branchCourse, isSame, leanOf, lensLook, nodeAt, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
-/** The stems: the pedestals' brass (their rods' colour, stands.glb), the trunk's and the branches' radius (m), and
- * dark brass (the closed path's). */
-const STEM = { color: new THREE.Color(0.46, 0.34, 0.18), roughness: 0.32, metalness: 1, trunk: 0.0075, branch: 0.0058, dark: new THREE.Color(0.07, 0.06, 0.05) } as const;
+/** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem), and dark brass
+ * (the closed path's). */
+const STEM = { color: new THREE.Color(0.46, 0.34, 0.18), roughness: 0.38, metalness: 1, dark: new THREE.Color(0.07, 0.06, 0.05) } as const;
 /** The stems' light once their path is chosen. */
 const PATH_LIGHT = { a: new THREE.Color(0.45, 0.28, 0.02), b: new THREE.Color(0.08, 0.22, 0.4) } as const;
 /** The glass's colours by look, and the owned amber's glow. */
@@ -38,7 +39,7 @@ const GROW_S = 0.28, LIFT_M = 0.02, SWING = 0.12, FOLLOW = 12;
 
 /** A lens: its id, its group (stands out when picked), bezel and glass materials, painted face, shutter, tag (its
  * group swings) and painting, and the hit's anchor. */
-interface Lens { id: LensId; group: THREE.Group; bezel: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; face: Painted; shutter: THREE.Mesh; tag: THREE.Group; tagArt: Painted; hit: THREE.Object3D; lift: number }
+interface Lens { id: LensId; group: THREE.Group; bezel: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; face: Painted; shutter: THREE.Mesh; tag: THREE.Group; card: THREE.Mesh; tagArt: Painted; hit: THREE.Object3D; lift: number; side: number; size: { w: number; lines: 1 | 2 } }
 
 /** The tree, built: its group (in the table's frame), its press anchors (the screen lays its hit areas over them), what
  * it shows (`show`), what moves (`update`), and how far it has grown (0 to 1). */
@@ -64,8 +65,8 @@ export interface TreeStand {
 /** Smoother step, 0 to 1. */
 const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
 
-/** A stem's tube through `points` (the tree's frame), `radius` m. */
-const tube = (points: THREE.Vector3[], radius: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'centripetal'), 24, radius, 10, false);
+/** A stem's tube through `points` (the tree's frame), as thick as the pedestals' rods, `z` m out of the tree's plane. */
+const tube = (points: readonly { u: number; v: number }[], z = 0) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.u, p.v, z)), false, 'centripetal'), 48, TREE.stem, 12, false);
 
 /** Pedestal brass. */
 const stemMat = () => new THREE.MeshStandardMaterial({ color: STEM.color, roughness: STEM.roughness, metalness: STEM.metalness });
@@ -84,12 +85,15 @@ function buildLens(id: LensId, shutterMap: THREE.Texture): Lens {
   shutter.rotation.x = Math.PI / 2; shutter.position.z = 0.012;
   const hit = new THREE.Object3D();
   group.add(ring, disc, lensFace, shutter, hit);
+  // The tag: a paper card on a thin backing, its painting shown as far as its content goes (`sizeTag`).
   const { w, h } = TREE.tag, tag = new THREE.Group(), tagArt = paint(320, 160, () => {});
-  const card = box(w, h, 0.004, 0xd9d0b4, { rough: 0.95, r: 0.003 }), cardFace = face(w * 0.97, h * 0.95, tagArt.texture);
-  cardFace.position.z = 0.0022;
+  const card = box(w, h, 0.004, 0xd9d0b4, { rough: 0.95, r: 0.003 }), cardFace = face(w, h, tagArt.texture);
+  // (Clear of the backing's face by 2.5 mm: nearer, the two fought in the depth at the table's distance and the tags'
+  // edges showed doubled.)
+  cardFace.position.z = 0.0045;
   card.add(cardFace);
   tag.add(card);
-  return { id, group, bezel, glass, face: art, shutter, tag, tagArt, hit, lift: 0 };
+  return { id, group, bezel, glass, face: art, shutter, tag, card, tagArt, hit, lift: 0, side: 1, size: { w: 320, lines: 2 } };
 }
 
 /** The tree for paths of `steps` nodes at most (the table's trees' longest), its parts built once. */
@@ -98,10 +102,19 @@ export function buildTreeStand(steps: number): TreeStand {
   group.add(crown);
   group.rotation.order = 'YXZ';
   group.visible = false;
-  const trunkMat = stemMat(), stems = { a: stemMat(), b: stemMat() };
+  const trunkMat = stemMat(), stems = { a: stemMat(), b: stemMat() }, stub = [{ u: 0, v: 0 }, { u: 0, v: 0.1 }];
   // (Placeholder shapes, made again for each stand's lean by `shape`.)
-  const trunk = new THREE.Mesh(tube([new THREE.Vector3(), new THREE.Vector3(0, 0.1, 0)], STEM.trunk), trunkMat), joint = new THREE.Mesh(new THREE.SphereGeometry(0.012, 14, 12), trunkMat);
-  const branch = (m: THREE.Material) => new THREE.Mesh(tube([new THREE.Vector3(), new THREE.Vector3(0, 0.1, 0)], STEM.branch), m);
+  const trunk = new THREE.Mesh(tube(stub), trunkMat);
+  // The fork's knuckle: a brass ball in a collar, the branches leaving it sideways; a collar where the trunk leaves the
+  // model, as the pedestals' rods sit in their seats.
+  const joint = new THREE.Group(), knuckle = new THREE.Mesh(new THREE.SphereGeometry(TREE.stem * 2.3, 18, 14), trunkMat);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.9, TREE.stem * 0.7, 10, 24), trunkMat);
+  collar.position.y = -TREE.stem * 2.2; collar.rotation.x = Math.PI / 2;
+  joint.add(knuckle, collar);
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(TREE.stem * 1.7, TREE.stem * 0.6, 10, 24), trunkMat);
+  foot.rotation.x = Math.PI / 2;
+  group.add(foot);
+  const branch = (m: THREE.Material) => new THREE.Mesh(tube(stub), m);
   const couplings = { a: branch(stems.a), b: branch(stems.b) }, columns = { a: branch(stems.a), b: branch(stems.b) };
   const socketMat = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.8 });
   const sockets = { a: new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), socketMat), b: new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0045, 8, 18), socketMat) };
@@ -125,6 +138,13 @@ export function buildTreeStand(steps: number): TreeStand {
   const shown = new Map<string, string>();
   const once = (name: string, what: unknown, draw: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); draw(); } };
   const v3 = (u: number, v: number) => new THREE.Vector3(u, v, 0);
+  /** Tag `l`'s card sized to its painting's content: as wide as it takes, one line or two; hung from its hook. */
+  const sizeTag = (l: Lens) => {
+    const sx = l.size.w / 320, sy = l.size.lines === 2 ? 1 : 0.52, tex = l.tagArt.texture;
+    l.card.scale.set(sx, sy, 1);
+    l.card.position.x = l.side * TREE.tag.w * sx / 2;
+    tex.repeat.set(sx, sy); tex.offset.set(0, 1 - sy);
+  };
 
   /** The stems made and the parts placed for a tree leaning `lean` m (again only when the lean changes). */
   let lean = NaN;
@@ -133,22 +153,25 @@ export function buildTreeStand(steps: number): TreeStand {
     if (to === lean) return;
     lean = to;
     const at = treeSpots(steps, lean), set = (m: THREE.Mesh, g: THREE.BufferGeometry) => { m.geometry.dispose(); m.geometry = g; };
-    set(trunk, tube([v3(0, -0.03), v3(0, 0.06), v3(at.std.u * 0.7, at.std.v - 0.06), v3(at.std.u, at.std.v), v3(at.fork.u, at.fork.v)], STEM.trunk));
+    set(trunk, tube(trunkCourse(lean)));
     joint.position.set(at.fork.u, at.fork.v, 0);
     for (const path of ['a', 'b'] as const) {
       const first = at.lens({ path, k: 0 }), last = at.lens({ path, k: steps - 1 });
-      set(couplings[path], tube([v3(at.fork.u, at.fork.v), v3(at.fork.u + (first.u - at.fork.u) * 0.55, at.fork.v + 0.05), v3(first.u, first.v - TREE.lens * 0.9)], STEM.branch));
-      set(columns[path], tube([v3(first.u, first.v), v3(first.u, (first.v + last.v) / 2), v3(last.u, last.v + 1e-4)], STEM.branch));
-      sockets[path].position.set(at.fork.u + (first.u - at.fork.u) * 0.3, at.fork.v + 0.02, 0);
+      set(couplings[path], tube(branchCourse(at.fork, first)));
+      // (A column runs behind its lenses: through them, it showed across their faces.)
+      set(columns[path], tube([first, { u: first.u, v: (first.v + last.v) / 2 }, { u: last.u, v: last.v + 1e-4 }], -0.016));
+      sockets[path].position.set(at.fork.u + (first.u - at.fork.u) * 0.3, at.fork.v + 0.004, 0);
     }
     for (const l of lenses) {
-      const p = at.lens(l.id), q = at.tag(l.id);
+      const p = at.lens(l.id), q = at.hook(l.id);
       l.group.position.set(p.u, p.v, 0);
       l.tag.position.set(q.u, q.v, 0.004);
+      l.side = at.side(l.id);
+      sizeTag(l);
     }
     // (The crown's bounds in its own frame: its parts' places, its tags' and lenses' reach, a margin for the lift.)
     crownBox.makeEmpty();
-    for (const l of lenses) { const p = at.lens(l.id), q = at.tag(l.id); crownBox.expandByPoint(v3(p.u - TREE.lens, p.v - TREE.lens)).expandByPoint(v3(q.u + TREE.tag.w / 2, q.v + TREE.tag.h / 2)).expandByPoint(v3(q.u - TREE.tag.w / 2, q.v - TREE.tag.h / 2)); }
+    for (const l of lenses) { const p = at.lens(l.id), q = at.hook(l.id); crownBox.expandByPoint(v3(p.u - TREE.lens, p.v - TREE.lens)).expandByPoint(v3(q.u + l.side * TREE.tag.w, q.v + TREE.tag.h / 2)).expandByPoint(v3(q.u, q.v - TREE.tag.h / 2)); }
     crownBox.expandByVector(new THREE.Vector3(0.03, 0.03, 0.04));
   };
 
@@ -182,7 +205,7 @@ export function buildTreeStand(steps: number): TreeStand {
       l.bezel.emissive.copy(look.rim ? RIM_GLOW : NO_GLOW);
       l.shutter.visible = look.shutter;
       once(`lens ${l.id.path}${l.id.k}`, [n.node.sign, look.glass, look.badge, look.rim], () => l.face.redraw(p => drawLens(p, n.node.sign, look)));
-      once(`tag ${l.id.path}${l.id.k}`, [next.asset, n.node.id, n.node.price, n.node.fielding, look.price, look.shutter, look.badge], () => l.tagArt.redraw(p => drawTag(p, l.id.path, tagName(next.asset, n.node.id), n.node.price, n.node.fielding ?? 0, look)));
+      once(`tag ${l.id.path}${l.id.k}`, [next.asset, n.node.id, n.node.price, n.node.fielding, look.price, look.shutter, look.badge], () => { l.tagArt.redraw(p => { l.size = drawTag(p, l.id.path, tagName(next.asset, n.node.id), n.node.price, n.node.fielding ?? 0, look); }); sizeTag(l); });
     }
     // The refit cap, once a path is chosen and the other has a node: under the closed path's first lens.
     refitGroup.visible = !!next.refit && !!next.paths.find(p => p.id === next.refit!.to)?.nodes.length;

@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
 import { buyNode, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { CROWN_X, isBuyable, leanOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, type Pickable } from '../src/ui/table/treeLook';
+import { branchCourse, CROWN_X, isBuyable, leanOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -83,8 +83,17 @@ describe('the upgrade tree on the chapter table', () => {
     expect(leanOf(1.4)).toBeLessThan(0);
     const reach = CROWN_X + TREE.column + TREE.lens + TREE.gap + TREE.tag.w + 1e-9;
     for (const x of [-1.46, -0.5, 0, 0.68, 1.4]) {
-      const t = treeSpots(2, leanOf(x));
-      for (const id of [{ path: 'a', k: 1 }, { path: 'b', k: 1 }, { path: 'std', k: 0 }] as const) expect(Math.abs(x + t.tag(id).u) + TREE.tag.w / 2, `${x} ${id.path}`).toBeLessThanOrEqual(reach);
+      const lean = leanOf(x), t = treeSpots(2, lean);
+      for (const id of [{ path: 'a', k: 1 }, { path: 'b', k: 1 }] as const) expect(Math.abs(x + t.hook(id).u + t.side(id) * TREE.tag.w), `${x} ${id.path}`).toBeLessThanOrEqual(reach);
+      // The standard stands straight above the model (on screen with it), its tag toward the table's middle.
+      expect(t.std.u).toBe(0);
+      if (lean) expect(t.side({ path: 'std', k: 0 })).toBe(Math.sign(lean));
+      // The trunk rises straight out of the model before it leans, and ends at the fork.
+      const trunk = trunkCourse(lean);
+      expect(trunk.filter(p => p.v <= TREE.std).every(p => p.u === 0)).toBe(true);
+      expect(trunk[trunk.length - 1]).toEqual(t.fork);
+      const branch = branchCourse(t.fork, t.lens({ path: 'b', k: 0 }));
+      expect(branch[branch.length - 1]!.u).toBe(t.lens({ path: 'b', k: 0 }).u);
       // Path a on the left, b on the right; each row above the last, all above the standard, the standard above the model.
       expect(t.lens({ path: 'a', k: 0 }).u).toBeLessThan(t.lens({ path: 'b', k: 0 }).u);
       expect(t.lens({ path: 'a', k: 1 }).v).toBeGreaterThan(t.lens({ path: 'a', k: 0 }).v);

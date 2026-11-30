@@ -446,7 +446,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // (The battle's own last grade over the table too (battleLook.ts: the lamp's tint and pool, the tilt-shift), its blur
     // the table's, closing to the battle's as the dive lands: one look from the table into the battle.)
     // (An upgrade tree up: everything else blurred (treeFocus.ts), the tree and its unit sharp.)
-    const focused = focusBlur(seen, scenePass.getViewZNode());
+    const planes = scenePass as unknown as { _cameraNear: THREE.Node<'float'>; _cameraFar: THREE.Node<'float'> };
+    const focused = focusBlur(seen, scenePass.getTextureNode('depth'), planes._cameraNear, planes._cameraFar);
     passes.push(focused.texture);
     const aa = fxaa(convertToTexture(lookGrade(vec4(graded(focused.node.add(haze.mul(LAMP))), 1), TABLE_BLUR), null, null, { depthBuffer: false }));
     // (FXAA reads its input from a render target of its own: freed with the rest, as it kept two textures a trip.)

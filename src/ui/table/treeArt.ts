@@ -26,17 +26,31 @@ export function drawLens(p: Pen, sign: string, look: LensLook): void {
   if (look.badge === 'lock') p.glyph('lock', p.w * 0.76, p.h * 0.74, p.w * 0.36, INK.light);
 }
 
-/** A tag: its path's chip and the node's name on the first line, its price large on the second (green, red or grey;
- * none once owned or closed), "+N" when it raises the fielding price. */
-export function drawTag(p: Pen, path: 'std' | 'a' | 'b', name: string, price: number, fielding: number, look: LensLook): void {
-  const isDim = look.shutter || look.badge === 'lock';
+/** A tag: its path's chip and the node's name on the first line, its price large on the second (green, red or grey)
+ * with "+N" when it raises the fielding price; a tag with neither (owned, or on the path closed) has the first line
+ * only. Returns the width it took (px) and its lines, to size its card to its content. */
+export function drawTag(p: Pen, path: 'std' | 'a' | 'b', name: string, price: number, fielding: number, look: LensLook): { w: number; lines: 1 | 2 } {
+  const isDim = look.shutter || look.badge === 'lock', pad = 16;
   p.ground(isDim ? '#a9a28c' : '#e6dcbf', 0.08, path === 'b' ? 3 : 7);
-  let x = 14;
+  let x = pad;
   if (path !== 'std') { p.rect(12, 12, 50, 50, PATH_INK[path], 7); p.text(path.toUpperCase(), 37, 39, 44, INK.dark, FACE.num, 'center'); x = 72; }
-  p.text(name, x, 40, 46, INK.dark, FACE.name, 'left', { most: p.w - x - 10 });
-  const ink = look.price === 'green' ? INK.green : look.price === 'red' ? INK.red : '#6d6a5e';
-  if (look.price) { p.glyph('currency', 38, 118, 54, ink); p.text(`${price}`, 72, 122, 66, ink, FACE.num, 'left', { most: fielding ? 130 : 196 }); }
-  if (fielding) p.text(`+${fielding}`, p.w - 10, 122, 44, INK.dark, FACE.num, 'right');
+  const nameW = Math.min(p.w - x - pad, p.measure(name, 46, FACE.name));
+  p.text(name, x, 40, 46, INK.dark, FACE.name, 'left', { most: p.w - x - pad });
+  let w = x + nameW + pad;
+  const ink = look.price === 'green' ? INK.green : look.price === 'red' ? INK.red : '#6d6a5e', second = !!look.price || (!!fielding && !look.shutter);
+  let after = x;
+  if (look.price) {
+    p.glyph('currency', 38, 118, 54, ink);
+    const priceW = Math.min(fielding ? 130 : 196, p.measure(`${price}`, 66, FACE.num));
+    p.text(`${price}`, 72, 122, 66, ink, FACE.num, 'left', { most: fielding ? 130 : 196 });
+    w = Math.max(w, 72 + priceW + pad); after = 72 + priceW + 22;
+  }
+  if (fielding && second) {
+    const at = after;
+    p.text(`+${fielding}`, at, 122, 44, INK.dark, FACE.num, 'left');
+    w = Math.max(w, at + p.measure(`+${fielding}`, 44, FACE.num) + pad);
+  }
+  return { w: Math.min(p.w, Math.max(120, w)), lines: second ? 2 : 1 };
 }
 
 /** The refit cap's legend: the chosen path's chip, an arrow, the other's. */

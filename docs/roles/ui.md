@@ -46,7 +46,13 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   `data-lens="std:0|a:k|b:k|refit:0"`; the first press picks, the second buys (`TableControls.buyTree`,
   `outerLoop.ts`). The rows come from the data (`stepsOf`). Refit price and restart are the rules' (#311). Shots:
   `node tools/tableShots.mjs <out> trees 0 WxH` (the game's trees from #313; their states through the seeded save).
-  Paths may be short or empty (the HEAVY's b, the C130's both): the stand hides the stems and lenses a path lacks. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  Paths may be short or empty (the HEAVY's b, the C130's both): the stand hides the stems and lenses a path lacks.
+  Round 3 (the lead's review): the stems are the pedestals' rods' thickness (TREE.stem, 8.2 mm) and colour, the trunk
+  rising straight out of the model then bending into a run sideways (`trunkCourse`), the fork a brass knuckle; the
+  columns run behind their lenses (through them, they showed across the faces); tags sized to their content
+  (`drawTag` returns its width and lines; the card and its texture's repeat follow); the tag's paper 2.5 mm clear of its
+  backing (nearer, they fought in the depth); the blur's taps skip the tree's pixels (else a halo doubled the tags'
+  edges); the unit whose tree is up rises 6 cm off its stand over a warm ring of light (tableScene.ts). Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
   visibility now checks every parent (`isShown`).
 - **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
   frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame
