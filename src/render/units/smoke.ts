@@ -49,6 +49,13 @@ const HOT_FOOT = 0.1, EMBER = [0.42, 0.16, 0.05] as const;
 // wall over half of it and its ring, the owner's shots of 2026-11-30. It marks the burn; the play stays readable.)
 const FIRE = { s: 25, fade: 15, puffs: 14, life: 8, rise: 6, from: 1.5, to: 9, density: 0.6, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
 
+/** A smoke screen as the picture is handed it (src/rules/smoke.ts Smoke): its centre, radius, when fired and until. */
+export interface Screen { x: number; y: number; radius: number; t: number; until: number }
+/** A smoke screen's look: its puffs, their size (m, rising and full), how high the bank stands, m, how long it takes to
+ * billow up and to thin away, s, a puff's roll, s, its density and its colour (linear: a white-grey, unlike the black
+ * of a fire's column). */
+const SCREEN = { puffs: 34, from: 10, to: 26, high: 9, buildS: 3, fadeS: 8, rollS: 9, density: 0.62, colour: [0.62, 0.63, 0.62] } as const;
+
 /** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
  * not given), and whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's). */
 export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean }
@@ -151,7 +158,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     restart() { burning.clear(); },
     /** The dust of every hit in `landed` younger than DUST.s at `time`, and the fire and smoke of every wreck in
      * `units`, each smoke pot's stream in `signals`, and the puffs `loose` as placed, turned to `camera`. */
-    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = [], loose: readonly LoosePuff[] = []) {
+    update(landed: readonly BurstPose[], time: number, camera: THREE.Camera, units: readonly UnitPose[] = [], signals: readonly Signal[] = [], loose: readonly LoosePuff[] = [], screens: readonly Screen[] = []) {
       n = 0;
       facingOf(camera.quaternion, turn);
       if (sun) sunDir.subVectors(sun.position, sun.target.position).normalize();
@@ -195,6 +202,20 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         }
       }
       for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, heightAt(l.x, l.y));
+      // Each smoke screen (a BTR-80's): a low, wide white-grey bank over its whole radius, not a column: billowing up
+      // in its first seconds, drifting a little downwind, thinning away before it ends.
+      for (const c of screens) {
+        if (time < c.t || time > c.until) continue;
+        const age = time - c.t, rise = Math.min(1, age / SCREEN.buildS), left = Math.min(1, (c.until - time) / SCREEN.fadeS), key = c.x * 0.37 + c.y * 0.71;
+        for (let k = 0; k < SCREEN.puffs; k++) {
+          // (Spread over the disc by a sunflower's spiral, so the bank is even with no gaps; each puff rolling slowly.)
+          const r = c.radius * Math.sqrt((k + 0.5) / SCREEN.puffs) * (0.55 + 0.45 * rise), a = k * 2.39996 + hash(key, k) * 0.4;
+          const drift = Math.min(age, 25) * 0.25, x = c.x + Math.cos(a) * r + WIND[0] * drift, y = c.y + Math.sin(a) * r + WIND[1] * drift;
+          const ground = heightAt(x, y), size = (SCREEN.from + (SCREEN.to - SCREEN.from) * rise) * (0.75 + 0.5 * hash(key, k + 30));
+          const phase = (age / SCREEN.rollS + hash(key, k + 60)) % 1;
+          puff(x, y, ground + size * 0.35 + SCREEN.high * rise * hash(key, k + 90), size, 0.15 + 0.5 * phase * (1 - left * 0.6), SCREEN.colour, SCREEN.density * left * rise, hash(key, k + 50), ground);
+        }
+      }
       // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
       const fires: { x: number; y: number; z: number; heat: number; dist: number }[] = [];
       let g = 0;

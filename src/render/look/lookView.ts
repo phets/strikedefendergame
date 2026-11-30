@@ -622,7 +622,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       loose.length = 0;
       loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs);
-      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
+      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
       // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
