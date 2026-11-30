@@ -62,7 +62,7 @@ try {
   // (The three strikes a little apart in game time, each tried until a vehicle is there to strike.)
   for (const [kind, after] of [['buff', 0], ['pig', 2], ['hog', 4]]) {
     await page.waitForFunction(t => window.__strike.time() >= t, t0 + after, { timeout: 120000, polling: 50 });
-    await page.evaluate(k => window.__strike.strikeLead(k), kind);
+    (report.struck ??= {})[kind] = await page.evaluate(k => window.__strike.strikeLead(k), kind);
   }
   report.at = at;
   for (const s of AT) {
