@@ -448,7 +448,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   };
   const groupsNow = (): EnemyGroup[] => {
     const by = new Map<string, typeof battle.vehicles>();
-    for (const v of battle.vehicles) if (v.hp > 0 && v.along >= 0) by.set(`${v.wave} ${v.route}`, [...(by.get(`${v.wave} ${v.route}`) ?? []), v]);
+    for (const v of battle.vehicles) if (v.hp > 0 && v.along >= 0 && !v.at) by.set(`${v.wave} ${v.route}`, [...(by.get(`${v.wave} ${v.route}`) ?? []), v]);
     return [...by].map(([id, vs]) => {
       const lead = vs.reduce((a, b) => (b.along > a.along ? b : a)), tail = vs.reduce((a, b) => (b.along < a.along ? b : a));
       const mid = vehiclePlace(battle, { ...lead, along: (lead.along + tail.along) / 2 });

@@ -121,6 +121,20 @@ This game is WebGPU (HOUSE-RULES 0).
   first wave does not reach 8 vehicles for minutes; a tool waiting for 8 sat until its `timeout` killed the browser,
   which Playwright reports as "Target crashed" (it is not a crash).
 
+- **The world behind the table, and its hitch** (`look/table-frames`, the lead's start-to-battle and #312's table
+  frames, 2026-11-30). Headless runs of the look file read `window.__look.stages` (no profiler: its 0.5 ms
+  sampling made every table frame look slow). The world takes 21 to 28 s behind the table: the scene ~12 s (the trees
+  alone ~7.5 s), the warm-up 9 to 15 s; the table's frames stay at 16.7 ms but a few. What grew: #318's sky probe, an
+  `envMap` on every aircraft skin, prefiltered by three (PMREM) and sampled in each aircraft shader: 1 to 3 s of
+  warm-up. The skins now take `SkyNode` (aircraftSkin.ts: the probe's colours worked out in the shader from the
+  direction and roughness three's environment context hands it): the same pictures, the world 2.3 to 3 s sooner.
+  #315 and #312 added nothing measurable to the build. The table's longest frame (200 to 380 ms here) was the
+  warm-up's first slice: 8 meshes' new materials (~20 ms of node building each) and the battle's post chain built in
+  one task; `SLICE.first` is 1 now (117 to 133 ms). Still open: that first draw builds the post chain's passes (TRAA,
+  SSR, GTAO) in one task; building them a pass a frame (the plain chain first, then TRAA, then the full) is the next
+  lever. The room's situation map and the far tables' painted maps (0.2 to 0.4 s each) are painted behind the loading
+  screen, not over the table's frames.
+
 - **Explosions** (`look/explosions`, phase 2 of the explosion look-dev; phase 1's notes are in the lead's shared
   notes, `explosion-look/`): the look-dev's hybrid D with A's flipbook column ships in `booms.ts` for every blast but
   a gun's, at 1.6× the old fireball width, with the glare (`glare.ts`). Measured on the 5080: the busy minute

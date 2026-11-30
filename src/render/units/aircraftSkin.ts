@@ -21,7 +21,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { texture } from 'three/tsl';
+import { clamp, dot, float, max, mix, normalWorld, pow, smoothstep, texture, vec3 } from 'three/tsl';
 import { SUN } from '../look/daylight';
 
 /** Painted metal: the model's roughness times `smooth` (never under `leastRough`), its metalness at least `metal`; the
@@ -80,9 +80,42 @@ export function skyProbe(): THREE.DataTexture {
   return probe;
 }
 
-/** `src` (a packed aircraft's material: its albedo, normal and ORM maps) as painted metal under the day's sky probe. */
+/** The direction toward the sun (three's axes), as daylight.ts sunDirection without the look pages' URL tuning. */
+function sunToward(): THREE.Vector3 {
+  const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;
+  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+}
+
+/**
+ * The sky probe worked out in the shader (the same colours as `probeColour`), for the skins' environment: three hands an
+ * environment node the direction to look in and the roughness through its context, as it does its prefiltered maps.
+ * The roughness widens the horizon's band and loosens the sun's glow, as a prefilter's blur would. A picture of the probe
+ * given as the skin's `envMap` was prefiltered by three (PMREM) and sampled by its cube-UV lookup in every aircraft
+ * shader: some 1 to 3 s more of the world's warm-up behind the sand table (the lead's start-to-battle, 2026-11-30).
+ */
+class SkyNode extends THREE.TempNode {
+  static get type(): string { return 'SkyNode'; }
+  constructor() { super('vec3'); }
+  override setup(builder: THREE.NodeBuilder): THREE.Node {
+    const ctx = builder.context as { getUV?: (n: THREE.Node, b: THREE.NodeBuilder) => THREE.Node<'vec3'>; getTextureLevel?: (n: THREE.Node) => THREE.Node<'float'> };
+    const dir = (ctx.getUV ? ctx.getUV(this, builder) : normalWorld).normalize(), rough = ctx.getTextureLevel ? ctx.getTextureLevel(this) : float(1);
+    const blur = rough.mul(rough), y = dir.y, s = sunToward();
+    const c = (k: readonly number[]) => vec3(k[0]!, k[1]!, k[2]!);
+    const glow = pow(max(dot(dir, vec3(s.x, s.y, s.z)), 0), mix(float(PROBE.glowPower), float(1.5), blur)).mul(clamp(y.add(0.1).mul(4), 0, 1));
+    const sky = mix(c(PROBE.horizon), c(PROBE.zenith), max(y, 0).sqrt()).add(c(PROBE.glow).mul(glow));
+    const below = mix(c(PROBE.haze), c(PROBE.ground), clamp(y.negate().div(mix(float(PROBE.band), float(0.6), blur)), 0, 1));
+    const edge = mix(float(0.01), float(0.45), blur);
+    return mix(below, sky, smoothstep(edge.negate(), edge, y));
+  }
+}
+
+/** The skins' one sky (an environment node: SkyNode). */
+let sky: SkyNode | null = null;
+
+/** `src` (a packed aircraft's material: its albedo, normal and ORM maps) as painted metal under the day's sky (SkyNode). */
 export function aircraftSkin(src: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, envMap: skyProbe(), envMapIntensity: SKIN.env });
+  const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, envMapIntensity: SKIN.env });
+  mat.envNode = sky ??= new SkyNode();
   mat.name = src.name;
   const orm = src.roughnessMap ?? src.metalnessMap;
   if (orm) {
