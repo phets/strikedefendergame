@@ -105,6 +105,10 @@ export function depthHaze(scene: THREE.Scene): void {
  * most; and the sky's colour near the horizon (the day's sky shader at the horizon, measured off its pictures). */
 const DEPTH_HAZE = { halfAt: 7000, most: 0.96 } as const, HORIZON = new THREE.Color(0xd4e0ea);
 
+/** The battle's fill (cascadeShadows): the sky's colour, the ground's bounce and their strength (the aircraft's close-up
+ * page lights its model with the same, look/aircraft.html). */
+export const FILL = { sky: 0xb4cce6, ground: 0xa58458, strength: 1.15 } as const;
+
 /** The sun's shadows in cascades (from step 5, for the trees): four, split between near and far, out to 4 km, so a
  * tree's shadow is sharp at treetop and the patch's still fall from 1,500 m. And more of the sky's fill in `scene`: the
  * first pictures' shade under the woods was blue-black, darker than a sunny day's shade (about a quarter of the sun's
@@ -113,7 +117,7 @@ export function cascadeShadows(scene: THREE.Scene, sun: THREE.DirectionalLight):
   for (const o of scene.children) {
     const h = o as THREE.HemisphereLight;
     // (Its ground half warm and brighter: the sunlit ground's bounce, so a wall in shade is warm, not grey.)
-    if (h.isHemisphereLight) { h.color.set(0xb4cce6); h.groundColor.set(0xa58458); h.intensity = tuned('fill', 1.15); }
+    if (h.isHemisphereLight) { h.color.set(FILL.sky); h.groundColor.set(FILL.ground); h.intensity = tuned('fill', FILL.strength); }
   }
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 12000 });
