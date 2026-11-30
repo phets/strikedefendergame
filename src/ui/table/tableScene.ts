@@ -9,8 +9,8 @@
  * - A plate at the left: the place and its year, the funds on display glass, the chapter's stars and its gate.
  * - A plate at the right: the mission picked, its three stars said (lamp, pictogram, name, target).
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
- * - The upgrade tree's board at the left, beside the funds' plate and above the shelf (treeStand.ts): a unit's tree of
- *   brass and glass lenses, its units' tiles under it.
+ * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
+ *   the shelf (`treeUp`), dropped back into it.
  * - The depot: a felt shelf along the near edge, a desk model of each offer turning on its stand, its tag in front
  *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
  *
@@ -34,7 +34,8 @@ import type { Road } from '../../area/area';
 import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted, type Pen } from './tableArt';
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
-import type { Pickable } from './treeLook';
+import { stepsOf, type Pickable } from './treeLook';
+import type { TreeView } from '../../rules/trees';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
@@ -56,10 +57,15 @@ interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null
 export interface TableScene {
   group: THREE.Group; relief: Relief; table: THREE.Group;
   flags: Map<string, Flag>; shelf: Map<string, Shelved>; start: { group: THREE.Group; hit: THREE.Object3D };
-  /** The upgrade tree's board at the table's left (treeStand.ts; null when no unit has a tree). */
+  /** The upgrade tree (treeStand.ts; null when no unit has a tree). */
   tree: TreeStand | null;
-  /** Shows unit `unit`'s tree on the board (null: the first), `picked` picked (pick-then-confirm, treeLook.ts). */
-  treeUp(unit: string | null, picked: Pickable | null): void;
+  /** Grows the tree of the unit on shelf stand `offer` out of its model (null: the tree drops back), `picked` picked
+   * (pick-then-confirm, treeLook.ts). */
+  treeUp(offer: string | null, picked: Pickable | null): void;
+  /** The tree of the unit on shelf stand `offer` (null: none, the stand's unit has no tree). */
+  treeOf(offer: string): TreeView | null;
+  /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
+  treeStand(): THREE.Object3D | null;
   /** The status plate and the mission plate's places, for the camera. */
   plates: { status: THREE.Object3D; mission: THREE.Object3D };
   /** Draws model `m` with mission `picked` picked (null: none), at time `t`, s. */
@@ -113,12 +119,13 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
   return { stand, ring, seat: part('seat').position.y };
 }
 
-/** The model, the unit's short name and what an upgrade adds (a pictogram's name, or "+1") of offer `o`. */
-function offerLook(o: OfferTile): { model?: string; name: string; adds: string } {
+/** The model, the unit's short name, what an upgrade adds (a pictogram's name, or "+1"), and the unit type (its asset
+ * row's id: its upgrade tree's) of offer `o`. */
+function offerLook(o: OfferTile): { model?: string; name: string; adds: string; unit: string } {
   const unit = o.asset ?? o.id.split('-').find(w => MODEL_OF[w] || PIECE_OF[w]) ?? o.id;
   const model = MODEL_OF[unit] ?? PIECE_OF[unit];
-  if (o.kind !== 'upgrade') return { ...(model ? { model } : {}), name: o.id.replace(/-/g, ' ').toUpperCase(), adds: '' };
-  return { ...(model ? { model } : {}), name: unit.toUpperCase(), adds: o.picto === 'aircraft' ? '+1' : hasGlyph(o.picto ?? '') ? o.picto! : 'upgrade' };
+  if (o.kind !== 'upgrade') return { ...(model ? { model } : {}), name: o.id.replace(/-/g, ' ').toUpperCase(), adds: '', unit };
+  return { ...(model ? { model } : {}), name: unit.toUpperCase(), adds: o.picto === 'aircraft' ? '+1' : hasGlyph(o.picto ?? '') ? o.picto! : 'upgrade', unit };
 }
 
 /** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
@@ -334,10 +341,21 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   }
 
   await nextFrame();
-  // The upgrade tree's board, at the table's left beside the funds' plate, above the shelf.
-  const tree = m.trees.length ? buildTreeStand(m.trees, TABLE.top) : null;
-  if (tree) { scene.add(tree.group); dressing.push(tree.group); }
-  let treeUnit: string | null = null, treePicked: Pickable | null = null, lastModel = m;
+  // The upgrade tree, grown out of a stand's model when its stand is pressed.
+  const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
+  if (tree) scene.add(tree.group);
+  let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m;
+  const treeOf = (offer: string, model: ChapterModel) => { const o = model.offers.find(q => q.id === offer); return o ? model.trees.find(v => v.asset === offerLook(o).unit) ?? null : null; };
+  const modelTop = new THREE.Box3(), top = new THREE.Vector3();
+  /** The tree shown for model `next`: up out of its stand's model top (the table's frame), or dropped. */
+  const showTree = (next: ChapterModel) => {
+    const st = treeAt ? shelf.get(treeAt) : undefined, v = treeAt ? treeOf(treeAt, next) : null;
+    if (!st || !v) { tree?.show(null, null, null); return; }
+    modelTop.setFromObject(st.unit ?? st.spin);
+    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y, (modelTop.min.z + modelTop.max.z) / 2);
+    scene.worldToLocal(top);
+    tree?.show(v, top, treePicked);
+  };
 
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
   const risen = (k: number) => { const u = Math.min(1, Math.max(0, rise * 1.6 - k * 0.035)); return Math.max(0.001, 1 - (1 - u) ** 3); };
@@ -356,10 +374,12 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
   const self: TableScene = {
     group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
-    treeUp(unit, pickedNode) { treeUnit = unit; treePicked = pickedNode; tree?.show(lastModel.trees, treeUnit, treePicked); },
+    treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
+    treeOf: offer => treeOf(offer, lastModel),
+    treeStand: () => (treeAt && tree && tree.grown() > 0 ? shelf.get(treeAt)?.spin ?? null : null),
     show(next, pick, t) {
       picked = pick; lastModel = next;
-      tree?.show(next.trees, treeUnit, treePicked);
+      showTree(next);
       for (const tile of next.missions) {
         const f = flags.get(tile.id);
         if (!f) continue;

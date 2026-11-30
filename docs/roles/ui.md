@@ -34,22 +34,28 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 
 ## Current state (2026-11-30)
 
-- **The upgrade tree on the chapter table** (`ui/upgrade-tree`, the owner's pick of concept 4 "SHELF TREE"): a walnut
-  lectern at the table's left, beside the funds' plate and above the shelf (`src/ui/table/treeStand.ts`, logic in
-  `treeLook.ts`, tests in `tests/treeLook.test.ts`). It reads `ChapterModel.trees` (`treeViewOf` per tree,
-  `outerModel.ts`); presses land on `data-lens="std:0|a:k|b:k|refit:0"` and `data-unit="<asset>"` hit areas; the first
-  press picks, the second buys (`TableControls.buyTree`, `outerLoop.ts`). The rows come from the data (`stepsOf`), so
-  the owner's two-nodes-a-path correction needs no UI change. The refit's price and restart are the rules' (Gameplay's
-  #311); the board only shows `treeViewOf`'s `refit`. Shots: `node tools/tableShots.mjs <out> trees 0 WxH`,
-  with made-up trees for every unit handed in through `window.__strikeTrees` (the game ships only the HOG's). Every
-  mesh is built with the table, states change only colours and visibility (nothing new to warm).
-- **Frames with the board** (`tableShots.mjs trees`, 300 frames twice, the 5080 headless, GPU waited): about 7 ms a
-  frame without it, 7.5–8 ms with it. Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame
-  some 5–10 s after the page opens shows in most runs with the board, and once with it hidden: the CPU profile puts the
+- **The upgrade tree on the chapter table** (`ui/upgrade-tree`, concept 4 "SHELF TREE", round 2 after the owner's
+  change of 2026-11-30: no board, no tiles; the tree grows out of the unit's model). A press on an owned unit's shelf
+  stand grows its tree (`src/ui/table/treeStand.ts`: brass tube stems like the pedestals' rods, glass lenses, paper
+  tags); the same stand again, any other press or Escape drops it. A stand not bought yet still buys on a press
+  (`treeLook.ts pressStand`). Pure logic and layout in `treeLook.ts` (`treeSpots`, `leanOf`: the crown leans in near
+  the shelf's ends, CROWN_X), paintings in `treeArt.ts`, tests in `tests/treeLook.test.ts`. While a tree is up the rest
+  is blurred and darkened in the table's chain before the grade (`treeFocus.ts`: sharp inside the crown's and the unit's
+  screen frames and no deeper than the tree), and the look's tilt-shift is eased off (`TABLE_BLUR`), since the tree
+  rises into the frame's top. It reads `ChapterModel.trees` (`treeViewOf`); lens presses land on
+  `data-lens="std:0|a:k|b:k|refit:0"`; the first press picks, the second buys (`TableControls.buyTree`,
+  `outerLoop.ts`). The rows come from the data (`stepsOf`). Refit price and restart are the rules' (#311). Shots:
+  `node tools/tableShots.mjs <out> trees 0 WxH` (made-up trees for every unit through `window.__strikeTrees`; the
+  game ships only the HOG's). Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  visibility now checks every parent (`isShown`).
+- **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
+  frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame
+  some 5–10 s after the page opens showed in most round-1 runs with the board, and once with it hidden: the CPU profile puts the
   long frames in the world built behind the table (a garbage collection, `areaTreesInPieces`), the 80 ms one not on the
   CPU at all (a GPU wait). Not settled: for Rendering.
 - **Next on the tree:** real node names and signs from Gameplay; the paint mark on the shelf models; the fielding
-  price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`).
+  price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`); whether a stand not bought yet should also
+  show its tree (today a press buys it, as before).
 
 ## Earlier state (2026-11-29)
 

@@ -1,14 +1,15 @@
 /**
  * The upgrade tree on the chapter table (a video game; the owner's pick of 2026-11-30, concept 4 "SHELF TREE"): each
- * lens's look for its node's state, pick-then-confirm on lenses and the refit cap, the tags' names, and the board's
- * rows read from the trees' data (two nodes a path, the owner's correction of 2026-11-30, never a fixed count).
+ * lens's look for its node's state, pick-then-confirm on lenses and the refit cap, a press on a shelf stand (its tree up
+ * or down), the tags' names, and the tree's parts: rows from the trees' data (two nodes a path, the owner's correction
+ * of 2026-11-30, never a fixed count), leaning inward at the shelf's ends.
  *
  * @module
  */
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
 import { buyNode, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { boardLayout, isBuyable, lensAt, lensLook, pressOn, stepsOf, tagName, type Pickable } from '../src/ui/table/treeLook';
+import { CROWN_X, isBuyable, leanOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -63,15 +64,34 @@ describe('the upgrade tree on the chapter table', () => {
     expect(tagName('hog', 'third-pass')).toBe('THIRD PASS');
   });
 
-  it('the board has as many rows as the longest path in the data: two today, three if the data had three', () => {
+  it('a press on a stand: an owned unit with a tree puts it up, again takes it down; others buy as before', () => {
+    expect(pressStand('viper', null, true, true)).toEqual({ up: 'viper', buy: false });
+    expect(pressStand('viper', 'viper', true, true)).toEqual({ up: null, buy: false });
+    expect(pressStand('pig', 'viper', true, true)).toEqual({ up: 'pig', buy: false });
+    // Not bought yet: bought as before, the tree up taken down.
+    expect(pressStand('pig', 'viper', false, true)).toEqual({ up: null, buy: true });
+    // Owned, no tree: nothing but the tree down.
+    expect(pressStand('stand-7', 'viper', true, false)).toEqual({ up: null, buy: false });
+  });
+
+  it('the tree: rows from the data (two today), leaning inward at the shelf ends, every part inside the frame', () => {
     expect(stepsOf([at(rich())])).toBe(2);
-    expect(boardLayout(2).rowY).toHaveLength(2);
     const three = { ...T, paths: [{ ...T.paths[0], nodes: [...T.paths[0].nodes, node('hog-x', 1)] }, T.paths[1]] } as UnitTree;
     expect(stepsOf([treeViewOf(three, stateOf(rich(), three), 0)])).toBe(3);
-    const L = boardLayout(3);
-    // Path a on the left, b on the right, each row above the last, all above the standard.
-    expect(lensAt(L, { path: 'a', k: 0 }).x).toBeLessThan(0);
-    expect(lensAt(L, { path: 'b', k: 2 }).y).toBeGreaterThan(lensAt(L, { path: 'b', k: 1 }).y);
-    expect(lensAt(L, { path: 'a', k: 0 }).y).toBeGreaterThan(lensAt(L, STD as { path: 'std'; k: number }).y);
+    expect(leanOf(0)).toBe(0);
+    expect(leanOf(-1.46)).toBeGreaterThan(0);
+    expect(leanOf(1.4)).toBeLessThan(0);
+    const reach = CROWN_X + TREE.column + TREE.lens + TREE.gap + TREE.tag.w + 1e-9;
+    for (const x of [-1.46, -0.5, 0, 0.68, 1.4]) {
+      const t = treeSpots(2, leanOf(x));
+      for (const id of [{ path: 'a', k: 1 }, { path: 'b', k: 1 }, { path: 'std', k: 0 }] as const) expect(Math.abs(x + t.tag(id).u) + TREE.tag.w / 2, `${x} ${id.path}`).toBeLessThanOrEqual(reach);
+      // Path a on the left, b on the right; each row above the last, all above the standard, the standard above the model.
+      expect(t.lens({ path: 'a', k: 0 }).u).toBeLessThan(t.lens({ path: 'b', k: 0 }).u);
+      expect(t.lens({ path: 'a', k: 1 }).v).toBeGreaterThan(t.lens({ path: 'a', k: 0 }).v);
+      expect(t.lens({ path: 'a', k: 0 }).v).toBeGreaterThan(t.std.v);
+      expect(t.std.v).toBeGreaterThan(0);
+      // The refit cap under its path's first lens, clear of it.
+      expect(t.lens({ path: 'b', k: 0 }).v - t.refit('b').v).toBeGreaterThan(TREE.lens);
+    }
   });
 });

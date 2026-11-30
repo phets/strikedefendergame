@@ -1,8 +1,9 @@
 /**
  * The upgrade tree on the chapter table, as logic (a video game; the owner's pick of 2026-11-30, concept 4 "SHELF
- * TREE"): how each lens of a unit's tree looks for its node's state (src/rules/trees.ts treeViewOf), what a press on a
- * lens, the refit cap or a unit's tile does (pick, then a second press on the same thing buys), the tags' words, and
- * where each part stands on the tree's board. Pure: the picture is treeStand.ts.
+ * TREE", and his round-2 change: the tree grows out of the unit's model on its shelf stand): how each lens of a unit's
+ * tree looks for its node's state (src/rules/trees.ts treeViewOf), what a press on a lens or the refit cap does (pick,
+ * then a second press on the same thing buys), what a press on a shelf stand does (its tree up or down), the tags'
+ * words, and where each part of the tree stands. Pure: the picture is treeStand.ts.
  *
  * @module
  */
@@ -68,25 +69,37 @@ export function tagName(asset: string, id: string): string {
  * at least 1. */
 export const stepsOf = (views: readonly TreeView[]): number => Math.max(1, ...views.flatMap(v => v.paths.map(p => p.nodes.length)));
 
-/** The board's size and its parts' places, m, in the board's own frame (x to the right from its middle, y up its
- * slope from its foot): the lens's radius, the units' tiles' row, the standard lens, the paths' columns and rows. */
-export interface BoardLayout {
-  w: number; h: number; lens: number; tile: number; tileY: number; tileGap: number;
-  std: { x: number; y: number }; fork: number; column: number; rowY: number[]; tag: { w: number; h: number };
+/** What a press on shelf stand `stand` does, with the stand whose tree is up (`up`, null: none): an owned unit with a
+ * tree (`hasTree`) puts its tree up, or takes it down when it is the one up; any other stand is bought as before
+ * (`buy`), any tree up taken down. */
+export function pressStand(stand: string, up: string | null, isHad: boolean, hasTree: boolean): { up: string | null; buy: boolean } {
+  if (isHad && hasTree) return { up: up === stand ? null : stand, buy: false };
+  return { up: null, buy: !isHad };
 }
 
-/** The board's layout for paths of `steps` nodes at most. */
-export function boardLayout(steps: number): BoardLayout {
-  const lens = 0.027, row = 0.078, tileY = 0.04, std = { x: 0, y: 0.135 }, fork = std.y + 0.055;
-  const rowY = Array.from({ length: steps }, (_, k) => fork + 0.05 + k * row);
-  return { w: 0.66, h: rowY[steps - 1]! + 0.06, lens, tile: 0.05, tileY, tileGap: 0.066, std, fork, column: 0.1, rowY, tag: { w: 0.17, h: 0.052 } };
-}
+/** The tree's size, m: its lenses' radius, its tags' size, the rise to the standard lens and to the fork, the paths'
+ * columns either side of the fork, the first row's height, the step between rows, and the gap from a lens to its tag. */
+export const TREE = { lens: 0.062, tag: { w: 0.26, h: 0.13 }, std: 0.22, fork: 0.35, column: 0.23, row: 0.5, step: 0.27, gap: 0.015 } as const;
 
-/** Lens `id`'s middle on the board of `layout` (path a on the left, b on the right). */
-export function lensAt(layout: BoardLayout, id: LensId): { x: number; y: number } {
-  if (id.path === 'std') return layout.std;
-  return { x: id.path === 'a' ? -layout.column : layout.column, y: layout.rowY[id.k]! };
-}
+/** The table's x the tree's crown may lean to at most either side (its half width inside the overview's frame), m. */
+export const CROWN_X = 0.5;
 
-/** The x of tile `k` of `n` along the board's foot (centred). */
-export const tileX = (layout: BoardLayout, k: number, n: number): number => (k - (n - 1) / 2) * layout.tileGap;
+/** How far the crown leans sideways (m, along the table) from a stand at table x `x`: none in the middle, toward the
+ * middle near the shelf's ends, so the whole tree stays on screen. */
+export const leanOf = (x: number): number => Math.min(CROWN_X, Math.max(-CROWN_X, x)) - x;
+
+/** A part's place in the tree's own frame (u along the table, v up, m, from its unit's model top). */
+export interface TreeSpot { u: number; v: number }
+
+/** The tree's parts for paths of `steps` nodes leaning `lean` m: the standard lens, the fork, each lens's middle (path
+ * a's column on the left, b's on the right, rows upward), each tag's middle (a's to the left of its lens, b's to the
+ * right; the standard's toward the table's middle), and the refit cap's under the closed path's first lens. */
+export function treeSpots(steps: number, lean: number): { std: TreeSpot; fork: TreeSpot; lens(id: LensId): TreeSpot; tag(id: LensId): TreeSpot; refit(path: 'a' | 'b'): TreeSpot } {
+  const std = { u: lean * 0.6, v: TREE.std }, fork = { u: lean, v: TREE.fork }, side = (p: 'a' | 'b') => (p === 'a' ? -1 : 1);
+  const lens = (id: LensId): TreeSpot => (id.path === 'std' ? std : { u: lean + side(id.path) * TREE.column, v: TREE.row + Math.min(id.k, steps - 1) * TREE.step });
+  const tag = (id: LensId): TreeSpot => {
+    const at = lens(id), s = id.path === 'std' ? (lean < 0 ? -1 : 1) : side(id.path);
+    return { u: at.u + s * (TREE.lens + TREE.gap + TREE.tag.w / 2), v: at.v };
+  };
+  return { std, fork, lens, tag, refit: p => ({ u: lean + side(p) * TREE.column, v: TREE.row - TREE.lens - 0.075 }) };
+}
