@@ -9,7 +9,10 @@
  * - A plate at the left: the place and its year, the funds on display glass, the chapter's stars and its gate.
  * - A plate at the right: the mission picked, its three stars said (lamp, pictogram, name, target).
  * - The start key: a large square push-button at the right front, ringed in cerise, the mission's number on a tag.
- * - The depot: a felt shelf along the near edge, a desk model of each offer turning on its stand, its tag in front
+ * - The upgrade tree (treeStand.ts): an owned unit's tree of brass stems and glass lenses grown up out of its model on
+ *   the shelf (`treeUp`), dropped back into it.
+ * - The depot: a felt shelf along the near edge, a desk model of each unit type turning on its stand (the chapter's
+ *   start, then its shop's), its tag in front
  *   (its price in dark ink; red and the model dimmed when too dear; a green tick and the walnut stand's ring inlay gold once bought).
  *
  * Everything shown comes from the chapter's model (src/game/outerModel.ts) and its missions' files; `show` draws a new
@@ -31,13 +34,19 @@ import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
 import { box, face, FACE, hasGlyph, INK, legend, paint, pushButton, type Painted, type Pen } from './tableArt';
 import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
+import { buildTreeStand, type TreeStand } from './treeStand';
+import { lockedView, stepsOf, type Pickable } from './treeLook';
+import { aimParts, movingOf, spinParts, type Moving } from '../shelf/shelf';
+import { AIM, FLY, holdPose, pose, REST } from '../shelf/shelfMotion';
+import type { TreeView } from '../../rules/trees';
 
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
 /** The start key's size and place (x, z) on the table, m. */
 export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
-/** The shelf's middle (z), and the room its offers share along it (x from, x to), m. */
-const SHELF = { z: 0.74, x0: -1.46, x1: 0.68 } as const;
+/** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
+ * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
+const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
 /** The guns' models by battery (the cards' own: src/render/cards/portraits.ts). */
 const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110' };
 
@@ -45,13 +54,24 @@ const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110
  * area), its scale, and its roads to the position (in the relief's frame). */
 interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
 /** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
-interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number }
+interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
 export interface TableScene {
   group: THREE.Group; relief: Relief; table: THREE.Group;
   flags: Map<string, Flag>; shelf: Map<string, Shelved>; start: { group: THREE.Group; hit: THREE.Object3D };
+  /** The upgrade tree (treeStand.ts; null when no unit has a tree). */
+  tree: TreeStand | null;
+  /** Grows the tree of the unit on shelf stand `offer` out of its model (null: the tree drops back), `picked` picked
+   * (pick-then-confirm, treeLook.ts). */
+  treeUp(offer: string | null, picked: Pickable | null): void;
+  /** The tree of the unit on shelf stand `offer` (null: none, the stand's unit has no tree). */
+  treeOf(offer: string): TreeView | null;
+  /** Shelf stand `offer`'s tile (its offer, or its unit's own stand: shelfUnits.ts); null: no such stand. */
+  standOf(offer: string): OfferTile | null;
+  /** The stand whose tree is up and its turning group (its model), for the focus's frame; null with no tree up. */
+  treeStand(): THREE.Object3D | null;
   /** The status plate and the mission plate's places, for the camera. */
   plates: { status: THREE.Object3D; mission: THREE.Object3D };
   /** Draws model `m` with mission `picked` picked (null: none), at time `t`, s. */
@@ -84,6 +104,8 @@ const GRAPHS = new Map<string, ReturnType<typeof roadGraph>>(), ROUTES = new Map
 
 /** The walnut stands, the battle shelf's own (3D models' packed/props/stands.glb): the owner's "wood everywhere". */
 const STANDS = new URL('../../../packed/props/stands.glb', import.meta.url).href;
+/** The held pose of the unit whose upgrade tree is up (the battle shelf's pick, shelfMotion.ts holdPose). */
+const HELD = pose();
 /** The ring inlay's colours on a depot stand: near-black enamel, gold once the offer is bought. */
 const RING = { open: 0x0f0f0e, had: 0xa8842e } as const;
 
@@ -105,13 +127,14 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
   return { stand, ring, seat: part('seat').position.y };
 }
 
-/** The model, the unit's short name and what an upgrade adds (a pictogram's name, or "+1") of offer `o`. */
-function offerLook(o: OfferTile): { model?: string; name: string; adds: string } {
-  const unit = o.asset ?? o.id.split('-').find(w => MODEL_OF[w] || PIECE_OF[w]) ?? o.id;
-  const model = MODEL_OF[unit] ?? PIECE_OF[unit];
-  if (o.kind !== 'upgrade') return { ...(model ? { model } : {}), name: o.id.replace(/-/g, ' ').toUpperCase(), adds: '' };
-  return { ...(model ? { model } : {}), name: unit.toUpperCase(), adds: o.picto === 'aircraft' ? '+1' : hasGlyph(o.picto ?? '') ? o.picto! : 'upgrade' };
+/** The model, the short name and the unit type (its asset row's id: its upgrade tree's) of stand `o`. */
+function offerLook(o: OfferTile): { model?: string; name: string; adds: string; unit: string } {
+  const unit = o.id, model = MODEL_OF[unit] ?? PIECE_OF[unit];
+  return { ...(model ? { model } : {}), name: unit.replace(/-/g, ' ').toUpperCase(), adds: '', unit };
 }
+
+/** The shelf's stands of model `m`: one per unit type, the chapter's start then its shop's (outerModel.ts). */
+const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
 
 /** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
  * length: back (the models' noses are toward -z), to the side and a little lower, in echelon; and the pair's heading
@@ -289,10 +312,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
   scene.add(felt);
   dressing.push(felt);
-  const shelf = new Map<string, Shelved>(), n = m.offers.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
+  // (One stand per unit type (shelfUnits.ts), not per offer.)
+  const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
     if (k) await nextFrame();
-    const o = m.offers[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
+    const o = stands[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const { stand: base, ring, seat } = await depotStand(isGun);
     base.position.set(x, y, SHELF.z - 0.06);
     // (Another aircraft, "+1", stands as a pair, each the same size: smaller, one would read as farther or a lesser type.)
@@ -305,7 +329,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, ECHELON.back * length / 2);
       unit.add(wing);
     }
-    if (unit) { unit.position.y = seat; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
+    if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
@@ -322,8 +346,37 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
     scene.add(base, spin, card, lampMesh, hit);
     dressing.push(base, spin, card, lampMesh);
-    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1 });
+    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1, isGun, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
   }
+
+  await nextFrame();
+  // The upgrade tree, grown out of a stand's model when its stand is pressed.
+  const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
+  // (The unit whose tree is up: picked as on the battle shelf (an aircraft lifts off and flies in place, a gun aims:
+  // the owner, 2026-11-30, "it must animate like when it is selected in battle"), a warm ring of light round its
+  // stand's foot, so it is plain which unit owns the tree.)
+  const glow = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), toneMapped: false }));
+  glow.rotation.x = Math.PI / 2; glow.visible = false;
+  if (tree) scene.add(tree.group, glow);
+  let treeAt: string | null = null, treePicked: Pickable | null = null, lastModel = m;
+  /** Stand `offer`'s tree in `model`: as the rules give it once the unit is owned, all locked before (lockedView). */
+  const treeOf = (offer: string, model: ChapterModel) => {
+    const o = standsOf(model).find(q => q.id === offer), v = o ? model.trees.find(q => q.asset === offerLook(o).unit) ?? null : null;
+    return v && o && !o.isHad ? lockedView(v) : v;
+  };
+  const modelTop = new THREE.Box3(), top = new THREE.Vector3();
+  /** The tree shown for model `next`: up out of its stand's model top (the table's frame), or dropped. */
+  const showTree = (next: ChapterModel) => {
+    const st = treeAt ? shelf.get(treeAt) : undefined, v = treeAt ? treeOf(treeAt, next) : null;
+    if (!st || !v) { tree?.show(null, null, null); return; }
+    modelTop.setFromObject(st.unit ?? st.spin);
+    // (Measured as it stands now, less how far it is held up, plus the hold's lift: its top once picked.)
+    const raised = st.unit ? st.unit.position.y - st.seat : 0;
+    top.set((modelTop.min.x + modelTop.max.x) / 2, modelTop.max.y - raised + (st.isGun ? 0 : FLY.up), (modelTop.min.z + modelTop.max.z) / 2);
+    scene.worldToLocal(top);
+    const o = standsOf(next).find(q => q.id === treeAt);
+    tree?.show(v, top, treePicked, o && !o.isHad ? { price: o.price, canPay: o.canBuy } : null);
+  };
 
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
   const risen = (k: number) => { const u = Math.min(1, Math.max(0, rise * 1.6 - k * 0.035)); return Math.max(0.001, 1 - (1 - u) ** 3); };
@@ -340,10 +393,28 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     mesh.material = on ? kept.dark! : kept.lit;
   });
   const w3 = new THREE.Vector3(), p3 = new THREE.Vector3(), q3 = new THREE.Vector3();
+  let heldAt = NaN;
+  /** Stand `s`'s unit picked (`on`: its tree up) or let go, at `t` s, `dt` since the last frame: an aircraft lifts off
+   * and flies in place, its propellers turning; a gun traverses and raises its barrel (the battle shelf's pick,
+   * shelfMotion.ts and shelf.ts, shared). */
+  const hold = (s: Shelved, on: boolean, t: number, dt: number) => {
+    if (!s.unit || !s.parts || (!on && s.hold === 0)) return;
+    s.hold = Math.min(1, Math.max(0, s.hold + (on ? dt : -dt) / (s.isGun ? AIM.s : FLY.liftS)));
+    if (s.isGun) { aimParts(s.parts, s.hold); return; }
+    holdPose(s.hold, t, HELD);
+    s.unit.position.y = s.seat + HELD.y;
+    s.unit.rotation.set(0.12 + HELD.pitch - REST.pitch, HELD.yaw - REST.yaw, HELD.roll - REST.roll);
+    spinParts(s.parts, dt * s.hold);
+  };
   const self: TableScene = {
-    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate },
+    group: scene, relief, table, flags, shelf, start: { group: go, hit: goHit }, plates: { status: statusPlate, mission: missionPlate }, tree,
+    treeUp(offer, pickedNode) { treeAt = offer; treePicked = pickedNode; showTree(lastModel); },
+    treeOf: offer => treeOf(offer, lastModel),
+    standOf: offer => standsOf(lastModel).find(q => q.id === offer) ?? null,
+    treeStand: () => (treeAt && tree && tree.grown() > 0 ? shelf.get(treeAt)?.spin ?? null : null),
     show(next, pick, t) {
-      picked = pick;
+      picked = pick; lastModel = next;
+      showTree(next);
       for (const tile of next.missions) {
         const f = flags.get(tile.id);
         if (!f) continue;
@@ -372,7 +443,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const tile = next.missions.find(x => x.id === pick);
       once('key', [tile?.n], () => keyTag.redraw(p => { p.rect(6, 6, 116, 116, '#e6dcc0', 12); if (tile) p.text(`${tile.n}`, 64, 68, 86, INK.dark, FACE.num, 'center'); }));
       go.visible = goRing.visible = !!tile;
-      next.offers.forEach((o, k) => {
+      standsOf(next).forEach((o, k) => {
         const s = shelf.get(o.id);
         if (!s) return;
         if (o.isHad && !s.tile.isHad) s.boughtAt = t;
@@ -403,10 +474,17 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
         s.tank.position.copy(p3);
         s.tank.lookAt(w3.copy(p3).multiplyScalar(2).sub(q3).add(table.position));
       });
+      tree?.update(t);
+      const grown = tree?.grown() ?? 0, up = treeAt ? shelf.get(treeAt) : undefined;
+      glow.visible = !!up && grown > 0.01;
+      if (up) { glow.position.set(up.spin.position.x, TABLE.top + 0.026, up.spin.position.z); glow.scale.setScalar(0.6 + 0.4 * grown); }
+      const heldDt = Number.isNaN(heldAt) ? 0 : Math.min(0.1, Math.max(0, t - heldAt));
+      heldAt = t;
       for (const [, s] of shelf) {
         s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
         s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
+        hold(s, s === up, t, heldDt);
       }
     },
     flatten(ex, fade) {

@@ -87,6 +87,9 @@ export interface TableControls {
   /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
    * it cannot be bought. */
   buy(id: string, chapter: string): ChapterModel | null;
+  /** Buys unit `asset`'s next upgrade on path `on` (the standard first, whatever the path), or refits it to its other
+   * path (`refit`), on chapter `chapter`'s table: that chapter's model after it, or null when it cannot be bought. */
+  buyTree?(asset: string, on: 'a' | 'b' | 'refit', chapter: string): ChapterModel | null;
 }
 
 /** How the table opens after a battle: from the battle's last camera, every chapter's model after the result (by the

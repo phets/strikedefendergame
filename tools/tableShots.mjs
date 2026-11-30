@@ -6,7 +6,10 @@
 //   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
 //   build:  Start pressed at once, at the first rung given: frames every BUILD_EVERY s through the world's build to the dive;
 //   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
-//   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms.
+//   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
+//   trees:  the upgrade tree grown out of a shelf stand's unit (the game's trees, src/missions/trees.json; the trees'
+//           states mid-way and every stand bought, through the seeded save): each of the nine units' stands in turn
+//           (the HOG's next lens picked, then bought), each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
 //
 //   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
 import { existsSync, mkdirSync } from 'node:fs';
@@ -169,7 +172,7 @@ try {
       const page = await open(SEEDED, `rung=${r}&timing=1`);
       await page.waitForTimeout(1500);
       await page.evaluate(() => window.__table.frames(30));
-      const m = await page.evaluate(() => window.__table.frames(120));
+      const m = await page.evaluate(() => window.__table.frames(300));
       console.log(`tableShots: rung ${r} at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited), GPU ${m.gpuMs?.toFixed(2) ?? '-'} ms`);
       await page.close();
     }
@@ -210,7 +213,7 @@ try {
     await page.evaluate(() => window.__table.at(null));
     await page.evaluate(() => window.__table.room());
     await page.waitForTimeout(2500);
-    const m = await page.evaluate(() => window.__table.frames(120));
+    const m = await page.evaluate(() => window.__table.frames(300));
     console.log(`tableShots: the room's view at ${W}x${H}: ${m.cpuMs.toFixed(2)} ms a frame, worst ${m.worstMs.toFixed(2)} (GPU waited)`);
     await page.close();
   }
@@ -296,6 +299,46 @@ try {
     }
     await shot(page, `table-after-trips-${W}.png`);
     await page.close();
+  }
+  if (what.includes('trees')) {
+    const mid = (path, depth) => ({ standard: true, path, depth });
+    // (Every stand bought, so each one's unit has its tree to grow; the trees mid-way.)
+    const trees = { hog: mid('a', 1), viper: mid('b', 1), pig: { standard: true, path: null, depth: 0 }, buff: mid('a', 1), weasel: mid('b', 2), cobra: { standard: false, path: null, depth: 0 }, light: mid('a', 1), heavy: mid('a', 1), c130: { standard: true, path: null, depth: 0 } };
+    const unlocked = [...new Set([...SEEDED.unlocked, 'hog', 'light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'])];
+    // [name, the stand pressed (null: none, the frames' baseline), the lens picked]
+    // (The nine units' stands, one tree at a time; the HOG's next lens picked, then bought.)
+    // (And the PIG not bought yet: its tree shown first, all locked, its price at the foot; the second press buys it.)
+    const cases = [['none', null, null], ['hog', 'hog', 'a:1'], ...['light', 'viper', 'heavy', 'pig', 'cobra', 'weasel', 'buff', 'c130'].map(u => [u, u, null]), ['pig-unowned', 'pig', 'stand']];
+    for (const [name, stand, pick] of cases.filter(c => !process.env.TREE_ONLY || process.env.TREE_ONLY.split(',').includes(c[0]))) {
+      const page = await browser.newPage({ viewport: { width: W, height: H } });
+      page.on('pageerror', e => console.error(`tableShots: page error: ${e}`));
+      page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) console.error(`tableShots: ${m.text()}`); });
+      await page.addInitScript(save => { localStorage.setItem('strikedefender.progress.v1', JSON.stringify(save)); }, { ...SEEDED, unlocked: name.endsWith('-unowned') ? unlocked.filter(u => u !== stand) : unlocked, currency: 1650, trees: name.endsWith('-unowned') ? {} : trees });
+      await page.goto(base, { waitUntil: 'load', timeout: 180000 });
+      await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+      await page.waitForTimeout(2500);
+      // (The baseline pressed too, beside everything, as the others are.)
+      if (stand) await page.click(`[data-offer="${stand}"]`, { force: true }); else await page.mouse.click(W * 0.5, H * 0.95);
+      if (pick && pick !== 'stand') { await page.waitForTimeout(500); await page.click(`[data-lens="${pick}"]`, { force: true }); }
+      await page.waitForTimeout(1200);
+      if (stand) await shot(page, `tree-${name}-${W}x${H}.png`);
+      if (stand) console.log(`tableShots: tree ${name} focus ${JSON.stringify(await page.evaluate(() => window.__table.focus?.map(v => +v.toFixed(3))))}`);
+      const f = await page.evaluate(() => window.__table.frames(300));
+      console.log(`tableShots: tree ${name}: cpu ${f.cpuMs.toFixed(2)} ms, worst ${f.worstMs.toFixed(2)} ms, gpu ${f.gpuMs?.toFixed(2) ?? '-'} ms`);
+      if (pick) {
+        // The second press buys: the lens ticks (an unowned unit's stand: the unit, its price torn off), the funds count down.
+        await page.click(pick === 'stand' ? `[data-offer="${stand}"]` : `[data-lens="${pick}"]`, { force: true });
+        await page.waitForTimeout(800);
+        await shot(page, `tree-${name}-bought-${W}x${H}.png`);
+      }
+      if (stand) {
+        // A press on the same stand drops the tree back into its model.
+        await page.click(`[data-offer="${stand}"]`, { force: true });
+        await page.waitForTimeout(500);
+        await shot(page, `tree-${name}-dropped-${W}x${H}.png`);
+      }
+      await page.close();
+    }
   }
 } finally {
   await browser.close();
