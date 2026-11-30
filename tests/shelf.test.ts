@@ -9,7 +9,7 @@ import balance from '../src/balance.json';
 import { buy, canBuy, newBattle, orderStrike, shopOf, standsTaken, step, type Balance, type Battle } from '../src/rules/battle';
 import { rearmOf, storesShown } from '../src/rules/rearm';
 import { routeOf } from '../src/rules/road';
-import { CHAPTERS, MISSIONS } from '../src/missions';
+import { CHAPTERS, MISSIONS, OUTER } from '../src/missions';
 
 const SHIPPED = balance as unknown as Balance;
 const route = routeOf([[3000, 0], [0, 0]]);
@@ -47,7 +47,7 @@ describe('the shelf’s stands', () => {
     for (const c of CHAPTERS) for (const id of c.missions) {
       // (The start line: the mission's own; its `expects` are types to buy.)
       const m = MISSIONS[id]!;
-      expect((m.fleet?.start ?? c.start ?? []).length, id).toBeLessThanOrEqual(6);
+      expect((m.fleet?.start ?? OUTER.roster.start).length, id).toBeLessThanOrEqual(6);
     }
   });
 });

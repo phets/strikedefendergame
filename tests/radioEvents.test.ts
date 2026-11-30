@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { GROUP_S, newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
-import { CHAPTER_OF, MISSIONS } from '../src/missions';
+import { CHAPTER_OF, MISSIONS, OUTER } from '../src/missions';
 import { lookBalance, step, type Balance, type Battle } from '../src/rules/battle';
 import { play, type Strategy } from '../src/rules/bot';
 import { startMission, outcomeOf, type Mission } from '../src/rules/mission';
@@ -22,7 +22,7 @@ const graphOf = (id: string) => roadGraph(JSON.parse(readFileSync(`areas/${CHAPT
 
 /** Mission `id` played by `how` for at most `seconds` (to its end), the radio read once a second: every event. */
 function heard(id: string, how: Strategy, seconds = 900): { events: RadioEvent[]; s: Battle; m: Mission } {
-  const m = MISSIONS[id]!, c = CHAPTER_OF[id]!, had = [...(c.start ?? []), ...(m.expects ?? [])];
+  const m = MISSIONS[id]!, had = [...OUTER.roster.start, ...(m.expects ?? [])];
   const { balance: b, battle: s } = startMission(graphOf(id), B, m, had), w = newRadioWatch(s), events: RadioEvent[] = [];
   for (let k = 0; k < seconds * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
@@ -136,8 +136,8 @@ describe('the amphibians, SURF', () => {
 });
 
 describe('the battle nudged', () => {
-  const m = MISSIONS['geisa-1']!, c = CHAPTER_OF['geisa-1']!;
-  const fresh = () => startMission(graphOf('geisa-1'), B, m, c.start);
+  const m = MISSIONS['geisa-1']!;
+  const fresh = () => startMission(graphOf('geisa-1'), B, m, OUTER.roster.start);
 
   it('says an aircraft taking fire by its own voice, once a pass, and one down by the controller', () => {
     const { balance: b, battle: s } = fresh(), w = newRadioWatch(s);

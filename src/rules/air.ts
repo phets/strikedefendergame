@@ -18,7 +18,10 @@ import type { Laid, XY } from './pattern';
 export interface PassSpec { height: number; speed: number; fall: number; runOut: number; hp: number; climb?: number;
   /** The share of a gun's damage it takes, 1 when absent (the owner, 2026-11-30, R2: "guns do half damage to the
    * PIG"; its path A's first node sets 0.5). */
-  gunShare?: number }
+  gunShare?: number;
+  /** How long it hovers over its launch point after its missiles strike, s, waiting for the next call (0 or absent:
+   * it breaks away at once). The COBRA's path A step 2 (R4, the owner, 2026-11-30: "hovers and fights"). */
+  hover?: number }
 
 /** An anti-aircraft weapon (src/balance.json `types[].aa`): a gun (damage each second it has a target) or a missile
  * (one hit each reload); its reach on the ground, its ceiling and its floor (the least height it engages, 0 when
@@ -33,7 +36,10 @@ export interface Flight { id: string; asset: string; from: XY; heading: number; 
   /** Its break after the release: to the right (1) or the left (−1) of its heading. */
   side: 1 | -1;
   /** The share of the break's climb it flies (its pass's `climb`; 1 when absent). */
-  climb?: number }
+  climb?: number;
+  /** Until when it hovers over its release point (game time, s): from the release it holds still there, at its height,
+   * then breaks away as it would have at the release (its `endAt` that much later). Absent: no hover. */
+  holdUntil?: number }
 
 /** The break after the release: begun `delay` s after it, a turn at `rate` rad/s through `turn` rad, rolled to `bank`
  * rad (in and out over `roll` s), and a climb from the release on, `climb` m/s at first, `gain` m/s more each second. */
@@ -42,7 +48,9 @@ export const BREAK = { delay: 0.4, rate: 0.3, turn: Math.PI / 2, bank: 1.2, roll
 /** Where a flight is at time `t` and how: its place (m, the area's frame), its height above the ground, m, its heading
  * (rad, clockwise from north) and its bank (rad, right wing down positive). Straight until the break, then the turn,
  * then straight on the new heading; climbing from the release. */
-export function flightPose(f: Flight, t: number): { x: number; y: number; height: number; heading: number; bank: number } {
+export function flightPose(f: Flight, at: number): { x: number; y: number; height: number; heading: number; bank: number } {
+  // A hover holds the pose of the release, then the break goes on as from the release.
+  const hold = Math.max(0, (f.holdUntil ?? f.releaseAt) - f.releaseAt), t = at <= f.releaseAt ? at : Math.max(f.releaseAt, at - hold);
   const tb = f.releaseAt + BREAK.delay, straight = f.speed * (Math.min(t, tb) - f.t0);
   let x = f.from.x + Math.sin(f.heading) * straight, y = f.from.y + Math.cos(f.heading) * straight, heading = f.heading, bank = 0;
   if (t > tb) {

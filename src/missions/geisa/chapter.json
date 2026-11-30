@@ -4,52 +4,11 @@
   "area": "pointalpha-1985",
   "patch": "patch-geisa",
   "year": 1985,
-  "start": [
-    "hog",
-    "light"
-  ],
   "missions": [
     "geisa-1",
     "geisa-2",
     "geisa-3",
     "geisa-4"
-  ],
-  "offers": [
-    {
-      "id": "viper",
-      "kind": "aircraft",
-      "price": 200
-    },
-    {
-      "id": "heavy",
-      "kind": "battery",
-      "price": 150
-    },
-    {
-      "id": "pig",
-      "kind": "aircraft",
-      "price": 400
-    },
-    {
-      "id": "cobra",
-      "kind": "aircraft",
-      "price": 300
-    },
-    {
-      "id": "weasel",
-      "kind": "aircraft",
-      "price": 250
-    },
-    {
-      "id": "buff",
-      "kind": "aircraft",
-      "price": 500
-    },
-    {
-      "id": "c130",
-      "kind": "aircraft",
-      "price": 300
-    }
   ],
   "pay": {
     "win": 100,

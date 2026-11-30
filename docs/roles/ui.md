@@ -54,8 +54,8 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
   backing (nearer, they fought in the depth); the blur's taps skip the tree's pixels (else a halo doubled the tags'
   edges); a warm ring of light round the stand whose tree is up (tableScene.ts).
   Round 4–5 (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"; one tree at a time; the shop data of #316): the
-  shelf's stands are the chapter's `start` then its offers (`outerModel.ts chapterModel`, kind `start` for the first),
-  one per unit type, nine on GEISA, owned once `progress.unlocked` has the id; no upgrade cards anywhere (outerModel,
+  shelf's stands are the game's roster, its `start` then its offers (outer.json `roster`, `outerModel.ts
+  chapterModel`, kind `start` for the first), one per unit type, nine on every chapter's table, owned once `progress.unlocked` has the id; no upgrade cards anywhere (outerModel,
   outerScreens and missions/index.ts no longer read the old upgrade offers' signs). The tree is smaller (TREE in
   treeLook.ts) and straight above its unit; a press on another stand drops the tree up before the next grows
   (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. The unit at the
