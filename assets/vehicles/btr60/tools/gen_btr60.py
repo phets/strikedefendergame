@@ -77,13 +77,20 @@ def prism(bm, poly, x0, x1, kind):
 
 
 def shell(bm, pts, kind):
-    """The convex hull of points given as (y, z, half-width): a boat's hull from its stations, mirrored across x."""
+    """The convex hull of points given as (y, z, half-width): a boat's hull from its stations, mirrored across x. One
+    closed shell on shared vertices, each face turned outward (loose faces left the normals' fix nothing to go by, and
+    some came out inside-out)."""
     tmp = bmesh.new()
     for y, z, w in pts:
         tmp.verts.new((-w, y, z)); tmp.verts.new((w, y, z))
     bmesh.ops.convex_hull(tmp, input=tmp.verts)
-    for f in list(tmp.faces):
-        face(bm, [bm.verts.new(v.co) for v in f.verts], kind)
+    tmp.normal_update(); centre = sum((v.co for v in tmp.verts), Vector()) / len(tmp.verts)
+    vmap = {v: bm.verts.new(v.co) for v in tmp.verts if v.link_faces}
+    for f in tmp.faces:
+        vs = [vmap[v] for v in f.verts]
+        if f.normal.dot(f.calc_center_median() - centre) < 0:
+            vs = vs[::-1]
+        face(bm, vs, kind)
     tmp.free()
 
 
