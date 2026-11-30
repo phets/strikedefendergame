@@ -37,6 +37,9 @@ const COVERED = { tone: 0.45, highlight: 0.3 } as const;
 /** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
 const TOW_RAISED = Math.PI / 2;
 
+/** Types drawn by another layer, not as a vehicle: a nest, the enemy's squad in a building (paraDrop.ts: his kit on
+ * its roof, 3D Models' crewless SAM set, #333). */
+export const NOT_VEHICLES: ReadonlySet<string> = new Set(['nest']);
 export const MODELS: Record<string, string> = { t72: 't72', zsu234: 'zsu23_4', sa9: 'sa9', pt76: 'pt76', btr60: 'btr60', bmp2: 'bmp2', btr80: 'btr60', m1: 'm1', m3: 'm3' };
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
@@ -206,7 +209,9 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       isRaised = raised;
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
       for (let k = 0; k < units.length; k++) {
-        const u = units[k]!, model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
+        const u = units[k]!;
+        if (NOT_VEHICLES.has(u.type)) continue;
+        const model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
         if (level.n >= MAX_UNITS) continue;
         // The highlight: none on a wreck; else its kind's colour, as strong as it is small on the screen.
         lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);

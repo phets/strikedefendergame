@@ -170,6 +170,8 @@ export interface LookScene {
    * pairs, m) and its height over its base, m; null when the patch's buildings are not loaded or it has none. */
   footprint?(k: number): { ring: Float32Array; height: number } | null;
   surfaceAt(x: number, y: number): number;
+  /** The drawn roof's highest point (three's y, m) of the house at (x, y), or null off the houses (or with none drawn). */
+  roofTopAt(x: number, y: number): number | null;
   /** Draws a frame (the trees' bands and the near ground follow the camera first). */
   render(): Promise<void>;
   /** Draws a frame as everything stands (nothing chosen for the camera first: a warm-up's draw, the woods' bands left
@@ -340,6 +342,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     parts.far = [fg, fr];
     await s.stage?.('far', scene, camera, follow);
   }
+  // (The drawn roofs' tops: none until the houses are built.)
+  let roofTopAt: (x: number, y: number) => number | null = () => null;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -365,6 +369,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     v.group.traverse(o => { const m = o as THREE.Mesh, mt = m.material as THREE.Material | undefined; if (m.isMesh && mt?.userData.plain) houseMats.push({ mesh: m, full: mt, plain: mt.userData.plain as THREE.Material }); });
     parts.hedges = [hg];
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
+    roofTopAt = v.roofTopAt;
     await s.stage?.('houses', scene, camera, follow);
   }
   if (s.tanks) {
@@ -435,7 +440,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

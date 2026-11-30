@@ -214,8 +214,8 @@ function playOf(store: Store, g: Progress, id: string, table: Balance, onward: O
   const m0 = MISSIONS[id], c = chapterOf(id);
   if (!m0 || !c) return undefined;
   // (The checks' and pictures' ?swap=<type>: each wave's first T-72 that type (btr80, bmp2), as tools/missions.ts
-  // --btr80 and --bmp2; until a mission sends them of its own.)
-  const swap = new URLSearchParams(globalThis.location?.search ?? '').get('swap');
+  // --btr80 and --bmp2; until a mission sends them of its own. ?bmp2 the same as ?swap=bmp2.)
+  const ask = new URLSearchParams(globalThis.location?.search ?? ''), swap = ask.get('swap') ?? (ask.has('bmp2') ? 'bmp2' : null);
   const m = swap
     ? { ...m0, waves: { ...m0.waves, list: m0.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? swap : t)) }; }) } }
     : m0;
