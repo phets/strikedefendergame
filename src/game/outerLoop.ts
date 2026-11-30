@@ -16,7 +16,7 @@ import type { PositionPose } from '../render/view';
 import type { Chapter } from '../rules/chapter';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
 import { chapterAt, buyOffer, recordPlay, type Progress } from '../rules/progress';
-import { withTrees } from '../rules/trees';
+import { buyNode, refit, withTrees } from '../rules/trees';
 import { newTally, watch } from '../rules/tally';
 import { isMet } from '../rules/stars';
 import { starsEarned } from '../rules/chapter';
@@ -85,15 +85,25 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
   // so the table takes it away once it has drawn its own (the owner's "loading bar stuck at 0%", 2026-11-26).
   const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
   let p = g;
-  const model = () => chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS));
+  const model = () => chapterModel(p, OUTER, CHAPTERS, MISSIONS, chapterAt(p, OUTER, CHAPTERS), TREES);
   /** Every chapter's model (the map room shows them all), by the chapter's id. */
-  const models = () => Object.fromEntries(CHAPTERS.map((q, k) => [q.id, chapterModel(p, OUTER, CHAPTERS, MISSIONS, k)]));
+  const models = () => Object.fromEntries(CHAPTERS.map((q, k) => [q.id, chapterModel(p, OUTER, CHAPTERS, MISSIONS, k, TREES)]));
   const buy = (id: string, chapter: string = c.id) => {
     const k = Math.max(0, CHAPTERS.findIndex(q => q.id === chapter)), after = buyOffer(p, CHAPTERS[k]!, id);
     if (after === p) return null;
     p = after;
     saveProgress(store, p);
-    return chapterModel(p, OUTER, CHAPTERS, MISSIONS, k);
+    return chapterModel(p, OUTER, CHAPTERS, MISSIONS, k, TREES);
+  };
+  /** Buys unit `asset`'s next upgrade on path `on`, or refits it (`refit`): the chapter's model after it, or null. */
+  const buyTree = (asset: string, on: 'a' | 'b' | 'refit', chapter: string = c.id) => {
+    const t = TREES.find(q => q.asset === asset);
+    if (!t) return null;
+    const k = Math.max(0, CHAPTERS.findIndex(q => q.id === chapter)), after = on === 'refit' ? refit(p, t) : buyNode(p, t, on);
+    if (after === p) return null;
+    p = after;
+    saveProgress(store, p);
+    return chapterModel(p, OUTER, CHAPTERS, MISSIONS, k, TREES);
   };
   // The world of the place last picked, kept while its place stays picked; another place's pick lets it go first (one
   // world alive besides the table: the laptop's memory).
@@ -146,8 +156,8 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     whenReady: (id: string) => worldFor(id).ready,
     progress: (id: string) => worldFor(id).progress(),
     play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
-    buy,
-  } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => go(id), buy };
+    buy, buyTree,
+  } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => go(id), buy, buyTree };
   // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the
   // first dive does not wait on it; loaded while the table idled, it held one of the table's frames about 170 ms.
   const watchFirst = page ? loadStopwatch(page.gpu.renderer).then(() => page.gpu, e => { console.error(e); return page.gpu; }) : pageGpu();

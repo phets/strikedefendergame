@@ -32,7 +32,50 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
+
+- **The upgrade tree on the chapter table** (`ui/upgrade-tree`, concept 4 "SHELF TREE", round 2 after the owner's
+  change of 2026-11-30: no board, no tiles; the tree grows out of the unit's model). A press on an owned unit's shelf
+  stand grows its tree (`src/ui/table/treeStand.ts`: brass tube stems like the pedestals' rods, glass lenses, paper
+  tags); the same stand again, any other press or Escape drops it. A stand not bought yet still buys on a press
+  (`treeLook.ts pressStand`). Pure logic and layout in `treeLook.ts` (`treeSpots`, `leanOf`: the crown leans in near
+  the shelf's ends, CROWN_X), paintings in `treeArt.ts`, tests in `tests/treeLook.test.ts`. While a tree is up the rest
+  is blurred and darkened in the table's chain before the grade (`treeFocus.ts`: sharp inside the crown's and the unit's
+  screen frames and no deeper than the tree), and the look's tilt-shift is eased off (`TABLE_BLUR`), since the tree
+  rises into the frame's top. It reads `ChapterModel.trees` (`treeViewOf`); lens presses land on
+  `data-lens="std:0|a:k|b:k|refit:0"`; the first press picks, the second buys (`TableControls.buyTree`,
+  `outerLoop.ts`). The rows come from the data (`stepsOf`). Refit price and restart are the rules' (#311). Shots:
+  `node tools/tableShots.mjs <out> trees 0 WxH` (the game's trees from #313; their states through the seeded save).
+  Paths may be short or empty (the HEAVY's b, the C130's both): the stand hides the stems and lenses a path lacks.
+  Round 3 (the lead's review): the stems are the pedestals' rods' thickness (TREE.stem, 8.2 mm) and colour, the trunk
+  rising straight out of the model then bending into a run sideways (`trunkCourse`), the fork a brass knuckle; the
+  columns run behind their lenses (through them, they showed across the faces); tags sized to their content
+  (`drawTag` returns its width and lines; the card and its texture's repeat follow); the tag's paper 2.5 mm clear of its
+  backing (nearer, they fought in the depth); the blur's taps skip the tree's pixels (else a halo doubled the tags'
+  edges); a warm ring of light round the stand whose tree is up (tableScene.ts).
+  Round 4–5 (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"; one tree at a time; the shop data of #316): the
+  shelf's stands are the chapter's `start` then its offers (`outerModel.ts chapterModel`, kind `start` for the first),
+  one per unit type, nine on GEISA, owned once `progress.unlocked` has the id; no upgrade cards anywhere (outerModel,
+  outerScreens and missions/index.ts no longer read the old upgrade offers' signs). The tree is smaller (TREE in
+  treeLook.ts) and straight above its unit; a press on another stand drops the tree up before the next grows
+  (treeStand.ts `pending`). A tree with no paths (the C130's) ends its trunk at the standard lens. The unit at the
+  tree's foot is picked as on the battle shelf: shelfMotion.ts `holdPose` for an aircraft, shelf.ts `aimParts` and
+  `spinParts` (exported from the battle shelf, shared, not copied) for a gun's aim and the propellers.
+  Round 6 (the owner, 2026-11-30): no uncoupled joint; both paths hang from the fork on the same curved brass support,
+  the chosen one's lit in its colour, the other's (and both on an open fork) plain brass, a refit swapping which.
+  Round 7 (the owner, 2026-11-30: "Pressing a unit you haven't bought should show its tree first"): an unowned stand's
+  first press shows its tree all locked (`lockedView`), its price on a tag at the stem's foot; the second press buys it
+  (`pressStand`'s pick-then-confirm), the tag tearing off; any other press drops it unbought. Traps: the kit's stencil face lacks some digits ("3RD" drew as "RD"); the hit areas'
+  visibility now checks every parent (`isShown`).
+- **Frames with a tree up** (`tableShots.mjs trees`, 300 frames, the 5080 headless, GPU waited): about 7 ms a
+  frame with none, 7.5–8 ms with one (round 1's board measured the same). Worst frames over 16.6 ms show without the board too (17–24 ms); a ~80 ms frame
+  some 5–10 s after the page opens showed in most round-1 runs with the board, and once with it hidden: the CPU profile puts the
+  long frames in the world built behind the table (a garbage collection, `areaTreesInPieces`), the 80 ms one not on the
+  CPU at all (a GPU wait). Not settled: for Rendering.
+- **Next on the tree:** shorter node labels from Gameplay where a name crowds its tag; the paint mark on the shelf models; the fielding
+  price plate; the tree's own sounds (it uses `tile`, `buy`, `refused`).
+
+## Earlier state (2026-11-29)
 
 - **Done today:**
   - #274: the 3D wave board, and the warm-up's nested-mesh fix.
