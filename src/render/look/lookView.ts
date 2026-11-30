@@ -51,7 +51,7 @@ import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
 import { staticSun } from './staticSun';
 import { storageInstances } from './storageInstances';
-import { uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from './warmUp';
+import { boundInSlices, uploadInSlices, warmInSlices, warmShown, warmUp, type Sent } from './warmUp';
 import { disposeScene } from '../disposeScene';
 import { frameSlicer } from '../../game/worldBuild';
 import { aircraftWindow } from '../cards/aircraftWindow';
@@ -792,6 +792,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     place({ at: { x: LOADING.x, y: LOADING.y }, az: LOADING.az, el: LOADING.el, dist: LOADING.dist });
     try {
       // Every texture uploaded first, a few a frame (their first draw uploaded them all at once).
+      // (Every bound worked out first, a few a frame: the warm-up's first draw worked them out in one.)
+      await boundInSlices([scene, look.overlay.scene], signal);
       report.uploaded = await uploadInSlices(renderer, scene, signal, [look.overlay.scene]);
       stages.uploaded = Math.round(performance.now() - t0);
       // (The start rung only, before the table's lamp is lit (the owner on his laptop: "the game never starts": the five

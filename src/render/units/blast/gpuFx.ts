@@ -92,7 +92,10 @@ export function setFxFrame(time: number, camera: THREE.PerspectiveCamera, viewH:
  * edge (the owner's shots of 2026-11-30). `depth`: the card's own distance from the camera, m. */
 export function softAgainstScene(depth: N, w: N): N {
   const behind = viewportLinearDepth.mul(cameraFar.sub(cameraNear)).add(cameraNear);
-  return smoothstep(float(0), max(w.mul(0.25), 0.5), behind.sub(depth));
+  // (And faded out as it comes within about one and a half of its widths of the camera: a low camera behind a column
+  // looked up through its nearest cards, each a disc wider than the screen's top, their round edges showing, the lead's
+  // low orbit views of 2026-11-30.)
+  return smoothstep(float(0), max(w.mul(0.25), 0.5), behind.sub(depth)).mul(smoothstep(w.mul(0.6), w.mul(1.6), depth));
 }
 
 /** An effect as the layers take it: where (three's frame), when (game time, s), a seed (0 to 1), its scale (m), the
