@@ -468,6 +468,12 @@ for lvl in ("near", "middle", "far"):
         drop_small(base[n], CFG.get("minPart", {}).get(lvl, 0.0))
         if not base[n].polygons:
             bpy.data.meshes.remove(base[n]); base[n] = near_of[n].data.copy() if SHARED and lvl != "near" else to_mesh(n)
+        weld = CFG.get("weld", {}).get(lvl, 0.0)                     # the loose parts that touch fused into one surface,
+        if weld > 0:                                                  # so the simplification can cross between them (each
+            bm = bmesh.new(); bm.from_mesh(base[n])                   # loose part otherwise keeps its own outline)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
+            bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=weld * 0.01)
+            bm.to_mesh(base[n]); bm.free()
     have = sum(sum(len(p.vertices) - 2 for p in base[n].polygons) for n in keep)
     ratio = min(1.0, CFG["levels"][lvl] / max(1, have))
     objs, by = [], {}
@@ -480,7 +486,8 @@ for lvl in ("near", "middle", "far"):
         o.parent = by[par] if par else e
         o.matrix_parent_inverse = Matrix.Identity(4)
         o.matrix_basis = (FRAME[par].inverted() if par else Matrix.Identity(4)) @ FRAME[nm]
-        if ratio < 1.0:
+        small = len(o.data.polygons) < CFG.get("keepSmall", 0)            # a node drawn in few faces kept whole (the F-4's
+        if ratio < 1.0 and not small:                                 # 21-face stabilators collapse to one)
             bpy.context.view_layer.objects.active = o
             mod = o.modifiers.new("dec", "DECIMATE"); mod.decimate_type = "COLLAPSE"; mod.ratio = ratio; mod.use_collapse_triangulate = True
             dg = bpy.context.evaluated_depsgraph_get()
