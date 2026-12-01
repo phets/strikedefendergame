@@ -58,3 +58,18 @@ test('a building by its area: a shed, a garage, a barn; an L-shaped outline buil
   const star = [...Array(10).keys()].flatMap(k => { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 6 : 15; return [r * Math.cos(a), r * Math.sin(a)]; });
   expect(houseShapes([{ ring: star, base: 0, top: 6 }], TRIM).counts).toEqual({ house_outline: 1 });
 });
+
+test('a house on a steep slope stands on a concrete-block terrace below its basement storey, not on a tall blank wall (the Ecker dam, 2026-12-01)', () => {
+  const trim: Trim = { ...TRIM, strips: [...TRIM.strips.filter(t => t.name !== 'wall_concrete_block'), { ...strip('wall_concrete_block'), u0: 0.5 }] };
+  // 14 × 9 m, its ground falling 11 m across its long side; and the same house on flat ground.
+  const slope = (x: number) => 300 + 0.8 * x, ring = rect(0, 0, 14, 9, 0);
+  const steep = houseShapes([{ ring, base: 294, top: 303, ground: { min: slope(-7), max: slope(7) } }], trim, 1985, x => slope(x));
+  const flat = houseShapes([{ ring, base: 300, top: 309, ground: { min: 300, max: 300 } }], trim, 1985, () => 300);
+  // Block standing more than a plinth's band (0.8 m) over the ground beside it: the terrace (the flat house is plaster).
+  const terrace = (s: ReturnType<typeof houseShapes>, ground: (x: number) => number) => { let n = 0, top = -Infinity; for (let k = 0; k < s.position.length / 3; k++) { const x = s.position[3 * k]!, y = s.position[3 * k + 1]!; if (s.rect[4 * k] === 0.5 && y > ground(x) + 1) { n++; top = Math.max(top, y); } } return { n, top }; };
+  const st = terrace(steep, slope);
+  expect(st.n).toBeGreaterThan(0);
+  // (Its top a storey under the ground floor: the highest ground and the plinth's 0.6 m, less 3 m.)
+  expect(st.top).toBeLessThanOrEqual(slope(7) + 0.6 - 3 + 1e-3);
+  expect(terrace(flat, () => 300).n).toBe(0);
+});
