@@ -114,24 +114,24 @@
   "c130": {
    "smoke": [
     [
-     -6.11,
-     -0.75,
-     1.6
+     -5.19,
+     -0.72,
+     0.8
     ],
     [
-     6.11,
-     -0.75,
-     1.6
+     5.19,
+     -0.72,
+     0.8
     ],
     [
-     -11.32,
-     -0.65,
-     0.7
+     -10.5,
+     -0.54,
+     -0.76
     ],
     [
-     11.32,
-     -0.65,
-     0.7
+     10.5,
+     -0.54,
+     -0.76
     ]
    ],
    "where": "the inboard nacelles' tail cones under the wing's trailing edge, left then right, then the outboard's"
