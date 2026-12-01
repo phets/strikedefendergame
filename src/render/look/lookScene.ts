@@ -30,6 +30,7 @@ import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { SUMMITS, summit } from '../houses/summit';
+import { collapses, type Collapses } from '../destruction/collapse';
 import { steadyShadowPass } from './steadyShadowPass';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
@@ -190,6 +191,8 @@ export interface LookScene {
   overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   /** How far round the patch's middle the world's far ground reaches (a square), m: what the sand table shows of it. */
   reach: number;
+  /** The collapse prototype's houses (collapse.ts, `?collapse=N`), or null. */
+  collapsing(): Collapses | null;
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -348,6 +351,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   }
   // (The drawn roofs' tops: none until the houses are built.)
   let roofTopAt: (x: number, y: number) => number | null = () => null;
+  /** The collapse prototype's houses (collapse.ts), when asked for. */
+  let collapsing: Collapses | null = null;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -360,7 +365,14 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // structures drawn in their place. (Left out with a warning if its model does not load: the map's houses stand.)
     const top = SUMMITS[at.patch] ? await summit(new URL(`../../../packed/${SUMMITS[at.patch]!.file}`, import.meta.url).href, SUMMITS[at.patch]!).catch(e => { console.warn(`the summit did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
     const middleOf = (r: ArrayLike<number>) => { let x = 0, y = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]!; y += r[k + 1]!; } return { x: (2 * x) / r.length, y: (2 * y) / r.length }; };
-    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
+    let fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
+    // (The collapse prototype, `?collapse=N`: N houses stood as 3D Models' baked collapses instead; collapse.ts.)
+    const asked = Number(new URLSearchParams(globalThis.location?.search ?? '').get('collapse') ?? 0);
+    if (asked > 0) {
+      const urls = ['a', 'b', 'c'].map(v => new URL(`../../../assets/proto/house-collapse/collapse_${v}.glb`, import.meta.url).href);
+      collapsing = await collapses(fp, asked, p.box.x0 + p.box.size / 2, p.box.y0 + p.box.size / 2, urls, new URLSearchParams(globalThis.location?.search ?? '').get('collapseVariant'));
+      fp = collapsing.kept;
+    }
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     buildings = { bin: new Float32Array((await bytesOf(buildingsBin)).buffer), json };
@@ -370,6 +382,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
     await s.step?.();
     if (top) v.group.add(top.place(bilinear));
+    if (collapsing) v.group.add(collapsing.group);
     scene.add(v.group, hg);
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
@@ -449,7 +462,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { collapsing: () => collapsing, footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
