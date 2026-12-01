@@ -14,9 +14,9 @@ import { KIT, cornerStubs, ruinPieces, towerBase, type Ring, type Stub } from '.
 
 /** The texture places sampled from a landmark, a kind: how many. */
 const SAMPLES = 400;
-/** A tower: the share of the landmark's height its top band starts at; the most share of the footprint's box its band
+/** A tower: the share of the landmark's height its top band starts at (above a nave's ridge: the tower's clock stage); the most share of the footprint's box its band
  * covers (else it has no tower); its base's side, least and most, m. */
-const TOWER_FIND = { band: 0.45, share: 0.3, side: [4, 12] } as const;
+const TOWER_FIND = { band: 0.72, share: 0.3, side: [4, 12] } as const;
 
 /** What a landmark is drawn with: its texture (null: its colour) and colour, places on it (uvs) of its walls, its roofs
  * and anything, and its tower's place and side (m) when it has one. */

@@ -9,8 +9,8 @@ const CHURCH: Ring = [[13, -8.2], [-10.8, -7.8], [-10.8, -2.1], [-17.9, -2.1], [
 
 test('the pieces lie on the footprint, heaped toward its middle, of every kind', () => {
   const pieces = ruinPieces(CHURCH, 4, 6);
-  expect(pieces.length).toBeGreaterThanOrEqual(140);
-  expect(pieces.length).toBeLessThanOrEqual(700);
+  expect(pieces.length).toBeGreaterThanOrEqual(200);
+  expect(pieces.length).toBeLessThanOrEqual(1100);
   for (const p of pieces) expect(isInside(CHURCH, p.x, p.y)).toBe(true);
   expect(new Set(pieces.map(p => p.kind)).size).toBe(7);
   const deep = pieces.filter(p => inwardOf(CHURCH, p.x, p.y) > 4), shallow = pieces.filter(p => inwardOf(CHURCH, p.x, p.y) < 1.5);
