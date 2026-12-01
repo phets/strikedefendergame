@@ -10,10 +10,12 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { assertPackedFresh } from './packedFresh.mjs';
 
 const [out, id = 'f16', template = 'viper', mission = 'geisa-1'] = process.argv.slice(2);
 if (!out) throw new Error('aircraftShots: node tools/aircraftShots.mjs <out folder> [model id] [card template] [mission]');
 mkdirSync(out, { recursive: true });
+assertPackedFresh([`packed/aircraft/${id}.glb`]);
 /** The close views: the reference's chase from behind and above, a 3/4 from the front, the side; each its query. */
 const VIEWS = {
   chase: 'az=10&el=34&dist=15&fov=36&ahead=3.2&look=-0.3&bank=-12',
