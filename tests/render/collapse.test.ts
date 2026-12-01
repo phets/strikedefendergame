@@ -4,6 +4,7 @@
 import { expect, test, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { ARCHETYPES, MOST_STRETCH, archetypeOf, collapsePlan, type Archetype, type BakeSize } from '../../src/render/destruction/collapsePlan';
+import { signedInward } from '../../src/render/destruction/rubbleGround';
 
 /** A rectangle `l` × `w` m round (`cx`, `cy`), its long side along x. */
 const box = (cx: number, cy: number, l: number, w: number) => [cx - l / 2, cy - w / 2, cx + l / 2, cy - w / 2, cx + l / 2, cy + w / 2, cx - l / 2, cy + w / 2];
@@ -83,10 +84,17 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
+  // (The warm-up: a hidden fall of every archetype for a few frames, gone after.)
+  const before = c.group.children.length;
+  for (let k = 0; k < 6; k++) c.sync([], 0);
+  expect(before).toBe(1);
+  expect(c.group.children).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
   c.sync(fallen, 11);
   expect([...hidden].sort()).toEqual([7, 9]);
   expect(c.count()).toBe(3);
+  // (Each fallen building's ground covered with dirt and scorch: the house's and the hut's.)
+  expect(c.group.getObjectsByProperty('name', 'rubble ground')).toHaveLength(2);
   const bone = c.group.getObjectByName('piece')!;
   expect(bone.position.y).toBeCloseTo(-1.5, 6);
   expect(c.dust.length).toBeGreaterThan(0);
@@ -100,4 +108,11 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   c.sync([], 0);
   expect(hidden.size).toBe(0);
   expect(c.group.children).toHaveLength(0);
+});
+
+test("the ground's cover knows in from out: positive inside the outline, negative outside", () => {
+  const sq: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  expect(signedInward(sq, 5, 5)).toBeCloseTo(5, 6);
+  expect(signedInward(sq, 1, 5)).toBeCloseTo(1, 6);
+  expect(signedInward(sq, -2, 5)).toBeCloseTo(-2, 6);
 });

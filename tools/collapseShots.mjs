@@ -5,6 +5,7 @@
 // and while they fall.
 //
 //   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-1]
+//   MEASURE=1: no sequence, but the frames' times over MEASURE_MS (12 s) standing, then as long from the blows.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,7 +27,7 @@ try {
   page.on('console', m => { if ((m.type() === 'error' || /collapses did not load/.test(m.text())) && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`collapseShots: ${m.text().slice(0, 400)}`); code = 1; } });
   await page.goto(`${pathToFileURL(resolve(file)).href}?${query}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 420000 });
-  const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const tick = () => { const n = performance.now(); g.push(n - last); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ median: +g[Math.floor(g.length / 2)].toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), worst: +g[g.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }), ms);
+  const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const at = []; const tick = () => { const n = performance.now(); g.push(n - last); at.push([+(n - last).toFixed(1), Math.round(n - t0)]); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ frames: g.length, median: +g[Math.floor(g.length / 2)].toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), over: g.filter(v => v > 16.6).length, worst: at.sort((a, b) => b[0] - a[0]).slice(0, 6) }); } }; requestAnimationFrame(tick); }), ms);
   // The houses nearest the patch's middle (PLACE=x,y overrides it).
   const [mx, my] = (process.env.PLACE ?? '').split(',').map(Number);
   const near = await page.evaluate(([x, y]) => { const c = window.__strike.cameraNow().at; return window.__strike.buildingsNear(Number.isFinite(x) ? x : c.x, Number.isFinite(y) ? y : c.y, 12); }, [mx, my]);
@@ -35,17 +36,20 @@ try {
   await look(first, Number(process.env.CLOSE_EL ?? 0.7), Number(process.env.CLOSE_DIST ?? 80));
   await page.mouse.move(VW - 4, 4);
   await page.waitForTimeout(3000);
-  report.frames.standing = await paces(3000);
+  if (process.env.MEASURE) report.frames.standing = await paces(Number(process.env.MEASURE_MS ?? 12000));
   // The blast: in the first house's middle; the street hit: 4 m beyond the second's reach, south of it.
   const off = second.reach + 4;
   report.struck.push({ blast: await page.evaluate(b => window.__strike.bringDown(b.x, b.y, 1), first), at: first });
   report.struck.push({ street: await page.evaluate(([b, d]) => window.__strike.bringDown(b.x, b.y - d, 4.5), [second, off]), at: second });
+  // (From the blows on, as long as standing was measured: the fall, its dust, its first use of everything.)
+  if (process.env.MEASURE) report.frames.falling = await paces(Number(process.env.MEASURE_MS ?? 12000));
+  // (PROBE=1: what the collapses' group holds two seconds after the blows.)
+  if (process.env.PROBE) { await page.waitForTimeout(2000); console.log(`collapseShots: probe ${JSON.stringify(await page.evaluate(() => { const out = []; window.__collapses?.traverse(o => { if (o.isMesh) { const p = o.geometry.getAttribute('position'); out.push({ name: o.name, visible: o.visible, culled: o.frustumCulled, count: p?.count, first: p ? [p.getX(0), p.getY(0), p.getZ(0)].map(Math.round) : null, mat: o.material?.type, skinned: !!o.isSkinnedMesh }); } }); return out.filter((q, k) => k < 12 || q.name === 'rubble ground'); }))}`); }
   const t0 = Date.now();
-  for (const t of AT) {
+  for (const t of process.env.MEASURE ? [] : AT) {
     await page.waitForTimeout(Math.max(0, t0 + t * 1000 - Date.now()));
     await page.screenshot({ path: join(out, `close-${t}s.png`) });
   }
-  report.frames.falling = await paces(4000);
   report.fallen = await page.evaluate(() => window.__strike.fallen());
   await look({ x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }, 0.85, 450);
   await page.waitForTimeout(2000);

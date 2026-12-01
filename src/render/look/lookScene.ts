@@ -402,7 +402,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
     // behind the start; the houses stand, with a warning, if they do not load).
     const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
-    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim), k => byIndex.get(k) ?? null, v.hide, bilinear);
+    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim), k => byIndex.get(k) ?? null, v.hide, bilinear, o => renderer.compileAsync(o, camera, scene));
     scene.add(collapses.group);
     // (`?hideHouses=12,40`: those buildings left out from the start, the check of the hide.)
     for (const k of (new URLSearchParams(globalThis.location?.search ?? '').get('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
