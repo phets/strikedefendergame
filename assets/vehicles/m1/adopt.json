@@ -99,5 +99,132 @@
    ],
    "about": "the flat place for the game's recognition cloth, in the turret's roof, glTF frame (+Y up, forward -Z); the cloth's long side across (x)"
   }
- }
+ },
+ "markings": [
+  {
+   "kind": "text",
+   "height": 0.13,
+   "stroke": 0.2,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "face": "front",
+   "text": "3AD 2-32",
+   "at": [
+    0.62,
+    0.62
+   ],
+   "where": {
+    "y": [
+     3.3,
+     4.1
+    ],
+    "z": [
+     0.45,
+     0.95
+    ],
+    "x": [
+     -1.2,
+     -0.15
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "height": 0.13,
+   "stroke": 0.2,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "face": "front",
+   "text": "B-23",
+   "at": [
+    -0.75,
+    0.62
+   ],
+   "where": {
+    "y": [
+     3.3,
+     4.1
+    ],
+    "z": [
+     0.45,
+     0.95
+    ],
+    "x": [
+     0.15,
+     1.2
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "height": 0.095,
+   "stroke": 0.2,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "face": "rear",
+   "text": "3AD 2-32",
+   "at": [
+    -0.68,
+    0.86
+   ],
+   "where": {
+    "y": [
+     -4.1,
+     -3.8
+    ],
+    "z": [
+     0.65,
+     1.15
+    ],
+    "x": [
+     -1.2,
+     -0.15
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "height": 0.095,
+   "stroke": 0.2,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "face": "rear",
+   "text": "B-23",
+   "at": [
+    0.68,
+    0.86
+   ],
+   "where": {
+    "y": [
+     -4.1,
+     -3.8
+    ],
+    "z": [
+     0.65,
+     1.15
+    ],
+    "x": [
+     0.15,
+     1.2
+    ]
+   }
+  }
+ ],
+ "markingsNote": "1985 US Army Europe practice: bumper codes front and rear, the unit on the vehicle's left and the company and vehicle on its right, lusterless black on the MERDC paint (markings.py)"
 }
