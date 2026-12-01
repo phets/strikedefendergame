@@ -30,7 +30,7 @@ try {
     page.on('pageerror', e => { report.errors.push(`${c} ${rung}: ${e}`); code = 1; });
     page.on('console', m => { if (m.type() === 'error') report.errors.push(`${c} ${rung} console: ${m.text().slice(0, 300)}`); });
     await page.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, saveFor(c));
-    await page.goto(`${pathToFileURL(resolve(file)).href}?rung=${rung}`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`${pathToFileURL(resolve(file)).href}?rung=${rung}${process.env.TABLE_QUERY ?? ''}`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.__table?.ready, null, { timeout: 300000 });
     // (The world laid in: the lamp lit once it is.)
     await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 }).catch(() => report.errors.push(`${c} ${rung}: no world laid in`));
