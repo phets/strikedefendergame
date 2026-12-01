@@ -1,7 +1,9 @@
 /**
  * The packed models and textures' loaders (tools/bake/pack.ts: KTX2 / Basis Universal): one KTX2 loader for the page,
  * its transcoder three's own (three/examples/jsm/libs/basis), told what the GPU supports; and a glTF loader that reads
- * KTX2 textures with it.
+ * KTX2 textures with it, and meshopt-compressed buffers (EXT_meshopt_compression: three's decoder, its wasm inside the
+ * module, so the one-file build needs no fetch for it; a baked animation's keys at half the size, destruction-prototypes
+ * A, 2026-12-01).
  *
  * @module
  */
@@ -9,6 +11,7 @@
 import type * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 /** The page's KTX2 loader, once the renderer has told it what the GPU supports. */
 let ktx2: KTX2Loader | null = null;
@@ -21,8 +24,8 @@ export function ktx2Loader(renderer: THREE.WebGPURenderer): KTX2Loader {
   return ktx2;
 }
 
-/** A glTF loader that reads KTX2 textures (ktx2Loader first). */
+/** A glTF loader that reads KTX2 textures (ktx2Loader first) and meshopt-compressed buffers. */
 export function gltfLoader(): GLTFLoader {
   if (!ktx2) throw new Error('ktx2Loader(renderer) first');
-  return new GLTFLoader().setKTX2Loader(ktx2);
+  return new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
 }

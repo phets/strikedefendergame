@@ -18,7 +18,7 @@
 
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../look/ktx2';
-import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { attribute, clamp, cross, dFdx, dFdy, dot, float, floor, fract, inverseSqrt, max, mix, mod, mx_noise_float, normalize, positionLocal, positionWorld, smoothstep, step, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
 import { BATTLE_LOOK, paintSurface } from '../look/battleLook';
 import { windowRoom } from './windowRooms';
 
@@ -54,9 +54,28 @@ const W = {
   toneStrength: 0.12,
 } as const;
 
-/** The houses' material (the module comment). */
-export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
-  const rect = attribute<'vec4'>('aRect', 'vec4'), tile = attribute<'vec2'>('aTile', 'vec2'), tint = attribute<'vec3'>('aTint', 'vec3'), info = attribute<'vec4'>('aInfo', 'vec4');
+/** The houses hidden (a house's collapse stands in its place: src/render/destruction): one texel a house, its red over a
+ * half hides it, HIDE_WIDE texels a row. */
+export const HIDE_WIDE = 1024;
+
+/** A hidden-houses texture for `count` houses, none hidden (village.ts sets its texels). */
+export function hiddenHouses(count: number): THREE.DataTexture {
+  const rows = Math.max(1, Math.ceil(count / HIDE_WIDE)), t = new THREE.DataTexture(new Uint8Array(HIDE_WIDE * rows * 4), HIDE_WIDE, rows, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** The position of a house's vertex, folded to a point when `hidden` hides its house (aTint's w: no triangle left). */
+function unlessHidden(hidden: THREE.DataTexture): THREE.Node<'vec3'> {
+  const id = attribute<'vec4'>('aTint', 'vec4').w, rows = float(hidden.image.height);
+  const at = vec2(mod(id, float(HIDE_WIDE)).add(0.5).div(HIDE_WIDE), floor(id.div(float(HIDE_WIDE))).add(0.5).div(rows));
+  return positionLocal.mul(float(1).sub(step(float(0.5), texture(hidden, at).level(float(0)).r)));
+}
+
+/** The houses' material (the module comment); `hidden` the houses left out (hiddenHouses). */
+export function houseMaterial(t: TrimTextures, hidden?: THREE.DataTexture): THREE.MeshStandardNodeMaterial {
+  const rect = attribute<'vec4'>('aRect', 'vec4'), tile = attribute<'vec2'>('aTile', 'vec2'), tint = attribute<'vec4'>('aTint', 'vec4').xyz, info = attribute<'vec4'>('aInfo', 'vec4');
   // v1 (rect.w) is the strip's bottom, v0 (rect.z) its top.
   const place = (a: F, b: F) => vec2(rect.x.add(a.mul(rect.y.sub(rect.x))), rect.w.sub(b.mul(rect.w.sub(rect.z))));
   const uv = place(fract(tile.x), fract(tile.y)), uvFlat = place(tile.x, tile.y), gx = dFdx(uvFlat), gy = dFdy(uvFlat);
@@ -97,6 +116,7 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   plain.colorNode = isModel ? paintSurface(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a))) : px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
   // (The mesh's normals as the full material reads them: double sided, a face seen from behind went black.)
   plain.normalNode = transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3')));
+  if (hidden) mat.positionNode = plain.positionNode = unlessHidden(hidden);
   mat.userData.plain = plain;
   return mat;
 }
