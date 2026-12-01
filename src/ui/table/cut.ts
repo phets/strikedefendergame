@@ -1,7 +1,7 @@
 /**
  * The sand table's cut (a video game's chapter screen): the box of a chapter's ground its relief model shows, round
  * the places it must hold (every mission's entries and positions) with a margin, about twice as wide as deep, kept
- * inside the area's grid. Pure.
+ * inside the area's grid (smaller, its shape kept, where the grid is not that large). Pure.
  *
  * @module
  */
@@ -20,6 +20,11 @@ export function cutRound(places: readonly [number, number][], g: Pick<Grid, 'x0'
   let w = Math.max(CUT.least[0], Math.max(...xs) - Math.min(...xs) + 2 * CUT.margin), h = Math.max(CUT.least[1], Math.max(...ys) - Math.min(...ys) + 2 * CUT.margin);
   if (w / h < CUT.aspect) w = h * CUT.aspect; else h = w / CUT.aspect;
   const gx1 = g.x0 + (g.nx - 1) * g.step, gy1 = g.y0 + (g.ny - 1) * g.step;
+  // (No wider or deeper than the grid, its shape kept: the Harz's places, deep north to south, made it 35.4 km wide on a
+  // 34 km grid, and the table's west edge read the grid's last column smeared across 1.4 km, the owner's shot of
+  // 2026-12-01. The margin round the places is what gives.)
+  const fit = Math.min(1, (gx1 - g.x0) / w, (gy1 - g.y0) / h);
+  w *= fit; h *= fit;
   const x0 = Math.min(Math.max(g.x0, cx - w / 2), gx1 - w), y0 = Math.min(Math.max(g.y0, cy - h / 2), gy1 - h);
   return { x0, y0, x1: x0 + w, y1: y0 + h };
 }
