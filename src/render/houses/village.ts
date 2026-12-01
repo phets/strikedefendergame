@@ -78,7 +78,7 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
   if (chim) { chim.group.name = 'chimneys'; group.add(chim.group); }
   const mark = town.landmark ? await orNone('landmark', () => landmark(`${dir.packed}/${town.landmark!.file}`, town.landmark!, groundAt)) : null;
-  if (mark) group.add(mark);
+  if (mark) { mark.name = 'landmark'; group.add(mark); }
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
   const foot = groundAt ? await orNone('wall foot', () => wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt, step)) : null;
   if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
