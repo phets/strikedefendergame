@@ -224,8 +224,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const [groundJson, groundBin, networkJson, buildingsBin, buildingsJson] = ['ground.json', 'ground.bin', 'network.json', 'buildings.bin', 'buildings.json'].map(file) as [string, string, string, string, string];
   const p = (await (await fetch(patchJson)).json()) as PatchFile, n = p.heights.n;
   // The patch's middle: the sun's and the haze's centre, and the full-area measure's play box.
-  const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, reach = s.reach ?? FAR_REACH;
-  const PLAY = s.reach ? { x0: mid.x - reach, y0: mid.y - reach, w: 2 * reach, h: 2 * reach } : playBox(mid);
+  const mid = { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2 }, given = s.reach ?? (Number(new URLSearchParams(globalThis.location?.search ?? '').get('farReach')) || null);
+  const PLAY = s.reach ? { x0: mid.x - s.reach, y0: mid.y - s.reach, w: 2 * s.reach, h: 2 * s.reach } : playBox(mid);
   const heights = new Float32Array((await bytesOf(patchHeights)).buffer);
   // (One after another behind the sand table, `step` given, so their uploads fall in different frames; at once else.)
   const strips = [[colorStrip, true], [normalStrip, false], [roughStrip, false]] as const, made: THREE.DataArrayTexture[] = [];
@@ -245,6 +245,13 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   steadyShadowPass(scene);
   scene.background = new THREE.Color(HAZE);
   scene.fog = new THREE.Fog(HAZE, 3000, 12000);
+  // The far ground (its paint, roads, woods' line) over the whole area: the sand table shows the world laid in over all of
+  // it, at one detail (the owner's rule of 2026-12-01, "full detail over THE WHOLE MAP ON THE TABLE"); out to FAR_REACH
+  // only, the Harz's and Lubeck's tables showed the world round the mission as a block in a plainer map. Its villages'
+  // houses stay within FAR_REACH (a merged mesh over Lubeck's whole area passed the GPU's buffer limit). `?farReach=`
+  // holds it at a reach (the measures').
+  const ag = area.grid, corners = [ag.x0 - mid.x, ag.x0 + (ag.nx - 1) * ag.step - mid.x, ag.y0 - mid.y, ag.y0 + (ag.ny - 1) * ag.step - mid.y];
+  const reach = given ?? Math.max(FAR_REACH, ...corners.map(Math.abs)) + 30;
   if (s.area) BACKDROP = Math.max(11000, reach + 500);
   const gridRaw = await gunzip(await (await fetch(groundBin)).arrayBuffer());
   // (With the far ground, the backdrop only beyond its reach: under it, it showed through along long strips.)
@@ -364,7 +371,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     buildings = { bin: new Float32Array((await bytesOf(buildingsBin)).buffer), json };
-    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: 6500 }, p.box, farAt), groundAt: farAt } : undefined;
+    const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
     const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
