@@ -12,8 +12,9 @@ import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import { houseShapesInPieces, type Footprint, type Shapes, type Trim } from './houseShapes';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
-import { houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
+import { hiddenHouses, houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
+import { hideInstance } from '../hideInstance';
 import { sharedGeometry } from '../disposeScene';
 import { roofTops } from './roofTops';
 
@@ -57,39 +58,55 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
       probe(cx, cy);
       for (let j = 0, m = ring.length / 2; j < m; j++) { const i2 = (j + 1) % m; probe(ring[2 * j]!, ring[2 * j + 1]!); probe((ring[2 * j]! + ring[2 * i2]!) / 2, (ring[2 * j + 1]! + ring[2 * i2 + 1]!) / 2); }
     }
-    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ...(groundAt ? { ground: { min, max } } : {}), oldTown: !!old && Math.hypot(cx - old.x, cy - old.y) < OLD_TOWN });
+    out.push({ ring, base: json.base[k]!, top: json.top[k]!, ...(groundAt ? { ground: { min, max } } : {}), oldTown: !!old && Math.hypot(cx - old.x, cy - old.y) < OLD_TOWN, index: k });
   }
   return out;
 }
 
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
- * look, and the drawn roof's top at a place (roofTops.ts). */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null }> {
+ * look, the drawn roof's top at a place (roofTops.ts), and `hide` (a building of the area's, by its index in
+ * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
-  const houses = await paced(houseMesh(s, tex), step);
+  const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
   // without chimneys or the wall foot at that distance.
   if (beyond) { const far = await paced(houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex), step); far.name = 'beyond'; group.add(far); }
   // (A piece whose file is missing or broken is left out with a warning: the houses stand without it.)
   const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
-  if (chim) { chim.name = 'chimneys'; group.add(chim); }
+  if (chim) { chim.group.name = 'chimneys'; group.add(chim.group); }
   const mark = town.landmark ? await orNone('landmark', () => landmark(`${dir.packed}/${town.landmark!.file}`, town.landmark!, groundAt)) : null;
   if (mark) group.add(mark);
   // The walls' feet: the wall-foot kit (wallFoot.ts), on the drawn ground (the ground shader draws the drip strip).
   const foot = groundAt ? await orNone('wall foot', () => wallFoot(`${dir.packed}/wallfoot/wallfoot_kit.glb`, s.feet, groundAt, roadAt, step)) : null;
   if (foot) { foot.group.name = 'wallfoot'; group.add(foot.group); }
-  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built) };
+  // A building's place among the footprints, by its index in the area's buildings.
+  const slot = new Map<number, number>();
+  footprints.forEach((f, n) => { if (f.index !== undefined) slot.set(f.index, n); });
+  const hide = (index: number, isHidden: boolean) => {
+    const n = slot.get(index);
+    if (n === undefined) return false;
+    (hidden.image.data as Uint8Array)[4 * n] = isHidden ? 255 : 0;
+    hidden.needsUpdate = true;
+    chim?.hide(n, isHidden);
+    foot?.hide(n, isHidden);
+    return true;
+  };
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built), hide };
 }
+
+/** A chimney's numbers in houseShapes' list: x, y, z, turn, kind, house. */
+const CHIMNEY = 6;
 
 /** What `make` makes, or none with a console warning when it fails (its model missing from packed/ or broken). */
 async function orNone<T>(what: string, make: () => Promise<T>): Promise<T | null> {
   try { return await make(); } catch (e) { console.warn(`the village's ${what} did not load, left out: ${String(e)}`); return null; }
 }
 
-/** The houses' mesh of `s`, on the trim sheet. */
-function* houseMesh(s: Shapes, tex: TrimTextures): Pieces<THREE.Mesh> {
+/** The houses' mesh of `s`, on the trim sheet; `hidden` the houses left out (none for the far villages). */
+function* houseMesh(s: Shapes, tex: TrimTextures, hidden?: THREE.DataTexture): Pieces<THREE.Mesh> {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
@@ -97,11 +114,11 @@ function* houseMesh(s: Shapes, tex: TrimTextures): Pieces<THREE.Mesh> {
   geo.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
   geo.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
   geo.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
-  geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 3));
+  geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 4));
   geo.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
   geo.setIndex(new THREE.BufferAttribute(s.index, 1));
   yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
-  const houses = new THREE.Mesh(geo, houseMaterial(tex));
+  const houses = new THREE.Mesh(geo, houseMaterial(tex, hidden));
   houses.castShadow = houses.receiveShadow = true;
   return houses;
 }
@@ -122,24 +139,26 @@ export function footprintsAround(bin: Float32Array, json: { offsets: number[]; b
   return out;
 }
 
-/** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster). */
-async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<THREE.Group> {
+/** The chimneys at `at` (x, y, z, turn, kind per chimney: 0 brick, 1 plaster; its house), and `hide` (a house's
+ * chimneys folded to nothing, or put back). */
+async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<{ group: THREE.Group; hide(house: number, isHidden: boolean): void }> {
   // Packed without textures: drawn with the trim sheet's (they are mapped on it).
   const sheet = new THREE.MeshStandardNodeMaterial({ map: tex.albedo, normalMap: tex.normal, roughnessMap: tex.orm, aoMap: tex.orm, metalness: 0 });
   const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const byHouse = new Map<number, { inst: THREE.InstancedMesh; c: number }[]>();
   ['chimney_brick', 'chimney_plaster'].forEach((name, kind) => {
     const node = gltf.scene.getObjectByName(name);
     const mesh = (node as THREE.Mesh | undefined)?.isMesh ? (node as THREE.Mesh) : (node?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined);
     if (!mesh) return;
     const mine = [];
-    for (let k = 0; k < at.length / 5; k++) if (at[5 * k + 4] === kind) mine.push(k);
+    for (let k = 0; k < at.length / CHIMNEY; k++) if (at[CHIMNEY * k + 4] === kind) mine.push(k);
     const inst = new THREE.InstancedMesh(sharedGeometry(mesh.geometry), sheet, Math.max(1, mine.length));
-    mine.forEach((k, c) => m.compose(new THREE.Vector3(at[5 * k]!, at[5 * k + 2]!, -at[5 * k + 1]!), q.setFromAxisAngle(up, at[5 * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c));
+    mine.forEach((k, c) => { m.compose(new THREE.Vector3(at[CHIMNEY * k]!, at[CHIMNEY * k + 2]!, -at[CHIMNEY * k + 1]!), q.setFromAxisAngle(up, at[CHIMNEY * k + 3]!), new THREE.Vector3(1, 1, 1)).toArray(inst.instanceMatrix.array as Float32Array, 16 * c); (byHouse.get(at[CHIMNEY * k + 5]!) ?? byHouse.set(at[CHIMNEY * k + 5]!, []).get(at[CHIMNEY * k + 5]!)!).push({ inst, c }); });
     inst.count = mine.length;
     inst.castShadow = inst.receiveShadow = true;
     group.add(inst);
   });
-  return group;
+  return { group, hide: (house, isHidden) => { for (const { inst, c } of byHouse.get(house) ?? []) hideInstance(inst, c, isHidden); } };
 }
 
 /** A landmark `m` (Geisa's church), its near level, in place (built in place: +X east, +Z south, the origin on its
