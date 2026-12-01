@@ -103,8 +103,9 @@ def in_canopy(f):
 
 
 def panels():
-    """The canopy's glazing: in the print it is solid, each panel a flat face set a little into its raised frame, so
-    the flat regions (neighbours within 3 degrees) of more than 40 mm (0.05 square metres full size) are glass."""
+    """The canopy's glazing: in the print it is solid, each pane a flat face set a little into its raised frame. The
+    flat regions (neighbours within 12 degrees) over 25 square mm and wider than 3.6 mm (twice their area over their
+    rim) are the seven panes (3.8 to 6.3 mm); the frames' bands (3.0) and the sills' bulges (3.4, 3.5) stay painted."""
     seen = set()
     for f in bm.faces:
         if f.index in seen or NODE.get(f.index) != "fuselage" or not in_canopy(f):
@@ -120,8 +121,8 @@ def panels():
         area = sum(g.calc_area() for g in grp)
         ids = {g.index for g in grp}
         rim = sum(e.calc_length() for g in grp for e in g.edges if sum(1 for h in e.link_faces if h.index in ids) == 1)
-        if area > MIN_AREA and 2 * area / max(rim, 1e-6) > MIN_WIDTH:  # wide: a panel; a frame's strip is narrow
-            GLASS.update(ids)
+        if area > MIN_AREA and 2 * area / max(rim, 1e-6) > MIN_WIDTH:  # wide: a pane; the frames (their bands round
+            GLASS.update(ids)                                         # the side panes 3.0 mm wide) and the sills' bulges
     seen = set()                                                      # the specks a panel's curve left: small islands
     for f in bm.faces:                                                # wholly ringed by glass
         if f.index in seen or f.index in GLASS or NODE.get(f.index) != "fuselage" or not in_canopy(f):
@@ -142,7 +143,7 @@ def panels():
             GLASS.update(g.index for g in grp)
 
 
-ANGLE, MIN_AREA, MIN_WIDTH = 12.0, 25.0, 2.3                         # degrees; square millimetres; millimetres (1/35)
+ANGLE, MIN_AREA, MIN_WIDTH = 12.0, 25.0, 3.6                         # degrees; square mm; mm (1/35)
 panels()
 for i in GLASS:                                                       # the glazing its own node, a see-through material
     NODE[i] = "canopy"

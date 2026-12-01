@@ -9,9 +9,9 @@
   "lengthOverall": 14.08
  },
  "triangles": {
-  "near": 15991,
-  "middle": 3003,
-  "far": 783
+  "near": 15989,
+  "middle": 3002,
+  "far": 770
  },
  "kinds": {
   "cockpit_dark": "black",
