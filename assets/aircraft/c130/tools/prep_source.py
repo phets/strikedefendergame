@@ -25,12 +25,12 @@ SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 SPAN = 40.41
 GEAR = ("Bir1", "Iki1", "Uc1", "Dort1", "Bes1", "Alti1", "Yedi1")    # the main wheels and legs, the nose wheel and leg
 WINDOWS = ("Glass11.002", "Meshes5131")                             # the windscreen's panes, the other windows' panes
-SKIN_UNDER_PANES, PANE_GAP = ("FrontHead1", "Meshes3191"), 0.06      # the skin cut away within 6 cm of a pane
+SKIN_UNDER_PANES, PANE_GAP = ("FrontHead1", "Meshes3191"), 0.06      # the skin cut away right behind a pane
 INSIDE = tuple("Meshes%d" % n for n in (651, 661, 671, 681, 691, 701, 711, 721, 731, 741, 761, 771, 781, 791, 801, 811, 821,
                                        831, 841, 851, 861, 871, 6211)) + ("Meshesc212node1071", "Meshesc212node1072")
 # the cockpit's panels, consoles, overhead and yokes (some 40,000 faces, hardly seen through the windows): left out,
 # a dark panel, floor and bulkhead of the build's own in their place (the seats and the window frames kept)
-OUTWARD = ("Meshes4721", "Meshes4721.001")                          # the side panels drawn facing in
+OUTWARD = ("Meshes4721", "Meshes4721.001", "MainBody1")             # skins with faces drawn facing in
 PILOTS_X, PILOTS_Y, PILOTS_Z = (-0.52, 0.52), 11.85, -1.32              # the helmets' centres (the game's frame)
 SPONSONS = ("BackTail1", "Meshes3561")                              # the main gear's sponsons, the fairing behind
 PROPS = {"Meshes2891": "prop_1", "Meshes2691": "prop_2", "Meshes2591": "prop_3", "Meshes2491": "prop_4"}
@@ -80,13 +80,13 @@ for o in MESHES:
         print(o.name, "hub", hub)
 for o in [o for o in MESHES if o.name.split("_")[0] in INSIDE]:
     MESHES.remove(o); bpy.data.objects.remove(o)
-for o in [o for o in MESHES if o.name.split("_")[0] in OUTWARD]:      # panels on the fuselage's side drawn facing in:
-    bm = bmesh.new(); bm.from_mesh(o.data)                            # the game draws one side, so they showed the dark
-    axis_z = -1.6                                                     # hold through them; turned to face out from the
-    flip = [f for f in bm.faces if f.normal.dot(Vector((f.calc_center_median().x, 0.0,   # fuselage's centre line
-                                                        f.calc_center_median().z - axis_z)).normalized()) < 0]
-    bmesh.ops.reverse_faces(bm, faces=flip)
-    bm.to_mesh(o.data); bm.free(); print("turned out:", o.name, len(flip), "faces")
+for o in [o for o in MESHES if o.name.split("_")[0] in OUTWARD]:      # skins with faces drawn facing in: the game
+    bm = bmesh.new(); bm.from_mesh(o.data)                            # draws one side, so they showed the dark hold,
+    axis_z = -1.6                                                     # and the occlusion's bake went black along them;
+    flip = [f for f in bm.faces if f.normal.dot(Vector((f.calc_center_median().x, 0.0,   # each turned to face out from
+                                                        f.calc_center_median().z - axis_z)).normalized()) < -0.05]
+    bmesh.ops.reverse_faces(bm, faces=flip)                           # the fuselage's centre line
+    bm.to_mesh(o.data); bm.free(); print("turned out:", o.name, len(flip), "of", len(o.data.polygons), "faces")
 panes = [o for o in MESHES if o.name.split("_")[0] in WINDOWS]       # the cockpit's window panes (drawn black in the
 bpy.ops.object.select_all(action="DESELECT")                          # source: opaque) joined: adopt.json's glass node
 for o in panes:
@@ -96,16 +96,39 @@ MESHES = [o for o in MESHES if o not in panes[1:]]                    # (the oth
 bpy.ops.object.join()
 panes[0].name = "canopy"
 print("canopy", len(panes[0].data.polygons), "faces from", len(panes), "objects")
-# the nose's skin is closed behind the panes (they lie on it): its faces right under a pane cut away, so the cockpit shows
+# the nose's skin is closed behind the panes (they lie on it). Its faces across a pane's outline are cut finer (to
+# edges under 3 cm),
+# then every face lying right behind a pane is cut away: within PANE_GAP of it, along the pane's normal (a face beside
+# a pane's outline has its nearest pane point on the outline, off the normal). The openings follow the panes' outlines
+# to within a few centimetres, under the panes' edges, and the cockpit shows through them.
 pane_bm = bmesh.new(); pane_bm.from_mesh(panes[0].data); pane_tree = BVHTree.FromBMesh(pane_bm)
+
+
+def behind(co):
+    loc, nrm, _, dist = pane_tree.find_nearest(co)
+    if loc is None or dist > PANE_GAP:
+        return False
+    return dist < 0.004 or abs((co - loc).normalized().dot(nrm)) > 0.97
+
+
 for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_PANES]:
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    def under(co):
-        hit = pane_tree.find_nearest(co)
-        return hit[0] is not None and hit[3] < PANE_GAP
-    cut = [f for f in bm.faces if all(under(v.co) for v in f.verts) and under(f.calc_center_median())]   # wholly under
+    bm = bmesh.new(); bm.from_mesh(o.data); n0 = len(bm.faces)
+    for _ in range(6):
+        near = set()                                                  # the faces across a pane's outline only (some
+        for f in bm.faces:                                            # corners behind it, some not): the rest stays as
+            b_ = [behind(v.co) for v in f.verts]                       # drawn, its shading untouched
+            if any(b_) and not all(b_):
+                near.update(f.edges)
+        long_ = [e for e in near if e.calc_length() > 0.03]
+        if not long_:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    cut = [f for f in bm.faces if behind(f.calc_center_median())]
     bmesh.ops.delete(bm, geom=cut, context="FACES")
-    bm.to_mesh(o.data); bm.free(); print("cut under the panes:", o.name, len(cut), "faces")
+    bm.to_mesh(o.data); bm.free()
+    if cut:
+        print("cut behind the panes:", o.name, n0, "faces, then", len(cut), "cut of the finer")
 pane_bm.free()
 
 # ---------------------------------------------------------------- the two pilots in the cockpit's seats (the game's frame)

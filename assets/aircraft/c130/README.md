@@ -6,22 +6,24 @@ like the other downloaded aircraft: `tools/prep_source.py` makes `source/c130_io
 adoption tool packs it.
 - **Gear up:** the wheels and legs left out; the doors, drawn closed, stay; the wheel wells' openings in the sponsons
   filled flush.
-- **Side panels:** two panels on the fuselage's sides were drawn facing in (the game draws one side: they showed the
-  dark hold); turned to face out.
-- **Cockpit:** the window panes (the windscreen's and the others') are the `canopy` node on a see-through material,
-  the nose's skin cut away under them; inside, a dark panel, floor and bulkhead in place of the source's panels and consoles (some 40,000 faces hardly seen
+- **Skins facing in:** two side panels and 47 faces of the body's skin were drawn facing in (the game draws one
+  side: they showed the dark hold, and the occlusion's bake went black along them); turned to face out.
+- **Cockpit:** the window panes (the windscreen's and the others') are the `canopy` node on a clear, lightly tinted
+  material; the nose's skin is cut away right behind each pane (its faces across a pane's outline cut finer first), so
+  the openings are the panes' own shapes, the skin's bars between them; inside, a dark panel, floor and bulkhead in place of the source's panels and consoles (some 40,000 faces hardly seen
   through the windows), its seats and window frames kept, and two pilots of the build's own. Only the panes are glass:
   the frames between them keep the paint.
 - **Its own parts:** the ailerons, elevators and rudder are hinged nodes about their front edges; the four propellers
   spin.
 - **Scale:** evenly, by the span (40.41 m), the rule for downloaded models: 30.22 m long (29.79 m real) and 11.37 m
   tall (11.66 m).
-- **Paint:** the period's "European One" wrap-around camouflage: two greens and a grey, no light belly. The source's
+- **Paint:** the period's "European One" wrap-around camouflage in the A-10's paints (FS 34092, FS 34102, FS 36081):
+  two greens and a grey, low contrast, no light belly. The source's
   own (the Brazilian Air Force's) is high-passed out of its textures: only their panel lines and rivets are kept.
 
 ## The file
 
-- **`c130.glb`:** three levels under the root `c130`: near 31,989, middle 3,767 and far 1,388 triangles. The near
+- **`c130.glb`:** three levels under the root `c130`: near 31,987, middle 3,609 and far 1,340 triangles. The near
   level is given 32,000: at 18,000 the simplification opened the skin ahead of the sponsons and round the windows. The
   far is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
