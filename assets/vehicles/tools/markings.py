@@ -17,7 +17,8 @@ A marking (adopt.json "markings", a list):
      "r": 0.3, "ring": true, "filled": true, "stroke": 0.12,                       # the shapes (r: the outer radius, m)
      "size": [w, h],                                                                # box
      "colour": [r, g, b],    # sRGB 0-255, white by default
-     "where": {"x": [lo, hi], "y": [..], "z": [..], "ax": [..]}}                    # only texels inside (m, the vehicle's frame)
+     "where": {"x": [lo, hi], "y": [..], "z": [..], "ax": [..]},                    # only texels inside (m, the vehicle's frame)
+     "outermost": true}      # adopt_ground: the patch takes only the outermost layer of faces (a plate with a skirt behind it)
 
 The vehicle's frame (Blender's, as the bake sees it): +x right, +y forward, +z up, metres, the origin on the ground under
 the hull's middle.
@@ -32,11 +33,12 @@ GLYPHS = {  # segments on a 4 x 6 grid, (x0, y0, x1, y1), y up: the build's smal
     "U": [(0, 6, 0, 1), (0, 1, 1, 0), (1, 0, 3, 0), (3, 0, 4, 1), (4, 1, 4, 6)], "S": [(4, 6, 1, 6), (1, 6, 0, 5), (0, 5, 0, 4), (0, 4, 1, 3), (1, 3, 3, 3), (3, 3, 4, 2), (4, 2, 4, 1), (4, 1, 3, 0), (3, 0, 0, 0)],
     "A": [(0, 0, 2, 6), (2, 6, 4, 0), (0.8, 2.4, 3.2, 2.4)], "F": [(0, 0, 0, 6), (0, 6, 4, 6), (0, 3, 3, 3)],
     "0": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)], "1": [(1, 5, 2, 6), (2, 6, 2, 0), (1, 0, 3, 0)],
-    "2": [(0, 5, 1, 6), (1, 6, 3, 6), (3, 6, 4, 5), (4, 5, 4, 4), (4, 4, 0, 0), (0, 0, 4, 0)],   # a diagonal: never a Z
+    "2": [(0, 4.6, 0.6, 5.6), (0.6, 5.6, 1.5, 6), (1.5, 6, 2.8, 6), (2.8, 6, 3.6, 5.5), (3.6, 5.5, 4, 4.6), (4, 4.6, 3.8, 3.8), (3.8, 3.8, 0, 0), (0, 0, 4, 0)],   # a curved top: never a Z
     "3": [(0, 6, 4, 6), (4, 6, 1.8, 3.6), (1.8, 3.6, 3, 3.6), (3, 3.6, 4, 2.6), (4, 2.6, 4, 1), (4, 1, 3, 0), (3, 0, 0, 0)],   # its top angled: never a reversed E
     "4": [(0, 6, 0, 3), (0, 3, 4, 3), (3, 6, 3, 0)], "5": [(4, 6, 0, 6), (0, 6, 0, 3), (0, 3, 4, 3), (4, 3, 4, 0), (4, 0, 0, 0)],
-    "6": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (4, 0, 4, 3), (4, 3, 0, 3)], "7": [(0, 6, 4, 6), (4, 6, 1.5, 0)],
-    "8": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (0, 3, 4, 3)], "9": [(4, 3, 0, 3), (0, 3, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
+    "6": [(4, 5.4, 3.2, 6), (3.2, 6, 1, 6), (1, 6, 0, 5), (0, 5, 0, 1), (0, 1, 1, 0), (1, 0, 3, 0), (3, 0, 4, 1), (4, 1, 4, 2.4), (4, 2.4, 3, 3.4), (3, 3.4, 0.4, 3.4)],   # rounded: never a Б
+    "7": [(0, 6, 4, 6), (4, 6, 1.5, 0)],
+    "8": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (0, 3, 4, 3)], "9": [(0, 0.6, 0.8, 0), (0.8, 0, 3, 0), (3, 0, 4, 1), (4, 1, 4, 5), (4, 5, 3, 6), (3, 6, 1, 6), (1, 6, 0, 5), (0, 5, 0, 3.6), (0, 3.6, 1, 2.6), (1, 2.6, 3.6, 2.6)],
     "H": [(0, 0, 0, 6), (4, 0, 4, 6), (0, 3, 4, 3)], "N": [(0, 0, 0, 6), (0, 6, 4, 0), (4, 0, 4, 6)], "O": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
     "M": [(0, 0, 0, 6), (0, 6, 2, 3), (2, 3, 4, 6), (4, 6, 4, 0)], "Y": [(0, 6, 2, 3), (4, 6, 2, 3), (2, 3, 2, 0)],
     "T": [(0, 6, 4, 6), (2, 6, 2, 0)], "E": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (0, 3, 3, 3)], "P": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3)],
@@ -188,6 +190,25 @@ def lay(albedo, POS, NRM, markings, valid=None, opacity=0.95):
     return counts
 
 
+def paint_rect(albedo, rect, text, colour=WHITE, height=0.62, stroke=0.17, bottom_up=False, opacity=0.95):
+    """A number painted straight into an atlas rectangle (the T-72 family's blank number panels): `rect` (x, y, w, h)
+    in texels from the image's top left, the text centred, reading along +u, `height` of the rectangle tall. The image
+    is sRGB 0-1, rows from the top (PIL) or, with `bottom_up`, from the bottom (Blender's pixels). In place."""
+    x, y, w, h = rect
+    H_ = albedo.shape[0]
+    rows = slice(H_ - (y + h), H_ - y) if bottom_up else slice(y, y + h)
+    sub = albedo[rows, x:x + w, :3]
+    cols, rws = np.meshgrid(np.arange(w) + 0.5, np.arange(h) + 0.5)
+    b_ = rws if bottom_up else (h - rws)                                 # up the rectangle, in texels
+    th = height * h
+    m = text_mask(cols, b_, text, w / 2.0, (h - th) / 2.0, th, stroke, "centre")
+    lin_ = srgb_to_lin(sub)
+    c = srgb_to_lin(np.array(colour, np.float32) / 255.0)
+    lin_[m] = lin_[m] * (1 - opacity) + c * opacity
+    albedo[rows, x:x + w, :3] = np.clip(lin_to_srgb(lin_), 0, 1)
+    return int(m.sum())
+
+
 def selftest():
     """Lays each kind on flat grids (1 cm texels) facing each way, and reports where each landed; and an "L" on each
     face, its foot's side (the foot must run to the viewer's right as seen from outside on every face)."""
@@ -226,3 +247,11 @@ def selftest():
 
 if __name__ == "__main__" and "--selftest" in sys.argv:
     print(json.dumps(selftest()))
+if __name__ == "__main__" and "--panels" in sys.argv:              # python markings.py --panels <albedo.png> '{"x,y,w,h": "512"}'
+    from PIL import Image
+    path, spec = sys.argv[sys.argv.index("--panels") + 1:][:2]
+    im = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255.0
+    im = im.copy()
+    for rect, text in json.loads(spec).items():
+        print(rect, text, paint_rect(im, [int(v) for v in rect.split(",")], text))
+    Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(path)
