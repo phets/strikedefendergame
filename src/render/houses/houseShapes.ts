@@ -27,6 +27,7 @@
 import { dormer, hippedRoof, roofWindow } from './roofForms';
 import { type DormerPlan, ridgeTurns, roofPlan, sidesOf } from './roofRules';
 import { drain, type Pieces } from '../look/paced';
+import { GrowArray } from '../growArray';
 
 /** A strip of the trim sheet (trim.json `strips`). */
 export interface Strip { name: string; u0: number; u1: number; v0: number; v1: number; heightMetres: number; tileWidthMetres: number; tintable: boolean }
@@ -150,7 +151,9 @@ const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.
 
 /** The growing vertex lists. */
 class Builder {
-  pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; size: number[] = []; idx: number[] = [];
+  // (Typed and growing, not plain arrays: GrowArray's note.)
+  pos = new GrowArray(Float32Array); nrm = new GrowArray(Float32Array); tan = new GrowArray(Float32Array); rect = new GrowArray(Float32Array); tile = new GrowArray(Float32Array);
+  tint = new GrowArray(Float32Array); info = new GrowArray(Float32Array); size = new GrowArray(Float32Array); idx = new GrowArray(Uint32Array);
   /** The house being built: its tint for the strip, wear, the ground under it, its walls' top and its roof's highest
    * point so far. */
   house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0, top: -Infinity };
@@ -162,19 +165,19 @@ class Builder {
     const base = this.pos.length / 3, tint = this.house.tints.get(strip.name) ?? [1, 1, 1];
     const tw = 'tileWidthMetres' in strip ? strip.tileWidthMetres : strip.widthMetres, hm = strip.heightMetres;
     points.forEach((p, k) => {
-      this.pos.push(p[0]!, p[2]!, -p[1]!);
-      this.nrm.push(normal[0]!, normal[2]!, -normal[1]!);
-      this.tan.push(along[0]!, along[2]!, -along[1]!);
-      this.rect.push(strip.u0, strip.u1, strip.v0, strip.v1);
+      this.pos.push3(p[0]!, p[2]!, -p[1]!);
+      this.nrm.push3(normal[0]!, normal[2]!, -normal[1]!);
+      this.tan.push3(along[0]!, along[2]!, -along[1]!);
+      this.rect.push4(strip.u0, strip.u1, strip.v0, strip.v1);
       // An opening's picture fills its quad once (just inside 0..1, so the shader's wrap never folds its edge back).
-      this.tile.push(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
-      this.tint.push(tint[0]!, tint[1]!, tint[2]!);
-      this.info.push(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
+      this.tile.push2(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
+      this.tint.push3(tint[0]!, tint[1]!, tint[2]!);
+      this.info.push4(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
       if (isRoof && p[2]! > this.house.top) this.house.top = p[2]!;
       // An opening's size, m (its room behind the glass, windowRooms.ts); none for a strip.
-      this.size.push(isOpening ? tw : 0, isOpening ? hm : 0);
+      this.size.push2(isOpening ? tw : 0, isOpening ? hm : 0);
     });
-    for (let k = 1; k < points.length - 1; k++) this.idx.push(base, base + k, base + k + 1);
+    for (let k = 1; k < points.length - 1; k++) this.idx.push3(base, base + k, base + k + 1);
   }
 }
 
@@ -241,8 +244,8 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
   }
   yield;
   return {
-    position: new Float32Array(B.pos), normal: new Float32Array(B.nrm), tangent: new Float32Array(B.tan), rect: new Float32Array(B.rect),
-    tile: new Float32Array(B.tile), tint: new Float32Array(B.tint), info: new Float32Array(B.info), size: new Float32Array(B.size), index: new Uint32Array(B.idx), chimneys, counts, built, feet: B.feet,
+    position: B.pos.done(), normal: B.nrm.done(), tangent: B.tan.done(), rect: B.rect.done(),
+    tile: B.tile.done(), tint: B.tint.done(), info: B.info.done(), size: B.size.done(), index: B.idx.done(), chimneys, counts, built, feet: B.feet,
   };
 }
 

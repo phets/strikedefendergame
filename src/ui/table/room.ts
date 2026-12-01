@@ -29,6 +29,7 @@ import { bakedLook, bakedUv, makeRelief, nextFrame, type Relief } from './relief
 import { bunkerDoor, cableTray, cageLamp, chair, crates, droppedCable, extinguisher, filingCabinet, padlock, radioDesk, situationMap, statusBoard, wallClock, type StatusLine } from './roomKit';
 import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
 import { chapterPlaces, TABLE } from './tableScene';
+import { steadyShadowPass } from '../../render/look/steadyShadowPass';
 
 /** The tables' spacing along the room, m; the back wall's z, the ceiling's height, m. */
 export const SPACING = 4.6;
@@ -240,6 +241,8 @@ function concrete(maps: Maps, tileM: number, plane: 'xz' | 'xy' | 'zy', tone: nu
  * the table `b`), the full table's lamp casting shadows where `shadows`. */
 export async function buildRoom(seats: readonly Seat[], missions: Readonly<Record<string, Mission>>, b: Balance, shadows: boolean, ktx2: KTX2Loader): Promise<Room> {
   const haze = new THREE.Scene(), scene = new THREE.Scene(), n = seats.length, xOf = (k: number) => k * SPACING, end = xOf(n - 1) + 3.1, start = -3.2, span = end - start;
+  // (Its shadow pass's material keeps its version: src/render/look/steadyShadowPass.ts.)
+  steadyShadowPass(scene);
   scene.background = new THREE.Color(0x07080a);
   scene.fog = new THREE.Fog(0x07080a, 18, 42);
   // The bunker: floor, back wall, end wall, ceiling and its beams; a painted guard stripe along the walk.
