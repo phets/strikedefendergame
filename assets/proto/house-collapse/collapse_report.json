@@ -1,35 +1,38 @@
 {
  "a": {
-  "chunks": 207,
-  "meshes": 57,
-  "trianglesUnique": 4746,
+  "pieces": 207,
+  "bones": 207,
   "triangles": 6682,
-  "bytes": 1200328,
+  "bytes": 1186320,
   "cutSeconds": 0.1,
-  "bakeSeconds": 1.6,
-  "keysAfterResample": 41835,
-  "farthestMetres": 10.8
+  "bakeSeconds": 1.0,
+  "keysAfterResample": 15449,
+  "packedMeshoptBytes": 413896,
+  "farthestAlongRowMetres": 9.3,
+  "farthestAcrossMetres": 10.2
  },
  "b": {
-  "chunks": 207,
-  "meshes": 57,
-  "trianglesUnique": 4746,
+  "pieces": 207,
+  "bones": 207,
   "triangles": 6682,
-  "bytes": 1122264,
+  "bytes": 1176024,
   "cutSeconds": 0.1,
   "bakeSeconds": 0.9,
-  "keysAfterResample": 38245,
-  "farthestMetres": 13.9
+  "keysAfterResample": 14828,
+  "packedMeshoptBytes": 412064,
+  "farthestAlongRowMetres": 10.4,
+  "farthestAcrossMetres": 11.9
  },
  "c": {
-  "chunks": 207,
-  "meshes": 57,
-  "trianglesUnique": 4746,
+  "pieces": 207,
+  "bones": 207,
   "triangles": 6682,
-  "bytes": 1197580,
+  "bytes": 1194564,
   "cutSeconds": 0.1,
   "bakeSeconds": 1.1,
-  "keysAfterResample": 42177,
-  "farthestMetres": 31.1
+  "keysAfterResample": 15823,
+  "packedMeshoptBytes": 419932,
+  "farthestAlongRowMetres": 10.9,
+  "farthestAcrossMetres": 9.9
  }
 }

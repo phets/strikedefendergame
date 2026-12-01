@@ -29,34 +29,39 @@ house cut by the half-planes between its seed and every other seed, with its cut
 house. Each one's body is a hidden copy, 3% smaller, so neighbouring hulls don't start out overlapped. The visible
 pieces take the bodies' motion.
 
-Bullet then simulates 5 s at 30 fps: convex hulls, 1,800 kg/m³ (the rubble weighted 8 times), at least 400 kg a
-piece, and a thick ground slab.
+**In its row.** Bullet simulates 5 s at 30 fps:
+- convex hulls, 1,800 kg/m³ (the rubble weighted 8 times), at least 400 kg a piece;
+- a thick ground slab;
+- the neighbours as walls: a 12 × 10 × 9 m house on each side, gable to gable, 3 m off, as in Geisa's rows.
 
-| Variant | What starts it | Farthest piece | The end |
+What lands on a neighbour stays against it.
+
+| Variant | What starts it | Farthest along the row / across | The end |
 |---|---|---|---|
-| `a` in place | nothing: the cut house crumbles under its own weight | 11 m | a mound on the footprint |
-| `b` blast | a force field's pulse from 1.5 m inside the ground floor, frames 1–5 | 14 m | a lower mound, tiles strewn round it |
-| `c` side hit | a pulse from beyond the east gable, low down, frames 1–5 | 31 m | the mound pushed west |
-
-`tools/merge_anim.mjs` gathers the exporter's per-piece animations into one, `collapse`, and drops the keys that a
-straight line already gives (gltf-transform's resample).
+| `a` in place | nothing: the cut house crumbles under its own weight | 9 / 10 m | a mound on the footprint |
+| `b` blast | a force field's pulse from 1.5 m inside the ground floor, frames 1–5 | 10 / 12 m | a lower mound, tiles strewn round it |
+| `c` street hit | a pulse from the street, low on the front, frames 1–5 | 11 / 10 m | the front thrown in, the house down into its garden |
 
 ## The files
 
-Each `collapse_<v>.glb` has:
-- one root, `collapse_<v>`, with 207 piece nodes on 57 meshes (the tiles, timbers and rubble shared);
-- the house's faces on material `house`, with the trim sheet's uvs (the game's house material goes on it);
-- the cut faces on material `core`, the timbers on `timber`;
-- one animation, `collapse`, whose last frame is the standing rubble pile.
+Each `collapse_<v>.glb` is ONE skinned mesh:
+- an armature `collapse_<v>` with a bone per piece (207), its rest the house standing;
+- each vertex wholly its piece's bone;
+- two materials: `house`, the house's faces with the trim sheet's uvs (the game's house material goes on it), and
+  `core`, the cut faces, the timbers and the rubble;
+- one animation, `collapse`: each bone's translation and rotation at 15 fps, the keys a straight line already gives
+  dropped to about 2 cm and 0.2° (`tools/merge_anim.mjs`); its last frame is the standing rubble pile.
 
-| Variant | Triangles (drawn / unique) | File | Keys (after resample) | Bake |
-|---|---|---|---|---|
-| `a` | 6,682 / 4,746 | 1.20 MB | 41,835 | 1.6 s |
-| `b` | 6,682 / 4,746 | 1.12 MB | 38,245 | 0.9 s |
-| `c` | 6,682 / 4,746 | 1.20 MB | 42,177 | 1.1 s |
+`tools/bake/pack.ts` packs each to `packed/proto/collapse_<v>.glb`, meshopt-compressed (EXT_meshopt_compression and
+KHR_mesh_quantization). The loader needs three's MeshoptDecoder.
 
-The animation is most of each file: 414 channels of uncompressed floats. Quantizing it (meshopt) is the obvious next
-saving.
+| Variant | Triangles | Bones | File | Packed (meshopt) | Keys | Bake |
+|---|---|---|---|---|---|---|
+| `a` | 6,682 | 207 | 1.19 MB | 414 KB | 15,449 | 1.0 s |
+| `b` | 6,682 | 207 | 1.18 MB | 412 KB | 14,828 | 0.9 s |
+| `c` | 6,682 | 207 | 1.19 MB | 420 KB | 15,823 | 1.1 s |
+
+Of the packed size, the geometry (about 20,000 skinned vertices) is now most; the animation is the rest.
 
 ## Making it again
 

@@ -13,7 +13,7 @@ the roof, a few more low down, so the pieces follow the shell.
 Variants:
 - `a` in place: nothing pushes it; the cut house, its pieces 3% apart, crumbles under its own weight.
 - `b` blast: a charge inside the ground floor throws everything out and up.
-- `c` side hit: a pulse from beyond the east gable, low down, throws that end in; the house falls away from it.
+- `c` street hit: a pulse from the street, low on the front, throws the front in; the house falls back into its garden.
 
 Each writes collapse_<v>.glb: one node per chunk (its mesh in the chunk's own frame, the trim's uvs kept on the
 house's faces, the cut faces on a second material, `core`), one animation sampled every 2nd frame at 30 fps, 5 s, and
@@ -29,6 +29,7 @@ CHUNKS = int(a[2]) if len(a) > 2 else 32
 TRIM = os.environ.get("TRIM", "assets/houses/trim.json")              # the trim sheet's spec (its strips' rectangles)
 VARIANTS = a[3] if len(a) > 3 else "abc"
 FPS, SECONDS, STEP = 30, 5, 2
+NEIGHBOUR = 15.0                                                      # the neighbours' middles, m along the row (x)
 WALL, ROOF = 0.4, 0.25                                                # the solid's thicknesses, m
 os.makedirs(OUT, exist_ok=True)
 
@@ -268,6 +269,10 @@ def simulate(chunks, variant, top):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -1.0)); g = bpy.context.object; g.name = "ground"
     g.scale = (300, 300, 2.0)                                         # a thick slab: the pieces never pass through
     bpy.ops.rigidbody.object_add(type="PASSIVE"); g.rigid_body.friction = 0.9; g.rigid_body.collision_shape = "BOX"
+    for x in (-NEIGHBOUR, NEIGHBOUR):                                 # the row's neighbours, gable to gable, 3 m off:
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 4.5)); nb = bpy.context.object   # what lands on them
+        nb.name = "neighbour"; nb.scale = (12.0, 10.0, 9.0)                                   # stays on them
+        bpy.ops.rigidbody.object_add(type="PASSIVE"); nb.rigid_body.collision_shape = "BOX"; nb.rigid_body.friction = 0.8
     rng = random.Random({"a": 1, "b": 2, "c": 3}[variant])
     for ob in chunks:
         bpy.context.view_layer.objects.active = ob; ob.select_set(True)
@@ -286,12 +291,12 @@ def simulate(chunks, variant, top):
         if variant == "b":
             bpy.ops.object.effector_add(type="FORCE", location=(0.0, 0.0, 1.5)); f = bpy.context.object
             f.field.falloff_type = "SPHERE"; f.field.use_max_distance = True; f.field.distance_max = 12.0
-            peak = 6.0e5                                               # (Blender scales a field on a rigid body
+            peak = 3.0e5                                               # (Blender scales a field on a rigid body
                                                                           # to about 5% of its strength)
         else:
-            bpy.ops.object.effector_add(type="FORCE", location=(11.0, 0.0, 1.0)); f = bpy.context.object
-            f.field.use_max_distance = True; f.field.distance_max = 10.0
-            peak = 3.0e6
+            bpy.ops.object.effector_add(type="FORCE", location=(0.0, -10.0, 1.0)); f = bpy.context.object   # (the
+            f.field.use_max_distance = True; f.field.distance_max = 10.0      # street: in a row, the gables touch)
+            peak = 2.0e6
         f.field.flow = 0.0
         for fr, k in ((1, 1.0), (5, 1.0), (6, 0.0)):                  # positive strength: away from the field's place
             f.field.strength = peak * k; f.keyframe_insert(data_path="field.strength", frame=fr)
@@ -328,22 +333,78 @@ def to_keys(chunks, px):
     return frames, baked
 
 
-def export(chunks, variant):
+def skin(chunks, frames, variant):
+    """The pieces as ONE skinned mesh: an armature with a bone per piece (at the piece's place, its rest the house
+    standing), the pieces' meshes joined in the house's frame, each vertex wholly its piece's bone; uvs kept (the
+    house's faces carry the trim sheet's); two materials, house and core (the timbers on core). The bones keyed from
+    the pieces' baked motion. Returns the armature and the mesh object."""
     sc = bpy.context.scene
-    for o in list(sc.objects):
-        if o not in chunks:
-            bpy.data.objects.remove(o)
-    root = bpy.data.objects.new("collapse_" + variant, None); sc.collection.objects.link(root)
+    arm_d = bpy.data.armatures.new("collapse_" + variant); arm = bpy.data.objects.new("collapse_" + variant, arm_d)
+    sc.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm
+    sc.frame_set(1)
+    rest = {ob: ob.matrix_world.copy() for ob in chunks}
+    bpy.ops.object.mode_set(mode="EDIT")
     for ob in chunks:
-        ob.parent = root
+        b = arm_d.edit_bones.new(ob.name); b.head = rest[ob].translation; b.tail = rest[ob].translation + Vector((0, 0, 0.3))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); dl = bm.verts.layers.deform.verify()
+    mats = [bpy.data.materials["house"] if "house" in bpy.data.materials else core_material(), core_material()]
+    for gi, ob in enumerate(chunks):
+        t = bmesh.new(); t.from_mesh(ob.data); t.transform(rest[ob])
+        tuv = t.loops.layers.uv.get("UVMap")
+        vmap = {v: bm.verts.new(v.co) for v in t.verts}
+        for v in vmap.values():
+            v[dl][gi] = 1.0
+        for f in t.faces:
+            try:
+                nf = bm.faces.new([vmap[v] for v in f.verts])
+            except ValueError:
+                continue
+            src = ob.data.materials[f.material_index].name if f.material_index < len(ob.data.materials) else "core"
+            nf.material_index = 0 if src.startswith("house") else 1
+            for l_new, l_old in zip(nf.loops, f.loops):
+                l_new[uv].uv = l_old[tuv].uv if tuv is not None else (0.0, 0.0)
+        t.free()
+    me = bpy.data.meshes.new("collapse_%s_mesh" % variant); bm.to_mesh(me); bm.free()
+    for m in mats:
+        me.materials.append(m)
+    body = bpy.data.objects.new("collapse_%s_mesh" % variant, me); sc.collection.objects.link(body)
+    for ob in chunks:
+        body.vertex_groups.new(name=ob.name)
+    body.parent = arm; mod = body.modifiers.new("arm", "ARMATURE"); mod.object = arm
+    # the bones keyed: each bone's pose so its vertices move as its piece moved (piece now x piece at rest, inverted)
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="POSE")
+    for f in frames:
+        sc.frame_set(f)
+        for ob in chunks:
+            pb = arm.pose.bones[ob.name]; pb.rotation_mode = "QUATERNION"
+            pb.matrix = ob.matrix_world @ rest[ob].inverted() @ arm_d.bones[ob.name].matrix_local
+        bpy.context.view_layer.update()
+        for ob in chunks:
+            pb = arm.pose.bones[ob.name]
+            pb.keyframe_insert("location", frame=f); pb.keyframe_insert("rotation_quaternion", frame=f)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return arm, body
+
+
+def export(chunks, variant, frames):
+    sc = bpy.context.scene
+    arm, body = skin(chunks, frames, variant)
+    for o in list(sc.objects):
+        if o not in (arm, body):
+            bpy.data.objects.remove(o)
+    chunks = [body]
+    root = arm
     root["about"] = ("The strike game's building-collapse prototype, variant %s: a 12 x 10 m two-storey gabled house in "
-                     "%d chunks, baked from Bullet; one animation, %d fps, %d s; the last frame is the rubble pile. The "
-                     "house's faces carry the trim sheet's uvs (material `house`), the cut faces material `core`." %
-                     (variant, len(chunks), FPS // STEP, SECONDS))
+                     "%d pieces as one skinned mesh, a bone per piece, baked from Bullet; one animation, %d fps, %d s; "
+                     "the last frame is the rubble pile. The house's faces carry the trim sheet's uvs (material "
+                     "`house`), the cut faces and timbers material `core`." % (variant, len(arm.data.bones), FPS // STEP, SECONDS))
     path = os.path.join(OUT, "collapse_%s.glb" % variant)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_extras=True, export_animations=True,
-                              export_animation_mode="SCENE", export_frame_range=True, export_force_sampling=False,
-                              export_image_format="NONE", export_materials="EXPORT")
+                              export_animation_mode="ACTIONS", export_skins=True, export_frame_range=True,
+                              export_force_sampling=True, export_frame_step=STEP, export_image_format="NONE",
+                              export_materials="EXPORT",
+                              export_texcoords=True)
     return path
 
 
@@ -361,11 +422,12 @@ for variant in VARIANTS:
     px = proxies(chunks)
     simulate(list(px.values()), variant, top)
     frames, t_bake = to_keys(chunks, px)
-    path = export(chunks, variant)
-    tris = sum(sum(len(q.vertices) - 2 for q in ob.data.polygons) for ob in chunks)
     shared = len({ob.data.name for ob in chunks})
-    tris_u = sum(sum(len(q.vertices) - 2 for q in me.polygons) for me in {ob.data for ob in chunks})
-    report[variant] = {"chunks": len(chunks), "meshes": shared, "trianglesUnique": tris_u, "triangles": tris, "bytes": os.path.getsize(path),
+    tris = sum(sum(len(q.vertices) - 2 for q in ob.data.polygons) for ob in chunks)
+    tris_u = tris
+    n_pieces = len(chunks)
+    path = export(chunks, variant, frames)
+    report[variant] = {"pieces": n_pieces, "bones": n_pieces, "triangles": tris, "bytes": os.path.getsize(path),
                        "cutSeconds": round(t_cut, 1), "bakeSeconds": round(t_bake, 1), "keys": len(frames)}
     print("VARIANT", variant, json.dumps(report[variant]))
 json.dump(report, open(os.path.join(OUT, "collapse_report.json"), "w"), indent=1)
