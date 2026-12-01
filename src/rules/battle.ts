@@ -17,7 +17,7 @@ import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern'
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import { dismountSquads, type DismountSpec } from './dismount';
 import { isInSmoke, setOffSmoke, type Smoke, type SmokeSpec } from './smoke';
-import { collapseHouses, dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { collapseHouses, dropTargets, isHeld, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
@@ -294,6 +294,9 @@ export interface Battle {
   wrecks: Wrecks;
   /** The buildings fallen, by index: when, and the burst's point (src/rules/buildings.ts Fall), for the picture. */
   fallen: Fallen;
+  /** The empty houses destroyed so far: neither an enemy nest nor our team in them as they fell (the spare-the-town
+   * star, src/rules/stars.ts). */
+  razed: number;
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -313,7 +316,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {} };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {}, razed: 0 };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -744,7 +747,9 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
   hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
   // The buildings it reaches (the owner, 2026-12-01: everything drawn can be destroyed).
   const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure);
-  if (gone.length) collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
+  if (!gone.length) return;
+  s.razed += gone.filter(i => !isHeld(s, s.cfg, i)).length;
+  collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */
