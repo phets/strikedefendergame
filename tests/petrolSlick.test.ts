@@ -31,7 +31,7 @@ describe('petrol slick', () => {
     pools.length = 0;
     drawSlick(s, SLICK.spread + 1, SLICK.spread + 1, 'full', paint);
     expect(Math.max(...pools)).toBeGreaterThan(early);
-    expect(Math.max(...tall)).toBeLessThan(4);
+    expect(Math.max(...tall)).toBeLessThan(5);
     expect(paint.puffs.length).toBeGreaterThan(0);
     for (const p of paint.puffs) expect(p.density).toBeLessThan(0.5);
     pools.length = 0;

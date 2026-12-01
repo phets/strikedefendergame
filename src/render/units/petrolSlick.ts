@@ -54,11 +54,11 @@ export function slickAt(x: number, y: number, isWater: (x: number, y: number) =>
   return pools.length ? { x: at.x, y: at.y, z: heightAt(at.x, at.y), seed, pools } : null;
 }
 
-/** How the slick is drawn (booms.ts's layers): a pool of light lying on the water, a low tongue of flame standing on
- * it (its foot at (x, y), `w` by `h` m), a puff of smoke. Tints linear, over 1 for the hot ones. */
+/** How the slick is drawn (booms.ts's layers): a pool of light lying on the water (its tint linear), a low tongue of
+ * flame standing on it (its foot at (x, y), `w` by `h` m; its heat, 0 to 1, yellower the hotter), a puff of smoke. */
 export interface SlickPaint {
   pool(x: number, y: number, rad: number, r: number, g: number, b: number, w: number): void;
-  tongue(x: number, y: number, w: number, h: number, r: number, g: number, b: number, a: number): void;
+  tongue(x: number, y: number, w: number, h: number, heat: number, a: number): void;
   puffs: LoosePuff[];
 }
 
@@ -67,23 +67,25 @@ export interface SlickPaint {
 export function drawSlick(s: Slick, age: number, time: number, level: 'full' | 'lite' | 'least', paint: SlickPaint): void {
   if (age < 0 || age > SLICK.burn) return;
   const grow = 1 - (1 - Math.min(1, age / SLICK.spread)) ** 2, fade = Math.min(1, (SLICK.burn - age) / FADE_S), R = SLICK.radius * grow;
-  // The pools: a broad orange light on the water, a hotter yellow heart; flickering a little, each its own way.
+  // The pools: a broad orange light on the water, a hotter heart; flickering a little, each its own way. (Kept under 1
+  // and yellow-orange: brighter or redder, the battle's grade drew them pink-white, 2026-12-01.)
   s.pools.forEach((p, k) => {
     const flick = 0.8 + 0.2 * Math.sin(time * 9 + k * 1.9) * Math.sin(time * 5.3 + s.seed * 7 + k);
     const px = s.x + (p.x - s.x) * grow, py = s.y + (p.y - s.y) * grow, rad = Math.max(1.5, R * p.r);
-    paint.pool(px, py, rad * 1.5, 1.4, 0.38, 0.06, 0.55 * fade * flick);
-    paint.pool(px, py, rad * 0.8, 1.9, 0.95, 0.25, 0.5 * fade * flick);
+    paint.pool(px, py, rad * 1.5, 0.8, 0.36, 0.05, 0.4 * fade * flick);
+    paint.pool(px, py, rad * 0.8, 1, 0.55, 0.12, 0.35 * fade * flick);
   });
   if (level === 'least') return;
-  // The tongues: low, wide flames over the slick, each living a second or so and rising again elsewhere.
+  // The tongues: low flames all over the slick (as a wreck's fires are drawn, narrow light), each living a second or
+  // so and rising again elsewhere. (Wide, drawn as the fireball, they read as flat pink spots, 2026-12-01.)
   const tongues = level === 'full' ? SLICK.tongues : SLICK.tongues / 2;
   for (let k = 0; k < tongues; k++) {
     const life = 0.9 + 0.6 * hash(k, s.seed), round = Math.floor((time + k * 0.37) / life), f = ((time + k * 0.37) / life) % 1;
     const p = s.pools[(k + round) % s.pools.length]!, h1 = hash(s.seed * 3 + k, round), h2 = hash(round, s.seed * 5 + k);
     const rad = Math.max(1.5, R * p.r), a = h1 * 2 * Math.PI, d = rad * Math.sqrt(h2);
     const x = s.x + (p.x - s.x) * grow + Math.cos(a) * d, y = s.y + (p.y - s.y) * grow + Math.sin(a) * d;
-    const up = Math.sin(Math.PI * f), h = (1.2 + 2.3 * h2) * up * (0.6 + 0.4 * grow);
-    paint.tongue(x, y, 2 + 2 * h1, h, 1.9, 0.6, 0.1, 0.7 * fade * up);
+    const up = Math.sin(Math.PI * f), h = (1.6 + 2.6 * h2) * up * (0.6 + 0.4 * grow);
+    paint.tongue(x, y, 1 + 0.9 * h1, h, 1 - f, 0.75 * fade * Math.min(1, up * 2));
   }
   // The smoke: thin and dark, from a few places on the slick, rising slowly and leaning downwind.
   const vents = level === 'full' ? SLICK.smoke.vents : 1, every = SLICK.smoke.every;

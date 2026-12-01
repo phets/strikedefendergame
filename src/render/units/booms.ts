@@ -250,12 +250,12 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     if (b.isStruck && age < 4) for (let k = 0; k < 3; k++) { const f = age / 4; puffs.push({ x: b.x + WIND[0] * age * 0.5, y: b.y + WIND[1] * age * 0.5, z: g + 2 + 4 * age + k * 2, size: 3 + 6 * Math.sqrt(f), f, colour: [0.08, 0.075, 0.07], density: 0.8, seed: (b.seed + k * 0.41) % 1 }); }
   };
 
-  /** The slicks' paint (petrolSlick.ts): their pools on the discs, their tongues of flame on the glows, seen from
+  /** The slicks' paint (petrolSlick.ts): their pools on the discs, their tongues of flame on the glows (a wreck's fires' tint), seen from
    * `seen` (this frame's camera). */
   let seen: THREE.Camera | null = null;
   const slickPaint: SlickPaint = {
     pool: (x, y, rad, r, g, b, w) => flat(discs, x, y, rad, r, g, b, w),
-    tongue: (x, y, w, h, r, g, b, a) => upright(glows, p.set(x, heightAt(x, y) + 0.1, -y), w, h, r, g, b, a, seen!),
+    tongue: (x, y, w, h, heat, a) => upright(glows, p.set(x, heightAt(x, y) + 0.1, -y), w, h, 1.9, 0.3 + 0.3 * heat, 0.05, a, seen!),
     puffs,
   };
 
