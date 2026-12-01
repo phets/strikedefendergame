@@ -81,9 +81,12 @@ export interface Room {
   x(k: number): number;
   /** Over each seat's table, for its hit area in the room's view. */
   hits: readonly THREE.Object3D[];
-  /** Builds the locked and coming seats' tables not built yet (before the room's first frame: a relief's making is a
-   * long task, kept behind the loading screen rather than in the room's frames). */
-  buildFar(): Promise<void>;
+  /** Builds the locked and coming seats' tables not built yet, or seat `k`'s alone (a relief's making is a long task:
+   * a chapter's is made from its whole area, so each is made only once its chapter is turned to, the start and the
+   * first chapter paying for none of the others', 2026-12-01). */
+  buildFar(k?: number): Promise<void>;
+  /** Every seat with nothing on it yet given a sheet over a lump (a chapter's own relief comes with buildFar). */
+  lumps(): Promise<void>;
   /** Sets chapter table `g` (tableScene.ts) on seat `k`, as it stands in focus: every open chapter's table is there at
    * once, so focusing one only moves the camera. A locked seat's is hidden under its sheet's relief until `reveal`. */
   place(k: number, g: THREE.Group): void;
@@ -370,14 +373,20 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
 
   const room: Room = {
     scene, haze, x: xOf, hits: built.map(q => q.hit),
-    buildFar() {
+    buildFar(k) {
       // (One call at a time: a later call finds the tables an earlier one built, and builds only those still missing.)
       farQueue = farQueue.then(async () => {
-        for (const q of built) {
-          if (q.far.children.length || q.seat.state === 'open') continue;
+        for (const [j, q] of built.entries()) {
+          if ((k !== undefined && j !== k) || q.seat.state === 'open') continue;
+          // (Built: a chapter's relief made, or a seat to come's lump.)
+          if (q.seat.chapter ? q.relief : q.far.children.length) continue;
           await farTable(q);
         }
       });
+      return farQueue;
+    },
+    lumps() {
+      farQueue = farQueue.then(async () => { for (const q of built) if (!q.far.children.length) await farTable(q, true); });
       return farQueue;
     },
     place(k, g) {
@@ -421,11 +430,14 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
 
   /** A locked or coming seat's table: a locked chapter's relief, made and set exactly as its chapter's table's (the same
    * size, place and heights: tableScene.ts buildTable), plaster under its sheet, the paint swept in by its unlocking; or
-   * a sheet over a lump for a chapter to come. */
-  async function farTable(q: Built): Promise<void> {
+   * a sheet over a lump for a chapter to come, or (`isLump`) for any seat until its own is made. */
+  async function farTable(q: Built, isLump = false): Promise<void> {
+    // (Its lump taken off first, where one stood in for it.)
+    q.far.clear();
+    q.sheet = null;
     const t = new THREE.Group();
     t.position.set(0, TABLE.top + 0.03, TABLE.reliefZ);
-    if (q.seat.chapter) {
+    if (q.seat.chapter && !isLump) {
       const c = q.seat.chapter, relief = await makeRelief(c.area, chapterPlaces(c, missions, b), TABLE.relief, 0x5a5548);
       // Plaster to paint, swept from the west along a brushed edge: `edge` below the sheet's start all plaster, 1.3 all paint.
       const map = (relief.mesh.material as THREE.MeshStandardMaterial).map!, edge = uniform(q.seat.state === 'open' ? 1.3 : -0.4, 'float');
