@@ -16,7 +16,7 @@ import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
 import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, placeIn, vehicleUnder, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type WeaponSpec } from '../rules/battle';
-import { routesOnGround } from '../rules/mission';
+import { battleRoutes, routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
@@ -288,8 +288,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
   // The battle's building places for paratroopers: the area's houses near its own routes (src/rules/ground.ts).
   // (Each route with its climbs and its stretches under trees: src/rules/mission.ts routesOnGround.)
-  const routes = routesOnGround(routesOf(graphOf(area.roads), BALANCE), BALANCE, area);
-  BALANCE.spots = placesNear(routes, area.places, PLACE_REACH);
+  // (Its waves' routes, then the detours round its destructible bridges: src/rules/bridges.ts.)
+  const graph = graphOf(area.roads), routes = routesOnGround(battleRoutes(graph, routesOf(graph, BALANCE), BALANCE), BALANCE, area);
+  BALANCE.spots = placesNear(routes.slice(0, BALANCE.waveRoutes), area.places, PLACE_REACH);
   // The battle's buildings, which its strikes can destroy: every building of the mission's patch (src/rules/buildings.ts).
   BALANCE.structures = BALANCE.buildings ? structuresOf(area.structures[play.place?.patch ?? Object.keys(area.structures)[0] ?? ''] ?? [], BALANCE.buildings) : [];
   const battle = newBattle(routes, BALANCE, play.seed);

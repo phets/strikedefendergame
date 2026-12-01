@@ -30,6 +30,7 @@ import condAircraftGlyph from '../glyphs/cond-aircraft.svg?raw';
 import condAirdefenceGlyph from '../glyphs/cond-airdefence.svg?raw';
 import condLineGlyph from '../glyphs/cond-line.svg?raw';
 import condEarlyGlyph from '../glyphs/cond-early.svg?raw';
+import condTownGlyph from '../glyphs/cond-town.svg?raw';
 import condMultiGlyph from '../glyphs/cond-multi.svg?raw';
 import condOverlapGlyph from '../glyphs/cond-overlap.svg?raw';
 import condPositionGlyph from '../glyphs/cond-position.svg?raw';
@@ -67,12 +68,12 @@ const UPGRADE = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8
 /** The pictograms' drawings (src/ui/glyphs, the kit's: a 24-unit grid, drawn in the colour of the text), by name:
  * each file named here, so one taken away stops the build instead of leaving a control blank. */
 const GLYPHS = Object.fromEntries(Object.entries({
-  again: againGlyph, chapter: chapterGlyph, 'cond-aircraft': condAircraftGlyph, 'cond-airdefence': condAirdefenceGlyph, 'cond-early': condEarlyGlyph, 'cond-line': condLineGlyph, 'cond-multi': condMultiGlyph, 'cond-overlap': condOverlapGlyph, 'cond-position': condPositionGlyph, 'cond-thrift': condThriftGlyph, 'cond-time': condTimeGlyph, cross: crossGlyph, currency: currencyGlyph, lock: lockGlyph, next: nextGlyph, play: playGlyph, tick: tickGlyph,
-}).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]).concat([['upgrade', UPGRADE]])) as Record<'again' | 'chapter' | 'cond-aircraft' | 'cond-airdefence' | 'cond-early' | 'cond-line' | 'cond-multi' | 'cond-overlap' | 'cond-position' | 'cond-thrift' | 'cond-time' | 'cross' | 'currency' | 'lock' | 'next' | 'play' | 'tick' | 'upgrade', string>;
+  again: againGlyph, chapter: chapterGlyph, 'cond-aircraft': condAircraftGlyph, 'cond-airdefence': condAirdefenceGlyph, 'cond-early': condEarlyGlyph, 'cond-line': condLineGlyph, 'cond-multi': condMultiGlyph, 'cond-overlap': condOverlapGlyph, 'cond-position': condPositionGlyph, 'cond-thrift': condThriftGlyph, 'cond-time': condTimeGlyph, 'cond-town': condTownGlyph, cross: crossGlyph, currency: currencyGlyph, lock: lockGlyph, next: nextGlyph, play: playGlyph, tick: tickGlyph,
+}).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]).concat([['upgrade', UPGRADE]])) as Record<'again' | 'chapter' | 'cond-aircraft' | 'cond-airdefence' | 'cond-early' | 'cond-line' | 'cond-multi' | 'cond-overlap' | 'cond-position' | 'cond-thrift' | 'cond-time' | 'cond-town' | 'cross' | 'currency' | 'lock' | 'next' | 'play' | 'tick' | 'upgrade', string>;
 
 /** The pictogram of each star condition. */
 const CONDITION: Readonly<Record<string, keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi',
-  early: 'cond-early', overlap: 'cond-overlap' };
+  early: 'cond-early', overlap: 'cond-overlap', spareTown: 'cond-town' };
 
 /** A star as the screens show it (the model's `StarView`): its id, its pictogram's key, its short label, what it
  * needs, the figure reached (the best so far before a mission, this run's after it; none when there is none), and
