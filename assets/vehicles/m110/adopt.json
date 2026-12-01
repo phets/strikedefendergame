@@ -1,21 +1,339 @@
 {
  "id": "m110",
  "source": "source/m110_shape.glb",
- "length": 9.536,
+ "length": 10.069,
  "nose": "-z",
- "centre": [0.0, 0.0],
- "size": {"hullLength": 5.72, "width": 3.15, "height": 3.14, "lengthInBattery": 9.54},
- "nodes": {
-  "turret": {"source": "mount", "pivot": "mount"},
-  "gun": {"source": "gun", "pivot": "gun", "parent": "turret"},
-  "barrel": {"source": "barrel", "pivot": "barrel", "parent": "gun", "extras": {"recoilBack": [0.0, -0.4226, 0.9063], "recoilM": 1.5}}
+ "centre": [
+  0.0,
+  0.0
+ ],
+ "size": {
+  "hullLength": 6.46,
+  "width": 3.15,
+  "height": 3.14,
+  "lengthInBattery": 9.54
  },
- "empties": {"muzzle": {"node": "barrel", "at": [0.0, 5.493, 5.491]}},
- "levels": {"near": 6000, "middle": 1300, "far": 260},
- "minPart": {"near": 0.0, "middle": 0.25, "far": 0.8},
- "kinds": {"paint": "paint", "steel": "steel", "track": "track", "black": "black"},
- "camo": {"scale": 0.6, "bands": true, "colours": [[56, 66, 46], [84, 94, 62], [74, 68, 50], [26, 26, 24]]},
+ "nodes": {
+  "turret": {
+   "source": "mount",
+   "pivot": "mount"
+  },
+  "gun": {
+   "source": "gun",
+   "pivot": "gun",
+   "parent": "turret"
+  },
+  "barrel": {
+   "source": "barrel",
+   "pivot": "barrel",
+   "parent": "gun",
+   "extras": {
+    "recoilBack": [
+     0.0,
+     -0.4226,
+     0.9063
+    ],
+    "recoilM": 1.5
+   }
+  }
+ },
+ "empties": {
+  "muzzle": {
+   "node": "barrel",
+   "at": [
+    0.0,
+    5.318,
+    5.611
+   ]
+  }
+ },
+ "levels": {
+  "near": 12000,
+  "middle": 2500,
+  "far": 400
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.25,
+  "far": 0.8
+ },
+ "kinds": {
+  "paint": "paint",
+  "steel": "steel",
+  "track": "track",
+  "black": "black",
+  "rubber": "rubber"
+ },
+ "camo": {
+  "scale": 0.6,
+  "bands": true,
+  "colours": [
+   [
+    56,
+    66,
+    46
+   ],
+   [
+    84,
+    94,
+    62
+   ],
+   [
+    74,
+    68,
+    50
+   ],
+   [
+    26,
+    26,
+    24
+   ]
+  ]
+ },
  "camoNote": "MERDC four-colour verdant, as on the M1 and the Bradley",
  "credit": "the strike game's own build (no downloaded model): simple parts at the M110A2's published dimensions, painted like the M1",
- "about": "M110A2 (1985), a video game asset: the heavy battery's 203 mm self-propelled howitzer, in firing position (spade down, the gun raised 25 degrees). Built by tools/gen_m110.py, packed in the T-72's format: levels near, middle and far, hull > turret (the open mount; traverses about +Y) > gun (elevates about +X) > barrel (the tube and breech, recoiling along the bore: extras recoilBack, the unit direction back along the bore in the gun's frame, and recoilM, the full recoil in metres) > muzzle. The period's MERDC four-colour paint. size: the real vehicle in metres."
+ "about": "M110A2 (1985), a video game asset: the heavy battery's 203 mm self-propelled howitzer, in firing position (spade down, the gun raised 25 degrees). Built by tools/gen_m110.py, packed in the T-72's format: levels near, middle and far, hull > turret (the open mount; traverses about +Y) > gun (elevates about +X) > barrel (the tube and breech, recoiling along the bore: extras recoilBack, the unit direction back along the bore in the gun's frame, and recoilM, the full recoil in metres) > muzzle. The period's MERDC four-colour paint. size: the real vehicle in metres.",
+ "mud": [
+  0.5,
+  0.0
+ ],
+ "markings": [
+  {
+   "kind": "box",
+   "face": "front",
+   "at": [
+    -0.3,
+    0.765
+   ],
+   "size": [
+    0.591,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
+   ],
+   "where": {
+    "y": [
+     3.05,
+     3.45
+    ],
+    "z": [
+     0.5,
+     1.05
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "front",
+   "text": "3AD 2-1",
+   "at": [
+    -0.3,
+    0.72
+   ],
+   "height": 0.09,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     3.05,
+     3.45
+    ],
+    "z": [
+     0.5,
+     1.05
+    ]
+   }
+  },
+  {
+   "kind": "box",
+   "face": "front",
+   "at": [
+    0.3,
+    0.765
+   ],
+   "size": [
+    0.279,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
+   ],
+   "where": {
+    "y": [
+     3.05,
+     3.45
+    ],
+    "z": [
+     0.5,
+     1.05
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "front",
+   "text": "A-2",
+   "at": [
+    0.3,
+    0.72
+   ],
+   "height": 0.09,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     3.05,
+     3.45
+    ],
+    "z": [
+     0.5,
+     1.05
+    ]
+   }
+  },
+  {
+   "kind": "box",
+   "face": "rear",
+   "at": [
+    -0.38,
+    1.185
+   ],
+   "size": [
+    0.591,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
+   ],
+   "where": {
+    "y": [
+     -3.3,
+     -3.235
+    ],
+    "z": [
+     1.06,
+     1.3
+    ],
+    "x": [
+     -1.05,
+     -0.1
+    ]
+   },
+   "outermost": true
+  },
+  {
+   "kind": "text",
+   "face": "rear",
+   "text": "3AD 2-1",
+   "at": [
+    -0.38,
+    1.14
+   ],
+   "height": 0.09,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     -3.3,
+     -3.235
+    ],
+    "z": [
+     1.06,
+     1.3
+    ],
+    "x": [
+     -1.05,
+     -0.1
+    ]
+   },
+   "outermost": true
+  },
+  {
+   "kind": "box",
+   "face": "rear",
+   "at": [
+    0.38,
+    1.185
+   ],
+   "size": [
+    0.279,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
+   ],
+   "where": {
+    "y": [
+     -3.3,
+     -3.235
+    ],
+    "z": [
+     1.06,
+     1.3
+    ],
+    "x": [
+     0.1,
+     1.05
+    ]
+   },
+   "outermost": true
+  },
+  {
+   "kind": "text",
+   "face": "rear",
+   "text": "A-2",
+   "at": [
+    0.38,
+    1.14
+   ],
+   "height": 0.09,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     -3.3,
+     -3.235
+    ],
+    "z": [
+     1.06,
+     1.3
+    ],
+    "x": [
+     0.1,
+     1.05
+    ]
+   },
+   "outermost": true
+  }
+ ],
+ "markingsNote": "1985 US Army Europe practice (the REFORGER '85 photo): bumper codes in white front and rear, the unit on the observer's left and the battery and gun on the right (markings.py)"
 }
