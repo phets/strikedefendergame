@@ -24,8 +24,14 @@ export function ktx2Loader(renderer: THREE.WebGPURenderer): KTX2Loader {
   return ktx2;
 }
 
-/** A glTF loader that reads KTX2 textures (ktx2Loader first) and meshopt-compressed buffers. */
+/** Whether the meshopt decoder's workers are started. */
+let meshoptWorkers = false;
+
+/** A glTF loader that reads KTX2 textures (ktx2Loader first) and meshopt-compressed buffers, the latter decoded in two
+ * workers (the houses' collapse bakes, 8 MB, decoded on the main thread stalled a battle's opening by a frame of
+ * 120 ms). */
 export function gltfLoader(): GLTFLoader {
   if (!ktx2) throw new Error('ktx2Loader(renderer) first');
+  if (!meshoptWorkers && typeof Worker !== 'undefined') { MeshoptDecoder.useWorkers(2); meshoptWorkers = true; }
   return new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
 }

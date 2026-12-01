@@ -28,6 +28,8 @@ try {
   await page.goto(`${pathToFileURL(resolve(file)).href}?${query}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 420000 });
   const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const at = []; const tick = () => { const n = performance.now(); g.push(n - last); at.push([+(n - last).toFixed(1), Math.round(n - t0)]); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ frames: g.length, median: +g[Math.floor(g.length / 2)].toFixed(1), p99: +g[Math.floor(g.length * 0.99)].toFixed(1), over: g.filter(v => v > 16.6).length, worst: at.sort((a, b) => b[0] - a[0]).slice(0, 6) }); } }; requestAnimationFrame(tick); }), ms);
+  // (The battle's opening, where the bakes load and the warm-up plays.)
+  if (process.env.MEASURE) report.frames.opening = await paces(5000);
   // The houses nearest the patch's middle (PLACE=x,y overrides it).
   const [mx, my] = (process.env.PLACE ?? '').split(',').map(Number);
   const near = await page.evaluate(([x, y]) => { const c = window.__strike.cameraNow().at; return window.__strike.buildingsNear(Number.isFinite(x) ? x : c.x, Number.isFinite(y) ? y : c.y, 12); }, [mx, my]);
@@ -36,11 +38,16 @@ try {
   await look(first, Number(process.env.CLOSE_EL ?? 0.7), Number(process.env.CLOSE_DIST ?? 80));
   await page.mouse.move(VW - 4, 4);
   await page.waitForTimeout(3000);
+  // (WAIT_COMPILED=1: the blows only once the collapses' pipelines are built, as behind a battle's opening.)
+  if (process.env.WAIT_COMPILED) { const t = Date.now(); await new Promise(done => { const on = m => { if (/pipelines compiled/.test(m.text())) { page.off('console', on); done(); } }; page.on('console', on); setTimeout(done, 120000); }); report.waitedForCompile = Date.now() - t; }
   if (process.env.MEASURE) report.frames.standing = await paces(Number(process.env.MEASURE_MS ?? 12000));
   // The blast: in the first house's middle; the street hit: 4 m beyond the second's reach, south of it.
   const off = second.reach + 4;
+  // (TRACE=1: a Chrome trace of the 1.5 s from the blows, for the long frames' causes.)
+  if (process.env.TRACE) await browser.startTracing(page, { path: join(out, 'trace.json'), categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'disabled-by-default-v8.cpu_profiler', 'gpu', 'disabled-by-default-devtools.timeline.frame'] });
   report.struck.push({ blast: await page.evaluate(b => window.__strike.bringDown(b.x, b.y, 1), first), at: first });
   report.struck.push({ street: await page.evaluate(([b, d]) => window.__strike.bringDown(b.x, b.y - d, 4.5), [second, off]), at: second });
+  if (process.env.TRACE) { await page.waitForTimeout(1500); await browser.stopTracing(); }
   // (From the blows on, as long as standing was measured: the fall, its dust, its first use of everything.)
   if (process.env.MEASURE) report.frames.falling = await paces(Number(process.env.MEASURE_MS ?? 12000));
   // (PROBE=1: what the collapses' group holds two seconds after the blows.)
