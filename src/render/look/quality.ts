@@ -38,7 +38,9 @@ export const RUNGS: readonly Rung[] = [
   { scale: 0.5, hiDpi: false, sharpen: true, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.12, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
   // The lowest (the owner's class of machine, a U-series laptop's integrated graphics): the picture at 38 % and
   // sharpened, the trees as stand-ins with the canopy hull, no small pieces; units, markers and the HUD as on every rung.
-  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
+  // FXAA over it (the lead, 2026-12-01: the woods' and roofs' edges stair-stepped hard in the owner's laptop shot, each
+  // step a pixel of the 38 % picture; one full-screen pass, no cost the 5080's timestamps could see at this rung).
+  { scale: 0.38, hiDpi: false, sharpen: true, pieces: false, standInsOnly: true, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.5, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },
   // The laptop's candidates (the lead, for the owner's test: "from rung 3: FXAA, the real middle-level trees, a
   // whole-patch shadow map drawn once ..., about 0.70 scale ... and a second variant at full resolution"): rung 3's
   // plain ground and houses, its trees, FXAA, the shadows drawn once (and every tree's, the stand-ins' too, since
