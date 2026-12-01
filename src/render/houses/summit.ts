@@ -11,7 +11,9 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
+import { SUN } from '../look/daylight';
 
 /** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
  * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
@@ -93,17 +95,55 @@ export async function summit(url: string, s: Summit): Promise<{ inside(x: number
       // The wall: one draw of all its elements.
       if (element?.isMesh && course.length > 2) {
         const places = wallPlaces(course, Number((element.userData as { width?: number }).width ?? 1.2), gateAt);
-        const wall = new THREE.InstancedMesh(element.geometry, element.material, places.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+        const wall = new THREE.InstancedMesh(element.geometry, wallLook(element.material as THREE.MeshStandardMaterial), places.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
         places.forEach((w, k) => wall.setMatrixAt(k, m.compose(v.set(w.x, groundAt(w.x, w.y), -w.y), q.setFromAxisAngle(up, w.turn), one)));
         wall.instanceMatrix.needsUpdate = true;
         wall.computeBoundingSphere();
         wall.name = 'wall';
         group.add(wall);
-      }
-      group.traverse(o => { o.castShadow = o.receiveShadow = true; });
+        group.traverse(o => { o.castShadow = o.receiveShadow = true; });
+        group.add(wallShade(places, groundAt));
+      } else group.traverse(o => { o.castShadow = o.receiveShadow = true; });
       return group;
     },
   };
+}
+
+/** The wall's look from the battle's cameras (the lead, 2026-12-01: "the wall reads only as a thin grey line at 800 m"):
+ * its top WALL.edge m lighter by WALL.lighter, the concrete's lit cap. */
+const WALL = { height: 3.6, edge: 0.3, lighter: 1.55, shade: 0.6, shadeColour: 0x1f241b } as const;
+
+/** Wall material `m` with its lighter top edge. */
+function wallLook(m: THREE.MeshStandardMaterial): THREE.Material {
+  const lit = new THREE.MeshStandardNodeMaterial();
+  lit.copy(m as unknown as THREE.MeshStandardNodeMaterial);
+  lit.colorNode = materialColor.mul(mix(float(1), float(WALL.lighter), smoothstep(WALL.height - WALL.edge, WALL.height - 0.05, positionLocal.y)));
+  return lit;
+}
+
+/** The wall's shadow on the ground, a soft dark band away from the day's sun (daylight.ts SUN) as long as the wall's
+ * would be: the shadow map, its texels a metre and more over a patch, drew none a 3.6 m wall could read by. One quad an
+ * element, on the ground under its middle, in one draw. */
+export function wallShade(places: readonly WallPlace[], groundAt: (x: number, y: number) => number): THREE.InstancedMesh {
+  const az = (SUN.az * Math.PI) / 180, length = WALL.height / Math.tan((SUN.el * Math.PI) / 180);
+  // (The shadow falls away from the sun: toward its azimuth plus half a turn, in the area's frame east, north.)
+  const fall = { x: -Math.sin(az), y: -Math.cos(az) };
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.MeshBasicNodeMaterial({ color: WALL.shadeColour, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // (Darkest at the wall's foot, fading out at the shadow's far edge: the quad's v runs from its far edge, 0, to the
+  // wall, 1, whichever side it lies.)
+  mat.opacityNode = float(WALL.shade).mul(uv().y.smoothstep(0, 0.7));
+  const shade = new THREE.InstancedMesh(geo, mat, places.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), size = new THREE.Vector3();
+  places.forEach((w, k) => {
+    // (The wall's own direction from its turn: east cos, north sin; the band across it as deep as the shadow reaches.)
+    const ax = Math.cos(w.turn), ay = Math.sin(w.turn), nx = ay, ny = -ax, across = (fall.x * nx + fall.y * ny) * length, side = Math.sign(across) || 1;
+    const depth = Math.max(0.4, Math.abs(across)), x = w.x + nx * side * depth / 2, y = w.y + ny * side * depth / 2;
+    size.set(1.2, 1, depth);
+    shade.setMatrixAt(k, m.compose(v.set(x, groundAt(x, y) + 0.08, -y), q.setFromAxisAngle(up, w.turn + (side < 0 ? Math.PI : 0)), size));
+  });
+  shade.instanceMatrix.needsUpdate = true;
+  shade.computeBoundingSphere();
+  shade.name = 'wallShade';
+  return shade;
 }
 
 /** The segment of closed course `course` nearest (x, y): its first point's index. */
