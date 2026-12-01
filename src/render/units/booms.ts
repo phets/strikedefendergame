@@ -91,7 +91,7 @@ function layer(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial
   const geo = new THREE.PlaneGeometry(1, 1);
   if (flat) geo.rotateX(-Math.PI / 2);
   const tint = new Float32Array(max * 4);
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.frustumCulled = false;
   // (One instance, unseen (its strength 0), until the first update: so the loading's warm-up builds its shader, and

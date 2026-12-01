@@ -53,7 +53,7 @@ type Pt = Xyz & { t: number; g?: number };
 /** A layer of instanced quads with a colour and alpha each (blended normally, or added for glows). */
 function quads(scene: THREE.Scene, max: number, streak: boolean, glow: boolean) {
   const geo = new THREE.PlaneGeometry(1, 1), tint = new Float32Array(max * 4);
-  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: !glow, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2);
   // Soft across a streak; soft round a glow.

@@ -74,11 +74,10 @@ const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78
 function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.InstancedMesh {
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0.2 });
   // (Hot at first: a glow by the instance's heat, 0 to 1, so the pieces read against the ground as they fly.)
-  geo.setAttribute('aHeat', new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most), 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aHeat', new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most), 1));
   mat.emissiveNode = vec3(...HOT.glow).mul(attribute<'float'>('aHeat', 'float'));
   const mesh = new THREE.InstancedMesh(geo, mat, DEBRIS.most);
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DEBRIS.most * 3), 3);
   mesh.frustumCulled = false;
   // (One instance, of no size, until the first update: so the loading's warm-up builds its shader.)
   mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0));

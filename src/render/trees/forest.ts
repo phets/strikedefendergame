@@ -124,7 +124,6 @@ async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ m
 function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number; width: number; gain: number }, capacity: number): { mesh: THREE.InstancedMesh; foot: THREE.InstancedBufferAttribute } {
   const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const foot = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-  foot.setUsage(THREE.DynamicDrawUsage);
   const at = instancedBufferAttribute(foot) as unknown as THREE.Node<'vec4'>, centre = at.xyz, s = at.w;
   const toCam = cameraPosition.sub(centre), right = normalize(vec3(toCam.z, float(0), toCam.x.negate()));
   // Unlit: the picture holds its own light (a crown lit from above and the sun's side), dimmed to a middle tree's

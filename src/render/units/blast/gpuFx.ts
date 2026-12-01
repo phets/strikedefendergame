@@ -169,7 +169,7 @@ function vertexOf(spec: ParticleSpec, vQ: N<'vec2'>, vLife: N, vData: N<'vec4'>,
 export function particleLayer(scene: THREE.Scene, spec: ParticleSpec) {
   const geo = quadGeometry(spec.count);
   const fxA = new Float32Array(MAX_FX * 4), fxB = new Float32Array(MAX_FX * 4);
-  const attrA = new THREE.InstancedBufferAttribute(fxA, 4).setUsage(THREE.DynamicDrawUsage), attrB = new THREE.InstancedBufferAttribute(fxB, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrA = new THREE.InstancedBufferAttribute(fxA, 4), attrB = new THREE.InstancedBufferAttribute(fxB, 4);
   geo.setAttribute('aFx', attrA);
   geo.setAttribute('aFx2', attrB);
   geo.instanceCount = 1;

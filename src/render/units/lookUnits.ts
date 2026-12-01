@@ -84,7 +84,7 @@ type Model = { levels: Level[]; real: number; gauge: number; panel?: THREE.Vecto
 /** A level's tree of nodes, its mesh nodes added to `scene`; `shared` the materials made so far (one per source material
  * and track side, and one silhouette for all: each material is a pipeline to compile before the first frame). */
 function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, THREE.Material>): Level {
-  const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * size), size).setUsage(THREE.DynamicDrawUsage);
+  const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * size), size);
   const hi = dynamic(4), track = dynamic(2), nodes: TreeNode[] = [], index = new Map<THREE.Object3D, number>();
   let link = 1;
   level.traverse(o => {

@@ -23,7 +23,7 @@ export interface GroundSpot { x: number; y: number; t: number; seed: number; wid
 function quads(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
   const geo = new THREE.PlaneGeometry(1, 1);
   if (isFlat) geo.rotateX(-Math.PI / 2);
-  const tint = new Float32Array(max * 4), attr = new THREE.InstancedBufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage);
+  const tint = new Float32Array(max * 4), attr = new THREE.InstancedBufferAttribute(tint, 4);
   geo.setAttribute('aTint', attr);
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.frustumCulled = false;
