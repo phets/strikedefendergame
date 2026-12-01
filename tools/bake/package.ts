@@ -13,7 +13,10 @@
  * Only what lies over the grid is kept (a tile reaches past it). Heights on the lines are the grid's (bilinear, as
  * the rules read them), not the tiles' own mesh, so the picture and the rules stand on one ground.
  *
- *   node tools/bake/package.ts <raw.json> areas/pointalpha-1985
+ * A building whose middle stands on a dam's footprint (`dams`, fineHeights.ts) is left out: the dam's own tower or
+ * valve house, drawn by the dam's model, not as a house (the Ecker dam's, 2026-12-01).
+ *
+ *   node tools/bake/package.ts <raw.json> areas/pointalpha-1985 [dams json]
  *
  * @module
  */
@@ -21,6 +24,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { roadGraph, type Edge, type Line } from './roadGraph.ts';
+import { insideRing, type Dam } from './dams.ts';
 
 /** The package's format version, written into every file and checked by the reader. */
 export const PACKAGE_VERSION = 'plain-1';
@@ -77,11 +81,11 @@ function asRoad(e: Edge, i: number) {
 }
 
 /** The buildings over the grid, packed: footprints as 32-bit floats, and the JSON's counts, offsets and heights. */
-function packBuildings(raw: Raw, g: Grid): { bin: Buffer; json: object } {
+function packBuildings(raw: Raw, g: Grid, dams: readonly Dam[]): { bin: Buffer; json: object } {
   const rings: number[][] = [], base: number[] = [], top: number[] = [];
   for (const t of raw.tiles) for (const b of t.buildings) {
     const cx = b.ring.filter((_, k) => k % 2 === 0).reduce((s, v) => s + v, 0) / (b.ring.length / 2), cy = b.ring.filter((_, k) => k % 2 === 1).reduce((s, v) => s + v, 0) / (b.ring.length / 2);
-    if (!onGrid(g, cx, cy) || b.ring.length < 6) continue;
+    if (!onGrid(g, cx, cy) || b.ring.length < 6 || dams.some(d => insideRing(cx, cy, d.ring))) continue;
     rings.push(b.ring); base.push(Math.round(b.base * 10) / 10); top.push(Math.round(b.top * 10) / 10);
   }
   const offsets = [0];
@@ -91,7 +95,7 @@ function packBuildings(raw: Raw, g: Grid): { bin: Buffer; json: object } {
 }
 
 /** The package's plain files from dump `raw` into folder `dir` (its ground.json and ground.bin already there). */
-export function makePackage(raw: Raw, dir: string): Record<string, number> {
+export function makePackage(raw: Raw, dir: string, dams: readonly Dam[] = []): Record<string, number> {
   const ground = JSON.parse(readFileSync(`${dir}/ground.json`, 'utf8')) as { grid: Grid };
   const g = ground.grid, heightAt = heightReader(g, gunzipSync(readFileSync(`${dir}/ground.bin`)));
   const onGround = (l: Line): Line => { const pts = [...l.pts]; for (let k = 0; k < pts.length; k += 3) pts[k + 2] = heightAt(pts[k]!, pts[k + 1]!); return { ...l, pts }; };
@@ -100,7 +104,7 @@ export function makePackage(raw: Raw, dir: string): Record<string, number> {
   writeFileSync(`${dir}/network.json`, JSON.stringify({ version: PACKAGE_VERSION, nodes: graph.nodes.map(n => [Math.round(n.x * 10) / 10, Math.round(n.y * 10) / 10]), roads: graph.edges.map(asRoad) }));
   const water = lines.filter(l => l.kind === 'river' || l.kind === 'stream').map(l => ({ kind: l.kind, cls: l.cls, width: l.width, pts: xyOf(l.pts) }));
   writeFileSync(`${dir}/water.json`, JSON.stringify({ version: PACKAGE_VERSION, lines: water }));
-  const { bin, json } = packBuildings(raw, g);
+  const { bin, json } = packBuildings(raw, g, dams);
   writeFileSync(`${dir}/buildings.bin`, bin);
   writeFileSync(`${dir}/buildings.json`, JSON.stringify(json));
   const worship = raw.tiles.flatMap(t => xyOf(t.worship)).filter(([x, y]) => onGrid(g, x, y));
@@ -116,7 +120,7 @@ function xyOf(p: readonly number[]): [number, number][] {
 }
 
 if (import.meta.main) {
-  const [rawPath, dir] = process.argv.slice(2);
-  if (!rawPath || !dir) throw new Error('usage: node tools/bake/package.ts <raw.json> <area folder>');
-  console.log(makePackage(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, dir));
+  const [rawPath, dir, damsPath] = process.argv.slice(2);
+  if (!rawPath || !dir) throw new Error('usage: node tools/bake/package.ts <raw.json> <area folder> [dams json]');
+  console.log(makePackage(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, dir, damsPath ? (JSON.parse(readFileSync(damsPath, 'utf8')) as Dam[]) : []));
 }
