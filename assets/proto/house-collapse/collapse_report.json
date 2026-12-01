@@ -1,0 +1,29 @@
+{
+ "a": {
+  "chunks": 45,
+  "triangles": 4380,
+  "bytes": 485892,
+  "cutSeconds": 0.1,
+  "bakeSeconds": 0.3,
+  "keysAfterResample": 11059,
+  "framesSampled": 150
+ },
+ "b": {
+  "chunks": 45,
+  "triangles": 4380,
+  "bytes": 468492,
+  "cutSeconds": 0.1,
+  "bakeSeconds": 0.2,
+  "keysAfterResample": 10065,
+  "framesSampled": 150
+ },
+ "c": {
+  "chunks": 45,
+  "triangles": 4380,
+  "bytes": 466300,
+  "cutSeconds": 0.1,
+  "bakeSeconds": 0.2,
+  "keysAfterResample": 9676,
+  "framesSampled": 150
+ }
+}
