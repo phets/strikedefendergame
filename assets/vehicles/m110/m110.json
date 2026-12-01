@@ -1,15 +1,15 @@
 {
  "about": "m110's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
  "size": {
-  "hullLength": 5.72,
+  "hullLength": 6.46,
   "width": 3.15,
   "height": 3.14,
   "lengthInBattery": 9.54
  },
  "triangles": {
-  "near": 10024,
+  "near": 11258,
   "middle": 2496,
-  "far": 912
+  "far": 960
  },
  "kinds": {
   "paint": "paint",

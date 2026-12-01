@@ -1,14 +1,14 @@
 {
  "id": "m110",
  "source": "source/m110_shape.glb",
- "length": 9.536,
+ "length": 9.933,
  "nose": "-z",
  "centre": [
   0.0,
   0.0
  ],
  "size": {
-  "hullLength": 5.72,
+  "hullLength": 6.46,
   "width": 3.15,
   "height": 3.14,
   "lengthInBattery": 9.54
@@ -42,7 +42,7 @@
    "node": "barrel",
    "at": [
     0.0,
-    5.493,
+    5.318,
     5.491
    ]
   }
@@ -103,25 +103,25 @@
    "face": "front",
    "text": "3AD 2-1",
    "at": [
-    0.3,
-    0.68
+    -0.3,
+    0.72
    ],
    "height": 0.09,
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    22,
-    22,
-    20
+    232,
+    232,
+    226
    ],
    "where": {
     "y": [
-     2.8,
-     3.05
+     3.05,
+     3.45
     ],
     "z": [
-     0.55,
-     0.95
+     0.5,
+     1.05
     ]
    }
   },
@@ -130,25 +130,25 @@
    "face": "front",
    "text": "A-2",
    "at": [
-    -0.3,
-    0.68
+    0.3,
+    0.72
    ],
    "height": 0.09,
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    22,
-    22,
-    20
+    232,
+    232,
+    226
    ],
    "where": {
     "y": [
-     2.8,
-     3.05
+     3.05,
+     3.45
     ],
     "z": [
-     0.55,
-     0.95
+     0.5,
+     1.05
     ]
    }
   },
@@ -164,14 +164,14 @@
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    22,
-    22,
-    20
+    232,
+    232,
+    226
    ],
    "where": {
     "y": [
-     -2.95,
-     -2.78
+     -3.4,
+     -3.1
     ],
     "z": [
      1.05,
@@ -195,14 +195,14 @@
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    22,
-    22,
-    20
+    232,
+    232,
+    226
    ],
    "where": {
     "y": [
-     -2.95,
-     -2.78
+     -3.4,
+     -3.1
     ],
     "z": [
      1.05,
@@ -215,5 +215,5 @@
    }
   }
  ],
- "markingsNote": "1985 US Army Europe practice: bumper codes in lusterless black front and rear, the unit on the vehicle's left, the battery and gun on its right (markings.py)"
+ "markingsNote": "1985 US Army Europe practice (the REFORGER '85 photo): bumper codes in white front and rear, the unit on the observer's left and the battery and gun on the right (markings.py)"
 }
