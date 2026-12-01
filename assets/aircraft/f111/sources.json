@@ -7,7 +7,7 @@
   "url": "https://sketchfab.com/3d-models/general-dynamics-f-111e-aardvark-bf7bf5bc63894203a6b0a134cd0a360f",
   "file": "source/f111_mgg8.glb",
   "kept": "the download's glTF regrouped by tools/prep_source.py: its faces untouched, the gear left out, a crew and the nose gear's shut doors added, its textures high-passed; the download itself is not in the repo",
-  "changes": "the packed copy merges its parts into the game's nodes, adds the build's own pylons and Mk 82 Snakeyes, makes three levels and carries a new paint in the source's own camouflage (paint/make_pattern.py); a link to airmuseums.co.uk is the author's wish"
+  "changes": "the packed copy merges its parts into the game's nodes, leaves the nose-art decals out, adds the build's own pylons and Mk 82 Snakeyes, makes three levels and carries a new paint in the technical order's pattern (paint/make_pattern_to.py); a link to airmuseums.co.uk is the author's wish"
  },
  "depicts": "67-0120, an F-111E of the 20th TFW (55th TFS, RAF Upper Heyford), as displayed at the American Air Museum, Duxford (the download's notes)",
  "measures": [
@@ -25,8 +25,8 @@
   }
  ],
  "scheme": {
-  "what": "SEA: FS 30219 tan, FS 34102 green, FS 34079 dark green over FS 37038 black undersides, a black radome",
-  "from": "the source's own paint (the Duxford airframe's photographs)"
+  "what": "SEA Night Tactical: FS 30219 tan, FS 34102 green, FS 34079 dark green over FS 37038 black undersides, a black radome",
+  "from": "T.O. 1-1-4's F-111 pattern drawing (Cybermodeler's copy, a private reference) and the period's photographs"
  },
  "textures": [
   {

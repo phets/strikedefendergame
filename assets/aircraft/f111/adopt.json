@@ -146,7 +146,7 @@
  "chips": 0.12,
  "normalStrength": 0.05,
  "credit": "\"General Dynamics F-111E Aardvark\" by mgg8 (sketchfab.com/mgg8), CC0, its parts regrouped into the game's nodes, the gear left out, a crew added (source/, tools/prep_source.py); stores of the build's own; repainted in its own camouflage",
- "about": "F-111E (1985), a video game asset: mgg8's F-111E adopted (source/, CC0, the owner's find of 2026-11-30; its faces regrouped into the game's nodes by tools/prep_source.py, the gear left out, a crew added), packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X within extras.hingeLimits. The wings swept as the source has them. The canopy's glass its own node on a blended material. Stores: four swivelling pylons, three Mk 82 Snakeyes under each (extras.weapon mk82se, extras.round 1 to 3). Its own South-East Asia camouflage (FS 30219 tan, FS 34102 and FS 34079 greens over FS 37038 black; paint/make_pattern.py), the 20th TFW's UH; the A-10's damage mask. size: the real aircraft in metres.",
+ "about": "F-111E (1985), a video game asset: mgg8's F-111E adopted (source/, CC0, the owner's find of 2026-11-30; its faces regrouped into the game's nodes by tools/prep_source.py, the gear left out, a crew added), packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X within extras.hingeLimits. The wings swept as the source has them. The canopy's glass its own node on a blended material. Stores: four swivelling pylons, three Mk 82 Snakeyes under each (extras.weapon mk82se, extras.round 1 to 3). The South-East Asia camouflage (FS 30219 tan, FS 34102 and FS 34079 greens over FS 37038 black) in the technical order's pattern (T.O. 1-1-4's drawing, paint/make_pattern_to.py), the 20th TFW's UH; the A-10's damage mask. size: the real aircraft in metres.",
  "stores": [
   {
    "name": "pylon_R1",
@@ -425,24 +425,24 @@
   },
   "paint": {
    "tan": [
-    150,
-    124,
-    92
+    118,
+    92,
+    70
    ],
    "green": [
-    84,
-    90,
-    62
+    66,
+    72,
+    52
    ],
    "dark": [
-    50,
-    58,
-    44
+    46,
+    52,
+    40
    ],
    "black": [
-    30,
-    30,
-    32
+    24,
+    24,
+    26
    ]
   },
   "smooth": 2,
@@ -493,6 +493,11 @@
      -11.2,
      11.2,
      11.2
+    ],
+    "shade": [
+     0.88,
+     0.86,
+     0.82
     ]
    },
    {
@@ -517,7 +522,7 @@
   0.8,
   1.0
  ],
- "roughBase": 0.7,
+ "roughBase": 0.8,
  "finish": {
   "streaks": [
    {

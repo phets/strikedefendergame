@@ -10,7 +10,8 @@ format, a 1985 F-111E of the kind flown from Upper Heyford:
     gear's well shut by a plate;
   - a crew added under the canopy, the pilot on the left and the weapon systems officer on the right, with the
     cockpit's tub dark (pilots sit in this game's cockpits);
-  - its textures high-passed: its own paint job out, its panel lines and rivets kept for the bake.
+  - its textures high-passed: its own paint job out, its panel lines and rivets kept for the bake; its nose art
+    (the tiger, the chief), drawn as decals, left out.
 - **The wings as the source has them:** fully swept, 72.5°, the low-level dash.
 - **Stores of the build's own:** four swivelling pylons, three Snakeyes under each.
 
@@ -38,10 +39,11 @@ format, a 1985 F-111E of the kind flown from Upper Heyford:
 
 ## The look
 
-- **Paint:** the source's own South-East Asia camouflage, as mgg8 painted it. FS 30219 tan, FS 34102 green and FS 34079
-  dark green over FS 37038 black undersides, the radome black. `paint/make_pattern.py` draws the source's colours
-  unlit from above, below and both sides and sets each texel to the nearest of the four. Black is kept only on the
-  belly, the radome and the tail's end. A majority filter takes out its codes, its tiger and its stencils.
+- **Paint:** the South-East Asia camouflage in the technical order's own pattern: T.O. 1-1-4's drawing of the F-111
+  (its left side, top view and right side). `paint/make_pattern_to.py` reads its hatching into FS 30219 tan (dots),
+  FS 34079 dark green (single hatch) and FS 34102 green (cross-hatch). It sets each view on the airframe by two points,
+  and the right wing, swept like the left, takes the left's pattern mirrored. FS 37038 black on the undersides and
+  the radome. The paint's values are set against the battle's light like the A-10's, matte like the B-52's.
 - **Detail:** the source's own panel lines and rivets; soot round the two nozzles and grime aft.
 - **Markings:** in black, from the A-10's stencil font:
   - stars on the upper left and lower right wing;
@@ -56,9 +58,10 @@ EF-111A.
 ## Making it again
 
 ```
-blender -b --factory-startup -P assets/aircraft/f111/tools/prep_source.py -- <the download's general-dynamics-f-111.glb> <absolute path to assets/aircraft/f111/source/f111_mgg8.glb> <paint .glb>
-blender -b --factory-startup -P assets/aircraft/f111/paint/make_pattern.py -- <paint .glb> <absolute path to assets/aircraft/f111/adopt.json> <absolute path to assets/aircraft/f111/paint>
+blender -b --factory-startup -P assets/aircraft/f111/tools/prep_source.py -- <the download's general-dynamics-f-111.glb> <absolute path to assets/aircraft/f111/source/f111_mgg8.glb>
+python assets/aircraft/f111/paint/make_pattern_to.py <T.O. 1-1-4's F-111 drawing> assets/aircraft/f111/paint
 blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- <absolute path to assets/aircraft/f111/adopt.json> <CC0 folder> <absolute path to assets/aircraft/f111>
 ```
 
-The download's glTF is the zip's inner `source/` archive.
+The download's glTF is the zip's inner `source/` archive. The drawing is a private reference (Cybermodeler's copy of
+the T.O.'s page), not shipped.

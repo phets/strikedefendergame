@@ -7,9 +7,9 @@
   "height": 5.22
  },
  "triangles": {
-  "near": 23993,
-  "middle": 3606,
-  "far": 1528
+  "near": 23977,
+  "middle": 3572,
+  "far": 1517
  },
  "kinds": {
   "cockpit_dark": "black",

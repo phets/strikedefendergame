@@ -11,19 +11,20 @@ untouched, by their connected parts into the game's nodes:
 
 It adds what the model lacks, so its canopy shows a manned cockpit (pilots sit in this game's cockpits): the cockpit's
 dark interior and the crew side by side, the pilot on the left and the weapon systems officer on the right. Its
-textures go to 512 and are high-passed: their own paint job (the camouflage, the codes, the tiger) out, their panel lines
-and rivets kept for the adoption's bake. A copy with its own paint kept goes to <paint .glb>, for the camouflage's views
-(paint/make_pattern.py).
+textures go to 512 and are high-passed: their own paint job (the camouflage, the codes) out, their panel lines and
+rivets kept for the adoption's bake. The nose art (the tiger to port, the chief to starboard) is drawn as decals over
+the skin: they are left out, and the textures under their places wiped flat. The camouflage is the technical order's
+(paint/make_pattern_to.py).
 
-    blender -b --factory-startup -P prep_source.py -- <source .glb> <out .glb> <paint .glb>
+    blender -b --factory-startup -P prep_source.py -- <source .glb> <out .glb>
 
 Places here are the source's: metres, the nose to -Y, +X the aircraft's left, +Z up.
 """
 import bpy, bmesh, sys, math, os, tempfile
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
-SRC, OUT, PAINT = sys.argv[sys.argv.index("--") + 1:][:3]
+SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 bpy.context.view_layer.update()
@@ -65,6 +66,8 @@ def node_of(obj, lo, hi):
     """The game node a connected part goes to (None: left out)."""
     if gear(obj, lo, hi):
         return None
+    if obj == "af_1" and -8.5 <= lo[1] and hi[1] <= -7.2 and 1.45 <= lo[2] and hi[2] <= 2.5:
+        return None                                                   # the nose art: the tiger and the chief, decals
     if obj == "wing_port" or (obj != "fin_fillet" and (lo[0] > 3.0 or hi[0] < -3.0)):   # (its tips' lights too)
         return "wing_L" if lo[0] + hi[0] > 0 else "wing_R"           # +X is the aircraft's left
     if obj == "canopy":
@@ -183,9 +186,6 @@ def export(path):
     print("written", path)
 
 
-export(PAINT)                                                         # its own paint, for the camouflage's views
-
-
 def high_pass(im, r=5):
     """Its own paint job out (the camouflage, the tail codes, the tiger on the nose), its fine detail kept (the panel
     lines, the rivets): only what is distinctly darker than its neighbourhood (2r+1 texels) and thin (a stroke still
@@ -210,6 +210,47 @@ def high_pass(im, r=5):
     im.pixels.foreach_set(a.ravel())
 
 
+WIPE = ((-8.8, -6.0), (1.2, 2.8))                                     # the nose art's places, both sides (y, z): the tiger
+                                                                      # to port, the chief to starboard
+
+
+def wipe_triangles():
+    """{image: [uv triangles]}: the fuselage's faces over the nose art, in each face's texture."""
+    out = {}
+    fus = bpy.data.objects["fuselage"]; me = fus.data; uv = me.uv_layers[0].data
+    me.calc_loop_triangles()
+    for t in me.loop_triangles:
+        c = sum((me.vertices[v].co for v in t.vertices), Vector()) / 3
+        if not (WIPE[0][0] < c.y < WIPE[0][1] and WIPE[1][0] < c.z < WIPE[1][1]):
+            continue
+        m = me.materials[t.material_index]
+        im = next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if m and m.use_nodes else None
+        if im:
+            out.setdefault(im.name, []).append([tuple(uv[l].uv) for l in t.loops])
+    return out
+
+
+def wipe(im, tris):
+    """The nose art's texels flat (their panel lines too: a small patch, plain): the high-pass leaves its outline."""
+    w, h = im.size
+    a = np.zeros(w * h * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)
+    ys, xs = np.mgrid[0:h, 0:w]; px, py = (xs + 0.5) / w, (ys + 0.5) / h
+    for (x0, y0), (x1, y1), (x2, y2) in tris:
+        lo_x, hi_x = int(max(0, min(x0, x1, x2) * w - 2)), int(min(w, max(x0, x1, x2) * w + 3))
+        lo_y, hi_y = int(max(0, min(y0, y1, y2) * h - 2)), int(min(h, max(y0, y1, y2) * h + 3))
+        if lo_x >= hi_x or lo_y >= hi_y:
+            continue
+        X, Y = px[lo_y:hi_y, lo_x:hi_x], py[lo_y:hi_y, lo_x:hi_x]
+        d = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(d) < 1e-12:
+            continue
+        l0 = ((y1 - y2) * (X - x2) + (x2 - x1) * (Y - y2)) / d; l1 = ((y2 - y0) * (X - x2) + (x0 - x2) * (Y - y2)) / d
+        inside = (l0 >= -0.02) & (l1 >= -0.02) & (1 - l0 - l1 >= -0.02)
+        a[lo_y:hi_y, lo_x:hi_x, :3][inside] = 0.6
+    im.pixels.foreach_set(a.ravel())
+
+
+WIPES = wipe_triangles()
 TMP = tempfile.mkdtemp()
 for im in list(bpy.data.images):                                      # its textures at 512, high-passed
     if im.size[0] == 0:
@@ -217,6 +258,11 @@ for im in list(bpy.data.images):                                      # its text
     if im.size[0] > 512:
         im.scale(512, int(512 * im.size[1] / im.size[0]))
     high_pass(im)
+    if im.name in WIPES:
+        wipe(im, WIPES[im.name])
     im.filepath_raw = os.path.join(TMP, bpy.path.clean_name(im.name) + ".jpg"); im.file_format = "JPEG"
     im.save()
+    if im.packed_file:                                                # (the export takes a packed image's packed bytes:
+        im.unpack(method="REMOVE"); im.filepath_raw = os.path.join(TMP, bpy.path.clean_name(im.name) + ".jpg")
+        im.reload()                                                   # it reads the edited file instead)
 export(OUT)
