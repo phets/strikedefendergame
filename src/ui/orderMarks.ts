@@ -168,12 +168,6 @@ export function pressRing(layer: MarkLayer, v: OrderView, m: MarkStyle, at: XY):
   layer.ground.arc(at, RING_PX * v.metresPerPx(lift(v, at)), 0, 1, { rgb: m.call.rgb, width: m.call.ring, ...cased(m) });
 }
 
-/** The faint tether from a call's end stopped at the weapon's greatest length on to the cursor. */
-export function tetherMark(layer: MarkLayer, m: MarkStyle, from: XY, to: XY): void {
-  const dash = dashOf(m.call.tether);
-  layer.ground.segment(from, to, { rgb: m.call.rgb, alpha: 0.35, width: 1, ...(dash ? { dash } : {}), keep: true });
-}
-
 /** The cursor's chip at screen point `at` (the cursor's): the picked weapon `w`'s glyph and its `rounds` in a dark box,
  * lit when it is ready. */
 export function chipMarks(layer: MarkLayer, m: MarkStyle, at: Pt, w: WeaponSpec, rounds: number, isReady: boolean): void {

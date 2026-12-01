@@ -82,7 +82,7 @@ describe('the tally: a battle watched from outside its step', () => {
     const v = s.vehicles[0]!;
     v.along = 899.9;
     // A hit due now on where it will be: it lands in the next step, after the tank has driven in.
-    s.strikes.push({ id: 'kx', asset: 'pin', weapon: 'dart', laid: { start: { x: 100, y: 0 }, heading: 0, length: 0, isAtMax: false }, aims: [{ x: 100, y: 0 }], impacts: [{ x: 100, y: 0 }], at: s.time });
+    s.strikes.push({ id: 'kx', asset: 'pin', weapon: 'dart', laid: { start: { x: 100, y: 0 }, heading: 0, length: 0 }, aims: [{ x: 100, y: 0 }], impacts: [{ x: 100, y: 0 }], at: s.time });
     runTo(s, b, s.time + 0.02, t);
     expect(v.hp).toBe(0);
     expect(s.inside).toBe(1);

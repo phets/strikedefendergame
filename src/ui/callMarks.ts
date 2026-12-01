@@ -12,7 +12,7 @@
  */
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import type { WeaponSpec } from '../rules/battle';
-import { densityOf, offset, outlineOf, type Laid, type XY } from '../rules/pattern';
+import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appear, type MarkStyle } from './marks';
 
 /** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
@@ -53,11 +53,11 @@ const casedBy = (m: MarkStyle) => ({ casing: m.casing, under: m.casingAlpha, kee
 
 /** A lane: area, edge, line and ticks on the ground; the impact marks, A and B, and the aim point on the screen. */
 function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
-  const { laid, weapon: w, alpha } = call, k = m.call, p = w.pattern, dense = densityOf(p, laid), a = appear(m, `lane ${call.key}`), mpp = c.metresPerPx(lift(c, laid.start));
+  const { laid, weapon: w, alpha } = call, k = m.call, p = w.pattern, a = appear(m, `lane ${call.key}`), mpp = c.metresPerPx(lift(c, laid.start));
   const end = offset(laid.start, laid.heading, laid.length, 0), isDrawn = laid.length > 0 && p.shape !== 'salvo';
   const area = laneArea(w, laid, Math.max(w.radius, BAND_PX * mpp));
   // The area's tint (its hatching's share of colour laid in with it), then its edge.
-  const tint = k.area * alpha + (k.fill + k.fillDense * dense) * alpha * a * HATCH_SHARE;
+  const tint = k.area * alpha + (k.fill + k.fillDense) * alpha * a * HATCH_SHARE;
   polygon(layer, c, area, { rgb: k.rgb, alpha: tint, keep: true });
   layer.ground.polyline([...area, area[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
   if (isDrawn) {
@@ -69,7 +69,7 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
       layer.ground.segment(offset(laid.start, laid.heading, d, -px * mpp), offset(laid.start, laid.heading, d, px * mpp), { rgb: k.rgb, alpha, width: 1.6, ...casedBy(m) });
     }
   }
-  aimMarks(layer, c, m, call.aims, dense, alpha * 0.9);
+  aimMarks(layer, c, m, call.aims, alpha * 0.9);
   const from = c.project(lift(c, laid.start)), to = c.project(lift(c, end));
   if (isDrawn && from.isVisible && to.isVisible) {
     // A and B, each on the far side of its end from the other.
@@ -86,24 +86,24 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   layer.screen.segment({ x: to.x, y: to.y - 7 }, { x: to.x, y: to.y + 7 }, { rgb: k.core, alpha, width: 2.4, ...casedBy(m) });
 }
 
-/** The plain call: its outline tinted (denser, stronger) and stroked, or its line; its impact marks. */
+/** The plain call: its outline tinted and stroked, or its line; its impact marks. */
 function plain(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
-  const { laid, weapon: w, alpha } = call, k = m.call, outline = outlineOf(w.pattern, laid), dense = densityOf(w.pattern, laid);
+  const { laid, weapon: w, alpha } = call, k = m.call, outline = outlineOf(w.pattern, laid);
   if (outline) {
-    polygon(layer, c, outline, { rgb: k.rgb, alpha: k.fill + k.fillDense * dense * alpha, keep: true });
+    polygon(layer, c, outline, { rgb: k.rgb, alpha: k.fill + k.fillDense * alpha, keep: true });
     layer.ground.polyline([...outline, outline[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
   } else if (laid.length > 0) layer.ground.segment(laid.start, offset(laid.start, laid.heading, laid.length, 0), { rgb: k.rgb, alpha: 0.5 * alpha, width: k.line, ...casedBy(m) });
-  aimMarks(layer, c, m, call.aims, dense, alpha);
+  aimMarks(layer, c, m, call.aims, alpha);
 }
 
-/** The impact marks: closer marks brighter and bigger (the density at a glance), each on a dark edge. */
-function aimMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, aims: readonly XY[], dense: number, alpha: number): void {
-  const k = m.call, r = k.aim + k.aimDense * dense, markAlpha = alpha * (0.35 + 0.65 * dense);
+/** The impact marks, each on a dark edge (every footprint is fixed, so all at the dense size). */
+function aimMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, aims: readonly XY[], alpha: number): void {
+  const k = m.call, r = k.aim + k.aimDense;
   for (const q of aims) {
     const s = c.project(lift(c, q));
     if (!s.isVisible) continue;
     layer.screen.disc(s, r + 1, { rgb: '0,0,0', alpha: alpha * 0.8, keep: true });
-    layer.screen.disc(s, r, { rgb: k.core, alpha: markAlpha, keep: true });
+    layer.screen.disc(s, r, { rgb: k.core, alpha, keep: true });
   }
 }
 

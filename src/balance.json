@@ -237,8 +237,7 @@
         "pattern": {
           "shape": "strafe",
           "count": 30,
-          "minLength": 150,
-          "maxLength": 500,
+          "length": 150,
           "width": 12
         },
         "toImpact": 5,
@@ -307,8 +306,7 @@
         "pattern": {
           "shape": "stick",
           "count": 10,
-          "minSpacing": 15,
-          "maxSpacing": 45
+          "spacing": 15
         },
         "toImpact": 13,
         "scatter": 6,
@@ -339,8 +337,7 @@
         "pattern": {
           "shape": "cluster",
           "count": 18,
-          "minLength": 300,
-          "maxLength": 900,
+          "length": 300,
           "widthRatio": 0.4
         },
         "toImpact": 32,
@@ -440,8 +437,7 @@
         "pattern": {
           "shape": "salvo",
           "count": 4,
-          "minRadius": 30,
-          "maxRadius": 150
+          "radius": 30
         },
         "toImpact": 3.5,
         "scatter": 10,
@@ -464,8 +460,7 @@
         "pattern": {
           "shape": "salvo",
           "count": 12,
-          "minRadius": 50,
-          "maxRadius": 300
+          "radius": 50
         },
         "toImpact": 8,
         "scatter": 18,
@@ -496,8 +491,7 @@
         "pattern": {
           "shape": "stick",
           "count": 3,
-          "minSpacing": 50,
-          "maxSpacing": 100
+          "spacing": 50
         },
         "toImpact": 14,
         "scatter": 15,
@@ -512,7 +506,7 @@
       }
     }
   ],
-  "shapes": "A pattern's shape (src/rules/pattern.ts), drawn from the press to the release within its limits: stick {count, minSpacing, maxSpacing} | cluster {count, minLength, maxLength, widthRatio} | point {} | salvo {count, minRadius, maxRadius} | strafe {count, minLength, maxLength, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s.",
+  "shapes": "A pattern's shape (src/rules/pattern.ts) and its fixed size, m (the owner, 2026-12-01: every impact area is fixed; the player only places it at the press and turns it with the drag): stick {count, spacing} | cluster {count, length, widthRatio} | point {} | salvo {count, radius} | strafe {count, length, width} | barrage {count, length, width}. approach: the asset's heading for a click, degrees clockwise from north. A weapon's guided {lead, standOff, speed}: its aircraft appears lead s before launch and launches standOff m short of its target; the missile follows its target at speed m/s.",
   "look": {
     "about": "The look on the Geisa patch (src/lookMain.ts) lays these over the table: the owner chose vehicles about 1.5 times life there, 2026-11-25 (about 10 m long, a body of 5.7 m radius).",
     "column": {

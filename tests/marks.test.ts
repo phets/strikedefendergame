@@ -134,7 +134,7 @@ describe('the marks over the scene', () => {
     wear('console');
     const boxX = (rig: ReturnType<typeof orderRig>) => { const r = markRecorder(); settled(() => { r.layer.begin(); rig.orders.over(r.layer); }); return middleOf(r.drawn.find(s => s.kind === 'rect' && s.ink.rgb === '20,10,0')!).x; };
     // A call running up the screen at x = 640: a mark to its right sends the window left, one to its left, right.
-    const laid = { start: { x: 0, y: -50 }, heading: 0, length: 100, isAtMax: false };
+    const laid = { start: { x: 0, y: -50 }, heading: 0, length: 100 };
     expect(boxX(orderRig(0, [{ x: 60, y: 0 }], laid))).toBeLessThan(620);
     expect(boxX(orderRig(0, [{ x: -60, y: 0 }], laid))).toBeGreaterThan(660);
   });
@@ -191,13 +191,13 @@ describe('the marks over the scene', () => {
 
 /** A page for the orders: `queued` calls ordered (3 s, 6 s, 9 s to go, side by side; or the one `laid`), the other
  * marks at `others`, a strafe picked, one of our units and a pass under fire for a call being drawn. */
-function orderRig(queued: number, others: { x: number; y: number }[] = [], laid?: { start: { x: number; y: number }; heading: number; length: number; isAtMax: boolean }) {
+function orderRig(queued: number, others: { x: number; y: number }[] = [], laid?: { start: { x: number; y: number }; heading: number; length: number }) {
   const listeners: Record<string, (e: unknown) => void> = {};
   const el = { addEventListener: (type: string, f: (e: unknown) => void) => { listeners[type] = f; }, setPointerCapture: () => {} };
   page.window = { addEventListener: () => {} };
   const weapon = balance.assets[0]!.weapon as unknown as WeaponSpec;
   const pass = { from: { x: -300, y: 0 }, to: { x: 300, y: 0 }, heading: Math.PI / 2, path: Array.from({ length: 31 }, (_, k) => ({ x: -300 + 20 * k, y: 0 })), hot: [{ from: 100, to: 200, by: [{ id: 'v1', at: { x: -150, y: 60 } }] }], loss: 30, isDown: false, impactIn: 5 };
-  const pending = laid ? [{ laid, aims: [], inS: 4, name: 'HOG 11' }] : Array.from({ length: queued }, (_, k) => ({ laid: { start: { x: -200 + 100 * k, y: -100 }, heading: Math.PI / 2, length: 80, isAtMax: false }, aims: [{ x: -190 + 100 * k, y: -100 }], inS: 2.5 + 3 * k, name: 'HOG 11' }));
+  const pending = laid ? [{ laid, aims: [], inS: 4, name: 'HOG 11' }] : Array.from({ length: queued }, (_, k) => ({ laid: { start: { x: -200 + 100 * k, y: -100 }, heading: Math.PI / 2, length: 80 }, aims: [{ x: -190 + 100 * k, y: -100 }], inS: 2.5 + 3 * k, name: 'HOG 11' }));
   const context: OrderContext = {
     ...ground, groundAt: (px, py) => ({ x: (px - 640) / 2, y: (360 - py) / 2, z: 0 }), metresPerPx: () => 0.5, readiness: () => 1, readyIn: () => 0, approach: () => 0, order: () => {}, target: () => null,
     forecast: () => pass, friendly: () => [{ at: { x: 60, y: 10 }, loss: 20, isDown: true }], rounds: () => 2, callsign: () => 'HOG 11', others: () => others,
