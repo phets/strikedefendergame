@@ -19,10 +19,11 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
 import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
-import { branchCourse, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
+import { branchCourse, columnCourses, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
 /** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem). */
 const STEM = { color: new THREE.Color(0.46, 0.34, 0.18), roughness: 0.38, metalness: 1 } as const;
@@ -165,8 +166,10 @@ export function buildTreeStand(steps: number): TreeStand {
     for (const path of ['a', 'b'] as const) {
       const first = at.lens({ path, k: 0 }), last = at.lens({ path, k: steps - 1 });
       set(couplings[path], tube(branchCourse(at.fork, first)));
-      // (A column runs behind its lenses: through them, it showed across their faces.)
-      set(columns[path], tube([first, { u: first.u, v: (first.v + last.v) / 2 }, { u: last.u, v: last.v + 1e-4 }], -0.016));
+      // (A column a stem between each lens and the next, rim to rim: none crosses a lens.)
+      const parts = columnCourses(at, path, steps).map(c => tube(c));
+      set(columns[path], parts.length ? mergeGeometries(parts) : tube([last, { u: last.u, v: last.v + 1e-4 }]));
+      for (const g of parts) g.dispose();
     }
     for (const l of lenses) {
       const p = at.lens(l.id), q = at.hook(l.id);
