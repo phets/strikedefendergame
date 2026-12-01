@@ -209,7 +209,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
-  const marks = groundMarks(scene, heightAt, isAntiAir), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
+  // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
+  const marks = groundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).

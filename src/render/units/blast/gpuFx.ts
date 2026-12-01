@@ -27,7 +27,7 @@ export interface Particle { pid: N; seed: N; scale: N; age: N; origin: N<'vec3'>
  * four numbers for the fragment. */
 export interface Placed { at: N<'vec3'>; size: N; life: N; tail?: N<'vec3'>; turn?: N; data: N<'vec4'>; aspect?: N }
 /** What a layer's fragment function is given: the quad's point (−1 … 1, y up), its life share, its data, and whether
- * its effect went off on water (`wet`, 0 or 1). */
+ * its effect went off on water (`wet`: 0 on land, 1 on water, 2 on water keeping its column). */
 export interface Pixel { q: N<'vec2'>; life: N; data: N<'vec4'>; wet: N }
 /** A fragment's premultiplied colour, its coverage, and the light it gives the glare (none: no glare). */
 export interface Shade { rgb: N<'vec3'>; a: N; glow?: N<'vec3'> }
