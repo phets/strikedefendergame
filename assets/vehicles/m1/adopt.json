@@ -165,7 +165,7 @@
   },
   {
    "kind": "text",
-   "height": 0.095,
+   "height": 0.08,
    "stroke": 0.2,
    "align": "centre",
    "colour": [
@@ -177,7 +177,7 @@
    "text": "3AD 2-32",
    "at": [
     -0.68,
-    0.86
+    0.74
    ],
    "where": {
     "y": [
@@ -196,7 +196,7 @@
   },
   {
    "kind": "text",
-   "height": 0.09,
+   "height": 0.08,
    "stroke": 0.2,
    "align": "centre",
    "colour": [
@@ -208,7 +208,7 @@
    "text": "B-23",
    "at": [
     0.74,
-    0.86
+    0.74
    ],
    "where": {
     "y": [
