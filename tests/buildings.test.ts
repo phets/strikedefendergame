@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
-import { hpOf, hurtBuildings, isStanding, stageOf, structuresOf, type BuildingsSpec, type Structure } from '../src/rules/buildings';
+import { hpOf, hurtBuildings, isStanding, stageOf, structureAt, structuresOf, type BuildingsSpec, type Fallen, type Structure } from '../src/rules/buildings';
 import { isFree } from '../src/rules/ground';
 import { routeOf } from '../src/rules/road';
 
@@ -20,20 +20,26 @@ describe('a building’s hit points and damage', () => {
   it('come from its floor area, capped', () => {
     expect(hpOf(160, T)).toBe(Math.round(T.base + T.perFloor * 160));
     expect(hpOf(1e6, T)).toBe(T.cap);
-    expect(structuresOf([[10, 20, 6, 160, 7]], T)).toEqual([{ index: 7, x: 10, y: 20, reach: 6, hp: hpOf(160, T) }]);
+    const list = structuresOf([[10, 20, 6, 160, 7]], T);
+    expect(list).toEqual([{ index: 7, x: 10, y: 20, reach: 6, hp: hpOf(160, T) }]);
+    // Looked up by index, the same object each time.
+    expect(structureAt(list, 7)).toBe(list[0]);
+    expect(structureAt(list, 8)).toBeUndefined();
   });
   it('take a burst that reaches the footprint, times the structure factor, and report what fell', () => {
-    const list: Structure[] = [{ index: 1, x: 0, y: 0, reach: 8, hp: 300 }, { index: 2, x: 100, y: 0, reach: 8, hp: 300 }], wrecks = {};
+    const list: Structure[] = [{ index: 1, x: 0, y: 0, reach: 8, hp: 300 }, { index: 2, x: 100, y: 0, reach: 8, hp: 300 }], wrecks = {}, fallen: Fallen = {};
     // A 30 m burst 35 m off the middle reaches an 8 m footprint; the far house is untouched.
-    expect(hurtBuildings(list, wrecks, { x: 35, y: 0 }, 30, 110, 1)).toEqual([]);
+    expect(hurtBuildings(list, wrecks, fallen, 12, { x: 35, y: 0 }, 30, 110, 1)).toEqual([]);
     expect(wrecks).toEqual({ 1: 110 });
-    expect(hurtBuildings(list, wrecks, { x: 35, y: 0 }, 30, 110, 0.25)).toEqual([]);
+    expect(hurtBuildings(list, wrecks, fallen, 12, { x: 35, y: 0 }, 30, 110, 0.25)).toEqual([]);
     expect(wrecks).toEqual({ 1: 137.5 });
-    expect(hurtBuildings(list, wrecks, { x: 0, y: 0 }, 30, 200, 1)).toEqual([1]);
+    expect(hurtBuildings(list, wrecks, fallen, 12, { x: 0, y: 0 }, 30, 200, 1)).toEqual([1]);
     expect(isStanding(list, wrecks, 1)).toBe(false);
+    // Its fall kept for the picture: when, and the burst's point.
+    expect(fallen).toEqual({ 1: { t: 12, x: 0, y: 0 } });
     expect(isStanding(list, wrecks, 2)).toBe(true);
     // The anti-radar missile's factor is 0: never a building.
-    expect(hurtBuildings(list, wrecks, { x: 100, y: 0 }, 30, 999, 0)).toEqual([]);
+    expect(hurtBuildings(list, wrecks, fallen, 12, { x: 100, y: 0 }, 30, 999, 0)).toEqual([]);
   });
   it('show their stages by the share of hit points left', () => {
     const st: Structure = { index: 3, x: 0, y: 0, reach: 5, hp: 100 }, t: BuildingsSpec = { ...T, damaged: 0.6, burning: 0.25 };
@@ -84,6 +90,9 @@ describe('a destroyed building in the battle', () => {
     for (let k = 0; k < 900 * 50 && isStanding(b.structures, s.wrecks, 5); k++) step(s, b);
     expect(isStanding(b.structures, s.wrecks, 5)).toBe(false);
     expect(s.units[0]!.hp).toBe(0);
+    // Worn down, not burst: its fall has a time and no point to throw it from.
+    expect(s.fallen[5]).toMatchObject({ x: null, y: null });
+    expect(s.fallen[5]!.t).toBeGreaterThan(0);
   });
 
   it('is copied with the battle, so a forecast never changes the real one', () => {
