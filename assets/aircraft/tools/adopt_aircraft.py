@@ -32,6 +32,11 @@ REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0
 # "texelBoost": {kind: factor}: the faces of that kind given factor times the texels along each side (a nozzle seen
 # close behind); "texelBoostWhere": [{"where": {"ax"|"x"|"y"|"z": [lo, hi]}, "k": factor}]: the faces in a region
 # (a fin carrying its code)
+# "sharpAngle": degrees (35 if unset): edges sharper than this shade as creases (a print model's shallow ones: lower)
+# "weightedNormals": true: each vertex's normal from its largest faces (flat panels stay flat where a print model's
+# long thin triangles shaded in patches)
+# "bakeApart": [node, ...]: parts that move (a rotor at rest) kept far off while the occlusion bakes: they occlude
+# nothing, their own texels the same
 SHARED = CFG.get("atlas") == "shared"
 if SHARED:
     REGIONS = {"near": (0, 0, SIZE, SIZE)}
@@ -500,7 +505,13 @@ for lvl in ("near", "middle", "far"):
         for k_, v in EXTRAS[nm].items():
             o[k_] = v
         o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
-        o.data.set_sharp_from_angle(angle=math.radians(35))
+        o.data.set_sharp_from_angle(angle=math.radians(CFG.get("sharpAngle", 35)))   # (a print model's shallow creases: lower)
+        if CFG.get("weightedNormals"):                                # flat panels kept flat: each vertex's normal from its
+            bpy.context.view_layer.objects.active = o                     # largest faces (a print model's long thin triangles
+            wn = o.modifiers.new("wn", "WEIGHTED_NORMAL"); wn.mode = "FACE_AREA"; wn.keep_sharp = True   # shade in patches)
+            dg = bpy.context.evaluated_depsgraph_get()
+            new_ = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            o.modifiers.clear(); old_ = o.data; o.data = new_; new_.name = old_.name; bpy.data.meshes.remove(old_)
         if "UVMap" not in o.data.uv_layers:
             o.data.uv_layers.new(name="UVMap")
         by[nm] = o; objs.append(o)
@@ -821,7 +832,12 @@ def bake(kind, name, colour, samples, **kw):
             o.select_set(True)
             o.data.uv_layers.active = o.data.uv_layers["UVMap"]; o.data.uv_layers["UVMap"].active_render = True
         bpy.context.view_layer.objects.active = objs[0]
+        apart = [o for o in objs if kind == "AO" and o.name.split(".")[0][len(lvl) + 1:] in CFG.get("bakeApart", [])]
+        for o in apart:                                               # parts that move (a rotor at rest) occlude nothing:
+            o.location.z += 100.0                                     # far off while the occlusion bakes, its texels the same
         bpy.ops.object.bake(type=kind, margin=6, use_clear=first, **kw)
+        for o in apart:
+            o.location.z -= 100.0
         first = False
     print("baked", name)
 
@@ -1121,9 +1137,9 @@ if DISCS:                                                             # the disc
 for o in SRC:
     bpy.data.objects.remove(o, do_unlink=True)
 ALL = [o for lvl in LEVELS.values() for o in lvl[1]]
-for o in ALL:
-    if "src" in o.data.uv_layers:
-        o.data.uv_layers.remove(o.data.uv_layers["src"])
+for o in ALL:                                                         # only the atlas's uv: a source's own (its first
+    for l_ in [l_.name for l_ in o.data.uv_layers if l_.name != "UVMap"]:   # "src", a second one too) would be exported
+        o.data.uv_layers.remove(o.data.uv_layers[l_])                     # before it, as TEXCOORD_0
     o.data.materials.clear()
 root["size"] = CFG["size"]
 root["credit"] = CFG["credit"]
