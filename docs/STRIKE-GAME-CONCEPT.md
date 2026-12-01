@@ -78,6 +78,57 @@ shows each aircraft's hit points. Whether anything can repair one is an open ide
 - **The player sees every enemy, always [his answer]:** each vehicle is visible from the moment it enters the map.
   The challenge is priority and lead, never finding the enemy.
 
+## Buildings: everything drawn can be destroyed
+
+**The owner's rule of 2026-12-01:** "We WILL have to implement destruction of buildings." Also **no cheating scenery:**
+nothing on the map may look destructible and not be. He approved the design that follows (Gameplay's game-design
+review, in the PR that wrote it here), and with it two choices: landmarks are destructible too, and the roads stay
+open under rubble.
+
+**Which buildings, and by what**
+- **Every building drawn in a mission's hi-fi patch** can be destroyed, not only the houses the paratroopers and the
+  enemy's squads use.
+- **Landmarks are destructible too,** each with its own collapse: a church, the Brocken's station. Nothing outside the
+  patch changes; no battle reaches it.
+- **Damage:** a building takes damage from the same burst as a vehicle. Every building whose footprint lies inside a
+  hit's radius takes the hit's damage times the weapon's **structure factor**, its own column in the balance table:
+  - big bombs level blocks;
+  - artillery wears a house down;
+  - the cannon and the TOW only chip it;
+  - the anti-radar missile never hits a building.
+- **The enemy's guns,** firing at our paratroopers in a house, wear that house down too.
+- **Hit points come from size:** the building's floor area (footprint × storeys), baked from the area's outlines,
+  with a cap.
+- **No dice:** every number is in the balance table and set with the bot tables.
+
+**What destruction does**
+- **The stages:** intact, then **damaged**, **burning** and **destroyed** as its hit points fall. Only "destroyed"
+  changes the rules; the others are the picture.
+- **An enemy nest dies with its house,** and pays as a kill. Levelling the house is a second way to clear a nest
+  besides picking it.
+- **A destroyed house is nobody's place:**
+  - a BMP-2's squad can't take it, so demolishing houses ahead of a carrier denies its nests;
+  - our paratroopers can't land in it.
+- **Our paratroopers die if their house falls,** whether to our own strikes (friendly fire, as for all our units) or to
+  the enemy's guns.
+- **What doesn't change:**
+  - **positions:** a position's hold depends on the enemy in it, not on its houses;
+  - **cover:** it stays the forest's;
+  - **roads:** they stay open under rubble, so the columns' routes never change;
+  - **money:** no pay for a building, only for what was in it.
+- **The bots know the rule,** and the town missions' tables are re-run with it.
+
+**What it looks like**
+- **The stages drawn:**
+  - **damaged:** scorched walls, a holed roof;
+  - **burning:** fire and smoke at the roof line;
+  - **destroyed:** stumps of wall and a rubble pile, after a short collapse in a burst of dust, with its sound.
+- **A landmark** has its own damaged and ruined models.
+- **Built to the frame budget:**
+  - a stage change costs the picture one entry in a table, not new geometry;
+  - the rubble is one instanced draw;
+  - fire is capped at a dozen buildings at once, with older ones smouldering.
+
 ## Money
 
 - **Earned by knocking out enemies, plus a fixed sum for every wave survived [his answer]**; the wave's sum is what
