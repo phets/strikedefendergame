@@ -35,12 +35,14 @@ const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => { let g = graphs.get(c.area); if (!g) graphs.set(c.area, (g = roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads))); return g; };
 /** The building places of a chapter's area (paratroopers' houses: tools/bake/houses.ts). */
 const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
+/** The buildings a battle can destroy, of a mission's patch (structures.json: tools/bake/structures.ts). */
+const structuresOf = (c: Chapter, m: Mission) => (JSON.parse(readFileSync(`areas/${c.area}/structures.json`, 'utf8')) as { patches: Record<string, [number, number, number, number, number][]> }).patches[m.patch ?? c.patch] ?? [];
 const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner'];
 
 /** One run of mission `m`: won or not, and each condition's figure and whether it was met. */
 export function runMission(m: Mission, c: Chapter, how: Strategy, seed: number, withUpgrade: boolean) {
   const had = [...OUTER.roster.start, ...(m.expects ?? [])], table = withUpgrade && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
-  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...asFlagged(m), seed }, had, placesOf(c), groundOf(c)), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...asFlagged(m), seed }, had, placesOf(c), groundOf(c), structuresOf(c, m)), t = newTally(s);
   for (let k = 0; k < LIMIT_S * 50 && !outcomeOf(s, m); k++) { step(s, b); watch(t, s, b); if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how); }
   return { won: outcomeOf(s, m) === 'won', figures: m.stars.map(q => figureOf(t, q)), met: m.stars.map(q => isMet(t, q)) };
 }

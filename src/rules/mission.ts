@@ -14,6 +14,7 @@
  */
 import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
 import { placesNear, PLACE_REACH } from './ground';
+import { structuresOf, type StructureRow } from './buildings';
 import { withHeights } from './climb';
 import { withCover } from './cover';
 import { LAND } from '../area/area';
@@ -130,11 +131,14 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
 /** Mission `m` ready to play on the roads `g`: its balance and its battle at the start. Every wave's entry must reach
  * the position by road (a route lost would shift the waves onto the wrong roads). Of the area's `places` (its
  * houses.json), those near its routes are the battle's building places for paratroopers (src/rules/ground.ts).
- * The area's `ground` gives each route its climbs and its stretches under trees (routesOnGround). */
-export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = [], ground?: Ground): { balance: Balance; battle: Battle } {
+ * The area's `ground` gives each route its climbs and its stretches under trees (routesOnGround). `structures` are the
+ * mission's patch's buildings (the area's structures.json): the battle's buildings, which its strikes can destroy
+ * (src/rules/buildings.ts). */
+export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = [], ground?: Ground, structures: readonly StructureRow[] = []): { balance: Balance; battle: Battle } {
   const balance = missionBalance(b, m, unlocked), routes = routesOnGround(routesOf(g, balance), balance, ground);
   if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
   balance.spots = placesNear(routes, places, PLACE_REACH);
+  if (balance.buildings) balance.structures = structuresOf(structures, balance.buildings);
   return { balance, battle: newBattle(routes, balance, m.seed) };
 }
 

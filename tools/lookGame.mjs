@@ -5,7 +5,7 @@
 // script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
 // rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
 // (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -21,6 +21,18 @@ const OUT = 'dist/look-game-build';
   if (missing.length) {
     console.error(`look game: ${missing.length} packed file(s) the game names are missing here: ${missing.join(', ')}.
 Run npm run pack:copy -- <a checkout that has them>, or npm run pack:assets (needs toktx).`);
+    process.exit(1);
+  }
+}
+// Every area a chapter plays has its sand table's baked picture (packed/relief/<area>.ktx2 and .json, from
+// assets/relief by npm run pack:assets): the code finds them by folder, not by name, so a missing one was not caught
+// above, and the table quietly fell back to the old plaster paint (the Harz's, 2026-12-01).
+{
+  const outer = JSON.parse(readFileSync('src/missions/outer.json', 'utf8')).chapters.map(c => JSON.parse(readFileSync(`src/missions/${c}/chapter.json`, 'utf8')).area);
+  const lacking = [...new Set(outer)].flatMap(a => ['ktx2', 'json'].map(e => `packed/relief/${a}.${e}`)).filter(f => !existsSync(f));
+  if (lacking.length) {
+    console.error(`look game: the sand table's baked pictures are missing here: ${lacking.join(', ')}.
+Run npm run pack:assets (needs toktx), or npm run pack:copy -- <a checkout that has them>.`);
     process.exit(1);
   }
 }

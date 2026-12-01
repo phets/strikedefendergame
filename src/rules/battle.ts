@@ -17,11 +17,12 @@ import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern'
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import { dismountSquads, type DismountSpec } from './dismount';
 import { isInSmoke, setOffSmoke, type Smoke, type SmokeSpec } from './smoke';
-import { dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { collapseHouses, dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
+import { hurtBuildings, type BuildingsSpec, type Structure, type Wrecks } from './buildings';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
@@ -41,7 +42,10 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   picks?: number;
   /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
    * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
-  drop?: DropSpec }
+  drop?: DropSpec;
+  /** Its share of its damage that a building takes (src/rules/buildings.ts; the owner's destruction rule of
+   * 2026-12-01): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
+  structure?: number }
 
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
 export interface DropSpec { row: string; glide: number; cost: number }
@@ -170,6 +174,10 @@ export interface Balance {
    * spots move to the mission's files with the outer loop). */
   units?: UnitRow[];
   spots?: Spot[];
+  /** The buildings' numbers (src/rules/buildings.ts), and the battle's own buildings: every building of its mission's
+   * patch, set at its start (src/rules/mission.ts startMission; the page: src/game/app.ts). */
+  buildings?: BuildingsSpec;
+  structures?: Structure[];
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -281,6 +289,9 @@ export interface Battle {
   beaten: number[];
   /** The waves called early (src/rules/earlyCall.ts), by number. */
   called: number[];
+  /** The damage done so far to its buildings, by building index (src/rules/buildings.ts); a building whose damage
+   * reaches its hit points is destroyed. */
+  wrecks: Wrecks;
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -300,7 +311,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [] };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {} };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -607,7 +618,7 @@ export function step(s: Battle, b: Balance): void {
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
     // Paratroopers land (each glides to a building, or is lost); anything else bursts.
-    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id); });
+    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
@@ -673,7 +684,7 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
     }
     const w = weaponOfAsset(s, m.asset), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
-    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id); done.add(m.id); continue; }
+    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id, w.structure ?? 1); done.add(m.id); continue; }
     m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
   }
   s.missiles = s.missiles.filter(m => !done.has(m.id));
@@ -711,10 +722,12 @@ function fireAa(s: Battle, b: Balance): void {
 
 /** A hit bursts at `p` with its weapon's area (radius `radius`) and damage: every vehicle whose body (radius `body`) the area
  * touches loses all of the damage, the same anywhere inside (the owner, 2026-11-29: flat inside the footprint); a
- * vehicle it knocks out keeps `by`, the order it came from.
+ * vehicle it knocks out keeps `by`, the order it came from. Every building whose footprint it reaches takes the damage
+ * times the weapon's `structure` factor, and one it destroys takes down the nest or the team in it
+ * (src/rules/buildings.ts).
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. */
-function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string): void {
+function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number): void {
   s.bursts.push({ x: p.x, y: p.y, t: s.time, radius });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
@@ -727,6 +740,9 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
   setOffSmoke(s, p, v => vehiclePlace(s, v), v => typeOf(s.cfg, v));
   // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
   hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
+  // The buildings it reaches (the owner, 2026-12-01: everything drawn can be destroyed).
+  const gone = hurtBuildings(s.cfg.structures, s.wrecks, p, radius, damage, structure);
+  if (gone.length) collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */
