@@ -8,5 +8,6 @@
   "thrift": { "label": "SPEND", "picto": "cond-thrift" },
   "multiKill": { "label": "MULTI", "picto": "cond-multi" },
   "early": { "label": "EARLY", "picto": "cond-time" },
-  "overlap": { "label": "AT ONCE", "picto": "cond-line" }
+  "overlap": { "label": "AT ONCE", "picto": "cond-line" },
+  "spareTown": { "label": "SPARE TOWN", "picto": "cond-town" }
 }

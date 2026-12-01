@@ -116,6 +116,14 @@ export function isSpotStanding(s: Battle, id: string): boolean {
   return sp?.building === undefined || isStanding(s.cfg.structures, s.wrecks, sp.building);
 }
 
+/** Whether building `index` has held an enemy nest or our team, standing or not (a house never held is empty: the
+ * spare-the-town star counts the empty ones destroyed; a nest knocked out by the salvo that then levels its house
+ * still made it the nest's house). Both stay in the battle's lists once down. */
+export function isHeld(s: Battle, b: Balance, index: number): boolean {
+  const spots = (b.spots ?? []).filter(sp => sp.building === index).map(sp => sp.id);
+  return spots.some(id => s.units.some(u => u.spot === id) || s.vehicles.some(v => v.spot === id));
+}
+
 /** Buildings `indices` just destroyed (src/rules/buildings.ts): the enemy nest in one dies, knocked out by `by` (the
  * battle pays it through `knockOut`), and our team in one is lost. */
 export function collapseHouses(s: Battle, b: Balance, indices: readonly number[], by: string, knockOut: (v: Vehicle) => void): void {

@@ -94,3 +94,25 @@ describe('a destroyed building in the battle', () => {
     expect(s.wrecks[6]).toBe(10);
   });
 });
+
+describe('the empty houses destroyed (the spare-the-town star)', () => {
+  const road = routeOf([[4000, 0], [0, 0]]);
+  /** House 5 holds a place by the road; houses 7 and 8 are no one's place, beside it. */
+  const spots = [{ id: 'h0', x: 2000, y: 60, heading: 0, kind: 'building' as const, building: 5 }];
+  const structures: Structure[] = [{ index: 5, x: 2000, y: 60, reach: 6, hp: 100 }, { index: 7, x: 2030, y: 60, reach: 6, hp: 100 }, { index: 8, x: 3000, y: 900, reach: 6, hp: 100 }];
+  const table: Balance = { ...SHIPPED, fleet: { start: ['heavy'] }, spots, structures, position: { x: 0, y: 0, radius: 100, hold: 1e9, drain: 0 }, entries: [[4000, 0]],
+    waves: { first: 1e9, every: 1e9, mixes: [[]], growth: [], bonus: 0, bonusGrowth: 0, last: 1 } };
+
+  it('counts each empty house that falls, never a held one', () => {
+    const s = newBattle([road], table, 1);
+    // A nest stands in house 5: levelling it costs nothing; house 7 beside it is empty and counts.
+    s.vehicles.push({ id: 'n', type: 'nest', route: 0, slot: 0, along: 0, hp: 120, reloadAt: 0, wave: 0, at: { x: 2000, y: 60 }, spot: 'h0' });
+    const heavy = s.fleet.find(a => a.id === 'heavy')!;
+    expect(orderStrike(s, heavy, heavy.weapon, { x: 2015, y: 60 }, { x: 2015, y: 60 })).toBe(true);
+    run(s, table, heavy.weapon.toImpact + 1);
+    expect(isStanding(table.structures, s.wrecks, 5)).toBe(false);
+    expect(isStanding(table.structures, s.wrecks, 7)).toBe(false);
+    expect(isStanding(table.structures, s.wrecks, 8)).toBe(true);
+    expect(s.razed).toBe(1);
+  });
+});
