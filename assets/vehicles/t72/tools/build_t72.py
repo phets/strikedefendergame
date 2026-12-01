@@ -371,7 +371,9 @@ def turret(detail, far=False):
         b.cyl((0.42, -0.20, TURRET_TOP - 0.12), (0, 0, 1), 0.40, 0.16, 6, "paint", cap0=None, cap1=True)
         return b
     if detail:
-        number_panel(b, "number_left", 270); number_panel(b, "number_right", 90); number_panel(b, "number_rear", 180, 14)
+        # the number's panels high on the turret's sides and back, clear of the deck's stowage (as the period's T-72s), within one ring band (0.40-0.61) so they cannot sink into its crease
+        number_panel(b, "number_left", 270, z0=0.42, z1=0.60); number_panel(b, "number_right", 90, z0=0.42, z1=0.60)
+        number_panel(b, "number_rear", 180, 14, z0=0.42, z1=0.60)
         b.box((-0.55, 0.50, TURRET_TOP - 0.02), (0.34, 0.42, 0.26), "paint")
         b.box((-0.55, 0.72, TURRET_TOP + 0.04), (0.20, 0.03, 0.10), "glass", faces=("front",))
         b.cyl((0.42, -0.20, TURRET_TOP - 0.03), (0, 0, 1), 0.42, 0.13, 18, "paint", cap0=None, cap1=True)
