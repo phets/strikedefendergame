@@ -88,7 +88,7 @@ const HEAT = { white: [2.4, 1.4, 0.35], orange: [1.9, 0.34, 0.02], red: [0.5, 0.
 const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** One blast as the picture keeps it: where, when it goes off (its strike's ripple added), what struck, its seed. */
-interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean }
+interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean; keepsColumn?: boolean }
 
 /** A layer of instanced quads with a colour (rgb) and a strength or heat (a) each. */
 function layer(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, flat: boolean, order: number) {
@@ -165,7 +165,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const puffs: LoosePuff[] = [];
-  const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false };
+  const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false, keepsColumn: false };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCam = new THREE.Vector3();
   let level: BoomLevel = 'full', shakePx = 0, punch = 0, dip = 0;
 
@@ -272,7 +272,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // The GPU explosion (blast/blasts.ts): flash, white-hot core, fireball, sparks, chunks, the crown of earth, the
       // tall column with its embers, the ground fires, the scorch and the light on the ground.
       // (A carpet's two dozen blasts a quarter of the sparks each, a bomb stick's half: all of them read as fireworks.)
-      Object.assign(spot, { x: b.x, y: b.y, z: g, t: b.t, seed: b.seed, width: D * BLAST_SCALE, sparks: b.kind === 'carpet' ? 0.25 : b.kind === 'bomb' ? 0.5 : 1, wet: !!b.isWet });
+      Object.assign(spot, { x: b.x, y: b.y, z: g, t: b.t, seed: b.seed, width: D * BLAST_SCALE, sparks: b.kind === 'carpet' ? 0.25 : b.kind === 'bomb' ? 0.5 : 1, wet: !!b.isWet, keepsColumn: !!b.keepsColumn });
       fx.add(spot, camera);
       // The dust ring the blast leaves on the ground, hanging.
       if (!isLeast && age > SHOCK.s * 0.6 && age < SHOCK.dust) { const f = (age - SHOCK.s * 0.6) / SHOCK.dust; flat(rings, b.x, b.y, D * BLAST_SCALE * (SHOCK.reach + 0.4 * f), 0.36, 0.3, 0.22, (b.kind === 'carpet' ? 0.15 : 0.3) * (1 - f)); }
@@ -381,8 +381,9 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);
         // (Its pop on the water a water blast too: drawn as a land one, it scattered ground fires over the water round
-        // the wreck and threw a crown of dark earth jets, the "hair" round it, 2026-12-01.)
-        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.x, u.y), isWet: isWater(u.x, u.y) });
+        // the wreck and threw a crown of dark earth jets, the "hair" round it, 2026-12-01. Its smoke column kept: the
+        // wreck burns afloat as on land, the lead the same day.)
+        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true });
         kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
         // (Now and then, at the water, its fuel spilt and burning on the water as it pops.)
         const slick = slickAt(u.x, u.y, isWater, heightAt, slickChance);
