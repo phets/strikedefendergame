@@ -34,7 +34,10 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: { x0: number; y0: number; size: number } }, mx = patch.box.x0 + patch.box.size / 2, my = patch.box.y0 + patch.box.size / 2;
   const reach = Math.max(...[[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, y]) => Math.hypot(x! - mx, y! - my))) + 100;
   const look = await lookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
-  const w = box.x1 - box.x0, h = box.y1 - box.y0, width = w >= h ? long : Math.round((long * w) / h), height = w >= h ? Math.round((long * h) / w) : long;
+  // (Each side a multiple of 4: the picture is packed in 4-by-4 blocks (BC7 and the like), and the Harz's 1,565 rows made
+  // the GPU refuse it, its table drawn blank, 2026-12-01.)
+  const four = (n: number) => Math.max(4, Math.round(n / 4) * 4);
+  const w = box.x1 - box.x0, h = box.y1 - box.y0, width = four(w >= h ? long : (long * w) / h), height = four(w >= h ? (long * h) / w : long);
   // Lit as the world is (the lead, 2026-11-28: the sand table's bake and the world laid into it under one light, so
   // the table has one grading and the edge of the world laid in is only a change of detail): the day's sun, its sky's
   // fill and the terrain's own shadows, over the whole box (one map, not the battle's cascades), every light at LIT of
