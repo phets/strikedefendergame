@@ -25,7 +25,7 @@ describe('the marks after the tone map', () => {
     const marks = { gpu: markLayer({ x0: 0, y0: -3200, size: 6400 }, emptyAtlas()).gpu, u: markUniforms() };
     const overlay = { scene: new THREE.Scene(), camera: new THREE.OrthographicCamera() };
     const post = dayPost(renderer(), new THREE.Scene(), new THREE.PerspectiveCamera(), overlay, marks);
-    for (const o of [{ ao: true, traa: true }, { ao: false, traa: true }, { ao: false, traa: false }, { ao: false, traa: false, fxaa: true }, { ao: false, traa: false, sharpen: true }]) {
+    for (const o of [{ ao: true, traa: true }, { ao: false, traa: true }, { ao: false, traa: false }, { ao: false, traa: false, fxaa: true }, { ao: false, traa: false, sharpen: true }, { ao: false, traa: false, sharpen: true, fxaa: true }]) {
       post.configure(o);
       expect(post.output.transformed).toBe(false);
       // (The marks' picture over the tone-mapped one, not the tone map over the marks.)
