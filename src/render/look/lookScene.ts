@@ -30,6 +30,8 @@ import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { SUMMITS, summit } from '../houses/summit';
+import { dam, type Dam } from '../houses/dam';
+import { DAM_SITES } from '../houses/damSites';
 import { steadyShadowPass } from './steadyShadowPass';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
@@ -348,6 +350,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   }
   // (The drawn roofs' tops: none until the houses are built.)
   let roofTopAt: (x: number, y: number) => number | null = () => null;
+  /** The patch's dam, if it has one (dam.ts). */
+  let standing: Dam | null = null;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -359,8 +363,12 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // A patch's summit (the Brocken's station of 1985, summit.ts): the map's buildings inside its wall left out, its own
     // structures drawn in their place. (Left out with a warning if its model does not load: the map's houses stand.)
     const top = SUMMITS[at.patch] ? await summit(new URL(`../../../packed/${SUMMITS[at.patch]!.file}`, import.meta.url).href, SUMMITS[at.patch]!).catch(e => { console.warn(`the summit did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
+    // A patch's dam (3D Models' wall, dam.ts): stood in the gap the bake cut for it; the map's buildings under it left
+    // out (its valve and foot houses are its own). (Left out with a warning if its model does not load.)
+    const site = DAM_SITES[at.patch];
+    standing = site ? await dam(new URL(`../../../packed/${site.file}`, import.meta.url).href, site).catch(e => { console.warn(`the dam did not load: ${String(e)}`); return null; }) : null;
     const middleOf = (r: ArrayLike<number>) => { let x = 0, y = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]!; y += r[k + 1]!; } return { x: (2 * x) / r.length, y: (2 * y) / r.length }; };
-    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
+    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); }).filter(f => { if (!standing) return true; const c = middleOf(f.ring); return !standing.inside(c.x, c.y); });
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     buildings = { bin: new Float32Array((await bytesOf(buildingsBin)).buffer), json };
@@ -370,6 +378,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
     await s.step?.();
     if (top) v.group.add(top.place(bilinear));
+    if (standing) v.group.add(standing.group);
     scene.add(v.group, hg);
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
@@ -449,7 +458,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: (x: number, y: number) => { const g = bilinear(x, y), d = standing?.deckAt(x, y); return d != null && d > g ? d : g; }, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

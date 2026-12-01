@@ -3,7 +3,9 @@
  * from the dump of the old game's tiles (dump.mjs, with their ground meshes) and the shipped 30 m grid:
  *
  * - `heights.bin`: the ground every HSTEP m, Catmull-Rom from the 30 m grid (it passes through every grid height, so
- *   the picture stands where the rules do, the area's truth), as 32-bit floats, rows south to north;
+ *   the picture stands where the rules do, the area's truth), as 32-bit floats, rows south to north; or, given the
+ *   patch's fine heights (fineHeights.ts: the survey's own model), those, eased into the grid's over FINE_EDGE m at the
+ *   patch's border so the far ground meets it;
  * - `weights.bin`: each ground material's share every WSTEP m, two RGBA8 layers (eight channels, MATERIALS in order),
  *   rasterised from the meshes' land-cover triangles (whose edges follow the map's own), with the roads, the water
  *   and the buildings' yards painted over them, then softened over a few metres and broken by noise so no border is
@@ -14,7 +16,7 @@
  *
  * Render-only: the rules never read it.
  *
- *   node tools/bake/patch.ts <raw.json> <area folder> <out folder>
+ *   node tools/bake/patch.ts <raw.json> <area folder> <out folder> [patch id] [fine heights file]
  *
  * @module
  */
@@ -26,6 +28,9 @@ import { COLLECTIVE, CROPS, seeded, SMALL_STRIPS, splitFields } from './fields.t
 import { footprintDistance, lineDistance, type EdgeLine } from './edges.ts';
 import { placeTrees, VARIANTS, type TreeInputs } from './trees.ts';
 import { plots, USE } from './plots.ts';
+import { layDam, type Dam } from './dams.ts';
+import { modelTriangles, underModel, type ModelUnder } from './damModels.ts';
+import { DAM_SITES } from '../../src/render/houses/damSites.ts';
 
 /** A patch's box: its south-west corner and its side, m, in the area's frame (the grid's centre: ground.json frame). */
 export interface Box { x0: number; y0: number; size: number }
@@ -74,6 +79,18 @@ interface Raw { cover?: Cover[]; tiles: { lines: Line[]; buildings: { ring: numb
 interface Cover { id: string; box: Box; farming: 'strips' | 'collective'; church: { x: number; y: number } | null; step: number; n: number; ids: string; treesFromRoads?: number }
 /** The grid (ground.json `grid`). */
 interface Grid { x0: number; y0: number; step: number; nx: number; ny: number; heightScale: number }
+
+/** Where fine heights give way to the grid's at the patch's border: from the edge inward, m (the grid's own there, then
+ * eased to the fine ones). */
+export const FINE_EDGE = { from: 30, to: 150 } as const;
+
+/** `heights` (the grid's, `n` a side, HSTEP apart) moved toward `fine` everywhere but at the border (FINE_EDGE). */
+export function easeFine(heights: Float32Array, fine: Float32Array, n: number): void {
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const d = Math.min(i, j, n - 1 - i, n - 1 - j) * HSTEP, u = Math.min(1, Math.max(0, (d - FINE_EDGE.from) / (FINE_EDGE.to - FINE_EDGE.from))), w = u * u * (3 - 2 * u), k = j * n + i;
+    heights[k] = heights[k]! + (fine[k]! - heights[k]!) * w;
+  }
+}
 
 /** The 30 m grid's heights decoded (as src/area/area.ts decodeGrid). */
 function gridHeights(g: Grid, raw: Uint8Array): Float32Array {
@@ -340,7 +357,8 @@ function patchTrees(raw: Raw, natural: Uint8Array, e: ReturnType<typeof edgeFiel
   };
   const isClear = (x: number, y: number, fromHouses: number) => {
     const c = cellOf(x, y);
-    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > ROAD_CLEAR && e.houses[c]! > fromHouses && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5;
+    // (Not on paved ground either: a dam's crest, dams.ts.)
+    return c >= 0 && e.roads.dist[c]! - e.roads.half[c]! > ROAD_CLEAR && e.houses[c]! > fromHouses && e.water.dist[c]! - e.water.half[c]! > 1 && waterArea[c]! > 1.5 && natural[c] !== M.asphalt;
   };
   const lines: TreeInputs['lines'] = [];
   for (const t of raw.tiles) for (const l of t.lines) {
@@ -425,7 +443,7 @@ function levelRiverBanks(raw: Raw, heights: Float32Array, n: number, waterArea?:
 
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`: Geisa's, or with `id`, the dump's
  * patch of that id (its `cover`: box, farming, old town). */
-export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string): Record<string, number> {
+export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string, fine?: Float32Array, dams: readonly Dam[] = [], models: ReadonlyMap<number, ModelUnder> = new Map()): Record<string, number> {
   const cover = id === undefined ? undefined : raw.cover?.find(c => c.id === id);
   if (id !== undefined && !cover) throw new Error(`the dump has no patch ${id}: ${(raw.cover ?? []).map(c => c.id).join(', ')}`);
   PATCH = cover?.box ?? GEISA; CHURCH = cover ? cover.church ?? NO_TOWN : GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND; ROAD_CLEAR = cover?.treesFromRoads ?? 2.5;
@@ -433,12 +451,17 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   const g = (JSON.parse(readFileSync(`${areaDir}/ground.json`, 'utf8')) as { grid: Grid }).grid, h = gridHeights(g, gunzipSync(readFileSync(`${areaDir}/ground.bin`)));
   const hn = PATCH.size / HSTEP + 1, heights = new Float32Array(hn * hn);
   for (let j = 0; j < hn; j++) for (let i = 0; i < hn; i++) heights[j * hn + i] = smoothHeight(g, h, PATCH.x0 + i * HSTEP, PATCH.y0 + j * HSTEP);
+  if (fine) { if (fine.length !== hn * hn) throw new Error(`fine heights: ${fine.length} values, the patch needs ${hn * hn}`); easeFine(heights, fine, hn); }
   const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw, cover);
+  // The dams' walls laid in (dams.ts): the reservoir filled out to and under each wall, its footprint at the crest.
+  for (const d of dams) console.log(`dam ${d.id} ${d.name ?? ''}: reservoir level ${layDam({ x0: PATCH.x0, y0: PATCH.y0, heights, hn, hstep: HSTEP, ids, wn, wstep: WSTEP, water: M.water, crest: M.asphalt }, d, models.get(d.id))?.toFixed(1) ?? 'none'} m, crest ${d.crest} m`);
   // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
   // they are meadow, so no blue smears past their banks.
   const waterArea = waterAreaDistance(ids, wn), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn);
   // (The banks levelled along the rivers' lines outside the mapped water areas: inside one, the line would carve a groove.)
-  levelRiverBanks(raw, heights, hn, cover ? waterArea : undefined, wn);
+  // (Not on fine heights: the survey's own model has the river's bed as it is, and levelled a valley below a dam filled
+  // up by 28 m, the Ecker's, 2026-12-01.)
+  if (!fine) levelRiverBanks(raw, heights, hn, cover ? waterArea : undefined, wn);
   // The fields (fields.ts): by the patch's side of the 1985 line (Geisa's the collective farms'); cut by the roads and
   // water.
   const fields = splitFields(blocked(raw, ids), wn, WSTEP, M.field, cover?.farming === 'strips' ? SMALL_STRIPS : COLLECTIVE), cells = new Uint8Array(wn * wn * 4);
@@ -453,7 +476,12 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   const wet = wetness(heights, hn, wn);
   for (let c = 0; c < wn * wn; c++) { const f = fields.fieldOf[c]!; cells.set([f & 255, f >> 8, fields.edge[c]!, wet[c]!], 4 * c); }
   const gardens = patchPlots(raw, natural, fields.fieldOf, edges, waterArea, wn);
-  const heightOf = (x: number, y: number) => smoothHeight(g, h, x, y);
+  // (The trees and hedges on the ground as drawn: with fine heights, the patch's own, bilinear.)
+  const onPatch = (x: number, y: number) => {
+    const fx = Math.min(hn - 1.001, Math.max(0, (x - PATCH.x0) / HSTEP)), fy = Math.min(hn - 1.001, Math.max(0, (y - PATCH.y0) / HSTEP)), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * hn + i;
+    return (heights[k]! * (1 - u) + heights[k + 1]! * u) * (1 - v) + (heights[k + hn]! * (1 - u) + heights[k + hn + 1]! * u) * v;
+  };
+  const heightOf = fine ? onPatch : (x: number, y: number) => smoothHeight(g, h, x, y);
   const fruit = [];
   for (let k = 0; k < gardens.fruit.length; k += 2) fruit.push({ x: gardens.fruit[k]!, y: gardens.fruit[k + 1]! });
   const trees = patchTrees(raw, natural, edges, waterArea, heightOf, fruit);
@@ -483,7 +511,14 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
 }
 
 if (import.meta.main) {
-  const [rawPath, areaDir, outDir, id] = process.argv.slice(2);
-  if (!rawPath || !areaDir || !outDir) throw new Error('usage: node tools/bake/patch.ts <raw.json> <area folder> <out folder> [patch id]');
-  console.log(makePatch(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, areaDir, outDir, id));
+  const [rawPath, areaDir, outDir, id, finePath] = process.argv.slice(2);
+  if (!rawPath || !areaDir || !outDir) throw new Error('usage: node tools/bake/patch.ts <raw.json> <area folder> <out folder> [patch id] [fine heights file]');
+  const fine = finePath ? (b => new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4))(readFileSync(finePath)) : undefined;
+  // (The dams beside the fine heights, fineHeights.ts.)
+  const dams = finePath ? (JSON.parse(readFileSync(finePath.replace(/\.bin$/, '-dams.json'), 'utf8')) as Dam[]) : [];
+  // (A dam with 3D Models' wall on this patch (damSites.ts): its model laid over the patch's cells, the ground cut under
+  // it, its wall the water's barrier.)
+  const site = id ? DAM_SITES[id] : undefined, models = new Map<number, ModelUnder>(), box = (JSON.parse(readFileSync(`${outDir}/patch.json`, 'utf8')) as { box: Box }).box;
+  if (site && dams.some(d => d.id === site.osm)) models.set(site.osm, underModel(await modelTriangles(site, site.source), box.x0, box.y0, box.size / WSTEP + 1, WSTEP));
+  console.log(makePatch(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, areaDir, outDir, id, fine, dams, models));
 }

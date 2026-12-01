@@ -73,7 +73,7 @@ const DEM = { url: (z: number, x: number, y: number) => `https://tiles.mapterhor
 // The frame.
 
 /** The area's frame: equirectangular round its centre, as the old game's (x m east, y m north). */
-function frameOf(c: LatLon) {
+export function frameOf(c: LatLon) {
   const kx = KY * Math.cos((c.lat * Math.PI) / 180);
   return {
     centre: c, kx, ky: KY,
@@ -175,9 +175,10 @@ async function demTiles(dir: string, keys: string[]): Promise<Map<string, Float3
   return out;
 }
 
-/** A height reader over the DEM's tiles at `places`: bilinear in each tile's pixels. */
-async function heightsAt(dir: string, places: LatLon[]): Promise<Float32Array> {
-  const z = DEM.zoom, S = DEM.size, keys = new Set<string>();
+/** A height reader over the DEM's tiles at `places`: bilinear in each tile's pixels (zoom `z`: the area's grid reads
+ * DEM.zoom, the patches' fine heights FINE_ZOOM, fineHeights.ts). */
+export async function heightsAt(dir: string, places: LatLon[], z: number = DEM.zoom): Promise<Float32Array> {
+  const S = DEM.size, keys = new Set<string>();
   const at = places.map(p => { const [tx, ty] = mercator(p, z); return [tx, ty] as const; });
   for (const [tx, ty] of at) {
     // A sample near a tile's edge reads its neighbour too.
