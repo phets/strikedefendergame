@@ -42,7 +42,7 @@ export interface Trim { strips: Strip[]; openings: Opening[]; tints: Record<stri
  * map's, on the old game's terrain); and, where the drawing has it, the drawn ground's lowest and highest under its
  * outline (the walls stand on these, not on the map's base: the patch's ground stood a metre or more above it under 797
  * of the patch's 1,236 houses, and sank them), and whether it is in the old town. */
-export interface Footprint { ring: ArrayLike<number>; base: number; top: number; ground?: { min: number; max: number }; oldTown?: boolean }
+export interface Footprint { ring: ArrayLike<number>; base: number; top: number; ground?: { min: number; max: number }; oldTown?: boolean; index?: number }
 
 /** A wall's foot: its ends (the area's frame), the drawn ground at each, its outward direction, whether it faces a
  * street (a road's edge within STREET_FOOT m), its door's place along it and its sill's height (when it has one), the
@@ -59,8 +59,9 @@ export interface Built { look: string; storeys: number; edge: number; roofOverWa
   forms: string[]; dormerOverRidge: number }
 
 /** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
- * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio), and info (wear, isRoof, height over the
- * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn). */
+ * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio) and its house (its place in the footprints:
+ * the village hides a house by it; in the tint's fourth number, as the mesh's vertex buffers are all used), and info (wear, isRoof, height over the
+ * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn, kind, house). */
 export interface Shapes {
   position: Float32Array; normal: Float32Array; tangent: Float32Array; rect: Float32Array; tile: Float32Array;
   tint: Float32Array; info: Float32Array;
@@ -171,7 +172,7 @@ class Builder {
       this.rect.push4(strip.u0, strip.u1, strip.v0, strip.v1);
       // An opening's picture fills its quad once (just inside 0..1, so the shader's wrap never folds its edge back).
       this.tile.push2(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
-      this.tint.push3(tint[0]!, tint[1]!, tint[2]!);
+      this.tint.push4(tint[0]!, tint[1]!, tint[2]!, this.house.n);
       this.info.push4(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
       if (isRoof && p[2]! > this.house.top) this.house.top = p[2]!;
       // An opening's size, m (its room behind the glass, windowRooms.ts); none for a strip.
@@ -391,7 +392,7 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
       const s = (c.flues === 1 ? (c.rnd() - 0.5) * 0.5 : k === 0 ? -0.3 : 0.3) * L, p = G(s, (c.rnd() - 0.5) * 0.8, at(0) - 0.3);
-      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1);
+      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1, c.B.house.n);
     }
   }
 }
