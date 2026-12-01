@@ -5,7 +5,10 @@
  * written with its middle, its reach (the farthest corner from its middle, so a burst that reaches the footprint reaches
  * the building), its floor area (its footprint times its storeys, from its height) and its index in the area's
  * buildings, so the picture draws its stage on the right outline. Written as the area's structures.json, by patch; the
- * rules turn a mission's patch into its battle's buildings (src/rules/buildings.ts). Run by the baker in Node:
+ * rules turn a mission's patch into its battle's buildings (src/rules/buildings.ts). Its indices are the area's
+ * buildings' and houses.json's, so the three are rebaked together (tests/structuresIndex.test.ts holds them to it).
+ * Landmarks are buildings like any (the owner, 2026-12-01: destructible): a church's or the Brocken station's outline
+ * is here, its own model drawn over it. Run by the baker in Node:
  *
  *   npx vite-node tools/bake/structures.ts <area> [...]
  *

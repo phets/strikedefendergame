@@ -7,7 +7,9 @@
  * factor; the enemy's guns firing at our team in a house wear that house down by `fireShare` of their damage. A building
  * at 0 is destroyed: the enemy nest in it dies (and pays as a kill), our team in it is lost, and its place is no one's
  * any more (src/rules/ground.ts isFree). Its stages before that (damaged, burning) are the picture's. Roads stay open
- * under rubble. Pure: the battle keeps only the damage done, by building, so a copy of it (the forecasts) stays cheap.
+ * under rubble. Pure: the battle keeps only the damage done, by building, so a copy of it (the forecasts) stays cheap,
+ * and when and where each fell (`Fall`), so the picture plays a fall from its own time (replays, scrubbing, a restored
+ * black box) and throws its rubble away from the hit.
  *
  * @module
  */
@@ -34,11 +36,31 @@ export const structuresOf = (rows: readonly StructureRow[], t: BuildingsSpec): S
 /** The damage done so far to each building, by its index (a battle's `wrecks`). */
 export type Wrecks = Record<number, number>;
 
+/** When a building fell (game time, s) and the point of the burst that brought it down, m; x and y are null when the
+ * enemy's fire wore it down (no burst to throw it from). */
+export interface Fall { t: number; x: number | null; y: number | null }
+
+/** The buildings fallen so far, by index (a battle's `fallen`). */
+export type Fallen = Record<number, Fall>;
+
+/** Each list's buildings by index, made once a list (the rules and the picture look a building up many times a frame). */
+const maps = new WeakMap<readonly Structure[], Map<number, Structure>>();
+
+/** The buildings of `list` by index. */
+export function structureMap(list: readonly Structure[]): ReadonlyMap<number, Structure> {
+  let m = maps.get(list);
+  if (!m) maps.set(list, (m = new Map(list.map(st => [st.index, st]))));
+  return m;
+}
+
+/** Building `index` of `list`, or none. */
+export const structureAt = (list: readonly Structure[] | undefined, index: number): Structure | undefined => (list ? structureMap(list).get(index) : undefined);
+
 /** Whether building `index` still stands. */
 export function isStanding(list: readonly Structure[] | undefined, wrecks: Wrecks | undefined, index: number): boolean {
   const d = wrecks?.[index];
   if (!d) return true;
-  const st = list?.find(q => q.index === index);
+  const st = structureAt(list, index);
   return !st || d < st.hp;
 }
 
@@ -48,9 +70,10 @@ export function stageOf(st: Structure, wrecks: Wrecks | undefined, t: BuildingsS
   return left <= 0 ? 'destroyed' : left < t.burning ? 'burning' : left < t.damaged ? 'damaged' : 'intact';
 }
 
-/** A burst at `p` (radius `radius`, `damage`, the weapon's `structure` factor) on the buildings `list`: each one whose
- * footprint the area reaches takes the damage times the factor. Returns the indices of those it destroyed. */
-export function hurtBuildings(list: readonly Structure[] | undefined, wrecks: Wrecks, p: XY, radius: number, damage: number, structure: number): number[] {
+/** A burst at `p` at time `t` (radius `radius`, `damage`, the weapon's `structure` factor) on the buildings `list`:
+ * each one whose footprint the area reaches takes the damage times the factor; each it destroys is recorded in
+ * `fallen` with the time and the burst's point. Returns the indices of those it destroyed. */
+export function hurtBuildings(list: readonly Structure[] | undefined, wrecks: Wrecks, fallen: Fallen, t: number, p: XY, radius: number, damage: number, structure: number): number[] {
   if (!list || structure <= 0) return [];
   const out: number[] = [], hit = damage * structure;
   for (const st of list) {
@@ -59,17 +82,20 @@ export function hurtBuildings(list: readonly Structure[] | undefined, wrecks: Wr
     const before = wrecks[st.index] ?? 0;
     if (before >= st.hp) continue;
     wrecks[st.index] = Math.min(st.hp, before + hit);
-    if (wrecks[st.index]! >= st.hp) out.push(st.index);
+    if (wrecks[st.index]! >= st.hp) { out.push(st.index); fallen[st.index] = { t, x: p.x, y: p.y }; }
   }
   return out;
 }
 
-/** Building `index` worn down by `damage` (the enemy's fire on our team in it); true if that destroyed it. */
-export function wearBuilding(list: readonly Structure[] | undefined, wrecks: Wrecks, index: number, damage: number): boolean {
-  const st = list?.find(q => q.index === index);
+/** Building `index` worn down by `damage` at time `t` (the enemy's fire on our team in it); true if that destroyed it,
+ * recorded in `fallen` with no burst point. */
+export function wearBuilding(list: readonly Structure[] | undefined, wrecks: Wrecks, fallen: Fallen, t: number, index: number, damage: number): boolean {
+  const st = structureAt(list, index);
   if (!st || damage <= 0) return false;
   const before = wrecks[index] ?? 0;
   if (before >= st.hp) return false;
   wrecks[index] = Math.min(st.hp, before + damage);
-  return wrecks[index]! >= st.hp;
+  if (wrecks[index]! < st.hp) return false;
+  fallen[index] = { t, x: null, y: null };
+  return true;
 }
