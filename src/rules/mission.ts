@@ -15,6 +15,7 @@
 import { isLost, newBattle, routesOf, type Balance, type Battle, type Position, type WavesSpec } from './battle';
 import { placesNear, PLACE_REACH } from './ground';
 import { structuresOf, type StructureRow } from './buildings';
+import { withDetours, type BridgeSpec } from './bridges';
 import { withHeights } from './climb';
 import { withCover } from './cover';
 import { LAND } from '../area/area';
@@ -51,6 +52,9 @@ export interface Mission {
   /** Its entries from the sea, by name: the beach each lands at (m, the area's frame; src/rules/water.ts). Only
    * amphibious types come in at them. */
   landings?: Record<string, [number, number]>;
+  /** Its destructible bridges (src/rules/bridges.ts; the owner, 2026-12-01): each one's span, hit points and the point
+   * on the next crossing its detours go by. */
+  bridges?: BridgeSpec[];
   /** When the first wave comes and the time between waves, s; the waves in order; a wave's money when it differs;
    * the early call's share when it differs (0: no call in this mission; src/rules/earlyCall.ts). */
   waves: { first: number; every: number; list: MissionWave[]; bonus?: number; bonusGrowth?: number; early?: number };
@@ -110,7 +114,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
     return at ?? null;
   });
   const fleet = { ...b.fleet, ...m.fleet, start: [...(m.fleet?.start ?? b.fleet?.start ?? [])], ...(unlocked ? { unlocked: [...unlocked] } : {}) };
-  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
+  return { ...b, position: { ...b.position, ...m.position }, positions: m.positions ?? [], entryTo, entries, landings, ...(m.bridges ? { bridges: m.bridges } : {}), waves: wavesOf(b, m), economy: m.economy ?? b.economy, fleet, spots: [] };
 }
 
 /** The area's ground as a battle reads it once at its start: its height and its land class at a point (src/area/area.ts
@@ -135,11 +139,22 @@ export function routesOnGround(routes: Route[], b: Pick<Balance, 'column'>, grou
  * mission's patch's buildings (the area's structures.json): the battle's buildings, which its strikes can destroy
  * (src/rules/buildings.ts). */
 export function startMission(g: RoadGraph, b: Balance, m: Mission, unlocked?: readonly string[], places: readonly (readonly [number, number, number?])[] = [], ground?: Ground, structures: readonly StructureRow[] = []): { balance: Balance; battle: Battle } {
-  const balance = missionBalance(b, m, unlocked), routes = routesOnGround(routesOf(g, balance), balance, ground);
-  if (routes.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
-  balance.spots = placesNear(routes, places, PLACE_REACH);
+  const balance = missionBalance(b, m, unlocked), waves = routesOf(g, balance);
+  if (waves.length !== balance.entries.length) throw new Error(`mission ${m.id}: an entry does not reach the position by road`);
+  const routes = routesOnGround(battleRoutes(g, waves, balance), balance, ground);
+  balance.spots = placesNear(routes.slice(0, waves.length), places, PLACE_REACH);
   if (balance.buildings) balance.structures = structuresOf(structures, balance.buildings);
   return { balance, battle: newBattle(routes, balance, m.seed) };
+}
+
+/** The battle's routes: its waves' routes `waves`, then the detours of those that run over one of the table's
+ * destructible bridges (src/rules/bridges.ts), which it sets on `b` (`crossings`, `waveRoutes`). The page and
+ * startMission both make them here, so a battle has the same routes wherever it is played. */
+export function battleRoutes(g: RoadGraph, waves: readonly Route[], b: Balance): Route[] {
+  const { routes, crossings } = withDetours(g, waves, b.bridges);
+  b.waveRoutes = waves.length;
+  b.crossings = crossings;
+  return routes;
 }
 
 /** How mission `m` stands: `won` once every one of its waves is beaten with the position held, `lost` once the
