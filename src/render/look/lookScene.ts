@@ -30,6 +30,7 @@ import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { SUMMITS, summit } from '../houses/summit';
+import { steadyShadowPass } from './steadyShadowPass';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
 import { DEFAULT_PLACE, placeFile, type Place } from './patchFiles';
@@ -240,6 +241,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   await s.step?.();
   const area = (await (await fetch(groundJson)).json()) as AreaFile;
   const scene = new THREE.Scene();
+  // (Its shadow pass's material keeps its version: steadyShadowPass.ts.)
+  steadyShadowPass(scene);
   scene.background = new THREE.Color(HAZE);
   scene.fog = new THREE.Fog(HAZE, 3000, 12000);
   if (s.area) BACKDROP = Math.max(11000, reach + 500);
