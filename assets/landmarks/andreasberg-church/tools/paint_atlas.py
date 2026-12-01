@@ -1,5 +1,6 @@
 """The Martini-Kirche's atlas (the strike video game's Harz landmark, Sankt Andreasberg): one 1024 px albedo with the
-church's and the bell tower's surfaces as the photos show them, painted for a view from 300 to 1,500 m. A fixed seed,
+church's and the bell tower's surfaces as the photos show them, painted for a view from 300 to 1,500 m: the tiles,
+slate, stone and the boards' grain sampled from the village's own trim sheet (assets/houses), so it reads as one of its houses. A fixed seed,
 so it comes out the same each time.
 
     python paint_atlas.py <out dir>
@@ -42,9 +43,32 @@ def rgb(c):
     return np.array(c, np.float32) / 255.0
 
 
+# the village's own trim sheet (assets/houses: CC0 textures, painted for the game's houses), so the church reads as one
+# of them: its tiles, slate, stone and the boards' grain are sampled from its strips
+HOUSES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "houses")
+TRIM = np.asarray(Image.open(os.path.join(HOUSES, "trim_albedo.png")).convert("RGB"), np.float32) / 255.0
+STRIPS = {s["name"]: s for s in json.load(open(os.path.join(HOUSES, "trim.json"), encoding="utf-8"))["strips"]}
+
+
+def from_strip(name, h, w, mw, mh, rotate=False):
+    """`h` x `w` px covering `mw` x `mh` metres, sampled from the trim sheet's strip `name` by metres (wrapping at its
+    tile width and height); `rotate`: its along-direction run up instead."""
+    st = STRIPS[name]; H, W = TRIM.shape[:2]
+    y0, y1, x0, x1 = int(st["v0"] * H), int(st["v1"] * H), int(st["u0"] * W), int(st["u1"] * W)
+    ys = (np.arange(h) + 0.5) / h * mh; xs = (np.arange(w) + 0.5) / w * mw
+    if rotate:
+        ys, xs = xs, ys
+    sy = ((ys % st["heightMetres"]) / st["heightMetres"] * (y1 - y0)).astype(int) + y0
+    sx = ((xs % st["tileWidthMetres"]) / st["tileWidthMetres"] * (x1 - x0)).astype(int) + x0
+    out = TRIM[sy[:, None], sx[None, :]] if not rotate else TRIM[sy[None, :], sx[:, None]]
+    return out
+
+
 # ---- the weatherboarding (512 x 512 px, 16 m): pale yellow boards 0.2 m, each lap's shadow, weathering low down
 b = region("boards", 0, 0, 512, 512, (16, 16))
-b[:] = rgb((222, 204, 140)) * (1 + noise(512, 512, 10, 0.05))[..., None]
+grain = from_strip("wall_planks_rough", 512, 512, 16, 16).mean(2)          # the planks' grain, its tone taken out
+b[:] = rgb((216, 196, 128)) * (0.82 + 0.36 * (grain / grain.mean()) ** 0.8)[..., None].clip(0.6, 1.3)
+b *= (1 + noise(512, 512, 10, 0.05))[..., None]
 rows = np.arange(512)
 b[(rows % 6.4) < 1.2] *= 0.72                                         # the laps' shadows, 0.2 m
 b *= (1 - 0.10 * np.clip(noise(512, 512, 3, 1.0), 0, 1))[..., None]
@@ -53,27 +77,18 @@ b *= np.linspace(1.0, 0.9, 512)[:, None, None]
 
 # ---- the roof's clay tiles (512 x 256 px, 16 x 8 m): orange-red pantiles in courses, mossy and darker in places
 t = region("tiles", 512, 0, 512, 256, (16, 8))
-t[:] = rgb((196, 92, 52)) * (1 + noise(256, 512, 8, 0.10))[..., None]
-t[(np.arange(256) % 10) < 2] *= 0.72                                  # the courses, 0.3 m
-t[:, (np.arange(512) % 7) < 1] *= 0.9
-t *= (1 - 0.18 * np.clip(noise(256, 512, 14, 1.4), 0, 1))[..., None]
+clay = from_strip("roof_clay", 256, 512, 16, 8)                        # the village's clay tiles, aged: darker, browner,
+lum = clay.mean(2, keepdims=True)                                          # less saturated (the photos' old red-brown)
+t[:] = (clay * 0.55 + lum * 0.45) * rgb((0.80 * 255, 0.62 * 255, 0.55 * 255))
+t *= (1 - 0.22 * np.clip(noise(256, 512, 14, 1.4), 0, 1))[..., None]
 
 # ---- slate (256 x 256 px, 8 m): the turret's and the bell tower's helm, the hung end walls: blue-grey scales
 s_ = region("slate", 512, 256, 256, 256, (8, 8))
-s_[:] = rgb((92, 100, 110)) * (1 + noise(256, 256, 4, 0.10))[..., None]
-s_[(np.arange(256) % 8) < 1] *= 0.7
-for row in range(0, 256, 8):
-    s_[row:row + 8, ((np.arange(256) + (row // 8 % 2) * 4) % 8) < 1] *= 0.8
+s_[:] = from_strip("roof_slate", 256, 256, 8, 8)
 
 # ---- the stone plinth (256 x 256 px, 8 m): grey-brown quarry stone in courses
 p = region("plinth", 768, 256, 256, 256, (8, 8))
-p[:] = rgb((128, 116, 98))
-for row in range(0, 256, 14):
-    off = rng.integers(0, 20)
-    for col in range(-off, 256, 22 + rng.integers(0, 10)):
-        p[row:row + 14, max(col, 0):col + 26] *= 1 + rng.normal(0, 0.1)
-p[(np.arange(256) % 14) < 2] *= 0.6
-p *= (1 + noise(256, 256, 2, 0.08))[..., None]
+p[:] = from_strip("plinth_stone", 256, 256, 8, 8)
 
 # ---- a sash window (128 x 256 px, 1.3 x 2.6 m): a white frame, two sashes of 3 x 4 panes, dark glass
 w = region("window", 0, 512, 128, 256, (1.3, 2.6))
