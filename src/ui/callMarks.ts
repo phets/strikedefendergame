@@ -24,7 +24,9 @@ export interface CallContext {
 
 /** A call to draw: as laid, where each hit is aimed, its weapon, its strength (1 drawn, the style's `pending` once
  * ordered), and its key (its appearing is kept by it: src/ui/marks.ts appear). */
-export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string }
+export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string;
+  /** The preview under the pointer before any press: drawn in the style's muted colour (`call.idle`). */
+  isMuted?: boolean }
 
 /** The share of a hatched area's colour the hatching gives it (its lines' width over their spacing, at their strength). */
 const HATCH_SHARE = 0.16;
@@ -41,8 +43,9 @@ export function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
 
 /** The call `call` added to `layer` in style `m`. */
 export function callMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
-  if (m.call.shape === 'lane') lane(layer, c, m, call);
-  else plain(layer, c, m, call);
+  const style = call.isMuted ? { ...m, call: { ...m.call, rgb: m.call.idle, core: m.call.idle } } : m;
+  if (m.call.shape === 'lane') lane(layer, c, style, call);
+  else plain(layer, c, style, call);
 }
 
 /** A ground point with its height. */
