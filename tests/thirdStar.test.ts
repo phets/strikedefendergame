@@ -43,7 +43,8 @@ function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boole
     step(s, b);
     watch(t, s, b);
     // Each player also chases the mission's own stars (calls early, lets waves pile up), as a player after them would.
-    if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how);
+    // (A mission with the spare-the-town star: the bot spares the town, as its player would.)
+    if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how, m.stars.some(c => c.is === 'spareTown'));
   }
   return outcomeOf(s, m) === 'won' && m.stars.every(q => isMet(t, q));
 }

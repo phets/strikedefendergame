@@ -116,3 +116,14 @@ test("the ground's cover knows in from out: positive inside the outline, negativ
   expect(signedInward(sq, 1, 5)).toBeCloseTo(1, 6);
   expect(signedInward(sq, -2, 5)).toBeCloseTo(-2, 6);
 });
+
+test("the fallen building's ground and a landmark's heap face up, seen from above (not culled as back faces)", async () => {
+  const { rubbleGround } = await import('../../src/render/destruction/rubbleGround');
+  const { rubbleMound } = await import('../../src/render/destruction/landmarkFall');
+  const ring: [number, number][] = [[0, 0], [12, 0], [12, 10], [0, 10]];
+  for (const geo of [rubbleGround(ring.flat(), () => 300).geometry, rubbleMound(ring, 3, () => 300)]) {
+    const p = geo.getAttribute('position'), idx = geo.index!, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    a.fromBufferAttribute(p, idx.getX(0)); b.fromBufferAttribute(p, idx.getX(1)); c.fromBufferAttribute(p, idx.getX(2));
+    expect(b.sub(a).cross(c.sub(a)).y).toBeGreaterThan(0);
+  }
+});

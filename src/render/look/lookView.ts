@@ -631,7 +631,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
       look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time);
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []));
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(performance.now() / 1000));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
       // (For the checks: the smoke screens standing, and the first one's centre.)
       (report as Record<string, unknown>).screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
