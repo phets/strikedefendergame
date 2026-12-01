@@ -40,3 +40,17 @@ describe('the dams laid into a patch', () => {
     expect(insideRing(100, 95, dam.ring)).toBe(false);
   });
 });
+
+describe("a dam's model under the patch", () => {
+  it('takes the lowest point over each cell, marks the holding wall, and skips faces seen edge-on', async () => {
+    const { underModel } = await import('../tools/bake/damModels');
+    // A flat slab 10 m below a 4 m cell grid's middle (two triangles, the holding wall's), and a vertical face.
+    const tris = new Float32Array([0, 0, 10, 8, 0, 10, 8, 8, 10, 0, 0, 10, 8, 8, 10, 0, 8, 10, 0, 0, 0, 8, 0, 0, 8, 0, 20]);
+    const m = underModel({ tris, holds: new Uint8Array([1, 1, 0]) }, 0, 0, 5, 2);
+    expect(m.under[2 * 5 + 2]).toBe(10);
+    expect(m.holds[2 * 5 + 2]).toBe(1);
+    expect(m.under[0]).toBe(10); // the slab's corner (the vertical face covers no cell)
+    const outside = underModel({ tris, holds: new Uint8Array([1, 1, 0]) }, 20, 20, 5, 2);
+    expect(outside.under.every(v => v === Infinity)).toBe(true);
+  });
+});
