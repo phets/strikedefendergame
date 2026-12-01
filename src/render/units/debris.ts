@@ -2,9 +2,10 @@
  * Debris, for the picture (a video game; the owner, 2026-11-27: "To make explosions more epic we need debris flying
  * around. Sometimes a big chunk of debris should fly towards the camera and miss it by very little."). Decides nothing.
  *
- * - **A vehicle knocked out** throws DEBRIS.kill pieces: dark metal plates and wheels, on ballistic arcs. They tumble,
+ * - **A vehicle knocked out** (on land: afloat, none) throws DEBRIS.kill pieces: dark metal plates and wheels, on ballistic arcs. They tumble,
  *   bounce, slide, lie a few seconds and sink away. Some trail dark smoke (smoke.ts's loose puffs).
- * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth.
+ * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth; on
+ *   water none (the lead, 2026-12-01: "a bomb in the sea throws water, not earth").
  * - **The near miss**: now and then (NEAR.every s apart at least), a big kill or blast near the middle of the screen
  *   throws one big wreck part at the camera (wreckParts.ts: a torn plate, a wheel or a hatch, its torn edges glowing and
  *   cooling as it flies; none until the parts are loaded). It flies up from the blast toward a point NEAR.ahead m in front of the camera
@@ -88,7 +89,7 @@ function pieceMesh(scene: THREE.Scene, geo: THREE.BufferGeometry): THREE.Instanc
 
 /** The debris layer, added to `scene`; `heightAt` the drawn ground; `nearMisses` whether near misses are thrown (once
  * the wreck parts are loaded by `loadParts`: `ready`). */
-export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts) {
+export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => number, nearMisses = false, loadParts: (scene: THREE.Scene) => Promise<WreckParts | null> = wreckParts, isWater: (x: number, y: number) => boolean = () => false) {
   // Plates and clods (a squashed, stretched rough solid) and wheels (a short cylinder).
   const chunks = pieceMesh(scene, new THREE.DodecahedronGeometry(0.5, 0)), wheels = pieceMesh(scene, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10));
   // The near miss's wreck parts, loaded beside the rest (in the scene, hidden, before the loading's warm-up).
@@ -190,10 +191,12 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
       pc.angle += pc.spin * dt;
       if (pc.z > lowest) return;
       pc.z = lowest;
+      // (On water it does not bounce or lie: it sinks at once, the owner's floating rocks of 2026-11-30.)
+      const wet = isWater(pc.x, pc.y);
       // A bounce while it hits hard; else it slides and lies.
-      if (pc.vz < -5) { pc.vz = -pc.vz * DEBRIS.bounce; pc.vx *= 0.6; pc.vy *= 0.6; pc.spin *= 0.6; return; }
+      if (pc.vz < -5 && !wet) { pc.vz = -pc.vz * DEBRIS.bounce; pc.vx *= 0.6; pc.vy *= 0.6; pc.spin *= 0.6; return; }
       pc.vz = 0;
-      pc.rest = time;
+      pc.rest = wet ? time - DEBRIS.lie : time;
     }
     const k = Math.max(0, 1 - DEBRIS.slide * dt);
     pc.vx *= k; pc.vy *= k; pc.spin *= k;
@@ -253,11 +256,14 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
       const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
       last = time;
       const isRunning = !isPaused && dt > 0;
-      for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
+      // (A vehicle knocked out afloat throws nothing: its blast's spray is all, and it sinks; dark plates over the sea
+      // read as a cloud of rocks, the lead's 55 s picture, 2026-12-01.)
+      for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); if (isWater(u.x, u.y)) continue; const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
       // (Only the hits landed since the last frame: they grow at their end.)
       for (let k = taken; k < landed.length; k++) {
         const h = landed[k]!;
-        if (h.radius < 30 || time - h.t > 2) continue;
+        // (On water no earth to throw, nor a torn part at the camera: the GPU blast's spray falls back instead.)
+        if (h.radius < 30 || time - h.t > 2 || isWater(h.x, h.y)) continue;
         blast(h, time);
         if (h.radius >= BIG_M && isRunning) nearMiss(h, time, camera);
       }

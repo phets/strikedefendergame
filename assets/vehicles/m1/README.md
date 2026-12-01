@@ -25,6 +25,13 @@ The US Army's MERDC four-colour verdant pattern, as worn in Europe in 1985:
 Over it go the T-72's wear, dust, streaks, mud and occlusion. The tracks are dark steel (they share the paint's
 material in the source, so `kindsBySource` marks their subtree), the road wheels painted.
 
+## Markings
+
+US Army Europe's 1985 bumper codes in lusterless black, front and rear: "3AD 2-32" (the division and battalion) on the
+vehicle's left, "B-23" (the company and vehicle) on its right (adopt.json `markings`, laid by
+`assets/vehicles/tools/markings.py`). The plates under them get their own patch of the atlas (the `marks` region), so
+the codes are crisp.
+
 ## Making it again
 
 ```

@@ -680,7 +680,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud, para };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud, para };
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();

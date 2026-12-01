@@ -19,7 +19,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
-import type { Area } from '../../area/area';
+import { LAND, type Area } from '../../area/area';
 import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
 import type { Place } from './patchFiles';
@@ -223,7 +223,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Ours marked for the pilots: recognition panels at the empty prepared positions and on our vehicles' decks.
   const panels = recognitionPanels(scene, heightAt);
   // (The paratroopers' canopies, chutes and occupied kits: src/render/units/paraDrop.ts.)
-  const para = await paraDrop(scene, heightAt).catch(e => { console.error(e); return null; });
+  const para = await paraDrop(scene, heightAt, (x, y) => look.roofTopAt(x, y)).catch(e => { console.error(e); return null; });
   // The prepared positions themselves (3D MODELS' scrape, at each spot, empty or filled).
   const spots = await preparedPositions(scene, new URL('../../../packed/positions/position.glb', import.meta.url).href, heightAt);
   const posts = new Map<string, ReturnType<typeof commandPost>>();
@@ -265,7 +265,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const restartLayers = () => { fx.restart(); guns.restart(); fire.restart(); smokes.restart(); };
   // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
   // their baked sheets loaded first, so the warm-up builds their pipelines with them.
-  const boom = booms(scene, heightAt, await blastSheets(renderer));
+  // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
+  const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
+  const boom = booms(scene, heightAt, await blastSheets(renderer), isWater);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
@@ -273,7 +275,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Debris thrown by kills and big blasts, and now and then a chunk at the camera (src/render/units/debris.ts).
   // (The near miss thrown in the game now that its chunk is a real wreck part (3D Models' #154); `?nearmiss=0` turns it
   // off. Its parts loaded before the warm-up below, so their shader is built behind the loading screen.)
-  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') !== '0');
+  const bits = debris(scene, heightAt, new URLSearchParams(location.search).get('nearmiss') !== '0', undefined, isWater);
   await bits.ready;
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   /** The camera shaken by `px` pixels on the screen (the explosions'), round the point it looks at. */
@@ -609,7 +611,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       fire.update(s.unitShots ?? [], s.clock.time);
       units.update(s.units, perPx, s.clock.time, fire.isRaised);
       panels.update(s.prepared ?? [], s.units, perPx, units.deckOf);
-      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx);
+      para?.update(s.para?.drops ?? [], s.para?.cloths ?? [], s.para?.held ?? [], s.clock.time, perPx, s.para?.nests ?? []);
       (report as Record<string, unknown>).para = { ...(para?.group.userData.report ?? {}), loaded: !!para, inScene: !!para?.group.parent };
       spots.update(s.prepared ?? [], perPx);
       blobs.update(s.units);
@@ -621,8 +623,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs);
-      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose);
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []));
+      smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
+      // (For the checks: the smoke screens standing, and the first one's centre.)
+      (report as Record<string, unknown>).screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
       planes.update(s.aircraft, perPx, heightAt, aircraft3d.hasModel);
       aircraft3d.update(s, perPx);
       // (The roadblocks' tracer drawn as the guns' fire; the anti-aircraft's searching rounds and ranging trails added.)
