@@ -32,7 +32,8 @@ GLYPHS = {  # segments on a 4 x 6 grid, (x0, y0, x1, y1), y up: the build's smal
     "U": [(0, 6, 0, 1), (0, 1, 1, 0), (1, 0, 3, 0), (3, 0, 4, 1), (4, 1, 4, 6)], "S": [(4, 6, 1, 6), (1, 6, 0, 5), (0, 5, 0, 4), (0, 4, 1, 3), (1, 3, 3, 3), (3, 3, 4, 2), (4, 2, 4, 1), (4, 1, 3, 0), (3, 0, 0, 0)],
     "A": [(0, 0, 2, 6), (2, 6, 4, 0), (0.8, 2.4, 3.2, 2.4)], "F": [(0, 0, 0, 6), (0, 6, 4, 6), (0, 3, 3, 3)],
     "0": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)], "1": [(1, 5, 2, 6), (2, 6, 2, 0), (1, 0, 3, 0)],
-    "2": [(0, 6, 4, 6), (4, 6, 4, 3), (4, 3, 0, 3), (0, 3, 0, 0), (0, 0, 4, 0)], "3": [(0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (1, 3, 4, 3)],
+    "2": [(0, 5, 1, 6), (1, 6, 3, 6), (3, 6, 4, 5), (4, 5, 4, 4), (4, 4, 0, 0), (0, 0, 4, 0)],   # a diagonal: never a Z
+    "3": [(0, 6, 4, 6), (4, 6, 1.8, 3.6), (1.8, 3.6, 3, 3.6), (3, 3.6, 4, 2.6), (4, 2.6, 4, 1), (4, 1, 3, 0), (3, 0, 0, 0)],   # its top angled: never a reversed E
     "4": [(0, 6, 0, 3), (0, 3, 4, 3), (3, 6, 3, 0)], "5": [(4, 6, 0, 6), (0, 6, 0, 3), (0, 3, 4, 3), (4, 3, 4, 0), (4, 0, 0, 0)],
     "6": [(4, 6, 0, 6), (0, 6, 0, 0), (0, 0, 4, 0), (4, 0, 4, 3), (4, 3, 0, 3)], "7": [(0, 6, 4, 6), (4, 6, 1.5, 0)],
     "8": [(0, 0, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0), (0, 3, 4, 3)], "9": [(4, 3, 0, 3), (0, 3, 0, 6), (0, 6, 4, 6), (4, 6, 4, 0), (4, 0, 0, 0)],
@@ -188,29 +189,37 @@ def lay(albedo, POS, NRM, markings, valid=None, opacity=0.95):
 
 
 def selftest():
-    """Lays each kind on flat grids (1 cm texels) facing each way, and reports where each landed."""
+    """Lays each kind on flat grids (1 cm texels) facing each way, and reports where each landed; and an "L" on each
+    face, its foot's side (the foot must run to the viewer's right as seen from outside on every face)."""
     n = 400; g = (np.arange(n) - n / 2 + 0.5) * 0.01                     # 4 m square, 1 cm texels
     A, B = np.meshgrid(g, g + 1.5)                                        # b from -0.5 to 3.5 m
-    res = {}
-    for face, (pos, nrm) in {
+    grids = {                                                             # each laid so its face's own (a, b) is (A, B)
         "left": (np.stack([np.full_like(A, -1.5), -A, B], -1), (-1, 0, 0)),
         "right": (np.stack([np.full_like(A, 1.5), A, B], -1), (1, 0, 0)),
         "front": (np.stack([-A, np.full_like(A, 3.0), B], -1), (0, 1, 0)),
         "rear": (np.stack([A, np.full_like(A, -3.0), B], -1), (0, -1, 0)),
-    }.items():
+        "top": (np.stack([A, B, np.full_like(A, 2.5)], -1), (0, 0, 1)),
+    }
+    res = {}
+    for face, (pos, nrm) in grids.items():
         NRM = np.broadcast_to(np.array(nrm, np.float32), pos.shape).copy()
         mk = [{"kind": "text", "face": face, "text": "214", "at": [0.3, 2.0], "height": 0.4, "align": "centre"},
               {"kind": "star", "face": face, "at": [-1.0, 1.0], "r": 0.3, "ring": True},
-              {"kind": "rhombus", "face": "top", "at": [0.0, 0.0], "r": 0.3}]
+              {"kind": "rhombus", "face": "top" if face != "top" else "left", "at": [0.0, 0.0], "r": 0.3},
+              {"kind": "text", "face": face, "text": "L", "at": [1.2, 0.0], "height": 0.6, "stroke": 0.2}]
         alb = np.full(A.shape + (3,), 0.25, np.float32)
         counts = lay(alb, pos, NRM, mk)
         out = {}
-        for (m, _), spec in zip(masks(mk, pos, NRM), mk):              # each grid is laid so its face's own a is A
-            out[spec["kind"]] = {"count": int(m.sum())}
+        for (m, _), spec in zip(masks(mk, pos, NRM), mk):
+            key = spec["kind"] if spec.get("text") != "L" else "L"
+            out[key] = {"count": int(m.sum())}
             if m.any():
-                out[spec["kind"]].update(a=[round(float(A[m].min()), 3), round(float(A[m].max()), 3)],
-                                         b=[round(float(B[m].min()), 3), round(float(B[m].max()), 3)])
-        out["white"] = bool((alb.max(-1) > 0.85).sum() == sum(counts[:2]))
+                out[key].update(a=[round(float(A[m].min()), 3), round(float(A[m].max()), 3)],
+                                b=[round(float(B[m].min()), 3), round(float(B[m].max()), 3)])
+            if key == "L" and m.any():                                # the foot (its low fifth) right of the stem (the rest)?
+                low = m & (B < 0.12)
+                out[key]["footRight"] = bool(A[low].mean() > A[m & (B > 0.2)].mean() + 0.05)
+        out["white"] = bool((alb.max(-1) > 0.85).sum() == counts[0] + counts[1] + counts[3])
         res[face] = out
     return res
 
