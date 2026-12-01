@@ -190,6 +190,9 @@ export interface LookScene {
   overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   /** How far round the patch's middle the world's far ground reaches (a square), m: what the sand table shows of it. */
   reach: number;
+  /** A building of the area's (its index in buildings.json) left out of the picture or put back (its collapse stands in
+   * its place); false when the patch does not draw it. */
+  hideHouse(index: number, isHidden: boolean): boolean;
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -355,6 +358,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   }
   // (The drawn roofs' tops: none until the houses are built.)
   let roofTopAt: (x: number, y: number) => number | null = () => null;
+  let hideHouse: (index: number, isHidden: boolean) => boolean = () => false;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -386,6 +390,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     parts.hedges = [hg];
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
     roofTopAt = v.roofTopAt;
+    hideHouse = v.hide;
+    // (`?hideHouses=12,40`: those buildings left out from the start, the check of the hide.)
+    for (const k of (new URLSearchParams(globalThis.location?.search ?? '').get('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
     await s.stage?.('houses', scene, camera, follow);
   }
   if (s.tanks) {
@@ -456,7 +463,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
