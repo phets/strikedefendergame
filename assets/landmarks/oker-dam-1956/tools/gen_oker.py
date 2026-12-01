@@ -156,6 +156,8 @@ def add(tmp, kind, matrix=Matrix()):
     me = bpy.data.meshes.new("t"); tmp.to_mesh(me); tmp.free()
     n0 = len(BM.faces); BM.from_mesh(me); bpy.data.meshes.remove(me); BM.faces.ensure_lookup_table()
     u0, v0, u1, v1 = ATL[kind]["uv"]; mw, mh = ATL[kind]["metres"]
+    e_ = 1.5 / 1024                                                   # 1.5 px inside the region: no bleeding over its
+    u0, v0, u1, v1 = u0 + e_, v0 + e_, u1 - e_, v1 - e_               # edge, nor wrapping round the atlas's
     for f in BM.faces[n0:]:
         f.smooth = False; f.normal_update()
         if kind not in TEXTURED:

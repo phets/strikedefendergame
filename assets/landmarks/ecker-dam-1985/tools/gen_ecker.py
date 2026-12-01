@@ -30,7 +30,7 @@ HEIGHT = 65.0                                                         # over the
 CREST_W = 2.0                                                         # the crest (the section's 2 m)
 BASE_W = 45.0
 SLOPE = (BASE_W - CREST_W) / HEIGHT                                   # the downstream face: 0.66 m out a metre down
-PARAPET_UP, PARAPET_DOWN = 1.5, 1.4                                   # their heights over the walk (the photos)
+PARAPET_UP, PARAPET_DOWN = 1.1, 1.5                                   # over the walk: the lake side lower (the photos)
 # OpenStreetMap's footprint (way 32790672), metres east and north of its first node: the upstream face (the crest's line,
 # straight) and the downstream toe, which bends where the valley's flanks rise
 UPSTREAM = [(-13.0, -10.5), (21.6, 25.9), (47.8, 56.9), (75.5, 89.5), (100.3, 118.6), (128.4, 152.8), (134.3, 158.9)]
@@ -117,6 +117,8 @@ def add(tmp, kind, matrix=Matrix(), along=None):
     me = bpy.data.meshes.new("t"); tmp.to_mesh(me); tmp.free()
     n0 = len(BM.faces); BM.from_mesh(me); bpy.data.meshes.remove(me); BM.faces.ensure_lookup_table()
     u0, v0, u1, v1 = ATL[kind]["uv"]; mw, mh = ATL[kind]["metres"]
+    e_ = 1.5 / 1024                                                   # 1.5 px inside the region: no bleeding over its
+    u0, v0, u1, v1 = u0 + e_, v0 + e_, u1 - e_, v1 - e_               # edge, nor wrapping round the atlas's
     run = Vector((float(AXIS[0]), float(AXIS[1]), 0.0)) if along is None else along
     for f in BM.faces[n0:]:
         f.smooth = False; f.normal_update()
@@ -235,23 +237,38 @@ def kind_of(f, chute=True):
 
 
 add_by(t, kind_of)
-# the parapets along the crest: the upstream one heavier, with its coping overhanging the lake; the downstream one;
-# the spillway bay's upstream side open over the overflow (its weir's dark rollers under a deck on piers)
+# the parapets along the crest. The lake side's lower wall with its coping and square pier blocks at intervals. The
+# downstream side's signature cornice: a heavy band standing out over the face, carried on corbels (the scalloped
+# shadow line under it in every photo), divided into long panels by square pilasters every 13 m standing proud of it
+# and above it. The spillway bay's lake side open over the overflow (its dark roller under a deck on piers)
 for s0, s1 in ((-CREST_LEN / 2, SPILL[0]), (SPILL[1], CREST_LEN / 2)):
     block("crest", s0, s1, -0.45, 0.0, 0.0, PARAPET_UP)
-    block("crest", s0, s1, -0.6, 0.3, PARAPET_UP, PARAPET_UP + 0.18)  # the coping
-    block("crest", s0, s1, -CREST_W, -CREST_W + 0.35, 0.0, PARAPET_DOWN)
+    block("crest", s0, s1, -0.55, 0.15, PARAPET_UP, PARAPET_UP + 0.15)  # the coping
+for s_ in np.arange(-CREST_LEN / 2 + 4.7, CREST_LEN / 2, 9.4):         # the lake side's pier blocks
+    if not SPILL[0] - 0.6 < s_ < SPILL[1] + 0.6:
+        block("crest", s_ - 0.35, s_ + 0.35, -0.55, 0.15, 0.0, PARAPET_UP + 0.5)
 block("crest", SPILL[0], SPILL[1], -0.6, 0.3, PARAPET_UP, PARAPET_UP + 0.25)   # the deck over the overflow
 for k in range(6):                                                    # its piers
     s_ = SPILL[0] + k * (SPILL[1] - SPILL[0]) / 5
     block("crest", s_ - 0.4, s_ + 0.4, -0.45, 0.0, -1.6, PARAPET_UP)
 rod("dark", to_world(SPILL[0], 0.15, -0.9), to_world(SPILL[1], 0.15, -0.9), 0.55, seg=8)   # the overflow's rollers
-block("crest", SPILL[0], SPILL[1], -CREST_W, -CREST_W + 0.35, -1.6, -0.2)   # the bay's downstream lip, lower: the overflow
-# the downstream parapet's posts, every 9.4 m: the regular blocks along the crest's line in every photo from below
-for s_ in np.arange(-CREST_LEN / 2 + 4.7, CREST_LEN / 2, 9.4):
-    if SPILL[0] - 0.6 < s_ < SPILL[1] + 0.6:
+CORNICE_OUT, CORNICE_LOW = 0.8, -1.5                                  # how far the band stands out, its foot
+block("crest", -CREST_LEN / 2, CREST_LEN / 2, -CREST_W - CORNICE_OUT, -CREST_W + 0.35, CORNICE_LOW, PARAPET_DOWN)
+pil = list(np.arange(-CREST_LEN / 2 + 6.5, CREST_LEN / 2, 13.0))
+for s_ in pil:                                                        # the pilasters
+    block("crest", s_ - 0.7, s_ + 0.7, -CREST_W - CORNICE_OUT - 0.3, -CREST_W + 0.35, CORNICE_LOW - 1.6,
+          PARAPET_DOWN + 0.45)
+for s_ in np.arange(-CREST_LEN / 2 + 1.5, CREST_LEN / 2 - 1.0, 2.5):   # the corbels under the band
+    if min(abs(s_ - p_) for p_ in pil) < 1.2:
         continue
-    block("crest", s_ - 0.6, s_ + 0.6, -CREST_W - 0.5, -CREST_W + 0.45, -1.3, PARAPET_DOWN + 0.4)   # corbelled out
+    t = bmesh.new()                                                   # a wedge: deep under the band, back to the face
+    a0 = [to_world(s_ + d, -CREST_W - CORNICE_OUT + 0.05, CORNICE_LOW) for d in (-0.3, 0.3)]
+    a1 = [to_world(s_ + d, -CREST_W - SLOPE * 0.2, CORNICE_LOW) for d in (-0.3, 0.3)]
+    a2 = [to_world(s_ + d, -CREST_W - SLOPE * 1.1, CORNICE_LOW - 1.1) for d in (-0.3, 0.3)]
+    vs = [t.verts.new(v) for v in a0 + a1 + a2]
+    t.faces.new([vs[0], vs[1], vs[5], vs[4]]); t.faces.new([vs[0], vs[4], vs[2]]); t.faces.new([vs[1], vs[3], vs[5]])
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    add(t, "crest")
 # the downstream face's two ribs flanking the overflow's chute (the photos show no others: the block joints are
 # painted lines on the face)
 for s_ in SPILL:
@@ -270,9 +287,28 @@ for s_ in SPILL:
     bmesh.ops.convex_hull(t, input=t.verts)
     bmesh.ops.delete(t, geom=[g for g in t.verts if not g.link_faces], context="VERTS")
     cut(t); add_by(t, lambda f: kind_of(f, chute=False))
+# the chute's foot: it curves out in a concave bucket into the stilling basin
+zb_ = -float(np.interp(S_RIVER, STATIONS, H))
+
+
+def face_u(z):
+    return -CREST_W - SLOPE * max(0.0, -z - 1.0)
+
+
+bk = [(face_u(zb_ + 9.0), zb_ + 9.0), (face_u(zb_ + 4.0) - 1.2, zb_ + 3.6), (face_u(zb_) - 4.0, zb_ + 1.0),
+      (face_u(zb_) - 7.5, zb_ + 1.6), (face_u(zb_) - 8.0, zb_ + 2.4), (face_u(zb_) - 8.0, zb_), (face_u(zb_ + 9.0), zb_)]
+t = bmesh.new()
+rings = [[t.verts.new(to_world(s_, u, z)) for u, z in bk] for s_ in (SPILL[0] + 0.7, SPILL[1] - 0.7)]
+for i_ in range(len(bk)):
+    j_ = (i_ + 1) % len(bk)
+    t.faces.new([rings[0][i_], rings[0][j_], rings[1][j_], rings[1][i_]])
+t.faces.new(list(reversed(rings[0]))); t.faces.new(rings[1])
+bmesh.ops.recalc_face_normals(t, faces=t.faces)
+add(t, "downstream_low")
 finish("wall", (0.0, 0.0), 0.0, {"length": CREST_LEN, "height": HEIGHT, "bearing": round(BEARING, 1),
        "about": "the concrete gravity wall of 1939-43: a vertical upstream face, the 2 m crest at 559.00 m NN between its "
-                "parapets, the downstream face at 0.66, two ribs flanking the overflow's chute; the overflow bay over the old bed, 25 m"})
+                "parapets (the lake side lower, with pier blocks), the downstream cornice on its corbels with pilasters every "
+                "13 m, the downstream face at 0.66, the stepped chute between two ribs ending in a bucket; the overflow bay, 25 m"})
 
 # ---------------------------------------------------------------- 2. the valve house on its platform over the lake
 begin()
@@ -293,8 +329,10 @@ for side in (-1, 1):                                                  # its one 
     box("window", (0.9, 0.12, 3.4), (p.x, p.y, 3.3), ROT)
     p = hc + A_ * side * 3.55
     box("window", (0.9, 0.12, 3.4), (p.x, p.y, 3.3), ROT + 90.0)
-finish("valve_house", (hc.x, hc.y), 0.0, {"about": "the valve house (Schieberhaus): a white two-storey house with a hipped slate roof on its "
-       "platform at the crest's level, on a pier out into the lake"})
+finish("valve_house", (hc.x, hc.y), 0.0, {"osm": 179218342, "about": "the valve house (Schieberhaus): a white "
+       "two-storey house with a hipped dark-brown tile roof and a tall window on each face, on its platform at the crest's "
+       "level, on a pier out into the lake. OSM's building 179218342 is this house and its platform: draw this, not a "
+       "house of its own"})
 
 # ---------------------------------------------------------------- 3. the stilling basin and the house at the foot
 begin()
@@ -306,13 +344,43 @@ block("water", S_RIVER - 12.0, S_RIVER + 12.0, toe_u - 25.0, toe_u, zb, zb + 1.8
 for k in (-1, 1):
     block("crest", S_RIVER + k * 12.5 - 0.5, S_RIVER + k * 12.5 + 0.5, toe_u - 26.0, toe_u, zb, zb + 3.0)   # its walls
 block("crest", S_RIVER - 13.0, S_RIVER + 13.0, toe_u - 26.5, toe_u - 25.5, zb, zb + 1.2)   # its sill
-th = to_world(S_RIVER + 18.0, toe_u - 8.0, zb)                        # the house at the foot, beside the basin
-box("render", (12.0, 8.0, 5.5), (th.x, th.y, zb + 2.75), ROT)
-t = bmesh.new(); bmesh.ops.create_cone(t, cap_ends=True, segments=4, radius1=8.6, radius2=2.4, depth=3.0)
-add(t, "slate", Matrix.Translation((th.x, th.y, zb + 5.5 + 1.5)) @ Matrix.Rotation(math.radians(ROT + 45.0), 4, "Z") @
-    Matrix.Diagonal((1.0, 0.68, 1.0, 1.0)))
 bc = to_world(S_RIVER, toe_u - 13.0, zb)
-finish("basin", (bc.x, bc.y), zb, {"about": "the overflow's stilling basin at the foot under the bay, and the white house with its dark hipped roof beside it"})
+finish("basin", (bc.x, bc.y), zb, {"about": "the overflow's stilling basin at the foot under the bay"})
+
+
+def house(c, length, width, walls, roof, ang, dormers=0):
+    """A white house centred `c` (east, north from the crest's middle), on the ground at z 0 of its node: `walls` m high, a hipped dark-brown tile
+    roof `roof` m high over 0.4 m eaves, its long side at `ang` degrees from east; `dormers` dormers a long side."""
+    box("render", (length, width, walls), (c[0], c[1], walls / 2), ang)
+    t = bmesh.new(); L2, W2 = length / 2 + 0.4, width / 2 + 0.4; r = max(0.0, (length - width) / 2)
+    vs = [t.verts.new(v) for v in ((-L2, -W2, 0), (L2, -W2, 0), (L2, W2, 0), (-L2, W2, 0), (-r, 0, roof), (r, 0, roof))]
+    t.faces.new(vs[:4][::-1]); t.faces.new([vs[0], vs[1], vs[5], vs[4]]); t.faces.new([vs[2], vs[3], vs[4], vs[5]])
+    t.faces.new([vs[1], vs[2], vs[5]]); t.faces.new([vs[3], vs[0], vs[4]])
+    bmesh.ops.recalc_face_normals(t, faces=t.faces)
+    add(t, "slate", Matrix.Translation((c[0], c[1], walls)) @ Matrix.Rotation(math.radians(ang), 4, "Z"))
+    a = math.radians(ang); ax_ = Vector((math.cos(a), math.sin(a), 0)); sd = Vector((-math.sin(a), math.cos(a), 0))
+    for k in range(dormers):
+        for side in (-1, 1):
+            p = Vector((c[0], c[1], 0)) + ax_ * ((k + 0.5) / dormers - 0.5) * (length - 6.0) + sd * side * (width / 2 - 1.6)
+            box("render", (1.8, 1.6, 1.5), (p.x, p.y, walls + 0.9), ang)
+            box("window", (1.0, 1.7, 0.8), (p.x, p.y, walls + 0.9), ang)
+            box("slate", (2.3, 2.1, 0.25), (p.x, p.y, walls + 1.75), ang)
+
+
+# ---------------------------------------------------------------- 3b. the houses at the foot, on OSM's footprints
+begin()
+house((-13.7, 48.1), 13.6, 7.7, 5.5, 3.2, 47.4)
+for v in BM.verts:                                                    # on the valley floor
+    v.co.z += zb
+finish("foot_house", (-13.7, 48.1), zb, {"osm": 179218438, "about": "the white house with its dark hipped roof beside "
+       "the stilling basin at the foot (OSM building 179218438): stand it on the ground there"})
+begin()
+house((-151.5, 173.2), 29.2, 15.5, 8.0, 5.5, 34.0, dormers=4)
+for v in BM.verts:                                                    # on the valley floor
+    v.co.z += zb
+finish("waterworks", (-151.5, 173.2), zb, {"osm": 240276791, "about": "the waterworks (Wasserwerk) down the valley: a "
+       "two-storey white block under a steep hipped dark-brown roof with dormers (OSM building 240276791): stand it on "
+       "the ground there"})
 
 # ---------------------------------------------------------------- 4. the 1985 border on the crest: the GDR's brick wall and post
 begin()
