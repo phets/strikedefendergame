@@ -389,6 +389,15 @@ def drop_small(me, size):
 
 # ---------------------------------------------------------------- the atlas: each level packed in its region
 def unwrap(objs, region):
+    # the uv tools correct for the aspect of the materials' images: a source's palette strip (the F-111's, 256 x 4)
+    # squashes every island; the image nodes left empty while unwrapping
+    was = {}
+    for o in objs:
+        for m in o.data.materials:
+            if m and m.use_nodes:
+                for n in m.node_tree.nodes:
+                    if n.type == "TEX_IMAGE" and n not in was:
+                        was[n] = n.image; n.image = None
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True); o.data.uv_layers.active = o.data.uv_layers["UVMap"]
@@ -440,6 +449,8 @@ def unwrap(objs, region):
         for l in uv:
             u_, v_ = l.uv
             l.uv = (x / SIZE + u_, 1 - (y + h) / SIZE + v_)
+    for n, im in was.items():
+        n.image = im
 
 
 # ---------------------------------------------------------------- the levels
@@ -469,7 +480,8 @@ for lvl in ("near", "middle", "far"):
         o.parent = by[par] if par else e
         o.matrix_parent_inverse = Matrix.Identity(4)
         o.matrix_basis = (FRAME[par].inverted() if par else Matrix.Identity(4)) @ FRAME[nm]
-        if ratio < 1.0:
+        small = len(o.data.polygons) < CFG.get("keepSmall", 0)            # a node drawn in few faces kept whole (the F-4's
+        if ratio < 1.0 and not small:                                 # 21-face stabilators collapse to one)
             bpy.context.view_layer.objects.active = o
             mod = o.modifiers.new("dec", "DECIMATE"); mod.decimate_type = "COLLAPSE"; mod.ratio = ratio; mod.use_collapse_triangulate = True
             dg = bpy.context.evaluated_depsgraph_get()

@@ -1,22 +1,16 @@
 {
  "id": "f4g",
- "source": "source/low_poly_f-4_phantom.glb",
- "length": 19.2,
- "xScale": 0.84,
+ "source": "source/f4_andertan.glb",
+ "length": 17.76,
  "nose": "-z",
- "axis": 0.4,
- "hide": [
-  "bone8_40",
-  "bone13_56",
-  "bone14_60"
- ],
+ "axis": 0.27,
  "nodes": {
   "stabilator_R": {
-   "source": "cuboid_18",
+   "source": "stabilator_R",
    "pivot": [
     0,
-    -3.65,
-    0.82
+    -11.3,
+    1.45
    ],
    "extras": {
     "hingeLimits": [
@@ -26,11 +20,11 @@
    }
   },
   "stabilator_L": {
-   "source": "cuboid_19",
+   "source": "stabilator_L",
    "pivot": [
     0,
-    -3.65,
-    0.82
+    -11.3,
+    1.45
    ],
    "extras": {
     "hingeLimits": [
@@ -38,65 +32,78 @@
      25
     ]
    }
+  },
+  "canopy": {
+   "source": "canopy",
+   "extras": {
+    "canopy": "glass: its own blended material f4g_glass"
+   }
   }
  },
  "levels": {
-  "near": 9000,
-  "middle": 1500,
-  "far": 300
+  "near": 20000,
+  "middle": 3000,
+  "far": 1200
  },
  "minPart": {
   "near": 0.0,
   "middle": 0.3,
   "far": 0.9
  },
+ "keepSmall": 120,
+ "atlas": "shared",
  "size": {
-  "length": 19.2,
+  "length": 17.76,
   "span": 11.7,
-  "height": 5.0
+  "height": 4.96
  },
  "scheme": {
-  "camo": [
-   [
-    54,
-    62,
-    50
-   ],
-   [
-    82,
-    90,
-    64
-   ],
-   [
-    58,
-    60,
-    62
-   ]
+  "top": [
+   56,
+   64,
+   60
   ],
-  "camoScale": 0.18
+  "side": [
+   56,
+   64,
+   60
+  ],
+  "under": [
+   56,
+   64,
+   60
+  ]
  },
- "credit": "\"Low poly F-4 Phantom\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-f-4-phantom-f69f4280748847e3bb1d1118ec7697ef; made a 1985 F-4G: gear and stores left out, the span corrected, a fin-tip fairing and HARMs of the build's own, repainted",
- "about": "F-4G Wild Weasel (1985), a video game asset: SIpriv's F-4 Phantom adopted untouched (source/), its gear and stores left out, its span corrected (xScale), the F-4G's fin-tip fairing added, packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. Stores: two AGM-88 HARM on the inboard pylons (extras.weapon agm88, extras.round 1 and 2). One paint set in the European One scheme; the A-10's damage mask. size: the real aircraft in metres.",
+ "glass": {
+  "node": "canopy",
+  "colour": [
+   0.08,
+   0.11,
+   0.15,
+   0.55
+  ],
+  "roughness": 0.04
+ },
  "cuts": [
   {
    "name": "rudder",
    "view": "side",
    "poly": [
     [
-     -7.78,
-     0.5
+     -7.67,
+     1.03
     ],
     [
-     -8.9,
-     0.5
+     -8.8,
+     1.03
     ],
     [
-     -8.9,
-     1.9
+     -8.8,
+     2.56
     ],
     [
-     -7.78,
-     1.9
+     -7.67,
+     2.56
     ]
    ],
    "range": [
@@ -106,13 +113,13 @@
    "hinge": [
     [
      0,
-     -7.78,
-     1.9
+     -7.67,
+     2.56
     ],
     [
      0,
-     -7.78,
-     0.5
+     -7.67,
+     1.03
     ]
    ],
    "limits": [
@@ -127,17 +134,17 @@
    "kind": "fintip",
    "at": [
     0,
-    -7.85,
-    2.32
+    -8.15,
+    3.0
    ]
   },
   {
    "name": "pylon_R",
    "kind": "pylon",
    "at": [
-    2.9,
-    -1.0,
-    -1.06
+    2.09,
+    1.36,
+    -0.93
    ],
    "station": 8
   },
@@ -145,9 +152,9 @@
    "name": "pylon_L",
    "kind": "pylon",
    "at": [
-    -2.9,
-    -1.0,
-    -1.06
+    -2.09,
+    1.36,
+    -0.93
    ],
    "station": 2
   },
@@ -155,9 +162,9 @@
    "name": "agm88_1",
    "kind": "agm88",
    "at": [
-    2.9,
-    -0.7,
-    -1.39
+    2.09,
+    1.66,
+    -1.23
    ],
    "station": 8,
    "weapon": "agm88",
@@ -168,9 +175,9 @@
    "name": "agm88_2",
    "kind": "agm88",
    "at": [
-    -2.9,
-    -0.7,
-    -1.39
+    -2.09,
+    1.66,
+    -1.23
    ],
    "station": 2,
    "weapon": "agm88",
@@ -198,90 +205,184 @@
  },
  "exhaust": [
   [
-   0.5,
-   -6.7,
-   -0.4,
-   1.2
+   0.55,
+   -5.03,
+   -0.29,
+   1.0
   ],
   [
-   -0.5,
-   -6.7,
-   -0.4,
-   1.2
+   -0.55,
+   -5.03,
+   -0.29,
+   1.0
   ]
  ],
  "kinds": {
-  "material_1": "glass"
+  "glass": "glass",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "Darkness.001": "black",
+  "Glowing_green.001": "black",
+  "Whitish_grey.002": "seat",
+  "Whitish_grey.001": "seat",
+  "inside": "black",
+  "Eurofighter_RT": "steel",
+  "Material.004": "black"
  },
- "grain": 0.1,
- "chips": 0.1,
- "grime": 0.0,
+ "kindColours": {
+  "seat": [
+   46,
+   47,
+   48,
+   0.75
+  ],
+  "suit": [
+   86,
+   92,
+   62,
+   0.85
+  ],
+  "helmet": [
+   196,
+   198,
+   194,
+   0.35
+  ],
+  "visor": [
+   16,
+   18,
+   22,
+   0.08
+  ]
+ },
+ "pattern": {
+  "colours": {
+   "grey": [
+    74,
+    80,
+    81
+   ],
+   "green": [
+    86,
+    92,
+    68
+   ],
+   "dark": [
+    80,
+    80,
+    68
+   ],
+   "black": [
+    54,
+    48,
+    48
+   ]
+  },
+  "paint": {
+   "grey": [
+    56,
+    64,
+    60
+   ],
+   "green": [
+    66,
+    83,
+    60
+   ],
+   "dark": [
+    44,
+    58,
+    49
+   ],
+   "black": [
+    24,
+    24,
+    26
+   ]
+  },
+  "smooth": 2,
+  "views": [
+   {
+    "image": "paint/f4g_left.png",
+    "normal": [
+     -1,
+     0,
+     0
+    ],
+    "a": "-y",
+    "b": "z",
+    "extent": [
+     -8.88,
+     -1.209,
+     8.88,
+     3.098
+    ]
+   },
+   {
+    "image": "paint/f4g_right.png",
+    "normal": [
+     1,
+     0,
+     0
+    ],
+    "a": "y",
+    "b": "z",
+    "extent": [
+     -8.88,
+     -1.209,
+     8.88,
+     3.098
+    ]
+   },
+   {
+    "image": "paint/f4g_top.png",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "a": "x",
+    "b": "y",
+    "extent": [
+     -8.88,
+     -8.88,
+     8.88,
+     8.88
+    ]
+   },
+   {
+    "image": "paint/f4g_bottom.png",
+    "normal": [
+     0,
+     0,
+     -1
+    ],
+    "a": "-x",
+    "b": "y",
+    "extent": [
+     -8.88,
+     -8.88,
+     8.88,
+     8.88
+    ]
+   }
+  ]
+ },
+ "grain": 0.0,
+ "chips": 0.12,
+ "grime": 0.08,
+ "normalStrength": 0.05,
  "detail": [
-  1.0,
+  0.8,
   1.0
  ],
- "normalStrength": 0.1,
+ "roughBase": 0.8,
  "finish": {
-  "panelShade": 0.72,
-  "panels": [
-   {
-    "axis": "y",
-    "every": 1.1,
-    "from": 0.3,
-    "where": {
-     "ax": [
-      0,
-      1.4
-     ],
-     "y": [
-      -8.5,
-      8.0
-     ]
-    }
-   },
-   {
-    "axis": "x",
-    "every": 0.8,
-    "from": 1.2,
-    "where": {
-     "ax": [
-      1.2,
-      5.8
-     ],
-     "z": [
-      -1.2,
-      -0.2
-     ],
-     "nz": [
-      0.5,
-      1
-     ]
-    }
-   },
-   {
-    "axis": "z",
-    "every": 0.45,
-    "from": 0.3,
-    "where": {
-     "ax": [
-      0,
-      0.3
-     ],
-     "z": [
-      0.3,
-      2.3
-     ],
-     "y": [
-      -8.9,
-      -6.0
-     ]
-    }
-   }
-  ],
   "streaks": [
    {
-    "from": -5.0,
-    "to": -8.6,
+    "from": -3.5,
+    "to": -8.3,
     "strength": 0.45,
     "where": {
      "ax": [
@@ -289,14 +390,14 @@
       1.3
      ],
      "y": [
-      -8.7,
-      -5.0
+      -8.4,
+      -3.5
      ]
     }
    },
    {
-    "from": 3.0,
-    "to": -8.6,
+    "from": 2.0,
+    "to": -8.3,
     "strength": 0.3,
     "where": {
      "nz": [
@@ -304,8 +405,8 @@
       -0.3
      ],
      "y": [
-      -8.7,
-      3.0
+      -8.4,
+      2.0
      ]
     }
    }
@@ -320,18 +421,18 @@
     "kind": "star",
     "face": "top",
     "at": [
-     -4.4,
-     -1.8
+     -4.2,
+     -1.4
     ],
     "r": 0.35,
     "where": {
      "ax": [
-      3.4,
+      3.0,
       5.9
      ],
      "z": [
       -1.2,
-      -0.2
+      0.3
      ]
     }
    },
@@ -339,18 +440,18 @@
     "kind": "star",
     "face": "bottom",
     "at": [
-     -4.4,
-     -1.8
+     -4.2,
+     -1.4
     ],
     "r": 0.35,
     "where": {
      "ax": [
-      3.4,
+      3.0,
       5.9
      ],
      "z": [
       -1.2,
-      -0.2
+      0.3
      ]
     }
    },
@@ -359,8 +460,8 @@
     "face": "right",
     "text": "SP",
     "at": [
-     -7.63,
-     1.2
+     -7.9,
+     1.9
     ],
     "height": 0.5,
     "where": {
@@ -369,8 +470,8 @@
       0.3
      ],
      "z": [
-      0.3,
-      2.3
+      0.9,
+      3.0
      ]
     }
    },
@@ -379,8 +480,8 @@
     "face": "left",
     "text": "SP",
     "at": [
-     6.78,
-     1.2
+     7.0,
+     1.9
     ],
     "height": 0.5,
     "where": {
@@ -389,8 +490,8 @@
       0.3
      ],
      "z": [
-      0.3,
-      2.3
+      0.9,
+      3.0
      ]
     }
    },
@@ -399,8 +500,8 @@
     "face": "right",
     "text": "AF69 263",
     "at": [
-     -7.75,
-     0.85
+     -8.0,
+     1.55
     ],
     "height": 0.13,
     "where": {
@@ -409,8 +510,8 @@
       0.3
      ],
      "z": [
-      0.3,
-      2.3
+      0.9,
+      3.0
      ]
     }
    },
@@ -419,8 +520,8 @@
     "face": "left",
     "text": "AF69 263",
     "at": [
-     6.85,
-     0.85
+     7.1,
+     1.55
     ],
     "height": 0.13,
     "where": {
@@ -429,20 +530,22 @@
       0.3
      ],
      "z": [
-      0.3,
-      2.3
+      0.9,
+      3.0
      ]
     }
    }
   ]
  },
+ "credit": "\"McDonnell Douglas F-4 Phantom II\" by andertan (sketchfab.com/andertan), CC BY 4.0, sketchfab.com/3d-models/mcdonnell-douglas-f-4-phantom-ii-1ea38a66a59048529d27b24a570c5e07; its parts regrouped into the game's nodes, its stores and decals left out, a crew added (source/, tools/prep_source.py); the fin-tip fairing, pylons and HARMs of the build's own; repainted",
+ "about": "F-4G Wild Weasel (1985), a video game asset: andertan's F-4C/D Phantom II adopted (source/, CC BY 4.0, the owner's find of 2026-11-30; its faces regrouped into the game's nodes by tools/prep_source.py, its stores and decal plates left out, a crew added in tandem), packed in the A-10's format: levels near, middle and far, the same pivots in each. The short nose of the C/D is kept (a good model of the type over the G's long nose). Hinged nodes turn about their own +X within extras.hingeLimits. The canopy's glass its own node on a blended material. Stores: the F-4G's fin-tip fairing, two pylons with an AGM-88 HARM each (extras.weapon agm88). The European I wrap-around camouflage (FS 36081 grey, FS 34102 and FS 34092 greens; paint/make_pattern_eu1.py), the 52nd TFW's SP; the A-10's damage mask. size: the real aircraft in metres.",
  "nodesAbout": {
-  "fuselage": "everything fixed: the fuselage, wings, fin ahead of the rudder",
-  "fin_pod": "the fin-tip fairing of the F-4G's warning receiver (not a weapon)",
-  "stabilator_L/R": "the anhedral all-moving tailplanes",
+  "fuselage": "everything fixed: the fuselage, the wings, the fin ahead of the rudder, the crew",
+  "stabilator_L/R": "the all-moving tailplanes; positive trailing edge down",
   "rudder": "positive: trailing edge left",
-  "pylon_L/R": "the inboard pylons, stations 2 and 8",
-  "agm88_1, agm88_2": "AGM-88 HARM, extras.round 1 (right) and 2 (left)"
- },
- "kindsNote": "material_1 is the canopy, painted dark"
+  "canopy": "the canopy's glass, its own blended material",
+  "fin_pod": "the F-4G's fin-tip fairing (not a weapon)",
+  "pylon_L/R": "the inboard pylons (not weapons)",
+  "agm88_1/2": "AGM-88 HARM, extras.round 1 and 2"
+ }
 }

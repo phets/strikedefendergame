@@ -1,20 +1,30 @@
 {
  "about": "f4g's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
  "size": {
-  "length": 19.2,
+  "length": 17.76,
   "span": 11.7,
-  "height": 5.0
+  "height": 4.96
  },
  "triangles": {
-  "near": 1923,
-  "middle": 1486,
-  "far": 294
+  "near": 20477,
+  "middle": 6596,
+  "far": 3858
  },
  "kinds": {
-  "material_0": "paint",
-  "material_1": "glass",
-  "material_2": "paint",
-  "material_3": "paint",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "F4_P_R": "paint",
+  "Dark": "black",
+  "aluminium": "paint",
+  "Darkness.001": "black",
+  "Whitish_grey.002": "seat",
+  "Whitish_grey.001": "seat",
+  "Glowing_green.001": "black",
+  "inside": "black",
+  "Eurofighter_RT": "steel",
+  "Material.004": "black",
+  "glass": "glass",
   "gen_store_od": "store_od",
   "gen_store_white": "store_white",
   "gen_store_grey": "store_grey",
@@ -29,40 +39,12 @@
     0,
     0,
     2048,
-    1400
+    2048
    ],
    "uv": [
     0.0,
     0.0,
     1.0,
-    0.683594
-   ]
-  },
-  "middle": {
-   "px": [
-    0,
-    1416,
-    2048,
-    400
-   ],
-   "uv": [
-    0.0,
-    0.691406,
-    1.0,
-    0.886719
-   ]
-  },
-  "far": {
-   "px": [
-    0,
-    1832,
-    1024,
-    216
-   ],
-   "uv": [
-    0.0,
-    0.894531,
-    0.5,
     1.0
    ]
   }
@@ -84,11 +66,12 @@
   "about": "The damage mask on the same layout (linear), the A-10's rule."
  },
  "nodes": {
-  "fuselage": "everything fixed: the fuselage, wings, fin ahead of the rudder",
-  "fin_pod": "the fin-tip fairing of the F-4G's warning receiver (not a weapon)",
-  "stabilator_L/R": "the anhedral all-moving tailplanes",
+  "fuselage": "everything fixed: the fuselage, the wings, the fin ahead of the rudder, the crew",
+  "stabilator_L/R": "the all-moving tailplanes; positive trailing edge down",
   "rudder": "positive: trailing edge left",
-  "pylon_L/R": "the inboard pylons, stations 2 and 8",
-  "agm88_1, agm88_2": "AGM-88 HARM, extras.round 1 (right) and 2 (left)"
+  "canopy": "the canopy's glass, its own blended material",
+  "fin_pod": "the F-4G's fin-tip fairing (not a weapon)",
+  "pylon_L/R": "the inboard pylons (not weapons)",
+  "agm88_1/2": "AGM-88 HARM, extras.round 1 and 2"
  }
 }
