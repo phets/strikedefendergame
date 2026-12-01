@@ -75,6 +75,9 @@ const COLUMN = { s: 14, every: 0.7, life: 10 } as const, FIRE_S = 18, EMBERS = {
 /** How long the picture keeps a blast, s; how long after a vehicle is seen knocked out it pops again, s; the most
  * shake, px at 720 p; how long a shake and a punch last, s. */
 const KEEP_S = Math.max(COLUMN.s + COLUMN.life, BLAST_S), POP_S = 0.7, MOST_SHAKE = 12, SHAKE_S = 0.4, PUNCH_S = 0.3;
+/** A wreck's fires: how far from its middle, m, and how high over the ground under it, m: on its hull, not dotted round
+ * it (the lead, 2026-12-01, on the water rule: "a wreck's fire belongs on the wreck"; only a slick spreads fire). */
+const WRECK_FIRE = { spread: 2.4, lift: 1.2 } as const;
 /** The most sprites of each layer. */
 const MAX = { fire: 1200, glow: 1600, top: 200, disc: 300, ring: 400, dirt: 400 } as const;
 /** The fireball's colours (linear, over 1 for the hot ones): white-hot, orange, dark red, black-brown smoke. */
@@ -317,10 +320,11 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     // (None on water but a wreck's, still afloat: the owner's rule of 2026-11-30.)
     const fires = b.isWreck ? 2 : b.isWet ? 0 : S.fires;
     for (let k = 0; k < fires && age > 0.3 && age < FIRE_S; k++) {
-      const h1 = hash(b.seed * 5 + k, 3.3), h2 = hash(b.seed * 9 + k, 7.7), fx = b.x + (h1 - 0.5) * D * 0.7, fy = b.y + (h2 - 0.5) * D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
+      const h1 = hash(b.seed * 5 + k, 3.3), h2 = hash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
+      const fx = b.x + (h1 - 0.5) * reach, fy = b.y + (h2 - 0.5) * reach, foot = heightAt(fx, fy) + (b.isWreck ? WRECK_FIRE.lift : 0);
       const flick = 0.75 + 0.25 * Math.sin(time * 13 + k * 2.1) * Math.sin(time * 7.3 + h1 * 9), size = (5 + 5 * h2) * flick;
-      sprite(glows, p.set(fx, heightAt(fx, fy) + size * 0.45, -fy), size, 1.9, 0.55, 0.08, 0.85 * fade, camera);
-      sprite(glows, p.set(fx, heightAt(fx, fy) + size * 0.9, -fy), size * 0.6, 1.4, 0.3, 0.03, 0.6 * fade * flick, camera);
+      sprite(glows, p.set(fx, foot + size * 0.45, -fy), size, 1.9, 0.55, 0.08, 0.85 * fade, camera);
+      sprite(glows, p.set(fx, foot + size * 0.9, -fy), size * 0.6, 1.4, 0.3, 0.03, 0.6 * fade * flick, camera);
     }
     if (!b.isWreck && !b.isWet && b.kind !== 'gun' && age > 0.8 && age < EMBERS.s) {
       for (let k = 0; k < EMBERS.n; k++) {
@@ -365,7 +369,9 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // A vehicle knocked out pops again a moment later, then burns under a tall thin column.
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);
-        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.x, u.y) });
+        // (Its pop on the water a water blast too: drawn as a land one, it scattered ground fires over the water round
+        // the wreck and threw a crown of dark earth jets, the "hair" round it, 2026-12-01.)
+        kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.x, u.y), isWet: isWater(u.x, u.y) });
         kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
       }
       let shake = 0;
