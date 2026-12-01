@@ -182,7 +182,9 @@ export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (
   const ground: V = BATTLE_LOOK === 'painted' ? painted.mul(reliefShade(normalWorldGeometry)) : color.div(total);
   // The water (waterLook.ts): the coast cut where the water's share, wandering by noise as the woods' line does (else a
   // stair of 30 m cells), passes a half; its shore that far from it.
-  const share = B.y.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 23)).mul(0.22)), water = waterSurface(east, north, float(0.5).sub(share).mul(60));
+  // (No foam on the far ground's shore: its 30 m cells cut the band into a row of small white triangles along the
+  // waterline, the lead's Ecker reservoir of 2026-11-30; the patch's water keeps its foam.)
+  const share = B.y.div(total).add(mx_noise_float(vec3(east.div(45), north.div(45), 23)).mul(0.22)), water = waterSurface(east, north, float(0.5).sub(share).mul(60).min(-2));
   const wet = smoothstep(float(0.44), float(0.52), share);
   mat.colorNode = mix(ground, water.color, wet);
   mat.emissiveNode = water.light.mul(wet);
