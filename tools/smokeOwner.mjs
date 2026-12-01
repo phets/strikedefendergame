@@ -164,6 +164,12 @@ try {
   const worst = early.reduce((a, f) => (f.ms > a.ms ? f : a), { ms: 0, at: 0 });
   if (worst.ms > EARLY_MS) errors.push(`the battle's start froze: a ${Math.round(worst.ms)} ms frame at ${worst.at.toFixed(2)} s (at most ${EARLY_MS} ms in the first ${EARLY_S} s)`);
   steps.push(`worst early frame ${Math.round(worst.ms)} ms`);
+  // The trees' stand-ins upright: each variant's drawn alone against its tree's near level, from its picture's camera;
+  // upside down (its trunk in the air: the owner's laptop, the lowest rung, 2026-12-01) it matches the tree turned
+  // over better than as drawn (src/render/trees/standInCheck.ts).
+  const stands = await page.evaluate(() => window.__strike.standInsUpright());
+  for (const [v, st] of stands.entries()) if (!(st.upright > st.flipped)) errors.push(`tree stand-in ${v} is drawn upside down (its outline matches its tree ${st.upright.toFixed(2)} as drawn, ${st.flipped.toFixed(2)} turned over)`);
+  steps.push(`stand-ins upright: ${stands.map(st => `${st.upright.toFixed(2)}/${st.flipped.toFixed(2)}`).join(' ') || 'none'}`);
   // Left to itself at the top speed, the mission is lost: the result screen.
   for (let k = 0; k < 4; k++) await page.keyboard.press(']');
   await seen(page, 'result');

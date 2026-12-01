@@ -121,7 +121,7 @@ const BUILD_MARKS: readonly { name: string; at: number }[] = [{ name: 'ground', 
 /** The share a slice of the build adds between two marks (a few hundred slices a build). */
 const BUILD_CREEP = 0.003;
 
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> }> {
   const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
@@ -557,7 +557,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     shadowsAgain() { still.redraw(); },
     warmMore: signal => warmMore(signal),
   };
-  const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld } = {
+  const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> } = {
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
     footprint: k => look.footprint?.(k) ?? null,
@@ -566,6 +566,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
+    /** Each tree variant's stand-in against its tree (forest.ts standInsUpright: the check's). */
+    standInsUpright: () => look.woods?.standInsUpright() ?? Promise.resolve([]),
     backend: 'webgpu',
     overlay: look.overlay,
     props,
