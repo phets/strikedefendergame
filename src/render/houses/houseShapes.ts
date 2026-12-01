@@ -51,6 +51,9 @@ export interface WallFoot { a: [number, number]; b: [number, number]; ground: [n
 /** What a building came out as, for the rules' test: its look, storeys, the roof's lowest edge over the highest ground
  * under it, m, and the roof's height over the walls' (both the worst of its wings). */
 export interface Built { look: string; storeys: number; edge: number; roofOverWall: number; oldTown: boolean;
+  /** Its footprint's place in the list given, and its roof's highest point as drawn (three's y, m: the ridge, or a
+   * flat roof's top), for what stands on it (the paratroopers' kit: paraDrop.ts). */
+  n: number; top: number;
   /** The roof rules that gave its roofs (roofRules.ts), and its dormers' highest ridge over the main ridge, m. */
   forms: string[]; dormerOverRidge: number }
 
@@ -148,8 +151,9 @@ const linear = (c: number) => { const s = c / 255; return s <= 0.04045 ? s / 12.
 /** The growing vertex lists. */
 class Builder {
   pos: number[] = []; nrm: number[] = []; tan: number[] = []; rect: number[] = []; tile: number[] = []; tint: number[] = []; info: number[] = []; size: number[] = []; idx: number[] = [];
-  /** The house being built: its tint for the strip, wear, the ground under it and its walls' top. */
-  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0 };
+  /** The house being built: its tint for the strip, wear, the ground under it, its walls' top and its roof's highest
+   * point so far. */
+  house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0, top: -Infinity };
   feet: WallFoot[] = [];
   /** A planar polygon (convex, a fan from its first point) of points (x, y, z: the area's frame, z up), with its
    * outward normal and the direction along its strip, mapped on `strip` (`s` and `h`: each point's metres along and
@@ -166,6 +170,7 @@ class Builder {
       this.tile.push(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
       this.tint.push(tint[0]!, tint[1]!, tint[2]!);
       this.info.push(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
+      if (isRoof && p[2]! > this.house.top) this.house.top = p[2]!;
       // An opening's size, m (its room behind the glass, windowRooms.ts); none for a strip.
       this.size.push(isOpening ? tw : 0, isOpening ? hm : 0);
     });
@@ -216,6 +221,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     B.house.offset = rnd() * 30;
     B.house.base = f.base;
     B.house.n = n;
+    B.house.top = -Infinity;
     B.house.tints = new Map([[wall, tintOf(trim, wall, rnd)], [roof, tintOf(trim, roof, rnd)]]);
     B.house.tints.set('roof_ridge', B.house.tints.get(roof)!);
     const rect = box.fill >= FILL;
@@ -231,7 +237,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
-    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge });
+    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge, n, top: B.house.top });
   }
   yield;
   return {

@@ -117,6 +117,15 @@ This game is WebGPU (HOUSE-RULES 0).
   4.5 million trees. Trap: the height models' licences are written "to confirm" (download.mapterhorn.com did not
   resolve at the bake).
 
+- **The BMP-2's nests** (`look/nests`, the owner's choice of 2026-11-30: the kit, no figures). A nest (src/rules/
+  dismount.ts: a vehicle with a fixed place, its building's spot) is drawn by paraDrop.ts as our held houses are, in
+  the enemy's colour: the occupied kit with a red flag, no recognition panel; the moment it is first seen, a trail of
+  dust runs from its carrier to its door (puffs handed to the smoke). lookUnits.ts and the blob shadows skip it
+  (`NOT_VEHICLES`); the SAM set (3D Models' nest.glb) stands on its roof. Trap: the rules' roof is the map's top (the
+  eaves at most); the drawn houses raise their ridge over storeys' eaves, so a kit there stood 6 m inside the roof and
+  was never seen near. Both kits stand on the drawn roof (houseShapes.ts `Built.top`, roofTops.ts). `?bmp2` (the same
+  as `?swap=bmp2`, outerLoop.ts) and tools/nestShots.mjs picture it.
+
 - **The Harz's look** (`look/harz-terrain`, the lead's notes of 2026-11-30). The far ground painted pure forest cells
   as meadow (a forest cell weighs 0.4 forest floor, the cut was at 0.5): now a dark canopy mottled by crowns and
   stands (farGround.ts `CANOPY`), Geisa's and Lübeck's far woods too. The roads' cut corridors: a patch's trees keep

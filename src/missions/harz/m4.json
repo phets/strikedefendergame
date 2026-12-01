@@ -1,0 +1,194 @@
+{
+  "id": "harz-4",
+  "name": "FRONT",
+  "seed": 64,
+  "pin": [
+    0.56,
+    0.72
+  ],
+  "look": {
+    "hour": 22,
+    "weather": "clear",
+    "camera": "frame"
+  },
+  "patch": "patch-braunlage",
+  "position": {
+    "x": 1518,
+    "y": -5888
+  },
+  "positions": [
+    {
+      "id": "wurmberg",
+      "x": 1333,
+      "y": -4266,
+      "radius": 150,
+      "hold": 300,
+      "drain": 1
+    }
+  ],
+  "entries": {
+    "elend": [
+      2627,
+      -5354
+    ],
+    "sorge": [
+      1500,
+      -7500
+    ],
+    "schierke": [
+      784,
+      -2781
+    ]
+  },
+  "waves": {
+    "first": 40,
+    "every": 54,
+    "list": [
+      {
+        "entry": "elend",
+        "mix": [
+          "t72",
+          "btr80",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schierke",
+        "to": "wurmberg",
+        "mix": [
+          "t72",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sorge",
+        "mix": [
+          "btr80",
+          "t72",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "elend",
+        "mix": [
+          "t72",
+          "btr80",
+          "zsu234",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schierke",
+        "to": "wurmberg",
+        "mix": [
+          "t72",
+          "bmp2",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sorge",
+        "mix": [
+          "btr80",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "btr80",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "elend",
+        "mix": [
+          "t72",
+          "btr80",
+          "sa9",
+          "t72",
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "schierke",
+        "to": "wurmberg",
+        "mix": [
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 30
+      }
+    ]
+  },
+  "economy": {
+    "start": 350
+  },
+  "fleet": {
+    "start": [
+      "hog",
+      "light"
+    ]
+  },
+  "expects": [
+    "heavy",
+    "viper",
+    "weasel",
+    "cobra",
+    "c130",
+    "pig"
+  ],
+  "stars": [
+    {
+      "is": "hold",
+      "x": 90
+    },
+    {
+      "is": "thrift",
+      "x": 3700
+    }
+  ],
+  "thirdStarNeeds": "c130-tough",
+  "pay": {
+    "win": 240,
+    "star": 80
+  },
+  "voice": "pending",
+  "spoken": {
+    "elend": "down the B 27 from Elend",
+    "sorge": "up the Sorge road",
+    "schierke": "down the Wurmberg's flank"
+  },
+  "spokenAt": {
+    "main": "the town",
+    "wurmberg": "the Wurmberg road"
+  }
+}

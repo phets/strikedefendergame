@@ -8,6 +8,9 @@
  * - **A lost team** leaves its collapsed white chute where it came down (one of three crumpled shapes).
  * - **A house we hold** wears the occupied kit: a fluorescent flag on its roof, its cloth waving, sandbags in its front
  *   window, a shutter swung open beside them, and a recognition panel on the ground before it.
+ * - **A house the enemy holds** (a nest: a BMP-2's squad in it, src/rules/dismount.ts) wears the same kit in his
+ *   colour, a red flag, and no panel (the owner's choice of 2026-11-30: the kit, no figures); the moment it is taken, a
+ *   short trail of dust runs from the BMP-2 to its door (puffs handed to the smoke, `dust`).
  *
  * The models stand at 1.5 × life, as the vehicles do (lookUnits.ts). Rendering decides nothing: the rules give where and
  * when; this only draws.
@@ -17,6 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, positionLocal, sin, time, vec3 } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
+import type { LoosePuff } from './smoke';
 
 /** A point of the area, m (x east, y north, z up: above sea level). */
 export interface Xyz { x: number; y: number; z: number }
@@ -29,6 +33,12 @@ export interface ClothPose { id: string; x: number; y: number; z: number; headin
 /** A house we hold: its outline's box (middle, half sizes, the cos and sin of its turn: markLayer's boxOf), its ground
  * and its roof's height (m above sea level). */
 export interface HeldPose { id: string; box: readonly number[]; ground: number; roof: number }
+/** A house the enemy holds: as a held one, and where its carrier is now (the rules' frame), or null when gone. */
+export interface NestPose extends HeldPose { from: { x: number; y: number } | null }
+/** The enemy's kit: its flag's colour (linear, a faded red cloth); the run to the door: how long it takes, s, how long
+ * its dust hangs after, s, its puffs, their size (m, birth and end), density and colour (DUST's, smoke.ts). */
+// (The dust larger and darker than a hit's: at 2.5 to 6 m and a hit's pale colour it did not read on the pale fields.)
+const NEST = { flag: [0.85, 0.07, 0.04], runS: 2.2, hangS: 3, puffs: 10, from: 5, to: 12, density: 0.7, dust: [0.3, 0.26, 0.2] } as const;
 
 /** How far over the drawn ground a chute lies, m: the ground is drawn up to about a metre over its sampled height. The
  * billowed cloth (3D Models' chute_ground, about 0.6 m tall on average, 1.4 m at most, at 1.5 x) clears it at 0.6, and
@@ -41,26 +51,67 @@ const LOOK = { scale: 1.5, openS: 1.2, flare: 0.9, bow: 0.28, brake: 1.0, fall: 
 /** The least sizes on the screen, px: a canopy's span (8.1 m), a chute's length (8 m), a held house's flag (2.3 m);
  * how far past its own size the flag may grow (it must not tower over its house). */
 const LEAST = { canopy: 34, canopySpan: 8.1, chute: 24, chuteLength: 8, flag: 16, flagHeight: 2.3, flagMost: 4 } as const;
+/** A nest's least sizes on the screen, px: its flag (larger than ours: the enemy's ring tints the ground round it) and
+ * its SAM set (3D Models' nest.glb, about 1.8 m long); how far past their own size each may grow. */
+const NEST_LEAST = { flag: 48, flagMost: 14, sam: 30, samLength: 1.8, samMost: 12 } as const;
 /** The cloth's wave: how far it swings, m, its speed, rad/s, and its waves along it. */
 const WAVE = { reach: 0.12, speed: 5, along: 7 } as const;
 
-const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.url).href, cloth: new URL('../../../packed/props/chute_ground.glb', import.meta.url).href, kit: new URL('../../../packed/props/occupied.glb', import.meta.url).href };
+const files = { canopy: new URL('../../../packed/props/canopy.glb', import.meta.url).href, cloth: new URL('../../../packed/props/chute_ground.glb', import.meta.url).href, kit: new URL('../../../packed/props/occupied.glb', import.meta.url).href, nest: new URL('../../../packed/props/nest.glb', import.meta.url).href };
 
-/** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt`; `update` puts them where the frame's
- * drops, chutes and held houses are. */
-export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number) {
-  const [canopyFile, clothFile, kitFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit)]);
+/** The paratroopers' models loaded into `scene`, on the drawn ground `groundAt` and the drawn roofs `roofAt` (a house's
+ * highest roof point at a place, src/render/houses/roofTops.ts; none: the rules' roof, the map's top); `update` puts
+ * them where the frame's drops, chutes and held houses are. */
+export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: number) => number, roofAt: (x: number, y: number) => number | null = () => null) {
+  const [canopyFile, clothFile, kitFile, nestFile] = await Promise.all([gltfLoader().loadAsync(files.canopy), gltfLoader().loadAsync(files.cloth), gltfLoader().loadAsync(files.kit), gltfLoader().loadAsync(files.nest)]);
   const group = new THREE.Group();
   group.name = 'paraDrop';
   scene.add(group);
   waveCloth(kitFile.scene);
   const canopies = pool(() => { const o = canopyFile.scene.clone(true); o.userData.kind = 'canopy'; return o; }, group), cloths = pool(() => { const g = new THREE.Group(); g.userData.kind = 'cloth'; return g; }, group), kits = pool(() => kitOf(kitFile.scene), group);
   const shapes = [1, 2, 3].map(k => clothFile.scene.getObjectByName(`chute_${k}`)!);
-  return {
+  // The enemy's kit: the same, its flag's cloth his red, no recognition panel.
+  const red = new Map<THREE.Material, THREE.Material>();
+  const enemyKits = pool(() => {
+    const g = kitOf(kitFile.scene);
+    g.getObjectByName('panel')!.visible = false;
+    g.getObjectByName('flag')!.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !/cloth/i.test(`${o.name} ${(m.material as THREE.Material).name}`)) return;
+      const src = m.material as THREE.MeshStandardMaterial;
+      if (!red.has(src)) { const c = src.clone(); c.color.setRGB(NEST.flag[0], NEST.flag[1], NEST.flag[2]); if (c.map) c.map = null; red.set(src, c); }
+      m.material = red.get(src)!;
+    });
+    // The SAM team's set (3D Models', #333: the launcher on its stand, its crate and spare round, no one).
+    const sam = nestFile.scene.clone(true);
+    sam.name = 'sam';
+    g.add(sam);
+    g.userData.kind = 'nest';
+    return g;
+  }, group);
+  /** Each nest's run to its door: when it was first seen, from where (its carrier, or none) and to where. */
+  const runs = new Map<string, { t0: number; from: { x: number; y: number } | null; door: { x: number; y: number } }>();
+  const dustNow = (t: number) => {
+    const out = self.dust;
+    out.length = 0;
+    for (const [id, r] of runs) {
+      const age = t - r.t0;
+      if (age > NEST.runS + NEST.hangS || age < 0) { if (age > 60) runs.delete(id); continue; }
+      if (!r.from) continue;
+      for (let k = 0; k < NEST.puffs; k++) {
+        // (Each puff raised where the squad was when it passed, then hanging and thinning.)
+        const u = (k + 0.5) / NEST.puffs, born = u * NEST.runS, a = age - born;
+        if (a < 0) continue;
+        const f = Math.min(1, a / NEST.hangS), x = r.from.x + (r.door.x - r.from.x) * u, y = r.from.y + (r.door.y - r.from.y) * u;
+        out.push({ x, y, z: groundAt(x, y) + 1 + 1.5 * f, size: NEST.from + (NEST.to - NEST.from) * Math.sqrt(f), f, colour: NEST.dust, density: NEST.density, seed: (k * 0.137 + id.length * 0.31) % 1 });
+      }
+    }
+  };
+  const self = {
     group,
     /** The frame's drops, chutes and held houses at game time `t`, `perPx` the metres a px covers at a point (each kept
      * to its least size on the screen). */
-    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, perPx: (x: number, y: number, z: number) => number): void {
+    update(drops: readonly DropPose[], lost: readonly ClothPose[], held: readonly HeldPose[], t: number, perPx: (x: number, y: number, z: number) => number, nests: readonly NestPose[] = []): void {
       canopies.begin();
       for (const d of drops) if (t >= d.t0 && t < d.t1) { const o = canopies.take(d.id); glide(o, d, t); o.scale.multiplyScalar(Math.max(1, (LEAST.canopy * perPx(o.position.x, -o.position.z, o.position.y)) / (LEAST.canopySpan * LOOK.scale))); }
       canopies.end();
@@ -82,14 +133,44 @@ export async function paraDrop(scene: THREE.Scene, groundAt: (x: number, y: numb
       kits.begin();
       for (const h of held) {
         const g = kits.take(h.id);
-        placeKit(g, { ...h, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
-        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, h.roof)) / (LEAST.flagHeight * LOOK.scale)));
+        const roof = roofAt(h.box[0] ?? 0, h.box[1] ?? 0) ?? h.roof;
+        placeKit(g, { ...h, roof, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
+        const flag = g.getObjectByName('flag')!, grow = Math.min(LEAST.flagMost, Math.max(1, (LEAST.flag * perPx(h.box[0] ?? 0, h.box[1] ?? 0, roof)) / (LEAST.flagHeight * LOOK.scale)));
         flag.scale.multiplyScalar(grow);
       }
       kits.end();
+      // The enemy's: his kit on each nest; the first frame a nest is seen, its run from its carrier to its door begins.
+      enemyKits.begin();
+      for (const h of nests) {
+        const g = enemyKits.take(h.id);
+        // (On the drawn roof, as ours: the rules' roof is the map's top, inside the drawn one.)
+        const roof = roofAt(h.box[0] ?? 0, h.box[1] ?? 0) ?? h.roof;
+        placeKit(g, { ...h, roof, ground: groundAt(h.box[0] ?? 0, h.box[1] ?? 0) });
+        // The set on the roof's middle, aimed out with the front wall; the flag a third of the way along the ridge
+        // (beside the set, not hidden by it); each kept to its least size on the screen.
+        const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, sn = 0] = h.box, long = hx >= hy, along = long ? { x: c, y: sn } : { x: -sn, y: c }, mpp = perPx(cx, cy, roof);
+        const flag = g.getObjectByName('flag')!, sam = g.getObjectByName('sam')!, half = (long ? hx : hy) * 0.35;
+        flag.position.set(cx + along.x * half, roof, -(cy + along.y * half));
+        flag.scale.multiplyScalar(Math.min(NEST_LEAST.flagMost, Math.max(1, (NEST_LEAST.flag * mpp) / (LEAST.flagHeight * LOOK.scale))));
+        sam.position.set(cx, roof, -cy);
+        sam.rotation.set(0, flag.rotation.y, 0);
+        sam.scale.setScalar(LOOK.scale * Math.min(NEST_LEAST.samMost, Math.max(1, (NEST_LEAST.sam * mpp) / (NEST_LEAST.samLength * LOOK.scale))));
+        const seen = runs.get(h.id);
+        // (Seen again from the start: a restart's clock went back.)
+        if (!seen || t < seen.t0) runs.set(h.id, { t0: t, from: h.from, door: doorOf(h) });
+      }
+      enemyKits.end();
+      dustNow(t);
+      // (For the checks: the nests drawn, the first one's middle with its rules' and drawn roof, its door and when it was
+      // taken, and the dust's puffs now.)
+      const firstNest = nests[0] ? runs.get(nests[0].id) : undefined, n0 = nests[0];
+      group.userData.report = { ...group.userData.report, nests: nests.length, nest: n0 ? [Math.round(n0.box[0] ?? 0), Math.round(n0.box[1] ?? 0), +n0.roof.toFixed(1), +(roofAt(n0.box[0] ?? 0, n0.box[1] ?? 0) ?? NaN).toFixed(1)] : null, door: firstNest ? [Math.round(firstNest.door.x), Math.round(firstNest.door.y)] : null, taken: firstNest ? +firstNest.t0.toFixed(1) : null, dust: self.dust.length };
     },
+    /** The dust of the nests' runs this frame, as loose puffs for the smoke (smoke.ts LoosePuff). */
+    dust: [] as LoosePuff[],
     dispose() { group.removeFromParent(); },
   };
+  return self;
 }
 
 /** A pool of objects in `group`, taken by id frame by frame; those not taken this frame hidden. */
@@ -127,6 +208,13 @@ function kitOf(file: THREE.Object3D): THREE.Object3D {
   const g = new THREE.Group();
   for (const name of ['flag', 'sandbags', 'shutter', 'panel']) { const o = file.getObjectByName(name)!.clone(true); o.name = name; o.position.set(0, 0, 0); g.add(o); }
   return g;
+}
+
+/** Where house `h`'s front door is: the middle of its front wall (the box's long side, facing out; placeKit's). */
+function doorOf(h: HeldPose): { x: number; y: number } {
+  const [cx = 0, cy = 0, hx = 1, hy = 1, c = 1, s = 0] = h.box, long = hx >= hy;
+  const out = long ? { x: -s, y: c } : { x: c, y: s }, half = long ? hy : hx;
+  return { x: cx + out.x * half, y: cy + out.y * half };
 }
 
 /** The kit placed on held house `h`: the flag on the roof's middle, the sandbags in the front wall's window (the box's
