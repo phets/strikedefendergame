@@ -29,6 +29,7 @@ import { areaTreesInPieces, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
+import { SUMMITS, summit } from '../houses/summit';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
 import { DEFAULT_PLACE, placeFile, type Place } from './patchFiles';
@@ -352,7 +353,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       return (eb[k]! - eb[k + 1]!) / 10;
     };
     const town = townOf(at.patch, (p as { oldTown?: { x: number; y: number } }).oldTown);
-    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town);
+    // A patch's summit (the Brocken's station of 1985, summit.ts): the map's buildings inside its wall left out, its own
+    // structures drawn in their place. (Left out with a warning if its model does not load: the map's houses stand.)
+    const top = SUMMITS[at.patch] ? await summit(new URL(`../../../packed/${SUMMITS[at.patch]!.file}`, import.meta.url).href, SUMMITS[at.patch]!).catch(e => { console.warn(`the summit did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
+    const middleOf = (r: ArrayLike<number>) => { let x = 0, y = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]!; y += r[k + 1]!; } return { x: (2 * x) / r.length, y: (2 * y) / r.length }; };
+    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     buildings = { bin: new Float32Array((await bytesOf(buildingsBin)).buffer), json };
@@ -361,6 +366,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
     const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
     await s.step?.();
+    if (top) v.group.add(top.place(bilinear));
     scene.add(v.group, hg);
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.

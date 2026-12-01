@@ -1,0 +1,118 @@
+/**
+ * The Brocken's summit of 1985 on its patch (a video game; the strike game's Harz chapter, 3D Models' #344, the lead of
+ * 2026-12-01: "place it on patch-brocken in place of the plain houses the footprints draw now, under the same light and
+ * post-processing as the world"). The model's every structure is a node at its 1985 place (`extras.at`, metres east and
+ * north of the summit stone: on OpenStreetMap's footprints already, within 2 m), stood here on the drawn ground; its
+ * concrete wall one element (1.2 m) instanced along its course (the root's `extras.wallCourse`), each on the ground
+ * under it, its foot inward, the road gate left open in it; the map's buildings inside the wall left out (today's, not
+ * 1985's). Lit, shadowed and graded as the world is: its materials are the file's, in the world's scene.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+import { gltfLoader } from '../look/ktx2';
+
+/** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
+ * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
+export interface Summit { file: string; stone: { x: number; y: number } }
+/** The Brocken's, on patch-brocken. */
+export const BROCKEN: Summit = { file: 'landmarks/brocken.glb', stone: { x: 1763.1, y: 2126.2 } };
+/** The patches that have a summit, by name. */
+export const SUMMITS: Readonly<Record<string, Summit>> = { 'patch-brocken': BROCKEN };
+
+/** A wall element's place: its middle (x, y, m, the area's frame) and its turn about the vertical, rad (three's: its
+ * own X along the wall, its +Z, its foot, toward the inside). */
+export interface WallPlace { x: number; y: number; turn: number }
+
+/** Whether (x, y) is inside ring `r` ([x, y] points). */
+export function isInsideRing(r: readonly (readonly [number, number])[], x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i]!, [xj, yj] = r[j]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** The turn (three's, about the vertical) that lays an element's own X along direction (dx, dy) of the area's frame and
+ * its own +Z toward point `inner`'s side, from (x, y). */
+function turnAlong(dx: number, dy: number, x: number, y: number, inner: { x: number; y: number }): number {
+  // (Its +Z turned by θ = atan2(dy, dx) points to (dy, −dx) in the area's frame; turned half round when that is outward.)
+  const turn = Math.atan2(dy, dx);
+  return dy * (inner.x - x) - dx * (inner.y - y) >= 0 ? turn : turn + Math.PI;
+}
+
+/** The wall elements' places along closed course `course` (the area's frame), one each `width` m, none within the gate
+ * `gate`'s half width and half an element of its middle. */
+export function wallPlaces(course: readonly (readonly [number, number])[], width: number, gate?: { x: number; y: number; width: number }): WallPlace[] {
+  const n = course.length, inner = { x: course.reduce((s, p) => s + p[0], 0) / n, y: course.reduce((s, p) => s + p[1], 0) / n };
+  const out: WallPlace[] = [];
+  let carry = width / 2;
+  for (let k = 0; k < n; k++) {
+    const [ax, ay] = course[k]!, [bx, by] = course[(k + 1) % n]!, len = Math.hypot(bx - ax, by - ay);
+    if (len < 1e-6) continue;
+    const dx = (bx - ax) / len, dy = (by - ay) / len;
+    let s = carry;
+    for (; s <= len; s += width) {
+      const x = ax + dx * s, y = ay + dy * s;
+      if (gate && Math.hypot(x - gate.x, y - gate.y) < gate.width / 2 + width / 2) continue;
+      out.push({ x, y, turn: turnAlong(dx, dy, x, y, inner) });
+    }
+    carry = s - len;
+  }
+  return out;
+}
+
+/** The summit `s`'s model loaded from `url`: its standing structures on the ground `groundAt` at their places, its wall
+ * along its course, its gate in it; and whether a point is inside the wall (the map's buildings there are left out). */
+export async function summit(url: string, s: Summit): Promise<{ inside(x: number, y: number): boolean; place(groundAt: (x: number, y: number) => number): THREE.Group }> {
+  const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.getObjectByName('brocken') ?? gltf.scene;
+  const at = (o: THREE.Object3D) => (o.userData as { at?: [number, number] }).at;
+  const course = ((root.userData as { wallCourse?: [number, number][] }).wallCourse ?? []).map(([e, n]) => [s.stone.x + e, s.stone.y + n] as [number, number]);
+  return {
+    inside: (x, y) => course.length > 2 && isInsideRing(course, x, y),
+    place(groundAt) {
+      const group = new THREE.Group();
+      group.name = 'summit';
+      const element = root.getObjectByName('wall_element') as THREE.Mesh | undefined, gate = root.getObjectByName('gate');
+      const gateAt = gate && at(gate) ? { x: s.stone.x + at(gate)![0], y: s.stone.y + at(gate)![1], width: Number((gate.userData as { width?: number }).width ?? 9) } : undefined;
+      // The standing structures, each on the drawn ground under its origin (its base reaches 1 m below, for the slope).
+      for (const o of [...root.children]) {
+        const p = at(o);
+        if (!p || o === element) continue;
+        const x = s.stone.x + p[0], y = s.stone.y + p[1];
+        o.position.set(x, groundAt(x, y), -y);
+        group.add(o);
+      }
+      // The gate turned to the wall's course where it stands.
+      if (gate && gateAt && course.length > 1) {
+        const k = nearestSegment(course, gateAt.x, gateAt.y), [ax, ay] = course[k]!, [bx, by] = course[(k + 1) % course.length]!, len = Math.hypot(bx - ax, by - ay) || 1;
+        gate.rotation.set(0, turnAlong((bx - ax) / len, (by - ay) / len, gateAt.x, gateAt.y, { x: s.stone.x, y: s.stone.y }), 0);
+      }
+      // The wall: one draw of all its elements.
+      if (element?.isMesh && course.length > 2) {
+        const places = wallPlaces(course, Number((element.userData as { width?: number }).width ?? 1.2), gateAt);
+        const wall = new THREE.InstancedMesh(element.geometry, element.material, places.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+        places.forEach((w, k) => wall.setMatrixAt(k, m.compose(v.set(w.x, groundAt(w.x, w.y), -w.y), q.setFromAxisAngle(up, w.turn), one)));
+        wall.instanceMatrix.needsUpdate = true;
+        wall.computeBoundingSphere();
+        wall.name = 'wall';
+        group.add(wall);
+      }
+      group.traverse(o => { o.castShadow = o.receiveShadow = true; });
+      return group;
+    },
+  };
+}
+
+/** The segment of closed course `course` nearest (x, y): its first point's index. */
+function nearestSegment(course: readonly (readonly [number, number])[], x: number, y: number): number {
+  let best = 0, bestD = Infinity;
+  for (let k = 0; k < course.length; k++) {
+    const [ax, ay] = course[k]!, [bx, by] = course[(k + 1) % course.length]!, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+    if (d < bestD) { bestD = d; best = k; }
+  }
+  return best;
+}
