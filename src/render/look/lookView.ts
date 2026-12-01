@@ -25,6 +25,7 @@ import { ktx2Loader } from './ktx2';
 import type { Place } from './patchFiles';
 import { lookScene } from './lookScene';
 import { lookUnits } from '../units/lookUnits';
+import { floodPlayback } from '../flood/floodPlayback';
 import { groundMarks } from '../units/groundMarks';
 import { unitMarkers } from '../units/unitMarkers';
 import { smoke } from '../units/smoke';
@@ -210,6 +211,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   stages.units = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
   // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
+  // (The flood prototype, `?flood`: the Ecker valley's offline dam-break played back on its patch; floodPlayback.ts.)
+  const flood = new URLSearchParams(location.search).has('flood') ? await floodPlayback(new URL('../../../packed/flood/flood.bin', import.meta.url).href, new URL('../../../packed/flood/flood.json', import.meta.url).href, heightAt, patch.box).catch(e => { console.warn(`the flood did not load: ${String(e)}`); return null; }) : null;
+  if (flood) scene.add(flood.mesh);
   const marks = groundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
@@ -575,6 +579,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     listen(on) { picks = on; },
     restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
     draw(s0: Snapshot) {
+      flood?.update(performance.now());
       const s = bench ? bench.snapshot(s0) : s0;
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
       // (And again on the first frame back from the sand table ("again", or the next mission on the place): the table set
