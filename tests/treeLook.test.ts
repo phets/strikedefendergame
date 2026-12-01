@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
 import { buyNode, refit, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { branchCourse, isBuyable, lockedView, supportOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
+import { branchCourse, columnCourses, isBuyable, lockedView, supportOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -130,5 +130,18 @@ describe('the upgrade tree on the chapter table', () => {
     expect(Math.abs(t.refit('b').u - t.lens({ path: 'b', k: 0 }).u)).toBeGreaterThan(TREE.lens);
     const branch = branchCourse(t.fork, t.lens({ path: 'b', k: 0 }));
     expect(branch[branch.length - 1]!.u).toBe(t.lens({ path: 'b', k: 0 }).u);
+  });
+  it('no stem crosses a lens: each stops at its rim and starts again past it (the owner, 2026-12-01)', () => {
+    for (const steps of [1, 2, 3]) {
+      const t = treeSpots(steps), lenses = [t.std, ...(['a', 'b'] as const).flatMap(path => Array.from({ length: steps }, (_, k) => t.lens({ path, k })))];
+      const courses = [trunkCourse().lower, trunkCourse().upper, ...(['a', 'b'] as const).flatMap(path => [branchCourse(t.fork, t.lens({ path, k: 0 })), ...columnCourses(t, path, steps)])];
+      // (Each course sampled along its straight pieces: none of it inside a lens's rim.)
+      for (const c of courses) for (let i = 0; i + 1 < c.length; i++) for (let f = 0; f <= 1; f += 0.05) {
+        const u = c[i]!.u + (c[i + 1]!.u - c[i]!.u) * f, v = c[i]!.v + (c[i + 1]!.v - c[i]!.v) * f;
+        for (const l of lenses) expect(Math.hypot(u - l.u, v - l.v)).toBeGreaterThanOrEqual(TREE.lens - 1e-9);
+      }
+      // A column between each lens and the next.
+      expect(columnCourses(t, 'a', steps)).toHaveLength(steps - 1);
+    }
   });
 });

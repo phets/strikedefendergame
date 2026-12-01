@@ -118,11 +118,21 @@ export function treeSpots(steps: number): {
 
 /** The trunk's course: straight up out of the model to the standard lens (`lower`), and on from it to the fork
  * (`upper`: none on a tree with no paths, the C130's). */
-export const trunkCourse = (): { lower: TreeSpot[]; upper: TreeSpot[] } => ({ lower: [{ u: 0, v: -0.03 }, { u: 0, v: 0.1 }, { u: 0, v: TREE.std }], upper: [{ u: 0, v: TREE.std }, { u: 0, v: TREE.fork }] });
+// (Each stem stops at a lens's rim and starts again at its far side: run through the lens, it was drawn across its face,
+// the owner's shot of 2026-12-01, "the upgrade circle should remain fully visible".)
+export const trunkCourse = (): { lower: TreeSpot[]; upper: TreeSpot[] } => ({ lower: [{ u: 0, v: -0.03 }, { u: 0, v: 0.1 }, { u: 0, v: TREE.std - TREE.lens }], upper: [{ u: 0, v: TREE.std + TREE.lens }, { u: 0, v: TREE.fork }] });
+
+/** Path `path`'s column (`steps` lenses): a stem between each lens and the next, rim to rim. */
+export function columnCourses(spots: { lens(id: LensId): TreeSpot }, path: 'a' | 'b', steps: number): TreeSpot[][] {
+  return Array.from({ length: Math.max(0, steps - 1) }, (_, k) => {
+    const p = spots.lens({ path, k }), q = spots.lens({ path, k: k + 1 });
+    return [{ u: p.u, v: p.v + TREE.lens }, { u: q.u, v: q.v - TREE.lens }];
+  });
+}
 
 /** Path `path`'s branch from the fork to its first lens (`first`): out of the fork's knuckle sideways, turning up into
  * its column. */
 export function branchCourse(fork: TreeSpot, first: TreeSpot): TreeSpot[] {
   const s = Math.sign(first.u - fork.u);
-  return [fork, { u: fork.u + s * 0.07, v: fork.v + 0.004 }, { u: first.u - s * 0.035, v: fork.v + 0.018 }, { u: first.u, v: fork.v + 0.065 }, { u: first.u, v: first.v - TREE.lens * 0.9 }];
+  return [fork, { u: fork.u + s * 0.07, v: fork.v + 0.004 }, { u: first.u - s * 0.035, v: fork.v + 0.018 }, { u: first.u, v: fork.v + 0.065 }, { u: first.u, v: first.v - TREE.lens }];
 }
