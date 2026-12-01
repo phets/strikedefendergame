@@ -29,6 +29,7 @@ import { areaTreesInPieces, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
+import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { SUMMITS, summit } from '../houses/summit';
 import { steadyShadowPass } from './steadyShadowPass';
 import { column } from '../units/column';
@@ -51,6 +52,9 @@ const HAZE = 0xb4c6d6;
 
 /** The play area for the full-area measure: 16 × 12 km round the patch's middle `mid` (the area's frame, m). */
 const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0: mid.y - 6000, w: 16000, h: 12000 });
+/** The houses' baked collapses, seven archetypes in three variants each (assets/destruction/house-collapse, packed by
+ * tools/bake/pack.ts). */
+const COLLAPSE_DIR = new URL('../../../packed/destruction/archetypes', import.meta.url).href;
 /** The tree files (3D MODELS' assets/trees, packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in
  * trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
 const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
@@ -193,6 +197,9 @@ export interface LookScene {
   /** A building of the area's (its index in buildings.json) left out of the picture or put back (its collapse stands in
    * its place); false when the patch does not draw it. */
   hideHouse(index: number, isHidden: boolean): boolean;
+  /** The houses the battle has brought down, falling and fallen in their place (src/render/destruction/collapse.ts);
+   * null when the patch draws no houses or the collapses did not load. */
+  collapses: HouseCollapses | null;
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -359,6 +366,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // (The drawn roofs' tops: none until the houses are built.)
   let roofTopAt: (x: number, y: number) => number | null = () => null;
   let hideHouse: (index: number, isHidden: boolean) => boolean = () => false;
+  let collapses: HouseCollapses | null = null;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -391,6 +399,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
     roofTopAt = v.roofTopAt;
     hideHouse = v.hide;
+    // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
+    // behind the start; the houses stand, with a warning, if they do not load).
+    const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
+    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim), k => byIndex.get(k) ?? null, v.hide, bilinear);
+    scene.add(collapses.group);
     // (`?hideHouses=12,40`: those buildings left out from the start, the check of the hide.)
     for (const k of (new URLSearchParams(globalThis.location?.search ?? '').get('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
     await s.stage?.('houses', scene, camera, follow);
@@ -463,7 +476,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), get collapses() { return collapses; }, footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

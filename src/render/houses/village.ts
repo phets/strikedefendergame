@@ -66,7 +66,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
  * look, the drawn roof's top at a place (roofTops.ts), and `hide` (a building of the area's, by its index in
  * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; trim: TrimTextures }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
@@ -94,7 +94,7 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
     foot?.hide(n, isHidden);
     return true;
   };
-  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built), hide };
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built), hide, trim: tex };
 }
 
 /** A chimney's numbers in houseShapes' list: x, y, z, turn, kind, house. */

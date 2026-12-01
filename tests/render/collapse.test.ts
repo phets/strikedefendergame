@@ -1,0 +1,103 @@
+// The buildings the battle brings down, drawn falling (in the strike video game; src/render/destruction): which
+// archetype stands for a building, where each collapse stands, how far it stretches and which variant the blow
+// chooses; and a fallen house hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle.
+import { expect, test, vi } from 'vitest';
+import * as THREE from 'three/webgpu';
+import { ARCHETYPES, MOST_STRETCH, archetypeOf, collapsePlan, type Archetype, type BakeSize } from '../../src/render/destruction/collapsePlan';
+
+/** A rectangle `l` × `w` m round (`cx`, `cy`), its long side along x. */
+const box = (cx: number, cy: number, l: number, w: number) => [cx - l / 2, cy - w / 2, cx + l / 2, cy - w / 2, cx + l / 2, cy + w / 2, cx - l / 2, cy + w / 2];
+/** The archetypes' sizes as their README gives them (houseL deeper than long, its box off its origin). */
+const SIZES: Record<Archetype, BakeSize> = {
+  house1: { cx: 0, cz: 0, length: 10, depth: 8, height: 8 }, house2: { cx: 0, cz: 0, length: 12, depth: 10, height: 11 }, house3: { cx: 0, cz: 0, length: 14, depth: 10, height: 14 },
+  houseL: { cx: 0, cz: -1.5, length: 12, depth: 13, height: 7 }, barn: { cx: 0, cz: 0, length: 24, depth: 14, height: 10 }, garage: { cx: 0, cz: 0, length: 7, depth: 5, height: 3 }, shed: { cx: 0, cz: 0, length: 4, depth: 3, height: 3 },
+};
+/** A house of outline `ring`, `high` m tall. */
+const house = (ring: number[], high: number, oldTown = false) => ({ ring, base: 300, top: 300 + high, oldTown });
+
+test('each building gets the nearest archetype, by area, height and outline; a hut has none', () => {
+  expect(archetypeOf(house(box(0, 0, 4, 4), 3))).toBeNull();
+  expect(archetypeOf(house(box(0, 0, 5, 4.5), 3))).toBe('shed');
+  expect(archetypeOf(house(box(0, 0, 7, 5), 3))).toBe('garage');
+  expect(archetypeOf(house(box(0, 0, 7, 5), 6))).toBe('house1');
+  expect(archetypeOf(house(box(0, 0, 10, 8), 5))).toBe('house1');
+  expect(archetypeOf(house(box(0, 0, 10, 8), 5, true))).toBe('house2');
+  expect(archetypeOf(house(box(0, 0, 12, 10), 8))).toBe('house2');
+  expect(archetypeOf(house(box(0, 0, 14, 10), 12))).toBe('house3');
+  expect(archetypeOf(house([-6, -5, 6, -5, 6, 8, 1, 8, 1, 2, -6, 2], 8))).toBe('houseL');
+  expect(archetypeOf(house(box(0, 0, 30, 15), 9))).toBe('barn');
+  expect(ARCHETYPES).toHaveLength(7);
+});
+
+test('no piece stretches its bake past MOST_STRETCH: a long row falls as several', () => {
+  for (const [l, w] of [[12, 10], [17, 10], [40, 10], [12, 15], [9, 7]] as const) {
+    const pieces = collapsePlan(house(box(0, 0, l, w), 8), null, SIZES);
+    for (const p of pieces) for (const s of [p.sx, p.sy, p.sz]) { expect(s).toBeLessThanOrEqual(MOST_STRETCH + 1e-9); expect(s).toBeGreaterThan(0.5); }
+  }
+  expect(collapsePlan(house(box(0, 0, 36, 10), 8), null, SIZES)).toHaveLength(3);
+  expect(collapsePlan(house(box(0, 0, 40, 12), 8), null, SIZES).map(p => p.archetype)).toEqual(['barn', 'barn']);
+  expect(collapsePlan(house(box(0, 0, 4, 4), 3), null, SIZES)).toHaveLength(0);
+});
+
+test('the variant comes from the blow; the street hit faces it, on either side', () => {
+  const ring = box(100, 200, 12, 10), at = (hit: { x: number; y: number } | null) => collapsePlan(house(ring, 8), hit, SIZES)[0]!;
+  expect(at(null).variant).toBe('a');
+  expect(at({ x: 101, y: 201 }).variant).toBe('b');
+  expect(at({ x: 100, y: 120 }).variant).toBe('a');
+  // The bake's front (three's +z) under the turn, in the area's frame (y north = three's −z).
+  const front = (turn: number) => ({ x: Math.sin(turn), y: -Math.cos(turn) });
+  const south = at({ x: 100, y: 191 }), north = at({ x: 100, y: 209 });
+  expect([south.variant, north.variant]).toEqual(['c', 'c']);
+  expect(front(south.turn).y).toBeLessThan(-0.99);
+  expect(front(north.turn).y).toBeGreaterThan(0.99);
+});
+
+test("an archetype deeper than long turns a quarter, its long side along the house's", () => {
+  const p = collapsePlan(house([-6, -5, 6, -5, 6, 8, 1, 8, 1, 2, -6, 2], 8), null, SIZES)[0]!;
+  expect(p.archetype).toBe('houseL');
+  // (The bake's z, its 13 m, along the outline's long side.)
+  expect(p.sz * SIZES.houseL.depth).toBeGreaterThan(p.sx * SIZES.houseL.length - 1e-6);
+});
+
+/** A bake as the loader gives it: one skinned mesh of one bone, one clip that drops its bone 3 m in 2 s. */
+function fakeBake() {
+  const bone = new THREE.Bone(), root = new THREE.Group(), geo = new THREE.BoxGeometry(12, 10, 10), n = geo.getAttribute('position').count;
+  geo.translate(0, 5, 0);
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(4 * n), 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(4 * n).map((_, k) => (k % 4 ? 0 : 1)), 4));
+  const mat = new THREE.MeshStandardMaterial();
+  mat.name = 'house';
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  bone.name = 'piece';
+  root.add(bone, mesh);
+  mesh.bind(new THREE.Skeleton([bone]));
+  const clip = new THREE.AnimationClip('collapse', 2, [new THREE.VectorKeyframeTrack('piece.position', [0, 2], [0, 0, 0, 0, -3, 0])]);
+  return { scene: root, animations: [clip] };
+}
+
+vi.mock('../../src/render/look/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeBake() }) }));
+
+test('a fallen house is hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle', async () => {
+  const { houseCollapses } = await import('../../src/render/destruction/collapse');
+  const hidden = new Set<number>(), houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = { 7: { ring: box(0, 0, 12, 10), base: 300, top: 309, index: 7 }, 9: { ring: box(40, 0, 3, 3), base: 300, top: 302.5, index: 9 } };
+  const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
+  const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
+  await c.ready;
+  const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
+  c.sync(fallen, 11);
+  expect([...hidden].sort()).toEqual([7, 9]);
+  expect(c.count()).toBe(3);
+  const bone = c.group.getObjectByName('piece')!;
+  expect(bone.position.y).toBeCloseTo(-1.5, 6);
+  expect(c.dust.length).toBeGreaterThan(0);
+  const burst = c.group.getObjectsByProperty('isInstancedMesh', true)[0] as THREE.InstancedMesh, m = new THREE.Matrix4(), p = new THREE.Vector3();
+  burst.getMatrixAt(0, m);
+  expect(p.setFromMatrixPosition(m).distanceTo(new THREE.Vector3(40, 300, 0))).toBeGreaterThan(0.5);
+  c.sync(fallen, 20);
+  expect(bone.position.y).toBeCloseTo(-3, 6);
+  c.sync(fallen, 40);
+  expect(c.dust).toHaveLength(0);
+  c.sync([], 0);
+  expect(hidden.size).toBe(0);
+  expect(c.group.children).toHaveLength(0);
+});
