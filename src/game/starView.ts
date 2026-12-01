@@ -35,6 +35,7 @@ export function targetText(c: Condition): string {
     case 'multiKill': return `${c.n} × ${c.k}+`;
     case 'early': return `≥ ${c.n} EARLY`;
     case 'overlap': return `≥ ${c.n} AT ONCE`;
+    case 'spareTown': return '0 HOUSES';
   }
 }
 
@@ -51,6 +52,7 @@ export function nowText(c: Condition, t: Tally): string {
     case 'multiKill': return `${strikesOf(t, c.k)} × ${c.k}+`;
     case 'early': return `${f} EARLY`;
     case 'overlap': return `${f} AT ONCE`;
+    case 'spareTown': return `${f} HOUSES`;
   }
 }
 

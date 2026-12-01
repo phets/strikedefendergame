@@ -2,10 +2,10 @@
  * The tally (a video game's rules): what a battle's star conditions need counted (src/rules/stars.ts), gathered by
  * watching the battle from outside its step. `newTally` is taken at the battle's start and `watch` is called after
  * every `step` (src/rules/battle.ts); the tally only reads the battle and never changes it, so a battle watched is the
- * same battle. Nine figures: the hold left, the enemy vehicles that entered the position, the aircraft shot down, the
+ * same battle. Ten figures: the hold left, the enemy vehicles that entered the position, the aircraft shot down, the
  * longest an anti-aircraft vehicle lived on the map, the waves beaten before the next entered, the money spent, the
- * strikes by how many vehicles each knocked out, the waves called early (src/rules/earlyCall.ts), and the most waves
- * on the map at once.
+ * strikes by how many vehicles each knocked out, the waves called early (src/rules/earlyCall.ts), the most waves on
+ * the map at once, and the empty houses destroyed (src/rules/buildings.ts).
  *
  * A strike is read from outside as the knock-outs that fall within STRIKE_WINDOW of the first of them: the battle
  * does not say which strike knocked a vehicle out, so two strikes landing inside one window count as one.
@@ -45,6 +45,8 @@ export interface Tally {
   early: number;
   /** The most waves on the map at once: waves with a vehicle running past its entry in the same step. */
   overlap: number;
+  /** The empty houses destroyed: neither an enemy nest nor our team in them (the battle counts them as they fall). */
+  razed: number;
   /** The strikes closed so far by the vehicles each knocked out: `strikes[k]` strikes knocked out exactly `k`. */
   strikes: number[];
   /** The strike still open (its window not yet past): the vehicles it has knocked out (0: none open) and when its
@@ -72,7 +74,7 @@ export interface Tally {
 /** A tally for battle `s`, taken at its start (before the first step and the first purchase). A strike's window is
  * `window` s. */
 export function newTally(s: Battle, window = STRIKE_WINDOW): Tally {
-  const t: Tally = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, strikes: [], open: 0, openAt: 0, seen: { window, start: s.money, income: 0, earned: s.earned.length, beaten: s.beaten.length, kills: s.kills, lost: s.lost, onAt: [], flags: [] } };
+  const t: Tally = { hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, razed: 0, strikes: [], open: 0, openAt: 0, seen: { window, start: s.money, income: 0, earned: s.earned.length, beaten: s.beaten.length, kills: s.kills, lost: s.lost, onAt: [], flags: [] } };
   readHold(t, s, s.cfg);
   return t;
 }
@@ -87,6 +89,7 @@ export function watch(t: Tally, s: Battle, b: Balance): void {
   readOverlap(t, s);
   readMoney(t, s);
   readKills(t, s);
+  t.razed = s.razed;
 }
 
 /** How many strikes knocked out `k` or more vehicles, the one still open among them. */
