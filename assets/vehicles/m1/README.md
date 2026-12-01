@@ -27,8 +27,8 @@ material in the source, so `kindsBySource` marks their subtree), the road wheels
 
 ## Markings
 
-US Army Europe's 1985 bumper codes in lusterless black, front and rear: "3AD 2-32" (the division and battalion) on the
-vehicle's left, "B-23" (the company and vehicle) on its right (adopt.json `markings`, laid by
+US Army Europe's 1985 bumper codes in white, front and rear: "3AD 2-32" (the division and battalion) on the observer's
+left, "B-23" (the company and vehicle) on the right (adopt.json `markings`, laid by
 `assets/vehicles/tools/markings.py`). The plates under them get their own patch of the atlas (the `marks` region), so
 the codes are crisp.
 
