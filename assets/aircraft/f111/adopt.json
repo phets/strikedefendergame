@@ -1,71 +1,54 @@
 {
  "id": "f111",
- "source": "source/low_poly_f-111_aardvark.glb",
+ "source": "source/f111_mgg8.glb",
  "length": 22.4,
- "nose": "-z",
- "axis": 0.4,
- "actions": [
-  "animation wi gs"
- ],
- "frame": 36,
- "hide": [
-  "bone20_147",
-  "bone23_56",
-  "bone26_62",
-  "bone42_97",
-  "bone43_99",
-  "bone44_101",
-  "bone46_105",
-  "bone47_107",
-  "bone48_109",
-  "bone16_71",
-  "bone33_73",
-  "bone34_75",
-  "bone37_79",
-  "bone38_81",
-  "bone39_83",
-  "bone49_116",
-  "bone15_90"
- ],
+ "nose": "+z",
+ "axis": 0.3,
  "nodes": {
   "wing_R": {
-   "source": "bone40_117",
-   "pivot": "bone40_117",
+   "source": "wing_R",
+   "pivot": [
+    -1.25,
+    2.0,
+    2.65
+   ],
    "xAxis": [
     0,
     0,
     -1
    ],
-   "scale": 0.85,
    "extras": {
     "hingeLimits": [
-     -40,
-     16.5
+     -56.5,
+     0
     ]
    }
   },
   "wing_L": {
-   "source": "bone9_91",
-   "pivot": "bone9_91",
+   "source": "wing_L",
+   "pivot": [
+    1.25,
+    2.0,
+    2.65
+   ],
    "xAxis": [
     0,
     0,
     1
    ],
-   "scale": 0.85,
    "extras": {
     "hingeLimits": [
-     -40,
-     16.5
+     -56.5,
+     0
     ]
    }
   },
   "taileron_L": {
-   "source": "bone10_119",
+   "source": "taileron_L",
    "pivot": [
     0,
-    -0.83,
-    0.95
+    7.6,
+    2.12
    ],
    "extras": {
     "hingeLimits": [
@@ -75,11 +58,11 @@
    }
   },
   "taileron_R": {
-   "source": "bone11_121",
+   "source": "taileron_R",
    "pivot": [
     0,
-    -0.83,
-    0.95
+    7.6,
+    2.12
    ],
    "extras": {
     "hingeLimits": [
@@ -87,18 +70,44 @@
      25
     ]
    }
+  },
+  "rudder": {
+   "source": "rudder",
+   "pivot": [
+    0,
+    8.86,
+    2.63
+   ],
+   "xAxis": [
+    0,
+    0.511,
+    -0.86
+   ],
+   "extras": {
+    "hingeLimits": [
+     -30,
+     30
+    ]
+   }
+  },
+  "canopy": {
+   "source": "canopy",
+   "extras": {
+    "canopy": "glass: its own blended material f111_glass"
+   }
   }
  },
  "levels": {
-  "near": 9000,
-  "middle": 1600,
-  "far": 320
+  "near": 24000,
+  "middle": 3000,
+  "far": 500
  },
  "minPart": {
   "near": 0.0,
   "middle": 0.3,
   "far": 1.0
  },
+ "atlas": "shared",
  "size": {
   "length": 22.4,
   "span": 9.74,
@@ -106,77 +115,59 @@
   "height": 5.22
  },
  "scheme": {
-  "camo": [
-   [
-    118,
-    98,
-    70
-   ],
-   [
-    82,
-    88,
-    58
-   ],
-   [
-    52,
-    62,
-    46
-   ]
+  "top": [
+   100,
+   104,
+   76
   ],
-  "camoScale": 0.15
+  "side": [
+   100,
+   104,
+   76
+  ],
+  "under": [
+   24,
+   24,
+   28
+  ]
  },
- "credit": "\"Low poly F-111 Aardvark\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/low-poly-f-111-aardvark-a9215bbf72ee46fea48947602c04bdb5; made a 1985 F-111E: posed swept, gear and stores left out, the wings scaled, repainted",
- "about": "F-111E (1985), a video game asset: SIpriv's F-111 adopted untouched (source/), posed by its own clip at the low-level sweep (wings 50 degrees aft of as drawn, 56 at the leading edge) with its gear and stores left out and its wings scaled 0.85 about their pivots, packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left; the wings: positive sweeps aft, -40 to 16.5 from the rest's 56 degrees, so 16 to 72.5), within extras.hingeLimits. Stores: twelve Mk 82 Snakeye on the wings' swivelling racks (extras.weapon mk82se, extras.round 1 to 3, four bombs a round). One paint set in the SEA scheme, wrapped round; the A-10's damage mask. size: the real aircraft in metres.",
- "cuts": [
-  {
-   "name": "rudder",
-   "view": "side",
-   "poly": [
-    [
-     -9.69,
-     0.7
-    ],
-    [
-     -11.0,
-     0.7
-    ],
-    [
-     -11.4,
-     2.4
-    ],
-    [
-     -10.45,
-     2.4
-    ]
-   ],
-   "range": [
-    -0.3,
-    0.3
-   ],
-   "hinge": [
-    [
-     0,
-     -10.45,
-     2.4
-    ],
-    [
-     0,
-     -9.69,
-     0.7
-    ]
-   ],
-   "limits": [
-    -30,
-    30
-   ]
-  }
- ],
+ "glass": {
+  "node": "canopy",
+  "colour": [
+   0.08,
+   0.11,
+   0.15,
+   0.55
+  ],
+  "roughness": 0.04
+ },
+ "grain": 0.0,
+ "grime": 0.08,
+ "chips": 0.12,
+ "normalStrength": 0.05,
+ "credit": "\"General Dynamics F-111E Aardvark\" by mgg8 (sketchfab.com/mgg8), CC0, its parts regrouped into the game's nodes, the gear left out, a crew added (source/, tools/prep_source.py); stores of the build's own; repainted in its own camouflage",
+ "about": "F-111E (1985), a video game asset: mgg8's F-111E adopted (source/, CC0, the owner's find of 2026-11-30; its faces regrouped into the game's nodes by tools/prep_source.py, the gear left out, a crew added), packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X within extras.hingeLimits. The wings swept as the source has them. The canopy's glass its own node on a blended material. Stores: four swivelling pylons, three Mk 82 Snakeyes under each (extras.weapon mk82se, extras.round 1 to 3). The South-East Asia camouflage (FS 30219 tan, FS 34102 and FS 34079 greens over FS 37038 black) in the technical order's pattern (T.O. 1-1-4's drawing, paint/make_pattern_to.py), the 20th TFW's UH; the A-10's damage mask. size: the real aircraft in metres.",
  "stores": [
+  {
+   "name": "pylon_R1",
+   "kind": "pylon",
+   "at": [
+    2.75,
+    -3.85,
+    0.19
+   ],
+   "parent": "wing_R",
+   "station": "R1"
+  },
   {
    "name": "mk82se_1",
    "kind": "mk82se",
-   "atSource": "bone42_97",
-   "parent": "wing_R",
+   "at": [
+    2.75,
+    -3.85,
+    -0.31
+   ],
+   "parent": "pylon_R1",
    "station": "R1",
    "weapon": "mk82se",
    "round": 1
@@ -184,8 +175,12 @@
   {
    "name": "mk82se_2",
    "kind": "mk82se",
-   "atSource": "bone43_99",
-   "parent": "wing_R",
+   "at": [
+    2.6,
+    -3.85,
+    -0.07
+   ],
+   "parent": "pylon_R1",
    "station": "R1",
    "weapon": "mk82se",
    "round": 2
@@ -193,17 +188,36 @@
   {
    "name": "mk82se_3",
    "kind": "mk82se",
-   "atSource": "bone44_101",
-   "parent": "wing_R",
+   "at": [
+    2.9,
+    -3.85,
+    -0.07
+   ],
+   "parent": "pylon_R1",
    "station": "R1",
    "weapon": "mk82se",
    "round": 3
   },
   {
+   "name": "pylon_R2",
+   "kind": "pylon",
+   "at": [
+    3.45,
+    -5.52,
+    0.22
+   ],
+   "parent": "wing_R",
+   "station": "R2"
+  },
+  {
    "name": "mk82se_4",
    "kind": "mk82se",
-   "atSource": "bone46_105",
-   "parent": "wing_R",
+   "at": [
+    3.45,
+    -5.52,
+    -0.28
+   ],
+   "parent": "pylon_R2",
    "station": "R2",
    "weapon": "mk82se",
    "round": 1
@@ -211,8 +225,12 @@
   {
    "name": "mk82se_5",
    "kind": "mk82se",
-   "atSource": "bone47_107",
-   "parent": "wing_R",
+   "at": [
+    3.3,
+    -5.52,
+    -0.04
+   ],
+   "parent": "pylon_R2",
    "station": "R2",
    "weapon": "mk82se",
    "round": 2
@@ -220,17 +238,36 @@
   {
    "name": "mk82se_6",
    "kind": "mk82se",
-   "atSource": "bone48_109",
-   "parent": "wing_R",
+   "at": [
+    3.6,
+    -5.52,
+    -0.04
+   ],
+   "parent": "pylon_R2",
    "station": "R2",
    "weapon": "mk82se",
    "round": 3
   },
   {
+   "name": "pylon_L1",
+   "kind": "pylon",
+   "at": [
+    -2.75,
+    -3.85,
+    0.19
+   ],
+   "parent": "wing_L",
+   "station": "L1"
+  },
+  {
    "name": "mk82se_7",
    "kind": "mk82se",
-   "atSource": "bone16_71",
-   "parent": "wing_L",
+   "at": [
+    -2.75,
+    -3.85,
+    -0.31
+   ],
+   "parent": "pylon_L1",
    "station": "L1",
    "weapon": "mk82se",
    "round": 1
@@ -238,8 +275,12 @@
   {
    "name": "mk82se_8",
    "kind": "mk82se",
-   "atSource": "bone33_73",
-   "parent": "wing_L",
+   "at": [
+    -2.9,
+    -3.85,
+    -0.07
+   ],
+   "parent": "pylon_L1",
    "station": "L1",
    "weapon": "mk82se",
    "round": 2
@@ -247,17 +288,36 @@
   {
    "name": "mk82se_9",
    "kind": "mk82se",
-   "atSource": "bone34_75",
-   "parent": "wing_L",
+   "at": [
+    -2.6,
+    -3.85,
+    -0.07
+   ],
+   "parent": "pylon_L1",
    "station": "L1",
    "weapon": "mk82se",
    "round": 3
   },
   {
+   "name": "pylon_L2",
+   "kind": "pylon",
+   "at": [
+    -3.45,
+    -5.52,
+    0.22
+   ],
+   "parent": "wing_L",
+   "station": "L2"
+  },
+  {
    "name": "mk82se_10",
    "kind": "mk82se",
-   "atSource": "bone37_79",
-   "parent": "wing_L",
+   "at": [
+    -3.45,
+    -5.52,
+    -0.28
+   ],
+   "parent": "pylon_L2",
    "station": "L2",
    "weapon": "mk82se",
    "round": 1
@@ -265,8 +325,12 @@
   {
    "name": "mk82se_11",
    "kind": "mk82se",
-   "atSource": "bone38_81",
-   "parent": "wing_L",
+   "at": [
+    -3.6,
+    -5.52,
+    -0.04
+   ],
+   "parent": "pylon_L2",
    "station": "L2",
    "weapon": "mk82se",
    "round": 2
@@ -274,117 +338,192 @@
   {
    "name": "mk82se_12",
    "kind": "mk82se",
-   "atSource": "bone39_83",
-   "parent": "wing_L",
+   "at": [
+    -3.3,
+    -5.52,
+    -0.04
+   ],
+   "parent": "pylon_L2",
    "station": "L2",
    "weapon": "mk82se",
    "round": 3
   }
  ],
- "levelsOf": {
-  "mk82se_1": [
-   "near",
-   "middle"
+ "kinds": {
+  "PaletteMaterial003": "glass",
+  "cockpit_dark": "black",
+  "cockpit_seat": "seat",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "PaletteMaterial006": "black",
+  "PaletteMaterial007": "black",
+  "PaletteMaterial002": "black"
+ },
+ "kindColours": {
+  "seat": [
+   46,
+   47,
+   48,
+   0.75
   ],
-  "mk82se_2": [
-   "near",
-   "middle"
+  "suit": [
+   86,
+   92,
+   62,
+   0.85
   ],
-  "mk82se_3": [
-   "near",
-   "middle"
+  "helmet": [
+   196,
+   198,
+   194,
+   0.35
   ],
-  "mk82se_4": [
-   "near",
-   "middle"
-  ],
-  "mk82se_5": [
-   "near",
-   "middle"
-  ],
-  "mk82se_6": [
-   "near",
-   "middle"
-  ],
-  "mk82se_7": [
-   "near",
-   "middle"
-  ],
-  "mk82se_8": [
-   "near",
-   "middle"
-  ],
-  "mk82se_9": [
-   "near",
-   "middle"
-  ],
-  "mk82se_10": [
-   "near",
-   "middle"
-  ],
-  "mk82se_11": [
-   "near",
-   "middle"
-  ],
-  "mk82se_12": [
-   "near",
-   "middle"
+  "visor": [
+   16,
+   18,
+   22,
+   0.08
   ]
  },
  "exhaust": [
   [
-   0,
-   -11.0,
-   0.0,
-   1.6
+   0.8,
+   -10.4,
+   -0.26,
+   1.0
+  ],
+  [
+   -0.8,
+   -10.4,
+   -0.26,
+   1.0
   ]
  ],
- "grain": 0.1,
- "chips": 0.1,
- "grime": 0.0,
- "detail": [
-  1.0,
-  1.0
- ],
- "normalStrength": 0.1,
- "finish": {
-  "panelShade": 0.72,
-  "panels": [
+ "pattern": {
+  "colours": {
+   "tan": [
+    168,
+    138,
+    106
+   ],
+   "green": [
+    100,
+    104,
+    76
+   ],
+   "dark": [
+    58,
+    66,
+    50
+   ],
+   "black": [
+    24,
+    24,
+    28
+   ]
+  },
+  "paint": {
+   "tan": [
+    118,
+    92,
+    70
+   ],
+   "green": [
+    66,
+    72,
+    52
+   ],
+   "dark": [
+    46,
+    52,
+    40
+   ],
+   "black": [
+    24,
+    24,
+    26
+   ]
+  },
+  "smooth": 2,
+  "views": [
    {
-    "axis": "y",
-    "every": 1.2,
-    "from": 0.4,
-    "where": {
-     "ax": [
-      0,
-      2.0
-     ],
-     "y": [
-      -10.0,
-      9.0
-     ]
-    }
+    "image": "paint/f111_left.png",
+    "normal": [
+     -1,
+     0,
+     0
+    ],
+    "a": "-y",
+    "b": "z",
+    "extent": [
+     -11.2,
+     -1.44,
+     11.2,
+     3.23
+    ]
    },
    {
-    "axis": "z",
-    "every": 0.5,
-    "from": 0.5,
-    "where": {
-     "ax": [
-      0,
-      0.3
-     ],
-     "z": [
-      0.5,
-      2.7
-     ],
-     "y": [
-      -11.4,
-      -6.0
-     ]
-    }
+    "image": "paint/f111_right.png",
+    "normal": [
+     1,
+     0,
+     0
+    ],
+    "a": "y",
+    "b": "z",
+    "extent": [
+     -11.2,
+     -1.44,
+     11.2,
+     3.23
+    ]
+   },
+   {
+    "image": "paint/f111_top.png",
+    "normal": [
+     0,
+     0,
+     1
+    ],
+    "a": "x",
+    "b": "y",
+    "extent": [
+     -11.2,
+     -11.2,
+     11.2,
+     11.2
+    ],
+    "shade": [
+     0.88,
+     0.86,
+     0.82
+    ]
+   },
+   {
+    "image": "paint/f111_bottom.png",
+    "normal": [
+     0,
+     0,
+     -1
+    ],
+    "a": "-x",
+    "b": "y",
+    "extent": [
+     -11.2,
+     -11.2,
+     11.2,
+     11.2
+    ]
    }
-  ],
+  ]
+ },
+ "detail": [
+  0.8,
+  1.0
+ ],
+ "roughBase": 0.8,
+ "finish": {
   "streaks": [
    {
     "from": -7.5,
@@ -427,8 +566,8 @@
     "kind": "star",
     "face": "top",
     "at": [
-     -4.2,
-     -5.6
+     -3.4,
+     -6.4
     ],
     "r": 0.42,
     "where": {
@@ -438,7 +577,7 @@
      ],
      "z": [
       -0.6,
-      0.4
+      1.2
      ]
     }
    },
@@ -446,8 +585,8 @@
     "kind": "star",
     "face": "bottom",
     "at": [
-     -4.2,
-     -5.6
+     -3.4,
+     -6.4
     ],
     "r": 0.42,
     "where": {
@@ -457,7 +596,7 @@
      ],
      "z": [
       -0.6,
-      0.4
+      1.2
      ]
     }
    },
@@ -466,8 +605,8 @@
     "face": "right",
     "text": "UH",
     "at": [
-     -9.8,
-     1.5
+     -8.9,
+     1.6
     ],
     "height": 0.6,
     "where": {
@@ -477,7 +616,7 @@
      ],
      "z": [
       0.5,
-      2.7
+      2.9
      ]
     }
    },
@@ -486,8 +625,8 @@
     "face": "left",
     "text": "UH",
     "at": [
-     8.8,
-     1.5
+     7.9,
+     1.6
     ],
     "height": 0.6,
     "where": {
@@ -497,17 +636,17 @@
      ],
      "z": [
       0.5,
-      2.7
+      2.9
      ]
     }
    },
    {
     "kind": "text",
     "face": "right",
-    "text": "AF68 049",
+    "text": "AF67 120",
     "at": [
-     -9.6,
-     1.2
+     -8.4,
+     1.25
     ],
     "height": 0.16,
     "where": {
@@ -517,17 +656,17 @@
      ],
      "z": [
       0.5,
-      2.7
+      2.9
      ]
     }
    },
    {
     "kind": "text",
     "face": "left",
-    "text": "AF68 049",
+    "text": "AF67 120",
     "at": [
-     8.5,
-     1.2
+     7.4,
+     1.25
     ],
     "height": 0.16,
     "where": {
@@ -537,22 +676,85 @@
      ],
      "z": [
       0.5,
-      2.7
+      2.9
      ]
     }
    }
   ]
  },
+ "levelsOf": {
+  "pylon_R1": [
+   "near",
+   "middle"
+  ],
+  "mk82se_1": [
+   "near",
+   "middle"
+  ],
+  "mk82se_2": [
+   "near",
+   "middle"
+  ],
+  "mk82se_3": [
+   "near",
+   "middle"
+  ],
+  "pylon_R2": [
+   "near",
+   "middle"
+  ],
+  "mk82se_4": [
+   "near",
+   "middle"
+  ],
+  "mk82se_5": [
+   "near",
+   "middle"
+  ],
+  "mk82se_6": [
+   "near",
+   "middle"
+  ],
+  "pylon_L1": [
+   "near",
+   "middle"
+  ],
+  "mk82se_7": [
+   "near",
+   "middle"
+  ],
+  "mk82se_8": [
+   "near",
+   "middle"
+  ],
+  "mk82se_9": [
+   "near",
+   "middle"
+  ],
+  "pylon_L2": [
+   "near",
+   "middle"
+  ],
+  "mk82se_10": [
+   "near",
+   "middle"
+  ],
+  "mk82se_11": [
+   "near",
+   "middle"
+  ],
+  "mk82se_12": [
+   "near",
+   "middle"
+  ]
+ },
  "nodesAbout": {
-  "fuselage": "everything fixed: the fuselage, the gloves, the fin ahead of the rudder, the closed gear doors",
-  "wing_L/R": "the swing wings with their swivelling pylons and racks, turning about their pivots (own +X vertical), positive aft",
-  "taileron_L/R": "the all-moving tailplanes",
+  "fuselage": "everything fixed: the fuselage, the gloves, the fin ahead of the rudder, the closed gear doors, the crew",
+  "wing_L/R": "the swing wings, fully swept (72.5 degrees) at rest, turning about their pivots (own +X vertical); positive sweeps aft, so -56.5 is spread to 16 degrees",
+  "taileron_L/R": "the all-moving tailplanes; positive trailing edge down",
   "rudder": "positive: trailing edge left",
-  "mk82se_1..12": "Mk 82 Snakeye on the racks, extras.round 1 to 3"
- },
- "kinds": {
-  "material_1": "paint",
-  "material_9": "glass"
- },
- "kindsNote": "material_9 is the canopy (painted dark); material_1, bluish, covers small fixed parts on the wings and is paint"
+  "canopy": "the canopy's glass, its own blended material",
+  "pylon_R1..L2": "the four swivelling wing pylons (not weapons)",
+  "mk82se_1..12": "Mk 82 Snakeye, three under each pylon, extras.round 1 to 3 (four bombs a round, one from each pylon)"
+ }
 }
