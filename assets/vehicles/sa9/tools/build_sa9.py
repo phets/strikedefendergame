@@ -713,6 +713,14 @@ def save_png(arr, name, colour):
     im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()
 
 
+# the tactical number, white, on its blank panels (left, right, rear): the stencil of assets/vehicles/tools/markings.py
+NUMBERS = {"left": "112", "right": "112", "rear": "112"}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import markings as MK
+_alb = px(IMGS["albedo"])
+for k_, t_ in NUMBERS.items():
+    MK.paint_rect(_alb, RECTS["number_" + k_], t_, bottom_up=True)
+IMGS["albedo"].pixels.foreach_set(np.ascontiguousarray(_alb, np.float32).ravel())
 IMGS["albedo"].filepath_raw = os.path.join(OUT, NAME + "_albedo.png"); IMGS["albedo"].file_format = "PNG"; IMGS["albedo"].save()
 save_png(px(IMGS["normal"]), NAME + "_normal", False)
 ao, ro, me_ = px(IMGS["ao"]), px(IMGS["rough"]), px(IMGS["metal"])

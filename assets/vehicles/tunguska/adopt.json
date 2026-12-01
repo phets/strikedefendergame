@@ -52,5 +52,39 @@
   "material_4": "steel",
   "material_8": "paint"
  },
- "kindsNote": "where the source material's mean colour misleads: checked against the parts each material covers"
+ "kindsNote": "where the source material's mean colour misleads: checked against the parts each material covers",
+ "markings": [
+  {
+   "kind": "text",
+   "face": "left",
+   "text": "126",
+   "at": [
+    -1.0,
+    1.44
+   ],
+   "height": 0.18,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     1.55,
+     1.75
+    ],
+    "y": [
+     0.2,
+     1.85
+    ],
+    "z": [
+     1.1,
+     1.62
+    ]
+   }
+  }
+ ],
+ "markingsNote": "Soviet practice: the tactical number in white on the hull's upper side, behind the source's dark plate, on the left only (the right side's hull curves under it) (markings.py)"
 }
