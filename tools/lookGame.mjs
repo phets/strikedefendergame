@@ -27,7 +27,10 @@ Run npm run pack:copy -- <a checkout that has them>, or npm run pack:assets (nee
 // Every bundled asset inside the script as a data URL (images, fonts, pictograms, whatever the UI adds), as the plain
 // build does: CSS, <img> and @font-face reach them without a fetch, which the shim below cannot answer. Only the big
 // files stay out, in the gzipped payload the shim serves: the packed models and textures and the area's data.
-const PAYLOAD = /[\\/](packed|areas)[\\/]/;
+// (The ground's texture strips too, 11 MB of JPEG: inlined as data: URLs, the browser decoded each one's base64 in one
+// task on the page's thread when the world's build fetched it, 215 and 478 ms in two traces of the sand table's first
+// seconds, 2026-12-01; from the payload the shim decodes them a megabyte a task, and the picture off the thread.)
+const PAYLOAD = /[\\/](packed|areas)[\\/]|[\\/]assets[\\/]ground[\\/]/;
 await build({
   configFile: false, base: './', publicDir: false, logLevel: 'warn',
   build: { outDir: OUT, emptyOutDir: true, target: 'es2022', assetsInlineLimit: file => !PAYLOAD.test(file), chunkSizeWarningLimit: 8000, rollupOptions: { input: 'look/game.html' } },
