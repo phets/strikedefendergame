@@ -263,8 +263,29 @@ def box(name, lo_, hi_):
 
 
 ys = gl[:, 1]
-box("cockpit_dark", (-0.32, float(ys.min()) + 0.05, SILL - 0.3), (0.32, float(ys.max()) - 0.45, SILL))   # the floor,
-# inside the nose's skin where it narrows (wider or further forward, its corner showed through the skin)
+# the cabin closed from inside (the game draws one side: from inside, the skin's faces are their backs and the far side
+# showed through): every skin face round the cockpit (the frames, the sills, the sides above the floor) gets a twin
+# facing in, dark; and the tub below the sills is a box drawn inside out (its floor and walls face in)
+fb = bmesh.new(); fb.from_mesh(made["fuselage"]); fb.faces.ensure_lookup_table()
+round_ = [f for f in fb.faces if float(ys.min()) - 0.15 < f.calc_center_median().y < float(ys.max()) + 0.15
+          and f.calc_center_median().z > SILL - 0.35 and abs(f.calc_center_median().x) < 0.6]
+twins = bmesh.ops.duplicate(fb, geom=round_)["geom"]
+twins = [g for g in twins if isinstance(g, bmesh.types.BMFace)]
+bmesh.ops.reverse_faces(fb, faces=twins); fb.normal_update()
+for v in {v for f in twins for v in f.verts}:                         # 4 mm in: not welded to the skin by the adoption
+    v.co += v.normal * 0.004
+for f in twins:
+    f.material_index = 3                                              # cockpit_dark (appended below)
+fb.to_mesh(made["fuselage"]); fb.free(); print("cabin: inner twins", len(twins))
+made["fuselage"].materials.append(bpy.data.materials.new("cockpit_dark"))
+tb = bmesh.new()
+g = bmesh.ops.create_cube(tb, size=1.0)
+lo_, hi_ = (-0.32, float(ys.min()) + 0.05, SILL - 0.3), (0.32, float(ys.max()) - 0.45, SILL)   # inside the nose's skin
+bmesh.ops.scale(tb, vec=[h - l for l, h in zip(lo_, hi_)], verts=g["verts"])                  # where it narrows
+bmesh.ops.translate(tb, vec=[(l + h) / 2 for l, h in zip(lo_, hi_)], verts=g["verts"])
+bmesh.ops.recalc_face_normals(tb, faces=tb.faces); bmesh.ops.reverse_faces(tb, faces=tb.faces)   # inside out
+tm = bpy.data.meshes.new("cabin"); tb.to_mesh(tm); tb.free(); tm.materials.append(bpy.data.materials.get("cockpit_dark") or bpy.data.materials.new("cockpit_dark"))
+bpy.context.scene.collection.objects.link(bpy.data.objects.new("cabin", tm))
 for who, y in SEATS:
     hz = roof(y) - 0.1 - 0.17
     print("crew", who, "head at y", y, "z", round(hz, 3), "glass above", round(roof(y), 3), "sill", round(SILL, 3))
