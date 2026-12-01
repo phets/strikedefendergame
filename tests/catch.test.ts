@@ -44,7 +44,7 @@ describe('what an aim would catch', () => {
   it('a hit takes its whole damage anywhere inside its area', () => {
     // One shell, no scatter, 7 damage: the light battery's, re-tabled.
     const light = B.assets.find(q => q.weapon.pattern.shape === 'salvo')!;
-    const w = { ...light.weapon, pattern: { shape: 'salvo' as const, count: 1, minRadius: 0, maxRadius: 0 }, scatter: 0, damage: 7 };
+    const w = { ...light.weapon, pattern: { shape: 'salvo' as const, count: 1, radius: 0 }, scatter: 0, damage: 7 };
     const T: Balance = { ...B, assets: B.assets.map(q => (q.id === light.id ? { ...q, weapon: w } : q)) }, a = T.assets.find(q => q.id === light.id)!;
     const s = newBattle([route], T, 1);
     for (let k = 0; k < (T.column.firstAt + 25) * 50; k++) step(s, T);

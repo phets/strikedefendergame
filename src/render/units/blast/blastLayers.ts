@@ -39,6 +39,7 @@ export const BLAST_S = COLUMN.s + COLUMN.life + 1;
 /** A life share kept on land and ended at once (2: not drawn) where the effect went off on water (`wet`): the fires,
  * the embers, the smoke and the earth that a blast on water does not make (the owner, 2026-11-30: "the only possible
  * fires on the water can be from a wreck that hasn't sunk yet, or petrol spills that catch fire"). */
+// (`wet`: 0 on land, 1 on water, 2 on water still feeding its smoke column, a wreck's pop afloat; blasts.ts.)
 const dry = (life: N, wet: N): N => select(wet.greaterThan(0.5), float(2), life);
 /** What is left of the fire's light and smoke at life share `life` where the blast went off on water (`wet`): its first
  * share only, a brief flash, faded out by FLASH_WET of its life (the lead, 2026-12-01: "keep only a brief flash"); 1 on
@@ -201,7 +202,7 @@ export const dirtCrown = (count = 26): ParticleSpec => ({
     const across = float(1).sub(q.x.abs().div(taper).add(n.mul(0.45)).smoothstep(0.3, 1));
     const ends = along.smoothstep(0, 0.4).mul(float(1).sub(along.add(n.mul(0.2)).smoothstep(0.7, 1)));
     const a = across.mul(ends).mul(float(1).sub(life.smoothstep(0.35, 1))).mul(0.95);
-    return { rgb: mix(EARTH.mul(0.4), SPRAY, wet).mul(SKY.mul(0.55).add(SUN.mul(0.35))).mul(a), a };
+    return { rgb: mix(EARTH.mul(0.4), SPRAY, wet.min(1)).mul(SKY.mul(0.55).add(SUN.mul(0.35))).mul(a), a };
   },
 });
 
@@ -216,8 +217,8 @@ export const dirtClods = (count = 50): ParticleSpec => ({
   },
   fragment: ({ q, life, data, wet }) => {
     const shape = softRound(q, data.x, life, 0.6);
-    const a = shape.mul(float(1).sub(life).pow(0.7)).mul(mix(float(0.95), float(0.7), wet));
-    return { rgb: mix(EARTH.mul(0.45), SPRAY, wet).mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.3).add(0.35)))).mul(a), a };
+    const a = shape.mul(float(1).sub(life).pow(0.7)).mul(mix(float(0.95), float(0.7), wet.min(1)));
+    return { rgb: mix(EARTH.mul(0.45), SPRAY, wet.min(1)).mul(SKY.mul(0.5).add(SUN.mul(q.y.mul(0.3).add(0.35)))).mul(a), a };
   },
 });
 
@@ -232,7 +233,7 @@ export const dirtCloud = (tex: THREE.Texture, count = 12): ParticleSpec => ({
     return { at, size: scale.mul(float(0.3).add(rnd(4).mul(0.15))).mul(float(0.5).add(float(1).sub(t.mul(-1.5).exp()).mul(1.7))), life, turn: sunTurned(rnd(6)), data: vec4(rnd(7), 0, 0, 0) };
   },
   fragment: ({ q, life, wet }) => {
-    const s = frame(tex, q, life.mul(0.9)), fade = float(1).sub(life.smoothstep(0.55, 1)), c = baked(s, mix(EARTH.mul(0.32), SPRAY, wet));
+    const s = frame(tex, q, life.mul(0.9)), fade = float(1).sub(life.smoothstep(0.55, 1)), c = baked(s, mix(EARTH.mul(0.32), SPRAY, wet.min(1)));
     return { rgb: c.lit.mul(fade), a: s.w.mul(fade).mul(0.97) };
   },
 });
@@ -246,7 +247,7 @@ export const column = (tex: THREE.Texture, count = Math.ceil(COLUMN.s / COLUMN.e
   vertex: ({ origin, age, scale, rnd, pid, busy, wet }) => {
     // (A carpet's or a stick's many blasts feed fewer puffs each, by the share their sparks are thinned to (`busy`): two
     // dozen full columns side by side stood as one wall.)
-    const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), fed = rnd(9).lessThan(busy.mul(0.7).add(0.3)).and(wet.lessThan(0.5));
+    const born = pid.mul(COLUMN.every).add(0.3), t = age.sub(born), fed = rnd(9).lessThan(busy.mul(0.7).add(0.3)).and(wet.lessThan(0.5).or(wet.greaterThan(1.5)));
     const life = select(fed, t.div(COLUMN.life).mul(float(0.9).add(rnd(4).mul(0.2))), float(2));
     const rise = scale.mul(COLUMN.rise).mul(t).mul(float(1).sub(life.mul(0.4)));
     const at = origin.add(wind.mul(t.mul(1.2))).add(vec3(rnd(1).sub(0.5).mul(scale.mul(0.3)), scale.mul(0.45).add(rise), rnd(2).sub(0.5).mul(scale.mul(0.3))));

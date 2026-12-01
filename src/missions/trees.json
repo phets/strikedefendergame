@@ -6,7 +6,7 @@
       "standard": { "id": "hog-third-pass", "price": 400, "sign": "rounds", "set": { "weapon.rounds": 3 } },
       "paths": [
         { "id": "a", "mark": "hog-a", "nodes": [
-          { "id": "hog-long-run", "price": 450, "sign": "dense", "set": { "weapon.pattern.minLength": 250 } },
+          { "id": "hog-long-run", "price": 450, "sign": "dense", "set": { "weapon.pattern.length": 250 } },
           { "id": "hog-rockets", "price": 650, "sign": "dense", "set": { "weapon.pattern.width": 24 } }
         ] },
         { "id": "b", "mark": "hog-b", "nodes": [
@@ -52,8 +52,8 @@
           { "id": "buff-rearm-again", "price": 700, "sign": "rearm", "set": { "rearm": 80 } }
         ] },
         { "id": "b", "mark": "buff-b", "nodes": [
-          { "id": "buff-carpet", "price": 600, "sign": "dense", "set": { "weapon.pattern.minLength": 450, "weapon.pattern.count": 27 } },
-          { "id": "buff-carpet-long", "price": 750, "sign": "dense", "set": { "weapon.pattern.minLength": 600, "weapon.pattern.count": 36 } }
+          { "id": "buff-carpet", "price": 600, "sign": "dense", "set": { "weapon.pattern.length": 450, "weapon.pattern.count": 27 } },
+          { "id": "buff-carpet-long", "price": 750, "sign": "dense", "set": { "weapon.pattern.length": 600, "weapon.pattern.count": 36 } }
         ] }
       ]
     },
@@ -94,7 +94,7 @@
           { "id": "light-rearm-again", "price": 550, "sign": "rearm", "set": { "rearm": 7 } }
         ] },
         { "id": "b", "mark": "light-b", "nodes": [
-          { "id": "light-wide", "price": 400, "sign": "dense", "set": { "weapon.pattern.minRadius": 45 } },
+          { "id": "light-wide", "price": 400, "sign": "dense", "set": { "weapon.pattern.radius": 45 } },
           { "id": "light-six", "price": 550, "sign": "rounds", "set": { "weapon.pattern.count": 6 } }
         ] }
       ]

@@ -49,8 +49,9 @@ const LENGTH_PER_BODY = 1.75;
 /** A flat disc's soft opacity: 1 inside `inner` of its radius, fading to 0 at its rim (uv's centre at 0.5). */
 const radial = () => uv().sub(0.5).length().mul(2);
 
-/** The overlays' layer: added to `scene`, updated each frame. */
-export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false) {
+/** The overlays' layer: added to `scene`, updated each frame; `isWater(x, y)`: whether the land there is water (no scorch
+ * laid there). */
+export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean = () => false, isWater: (x: number, y: number) => boolean = () => false) {
   // (No haze on the rings: at 1,500 m it paled them against the ground while the glyphs held.)
   const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const r = radial();
@@ -120,7 +121,8 @@ export function groundMarks(scene: THREE.Scene, surfaceAt: (x: number, y: number
       if (landed.length < laid) laid = 0;
       if (landed.length > laid) {
         const from = laid;
-        for (; laid < landed.length && laid < MAX_MARKS; laid++) { const h = landed[laid]!; lay(h.x, h.y, h.radius * MARK_SIZE); marks.setMatrixAt(laid, m); }
+        // (None on the water, the owner's rule: a hit there leaves no scorch; its mark laid at no size.)
+        for (; laid < landed.length && laid < MAX_MARKS; laid++) { const h = landed[laid]!; if (isWater(h.x, h.y)) m.makeScale(0, 0, 0); else lay(h.x, h.y, h.radius * MARK_SIZE); marks.setMatrixAt(laid, m); }
         marks.instanceMatrix.clearUpdateRanges();
         marks.instanceMatrix.addUpdateRange(from * 16, (laid - from) * 16);
         marks.instanceMatrix.needsUpdate = true;

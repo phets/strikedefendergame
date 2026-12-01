@@ -5,6 +5,7 @@
 //
 //   node tools/slickShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
 //   SLICK_AT=3,9: the times after the kills, s; SLICK_WATER=45: the game time the column's head is on the water, s
+//   SLICK_MISSION=geisa-1: another mission (Geisa's started at once, by the page's address; the wrecks then on land)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +18,7 @@ mkdirSync(out, { recursive: true });
 const [W, H] = size.split('x').map(Number), AT = (process.env.SLICK_AT ?? '3,9').split(',').map(Number), AT_WATER = Number(process.env.SLICK_WATER ?? 45);
 /** The cameras round the first wreck: turn (rad), tilt (rad), distance (m). */
 const VIEWS = { close: { az: 1.2, el: 0.3, dist: 160 }, battle: { az: 0.4, el: 0.62, dist: 700 } };
-const MISSION = 'luebeck-2';
+const MISSION = process.env.SLICK_MISSION ?? 'luebeck-2', direct = MISSION.startsWith('geisa');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
 const report = { label, size, shots: [], errors: [] };
@@ -29,11 +30,13 @@ try {
   const won = { won: true, stars: [true, true, true], bestKills: 10 };
   const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1'].map(id => [id, won])) };
   await page.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`${pathToFileURL(resolve(file)).href}?slick=always`, { waitUntil: 'load', timeout: 180000 });
-  await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
-  await page.evaluate(m => window.__table.pick(m), MISSION);
-  await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
-  await page.evaluate(m => window.__table.start(m), MISSION);
+  await page.goto(`${pathToFileURL(resolve(file)).href}?slick=always${direct ? `&mission=${MISSION}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  if (!direct) {
+    await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
+    await page.evaluate(m => window.__table.pick(m), MISSION);
+    await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
+    await page.evaluate(m => window.__table.start(m), MISSION);
+  }
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   if (await page.evaluate(() => window.__strike.isPaused?.() ?? false)) await page.keyboard.press('KeyP');
   await page.waitForFunction(t => window.__strike.time() >= t && window.__strike.onMap() >= 3, AT_WATER, { timeout: 300000, polling: 100 });

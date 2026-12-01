@@ -35,7 +35,7 @@ import { callEarly } from './earlyCall';
 import type { Condition } from './stars';
 import type { Tally } from './tally';
 import { isFree } from './ground';
-import { limitsOf, offset } from './pattern';
+import { offset, sizeOf } from './pattern';
 import { placeAlong } from './road';
 
 /** A way to play. */
@@ -61,7 +61,7 @@ function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle
 function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
   const shape = w.pattern.shape;
   if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster' && shape !== 'barrage')) return strikeReading(s, b, a, w, v);
-  const t = w.toImpact, back = limitsOf(w.pattern).min / Math.max(1, b.column.speed);
+  const t = w.toImpact, back = sizeOf(w.pattern) / Math.max(1, b.column.speed);
   return orderStrike(s, a, w, seenIn(s, b, v, t), seenIn(s, b, v, t - back));
 }
 
