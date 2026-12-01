@@ -7,8 +7,8 @@
  },
  "triangles": {
   "near": 15997,
-  "middle": 2397,
-  "far": 192
+  "middle": 3599,
+  "far": 432
  },
  "kinds": {
   "wire_088177027": "paint",

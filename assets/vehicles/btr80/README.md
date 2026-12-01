@@ -16,7 +16,7 @@ the BTR-60PB's model.
 
 ## The file
 
-- **`btr80.glb`:** levels near 8,998, middle 1,797 and far 192 triangles under the root `btr80`, each with the same
+- **`btr80.glb`:** levels near 15,997, middle 3,599 and far 432 triangles under the root `btr80`, each with the same
   pivots: `hull` (the eight wheels in it) › `turret` (traverses about +Y) › `gun` (elevates about +X) › `muzzle`.
 - **Axes:** glTF +Y up, forward −Z; the origin on the ground under the hull's middle.
 - **`waterline`** (root extras): the water's height above the origin when it swims, 1.1 m.
