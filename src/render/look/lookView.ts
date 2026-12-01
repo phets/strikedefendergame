@@ -209,9 +209,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
-  // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns, leaves no scorch.)
-  const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
-  const marks = groundMarks(scene, heightAt, isAntiAir, isWater), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
+  // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
+  const marks = groundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:
   // those known at the start made with the view (and built before the shaders are, below), any other on its first draw.
   // The anti-aircraft's reach drawn by its fire (searching tracer, flak, ranging shots).
@@ -267,6 +266,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const restartLayers = () => { fx.restart(); guns.restart(); fire.restart(); smokes.restart(); };
   // The explosions (booms.ts, blast/): their flash, fireball, sparks, chunks, earth, columns and the camera's shake;
   // their baked sheets loaded first, so the warm-up builds their pipelines with them.
+  // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
+  const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
   const boom = booms(scene, heightAt, await blastSheets(renderer), isWater);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
