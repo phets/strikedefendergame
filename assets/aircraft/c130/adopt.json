@@ -316,5 +316,8 @@
   0.7,
   1.0
  ],
- "normalStrength": 0.05
+ "normalStrength": 0.05,
+ "texelBoost": {
+  "cockpit": 0.1
+ }
 }

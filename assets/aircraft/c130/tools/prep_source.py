@@ -130,6 +130,23 @@ for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_
     if cut:
         print("cut behind the panes:", o.name, n0, "faces, then", len(cut), "cut of the finer")
 pane_bm.free()
+# the cockpit closed from inside (the game draws one side: from inside, the nose's skin shows its backs, so the sky
+# showed through the windows): its skin round the cockpit gets twins facing in, 1.5 cm in (clear of its occlusion), dark
+tw = bmesh.new()
+for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_PANES]:
+    b_ = bmesh.new(); b_.from_mesh(o.data)
+    bmesh.ops.delete(b_, geom=[f for f in b_.faces if not (9.9 < f.calc_center_median().y < 13.9
+                                                          and f.calc_center_median().z > -2.5)], context="FACES")
+    me_ = bpy.data.meshes.new("t"); b_.to_mesh(me_); b_.free(); tw.from_mesh(me_); bpy.data.meshes.remove(me_)
+bmesh.ops.reverse_faces(tw, faces=tw.faces); tw.normal_update()
+for v in tw.verts:
+    v.co += v.normal * 0.015
+for f in tw.faces:
+    f.material_index = 0
+tm = bpy.data.meshes.new("cockpit_inside"); tw.to_mesh(tm); tw.free()
+tm.materials.clear(); tm.materials.append(bpy.data.materials.get("cockpit_dark") or bpy.data.materials.new("cockpit_dark"))
+inside = bpy.data.objects.new("cockpit_inside", tm); bpy.context.scene.collection.objects.link(inside)
+print("cockpit inside:", len(tm.polygons), "faces")
 
 # ---------------------------------------------------------------- the two pilots in the cockpit's seats (the game's frame)
 # the source has the cockpit (its panel, consoles, walls) but no crew: the pilot on the left, the co-pilot on the right,

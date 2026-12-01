@@ -6,17 +6,18 @@
   "height": 11.66
  },
  "triangles": {
-  "near": 31987,
-  "middle": 3609,
-  "far": 1340
+  "near": 31992,
+  "middle": 3639,
+  "far": 1348
  },
  "kinds": {
   "Back1Mtl": "paint",
   "Meshes3091Mtl": "paint",
+  "cockpit_dark": "cockpit",
   "pilot_suit": "suit",
   "pilot_helmet": "helmet",
   "pilot_visor": "visor",
-  "cockpit_dark": "cockpit",
+  "cockpit_dark.001": "paint",
   "Meshes2491Mtl": "paint",
   "D1Mtl": "paint",
   "Dokuz1Mtl": "paint",
@@ -50,13 +51,13 @@
   "Meshes4321Mtl": "paint",
   "Meshes4421Mtl": "paint",
   "Meshes4621Mtl": "paint",
-  "Meshes4821Mtl": "black",
+  "Meshes4821Mtl": "paint",
   "Meshes5131Mtl": "paint",
   "Meshes5911Mtl": "paint",
   "Meshes6011Mtl": "paint",
   "Meshes6111Mtl": "paint",
   "Meshes6311Mtl": "paint",
-  "Meshes6411Mtl": "black",
+  "Meshes6411Mtl": "paint",
   "Meshes7121Mtl": "paint",
   "Meshes10111Mtl": "paint",
   "Meshes11131Mtl": "paint",

@@ -12,7 +12,8 @@ adoption tool packs it.
   material; the nose's skin is cut away right behind each pane (its faces across a pane's outline cut finer first), so
   the openings are the panes' own shapes, the skin's bars between them; inside, a dark panel, floor and bulkhead in place of the source's panels and consoles (some 40,000 faces hardly seen
   through the windows), its seats and window frames kept, and two pilots of the build's own. Only the panes are glass:
-  the frames between them keep the paint.
+  the frames between them keep the paint. The game draws one side, so the nose's skin round the cockpit has dark
+  twins facing in (1.5 cm in, clear of its occlusion), and nothing outside shows through the cockpit.
 - **Its own parts:** the ailerons, elevators and rudder are hinged nodes about their front edges; the four propellers
   spin.
 - **Scale:** evenly, by the span (40.41 m), the rule for downloaded models: 30.22 m long (29.79 m real) and 11.37 m
@@ -23,7 +24,7 @@ adoption tool packs it.
 
 ## The file
 
-- **`c130.glb`:** three levels under the root `c130`: near 31,987, middle 3,609 and far 1,340 triangles. The near
+- **`c130.glb`:** three levels under the root `c130`: near 31,992, middle 3,639 and far 1,348 triangles. The near
   level is given 32,000: at 18,000 the simplification opened the skin ahead of the sponsons and round the windows. The
   far is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
