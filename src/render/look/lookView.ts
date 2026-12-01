@@ -267,7 +267,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // their baked sheets loaded first, so the warm-up builds their pipelines with them.
   // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
   const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
-  const boom = booms(scene, heightAt, await blastSheets(renderer), isWater);
+  // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
+  const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)

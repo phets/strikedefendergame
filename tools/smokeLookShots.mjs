@@ -9,6 +9,7 @@
 //   SMOKE_QUERY=rung=5: the page asked for a rung (a laptop's)
 //   SMOKE_MISSION=luebeck-2: another mission (one past Geisa started from the sand table, its chapter's way; the
 //   strikes then on its column's lead while it may still be afloat: the blasts on water)
+//   SMOKE_CLOSE=250: a close, low view too, so many metres off
 //   SMOKE_AT=40,75: the game times after the first strike, s, a set of pictures each (the carpet's smoke risen, then old)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -22,6 +23,8 @@ mkdirSync(out, { recursive: true });
 const [W, H] = size.split("x").map(Number), AT = (process.env.SMOKE_AT ?? "40,75").split(",").map(Number), ORBIT = 4;
 /** The cameras round the lead's point: turn (rad, added to the orbit's), tilt (rad), distance (m). */
 const VIEWS = { wide: { az: 0.4, el: 0.62, dist: 1500 }, near: { az: 1.2, el: 0.42, dist: 600 } };
+// (SMOKE_CLOSE=250: a close view too, that many metres off, low: what lies on the water, a petrol slick.)
+if (process.env.SMOKE_CLOSE) VIEWS.close = { az: 1.2, el: 0.3, dist: Number(process.env.SMOKE_CLOSE) };
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
 const report = { label, size, shots: [], errors: [] };
