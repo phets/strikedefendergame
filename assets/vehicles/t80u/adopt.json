@@ -53,5 +53,70 @@
  },
  "kindsNote": "where the source material's mean colour misleads: checked against the parts each material covers",
  "value": 0.9,
- "valueNote": "the paint's value scaled so from above it sits at the T-72's, about 0.73 of the meadow"
+ "valueNote": "the paint's value scaled so from above it sits at the T-72's, about 0.73 of the meadow",
+ "markings": [
+  {
+   "kind": "text",
+   "text": "214",
+   "height": 0.15,
+   "stroke": 0.2,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "face": "left",
+   "at": [
+    0.98,
+    1.5
+   ],
+   "where": {
+    "z": [
+     1.38,
+     1.78
+    ],
+    "ax": [
+     1.05,
+     1.7
+    ],
+    "y": [
+     -1.7,
+     -0.1
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "text": "214",
+   "height": 0.15,
+   "stroke": 0.2,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "face": "right",
+   "at": [
+    -0.98,
+    1.5
+   ],
+   "where": {
+    "z": [
+     1.38,
+     1.78
+    ],
+    "ax": [
+     1.05,
+     1.7
+    ],
+    "y": [
+     -1.7,
+     -0.1
+    ]
+   }
+  }
+ ],
+ "markingsNote": "1985 Soviet practice: the tactical number in white on the turret's sides, here on its side stowage boxes as on many T-80s (markings.py)"
 }
