@@ -40,6 +40,7 @@ import type { FxExtra } from './flightFx';
 import { WIND, type LoosePuff } from './smoke';
 import { set4, uploadUsed } from '../uploadUsed';
 import { BLAST_S, blasts, type BlastSheets } from './blast/blasts';
+import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from './petrolSlick';
 
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
@@ -115,8 +116,9 @@ const BLAST_SCALE = 1.6;
 
 /** The explosions' layer, added to `scene`; `heightAt` the drawn ground; `sheets` the blasts' baked sheets. */
 /** `isWater(x, y)`: whether the area's land there is water (its land classes, the rules' own grid): a blast there
- * makes spray, not fire, scorch, earth or smoke. */
-export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sheets: BlastSheets, isWater: (x: number, y: number) => boolean = () => false) {
+ * makes spray, not fire, scorch, earth or smoke; a vehicle knocked out at the water now and then leaves a burning petrol
+ * slick (petrolSlick.ts), one time in `1 / slickChance`. */
+export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sheets: BlastSheets, isWater: (x: number, y: number) => boolean = () => false, slickChance: number = SLICK.chance) {
   // Every blast but a gun's and a wreck's fire: the GPU explosion (blast/blasts.ts).
   const fx = blasts(scene, heightAt, sheets);
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2), r = d.length();
@@ -155,7 +157,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   const dirt = layer(scene, MAX.dirt, dirtMat, false, 6);
   const layers = [fire, glows, top, discs, rings, dirt];
 
-  const kept = new Map<string, Boom>(), seenDead = new Set<string>();
+  const kept = new Map<string, Boom>(), seenDead = new Set<string>(), slicks = new Map<string, { slick: Slick; t: number }>();
   let lastTime = -Infinity;
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
@@ -246,6 +248,15 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     }
     // On a vehicle: its smoke at once, dark, rising.
     if (b.isStruck && age < 4) for (let k = 0; k < 3; k++) { const f = age / 4; puffs.push({ x: b.x + WIND[0] * age * 0.5, y: b.y + WIND[1] * age * 0.5, z: g + 2 + 4 * age + k * 2, size: 3 + 6 * Math.sqrt(f), f, colour: [0.08, 0.075, 0.07], density: 0.8, seed: (b.seed + k * 0.41) % 1 }); }
+  };
+
+  /** The slicks' paint (petrolSlick.ts): their pools on the discs, their tongues of flame on the glows (a wreck's fires' tint), seen from
+   * `seen` (this frame's camera). */
+  let seen: THREE.Camera | null = null;
+  const slickPaint: SlickPaint = {
+    pool: (x, y, rad, r, g, b, w) => flat(discs, x, y, rad, r, g, b, w),
+    tongue: (x, y, w, h, heat, a) => upright(glows, p.set(x, heightAt(x, y) + 0.1, -y), w, h, 1.9, 0.3 + 0.3 * heat, 0.05, a, seen!),
+    puffs,
   };
 
   /** One blast `b`, `age` s after it went off, at game time `time`. */
@@ -352,7 +363,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       for (const L of layers) L.n = 0;
       lastUnits = units;
       // (Game time gone back, a restart: what was seen is forgotten, so the new run's kills and hits are drawn.)
-      if (time < lastTime - 0.5 || landed.length < taken) { taken = 0; seenDead.clear(); kept.clear(); }
+      if (time < lastTime - 0.5 || landed.length < taken) { taken = 0; seenDead.clear(); kept.clear(); slicks.clear(); }
       lastTime = time;
       // New hits since the last frame (the landed hits' end: no key built nor kept for each hit every frame, which was
       // most of the garbage left in a busy minute's old space, tools/busyMinute.mjs), by their strike.
@@ -367,6 +378,9 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         seenDead.add(u.id);
         kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.x, u.y) });
         kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: hash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
+        // (Now and then, at the water, its fuel spilt and burning on the water as it pops.)
+        const slick = slickAt(u.x, u.y, isWater, heightAt, slickChance);
+        if (slick) slicks.set(u.id, { slick, t: time + POP_S + 0.3 });
       }
       let shake = 0;
       punch = dip = 0;
@@ -382,6 +396,8 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         if (age < PUNCH_S) punch = Math.max(punch, S.punch * Math.sin(Math.PI * (age / PUNCH_S)) * near);
         if (age < 0.08) dip = Math.max(dip, S.dip * (1 - age / 0.08));
       }
+      seen = camera;
+      for (const [id, k] of slicks) { if (time - k.t > SLICK.burn) slicks.delete(id); else drawSlick(k.slick, time - k.t, time, level, slickPaint); }
       shakePx = isPaused ? 0 : Math.min(MOST_SHAKE, shake);
       if (isPaused) punch = 0;
       for (const L of layers) { L.mesh.count = L.n; uploadUsed(L.mesh.instanceMatrix, L.n); uploadUsed(L.attr, L.n); }
