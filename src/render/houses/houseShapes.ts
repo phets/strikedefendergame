@@ -233,7 +233,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), terrace: strip('wall_concrete_block'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
     const parts = rect ? [box] : wings(f.ring, box);
     ctx.parts = parts?.length ?? 0;
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
@@ -251,7 +251,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
 
 /** What a building's parts share. */
 interface Ctx {
-  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
+  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; terrace: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
   /** The highest ground under the outline, the storeys, and the worst roof edge and roof-over-wall so far. */
   high: number; storeys: number; worst: { edge: number; ratio: number; forms: string[]; dormerOverRidge: number };
   /** The drawn ground, where the drawing has it (the plinth steps with it); the distance to the nearest road's edge
@@ -286,11 +286,20 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
     const ledge = [P(s1, pB), P(s0, pA), Q(s0, pA - DRIP), Q(s1, pB - DRIP)], ln = Math.hypot(PROUD, DRIP), up = [out[0]! * DRIP / ln, out[1]! * DRIP / ln, PROUD / ln];
     c.B.poly(ledge, up, along, c.plinth, [[len, 0.78], [0, 0.78], [0, 0.79], [len, 0.79]], false);
   } else c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, pB - zp], [0, pA - zp]], false);
-  c.B.poly([P(0, pA), P(len, pB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, pA - zp], [len, pB - zp], [len, topB - zp], [0, topA - zp]], false);
+  // On a steep slope, below a storey under the ground floor the downhill wall is the house's terrace, a retaining wall
+  // of concrete block (a house on its cut pad): its plain wall ran from the lowest ground under it to the highest and
+  // its storeys over that, a blank tower on the downhill side (the Ecker dam's foot house, 2026-12-01). (Block, a wall's
+  // strip, repeats up a wall; a plinth's, a damp band at its foot, striped it.)
+  const tA = Math.max(pA, Math.min(topA, zp - TERRACE_BELOW)), tB = Math.max(pB, Math.min(topB, zp - TERRACE_BELOW));
+  if (tA > pA + 0.05 || tB > pB + 0.05) c.B.poly([P(0, pA), P(len, pB), P(len, tB), P(0, tA)], out, along, c.terrace, [[0, pA - zp], [len, pB - zp], [len, tB - zp], [0, tA - zp]], false);
+  c.B.poly([P(0, tA), P(len, tB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, tA - zp], [len, tB - zp], [len, topB - zp], [0, topA - zp]], false);
   const doorZ = openings ? wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door) : null;
   const mid = P(len / 2, 0), street = !!c.roadAt && c.roadAt(mid[0]! + out[0]!, mid[1]! + out[1]!) < STREET_FOOT;
   c.B.feet.push({ a: [a[0]!, a[1]!], b: [b[0]!, b[1]!], ground: [gA, gB], out: [out[0]!, out[1]!], street, door: doorZ === null ? null : { s: len / 2, z: doorZ }, look: c.look.name, oldTown: !!c.f.oldTown, house: c.B.house.n });
 }
+
+/** How far below the ground floor the house's own wall runs down a slope before its terrace, m (a basement storey's). */
+const TERRACE_BELOW = STOREY;
 
 /** How far the plinth stands out of the wall, and its drip ledge's fall, m; a wall faces a street within, m. */
 const PROUD = 0.035, DRIP = 0.012, STREET_FOOT = 6;
