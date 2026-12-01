@@ -24,15 +24,17 @@ adoption tool packs it.
 
 ## The file
 
-- **`c130.glb`:** three levels under the root `c130`: near 39,990, middle 4,527 and far 1,536 triangles. The near
+- **`c130.glb`:** three levels under the root `c130`: near 39,989, middle 4,482 and far 1,588 triangles. The near
   level is given 40,000, as the other large aircraft. At 18,000 the simplification opened the skin ahead of the
   sponsons and round the windows. At 32,000 it let the cockpit's inside twins drift off the skin round the windscreen.
   The far level is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
 - **The nose-gear well shut:** the download's doors sat at odd depths up inside the well, facing into it, and the
   skin was open between them; from below the game showed the well open. The doors are turned over, and one plate
   over both, in the nose skin's own part, follows the keel's measured line 5 mm proud of it.
-- **The paint:** the period's European One wrap-around: dark green (38, 50, 38), green (94, 110, 70) and grey
-  (72, 76, 78). The A-10's set, used first, was too close in tone to read in the game's light.
+- **The paint:** the period's European One wrap-around, dark and matte, at the A-10's brightness: dark green
+  (30, 40, 30), green (58, 70, 44) and grey (54, 58, 60). The A-10's own set was too close in tone to read; a lighter
+  set read pale yellow-olive and silver in the game's light. The source's stored normals are dropped in
+  `tools/prep_source.py`: where its skin was turned out they still pointed in.
 - **The cockpit closed from inside:** the game draws one side of each face.
   - The skin under the panes (the nose's FrontHead1 and Meshes3191) gets a dark twin 1.5 cm inside it, facing in.
   - The twins are welded. Each open edge within 8 cm of the glass, round the panes' openings, gets a rim back to its

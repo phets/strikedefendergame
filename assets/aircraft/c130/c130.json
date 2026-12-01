@@ -6,9 +6,9 @@
   "height": 11.66
  },
  "triangles": {
-  "near": 39990,
-  "middle": 4527,
-  "far": 1536
+  "near": 39989,
+  "middle": 4482,
+  "far": 1588
  },
  "kinds": {
   "Back1Mtl": "paint",

@@ -298,6 +298,14 @@ for im in list(bpy.data.images):                                      # its text
     if im.packed_file:                                                # (the export takes a packed image's packed bytes:
         im.unpack(method="REMOVE"); im.filepath_raw = path; im.reload()   # it reads the edited file instead)
 bpy.ops.object.select_all(action="SELECT")
+# the source's own normals dropped (they stayed pointing in where its skin was turned out, so the adoption baked the
+# fuselage's occlusion black and the game lit it from inside, pale and shiny): the export takes them from the faces
+cleared = 0
+for o in [o for o in bpy.context.scene.objects if o.type == "MESH" and o.data.has_custom_normals]:
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    cleared += 1
+print("custom normals cleared on", cleared, "parts")
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_image_format="JPEG",
                           export_jpeg_quality=85)
 print("written", OUT)
