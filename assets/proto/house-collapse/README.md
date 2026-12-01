@@ -78,7 +78,7 @@ The collapse tool reads each house's own description from its extras (kind, size
 - **Timbers:** for a gable only.
 - **Rubble:** inside the outline, one piece per 1.7 m² of floor.
 - **Neighbours:** a house on each side, 3 m off.
-- **Pushes:** weighted down for small buildings.
+- **Pushes:** weighted down for mid-sized buildings; under 40 m² a blast in every variant.
 
 Each piece has 0.4 linear and angular damping.
 
@@ -93,11 +93,12 @@ meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack cop
 | `house3` | three storeys, 14 × 10 m, roughcast, 45° slate gable | 267 | 11,961 | 572–586 KB | 14.2–14.66 m | 1.5–1.9 s |
 | `houseL` | L-shaped, two storeys, 12 × 13 m over all, flat felt roof | 289 | 13,728 | 603–609 KB | 7.67–11.04 m | 1.4–1.6 s |
 | `barn` | 24 × 14 m, one tall storey of boards, 35° clay gable | 255 | 9,464 | 484–486 KB | 9.25–9.43 m | 1.0–1.5 s |
-| `garage` | 7 × 5 m, concrete block, flat felt roof | 84 | 3,061 | 154–156 KB | 4.24–7.53 m | 0.3–0.3 s |
-| `shed` | 4 × 3 m, rough planks, corrugated pent roof | 25 | 2,063 | 72–75 KB | 1.54–2.15 m | 0.1–0.1 s |
+| `garage` | 7 × 5 m, concrete block, flat felt roof | 84 | 3,061 | 153–156 KB | 14.72–17.12 m (blown apart) | 0.2–0.3 s |
+| `shed` | 4 × 3 m, rough planks, corrugated pent roof | 25 | 2,063 | 74–75 KB | 6.66–7.41 m (blown apart) | 0.1–0.1 s |
 
-The shed hardly breaks: its few large planks fold and the core shows. A small timber building may be better blown
-over, or simply gone, than baked.
+**Small buildings blow apart.** Under 40 m² of floor (the garage, the shed), every variant is a blast that throws
+the pieces, with nothing left standing (the lead's call). Variant `a` is pushed from inside low, `b` from inside, `c`
+from the street.
 
 ## Making it again
 

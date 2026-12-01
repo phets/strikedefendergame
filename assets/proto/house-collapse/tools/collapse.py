@@ -398,7 +398,15 @@ def simulate(chunks, variant, top):
         rb.friction = 0.8; rb.restitution = 0.05; rb.collision_margin = 0.005
         rb.linear_damping = 0.4; rb.angular_damping = 0.4
         ob.select_set(False)
-    # the charge (b) and the shell's hit (c): a force field's pulse over the first five frames
+    # the charge (b) and the shell's hit (c): a force field's pulse over the first five frames; a small building (under
+    # 40 m2: a garage, a shed) is blown apart in every variant, nothing left standing (the lead's call)
+    area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
+    small = area < 40.0
+    if small and variant == "a":
+        bpy.ops.object.effector_add(type="FORCE", location=(0.0, 0.0, 0.3)); f = bpy.context.object
+        f.field.use_max_distance = True; f.field.distance_max = 8.0; f.field.flow = 0.0
+        for fr, k in ((1, 1.0), (5, 1.0), (6, 0.0)):
+            f.field.strength = 1.2e6 * k; f.keyframe_insert(data_path="field.strength", frame=fr)
     if variant in "bc":
         if variant == "b":
             bpy.ops.object.effector_add(type="FORCE", location=(0.0, 0.0, 1.5)); f = bpy.context.object
@@ -410,8 +418,7 @@ def simulate(chunks, variant, top):
             f.field.use_max_distance = True; f.field.distance_max = 10.0      # street: in a row, the gables touch)
             peak = 2.0e6
         f.field.flow = 0.0
-        area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
-        peak *= min(1.0, area / 120.0)                                # a garage or a shed is pushed as lightly as it weighs
+        peak = 1.2e6 if small else peak * min(1.0, area / 120.0)      # (a mid-sized house pushed as lightly as it weighs)
         for fr, k in ((1, 1.0), (5, 1.0), (6, 0.0)):                  # positive strength: away from the field's place
             f.field.strength = peak * k; f.keyframe_insert(data_path="field.strength", frame=fr)
     return 0.0
