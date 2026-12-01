@@ -31,6 +31,8 @@ import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { SUMMITS, summit } from '../houses/summit';
 import { landmarkFalls, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
+import { KIT } from '../destruction/ruinPlan';
+import { gltfLoader } from './ktx2';
 import type { LoosePuff } from '../units/smoke';
 import { steadyShadowPass } from './steadyShadowPass';
 import { column } from '../units/column';
@@ -53,6 +55,8 @@ const HAZE = 0xb4c6d6;
 
 /** The play area for the full-area measure: 16 × 12 km round the patch's middle `mid` (the area's frame, m). */
 const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0: mid.y - 6000, w: 16000, h: 12000 });
+/** The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit, packed by tools/bake/pack.ts). */
+const RUBBLE_KIT = new URL('../../../packed/destruction/rubble_kit.glb', import.meta.url).href;
 /** The tree files (3D MODELS' assets/trees, packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in
  * trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
 const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
@@ -393,7 +397,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const mark = v.group.getObjectByName('landmark'), ring = town.landmark?.ring.map(([dx, dy]) => [town.landmark!.x + dx, town.landmark!.y + dy] as [number, number]);
     const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o }))];
     if (fallable.length) {
-      falls = landmarkFalls(fallable, bilinear);
+      // (The rubble kit their ruins are heaped from; a mound alone, with a warning, if it does not load.)
+      const kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).catch(e => { console.warn(`the rubble kit did not load, the landmarks' ruins left bare: ${String(e)}`); return undefined; });
+      falls = landmarkFalls(fallable, bilinear, kit?.length === KIT.length ? kit : undefined);
       scene.add(falls.group);
       const f = falls;
       (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, performance.now() / 1000), at: (t: number | null) => f.at(t) };

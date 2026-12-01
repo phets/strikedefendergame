@@ -3,13 +3,16 @@
  * destructible, "no cheating scenery"; the lead: "No landmark should stand when the rules say it fell"): Geisa's church,
  * the Brocken summit's buildings and any landmark without a baked collapse sinks into the ground over FALL.s s, shaking,
  * under a burst of dust that hangs DUST.s s, and leaves a rubble mound on its footprint, FALL.mound of its height (at
- * least FALL.least m), built as it sinks.
+ * least FALL.least m), built as it sinks: with the rubble kit, the mound in the landmark's own colours and heaped with
+ * its broken pieces, wall stubs at its corners and its tower's broken base (landmarkRuin.ts).
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
 import type { LoosePuff } from '../units/smoke';
+import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
+import { isInside } from './ruinPlan';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
@@ -18,16 +21,6 @@ const DUST = { puffs: 40, from: 6, to: 30, s: 11, rise: 1.1, colour: [0.52, 0.49
 
 /** A seeded number, 0 to 1. */
 const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
-
-/** Whether (x, y) lies in `ring` ([x, y] points). */
-function isInside(ring: readonly (readonly [number, number])[], x: number, y: number): boolean {
-  let c = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]!, [xj, yj] = ring[j]!;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
-  }
-  return c;
-}
 
 /** A rubble mound on footprint `ring` ([x, y] in the area's frame), `height` m at its crest: a grid of CELL m over the
  * footprint, each point raised by its distance in from the outline (a heap, its top uneven by `seed`), each on the drawn
@@ -71,11 +64,12 @@ export interface Fallable { name: string; object: THREE.Object3D; ring?: readonl
  * its fall, `update(now)` (the battle's wall clock, s) moves them and gives their dust, `group` their mounds. */
 export interface LandmarkFalls { group: THREE.Group; fall(name: string, now: number): boolean; at(t: number | null): void; update(now: number): LoosePuff[]; names: string[] }
 
-/** The falls of `list` on the drawn ground `groundAt`. */
-export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number): LandmarkFalls {
+/** The falls of `list` on the drawn ground `groundAt`; with the rubble kit `kit` (landmarkRuin.ts, KIT's order), each
+ * mound heaped with its landmark's broken pieces, stubs and tower base. */
+export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number, kit?: readonly THREE.BufferGeometry[]): LandmarkFalls {
   const group = new THREE.Group(), rubble = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
   group.name = 'landmark falls';
-  const box = new THREE.Box3(), falling = new Map<string, { f: Fallable; began: number; x0: number; y0: number; tall: number; rise: number; mound: THREE.Mesh; at: { x: number; y: number; z: number; r: number } }>(), dust: LoosePuff[] = [];
+  const box = new THREE.Box3(), falling = new Map<string, { f: Fallable; began: number; x0: number; y0: number; tall: number; rise: number; mound: THREE.Object3D; at: { x: number; y: number; z: number; r: number } }>(), dust: LoosePuff[] = [];
   let held: number | null = null;
   return {
     group, names: list.map(f => f.name),
@@ -87,8 +81,11 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
       const ring = f.ring ?? [[box.min.x, -box.max.z], [box.max.x, -box.max.z], [box.max.x, -box.min.z], [box.min.x, -box.min.z]];
       const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length, r = Math.max(...ring.map(p => Math.hypot(p[0] - cx, p[1] - cy)));
       const height = Math.min(FALL.most, Math.max(FALL.least, (box.max.y - box.min.y) * FALL.mound));
-      const mound = new THREE.Mesh(rubbleMound(ring, height, groundAt, name.length), rubble);
-      mound.castShadow = mound.receiveShadow = true;
+      // (With the kit: the heap under the pieces in the landmark's own colours, and the ruin on it, read before it sinks.)
+      const look = kit ? landmarkLook(f.object, ring) : null, heap = new THREE.Mesh(rubbleMound(ring, height, groundAt, name.length), look ? moundMaterial(look, name.length) : rubble), mound = new THREE.Group();
+      heap.castShadow = heap.receiveShadow = true;
+      mound.add(heap);
+      if (kit && look) mound.add(landmarkRuin(kit, look, ring, height, groundAt, name.length));
       mound.position.y = -(height + 1);
       group.add(mound);
       falling.set(name, { f, began: now, x0: f.object.position.x, y0: f.object.position.y, tall: Math.max(1, box.max.y - box.min.y), rise: height + 1, mound, at: { x: cx, y: cy, z: groundAt(cx, cy), r } });
