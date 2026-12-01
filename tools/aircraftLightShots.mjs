@@ -8,10 +8,12 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { assertPackedFresh } from './packedFresh.mjs';
 
 const [out, ids = 'f16,a10,ah1,b52,c130', only] = process.argv.slice(2);
 if (!out) throw new Error('aircraftLightShots: node tools/aircraftLightShots.mjs <out folder> [ids] [views]');
 mkdirSync(out, { recursive: true });
+assertPackedFresh(ids.split(',').map(id => `packed/aircraft/${id}.glb`));
 /** The views (aircraftShots.mjs's): the reference's chase from behind and above, a 3/4 from the front, the side, from
  * below banked; each its query, its distance for a 16 m fighter (scaled by the model's length). */
 const VIEWS = {
