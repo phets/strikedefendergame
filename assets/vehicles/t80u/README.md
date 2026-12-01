@@ -24,6 +24,12 @@ New, baked the way the T-72's was:
 The source's own drawn detail (hatches, grilles, bolts) is kept only as a brightness factor under it. From straight
 above, it sits at the new tank's value: see the sheet `strikedefendergame-assets-adopted-1-sheet.png`.
 
+## Markings
+
+The tactical number "214" in white on both turret-side stowage boxes, as 1985 Soviet tanks carried it (adopt.json
+`markings`, laid by `assets/vehicles/tools/markings.py`). The boxes' faces get their own patch of the atlas (the
+`marks` region, 218 px a metre on the 2048 set), so the number is crisp.
+
 ## Making it again
 
 ```

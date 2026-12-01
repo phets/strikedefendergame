@@ -20,6 +20,7 @@ CFG = json.load(open(CFG_PATH, encoding="utf-8"))
 NAME = CFG["id"]
 SIZE = 2048
 REGIONS = {"near": (0, 0, SIZE, 1400), "middle": (0, 1416, SIZE, 400), "far": (0, 1832, 1024, 216)}
+MARKS = (1040, 1832, 1008, 216)  # the near level's marked faces, each marking at MARK_DENSITY: its own crisp patch
 GREEN = (58, 68, 50)            # the T-72's: the period's protective green, darker and cooler than the meadow
 STEEL, RUST, MUD, DUST, RUBBER = (70, 68, 64), (96, 58, 36), (86, 72, 54), (142, 136, 118), (34, 34, 33)
 
@@ -250,6 +251,11 @@ print("triangles", tris)
 
 
 # ---------------------------------------------------------------- the atlas: each level's free faces packed in its region
+def boost_zones():
+    """The regions given more texels, [(where, k)]: adopt.json "texelBoostWhere" ([{"where", "k"}])."""
+    return [(z["where"], z["k"]) for z in CFG.get("texelBoostWhere", [])]
+
+
 def unwrap(objs, region):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -264,6 +270,31 @@ def unwrap(objs, region):
         bmesh.update_edit_mesh(o.data)
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
+    zones = boost_zones()
+    if zones:                                                         # regions given more texels: their faces' uv scaled
+        lo, hi = [1e9, 1e9], [-1e9, -1e9]                             # up, then all of it back into the unit square (the
+        for o in objs:                                                # packer keeps the islands' sizes, moving them apart)
+            bm = bmesh.from_edit_mesh(o.data); fx = bm.faces.layers.int.get("fixed"); uvl = bm.loops.layers.uv["UVMap"]
+            for f in bm.faces:
+                if f[fx] != 0:
+                    continue
+                c_ = o.matrix_world @ f.calc_center_median(); k_ = 1.0
+                for w_, kz in zones:
+                    if all(w_[ax][0] <= (abs(c_.x) if ax == "ax" else c_["xyz".index(ax)]) <= w_[ax][1] for ax in w_):
+                        k_ = max(k_, kz)
+                for l in f.loops:
+                    l[uvl].uv = (l[uvl].uv[0] * k_, l[uvl].uv[1] * k_)
+                    for i in (0, 1):
+                        lo[i] = min(lo[i], l[uvl].uv[i]); hi[i] = max(hi[i], l[uvl].uv[i])
+            bmesh.update_edit_mesh(o.data)
+        span = max(hi[0] - lo[0], hi[1] - lo[1], 1e-9)
+        for o in objs:
+            bm = bmesh.from_edit_mesh(o.data); fx = bm.faces.layers.int.get("fixed"); uvl = bm.loops.layers.uv["UVMap"]
+            for f in bm.faces:
+                if f[fx] == 0:
+                    for l in f.loops:
+                        l[uvl].uv = ((l[uvl].uv[0] - lo[0]) / span, (l[uvl].uv[1] - lo[1]) / span)
+            bmesh.update_edit_mesh(o.data)
     bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     # into the region: as large as fits, its aspect kept (the packing filled the unit square)
@@ -294,8 +325,76 @@ def unwrap(objs, region):
 
 
 
+MARK_DENSITY = 256.0                                                  # px a metre on the 2048 set (128 packed at 1024)
+DIRS = {"left": Vector((-1, 0, 0)), "right": Vector((1, 0, 0)), "front": Vector((0, 1, 0)), "rear": Vector((0, -1, 0)),
+        "top": Vector((0, 0, 1))}
+
+
+def face_ab(face, p):
+    """A point's (a, b) on a marking's face as seen from outside (markings.py's faces)."""
+    return {"right": (p.y, p.z), "left": (-p.y, p.z), "front": (-p.x, p.z), "rear": (p.x, p.z), "top": (p.x, p.y)}[face]
+
+
+def in_where(w_, c_):
+    return all(w_[ax][0] <= (abs(c_.x) if ax == "ax" else c_["xyz".index(ax)]) <= w_[ax][1] for ax in w_)
+
+
+def fix_marking_faces(objs):
+    """The near level's faces under each marking (in its "where", turned its way): projected flat onto the marking's
+    face at MARK_DENSITY and laid out in MARKS, fixed there (the packer leaves them), so each number or code gets its
+    own crisp patch whatever the model's own unwrap gives that place."""
+    bpy.context.view_layer.update()                                   # (a node's parts: their world matrices current)
+    slots, taken = [], set()
+    for mk in CFG.get("markings", []):
+        if not mk.get("where"):
+            continue
+        d_ = DIRS[mk["face"]]; sel = []
+        for o in objs:
+            mw = o.matrix_world; nm3 = mw.to_3x3()
+            for p in o.data.polygons:
+                if (o.name, p.index) in taken:
+                    continue
+                c_ = mw @ p.center; n_ = (nm3 @ p.normal).normalized()
+                side = c_.dot(d_) > 0 if mk["face"] != "top" else True     # its side by place, its normal either way
+                facing = abs(n_.dot(d_)) > 0.45 if mk["face"] != "top" else n_.dot(d_) > 0.5
+                if facing and side and in_where(mk["where"], c_):
+                    sel.append((o, p.index)); taken.add((o.name, p.index))
+        if not sel:
+            print("marking: no faces under", mk.get("text", mk["kind"]), mk["face"]); continue
+        ab = [face_ab(mk["face"], o.matrix_world @ o.data.vertices[o.data.loops[li].vertex_index].co)
+              for o, pi in sel for li in o.data.polygons[pi].loop_indices]
+        lo = (min(a_ for a_, _ in ab), min(b_ for _, b_ in ab)); hi = (max(a_ for a_, _ in ab), max(b_ for _, b_ in ab))
+        slots.append((mk, sel, lo, hi))
+    if not slots:
+        return
+    x0, y0, W_, H_ = MARKS; dens = MARK_DENSITY
+    while True:                                                       # rows, left to right; denser than fits: less dense
+        place, x, y, row = [], 0, 0, 0
+        for mk, sel, lo, hi in slots:
+            w_, h_ = (hi[0] - lo[0]) * dens + 4, (hi[1] - lo[1]) * dens + 4
+            if x + w_ > W_:
+                x, y, row = 0, y + row, 0
+            place.append((x, y, w_, h_)); x += w_; row = max(row, h_)
+        if y + row <= H_ and all(w_ <= W_ for _, _, w_, _ in place):
+            break
+        dens *= 0.85
+    for (mk, sel, lo, hi), (px_, py_, w_, h_) in zip(slots, place):
+        for o, pi in sel:
+            me = o.data; uv = me.uv_layers["UVMap"].data
+            me.attributes["fixed"].data[pi].value = 1
+            for li in me.polygons[pi].loop_indices:
+                a_, b_ = face_ab(mk["face"], o.matrix_world @ me.vertices[me.loops[li].vertex_index].co)
+                uv[li].uv = ((x0 + px_ + 2 + (a_ - lo[0]) * dens) / SIZE, 1 - (y0 + py_ + h_ - 2 - (b_ - lo[1]) * dens) / SIZE)
+                FIXED_UV[(o.name, li)] = tuple(uv[li].uv)
+    print("markings: fixed", sum(len(sl) for _, sl, _, _ in slots), "faces at", round(dens), "px/m")
+
+
+FIXED_UV = {}                                                         # (object, loop): the marked faces' own uv
+fix_marking_faces(LEVELS["near"][1])
 for lvl, (e, objs) in LEVELS.items():
     unwrap(objs, REGIONS[lvl])
+for (on, li), uv_ in FIXED_UV.items():                                # back on their patch (the packer's synced selection
+    bpy.data.objects[on].data.uv_layers["UVMap"].data[li].uv = uv_    # takes faces sharing a vertex with the rest)
 if os.environ.get("ADOPT_GEOMETRY_ONLY"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "geometry_check.blend"))
     sys.exit(0)
@@ -562,6 +661,29 @@ def save_png(arr, name):
     im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()
 
 
+# ---------------------------------------------------------------- the markings (adopt.json "markings"): each texel's place
+# and normal baked through the emission, then the decals laid on the albedo (markings.py, the aircraft tool's way)
+if CFG.get("markings"):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import markings as MK
+    for what in ("pos", "nrm"):
+        for m in MATS:
+            em = next(n_ for n_ in m.node_tree.nodes if n_.type == "EMISSION")
+            for l_ in list(em.inputs["Color"].links):
+                m.node_tree.links.remove(l_)
+            g_ = m.node_tree.nodes.new("ShaderNodeNewGeometry")
+            m.node_tree.links.new(g_.outputs["Position" if what == "pos" else "Normal"], em.inputs["Color"])
+        bake("EMIT", what, False, 1)
+    for lvl, (e, objs) in LEVELS.items():
+        for o in objs:
+            o.hide_render = False
+    POS, NRM = px(IMGS["pos"])[..., :3], px(IMGS["nrm"])[..., :3]
+    if os.environ.get("ADOPT_DEBUG"):                                 # for placing markings: each texel's place and normal
+        np.save(os.path.join(OUT, "debug_pos.npy"), POS); np.save(os.path.join(OUT, "debug_nrm.npy"), NRM)
+    alb = px(IMGS["albedo"])
+    counts = MK.lay(alb, POS, NRM, CFG["markings"], valid=np.linalg.norm(NRM, axis=-1) > 0.5)
+    IMGS["albedo"].pixels.foreach_set(np.ascontiguousarray(alb, np.float32).ravel())
+    print("markings", counts)
 IMGS["albedo"].filepath_raw = os.path.join(OUT, NAME + "_albedo.png"); IMGS["albedo"].file_format = "PNG"; IMGS["albedo"].save()
 save_png(px(IMGS["normal"]), NAME + "_normal")
 ao, ro, me_ = px(IMGS["ao"]), px(IMGS["rough"]), px(IMGS["metal"])
@@ -617,7 +739,7 @@ finish(GLB)
 gl_uv = lambda r: [round(r[0] / SIZE, 6), round(r[1] / SIZE, 6), round((r[0] + r[2]) / SIZE, 6), round((r[1] + r[3]) / SIZE, 6)]
 layout = {"about": f"{NAME}'s texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
           "size": CFG["size"], "triangles": tris, "kinds": KIND_OF,
-          "regions": {k: {"px": list(v), "uv": gl_uv(v)} for k, v in REGIONS.items()}}
+          "regions": {k: {"px": list(v), "uv": gl_uv(v)} for k, v in {**REGIONS, "marks": MARKS}.items()}}
 with open(os.path.join(OUT, NAME + ".json"), "w", encoding="utf-8", newline="\n") as f:
     json.dump(layout, f, indent=1); f.write("\n")
 print("triangles", tris)

@@ -2,9 +2,10 @@
  * Debris, for the picture (a video game; the owner, 2026-11-27: "To make explosions more epic we need debris flying
  * around. Sometimes a big chunk of debris should fly towards the camera and miss it by very little."). Decides nothing.
  *
- * - **A vehicle knocked out** throws DEBRIS.kill pieces: dark metal plates and wheels, on ballistic arcs. They tumble,
+ * - **A vehicle knocked out** (on land: afloat, none) throws DEBRIS.kill pieces: dark metal plates and wheels, on ballistic arcs. They tumble,
  *   bounce, slide, lie a few seconds and sink away. Some trail dark smoke (smoke.ts's loose puffs).
- * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth.
+ * - **A big blast** (a bomb, a shell, the carpet: a hit's radius 30 m or more) throws DEBRIS.blast clods of earth; on
+ *   water none (the lead, 2026-12-01: "a bomb in the sea throws water, not earth").
  * - **The near miss**: now and then (NEAR.every s apart at least), a big kill or blast near the middle of the screen
  *   throws one big wreck part at the camera (wreckParts.ts: a torn plate, a wheel or a hatch, its torn edges glowing and
  *   cooling as it flies; none until the parts are loaded). It flies up from the blast toward a point NEAR.ahead m in front of the camera
@@ -255,11 +256,14 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
       const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, time - last));
       last = time;
       const isRunning = !isPaused && dt > 0;
-      for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
+      // (A vehicle knocked out afloat throws nothing: its blast's spray is all, and it sinks; dark plates over the sea
+      // read as a cloud of rocks, the lead's 55 s picture, 2026-12-01.)
+      for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) { seenDead.add(u.id); if (isWater(u.x, u.y)) continue; const at = { x: u.x, y: u.y, z: u.z }; kill(at, time); if (isRunning) nearMiss(at, time, camera); }
       // (Only the hits landed since the last frame: they grow at their end.)
       for (let k = taken; k < landed.length; k++) {
         const h = landed[k]!;
-        if (h.radius < 30 || time - h.t > 2) continue;
+        // (On water no earth to throw, nor a torn part at the camera: the GPU blast's spray falls back instead.)
+        if (h.radius < 30 || time - h.t > 2 || isWater(h.x, h.y)) continue;
         blast(h, time);
         if (h.radius >= BIG_M && isRunning) nearMiss(h, time, camera);
       }
