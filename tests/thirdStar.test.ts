@@ -32,11 +32,13 @@ const grounds = new Map<string, Area>();
 const groundOf = (c: Chapter) => grounds.get(c.area) ?? grounds.set(c.area, makeArea(JSON.parse(readFileSync(`areas/${c.area}/ground.json`, 'utf8')) as AreaFile, gunzipSync(readFileSync(`areas/${c.area}/ground.bin`)))).get(c.area)!;
 /** The building places of a chapter's area (paratroopers' houses: tools/bake/houses.ts). */
 const placesOf = (c: Chapter) => (JSON.parse(readFileSync(`areas/${c.area}/houses.json`, 'utf8')) as { places: [number, number, number][] }).places;
+/** The buildings a battle can destroy, of a mission's patch (structures.json: tools/bake/structures.ts). */
+const structuresOf = (c: Chapter, m: Mission) => (JSON.parse(readFileSync(`areas/${c.area}/structures.json`, 'utf8')) as { patches: Record<string, [number, number, number, number, number][]> }).patches[m.patch ?? c.patch] ?? [];
 
 /** Whether a run of `m` by `how` won with every star, with or without its upgrade. */
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {
   const had = [...OUTER.roster.start, ...(m.expects ?? [])], table = up && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
-  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c), groundOf(c)), t = newTally(s);
+  const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c), groundOf(c), structuresOf(c, m)), t = newTally(s);
   for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);
