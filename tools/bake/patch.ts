@@ -29,6 +29,8 @@ import { footprintDistance, lineDistance, type EdgeLine } from './edges.ts';
 import { placeTrees, VARIANTS, type TreeInputs } from './trees.ts';
 import { plots, USE } from './plots.ts';
 import { layDam, type Dam } from './dams.ts';
+import { modelTriangles, underModel, type ModelUnder } from './damModels.ts';
+import { DAM_SITES } from '../../src/render/houses/damSites.ts';
 
 /** A patch's box: its south-west corner and its side, m, in the area's frame (the grid's centre: ground.json frame). */
 export interface Box { x0: number; y0: number; size: number }
@@ -441,7 +443,7 @@ function levelRiverBanks(raw: Raw, heights: Float32Array, n: number, waterArea?:
 
 /** The patch's files from dump `raw` and the area in `areaDir`, into `outDir`: Geisa's, or with `id`, the dump's
  * patch of that id (its `cover`: box, farming, old town). */
-export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string, fine?: Float32Array, dams: readonly Dam[] = []): Record<string, number> {
+export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string, fine?: Float32Array, dams: readonly Dam[] = [], models: ReadonlyMap<number, ModelUnder> = new Map()): Record<string, number> {
   const cover = id === undefined ? undefined : raw.cover?.find(c => c.id === id);
   if (id !== undefined && !cover) throw new Error(`the dump has no patch ${id}: ${(raw.cover ?? []).map(c => c.id).join(', ')}`);
   PATCH = cover?.box ?? GEISA; CHURCH = cover ? cover.church ?? NO_TOWN : GEISA_CHURCH; OF_CLASS = cover ? COAST : INLAND; ROAD_CLEAR = cover?.treesFromRoads ?? 2.5;
@@ -452,7 +454,7 @@ export function makePatch(raw: Raw, areaDir: string, outDir: string, id?: string
   if (fine) { if (fine.length !== hn * hn) throw new Error(`fine heights: ${fine.length} values, the patch needs ${hn * hn}`); easeFine(heights, fine, hn); }
   const wn = PATCH.size / WSTEP + 1, ids = materialIds(raw, cover);
   // The dams' walls laid in (dams.ts): the reservoir filled out to and under each wall, its footprint at the crest.
-  for (const d of dams) console.log(`dam ${d.id} ${d.name ?? ''}: reservoir level ${layDam({ x0: PATCH.x0, y0: PATCH.y0, heights, hn, hstep: HSTEP, ids, wn, wstep: WSTEP, water: M.water, crest: M.asphalt }, d)?.toFixed(1) ?? 'none'} m, crest ${d.crest} m`);
+  for (const d of dams) console.log(`dam ${d.id} ${d.name ?? ''}: reservoir level ${layDam({ x0: PATCH.x0, y0: PATCH.y0, heights, hn, hstep: HSTEP, ids, wn, wstep: WSTEP, water: M.water, crest: M.asphalt }, d, models.get(d.id))?.toFixed(1) ?? 'none'} m, crest ${d.crest} m`);
   // Mapped water areas (the river's own area, ponds) are drawn by their own signed distance, crisp; in the soft weights
   // they are meadow, so no blue smears past their banks.
   const waterArea = waterAreaDistance(ids, wn), natural = ids.map(v => (v === M.water ? M.meadow : v)), weights = softWeights(natural, wn);
@@ -514,5 +516,9 @@ if (import.meta.main) {
   const fine = finePath ? (b => new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4))(readFileSync(finePath)) : undefined;
   // (The dams beside the fine heights, fineHeights.ts.)
   const dams = finePath ? (JSON.parse(readFileSync(finePath.replace(/\.bin$/, '-dams.json'), 'utf8')) as Dam[]) : [];
-  console.log(makePatch(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, areaDir, outDir, id, fine, dams));
+  // (A dam with 3D Models' wall on this patch (damSites.ts): its model laid over the patch's cells, the ground cut under
+  // it, its wall the water's barrier.)
+  const site = id ? DAM_SITES[id] : undefined, models = new Map<number, ModelUnder>(), box = (JSON.parse(readFileSync(`${outDir}/patch.json`, 'utf8')) as { box: Box }).box;
+  if (site && dams.some(d => d.id === site.osm)) models.set(site.osm, underModel(await modelTriangles(site, site.source), box.x0, box.y0, box.size / WSTEP + 1, WSTEP));
+  console.log(makePatch(JSON.parse(readFileSync(rawPath, 'utf8')) as Raw, areaDir, outDir, id, fine, dams, models));
 }
