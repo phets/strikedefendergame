@@ -26,8 +26,9 @@ export interface BridgeSpec { id: string; from: [number, number]; to: [number, n
  * routes in the battle's routes. */
 export interface Crossing { route: number; bridge: string; at: number; end: number; fork: number; detour: number; turnback: number }
 
-/** How near a route must pass a bridge's two ends to run over it, m. */
-const ON_M = 12;
+/** How near a route must pass a bridge's two ends to run over it, m: wide enough for either deck of a dual
+ * carriageway (the Herrenbrücke's two decks are about 18 m apart). */
+const ON_M = 25;
 /** How far from its span's line a burst still reaches a bridge, beyond its radius, m (half a deck's width). */
 const DECK_M = 8;
 
