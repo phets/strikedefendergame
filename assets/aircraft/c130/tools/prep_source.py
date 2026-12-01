@@ -132,11 +132,20 @@ for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_
 pane_bm.free()
 # the cockpit closed from inside (the game draws one side: from inside, the nose's skin shows its backs, so the sky
 # showed through the windows): its skin round the cockpit gets twins facing in, 1.5 cm in (clear of its occlusion), dark
-tw = bmesh.new()
-for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_PANES]:
+def in_cockpit(o):
+    """Whether a part lies wholly in the cockpit (its frames, seats, consoles): those are drawn from both sides below."""
+    v_ = np.array([p_.co[:] for p_ in o.data.vertices])
+    if not len(v_):
+        return True
+    lo_, hi_ = v_.min(0), v_.max(0)
+    return abs(lo_[0]) < 2.2 and abs(hi_[0]) < 2.2 and lo_[1] > 9.3 and hi_[1] < 14.2 and lo_[2] > -4.6 and hi_[2] < 0.0
+
+
+tw = bmesh.new()                                                      # every skin part round the cockpit, not only those
+for o in [o for o in MESHES if o.name != "canopy" and not in_cockpit(o)]:   # under the panes (the main skin, the frames)
     b_ = bmesh.new(); b_.from_mesh(o.data)
     bmesh.ops.delete(b_, geom=[f for f in b_.faces if not (9.9 < f.calc_center_median().y < 13.9
-                                                          and f.calc_center_median().z > -2.5)], context="FACES")
+                                                          and f.calc_center_median().z > -4.6)], context="FACES")
     me_ = bpy.data.meshes.new("t"); b_.to_mesh(me_); b_.free(); tw.from_mesh(me_); bpy.data.meshes.remove(me_)
 bmesh.ops.reverse_faces(tw, faces=tw.faces); tw.normal_update()
 for v in tw.verts:
@@ -147,6 +156,19 @@ tm = bpy.data.meshes.new("cockpit_inside"); tw.to_mesh(tm); tw.free()
 tm.materials.clear(); tm.materials.append(bpy.data.materials.get("cockpit_dark") or bpy.data.materials.new("cockpit_dark"))
 inside = bpy.data.objects.new("cockpit_inside", tm); bpy.context.scene.collection.objects.link(inside)
 print("cockpit inside:", len(tm.polygons), "faces")
+# the cockpit's own parts (its frames, seats, consoles: panels drawn one side in the source) drawn from both sides:
+# each face gets a twin facing the other way, 0.6 mm behind it
+both = 0
+for o in [o for o in MESHES if o.name not in ("canopy",) and o.name.split("_")[0].split(".")[0] not in SKIN_UNDER_PANES]:
+    if not in_cockpit(o) or not len(o.data.vertices):
+        continue
+    b_ = bmesh.new(); b_.from_mesh(o.data)
+    tw_ = [g for g in bmesh.ops.duplicate(b_, geom=list(b_.faces))["geom"] if isinstance(g, bmesh.types.BMFace)]
+    bmesh.ops.reverse_faces(b_, faces=tw_); b_.normal_update()
+    for v in {v for f in tw_ for v in f.verts}:
+        v.co += v.normal * 0.0006
+    b_.to_mesh(o.data); b_.free(); both += 1
+print("cockpit parts drawn from both sides:", both)
 
 # ---------------------------------------------------------------- the two pilots in the cockpit's seats (the game's frame)
 # the source has the cockpit (its panel, consoles, walls) but no crew: the pilot on the left, the co-pilot on the right,
