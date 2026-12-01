@@ -351,26 +351,47 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   };
   /** The mission a chapter's table shows picked when it is not the one in focus (its next). */
   const nextOf = (k: number) => all[chapters[k]!.id]?.missions.find(t => t.isNext)?.id ?? null;
-  /** Every chapter's table built and set on its seat, laid out as it stands in focus (the owner: no abrupt switches as
-   * a table is focused), each painted for the world's build to sweep across, before the warm-up builds its shaders; a
-   * locked chapter's under its sheet until it is unlocked. */
-  const buildTables = async () => {
-    const made: (TableScene | null)[] = [], painted: (BuildSweep | null)[] = [];
-    for (const [k, q] of seats.entries()) {
-      const c = q.chapter, m = c ? all[c.id] : undefined;
-      if (!c || !m) { made.push(null); painted.push(null); continue; }
+  /** Seat `k`'s chapter table built and set on its seat, laid out as it stands in focus (the owner: no abrupt switches
+   * as a table is focused), painted for the world's build to sweep across, and its locked relief (room.ts buildFar);
+   * once a seat, the first call's promise kept. Each is made from its chapter's whole area, so only when its chapter is
+   * turned to (the focused one before the room's first frame; the others as the player goes to them or out to the
+   * room): the start and the first chapter pay for none of the others' (the Harz's area made the page's start 9 s
+   * longer, 2026-12-01). */
+  const seatBuilt = new Map<number, Promise<void>>();
+  /** The seat the camera waits at for its table to be made, -1 none. */
+  let awaited = -1;
+  const ensureSeat = (k: number): Promise<void> => {
+    let p = seatBuilt.get(k);
+    if (!p) seatBuilt.set(k, p = buildSeat(k).catch((e: unknown) => { console.error(e); }));
+    return p;
+  };
+  const buildSeat = async (k: number) => {
+    const q = seats[k], c = q?.chapter, m = c ? all[c.id] : undefined;
+    if (c && m && room) {
       const t = await buildTable(c, missions, b, m);
-      painted.push(await sweepOn(t.relief, c.area, ktx2Loader(renderer)).catch((e: unknown) => { console.error(e); return null; }));
-      made.push(t);
+      // (The room handed back meanwhile, a rebuild: the table left unplaced, freed.)
+      if (!room) { freeScene(t.group); return; }
+      paints[k] = await sweepOn(t.relief, c.area, ktx2Loader(renderer)).catch((e: unknown) => { console.error(e); return null; });
+      tables[k] = t; risingAt[k] = -1;
       t.show(m, k === at ? picked : nextOf(k), now);
-      room?.place(k, t.group);
+      room.place(k, t.group);
+      await boundInSlices([t.group]);
+      if (k === at) { s = t; sweep = paints[k] ?? null; }
+      steadyShadowKeys(room.scene);
+      tableHits();
     }
-    if (!room) { for (const t of made) if (t) freeScene(t.group); return; }
-    tables = made; paints = painted; risingAt = made.map(() => -1);
+    await room?.buildFar(k);
+  };
+  /** Every seat's table built (going out to the room shows them all), one after another, the focused first. */
+  const ensureAll = () => Promise.all(seats.map((_, k) => ensureSeat(k)));
+  /** The tables' lists sized to the seats, the focused seat's built, the others given a lump until theirs are. */
+  const buildTables = async () => {
+    tables = seats.map(() => null); paints = seats.map(() => null); risingAt = seats.map(() => -1);
+    seatBuilt.clear();
+    await ensureSeat(at);
     s = tables[at] ?? null; sweep = paints[at] ?? null;
-    room.focus(at, now);
-    steadyShadowKeys(room.scene);
-    tableHits();
+    room?.focus(at, now);
+    await room?.lumps();
   };
   const build = async () => {
     room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
@@ -442,7 +463,6 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     layer.replaceChildren(); hits = [];
     room.hits.forEach((h, k) => hitOver(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await buildTables();
-    await room.buildFar();
     await boundInSlices([room.scene, room.haze]);
   };
   const resize = () => { if (!isDrawing) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
@@ -601,13 +621,26 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const back = () => {
     kept = null;
     if (view === 'table' && focused) { focused = null; moveTo(tableView()); return; }
-    if (view === 'table' || view === 'seat') { view = 'room'; focused = null; if (room) moveTo(roomShot(room, seats.length, camera.aspect), ROOM_S); }
+    if (view === 'table' || view === 'seat') {
+      view = 'room'; focused = null; awaited = -1;
+      if (room) moveTo(roomShot(room, seats.length, camera.aspect), ROOM_S);
+      // (The room shows every seat: the tables not made yet made now, one after another, their lumps till then.)
+      void ensureAll();
+    }
   };
   /** Goes to seat `k`'s table from the room: an open chapter's becomes the full table; a locked one's is looked at. */
   const toSeat = (k: number) => {
     const q = seats[k];
     if (!room || !q || busy) return;
-    if (q.state !== 'open') { view = 'seat'; moveTo(seatShot(room, k), ROOM_S); return; }
+    if (q.state !== 'open') { view = 'seat'; awaited = -1; moveTo(seatShot(room, k), ROOM_S); void ensureSeat(k); return; }
+    // (Its table not made yet: the camera goes to its seat (its lump) at once, and on to the table once it is made, if
+    // the player is still there.)
+    if (!tables[k]) {
+      view = 'seat'; awaited = k;
+      moveTo(seatShot(room, k), ROOM_S);
+      void ensureSeat(k).then(() => { if (awaited === k && view === 'seat') { awaited = -1; toSeat(k); } });
+      return;
+    }
     view = 'table'; focused = null;
     const isNew = k !== at;
     if (isNew) {
@@ -886,6 +919,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** Plays seat `k`'s unlocking: the camera out to the room, then pushed in on it while the lamp catches, the sheet comes
    * off, the paint sweeps and the board clears (the sound's cue on the page: `strike:unlock`); `then` after it. */
   const unlockBeat = (k: number, then?: () => void) => {
+    // (Its relief and its table made first, where its chapter was never turned to.)
+    if (!seatBuilt.has(k) || !tables[k]) { void ensureSeat(k).then(() => { if (tables[k]) unlockBeat(k, then); else then?.(); }); return; }
     if (!room) return;
     const r = room;
     view = 'room'; focused = null;
