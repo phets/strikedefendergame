@@ -1,0 +1,13 @@
+{
+ "about": "What the strike game's Oker dam of 1985 (a video game asset) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_oker.py", "licence": "the project's own"},
+ "measures": [
+  {"what": "75 m over the foundation, the 8 m crest at 418.20 m NN, full supply 416.60 m NN, the foot 26.5 to 28 m, the stilling basin at 353.00 m NN, the siphon spillway's section", "from": "the Harzwasserwerke's sections at the dam (Wikimedia Commons: Okertalsperre Querschnitt.jpg); the dam's plaque (Okerstausee bei Schulenberg im Harz IMG 3763.jpg)"},
+  {"what": "the layout: the spillway, the stilling basin, the winch house and the intake", "from": "the Harzwasserwerke's site plan (Commons: Oker Lageplan.jpg, Okertalsperre - Infotafel Grundriss.jpg)"},
+  {"what": "the crest's line", "from": "OpenStreetMap way 24866840 (© OpenStreetMap contributors, ODbL)"},
+  {"what": "the wall's foot", "from": "the game's own ground, areas/harz-1985/patch-okerdam"},
+  {"what": "shapes, proportions, colours", "from": "photos on Wikimedia Commons (listed with their licences in the notes: graphics-quality/models/oker-dam/refs/INDEX.md)"}
+ ],
+ "textures": [],
+ "note": "the atlas is painted procedurally by tools/paint_atlas.py (a fixed seed): no image sources. docs/shots/oker-dam-1956/compare.webp shows Commons photos beside the renders: Staumauer okertalsperre.jpg (CC BY-SA 3.0), Okerstausee bei Schulenberg im Harz IMG 3754.jpg (CC BY-SA 3.0), Okertalsperre Hochwasserentlastungsanlage in Betrieb 2023.jpg (CC BY 4.0), OkertalsperreStaumauerNord.jpg, Oker-Staumauer2.jpg and OkertalsperreStaumauer1.jpg (CC BY-SA 4.0), 2023-08-20 Okertalsperre - Staumauer vom See.jpg (CC0), Windenhaus+Überlauf Okertsp.jpg (copyrighted free use)"
+}

@@ -1,0 +1,12 @@
+{
+ "about": "What the strike game's Ecker dam of 1985 (a video game asset) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_ecker.py", "licence": "the project's own"},
+ "measures": [
+  {"what": "65 m over the foundation, 235 m long, the 2 m crest at 559.00 m NN, full supply 557.95 m NN, the 45 m base, the vertical upstream face", "from": "the Harzwasserwerke's information boards at the dam (photographed: Wikimedia Commons, Infotafel Eckertalsperre 1-4, public domain); de.wikipedia Eckertalsperre; structurae.net"},
+  {"what": "the crest's line and the downstream toe", "from": "OpenStreetMap way 32790672 (© OpenStreetMap contributors, ODbL)"},
+  {"what": "the 1985 border wall across the crest and the GDR border post", "from": "de.wikipedia Eckertalsperre; the Harzwasserwerke's board on the inner German border; Commons photos of the border post and marking"},
+  {"what": "shapes, proportions, colours and layout", "from": "photos on Wikimedia Commons (listed with their licences in the notes: graphics-quality/models/ecker-dam/refs/INDEX.md)"}
+ ],
+ "textures": [],
+ "note": "the atlas is painted procedurally by tools/paint_atlas.py (a fixed seed): no image sources. docs/shots/ecker-dam-1985/compare.webp shows Commons photos beside the renders: e06 and e29 CC BY 3.0 (Eckertalsperre - Staumauer), e22 CC BY-SA 3.0 (EckertalsperreStaumauer), e10, e16, e08 CC0 (Eckertalsperre dam 2022-04-05), e26 CC BY-SA 4.0 (Staumauer Eckertalsperre 2023)"
+}
