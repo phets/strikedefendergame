@@ -21,11 +21,12 @@ the chunks' last places as the rubble pile. Prints the triangles, the size and e
 @module
 """
 import bpy, bmesh, json, math, os, random, sys, time
+import numpy as np
 from mathutils import Matrix, Vector
 
 a = sys.argv[sys.argv.index("--") + 1:]
 HOUSE, OUT = a[0], a[1]
-CHUNKS = int(a[2]) if len(a) > 2 else 32
+CHUNKS = int(a[2]) if len(a) > 2 else 0                              # 0: by the walls' area
 TRIM = os.environ.get("TRIM", "assets/houses/trim.json")              # the trim sheet's spec (its strips' rectangles)
 VARIANTS = a[3] if len(a) > 3 else "abc"
 FPS, SECONDS, STEP = 30, 5, 2
@@ -39,6 +40,10 @@ def fresh():
     bpy.ops.import_scene.gltf(filepath=HOUSE)
     h = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
     h.name = "house"
+    global ARCH
+    ARCH = {"kind": h.get("kind", "house"), "length": float(h.get("length", 12.0)), "depth": float(h.get("depth", 10.0)),
+            "eave": float(h.get("eave", 6.0)), "roof": h.get("roof", "gable"), "pitch": float(h.get("pitch", 45.0)),
+            "outline": [tuple(p) for p in h.get("outline", [(-6, -5), (6, -5), (6, 5), (-6, 5)])]}
     return h
 
 
@@ -47,9 +52,16 @@ def solid(h):
     and gables 0.4 m thick, thickened inward; the upper floor as a slab."""
     bm = bmesh.new(); bm.from_mesh(h.data); bm.normal_update()
     top = max(v.co.z for v in bm.verts)
-    if not os.environ.get("KEEPROOF"):
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if 0.4 < f.normal.z < 0.95 and f.calc_center_median().z > 5.0],
-                         context="FACES")
+    eave = ARCH["eave"]
+    roof = [f for f in bm.faces if f.calc_center_median().z > eave - 0.7 and f.normal.z > 0.15 and
+            (f.normal.z < 0.97 or ARCH["roof"] == "flat")]
+    global ROOF
+    ROOF = bpy.data.meshes.new("roof_src")
+    rb_ = bmesh.new(); rb_.from_mesh(h.data); rb_.faces.ensure_lookup_table()
+    keep = {f.index for f in roof}
+    bmesh.ops.delete(rb_, geom=[f for f in rb_.faces if f.index not in keep], context="FACES")
+    rb_.to_mesh(ROOF); rb_.free()
+    bmesh.ops.delete(bm, geom=roof, context="FACES")
     bm.to_mesh(h.data); bm.free(); bm = bmesh.new()
     m = h.modifiers.new("s", "SOLIDIFY"); m.thickness = WALL; m.offset = -1.0; m.use_even_offset = True
     m.material_offset_rim = 1; m.material_offset = 1                  # the new inner and rim faces: the core
@@ -58,17 +70,44 @@ def solid(h):
         h.data.materials.append(core_material())
     bpy.ops.object.modifier_apply(modifier="s")
     bm.free()
-    # the upper floor: a slab 0.25 m thick at 3.0 m, inside the walls
+    # the upper floors: a slab 0.25 m thick at each storey, inside the walls (the outline's box, for an L its wings')
     bm = bmesh.new(); bm.from_mesh(h.data)
-    xs = [v.co.x for v in bm.verts]; ys = [v.co.y for v in bm.verts]
-    x0, x1 = min(xs) + WALL + 0.6, max(xs) - WALL - 0.6; y0, y1 = min(ys) + WALL + 0.6, max(ys) - WALL - 0.6
-    g = bmesh.ops.create_cube(bm, size=1.0)
-    for v in g["verts"]:
-        v.co = Vector(((x0 + x1) / 2 + v.co.x * (x1 - x0), (y0 + y1) / 2 + v.co.y * (y1 - y0), 2.875 + v.co.z * 0.25))
-    for f in {f for v in g["verts"] for f in v.link_faces}:
-        f.material_index = 1
+    st = 3.0 if ARCH["kind"] == "house" else ARCH["eave"]
+    for z in [k * st for k in range(1, int(round(ARCH["eave"] / st)))]:
+        for (x0, y0, x1, y1) in boxes_of(ARCH["outline"]):
+            x0, x1, y0, y1 = x0 + WALL + 0.6, x1 - WALL - 0.6, y0 + WALL + 0.6, y1 - WALL - 0.6
+            if x1 - x0 < 1 or y1 - y0 < 1:
+                continue
+            g = bmesh.ops.create_cube(bm, size=1.0)
+            for v in g["verts"]:
+                v.co = Vector(((x0 + x1) / 2 + v.co.x * (x1 - x0), (y0 + y1) / 2 + v.co.y * (y1 - y0), z - 0.125 + v.co.z * 0.25))
+            for f in {f for v in g["verts"] for f in v.link_faces}:
+                f.material_index = 1
     bm.to_mesh(h.data); bm.free()
     return top
+
+
+def boxes_of(outline):
+    """An outline as rectangles: itself if it is one; an L as its two wings (cut at its inner corner, along x)."""
+    xs = sorted({p[0] for p in outline}); ys = sorted({p[1] for p in outline})
+    if len(outline) == 4:
+        return [(xs[0], ys[0], xs[-1], ys[-1])]
+    out = []
+    for y0, y1 in zip(ys, ys[1:]):
+        inside = [x for x in xs if inside_outline(outline, (x + 1e-3, (y0 + y1) / 2)) or inside_outline(outline, (x - 1e-3, (y0 + y1) / 2))]
+        if inside:
+            out.append((min(inside), y0, max(inside), y1))
+    return out
+
+
+def inside_outline(outline, p):
+    """Whether point p (x, y) is inside the outline (crossings)."""
+    c = False
+    for i in range(len(outline)):
+        (x0, y0), (x1, y1) = outline[i], outline[(i + 1) % len(outline)]
+        if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0):
+            c = not c
+    return c
 
 
 def core_material():
@@ -94,6 +133,21 @@ def seeds(h, n, rng):
     return out
 
 
+def cuts():
+    """The planes each cell is cut along, so each piece lies in one wall: each rectangle's two diagonals; for an L, also
+    the lines through its inner corner."""
+    out = []
+    for (x0, y0, x1, y1) in boxes_of(ARCH["outline"]):
+        c = Vector(((x0 + x1) / 2, (y0 + y1) / 2, 0)); L_, D_ = x1 - x0, y1 - y0
+        out += [(c, Vector((D_, -L_, 0)).normalized()), (c, Vector((D_, L_, 0)).normalized())]
+    if len(ARCH["outline"]) > 4:
+        for x, y in ARCH["outline"]:
+            if inside_outline(ARCH["outline"], (x + 0.3, y + 0.3)) + inside_outline(ARCH["outline"], (x - 0.3, y + 0.3)) + \
+                    inside_outline(ARCH["outline"], (x + 0.3, y - 0.3)) + inside_outline(ARCH["outline"], (x - 0.3, y - 0.3)) == 3:
+                out += [(Vector((x, y, 0)), Vector((1, 0, 0))), (Vector((x, y, 0)), Vector((0, 1, 0)))]
+    return out
+
+
 def cells(h, pts):
     """The Voronoi cells of `pts` in the solid house: each the house cut by the half-planes to every other seed."""
     out = []
@@ -116,13 +170,13 @@ def cells(h, pts):
         # each cell cut along the house's two diagonals, so each piece lies in one wall (a corner's L-shaped piece
         # had a hull reaching across into its neighbours, and the simulation burst them apart)
         parts = [bm]
-        for nrm in ([] if os.environ.get("NODIAG") else (Vector((10.0, -12.0, 0)).normalized(), Vector((10.0, 12.0, 0)).normalized())):
+        for co_, nrm in CUTS:
             nxt = []
             for b_ in parts:
                 for keep_pos in (True, False):
                     c_ = b_.copy()
                     r = bmesh.ops.bisect_plane(c_, geom=list(c_.verts) + list(c_.edges) + list(c_.faces),
-                                               plane_co=(0, 0, 0), plane_no=nrm, clear_outer=not keep_pos,
+                                               plane_co=co_, plane_no=nrm, clear_outer=not keep_pos,
                                                clear_inner=keep_pos)
                     cut = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
                     if cut:
@@ -136,7 +190,7 @@ def cells(h, pts):
             parts = nxt
         for k_, b_ in enumerate(parts):
             bmesh.ops.triangulate(b_, faces=b_.faces)
-            nm = "chunk_%02d%s" % (i, "abcd"[k_])
+            nm = "chunk_%02d_%d" % (i, k_)
             me = bpy.data.meshes.new(nm); b_.to_mesh(me); b_.free()
             if volume_of(me) < 0.02:
                 bpy.data.meshes.remove(me); continue
@@ -187,6 +241,52 @@ def place(me, name, loc, rot):
     return ob
 
 
+def roof_tiles_of_roof():
+    """The house's own roof (kept by `solid`) cut on a grid into about 80 tiles, each made 0.15 m thick upward (clear
+    of the gables' tops): its top the roof's strip as the house has it, its edges the core."""
+    out = []
+    bm = bmesh.new(); bm.from_mesh(ROOF); bm.normal_update()
+    area = sum(f.calc_area() for f in bm.faces)
+    if area < 1.0:
+        bm.free(); return out
+    ts = max(1.0, math.sqrt(area / 80.0))
+    xs = [v.co.x for v in bm.verts]; ys = [v.co.y for v in bm.verts]
+    for x in [math.floor(min(xs) / ts) * ts + k * ts for k in range(1, int((max(xs) - min(xs)) / ts) + 2)]:
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+    for y in [math.floor(min(ys) / ts) * ts + k * ts for k in range(1, int((max(ys) - min(ys)) / ts) + 2)]:
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, y, 0), plane_no=(0, 1, 0))
+    cells_ = {}
+    for f in bm.faces:
+        c = f.calc_center_median(); cells_.setdefault((math.floor(c.x / ts), math.floor(c.y / ts), f.normal.y > 0.1), []).append(f.index)
+    me_all = bpy.data.meshes.new("roof_cut"); bm.to_mesh(me_all); bm.free()
+    for k, idx in enumerate(cells_.values()):
+        t = bmesh.new(); t.from_mesh(me_all); t.faces.ensure_lookup_table()
+        keep = set(idx)
+        bmesh.ops.delete(t, geom=[f for f in t.faces if f.index not in keep], context="FACES")
+        t.normal_update()
+        nref = sum((f.normal for f in t.faces), Vector()).normalized()  # out of the roof
+        top = {f.index for f in t.faces}
+        before = sum((v.co for v in t.verts), Vector()) / len(t.verts)
+        bmesh.ops.solidify(t, geom=list(t.faces), thickness=0.15)    # the roof's own faces (their uvs) stay on top
+        t.faces.ensure_lookup_table(); t.normal_update()
+        for f in t.faces:                                             # the top keeps the roof's strip; the underside
+            f.material_index = 0 if (f.index in top and f.normal.dot(nref) > 0.7) else 1   # and edges the core
+        after = sum((v.co for v in t.verts), Vector()) / len(t.verts)
+        lift = 0.15 if (after - before).dot(nref) < 0 else 0.0        # the tile lifted clear of the gables' tops
+        for v in t.verts:
+            v.co += nref * lift
+        me = bpy.data.meshes.new("tile_%03d" % k); t.to_mesh(me); t.free()
+        if not me.vertices:
+            continue
+        for m in (bpy.data.materials["house"], core_material()):
+            me.materials.append(m)
+        c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
+        me.transform(Matrix.Translation(-c))
+        out.append(place(me, "tile_%03d" % k, c, (0, 0, 0)))
+    bpy.data.meshes.remove(me_all)
+    return out
+
+
 def roof_tiles(spec):
     """The roof's two slopes as tiles about 1.5 m a side, each an instance of one mesh: its top the clay roof's strip
     (one tile's worth of it), its edges the core; 0.15 m thick, on the slopes the sample house builds (on top of the
@@ -213,14 +313,23 @@ def roof_tiles(spec):
 
 
 def timbers():
-    """The roof's timbers: the ridge beam in two lengths of 6 m, four rafters of 7 m; dark wood."""
+    """A gable roof's timbers, by the house's size: the ridge beam in two halves, a rafter pair every 3 m or so; dark
+    wood, under the roof's plane."""
+    if ARCH["roof"] != "gable":
+        return []
     wood = flat_material("timber", (0.24, 0.16, 0.1))
-    ridge = shared_box("timber_6", (6.0, 0.2, 0.22), [wood]); raft = shared_box("timber_7", (0.16, 7.0, 0.2), [wood])
-    out = [place(ridge, "ridge_%d" % k, (x, 0, 10.6), (0, 0, 0)) for k, x in enumerate((-2.9, 3.1))]   # under the
-    for k, (x, side) in enumerate(((-3.0, -1), (3.0, -1), (-3.0, 1), (3.0, 1))):                       # roof's plane
-        n = Vector((0, side, 1)).normalized()
-        c = Vector((x, side * 2.55, 11.0 - 2.55)) - n * 0.16
-        out.append(place(raft, "rafter_%d" % k, c, (math.radians(-side * 45.0), 0, 0)))
+    L_, D_, eave, pt = ARCH["length"], ARCH["depth"], ARCH["eave"], math.radians(ARCH["pitch"])
+    ridge_z = eave + D_ / 2 * math.tan(pt)
+    rl = D_ / 2 / math.cos(pt) * 0.9
+    ridge = shared_box("timber_r", (L_ / 2 - 0.4, 0.2, 0.22), [wood]); raft = shared_box("timber_f", (0.16, rl, 0.2), [wood])
+    out = [place(ridge, "ridge_%d" % k, (x, 0, ridge_z - 0.45), (0, 0, 0)) for k, x in enumerate((-L_ / 4, L_ / 4))]
+    xs = [(-L_ / 2 + 1.5 + i * (L_ - 3) / max(1, round((L_ - 3) / 3))) for i in range(int(round((L_ - 3) / 3)) + 1)]
+    for k, x in enumerate(xs[1:-1] if len(xs) > 2 else xs):
+        for side in (-1, 1):
+            n = Vector((0, side * math.sin(pt), math.cos(pt)))
+            d = D_ / 4
+            c = Vector((x, side * d, ridge_z - d * math.tan(pt))) - n * 0.2
+            out.append(place(raft, "rafter_%d%s" % (k, "ns"[side > 0]), c, (-side * pt, 0, 0)))
     return out
 
 
@@ -236,10 +345,13 @@ def rubble(rng, n=70):
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         me = bpy.data.meshes.new("rubble_%d" % k); bm.to_mesh(me); bm.free(); me.materials.append(core_material())
         shapes.append(me)
-    spots = [(x, y, z) for z in (0.55, 1.35) for x in [-4.6 + 1.15 * i for i in range(9)]
-             for y in [-3.4 + 1.13 * j for j in range(7)]]
+    ol = ARCH["outline"]; xs_ = [p[0] for p in ol]; ys_ = [p[1] for p in ol]
+    spots = [(x, y, z) for z in (0.55, 1.35) for x in np.arange(min(xs_) + 1.0, max(xs_) - 0.9, 1.15)
+             for y in np.arange(min(ys_) + 1.0, max(ys_) - 0.9, 1.13)
+             if all(inside_outline(ol, (x + dx, y + dy)) for dx in (-0.9, 0.9) for dy in (-0.9, 0.9))]
     rng.shuffle(spots)
-    return [place(shapes[k % 3], "rubble_%02d" % k, spots[k], (0, 0, rng.uniform(0, 6.28))) for k in range(n)]
+    n = min(n, len(spots))
+    return [place(shapes[k % 3], "rubble_%02d" % k, Vector(spots[k]), (0, 0, rng.uniform(0, 6.28))) for k in range(n)]
 
 
 def proxies(vis):
@@ -269,7 +381,7 @@ def simulate(chunks, variant, top):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -1.0)); g = bpy.context.object; g.name = "ground"
     g.scale = (300, 300, 2.0)                                         # a thick slab: the pieces never pass through
     bpy.ops.rigidbody.object_add(type="PASSIVE"); g.rigid_body.friction = 0.9; g.rigid_body.collision_shape = "BOX"
-    for x in (-NEIGHBOUR, NEIGHBOUR):                                 # the row's neighbours, gable to gable, 3 m off:
+    for x in (-(ARCH["length"] / 2 + 9.0), ARCH["length"] / 2 + 9.0):                                 # the row's neighbours, gable to gable, 3 m off:
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 4.5)); nb = bpy.context.object   # what lands on them
         nb.name = "neighbour"; nb.scale = (12.0, 10.0, 9.0)                                   # stays on them
         bpy.ops.rigidbody.object_add(type="PASSIVE"); nb.rigid_body.collision_shape = "BOX"; nb.rigid_body.friction = 0.8
@@ -284,7 +396,7 @@ def simulate(chunks, variant, top):
         if ob.name.startswith("px_rubble"):                           # the contents weighted 8 times: a field pushes
             rb.mass *= 8.0                                            # every body alike, and threw them at 60 m/s
         rb.friction = 0.8; rb.restitution = 0.05; rb.collision_margin = 0.005
-        rb.linear_damping = 0.15; rb.angular_damping = 0.3
+        rb.linear_damping = 0.4; rb.angular_damping = 0.4
         ob.select_set(False)
     # the charge (b) and the shell's hit (c): a force field's pulse over the first five frames
     if variant in "bc":
@@ -294,10 +406,12 @@ def simulate(chunks, variant, top):
             peak = 3.0e5                                               # (Blender scales a field on a rigid body
                                                                           # to about 5% of its strength)
         else:
-            bpy.ops.object.effector_add(type="FORCE", location=(0.0, -10.0, 1.0)); f = bpy.context.object   # (the
+            bpy.ops.object.effector_add(type="FORCE", location=(0.0, -ARCH["depth"] / 2 - 5.0, 1.0)); f = bpy.context.object
             f.field.use_max_distance = True; f.field.distance_max = 10.0      # street: in a row, the gables touch)
             peak = 2.0e6
         f.field.flow = 0.0
+        area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
+        peak *= min(1.0, area / 120.0)                                # a garage or a shed is pushed as lightly as it weighs
         for fr, k in ((1, 1.0), (5, 1.0), (6, 0.0)):                  # positive strength: away from the field's place
             f.field.strength = peak * k; f.keyframe_insert(data_path="field.strength", frame=fr)
     return 0.0
@@ -320,6 +434,8 @@ def to_keys(chunks, px):
     baked = time.time() - t0
     early = sorted(((m[3].translation - m[0].translation).length, ob.name) for ob, m in mats.items())[-8:]
     print("EARLY", [(n, round(d, 2)) for d, n in early])
+    far = sorted(((m[-1].translation - m[0].translation).length, ob.name, tuple(round(c, 1) for c in m[0].translation)) for ob, m in mats.items())[-3:]
+    print("FAR", far)
     moved = sorted((m[-1].translation - m[0].translation).length for m in mats.values())
     print("MOVED median %.2f max %.2f" % (moved[len(moved) // 2], moved[-1]))
     for ob in chunks:
@@ -412,13 +528,13 @@ report = {}
 for variant in VARIANTS:
     h = fresh()
     top = solid(h)
-    pts = seeds(h, CHUNKS, random.Random(1985))
+    per = 2 * (ARCH["length"] + ARCH["depth"]) * ARCH["eave"]           # the walls' area: a seed for every 8 m2
+    pts = seeds(h, int(min(60, max(10, per / 8.0))) if CHUNKS <= 0 else CHUNKS, random.Random(1985))
+    CUTS = cuts()
     t0 = time.time(); chunks = cells(h, pts); t_cut = time.time() - t0
     bpy.data.objects.remove(h)
-    spec = json.load(open(os.path.join(os.path.dirname(HOUSE), "..", "..", "houses", "trim.json"), encoding="utf-8")) \
-        if os.path.exists(os.path.join(os.path.dirname(HOUSE), "..", "..", "houses", "trim.json")) else json.load(open(TRIM, encoding="utf-8"))
-    skip = os.environ.get("SKIP", "")                                 # (a test: leave a kind of piece out)
-    chunks += ([] if "tiles" in skip else roof_tiles(spec)) + ([] if "timbers" in skip else timbers()) +         ([] if "rubble" in skip else rubble(random.Random(7)))
+    area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
+    chunks += roof_tiles_of_roof() + timbers() + rubble(random.Random(7), int(min(90, area / 1.7)))
     px = proxies(chunks)
     simulate(list(px.values()), variant, top)
     frames, t_bake = to_keys(chunks, px)

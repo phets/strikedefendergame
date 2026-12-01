@@ -63,6 +63,42 @@ KHR_mesh_quantization). The loader needs three's MeshoptDecoder.
 
 Of the packed size, the geometry (about 20,000 skinned vertices) is now most; the animation is the rest.
 
+## The archetypes
+
+The few kinds of building the map's generator draws, each built standing by `tools/archetype_house.py` on the trim
+sheet the way the sample house is (`archetypes/<name>/house.glb`), then broken by `tools/collapse.py` in the three
+variants. Rectangular houses stretch to fit a footprint up to about 1.5 times along a side (Rendering's playback). The
+L-shape and the barn have bakes of their own.
+
+The collapse tool reads each house's own description from its extras (kind, size, storeys, roof, outline):
+- **Wall seeds:** one per 8 m² of wall.
+- **Cuts:** along each rectangle's diagonals, and an L's inner corner.
+- **Upper floors:** a slab at every storey.
+- **Roof:** the house's own roof cut into about 80 tiles that keep its strip, lifted 0.15 m clear of the gables.
+- **Timbers:** for a gable only.
+- **Rubble:** inside the outline, one piece per 1.7 m² of floor.
+- **Neighbours:** a house on each side, 3 m off.
+- **Pushes:** weighted down for small buildings.
+
+Each piece has 0.4 linear and angular damping.
+
+Each bake is one skinned mesh (a bone per piece), materials `house` and `core`, one animation `collapse`, kept here
+meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack copies them to
+`packed/proto/archetypes/<name>_<v>.glb`.
+
+| Name | What | Pieces | Triangles | File (meshopt) | Farthest piece (a / b / c) | Bake |
+|---|---|---|---|---|---|---|
+| `house1` | one storey, 10 × 8 m, 45° clay gable | 161 | 4,783 | 292–302 KB | 7.34–8.76 m | 0.6–0.7 s |
+| `house2` | two storeys, 12 × 10 m, half-timbered upper floor, 45° clay gable | 218 | 8,062 | 433–447 KB | 11.07–11.3 m | 1.1–1.2 s |
+| `house3` | three storeys, 14 × 10 m, roughcast, 45° slate gable | 267 | 11,961 | 572–586 KB | 14.2–14.66 m | 1.5–1.9 s |
+| `houseL` | L-shaped, two storeys, 12 × 13 m over all, flat felt roof | 289 | 13,728 | 603–609 KB | 7.67–11.04 m | 1.4–1.6 s |
+| `barn` | 24 × 14 m, one tall storey of boards, 35° clay gable | 255 | 9,464 | 484–486 KB | 9.25–9.43 m | 1.0–1.5 s |
+| `garage` | 7 × 5 m, concrete block, flat felt roof | 84 | 3,061 | 154–156 KB | 4.24–7.53 m | 0.3–0.3 s |
+| `shed` | 4 × 3 m, rough planks, corrugated pent roof | 25 | 2,063 | 72–75 KB | 1.54–2.15 m | 0.1–0.1 s |
+
+The shed hardly breaks: its few large planks fold and the core shows. A small timber building may be better blown
+over, or simply gone, than baked.
+
 ## Making it again
 
 ```
