@@ -4,9 +4,10 @@
  *
  * - The cursor carries a ring on the ground: solid when the asset is ready ("you can strike here"); hollow and dim
  *   with a thin arc that fills as it rearms when it is not.
- * - On the press the ring locks as the pattern's start and its fixed footprint shows at once (a click's meaning is
- *   seen before the release). Dragging turns it about the press toward the cursor; it never stretches
- *   (src/rules/pattern.ts).
+ * - Every footprint is fixed (src/rules/pattern.ts; the owner's option A, 2026-12-01). Before any press, with the asset
+ *   ready, it follows the pointer, muted: its start under the pointer, running to the right along the screen (the
+ *   screen is wider than tall). The press pins the start; dragging turns the footprint about it toward the pointer,
+ *   never stretching it; the release orders it. A click with no drag orders it as it was shown.
  * - The time to impact is a small number at the pattern. Once ordered, the pattern stays on the ground, dimmer, its
  *   number counting down, until the impacts.
  * - While drawing, where each enemy vehicle will be when the hits land, and the threat to the pass, are the columns'
@@ -99,6 +100,11 @@ export interface PassView { from: XY; to: XY; heading: number;
 export const PATH_STEP = 20;
 /** How near the pointer an ordered call is under it, px. */
 const TOUCH_PX = 18;
+/** How far the pointer moves from the press before it is a drag, px (less is a click, ordered as previewed). */
+const DRAG_PX = 6;
+/** How far along the screen the heading of a preview is read, px; and the end given to the rules for it, m (past
+ * src/rules/pattern.ts's click, so the rules take its direction). */
+const HEADING_PX = 40, AHEAD_M = 10;
 
 /** The distance from `p` to the segment from `a` to `b` (screen px). */
 function toSegment(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -118,13 +124,26 @@ type Px = { x: number; y: number };
  * ring and chip, our own units under the call drawn, a guided weapon's target. */
 export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { world(layer: MarkLayer): void; over(layer: MarkLayer): void; isDrawing(): boolean; aim(): Aim | null } {
   let cursor: XY | null = null, start: XY | null = null;
+  /** The press on the screen, px; whether the pointer has moved off it far enough to be a drag; the end a click orders
+   * (to the right along the screen, as previewed when it was pressed). */
+  let pressPx: Px | null = null, isDragged = false, clickEnd: XY | null = null;
   const toGround = (e: PointerEvent): XY | null => { const g = c.groundAt(e.clientX, e.clientY); return g ? { x: g.x, y: g.y } : null; };
   const cancel = () => { start = null; };
+  /** A point ahead of `p` on the ground, to the right along the screen (the asset's approach where the screen shows no
+   * ground there). */
+  const screenAhead = (p: XY): XY => {
+    const q = c.project({ ...p, z: c.heightAt(p.x, p.y) }), a = q.isVisible ? c.groundAt(q.x, q.y) : null, b = a ? c.groundAt(q.x + HEADING_PX, q.y) : null;
+    const heading = a && b && Math.hypot(b.x - a.x, b.y - a.y) > 0 ? Math.atan2(b.x - a.x, b.y - a.y) : c.approach();
+    return offset(p, heading, AHEAD_M, 0);
+  };
+  /** The end the call is laid toward now: the pointer once dragged, else the click's (pressed) or the preview's. */
+  const endNow = (): XY | null => (start ? (isDragged ? cursor ?? start : clickEnd ?? start) : cursor ? screenAhead(cursor) : null);
   el.addEventListener('pointermove', e => {
     // A right press while the left is held comes as a move (the Pointer Events standard's chorded press: button 2,
     // the right's bit in buttons), never as a press: it cancels the call being drawn as a right press does.
     if (start && e.button === 2 && (e.buttons & 2)) { cancel(); e.preventDefault(); return; }
     cursor = toGround(e) ?? cursor;
+    if (start && pressPx && Math.hypot(e.clientX - pressPx.x, e.clientY - pressPx.y) > DRAG_PX) isDragged = true;
   }, { signal });
   el.addEventListener('pointerleave', () => { if (!start) cursor = null; }, { signal });
   // Taken before the camera's own (capture): a right press during the drag cancels it and turns nothing.
@@ -132,12 +151,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     if (e.button === 2 && start) { cancel(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (e.button !== 0 || c.readiness() < 1) return;
     start = toGround(e);
-    if (start) { cursor = start; el.setPointerCapture(e.pointerId); }
+    if (start) { cursor = start; pressPx = { x: e.clientX, y: e.clientY }; isDragged = false; clickEnd = screenAhead(start); el.setPointerCapture(e.pointerId); }
   }, { capture: true, signal });
   el.addEventListener('pointerup', e => {
     if (e.button !== 0 || !start) return;
     // The order is the drawing as last shown (its forecast with it), not a point the release may have slipped to.
-    c.order(start, cursor ?? toGround(e) ?? start);
+    c.order(start, endNow() ?? start);
     start = null;
   }, { signal });
   // Escape during the drag cancels it and nothing else: taken in the capture phase and stopped there, so the pause
@@ -203,7 +222,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   /** The call being drawn from `from`: our own units under it, a guided weapon's launch and target, its countdown and
    * the press locked as its start (the lane has its own A there). */
   const drawnMarks = (layer: MarkLayer, from: XY) => {
-    const w = weapon(), end = cursor ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
+    const w = weapon(), end = endNow() ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
     // Our own units under it: a warning ring round each, and what it would lose on a plate (an X: destroyed).
     for (const f of c.friendly(from, end)) { const q = on(f.at); if (q.isVisible) warningMarks(layer, m, q, lossText(f.loss, f.isDown), appear(m, `warn ${f.at.x} ${f.at.y}`)); }
     const taken = w.guided ? c.target(from) : null, inS = pass?.impactIn ?? w.toImpact, name = c.callsign?.() ?? '';
@@ -236,10 +255,13 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
       m = marksNow();
       for (const q of c.inFlight()) passMarks(layer, v, m, q, PATH_STEP);
       for (const q of c.pending()) callMarks(layer, v, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
-      if (!start || (weapon().guided && c.target(start))) return;
+      // The call drawn from the press, or before any press its preview under the pointer, muted (a guided weapon's
+      // target ring and a point weapon's ring say all instead).
+      const from = start ?? (cursor && c.readiness() >= 1 ? cursor : null), w = weapon();
+      if (!from || (w.guided && c.target(from)) || (!start && (w.guided || w.pattern.shape === 'point'))) return;
       // (A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.)
-      const laid = layPattern(weapon().pattern, start, cursor ?? start, c.approach());
-      callMarks(layer, v, m, { laid, aims: aimsOf(weapon().pattern, laid, createRng(7)), weapon: weapon(), alpha: 1, key: 'drawn' });
+      const laid = layPattern(w.pattern, from, endNow() ?? from, c.approach());
+      callMarks(layer, v, m, { laid, aims: aimsOf(w.pattern, laid, createRng(7)), weapon: w, alpha: start ? 1 : m.call.preview, key: 'drawn', isMuted: !start });
     },
     over(layer) {
       m = marksNow();
@@ -255,7 +277,7 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     aim() {
       const from = start ?? (cursor && c.readiness() >= 1 ? cursor : null);
       if (!from) return null;
-      const w = weapon(), end = start ? cursor ?? start : from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
+      const w = weapon(), end = endNow() ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
       return { laid, outline: outlineOf(w.pattern, laid), target: w.guided ? c.target(from) : null, inS: pass?.impactIn ?? w.toImpact, pass, radius: w.radius, start: from, end };
     },
   };
