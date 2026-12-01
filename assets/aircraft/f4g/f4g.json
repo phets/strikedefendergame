@@ -7,8 +7,8 @@
  },
  "triangles": {
   "near": 20477,
-  "middle": 6596,
-  "far": 3858
+  "middle": 3200,
+  "far": 1923
  },
  "kinds": {
   "pilot_suit": "suit",

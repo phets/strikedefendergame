@@ -468,6 +468,12 @@ for lvl in ("near", "middle", "far"):
         drop_small(base[n], CFG.get("minPart", {}).get(lvl, 0.0))
         if not base[n].polygons:
             bpy.data.meshes.remove(base[n]); base[n] = near_of[n].data.copy() if SHARED and lvl != "near" else to_mesh(n)
+        weld = CFG.get("weld", {}).get(lvl, 0.0)                     # the loose parts that touch fused into one surface,
+        if weld > 0:                                                  # so the simplification can cross between them (each
+            bm = bmesh.new(); bm.from_mesh(base[n])                   # loose part otherwise keeps its own outline)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
+            bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=weld * 0.01)
+            bm.to_mesh(base[n]); bm.free()
     have = sum(sum(len(p.vertices) - 2 for p in base[n].polygons) for n in keep)
     ratio = min(1.0, CFG["levels"][lvl] / max(1, have))
     objs, by = [], {}

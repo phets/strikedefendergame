@@ -17,8 +17,10 @@ a packed copy in the A-10's format, made a 1985 F-4G of the kind flown from Span
 
 ## The file
 
-- **`f4g.glb`:** three levels under the root `f4g`: near 20,477, middle 6,596 and far 3,858 triangles (the middle and
-  far over their budgets: the fuselage's many small parts do not simplify further); the pylons and missiles at near
+- **`f4g.glb`:** three levels under the root `f4g`: near 20,477, middle 3,200 and far 1,923 triangles. Before the
+  middle and far levels are simplified, their touching parts are welded into one surface (adopt.json "weld": 5 cm and
+  10 cm; a wider weld folds the fin's two skins together). Both stay over budget (3,000 and 1,200), because they reuse the
+  near level's atlas and the simplification keeps its uv seams. The pylons and missiles at near
   and middle only.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
 - **Hinges:** own +X, positive trailing edge down (the rudder: trailing edge left), within `extras.hingeLimits`.
