@@ -41,7 +41,7 @@ export interface MarkStyle {
    * a ring-and-cross at the aim point, its area hatched every `hatch` px), widths, the area's fill (base and by
    * density: the plain call's tint, the lane's hatching) and the lane's tint under its hatching (`area`), an ordered call's strength; the cursor's chip and the rearm arc while it waits; an impact mark's radius
    * (base and by density). */
-  call: { shape: 'plain' | 'lane'; rgb: string; core: string; idle: string; chipIdle: string; wait: string; aim: number; aimDense: number; edge: number; line: number; ring: number; fill: number; fillDense: number; area: number; hatch: number; ticks: number; pending: number; tether: string; launch: string };
+  call: { shape: 'plain' | 'lane'; rgb: string; core: string; idle: string; chipIdle: string; wait: string; aim: number; aimDense: number; edge: number; line: number; ring: number; fill: number; fillDense: number; area: number; hatch: number; ticks: number; pending: number; launch: string };
   /** The countdown: small text by the call, or a window on a leader line with the callsign above (one call's at a
    * time; the other ordered calls a small tag of `tag` px); `clock` m:ss or `seconds`. */
   count: { shape: 'text' | 'window'; rgb: string; core: string; size: number; tag: number; format: 'clock' | 'seconds' };
@@ -65,7 +65,7 @@ const KIT: MarkStyle = {
   casing: 0, casingAlpha: 0, glow: 0, appearMs: 0,
   face: 'monospace', digits: 'monospace', weight: 'bold', cap: '', plate: '10,12,16',
   position: { shape: 'disc', overWorld: false, calm: '60,130,230', pressed: '156,70,80', lost: '200,40,30', rim: '120,180,255', arc: '140,200,255', post: '223,233,245', flag: '74,138,216', rimWidth: 1.5, arcWidth: 5, ticks: 0, fill: 0.22, rimAlpha: 0.35, rimDim: 0.35, innerAlpha: 0, under: 0 },
-  call: { shape: 'plain', rgb: '255,210,74', core: '255,210,74', idle: '200,200,200', chipIdle: '187,187,187', wait: '200,200,200', aim: 3, aimDense: 2, edge: 2, line: 2, ring: 2.5, fill: 0.08, fillDense: 0.22, area: 0, hatch: 0, ticks: 0, pending: 0.45, tether: '3 4', launch: '255,251,224' },
+  call: { shape: 'plain', rgb: '255,210,74', core: '255,210,74', idle: '200,200,200', chipIdle: '187,187,187', wait: '200,200,200', aim: 3, aimDense: 2, edge: 2, line: 2, ring: 2.5, fill: 0.08, fillDense: 0.22, area: 0, hatch: 0, ticks: 0, pending: 0.45, launch: '255,251,224' },
   count: { shape: 'text', rgb: '255,210,74', core: '255,210,74', size: 13, tag: 13, format: 'clock' },
   pass: { rgb: '150,205,255', width: 1.5, dash: '10 6', chevrons: false, hot: '240,45,35', hotWidth: 6, link: '240,70,50', loss: '255,106,85', lossEdge: '240,60,45' },
   warn: { shape: 'ring', rgb: '240,45,35', ink: '255,106,85', edge: '240,60,45', width: 3 },
@@ -84,7 +84,7 @@ const CONSOLE: MarkStyle = {
   casing: 1.5, casingAlpha: 0.6, glow: 2.6, appearMs: 180,
   face: 'Kit Mono, Share Tech Mono, Consolas, Lucida Console, ui-monospace, monospace', digits: 'Kit Segments, Kit Mono, Consolas, monospace', weight: 'bold', cap: 'round', plate: '4,14,8',
   position: { shape: 'reticle', overWorld: true, calm: GREEN, pressed: AMBER, lost: RED, rim: GREEN, arc: GREEN_CORE, post: GREEN, flag: GREEN, rimWidth: 1.5, arcWidth: 3, ticks: 36, fill: 0.06, rimAlpha: 0.75, rimDim: 0.35, innerAlpha: 0.45, under: 0.4 },
-  call: { shape: 'lane', rgb: GREEN, core: GREEN_CORE, idle: '120,170,140', chipIdle: '120,170,140', wait: AMBER, aim: 1.8, aimDense: 1.2, edge: 2.4, line: 3, ring: 2.2, fill: 0.22, fillDense: 0.12, area: 0.06, hatch: 6, ticks: 50, pending: 0.6, tether: '3 7', launch: GREEN_CORE },
+  call: { shape: 'lane', rgb: GREEN, core: GREEN_CORE, idle: '120,170,140', chipIdle: '120,170,140', wait: AMBER, aim: 1.8, aimDense: 1.2, edge: 2.4, line: 3, ring: 2.2, fill: 0.22, fillDense: 0.12, area: 0.06, hatch: 6, ticks: 50, pending: 0.6, launch: GREEN_CORE },
   count: { shape: 'window', rgb: AMBER, core: AMBER_CORE, size: 30, tag: 14, format: 'seconds' },
   pass: { rgb: GREEN, width: 1.6, dash: '3 7', chevrons: true, hot: RED, hotWidth: 5, link: RED, loss: RED_CORE, lossEdge: RED },
   warn: { shape: 'hazard', rgb: AMBER, ink: AMBER_CORE, edge: AMBER, width: 2.6 },

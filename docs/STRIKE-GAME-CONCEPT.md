@@ -12,9 +12,11 @@ direction. The skill is choosing what to hit first and leading a moving target.
 
 ## The pillars
 
-1. **A point and a direction.** Every order is: pick an asset, click the ground, drag the line its weapons fall
+1. **A point and a direction.** Every order is: pick an asset, click the ground, drag the direction its weapons fall
    along. No altitude, no flight path, no pilot to manage. (The model for the controls is an aerial-firefighting
-   game's water drop; nothing else is taken from it.)
+   game's water drop; nothing else is taken from it.) **Each asset lays one fixed footprint** (the owner, 2026-12-01):
+   its length, width or radius is the asset's own, a fact of it like its lag and its damage, and only an upgrade
+   changes it. The player never stretches it; they only place its start and turn it.
 2. **The lead is the skill.** A strike lands some time after it is ordered, and the enemy moves meanwhile. The screen
    shows the time to impact and where the target will be by then; reading the road ahead of a column is the player's
    job.

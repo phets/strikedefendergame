@@ -4,10 +4,9 @@
  *
  * - The cursor carries a ring on the ground: solid when the asset is ready ("you can strike here"); hollow and dim
  *   with a thin arc that fills as it rearms when it is not.
- * - On the press the ring locks as the pattern's start and the tightest pattern shows at once (a click's meaning is
- *   seen before the release). Dragging spreads the impact marks from the press to the cursor (src/rules/pattern.ts);
- *   the denser the pattern, the brighter its marks. Past the weapon's greatest length the pattern's end stops and a
- *   faint tether runs on to the cursor.
+ * - On the press the ring locks as the pattern's start and its fixed footprint shows at once (a click's meaning is
+ *   seen before the release). Dragging turns it about the press toward the cursor; it never stretches
+ *   (src/rules/pattern.ts).
  * - The time to impact is a small number at the pattern. Once ordered, the pattern stays on the ground, dimmer, its
  *   number counting down, until the impacts.
  * - While drawing, where each enemy vehicle will be when the hits land, and the threat to the pass, are the columns'
@@ -33,7 +32,7 @@ import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { callMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
-import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, crossedMarks, targetMarks, tetherMark, warningMarks, windowMarks } from './orderMarks';
+import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, crossedMarks, targetMarks, warningMarks, windowMarks } from './orderMarks';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -201,8 +200,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     count(layer, mid, inS, alpha, name, key, run > 1 && isDrawn ? { x: (to.x - from.x) / run, y: (to.y - from.y) / run } : { x: 0, y: 1 }, isDrawn ? 0 : 14, tag);
   };
 
-  /** The call being drawn from `from`: our own units under it, a guided weapon's launch and target, its countdown, the
-   * tether past the weapon's greatest length, and the press locked as its start (the lane has its own A there). */
+  /** The call being drawn from `from`: our own units under it, a guided weapon's launch and target, its countdown and
+   * the press locked as its start (the lane has its own A there). */
   const drawnMarks = (layer: MarkLayer, from: XY) => {
     const w = weapon(), end = cursor ?? from, laid = layPattern(w.pattern, from, end, c.approach()), pass = c.forecast(from, end);
     // Our own units under it: a warning ring round each, and what it would lose on a plate (an X: destroyed).
@@ -214,7 +213,6 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     hiddenRing(layer, from);
     if (taken) targetRing(layer, taken, 1, inS, name);
     else callCount(layer, laid, 1, inS, name, 'drawn', false, w);
-    if (laid.isAtMax) tetherMark(layer, m, offset(laid.start, laid.heading, laid.length, 0), end);
     if (m.call.shape !== 'lane') pressRing(layer, v, m, from);
   };
 

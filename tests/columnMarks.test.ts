@@ -40,7 +40,7 @@ describe('the call as the marks read it', () => {
   it('is under an outline, along a line within a hit\'s reach, or round a guided weapon\'s vehicle', () => {
     expect(isInside([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }], { x: 5, y: 5 })).toBe(true);
     expect(isInside([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }], { x: 15, y: 5 })).toBe(false);
-    const laid = { start: { x: 0, y: 0 }, heading: Math.PI / 2, length: 100, isAtMax: false };
+    const laid = { start: { x: 0, y: 0 }, heading: Math.PI / 2, length: 100 };
     const line = columnAimOf({ laid, outline: null, target: null, inS: 9, pass: null, radius: 20, start: laid.start, end: laid.start });
     expect(line.inside({ x: 50, y: 15 })).toBe(true);
     expect(line.inside({ x: 50, y: 25 })).toBe(false);
@@ -51,7 +51,7 @@ describe('the call as the marks read it', () => {
   });
 
   it('counts the pass\'s shooters by kind, and shows nothing when it would lose nothing', () => {
-    const s = battle(), laid = { start: { x: 0, y: 0 }, heading: 0, length: 0, isAtMax: false }, gun = s.vehicles.find(v => B.types[v.type]?.aa?.kind === 'gun');
+    const s = battle(), laid = { start: { x: 0, y: 0 }, heading: 0, length: 0 }, gun = s.vehicles.find(v => B.types[v.type]?.aa?.kind === 'gun');
     const pass = { from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, heading: 0, path: [], hot: [{ from: 0, to: 10, by: gun ? [{ id: gun.id, at: { x: 0, y: 0 } }] : [] }], loss: 30, isDown: true, impactIn: 9 };
     const t = signThreatOf({ laid, outline: null, target: null, inS: 9, pass, radius: 20, start: laid.start, end: laid.start }, s, B)!;
     expect(t.guns).toBe(1);
