@@ -25,7 +25,7 @@ export interface CallContext {
 /** A call to draw: as laid, where each hit is aimed, its weapon, its strength (1 drawn, the style's `pending` once
  * ordered), and its key (its appearing is kept by it: src/ui/marks.ts appear). */
 export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string;
-  /** The preview under the pointer before any press: drawn in the style's muted colour (`call.idle`). */
+  /** The preview under the pointer before any press: a sketch in the style's `call.previewRgb`, its fill a third. */
   isMuted?: boolean }
 
 /** The share of a hatched area's colour the hatching gives it (its lines' width over their spacing, at their strength). */
@@ -43,7 +43,7 @@ export function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
 
 /** The call `call` added to `layer` in style `m`. */
 export function callMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
-  const style = call.isMuted ? { ...m, call: { ...m.call, rgb: m.call.idle, core: m.call.idle } } : m;
+  const k = m.call, style = call.isMuted ? { ...m, call: { ...k, rgb: k.previewRgb, core: k.previewRgb, fill: k.fill / 3, fillDense: k.fillDense / 3, area: k.area / 3 } } : m;
   if (m.call.shape === 'lane') lane(layer, c, style, call);
   else plain(layer, c, style, call);
 }
