@@ -141,14 +141,21 @@ def in_cockpit(o):
     return abs(lo_[0]) < 2.2 and abs(hi_[0]) < 2.2 and lo_[1] > 9.3 and hi_[1] < 14.2 and lo_[2] > -4.6 and hi_[2] < 0.0
 
 
-tw = bmesh.new()                                                      # every skin part round the cockpit, not only those
-for o in [o for o in MESHES if o.name != "canopy" and not in_cockpit(o)]:   # under the panes (the main skin, the frames)
+tw = bmesh.new()                                                      # the skin under the panes (twinning the main skin too
+for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_PANES]:   # put its twins outside the nose's
+    # own skin, which sits a little inside it: they darkened its baked shading in triangles)
     b_ = bmesh.new(); b_.from_mesh(o.data)
     bmesh.ops.delete(b_, geom=[f for f in b_.faces if not (9.9 < f.calc_center_median().y < 13.9
                                                           and f.calc_center_median().z > -4.6)], context="FACES")
     me_ = bpy.data.meshes.new("t"); b_.to_mesh(me_); b_.free(); tw.from_mesh(me_); bpy.data.meshes.remove(me_)
+bmesh.ops.remove_doubles(tw, verts=tw.verts, dist=1e-4)             # welded: only true edges are open
 bmesh.ops.reverse_faces(tw, faces=tw.faces); tw.normal_update()
-rim = [(e.verts[0], e.verts[1]) for e in tw.edges if e.is_boundary]  # the twins' open edges (round the panes' openings)
+glass_ = [o for o in bpy.context.scene.objects if o.name == "canopy"][0]
+gl_bvh = BVHTree.FromObject(glass_, bpy.context.evaluated_depsgraph_get())
+def near_glass(e):                                                    # an open edge round a pane's opening
+    hit = gl_bvh.find_nearest((e.verts[0].co + e.verts[1].co) / 2)
+    return hit[0] is not None and hit[3] < 0.08
+rim = [(e.verts[0], e.verts[1]) for e in tw.edges if e.is_boundary and near_glass(e) and not os.environ.get("NORIMS")]
 was = {v: v.co.copy() for e in rim for v in e}
 for v in tw.verts:
     v.co += v.normal * 0.015

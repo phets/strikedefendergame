@@ -24,16 +24,20 @@ adoption tool packs it.
 
 ## The file
 
-- **`c130.glb`:** three levels under the root `c130`: near 39,996, middle 5,044 and far 1,290 triangles. The near
+- **`c130.glb`:** three levels under the root `c130`: near 39,989, middle 4,427 and far 1,551 triangles. The near
   level is given 40,000, as the other large aircraft. At 18,000 the simplification opened the skin ahead of the
   sponsons and round the windows. At 32,000 it let the cockpit's inside twins drift off the skin round the windscreen.
   The far level is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
 - **The cockpit closed from inside:** the game draws one side of each face.
-  - Every skin part round the cockpit gets a dark twin 1.5 cm inside it, facing in.
-  - Each open edge of the twins, round the panes' openings, gets a rim back to its skin's edge.
+  - The skin under the panes (the nose's FrontHead1 and Meshes3191) gets a dark twin 1.5 cm inside it, facing in.
+  - The twins are welded. Each open edge within 8 cm of the glass, round the panes' openings, gets a rim back to its
+    skin's edge, drawn from both sides: before the rims, rays from inside slipped sideways into the gap there. Rims
+    on every open edge (the twins unwelded) broke the nose's shading into triangles.
   - The cockpit's own parts are drawn from both sides.
-  - The canopy sweep (`assets/aircraft/tools/canopy_sweep.py`) finds at worst 7 rays of about 630 in a side view
-    that show the sky through the frames, down from 29.
+  - Twinning the main skin as well put its twins out through the nose's own skin, which sits a little inside it, so
+    the main skin has none.
+  - The canopy sweep (`assets/aircraft/tools/canopy_sweep.py`): at worst 5 rays of about 630 in a side view show the
+    sky through the frames, down from 29.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
 - **Hinges:** each node turns about its own +X within `extras.hingeLimits`.
 
