@@ -30,6 +30,8 @@ import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { SUMMITS, summit } from '../houses/summit';
+import { landmarkFalls, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
+import type { LoosePuff } from '../units/smoke';
 import { steadyShadowPass } from './steadyShadowPass';
 import { column } from '../units/column';
 import { tracks } from '../ground/tracks';
@@ -190,6 +192,8 @@ export interface LookScene {
   overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   /** How far round the patch's middle the world's far ground reaches (a square), m: what the sand table shows of it. */
   reach: number;
+  /** The landmarks' falls moved to `now` (the battle's wall clock, s): their dust's puffs (landmarkFall.ts). */
+  landmarkDust(now: number): LoosePuff[];
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -355,6 +359,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   }
   // (The drawn roofs' tops: none until the houses are built.)
   let roofTopAt: (x: number, y: number) => number | null = () => null;
+  /** The landmarks' falls (landmarkFall.ts), when the patch has a landmark. */
+  let falls: LandmarkFalls | null = null;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -376,7 +382,18 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
     const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
     await s.step?.();
-    if (top) v.group.add(top.place(bilinear));
+    const summitGroup = top ? top.place(bilinear) : null;
+    if (summitGroup) v.group.add(summitGroup);
+    // The landmarks' falls until each has a collapse of its own (landmarkFall.ts): the village's landmark (Geisa's church,
+    // its footprint the town's ring) and each of the summit's structures (by its box). `window.__landmarks` fells one.
+    const mark = v.group.getObjectByName('landmark'), ring = town.landmark?.ring.map(([dx, dy]) => [town.landmark!.x + dx, town.landmark!.y + dy] as [number, number]);
+    const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o }))];
+    if (fallable.length) {
+      falls = landmarkFalls(fallable, bilinear);
+      scene.add(falls.group);
+      const f = falls;
+      (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, performance.now() / 1000), at: (t: number | null) => f.at(t) };
+    }
     scene.add(v.group, hg);
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
@@ -456,7 +473,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { landmarkDust: (now: number) => falls?.update(now) ?? [], footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
