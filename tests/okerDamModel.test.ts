@@ -11,14 +11,14 @@ const FILE = 'assets/landmarks/oker-dam-1956/oker.glb';
 const NODES = ['wall', 'spillway', 'basin', 'winch_house'];
 
 describe('the Oker dam of 1985', () => {
-  it('has each structure as one mesh under 3,500 triangles, with its place from the crest\'s middle', async () => {
+  it('has each structure as one mesh under 4,000 triangles, with its place from the crest\'s middle', async () => {
     const root = (await new NodeIO().read(FILE)).getRoot();
     const top = root.listNodes().find(n => n.getName() === 'okerdam')!;
     expect(top.listChildren().map(n => n.getName()).sort()).toEqual([...NODES].sort());
     for (const n of top.listChildren()) {
       const prims = n.getMesh()!.listPrimitives();
       expect(prims).toHaveLength(1);
-      expect(prims[0]!.getIndices()!.getCount() / 3).toBeLessThan(3500);
+      expect(prims[0]!.getIndices()!.getCount() / 3).toBeLessThan(4000);
       expect((n.getExtras() as { at: number[] }).at).toHaveLength(2);
     }
   });

@@ -53,28 +53,41 @@ def streaks(h, w, amount, density=0.05):
     return blur(out, 1) * amount
 
 
-# ---- the downstream face (512 x 512 px, 32 m): the smooth board-formed concrete of 1954-56, pale buff-grey, its 1.5 m
-# lifts and fainter board lines, dark streaks running down from the crest's brackets
-d = region("downstream", 0, 0, 512, 512, (32, 32))
-d[:] = rgb((170, 165, 152)) * (1 + noise(512, 512, 10, 0.12))[..., None]
-d *= (1 + noise(512, 512, 2, 0.05))[..., None]
-lift = (np.arange(512) % 24) < 1                                       # 16 px a metre: a lift line every 1.5 m
-d[lift] *= 0.88
-d[(np.arange(512) % 8) < 1] *= 0.96                                   # the boards, 0.5 m
-run = streaks(512, 512, 0.35, 0.05)
-d[:] = d * (1 - run[..., None]) + rgb((62, 66, 52)) * run[..., None] * 0.9
-moss = np.clip(noise(512, 512, 14, 1.0), 0, 1) * 0.35
-d[:] = d * (1 - moss[..., None]) + rgb((88, 92, 66)) * moss[..., None]
+# ---- the downstream face, two 32 m tiles one above the other (512 x 512 px each, 16 px a metre): "downstream" from
+# the crest down, "downstream_low" below 32 m, painted as one 64 m strip. The photos: pale board-formed concrete of
+# 1954-56, each 1.5 m pour its own tone in horizontal bands with a dark line between, faint 0.5 m boards, regular
+# drip streaks from the brackets under the crest (every 4.7 m) and others, greyer and browner toward the foot
+H_, W_ = 1024, 512
+f = np.ones((H_, W_, 3), np.float32) * rgb((184, 178, 164))
+f *= (1 + noise(H_, W_, 14, 0.08))[..., None] * (1 + noise(H_, W_, 2, 0.04))[..., None]
+pours = np.arange(H_) // 24
+f *= (1 + rng.normal(0, 0.045, pours.max() + 1)[pours])[:, None, None]   # each pour's own tone
+f[(np.arange(H_) % 24) < 2] *= 0.8                                    # the pour lines
+f[(np.arange(H_) % 8) < 1] *= 0.95                                    # the boards
+f[:, (np.arange(W_) % 240) < 2] *= 0.82                               # the block joints, 15 m
+run = np.zeros((H_, W_), np.float32)
+for x in list(range(30, W_, 75)) + list(np.nonzero(rng.random(W_) < 0.05)[0]):   # under the brackets, and others
+    wd = int(rng.integers(2, 5)); k = rng.uniform(0.5, 1.0); ln = int(H_ * rng.uniform(0.25, 0.9))
+    run[:ln, x:x + wd] = np.maximum(run[:ln, x:x + wd], (k * np.linspace(1.0, 0.2, ln))[:, None])
+run = blur(run, 2)
+f = f * (1 - 0.45 * run[..., None]) + rgb((84, 82, 74)) * 0.45 * run[..., None]
+f *= np.linspace(1.0, 0.8, H_)[:, None, None]                         # greyer toward the foot
+low = np.linspace(0, 1, H_)[:, None] ** 2 * np.clip(noise(H_, W_, 24, 1.5) + 0.5, 0, 1) * 0.35
+f = f * (1 - low[..., None]) + rgb((112, 98, 78)) * low[..., None]     # the brown stain low down
+f[:16] *= 0.8                                                         # under the crest's overhang
+region("downstream", 0, 0, 512, 512, (32, 32))[:] = f[:512]
+region("downstream_low", 512, 0, 512, 512, (32, 32))[:] = f[512:]
 
-# ---- the upstream face (512 x 512 px, 32 m): the same concrete, cleaner, its lifts, a few streaks
-u = region("upstream", 512, 0, 512, 512, (32, 32))
-u[:] = rgb((176, 172, 160)) * (1 + noise(512, 512, 8, 0.08))[..., None]
-u[(np.arange(512) % 24) < 1] *= 0.88
-u[:] = u * (1 - streaks(512, 512, 0.35, 0.03)[..., None])
+# ---- the upstream face (512 x 128 px, 32 x 8 m): mostly under the lake; its pours, the waterline's dark band
+u = region("upstream", 256, 896, 512, 128, (32, 8))
+u[:] = rgb((176, 170, 156)) * (1 + noise(128, 512, 8, 0.06))[..., None]
+u[(np.arange(128) % 24) < 2] *= 0.82
+u[26:128] *= np.linspace(0.75, 0.55, 102)[:, None, None]              # wet and stained below the waterline
 
 # ---- the crest (256 x 256, 8 m): the parapets' tops and sides, worn grey with the coping's joints every 2.5 m
 c = region("crest", 0, 512, 256, 256, (8, 8))
-c[:] = rgb((176, 174, 166)) * (1 + noise(256, 256, 4, 0.08))[..., None]
+c[:] = rgb((168, 164, 152)) * (1 + noise(256, 256, 4, 0.10))[..., None]
+c *= np.linspace(1.0, 0.8, 256)[:, None, None]
 c[:, (np.arange(256) % 80) < 2] *= 0.7
 c *= (1 - 0.15 * np.clip(noise(256, 256, 2, 1.0), 0, 1))[..., None]
 w_ = region("walk", 256, 512, 256, 256, (8, 8))                       # the crest's walk: dark asphalt, a pale edge
@@ -100,7 +113,6 @@ flat = {"window": (34, 38, 44), "steel": (70, 74, 74), "dark": (40, 40, 38), "wh
         "red": (176, 40, 36), "gold": (210, 170, 40), "black": (24, 24, 24), "fence": (110, 116, 108),
         "water": (40, 52, 56), "moss": (78, 86, 60), "rock": (112, 110, 104), "recess": (98, 96, 90)}
 for k, (name, col) in enumerate(flat.items()):
-    x0, y0 = 256 + (k % 12) * 64 if k < 12 else 256, 768 + (k // 12) * 64
     x0 = 256 + (k % 8) * 64; y0 = 768 + (k // 8) * 64
     cell = region(name, x0, y0, 64, 64, (1, 1))
     cell[:] = rgb(col) * (1 + noise(64, 64, 3, 0.04))[..., None]

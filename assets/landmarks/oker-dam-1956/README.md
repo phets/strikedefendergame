@@ -15,19 +15,22 @@ their sources and estimates, and the 47 reference photos are in the notes: `grap
     root's `extras.lat` and `extras.lon` are that point. Each node's `extras.at` (metres east, north) and `extras.z`
     (up) give its origin from there, so the file previews as the whole dam. `extras.chordBearing` is the line from the
     crest's west end to its east end.
-  - **The foot:** the wall reaches down to the game's ground (`areas/harz-1985/patch-okerdam`, read by the generator)
-    and 3 m into it, and at the spillway to the stilling basin's 353 m. The patch's ground fills the valley against the
-    downstream face to about 390 m: carve it there to show the face's lower part, the spillway's foot and the basin.
+  - **The foot:** the wall goes down to the stilling basin's floor, 353 m NN, all along its length: a thin curved slab
+    with a steep downstream face, its ends buried in the hillsides. The patch's ground
+    (`areas/harz-1985/patch-okerdam`) once filled the valley against the face to about 390 m; with the valley carved to
+    the basin the whole face shows.
 - **Material:** one, `okerdam`, roughness 0.9, on a 1024 atlas (`oker_albedo.png`) painted by `tools/paint_atlas.py`
   for a view from 300 to 1,500 m.
-  - **Surfaces:** the pale board-formed concrete with its 1.5 m lifts and streaks, the parapets' grey, the road's
-    asphalt, the siphons' dark racks, the bay's darker panel, the winch house's pale walls and dark roof, flat cells.
+  - **Surfaces:** the downstream face as one 64 m strip in two 32 m tiles (`downstream` above, `downstream_low`
+    below 32 m): pale board-formed concrete, each 1.5 m pour its own tone in horizontal bands, the 15 m block joints,
+    drip streaks under the crest's brackets every 4.7 m, greyer and browner toward the foot. Then the parapets' grey,
+    the road's asphalt, the siphons' dark racks, the bay's darker panel, the winch house's pale walls and dark roof.
   - **Layout:** `oker_atlas.json` gives each region's rectangle and the metres it covers; faces map by size in metres
     and are cut at the 32 m tiles' edges, so lifts run on level from face to face.
 
 | Node | What | Height | Triangles |
 |---|---|---|---|
-| `wall` | the curved wall along OSM's crest, 65 stations: the 8 m crest road between 1 m parapets with the footway's kerb, the vertical upstream face, the downstream face plumb then sweeping out to its foot; the plazas where the arch meets its wings | 64 m over the basin, 75 m over the foundation | 3,064 |
+| `wall` | the curved wall along OSM's crest, 65 stations: the 8 m crest road between 1 m parapets with the footway's kerb, the vertical upstream face, the downstream face plumb then its foot's short sweep out; the safety nets' steel arms every 9.4 m along the arch under the downstream parapet, the net's edge hanging between their tips | 65 m over the basin, 75 m over the foundation | 3,784 |
 | `spillway` | the siphon spillway: the recessed bay with its dark upper panel between two cheeks, its head over the outlets, three dividers between four chutes, the ski jump at the foot; on the lake side the intake racks under their hood | 66 m | 416 |
 | `basin` | the stilling basin at 353 m NN: 22 m wide, 120 m of it running north-north-west with its two weirs; the outlet house beside its head | 7 m | 96 |
 | `winch_house` | the winch house of the intake on the east shore: a pale tower, its window band under a flat roof, the inclined intake's rails into the lake | 12 m | 72 |

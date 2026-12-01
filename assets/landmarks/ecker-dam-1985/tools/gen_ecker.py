@@ -22,7 +22,7 @@ from mathutils import Matrix, Vector
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else os.path.join(os.path.dirname(__file__), "..")
 ATL = json.load(open(os.path.join(OUT, "ecker_atlas.json")))["regions"]
-TEXTURED = ("downstream", "upstream", "crest", "walk", "brick", "render", "slate")
+TEXTURED = ("downstream", "downstream_low", "chute", "upstream", "crest", "walk", "brick", "render", "slate")
 
 # ---------------------------------------------------------------- the measures
 CREST_LEN = 235.0                                                     # m (Harzwasserwerke)
@@ -183,6 +183,18 @@ def cut(t):
         bmesh.ops.bisect_plane(t, geom=list(t.verts) + list(t.edges) + list(t.faces), plane_co=to_world(float(s_), 0, 0),
                                plane_no=(float(AXIS[0]), float(AXIS[1]), 0.0))
 
+def add_by(t, choose):
+    """Mesh `t` into the node, each face mapped onto the region `choose(face)` names."""
+    me = bpy.data.meshes.new("w"); t.to_mesh(me); t.free()
+    probe = bmesh.new(); probe.from_mesh(me); probe.normal_update()
+    kinds = [choose(f) for f in probe.faces]; probe.free()
+    for k in sorted(set(kinds)):
+        b_ = bmesh.new(); b_.from_mesh(me); b_.faces.ensure_lookup_table()
+        bmesh.ops.delete(b_, geom=[f for f, k_ in zip(b_.faces, kinds) if k_ != k], context="FACES")
+        add(b_, k)
+    bpy.data.meshes.remove(me)
+
+
 # ---------------------------------------------------------------- 1. the wall: the gravity section along the crest
 begin()
 SPILL = (S_RIVER - 12.5, S_RIVER + 12.5)                              # the overflow bay over the old bed, 25 m
@@ -205,21 +217,24 @@ for r0, r1 in zip(rings, rings[1:]):
 t.faces.new(list(reversed(rings[0]))); t.faces.new(rings[-1])
 bmesh.ops.recalc_face_normals(t, faces=t.faces)
 cut(t)
-# the faces' own kinds: the upstream face, the downstream face, the crest's walk
-tmp_kinds = {}
-me_ = bpy.data.meshes.new("w"); t.to_mesh(me_); t.free()
-for kind in ("upstream", "downstream", "walk"):
-    b_ = bmesh.new(); b_.from_mesh(me_)
-    def keep(f):
-        n = f.normal; lake = Vector((float(LAKE[0]), float(LAKE[1]), 0.0))
-        if kind == "walk":
-            return n.z > 0.9
-        if kind == "upstream":
-            return n.dot(lake) > 0.9
-        return n.z <= 0.9 and n.dot(lake) <= 0.9
-    bmesh.ops.delete(b_, geom=[f for f in b_.faces if not keep(f)], context="FACES")
-    add(b_, kind)
-bpy.data.meshes.remove(me_)
+# the faces' own kinds: the upstream face; the downstream face, its lower 32 m tile darker and its chute between the
+# ribs stepped; the crest's walk
+lake_ = Vector((float(LAKE[0]), float(LAKE[1]), 0.0))
+
+
+def kind_of(f, chute=True):
+    n = f.normal; c = f.calc_center_median()
+    if n.z > 0.9:
+        return "walk"
+    if n.dot(lake_) > 0.9:
+        return "upstream"
+    s_ = c.x * float(AXIS[0]) + c.y * float(AXIS[1])
+    if chute and SPILL[0] + 0.8 < s_ < SPILL[1] - 0.8:
+        return "chute"
+    return "downstream_low" if c.z < -32.0 else "downstream"
+
+
+add_by(t, kind_of)
 # the parapets along the crest: the upstream one heavier, with its coping overhanging the lake; the downstream one;
 # the spillway bay's upstream side open over the overflow (its weir's dark rollers under a deck on piers)
 for s0, s1 in ((-CREST_LEN / 2, SPILL[0]), (SPILL[1], CREST_LEN / 2)):
@@ -254,7 +269,7 @@ for s_ in SPILL:
             vs.append(t.verts.new(to_world(s_ + ds, u - ri, z)))
     bmesh.ops.convex_hull(t, input=t.verts)
     bmesh.ops.delete(t, geom=[g for g in t.verts if not g.link_faces], context="VERTS")
-    add(t, "downstream")
+    cut(t); add_by(t, lambda f: kind_of(f, chute=False))
 finish("wall", (0.0, 0.0), 0.0, {"length": CREST_LEN, "height": HEIGHT, "bearing": round(BEARING, 1),
        "about": "the concrete gravity wall of 1939-43: a vertical upstream face, the 2 m crest at 559.00 m NN between its "
                 "parapets, the downstream face at 0.66, two ribs flanking the overflow's chute; the overflow bay over the old bed, 25 m"})
