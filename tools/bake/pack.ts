@@ -23,6 +23,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { delimiter, dirname, join } from 'node:path';
@@ -106,16 +107,17 @@ export function packImage(input: string, output: string, kind: 'normal' | 'colou
 const VEHICLE_TEXELS = 1024;
 
 /** Everything the look pages draw, packed into packed/: the files, their sources' sizes and theirs. */
-export async function packAll(): Promise<{ out: string; from: string[]; before: number; after: number }[]> {
+export async function packAll(): Promise<{ out: string; from: string[]; before: number; after: number; sha256?: Record<string, string> }[]> {
   // (Stopped at once, before anything is written, if toktx is missing: gltf-transform's own error says only that a
   // command failed.)
   if (!toktxDir()) throw new Error(NO_TOKTX);
-  const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number }[] = [];
+  const size = (f: string) => statSync(f).size, rows: { out: string; from: string[]; before: number; after: number; sha256?: Record<string, string> }[] = [];
   const tex = (species: string) => readdirSync('assets/trees/textures').filter(f => f.startsWith(`${species}_`) && !f.endsWith('.json')).map(f => `assets/trees/textures/${f}`);
   const model = async (out: string, ins: string[], normals: 'uastc' | 'etc1s' | 'none', extra: string[], texels?: number) => {
     await packModel(ins, out, normals, texels, SMOKE[out.replace(/^.*\/|\.glb$/g, '')]?.smoke);
     const from = [...ins, ...extra].filter(f => { try { statSync(f); return true; } catch { return false; } });
-    rows.push({ out, from, before: from.reduce((s, f) => s + size(f), 0), after: size(out) });
+    // (Each source's hash: a shot tool refuses a packed model its checkout's sources no longer match: tools/packedFresh.mjs.)
+    rows.push({ out, from, before: from.reduce((s, f) => s + size(f), 0), after: size(out), sha256: Object.fromEntries(from.map(f => [f, createHash('sha256').update(readFileSync(f)).digest('hex')])) });
   };
   for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
