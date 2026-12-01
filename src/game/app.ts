@@ -146,6 +146,10 @@ declare global {
       /** The camera wholly as given (the water look study's frames, tools/waterShots.mjs): its point, turn, tilt and
        * distance. */
       lookFrom(c: CameraState): void;
+      /** The camera as it is now (its point, turn, tilt and distance: the trees' pictures, tools/treeShots.mjs). */
+      cameraNow(): CameraState;
+      /** Each tree variant's stand-in against its tree, as drawn and turned over (the check's: upright beats turned). */
+      standInsUpright(): Promise<{ upright: number; flipped: number }[]>;
       /** The last frame's GPU time, ms, or null (only with `?gputime` in development: the timestamps cost on some
        * drivers). */
       gpuMs(): number | null;
@@ -574,6 +578,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     buyNow(id) { const a = BALANCE.assets.find(q => q.id === id); if (!a) return false; battle.arriving.push({ asset: a, at: battle.time }); return true; },
     leadIn(seconds, aa) { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && (!aa || !!typeOf(BALANCE, w).aa)); if (!v) return null; const p = placeIn(battle, BALANCE, v, seconds); return { x: p.x, y: p.y }; },
     lookFrom(c) { Object.assign(camera, { at: { ...c.at }, az: c.az, el: c.el, dist: c.dist }); },
+    cameraNow: () => ({ ...camera, at: { ...camera.at } }),
+    standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
     gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
