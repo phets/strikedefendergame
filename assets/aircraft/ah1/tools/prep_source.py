@@ -267,13 +267,13 @@ ys = gl[:, 1]
 # showed through): every skin face round the cockpit (the frames, the sills, the sides above the floor) gets a twin
 # facing in, dark; and the tub below the sills is a box drawn inside out (its floor and walls face in)
 fb = bmesh.new(); fb.from_mesh(made["fuselage"]); fb.faces.ensure_lookup_table()
-round_ = [f for f in fb.faces if float(ys.min()) - 0.15 < f.calc_center_median().y < float(ys.max()) + 0.15
-          and f.calc_center_median().z > SILL - 0.35 and abs(f.calc_center_median().x) < 0.6]
+round_ = [f for f in fb.faces if float(ys.min()) - 0.15 < f.calc_center_median().y < float(ys.max()) + 0.8   # (the nose's well)
+          and f.calc_center_median().z > SILL - 1.3 and abs(f.calc_center_median().x) < 0.6]   # down to the belly
 twins = bmesh.ops.duplicate(fb, geom=round_)["geom"]
 twins = [g for g in twins if isinstance(g, bmesh.types.BMFace)]
 bmesh.ops.reverse_faces(fb, faces=twins); fb.normal_update()
-for v in {v for f in twins for v in f.verts}:                         # 4 mm in: not welded to the skin by the adoption
-    v.co += v.normal * 0.004
+for v in {v for f in twins for v in f.verts}:                         # 0.6 mm in: not welded to the skin by the adoption
+    v.co += v.normal * 0.0006
 for f in twins:
     f.material_index = 3                                              # cockpit_dark (appended below)
 fb.to_mesh(made["fuselage"]); fb.free(); print("cabin: inner twins", len(twins))
@@ -286,6 +286,34 @@ bmesh.ops.translate(tb, vec=[(l + h) / 2 for l, h in zip(lo_, hi_)], verts=g["ve
 bmesh.ops.recalc_face_normals(tb, faces=tb.faces); bmesh.ops.reverse_faces(tb, faces=tb.faces)   # inside out
 tm = bpy.data.meshes.new("cabin"); tb.to_mesh(tm); tb.free(); tm.materials.append(bpy.data.materials.get("cockpit_dark") or bpy.data.materials.new("cockpit_dark"))
 bpy.context.scene.collection.objects.link(bpy.data.objects.new("cabin", tm))
+# the cabin's ends closed: the aft bulkhead behind the pilot's seat (the owner saw the light through the gaps behind
+# it) and the gunner's instrument panel under the windscreen
+def wall(name, yb, z_top):
+    """A dark wall across the cabin at yb: the fuselage's and canopy's section there, 5 mm in from the skin, from the
+    belly to z_top (the roof's when None), a closed slab (drawn from both sides)."""
+    sec = np.concatenate([np.array([p_.co[:] for p_ in made[n_].vertices]) for n_ in ("fuselage", "canopy")])
+    sec = sec[np.abs(sec[:, 1] - yb) < 0.06]
+    z0, z1 = float(sec[:, 2].min()) + 0.01, (float(sec[:, 2].max()) - 0.01) if z_top is None else z_top
+    rows = []
+    for z in np.linspace(z0, z1, 48):                                 # (fine: a coarse outline leaves slits at the sides)
+        band = sec[(np.abs(sec[:, 2] - z) < 0.03) & (np.abs(sec[:, 0]) < 0.55)]   # the cabin's skin (not the wings' roots)
+        if len(band):
+            rows.append((z, max(0.02, float(np.abs(band[:, 0]).max()) - 0.005)))   # to the skin's twins
+    bb = bmesh.new()
+    f_ = bb.faces.new([bb.verts.new((w, yb, z)) for z, w in rows] + [bb.verts.new((-w, yb, z)) for z, w in reversed(rows)])
+    bmesh.ops.triangulate(bb, faces=[f_]); bb.normal_update()
+    bmesh.ops.reverse_faces(bb, faces=[f for f in bb.faces if f.normal.y < 0])   # its front faces forward
+    bmesh.ops.solidify(bb, geom=list(bb.faces), thickness=0.002)      # a closed slab 2 mm thick, its rims too: no open
+    bmesh.ops.recalc_face_normals(bb, faces=bb.faces)                 # edge for a grazing ray to slip past
+    me_ = bpy.data.meshes.new(name); bb.to_mesh(me_); bb.free(); me_.materials.append(bpy.data.materials.get("cockpit_dark"))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me_))
+    print(name, "at y", round(yb, 3), "rows", len(rows), "z", round(z0, 3), round(z1, 3))
+
+
+wall("bulkhead", float(ys.min()) - 0.02, None)                        # behind the glass's aft edge, belly to roof
+wall("panel", SEATS[0][1] + 0.47, 0.45)                                # the gunner's instrument panel, below his view
+front_ = gl[gl[:, 1] > float(ys.max()) - 0.12]                        # the nose's well closed under the windscreen's foot
+wall("well", float(ys.max()) - 0.06, float(front_[:, 2].min()) - 0.005)
 for who, y in SEATS:
     hz = roof(y) - 0.1 - 0.17
     print("crew", who, "head at y", y, "z", round(hz, 3), "glass above", round(roof(y), 3), "sill", round(SILL, 3))
