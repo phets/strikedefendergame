@@ -108,6 +108,8 @@ interface TableHook {
   ready: boolean; builtMs?: number; rung: number; lamp: StartLamp; view: 'table' | 'room' | 'seat';
   pick(id: string | null): void; start(id: string): void; dive(id: string): Promise<Handover | null>;
   room(): void; seat(k: number): void; unlock(k: number): void;
+  /** A result opening seat `k` rehearsed up to its unlocking (made ready and warmed as behind the result); when done. */
+  afterResult?(k: number): Promise<number>;
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
 }
@@ -957,6 +959,14 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     paces: () => paces.splice(0),
     seat: toSeat,
     unlock: (k: number) => unlockBeat(k),
+    // (A result opening seat `k` rehearsed, its battle left out: the seat locked as takeOn locks it, made ready and the
+    // room warmed as prepare() does behind the result, then its unlocking played as open() plays it.)
+    afterResult: async (k: number) => {
+      seats = seats.map((q, j) => (j === k ? { ...q, state: 'locked' } : q));
+      await readyToOpen(k);
+      await warmRoom();
+      return performance.now();
+    },
     project: (x: number, y: number) => { const v = s!.world(s!.relief.at(x, y, 0, s!.relief.mesh.scale.y * EXAGGERATION)).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
     camera: () => ({ dist: camera.position.distanceTo(lookNow) / s!.relief.scale, el: Math.asin((camera.position.y - lookNow.y) / camera.position.distanceTo(lookNow)), fov: camera.fov, aspect: camera.aspect, ex: s!.relief.mesh.scale.y }),
     at: (sec: number | null) => { held = sec; },
@@ -1005,13 +1015,18 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   let preparing: Promise<void> | null = null;
   /** The table built behind the result, and one frame drawn (prepare). */
   const prepareNow = async (o: Pick<TableOpening, 'models' | 'focus'>) => {
-    takeOn(o);
+    const opened = takeOn(o);
     if (!room) await build();
+    await readyToOpen(opened);
     // The room drawn through its real chain into a target never shown, a few meshes a frame (Rendering's warmInSlices,
     // the battle world's way): its shaders made now, behind the result, not in open()'s first frames; in one draw, three's
     // node building held a frame 100 to 150 ms.
     await warmRoom();
   };
+  /** The chapter a result opens (seat `opened`, -1 none) made ready behind the result: its table and its relief made
+   * now, its shaders with the room's, so its unlocking plays at once (made only when its unlock was asked, a cold seat
+   * held the unlock 2.4 s for Lübeck and 3.3 s for the Harz, frames to 600 ms, 2026-12-01). */
+  const readyToOpen = async (opened: number) => { if (opened >= 0) await ensureSeat(opened); };
   /** The room's textures sent and its shaders made, a slice a frame, off the screen (prepare(), and the page's first
    * table behind the loading screen). */
   // (Declared as functions: the first table calls them before this point.)
