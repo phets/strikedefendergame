@@ -23,11 +23,11 @@ export interface FloodPlayback { mesh: THREE.Mesh; update(now: number): void; by
 
 /** The flood whose frames are at `binUrl` and description at `jsonUrl`, on the drawn ground `groundAt`; null on any patch
  * but its own (`box`). */
-export async function floodPlayback(binUrl: string, jsonUrl: string, groundAt: (x: number, y: number) => number, box: { x0: number; y0: number; size: number }): Promise<FloodPlayback | null> {
+export async function floodPlayback(binUrl: string, jsonUrl: string, bedUrl: string, groundAt: (x: number, y: number) => number, box: { x0: number; y0: number; size: number }): Promise<FloodPlayback | null> {
   const meta = (await (await fetch(jsonUrl)).json()) as FloodMeta;
   // (Only on its own patch.)
   if (meta.box.x0 !== box.x0 || meta.box.y0 !== box.y0 || meta.box.size !== box.size) return null;
-  const bytes = new Uint8Array(await (await fetch(binUrl)).arrayBuffer());
+  const bytes = new Uint8Array(await (await fetch(binUrl)).arrayBuffer()), bed = new Float32Array(await (await fetch(bedUrl)).arrayBuffer());
   const n = meta.n, cells = n * n, frameBytes = cells * 4;
   // One texture a frame slot: depth (m) and the speed (m/s), both as floats (half floats would do).
   const slot = () => { const t = new THREE.DataTexture(new Float32Array(cells * 4), n, n, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
@@ -37,13 +37,15 @@ export async function floodPlayback(binUrl: string, jsonUrl: string, groundAt: (
     for (let c = 0; c < cells; c++) { px[4 * c] = d[c]! / 100; px[4 * c + 1] = Math.hypot(u[c]!, v[c]!) / 4; }
     t.needsUpdate = true;
   };
-  // The surface: a grid over the patch, each vertex on the drawn ground (an attribute: three's +y up, −z north).
+  // The surface: a grid over the patch, each vertex on the ground the water ran on (the solver's bed: the reservoir's
+  // estimated bottom and the breach, below the drawn ground there; elsewhere the drawn ground), an attribute.
   const size = meta.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.getAttribute('position') as THREE.BufferAttribute, ground = new Float32Array(pos.count);
   for (let k = 0; k < pos.count; k++) {
     const x = meta.box.x0 + size / 2 + pos.getX(k), y = meta.box.y0 + size / 2 - pos.getZ(k);
-    ground[k] = groundAt(x, y);
+    const i = Math.round((x - meta.box.x0) / meta.cell), j = Math.round((y - meta.box.y0) / meta.cell), b = bed[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
+    ground[k] = b !== undefined && b < groundAt(x, y) - 0.5 ? b : groundAt(x, y);
   }
   geo.setAttribute('ground', new THREE.BufferAttribute(ground, 1));
   const blend = uniform(0), A = texture(a, uv()), B = texture(b, uv());

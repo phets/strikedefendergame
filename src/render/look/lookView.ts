@@ -212,7 +212,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   signal?.throwIfAborted();
   // (The marks read the water below, isWater, when they draw: a hit there leaves no scorch.)
   // (The flood prototype, `?flood`: the Ecker valley's offline dam-break played back on its patch; floodPlayback.ts.)
-  const flood = new URLSearchParams(location.search).has('flood') ? await floodPlayback(new URL('../../../packed/flood/flood.bin', import.meta.url).href, new URL('../../../packed/flood/flood.json', import.meta.url).href, heightAt, patch.box).catch(e => { console.warn(`the flood did not load: ${String(e)}`); return null; }) : null;
+  const flood = new URLSearchParams(location.search).has('flood') ? await floodPlayback(new URL('../../../packed/flood/flood.bin', import.meta.url).href, new URL('../../../packed/flood/flood.json', import.meta.url).href, new URL('../../../packed/flood/bed.bin', import.meta.url).href, heightAt, patch.box).catch(e => { console.warn(`the flood did not load: ${String(e)}`); return null; }) : null;
   if (flood) scene.add(flood.mesh);
   const marks = groundMarks(scene, heightAt, isAntiAir, (x, y) => isWater(x, y)), markers = unitMarkers(scene, heightAt, isAntiAir), smokes = smoke(scene, heightAt, look.sun, (balance as { column: { hurt?: HurtCuts } }).column.hurt);
   // The player's positions as defended places (their roadblocks where the roads cross their edges), one each by id:

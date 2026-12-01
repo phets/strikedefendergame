@@ -13,7 +13,10 @@ Written:
 - `<out>/arrival.bin`: the rules' table, 10 m cells: when the water first stands RULES_WET m deep there (uint16, s;
   65535 never) and how deep it ever stands (uint16, cm).
 
-    python tools/flood/damBreak.py <out folder> [seconds, 600]
+- `<out>/bed.bin`: the ground the water ran on (the reservoir's estimated bed, the breach), m, float32, the frames' cells:
+  the picture draws the water's surface on it, not on the drawn ground.
+
+    python tools/flood/damBreak.py <out folder> [seconds, 600]      (seconds 0: the bed alone)
 """
 import json
 import sys
@@ -29,6 +32,11 @@ LEVEL = 553.7           # the 1985 reservoir's level, m NN (tools/bake/dams.ts f
 BED_SLOPE, BED_MAX = 0.35, 50.0  # the reservoir's estimated bed: deeper by this per metre from its shore, to at most this
 FRAME_S, OUT_STEP = 2.0, 8       # the saved frames' interval, s, and cell, m
 RULES_STEP, RULES_WET = 10, 0.3  # the rules' table's cell, m, and the depth that counts as arrived, m
+# The dam's footprint (OpenStreetMap way 32790672, m in the area frame), and the breach: the ground within BREACH_PAD m of
+# it cut down to the valley's floor below it, BREACH_FLOOR m NN (the survey's model has the wall in it as a bank; left so,
+# the water only spilled over its low points, 0.4 of 9.3 million m3 in ten minutes).
+DAM = [(-824.4, 6692.5), (-835.1, 6679.4), (-836.4, 6680.8), (-837.5, 6682.1), (-833.6, 6687), (-821.7, 6711.4), (-809.5, 6750.8), (-779.5, 6807.4), (-766.7, 6821), (-719.1, 6842.8), (-704.9, 6849.5), (-692.1, 6853.8), (-689.9, 6851.4), (-695.8, 6845.3), (-724, 6811.1), (-739.7, 6793.1), (-732.4, 6786.8), (-736.2, 6782.4), (-741.5, 6776), (-748.8, 6782), (-776.6, 6749.4), (-802.8, 6718.4), (-824.4, 6692.5)]
+BREACH_PAD, BREACH_FLOOR = 25.0, 506.0
 
 
 def load(patch):
@@ -41,6 +49,24 @@ def load(patch):
     # The water mask onto the heights' cells (every other weight cell).
     water = water[:: step // pj["edges"]["step"], :: step // pj["edges"]["step"]][:n, :n]
     return pj, z, water, step
+
+
+def breach(z, box, step):
+    """The ground under the dam's footprint and BREACH_PAD m round it cut to BREACH_FLOOR (a full breach)."""
+    n = z.shape[0]
+    xs = box["x0"] + np.arange(n) * step
+    ys = box["y0"] + np.arange(n) * step
+    X, Y = np.meshgrid(xs, ys)
+    d = np.full(z.shape, np.inf)
+    for (ax, ay), (bx, by) in zip(DAM[:-1], DAM[1:]):
+        dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy
+        if L2 < 1e-9:
+            continue
+        t = np.clip(((X - ax) * dx + (Y - ay) * dy) / L2, 0, 1)
+        d = np.minimum(d, np.hypot(X - ax - t * dx, Y - ay - t * dy))
+    cut = d <= BREACH_PAD
+    return np.where(cut, np.minimum(z, BREACH_FLOOR), z), int(cut.sum())
 
 
 def shore_distance(mask, step):
@@ -147,11 +173,15 @@ def main(out, seconds):
     pj, z, water, dx = load("areas/harz-1985/patch-eckerdam")
     depth = np.minimum(BED_MAX, BED_SLOPE * shore_distance(water, dx)) * water
     z = z - depth                       # the reservoir's estimated bed
+    z, breached = breach(z, pj["box"], dx)
     h = np.where(water, np.maximum(0, LEVEL - z), 0.0)
     hu, hv = np.zeros_like(h), np.zeros_like(h)
     n = h.shape[0]
     k_out, k_rules = OUT_STEP // dx, RULES_STEP
     out_n = (n - 1) // k_out + 1
+    z[::k_out, ::k_out][:out_n, :out_n].astype(np.float32).tofile(f"{out}/bed.bin")
+    if seconds <= 0:
+        return
     frames, t, next_frame, steps, t0 = [], 0.0, 0.0, 0, time.time()
     # The rules' table on 10 m cells (the 4 m depths sampled at each cell's middle).
     rn = pj["box"]["size"] // RULES_STEP
@@ -186,7 +216,7 @@ def main(out, seconds):
         "about": "the Ecker valley's dam-break flood (a video game prototype; tools/flood/damBreak.py): per frame depth uint16 cm, then velocity east and north int8 0.25 m/s, cells rows south to north",
         "box": pj["box"], "cell": OUT_STEP, "n": out_n, "frameS": FRAME_S, "frames": len(frames), "level": LEVEL,
         "rules": {"cell": RULES_STEP, "n": int(rn), "wet": RULES_WET, "about": "arrival uint16 s (65535 never), then deepest uint16 cm"},
-        "solver": {"cell": dx, "steps": steps, "seconds": round(took, 1), "manning": MANNING, "bed": [BED_SLOPE, BED_MAX]},
+        "breach": {"cells": breached, "pad": BREACH_PAD, "floor": BREACH_FLOOR}, "solver": {"cell": dx, "steps": steps, "seconds": round(took, 1), "manning": MANNING, "bed": [BED_SLOPE, BED_MAX]},
         "volume": {"initial": round(initial), "left": round(float(h.sum() * dx * dx))},
     }
     json.dump(meta, open(f"{out}/flood.json", "w"), indent=1)
