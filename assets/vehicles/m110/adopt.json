@@ -1,7 +1,7 @@
 {
  "id": "m110",
  "source": "source/m110_shape.glb",
- "length": 9.933,
+ "length": 10.069,
  "nose": "-z",
  "centre": [
   0.0,
@@ -43,7 +43,7 @@
    "at": [
     0.0,
     5.318,
-    5.491
+    5.611
    ]
   }
  },
@@ -99,6 +99,33 @@
  ],
  "markings": [
   {
+   "kind": "box",
+   "face": "front",
+   "at": [
+    -0.3,
+    0.765
+   ],
+   "size": [
+    0.591,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
+   ],
+   "where": {
+    "y": [
+     3.05,
+     3.45
+    ],
+    "z": [
+     0.5,
+     1.05
+    ]
+   }
+  },
+  {
    "kind": "text",
    "face": "front",
    "text": "3AD 2-1",
@@ -110,9 +137,36 @@
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    232,
-    232,
-    226
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     3.05,
+     3.45
+    ],
+    "z": [
+     0.5,
+     1.05
+    ]
+   }
+  },
+  {
+   "kind": "box",
+   "face": "front",
+   "at": [
+    0.3,
+    0.765
+   ],
+   "size": [
+    0.279,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
    ],
    "where": {
     "y": [
@@ -137,9 +191,9 @@
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    232,
-    232,
-    226
+    22,
+    22,
+    20
    ],
    "where": {
     "y": [
@@ -153,35 +207,100 @@
    }
   },
   {
-   "kind": "text",
+   "kind": "box",
    "face": "rear",
-   "text": "3AD 2-1",
    "at": [
     -0.38,
-    1.12
+    1.185
    ],
-   "height": 0.09,
-   "stroke": 0.18,
-   "align": "centre",
+   "size": [
+    0.591,
+    0.153
+   ],
    "colour": [
-    232,
-    232,
-    226
+    226,
+    226,
+    218
    ],
    "where": {
     "y": [
-     -3.4,
-     -3.1
+     -3.3,
+     -3.235
     ],
     "z": [
-     1.05,
-     1.42
+     1.06,
+     1.3
     ],
     "x": [
      -1.05,
      -0.1
     ]
-   }
+   },
+   "outermost": true
+  },
+  {
+   "kind": "text",
+   "face": "rear",
+   "text": "3AD 2-1",
+   "at": [
+    -0.38,
+    1.14
+   ],
+   "height": 0.09,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     -3.3,
+     -3.235
+    ],
+    "z": [
+     1.06,
+     1.3
+    ],
+    "x": [
+     -1.05,
+     -0.1
+    ]
+   },
+   "outermost": true
+  },
+  {
+   "kind": "box",
+   "face": "rear",
+   "at": [
+    0.38,
+    1.185
+   ],
+   "size": [
+    0.279,
+    0.153
+   ],
+   "colour": [
+    226,
+    226,
+    218
+   ],
+   "where": {
+    "y": [
+     -3.3,
+     -3.235
+    ],
+    "z": [
+     1.06,
+     1.3
+    ],
+    "x": [
+     0.1,
+     1.05
+    ]
+   },
+   "outermost": true
   },
   {
    "kind": "text",
@@ -189,30 +308,31 @@
    "text": "A-2",
    "at": [
     0.38,
-    1.12
+    1.14
    ],
    "height": 0.09,
    "stroke": 0.18,
    "align": "centre",
    "colour": [
-    232,
-    232,
-    226
+    22,
+    22,
+    20
    ],
    "where": {
     "y": [
-     -3.4,
-     -3.1
+     -3.3,
+     -3.235
     ],
     "z": [
-     1.05,
-     1.42
+     1.06,
+     1.3
     ],
     "x": [
      0.1,
      1.05
     ]
-   }
+   },
+   "outermost": true
   }
  ],
  "markingsNote": "1985 US Army Europe practice (the REFORGER '85 photo): bumper codes in white front and rear, the unit on the observer's left and the battery and gun on the right (markings.py)"
