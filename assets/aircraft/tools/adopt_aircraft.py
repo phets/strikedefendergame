@@ -389,6 +389,15 @@ def drop_small(me, size):
 
 # ---------------------------------------------------------------- the atlas: each level packed in its region
 def unwrap(objs, region):
+    # the uv tools correct for the aspect of the materials' images: a source's palette strip (the F-111's, 256 x 4)
+    # squashes every island; the image nodes left empty while unwrapping
+    was = {}
+    for o in objs:
+        for m in o.data.materials:
+            if m and m.use_nodes:
+                for n in m.node_tree.nodes:
+                    if n.type == "TEX_IMAGE" and n not in was:
+                        was[n] = n.image; n.image = None
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True); o.data.uv_layers.active = o.data.uv_layers["UVMap"]
@@ -440,6 +449,8 @@ def unwrap(objs, region):
         for l in uv:
             u_, v_ = l.uv
             l.uv = (x / SIZE + u_, 1 - (y + h) / SIZE + v_)
+    for n, im in was.items():
+        n.image = im
 
 
 # ---------------------------------------------------------------- the levels
