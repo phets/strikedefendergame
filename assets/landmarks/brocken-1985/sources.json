@@ -1,0 +1,11 @@
+{
+ "about": "What the strike game's Brocken summit of 1985 (a video game asset) is made from.",
+ "model": {"by": "the strike game's own build: tools/gen_brocken.py", "licence": "the project's own"},
+ "measures": [
+  {"what": "the new tower: 123 m, a 53 m concrete base on four legs, a steel tube; the old tower: 40 m and its 43 m mast", "from": "de.wikipedia Sender Brocken; structurae.net; Volksstimme, Signale vom verbotenen Berg"},
+  {"what": "the Moschee 1983-86, three storeys, radome about 120 m²; the wall 3.6 m high and 1.54 km long", "from": "de.wikipedia Brockenhaus; Volksstimme, Brockensturm 1989"},
+  {"what": "shapes, proportions, colours and layout", "from": "photos of 1983-1995 on Wikimedia Commons (listed with their licences in the notes: graphics-quality/models/brocken/refs/SOURCES.md) and OpenStreetMap (© OpenStreetMap contributors, ODbL)"}
+ ],
+ "textures": [],
+ "note": "the atlas is painted procedurally by tools/paint_atlas.py (a fixed seed): no image sources"
+}
