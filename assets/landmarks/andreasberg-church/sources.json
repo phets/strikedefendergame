@@ -1,0 +1,10 @@
+{
+ "about": "What the strike game's Martini-Kirche and bell tower of Sankt Andreasberg (a video game asset) are made from.",
+ "model": {"by": "the strike game's own build: tools/gen_church.py", "licence": "the project's own"},
+ "measures": [
+  {"what": "the church's and the bell tower's footprints", "from": "OpenStreetMap ways 88280807 and 205222951 (© OpenStreetMap contributors, ODbL)"},
+  {"what": "shapes, proportions, colours and heights", "from": "photos on Wikimedia Commons, Category:Martinikirche (Sankt Andreasberg) and Category:Glockenturm (Sankt Andreasberg), listed with their licences in the notes (graphics-quality/models/andreasberg-church/refs/INDEX.md)"}
+ ],
+ "textures": [],
+ "note": "the atlas is painted procedurally by tools/paint_atlas.py (a fixed seed): no image sources. docs/shots/andreasberg-church/compare.webp shows Commons photos beside the renders: Martinikirche Sankt Andreasberg.jpg (CC0), AndreasbergMartiniKircheNordwest.jpg (CC BY-SA 3.0), 2021-09-14T15-59-58 Martinikirche Sankt Andreasberg.jpg (CC0), GlockenturmAndreasberg2017.jpg (CC BY-SA 4.0)"
+}

@@ -129,6 +129,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
+  // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
+  await model('packed/landmarks/andreasberg_church.glb', ['assets/landmarks/andreasberg-church/church.glb'], 'etc1s', ['assets/landmarks/andreasberg-church/church_albedo.png']);
   await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`), VEHICLE_TEXELS);
   // The column's anti-aircraft vehicles (the wave table's zsu234 and sa9), in the tank's format.
   await model('packed/vehicles/zsu23_4.glb', ['assets/vehicles/zsu23_4/zsu23_4.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/zsu23_4/zsu23_4_${m}.png`), VEHICLE_TEXELS);
