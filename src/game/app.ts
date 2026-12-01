@@ -11,6 +11,7 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
+import { structuresOf } from '../rules/buildings';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
@@ -282,6 +283,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // (Each route with its climbs and its stretches under trees: src/rules/mission.ts routesOnGround.)
   const routes = routesOnGround(routesOf(graphOf(area.roads), BALANCE), BALANCE, area);
   BALANCE.spots = placesNear(routes, area.places, PLACE_REACH);
+  // The battle's buildings, which its strikes can destroy: every building of the mission's patch (src/rules/buildings.ts).
+  BALANCE.structures = BALANCE.buildings ? structuresOf(area.structures[play.place?.patch ?? Object.keys(area.structures)[0] ?? ''] ?? [], BALANCE.buildings) : [];
   const battle = newBattle(routes, BALANCE, play.seed);
   // The radio's watch over the mission's battle (src/game/radioEvents.ts): its calls heard as clips (src/audio/radioVoice.ts).
   const radioWatch = play.mission ? newRadioWatch(battle) : null;
