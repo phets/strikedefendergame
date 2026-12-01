@@ -21,6 +21,7 @@ import { sharedGeometry } from '../disposeScene';
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { AreaTrees } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
+import { standInAgreement } from './standInCheck';
 import { loadTree, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
 
@@ -51,7 +52,9 @@ export interface ForestStats { near: number; middle: number; middleFar: number; 
 export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number };
   /** The quality ladder's settings (src/render/look/quality.ts): the share of each band's budget drawn as trees (the rest
    * left to the next band and the hull), and whether the stand-ins cast shadows. */
-  setQuality(q: { budget: number; standInShadows: boolean; standInsOnly?: boolean }): void }
+  setQuality(q: { budget: number; standInShadows: boolean; standInsOnly?: boolean }): void;
+  /** Each variant's stand-in against its tree, as drawn and turned over (standInCheck.ts: the check's). */
+  standInsUpright(): Promise<{ upright: number; flipped: number }[]> }
 
 /** A band's meshes for one variant: one instanced mesh per part (bark, leaves), grown as needed. */
 class BandMeshes {
@@ -132,7 +135,10 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   const mat = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 });
   const local = positionLocal;
   mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
-  const px = texture(pic.map, uv());
+  // (The picture is a render target, whose first row is its top; the quad's v runs up from its foot: sampled at v as
+  // it stood, every stand-in was drawn upside down, its trunk in the air and its crown on the ground, the owner's
+  // laptop's shot on the lowest rung, 2026-12-01. standInCheck.ts holds it upright.)
+  const px = texture(pic.map, uv().flipY());
   // (Lit by the slope it stands on: slopeShade.ts.)
   mat.colorNode = (BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT)).mul(slopeShadeAt(centre.x, centre.z.negate()));
   mat.opacityNode = px.a;
@@ -259,5 +265,17 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     // (The lists made again at the next update, with the new budgets.)
     last.set(Infinity, 0, 0);
   };
-  return { group, update, stats, bands: b, setQuality };
+  const standInsUpright = async () => {
+    const out: { upright: number; flipped: number }[] = [];
+    for (const [v, pic] of pics.entries()) {
+      const one = standIns(new THREE.Group(), pic, 1);
+      set4(one.foot.array as Float32Array, 0, 0, 0, 0, 1);
+      one.foot.needsUpdate = true;
+      one.mesh.count = 1;
+      out.push(await standInAgreement(renderer, files[v]!, one.mesh, pic));
+      one.mesh.dispose(); one.mesh.geometry.dispose(); (one.mesh.material as THREE.Material).dispose();
+    }
+    return out;
+  };
+  return { group, update, stats, bands: b, setQuality, standInsUpright };
 }
