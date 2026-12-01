@@ -1,7 +1,7 @@
 // Each chapter's sand table pictured and measured (a video game; the owner's Harz table, 2026-12-01: its west edge
 // streaked, the world laid in standing out as a dark block): the look's one file (tools/lookGame.mjs) opened from disk,
 // headless on the GPU, with a save whose current chapter is each in turn (its first mission won, so its world is laid
-// in), at each rung given; the overview pictured once the world is laid in, and the table's frame times over FRAMES
+// in), at each rung given; the overview and the next mission's view pictured once the world is laid in, and the table's frame times over FRAMES
 // frames (window.__table.frames: the GPU waited for).
 //
 //   node tools/chapterTables.mjs <look file> <out folder> [label, shot] [chapters, harz,geisa,luebeck] [rungs, 0,5] [WxH, 1920x1080]
@@ -38,6 +38,12 @@ try {
     await page.waitForTimeout(1500);
     const png = join(out, `${label}-${c}-r${rung}.png`);
     await page.screenshot({ path: png });
+    // (And the camera on the next mission, the world laid in round it: where a block would stand out.)
+    await page.evaluate(id => window.__table.pick(id), `${c}-2`);
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: join(out, `${label}-${c}-r${rung}-focus.png`) });
+    await page.evaluate(() => window.__table.pick(null));
+    await page.waitForTimeout(1500);
     const f = await page.evaluate(n => window.__table.frames(n), FRAMES);
     report.runs.push({ chapter: c, rung: Number(rung), cpuMs: +f.cpuMs.toFixed(2), worstMs: +f.worstMs.toFixed(2), gpuMs: f.gpuMs });
     await page.close();

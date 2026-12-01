@@ -90,6 +90,12 @@ const LIGHT_FLOOR = 0.08;
 /** How much of the world laid in is drawn over the table's bake (0 to 1), and how long its fade takes, s (the lead: 0.4 s
  * or more, never a switch). */
 const WORLD_FADE = uniform(0), WORLD_FADE_S = 0.5;
+/** The share of the dive over which the world laid in comes in over the bake. Over the table it is not drawn: the
+ * owner's rule of 2026-12-01, "full detail over THE WHOLE MAP ON THE TABLE, not just the last played stage, or low
+ * detail over the whole map". The world laid in reaches 6.5 km round its mission (FAR_REACH): all of Geisa's table,
+ * most of Lubeck's, the middle of the Harz's, where it stood out from the bake round it as a block. The bake, the
+ * battle's world from above, is the whole table's one detail; the world comes in as the camera goes down into it. */
+const DIVE_IN = { from: 0.1, to: 0.45 } as const;
 /** How long an unlocked chapter's table takes to rise in round its model, s. */
 const RISE_S = 0.9;
 /** The shortest time between two choices of the world's woods while the table's camera moves, s. */
@@ -311,6 +317,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   let model: { tw: TableWorld; cam: THREE.PerspectiveCamera; on: TableScene; id: string } | null = null, asking: string | null = null;
   /** The world laid in is fading out, the camera leaving its table: handed back once faded (hideWorld). */
   let worldLeaving = false;
+  /** How far the world laid in shows over the bake: 0 over the table, up to 1 through the dive (DIVE_IN). */
+  let diveIn = 0;
   /** Whether this page lays a world into the table at all (the look's one-page build; `?noWorld` leaves it out). */
   const worldsOnTable = !!controls.world && !new URLSearchParams(location.search).has('noWorld');
   /** Who waits for a world laid into the table (a Start pressed before: the dive must go into the world, not through
@@ -693,7 +701,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     worldPass.scene = tw.scene;
     model = { tw, cam: worldCam, on, id };
     // (Faded in over the bake from nothing: the frames run WORLD_FADE up.)
-    WORLD_FADE.value = 0; worldLeaving = false;
+    WORLD_FADE.value = 0; worldLeaving = false; diveIn = 0;
     // (The checks' clock: the world laid into the table (tools/smokeOwner.mjs).)
     (window as unknown as { __tableLaidAt?: number }).__tableLaidAt ??= performance.now();
     lastSeen.fill(NaN);
@@ -750,7 +758,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     worldOn?.setOnTable(false);
     worldOn = null; asking = null; woodsFinal = 'no';
     if (worldPass) worldPass.scene = worldHolder;
-    model = null; worldLeaving = false; worldless = false; WORLD_FADE.value = 0;
+    model = null; worldLeaving = false; worldless = false; WORLD_FADE.value = 0; diveIn = 0;
   };
   const dive = (id: string) => new Promise<Handover | null>(done => {
     // (The dive's frames the table's alone: the rest of the warm-up stopped, the battle's rung as it was.)
@@ -765,6 +773,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       // The landing: the lamp's light giving way to the world's own sun, the table's tilt-shift closing to the
       // battle's, over the last LANDING_S.
       const landing = ease((u - (1 - LANDING_S / DIVE_S)) / (LANDING_S / DIVE_S));
+      diveIn = ease((u - DIVE_IN.from) / (DIVE_IN.to - DIVE_IN.from));
       if (u >= WOODS_FINAL && woodsFinal === 'no') woodsFinal = 'due';
       LAMP.value = 1 - landing;
       TABLE_BLUR.value = TILT.table + (TILT.battle - TILT.table) * landing;
@@ -857,7 +866,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     // The world laid in faded in over the bake, or out as the camera leaves its table (then handed back).
     if (model) {
       // (At most a 30th of a second's step a frame: the lay-in's own frame is a long one, and it faded the whole way in it.)
-      const to = worldLeaving ? 0 : 1, step = Math.min(1 / 30, (performance.now() - fadedAt) / 1000) / WORLD_FADE_S;
+      const to = worldLeaving ? 0 : diveIn, step = Math.min(1 / 30, (performance.now() - fadedAt) / 1000) / WORLD_FADE_S;
       WORLD_FADE.value += Math.sign(to - WORLD_FADE.value) * Math.min(Math.abs(to - WORLD_FADE.value), step);
       if (worldLeaving && WORLD_FADE.value <= 0) hideWorld();
     }

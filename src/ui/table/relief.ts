@@ -317,6 +317,10 @@ export interface Baked { map: THREE.Texture; box: { x0: number; y0: number; x1: 
 /** The share of the world's own light it keeps on the sand table, under the lamp's (tableScreen.ts's world laid in, and a
  * lit bake's paint round it). */
 export const WORLD_GAIN = 0.55;
+/** A lit bake's paint over its lift (WORLD_GAIN / lit): the world's own tone on the table, as the world laid in showed
+ * it (the bake 4 to 13 % brighter on the screen than the world over the same ground, measured on the three chapters'
+ * tables, 2026-12-01; the table now shows the bake alone, tableScreen.ts DIVE_IN). */
+const BAKE_TONE = 0.8;
 /** An unlit bake's paint (the old far tables' tone). */
 const UNLIT_PAINT = 0.72;
 
@@ -333,7 +337,7 @@ export function bakedLook(id: string, ktx2: { loadAsync(url: string): Promise<TH
       const { box, lit } = (await (await fetch(json)).json()) as { box: Baked['box']; lit?: number };
       const map = await ktx2.loadAsync(pic);
       map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-      return { map, box, paint: lit ? WORLD_GAIN / lit : UNLIT_PAINT, isLit: !!lit };
+      return { map, box, paint: lit ? (BAKE_TONE * WORLD_GAIN) / lit : UNLIT_PAINT, isLit: !!lit };
     })().catch(e => { console.error(e); return null; });
     BAKED.set(id, q);
   }
