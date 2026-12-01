@@ -1,0 +1,31 @@
+{
+ "about": "What the strike game's BTR-80 (a video game asset) is made from.",
+ "model": {
+  "title": "BTR 80",
+  "by": "\"BTR 80\" by ivandzhoccer (the uploader's own 3ds Max work)",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/btr-80-c48a0a676ff44b4a96a61d2e04cfcbd2",
+  "file": "source/btr80_ivandzhoccer.glb",
+  "kept": "the download's faces regrouped into the game's nodes in metres by tools/prep_source.py (untouched; the corners welded, needle faces dropped); the download itself is not in the repo",
+  "changes": "the packed copy makes three levels and carries a new paint and its tactical number"
+ },
+ "measures": [
+  {
+   "what": "7.65 m long, 2.90 m wide, 2.41 m high; the model scaled evenly to its length",
+   "from": "the vehicle's published figures"
+  }
+ ],
+ "scheme": {
+  "what": "Soviet protective green, the T-72's",
+  "from": "the period's paint, as on the T-72"
+ },
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal, as on the T-72"
+  }
+ ]
+}

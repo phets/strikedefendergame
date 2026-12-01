@@ -1,0 +1,127 @@
+{
+ "id": "btr80",
+ "source": "source/btr80_ivandzhoccer.glb",
+ "length": 7.65,
+ "nose": "-z",
+ "centre": [
+  0.0,
+  0.0
+ ],
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.2,
+  "far": 0.6
+ },
+ "kinds": {
+  "material": "paint",
+  "wire_088177027": "paint",
+  "22___Default": "paint",
+  "16___Default": "rubber",
+  "10___Default": "steel"
+ },
+ "size": {
+  "length": 7.65,
+  "width": 2.9,
+  "height": 2.41
+ },
+ "nodes": {
+  "turret": {
+   "source": "turret",
+   "pivot": "turret"
+  },
+  "gun": {
+   "source": "gun",
+   "pivot": "gun",
+   "parent": "turret"
+  }
+ },
+ "empties": {
+  "muzzle": {
+   "node": "gun",
+   "at": [
+    -0.02,
+    2.37,
+    2.0
+   ]
+  }
+ },
+ "levels": {
+  "near": 16000,
+  "middle": 3600,
+  "far": 600
+ },
+ "credit": "\"BTR 80\" by ivandzhoccer, CC BY 4.0, sketchfab.com/3d-models/btr-80-c48a0a676ff44b4a96a61d2e04cfcbd2; its parts regrouped into the game's nodes in metres (source/, tools/prep_source.py), repainted",
+ "about": "BTR-80 (1985), a video game asset: the Soviet amphibious eight-wheeled armoured personnel carrier, the smoke-grenade carrier, its six 902V smoke dischargers on the turret's rear. ivandzhoccer's BTR-80 adopted (source/, CC BY 4.0, the owner's find of 2026-11-30; its faces regrouped into the game's nodes by tools/prep_source.py), packed in the T-72's format: levels near, middle and far, hull (the eight wheels in it) > turret (traverses about +Y) > gun (the KPVT and the PKT, elevating about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres. waterline: the water's height above the origin when it swims, m (afloat, the wheels under water): the renderer sinks an afloat unit by it.",
+ "rootExtras": {
+  "waterline": 1.1
+ },
+ "mud": [
+  0.5,
+  0.0
+ ],
+ "markings": [
+  {
+   "kind": "text",
+   "face": "left",
+   "text": "426",
+   "at": [
+    0.6,
+    1.4
+   ],
+   "height": 0.24,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     1.0,
+     1.5
+    ],
+    "y": [
+     -1.6,
+     1.6
+    ],
+    "z": [
+     1.2,
+     1.8
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "right",
+   "text": "426",
+   "at": [
+    -0.6,
+    1.4
+   ],
+   "height": 0.24,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     1.0,
+     1.5
+    ],
+    "y": [
+     -1.6,
+     1.6
+    ],
+    "z": [
+     1.2,
+     1.8
+    ]
+   }
+  }
+ ],
+ "markingsNote": "1985 Soviet practice: the tactical number in white on the hull's upper sides (markings.py)"
+}

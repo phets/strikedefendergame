@@ -1,22 +1,40 @@
 {
  "about": "What the strike game's F-111E (a video game asset) is made from.",
  "model": {
-  "title": "low_poly_f-111_aardvark.glb",
-  "by": "\"Low poly F-111 Aardvark\" by SIpriv",
-  "licence": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/low-poly-f-111-aardvark-a9215bbf72ee46fea48947602c04bdb5",
-  "file": "source/low_poly_f-111_aardvark.glb",
-  "kept": "untouched, as it is in phets/merge (src/data/aircraft/f111f/)",
-  "changes": "the packed copy is posed by the file's own sweep and gear clips at their end, leaves out the gear legs, the bombs and the outer pylons, scales the wings 0.85 about their pivots, cuts the rudder out at its hinge, merges its parts into the game's nodes, adds the build's own Mk 82 Snakeyes, makes three levels and carries a new paint; the source file is not modified"
+  "title": "General Dynamics F-111E Aardvark",
+  "by": "\"General Dynamics F-111E Aardvark\" by mgg8",
+  "licence": "CC0 1.0",
+  "url": "https://sketchfab.com/3d-models/general-dynamics-f-111e-aardvark-bf7bf5bc63894203a6b0a134cd0a360f",
+  "file": "source/f111_mgg8.glb",
+  "kept": "the download's glTF regrouped by tools/prep_source.py: its faces untouched, the gear left out, a crew and the nose gear's shut doors added, its textures high-passed; the download itself is not in the repo",
+  "changes": "the packed copy merges its parts into the game's nodes, leaves the nose-art decals out, adds the build's own pylons and Mk 82 Snakeyes, makes three levels and carries a new paint in the technical order's pattern (paint/make_pattern_to.py); a link to airmuseums.co.uk is the author's wish"
  },
+ "depicts": "67-0120, an F-111E of the 20th TFW (55th TFS, RAF Upper Heyford), as displayed at the American Air Museum, Duxford (the download's notes)",
  "measures": [
-  {"what": "length 22.4 m, the model scaled evenly to it; height 5.22 m", "from": "the F-111E's published figures"},
-  {"what": "span 19.2 m spread and 9.74 m swept: the wings scaled 0.85", "from": "the F-111E's published figures; the source's spread span 23 m at that length"},
-  {"what": "sweep 16 to 72.5 degrees at the leading edge", "from": "the F-111's published figures"},
-  {"what": "the Mk 82 Snakeye 2.5 m by 0.273 m", "from": "the store's published figures"}
+  {
+   "what": "length 22.4 m, the model as drawn; height 5.22 m",
+   "from": "the F-111E's published figures; the source drawn to them"
+  },
+  {
+   "what": "span 9.74 m swept (72.5 degrees), 19.2 m spread (16 degrees)",
+   "from": "the F-111's published figures"
+  },
+  {
+   "what": "the Mk 82 Snakeye 2.5 m by 0.273 m",
+   "from": "the store's published figures"
+  }
  ],
- "scheme": {"what": "SEA: FS 30219 tan, FS 34102 green, FS 34079 dark green, wrapped round", "from": "the period's published F-111 paint scheme"},
+ "scheme": {
+  "what": "SEA Night Tactical: FS 30219 tan, FS 34102 green, FS 34079 dark green over FS 37038 black undersides, a black radome",
+  "from": "T.O. 1-1-4's F-111 pattern drawing (Cybermodeler's copy, a private reference) and the period's photographs"
+ },
  "textures": [
-  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal"
+  }
  ]
 }
