@@ -1,0 +1,78 @@
+{
+ "about": "btr80's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 7.65,
+  "width": 2.9,
+  "height": 2.41
+ },
+ "triangles": {
+  "near": 15997,
+  "middle": 2397,
+  "far": 192
+ },
+ "kinds": {
+  "wire_088177027": "paint",
+  "material": "paint",
+  "22___Default": "paint",
+  "16___Default": "rubber",
+  "10___Default": "steel"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  },
+  "marks": {
+   "px": [
+    1040,
+    1832,
+    1008,
+    216
+   ],
+   "uv": [
+    0.507812,
+    0.894531,
+    1.0,
+    1.0
+   ]
+  }
+ }
+}
