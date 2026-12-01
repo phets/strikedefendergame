@@ -22,6 +22,7 @@ import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type A
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
+import { afterFall, hurtBridges, type BridgeSpec, type Crossing } from './bridges';
 import { hurtBuildings, type BuildingsSpec, type Fallen, type Structure, type Wrecks } from './buildings';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -178,6 +179,12 @@ export interface Balance {
    * patch, set at its start (src/rules/mission.ts startMission; the page: src/game/app.ts). */
   buildings?: BuildingsSpec;
   structures?: Structure[];
+  /** The mission's destructible bridges, the routes that run over them with their detours (src/rules/bridges.ts;
+   * set at its start: src/rules/mission.ts withDetours), and how many of the battle's routes are its waves' (the
+   * detours come after them). */
+  bridges?: BridgeSpec[];
+  crossings?: Crossing[];
+  waveRoutes?: number;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -294,6 +301,12 @@ export interface Battle {
   wrecks: Wrecks;
   /** The buildings fallen, by index: when, and the burst's point (src/rules/buildings.ts Fall), for the picture. */
   fallen: Fallen;
+  /** The damage done so far to each destructible bridge (src/rules/bridges.ts), by id; those down, with when they fell
+   * and the burst's point (for the picture); and each wave route whose bridge is down, with the detour its waves take
+   * from then on. */
+  bridgeDamage: Record<string, number>;
+  bridgesDown: Record<string, { t: number; x: number; y: number }>;
+  detoured: Record<number, number>;
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -313,7 +326,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {} };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {}, bridgeDamage: {}, bridgesDown: {}, detoured: {} };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -585,7 +598,8 @@ export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: 
 export function step(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
-    const route = s.sent % s.routes.length, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
+    // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts).
+    const wave = s.sent % (b.waveRoutes ?? s.routes.length), route = s.detoured[wave] ?? wave, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
     // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
     let tail = b.column.gap;
@@ -745,6 +759,22 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
   // The buildings it reaches (the owner, 2026-12-01: everything drawn can be destroyed).
   const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure);
   if (gone.length) collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
+  // The bridges it reaches; one it brings down drops what is on it and sends the rest round (src/rules/bridges.ts).
+  for (const id of hurtBridges(s.cfg.bridges, s.bridgeDamage, s.bridgesDown, p, radius, damage, structure)) dropBridge(s, id, p, by);
+}
+
+/** Bridge `id` down at `p` (the burst's point), by order `by`: what is on its span is lost with it (paid as knocked out),
+ * each vehicle behind it on a road over it takes its detour from where it stands, and every wave sent after on such a
+ * road takes the detour (src/rules/bridges.ts). */
+function dropBridge(s: Battle, id: string, p: XY, by: string): void {
+  s.bridgesDown[id] = { t: s.time, x: p.x, y: p.y };
+  const crossings = s.cfg.crossings ?? [];
+  for (const c of crossings) if (c.bridge === id) s.detoured[c.route] = c.detour;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.at) continue;
+    const next = afterFall(crossings, id, v.route, v.along);
+    if (next === 'lost') { v.hp = 0; v.by = by; s.kills++; pay(s, v); } else if (next) { v.route = next.route; v.along = next.along; }
+  }
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */
