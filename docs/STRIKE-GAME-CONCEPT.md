@@ -73,10 +73,89 @@ shows each aircraft's hit points. Whether anything can repair one is an open ide
 - A few **kinds that ask for different answers**: troop carriers (many, soft), tanks (few, hard), anti-aircraft guns
   (dangerous to low aircraft), anti-aircraft missile launchers (dangerous to high aircraft), and more as the game
   grows.
+- **The UAZ 4x4 [his answer, 2026-12-01]:** a scout, the fastest and most fragile vehicle in the roster. It has no
+  smoke and is first down the road ahead of a column. It is cheap to stop and costly to ignore. Its numbers come
+  with its own row in the balance table and the bot tables.
 - **Reacts** in simple, readable ways: a column under fire leaves the road, a halted group is easier to hit than a
   moving one.
 - **The player sees every enemy, always [his answer]:** each vehicle is visible from the moment it enters the map.
   The challenge is priority and lead, never finding the enemy.
+
+## Buildings: everything drawn can be destroyed
+
+**The owner's rule of 2026-12-01:** "We WILL have to implement destruction of buildings." Also **no cheating scenery:**
+nothing on the map may look destructible and not be. He approved the design that follows (Gameplay's game-design
+review, in the PR that wrote it here), and with it his answers of the same day: landmarks are destructible too;
+roads stay open under rubble, except that a bridge can drop; some missions get a strict star for sparing the town;
+the forest only scorches; and props react to weapons without rules.
+
+**Which buildings, and by what**
+- **Every building drawn in a mission's hi-fi patch** can be destroyed, not only the houses the paratroopers and the
+  enemy's squads use.
+- **Landmarks are destructible too,** each with its own collapse: a church, the Brocken's station. Nothing outside the
+  patch changes; no battle reaches it.
+- **Damage:** a building takes damage from the same burst as a vehicle. Every building whose footprint lies inside a
+  hit's radius takes the hit's damage times the weapon's **structure factor**, its own column in the balance table:
+  - big bombs level blocks;
+  - artillery wears a house down;
+  - the cannon and the TOW only chip it;
+  - the anti-radar missile never hits a building.
+- **The enemy's guns,** firing at our paratroopers in a house, wear that house down too.
+- **Hit points come from size:** the building's floor area (footprint × storeys), baked from the area's outlines,
+  with a cap.
+- **No dice:** every number is in the balance table and set with the bot tables.
+
+**What destruction does**
+- **The stages:** intact, then **damaged**, **burning** and **destroyed** as its hit points fall. Only "destroyed"
+  changes the rules; the others are the picture.
+- **An enemy nest dies with its house,** and pays as a kill. Levelling the house is a second way to clear a nest
+  besides picking it.
+- **A destroyed house is nobody's place:**
+  - a BMP-2's squad can't take it, so demolishing houses ahead of a carrier denies its nests;
+  - our paratroopers can't land in it.
+- **Our paratroopers die if their house falls,** whether to our own strikes (friendly fire, as for all our units) or to
+  the enemy's guns.
+- **What doesn't change:**
+  - **positions:** a position's hold depends on the enemy in it, not on its houses;
+  - **cover:** it stays the forest's;
+  - **roads:** they stay open under rubble, so the columns' routes never change (bridges are the one exception,
+    below);
+  - **money:** no pay for a building, only for what was in it.
+- **The bots know the rule,** and the town missions' tables are re-run with it.
+
+**Bridges can drop [his answer]**
+- A bridge on a column's road is destructible like a building, with its own hit points: a lot, so dropping one takes
+  heavy strikes. The first is Lübeck's Herrenbrücke.
+- **Once it drops, nothing crosses it.** Each destructible bridge names, in its mission's file, a **fixed second
+  route** to the next crossing. Every column whose road ran over the bridge takes that route from where it stands, so
+  it arrives later.
+- The detour is fixed and known in advance, so the battle stays deterministic and the player can read where the
+  column will go.
+- **The decision:** spend the heavy strikes on the bridge to buy time, or on the column itself.
+
+**Sparing the town: a star [his answer]**
+- Some missions put a **spare-the-town** condition among their stars, and it is strict: destroy **zero empty houses**
+  to keep it; **one** empty house destroyed loses it.
+- An empty house is one with neither an enemy nest nor our paratroopers in it. Levelling a nest's house never costs
+  the star.
+- In a mission without that star, flattening houses is free.
+
+**The forest and the props: the picture only [his answers]**
+- **The forest scorches:** blackened ground and charred trees where strikes land. Cover is unchanged; a burnt wood
+  still hides what is under it.
+- **Props** (farm, village, military and border, forest and roadside kit) are added at their real density. They react
+  to weapons cheaply (blown over, burnt or gone) and have **no rules effect**.
+
+**What it looks like**
+- **The stages drawn:**
+  - **damaged:** scorched walls, a holed roof;
+  - **burning:** fire and smoke at the roof line;
+  - **destroyed:** stumps of wall and a rubble pile, after a short collapse in a burst of dust, with its sound.
+- **A landmark** has its own damaged and ruined models.
+- **Built to the frame budget** (the 5080's 16.6 ms a frame; the laptop is set aside for now, the owner's call):
+  - a stage change costs the picture one entry in a table, not new geometry;
+  - the rubble is one instanced draw;
+  - fire is capped at a dozen buildings at once, with older ones smouldering.
 
 ## Money
 
