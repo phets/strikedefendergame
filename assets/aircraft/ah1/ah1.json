@@ -9,15 +9,14 @@
   "lengthOverall": 14.08
  },
  "triangles": {
-  "near": 8344,
-  "middle": 1796,
-  "far": 306
+  "near": 15989,
+  "middle": 2998,
+  "far": 721
  },
  "kinds": {
   "skin": "paint",
   "glass": "glass",
-  "black": "black",
-  "steel": "steel"
+  "black": "black"
  },
  "regions": {
   "near": {
@@ -25,40 +24,12 @@
     0,
     0,
     2048,
-    1400
+    2048
    ],
    "uv": [
     0.0,
     0.0,
     1.0,
-    0.683594
-   ]
-  },
-  "middle": {
-   "px": [
-    0,
-    1416,
-    2048,
-    400
-   ],
-   "uv": [
-    0.0,
-    0.691406,
-    1.0,
-    0.886719
-   ]
-  },
-  "far": {
-   "px": [
-    0,
-    1832,
-    1024,
-    216
-   ],
-   "uv": [
-    0.0,
-    0.894531,
-    0.5,
     1.0
    ]
   }
@@ -80,9 +51,9 @@
   "about": "The damage mask on the same layout (linear), the A-10's rule."
  },
  "nodes": {
-  "fuselage": "everything fixed: the fuselage, the flat-plate canopy, stub wings and rails, skids, turret and gun, fin, stabilizer, mast",
-  "rotor": "the main rotor (hub and two blades), spinning about its own +Y",
-  "tail_rotor": "the tail rotor on the fin's left, spinning about its own +X",
+  "fuselage": "everything fixed: the fuselage, the canopy (its panels painted as glass), stub wings and the launchers' frames, skids, turret and gun, fin, stabilizer",
+  "rotor": "the main rotor (mast, hub and two blades), spinning about its own +Y",
+  "tail_rotor": "the tail rotor on the fin's right, spinning about its own +X",
   "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8",
   "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins"
  }

@@ -500,7 +500,13 @@ for lvl in ("near", "middle", "far"):
         for k_, v in EXTRAS[nm].items():
             o[k_] = v
         o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
-        o.data.set_sharp_from_angle(angle=math.radians(35))
+        o.data.set_sharp_from_angle(angle=math.radians(CFG.get("sharpAngle", 35)))   # (a print model's shallow creases: lower)
+        if CFG.get("weightedNormals"):                                # flat panels kept flat: each vertex's normal from its
+            bpy.context.view_layer.objects.active = o                     # largest faces (a print model's long thin triangles
+            wn = o.modifiers.new("wn", "WEIGHTED_NORMAL"); wn.mode = "FACE_AREA"; wn.keep_sharp = True   # shade in patches)
+            dg = bpy.context.evaluated_depsgraph_get()
+            new_ = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            o.modifiers.clear(); old_ = o.data; o.data = new_; new_.name = old_.name; bpy.data.meshes.remove(old_)
         if "UVMap" not in o.data.uv_layers:
             o.data.uv_layers.new(name="UVMap")
         by[nm] = o; objs.append(o)
@@ -821,7 +827,12 @@ def bake(kind, name, colour, samples, **kw):
             o.select_set(True)
             o.data.uv_layers.active = o.data.uv_layers["UVMap"]; o.data.uv_layers["UVMap"].active_render = True
         bpy.context.view_layer.objects.active = objs[0]
+        apart = [o for o in objs if kind == "AO" and o.name.split(".")[0][len(lvl) + 1:] in CFG.get("bakeApart", [])]
+        for o in apart:                                               # parts that move (a rotor at rest) occlude nothing:
+            o.location.z += 100.0                                     # far off while the occlusion bakes, its texels the same
         bpy.ops.object.bake(type=kind, margin=6, use_clear=first, **kw)
+        for o in apart:
+            o.location.z -= 100.0
         first = False
     print("baked", name)
 

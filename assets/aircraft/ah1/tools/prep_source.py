@@ -1,0 +1,201 @@
+"""SNAKE's source (the strike game's AH-1, a video game asset): Gorgytz's "Ah-1s" (andrej.zapasnik on Sketchfab, CC BY
+4.0, a 1/35 print model) made into the adoption's source. Its faces are regrouped, untouched, by their connected parts
+into the game's nodes:
+
+- `rotor`: the main rotor with its hub and mast (black, like the tail rotor), turned a quarter about the mast so its blades rest across;
+- `tail_rotor`: the tail rotor (the print's rests along the boom);
+- `tow_1`..`tow_8`: the TOW tubes of the two M65 launchers at the wing tips, four a side, 1 to 4 on the right (each tube
+  the faces inside its circle in front view; the launchers' frames stay on the fuselage);
+- `fuselage`: everything else fixed; the canopy's flat plates painted as glass;
+- left out: the two spare launchers the print lays beside the wing tips.
+
+It scales the print up to metres (35 to 1), turns the nose to +Y and puts the origin at the middle in plan and at 0.35
+of the height (the game's frame: adopt.json "inGameFrame").
+
+    blender -b --factory-startup -P prep_source.py -- <the download's .glb> <out .glb>
+
+Places here are the download's (Blender's import): millimetres at 1/35, the nose to -Y, +X the aircraft's left, +Z up.
+"""
+import bpy, bmesh, sys, math
+import numpy as np
+from mathutils import Matrix, Vector
+
+SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+SCALE = 35 / 1000.0
+TUBE_R = 3.6                                                          # a TOW tube's radius in front view, with its rim
+TUBES = [(-39.7, 26.5), (-48.4, 26.5), (-39.7, 34.8), (-48.4, 34.8),    # the right launcher (x < 0): in, out; low, high
+         (40.1, 26.5), (48.9, 26.5), (40.1, 34.8), (48.9, 34.8)]        # the left
+ORDER = [2, 3, 0, 1, 6, 7, 4, 5]                                      # tow_n -> the tube: the high ones first, in then out
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+MESHES = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+bm = bmesh.new()
+for o in MESHES:                                                      # welded each on its own: the two meshes' parts touch
+    me = o.data.copy(); me.transform(o.matrix_world)                  # (in millimetres first: the weld's distance is theirs)
+    b_ = bmesh.new(); b_.from_mesh(me); bmesh.ops.remove_doubles(b_, verts=b_.verts, dist=1e-3)
+    b_.to_mesh(me); b_.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+bm.faces.ensure_lookup_table()
+
+
+def parts():
+    """The connected parts: lists of faces."""
+    seen, out = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, grp = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); grp.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index); stack.append(h)
+        out.append(grp)
+    return out
+
+
+def box(grp):
+    p = np.array([v.co[:] for f in grp for v in f.verts])
+    return p.min(0), p.max(0)
+
+
+def in_launcher(lo, hi):
+    return 36.0 < min(abs(lo[0]), abs(hi[0])) and max(abs(lo[0]), abs(hi[0])) < 53.0 and lo[1] > -7.5 and hi[1] < 47.5 \
+        and lo[2] > 22.0 and hi[2] < 41.0
+
+
+def tube_of(f):
+    c = f.calc_center_median()
+    for i, (x, z) in enumerate(TUBES):
+        if (c.x - x) ** 2 + (c.z - z) ** 2 < TUBE_R ** 2:
+            return i
+    return None
+
+
+NODE = {}                                                             # face index -> node
+GLASS = set()
+for grp in parts():
+    lo, hi = box(grp)
+    size = hi - lo
+    if min(abs(lo[0]), abs(hi[0])) > 54.0:                            # the spare launchers beside the wing tips
+        nd = None
+    elif size[1] > 300.0 and lo[2] > 70.0:                            # (the fuselage is as long, but stands on the skids)
+        nd = "rotor"
+    elif lo[1] > 210.0 and hi[0] < -1.5 and size[1] > 60.0:
+        nd = "tail_rotor"
+    elif in_launcher(lo, hi):
+        for f in grp:
+            t = tube_of(f)
+            NODE[f.index] = "tow_%d" % (ORDER.index(t) + 1) if t is not None else "fuselage"
+        continue
+    else:
+        nd = "fuselage"
+    for f in grp:
+        NODE[f.index] = nd
+
+
+def in_canopy(f):
+    c = f.calc_center_median()
+    return -88.0 < c.y < -26.0 and c.z > 44.0 and abs(c.x) < 14.5 and f.normal.z > -0.2
+
+
+def panels():
+    """The canopy's glazing: in the print it is solid, each panel a flat face set a little into its raised frame, so
+    the flat regions (neighbours within 3 degrees) of more than 40 mm (0.05 square metres full size) are glass."""
+    seen = set()
+    for f in bm.faces:
+        if f.index in seen or NODE.get(f.index) != "fuselage" or not in_canopy(f):
+            continue
+        stack, grp = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); grp.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen and in_canopy(h) and h.normal.angle(g.normal, 1.0) < math.radians(ANGLE):
+                        seen.add(h.index); stack.append(h)
+        area = sum(g.calc_area() for g in grp)
+        ids = {g.index for g in grp}
+        rim = sum(e.calc_length() for g in grp for e in g.edges if sum(1 for h in e.link_faces if h.index in ids) == 1)
+        if area > MIN_AREA and 2 * area / max(rim, 1e-6) > MIN_WIDTH:  # wide: a panel; a frame's strip is narrow
+            GLASS.update(ids)
+    seen = set()                                                      # the specks a panel's curve left: small islands
+    for f in bm.faces:                                                # wholly ringed by glass
+        if f.index in seen or f.index in GLASS or NODE.get(f.index) != "fuselage" or not in_canopy(f):
+            continue
+        stack, grp, ringed = [f], [], True
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); grp.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index in GLASS or h.index in seen:
+                        continue
+                    if not in_canopy(h):
+                        ringed = False
+                        continue
+                    seen.add(h.index); stack.append(h)
+        if ringed and sum(g.calc_area() for g in grp) < 8.0:
+            GLASS.update(g.index for g in grp)
+
+
+ANGLE, MIN_AREA, MIN_WIDTH = 12.0, 25.0, 2.3                         # degrees; square millimetres; millimetres (1/35)
+panels()
+print("faces by node", {n: sum(1 for v in NODE.values() if v == n) for n in sorted(set(NODE.values()), key=str)},
+      "glass", len(GLASS))
+
+made = {}
+for nd in sorted({n for n in NODE.values() if n}):
+    b = bm.copy(); b.faces.ensure_lookup_table()
+    keep = {i for i, n in NODE.items() if n == nd}
+    for f in b.faces:                                                 # skin; the canopy's glass; the rotors' black blades
+        f.material_index = 1 if f.index in GLASS else 2 if nd in ("rotor", "tail_rotor") else 0
+    bmesh.ops.delete(b, geom=[f for f in b.faces if f.index not in keep], context="FACES")
+    bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS")
+    me = bpy.data.meshes.new(nd); b.to_mesh(me); b.free()
+    made[nd] = me
+
+# the pivots, in the download's frame: the main rotor about its mast, at its blades' plane; the tail rotor at its hub
+v = np.array([p.co[:] for p in made["rotor"].vertices])
+lo, hi = v.min(0), v.max(0)
+yc = (lo[1] + hi[1]) / 2
+hub = v[np.abs(v[:, 1] - yc) < 8.0]
+blade = v[np.abs(v[:, 1] - yc) > 120.0]
+ROTOR = Vector((hub[:, 0].mean(), hub[:, 1].mean(), float(np.median(blade[:, 2]))))
+made["rotor"].transform(Matrix.Translation(ROTOR) @ Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Translation(-ROTOR))
+v = np.array([p.co[:] for p in made["tail_rotor"].vertices])
+lo, hi = v.min(0), v.max(0)
+yc, zc = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
+hub = v[(np.abs(v[:, 1] - yc) < 4.0) & (np.abs(v[:, 2] - zc) < 4.0)]
+TAIL = Vector((hub[:, 0].mean(), yc, zc))
+print("rotor hub", ROTOR, "tail rotor hub", TAIL)
+
+# the game's frame: nose to +Y (a half turn), metres, centred in plan, the origin at 0.35 of the height
+pts = np.concatenate([np.array([p.co[:] for p in me.vertices]) for me in made.values()])
+lo, hi = pts.min(0), pts.max(0)
+c = Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + 0.35 * (hi[2] - lo[2])))
+G = Matrix.Diagonal((SCALE, SCALE, SCALE, 1.0)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Translation(-c)
+print("frame: length", round((hi[1] - lo[1]) * SCALE, 3), "span", round((hi[0] - lo[0]) * SCALE, 3),
+      "height", round((hi[2] - lo[2]) * SCALE, 3))
+skin = bpy.data.materials.new("skin"); glass_m = bpy.data.materials.new("glass"); black = bpy.data.materials.new("black")
+skin.diffuse_color = (0.25, 0.28, 0.2, 1); glass_m.diffuse_color = (0.05, 0.08, 0.12, 1); black.diffuse_color = (0.02, 0.02, 0.02, 1)
+for nd, me in made.items():
+    me.materials.append(skin); me.materials.append(glass_m); me.materials.append(black)
+    origin = {"rotor": ROTOR, "tail_rotor": TAIL}.get(nd)
+    me.transform(G)
+    ob = bpy.data.objects.new(nd, me); bpy.context.scene.collection.objects.link(ob)
+    if origin is not None:
+        o_ = G @ origin
+    elif nd.startswith("tow_"):
+        o_ = Vector(np.array([p.co[:] for p in me.vertices]).mean(0))
+    else:
+        continue
+    me.transform(Matrix.Translation(-o_)); ob.location = o_
+for o in MESHES:
+    bpy.data.objects.remove(o)
+for o in [o for o in bpy.context.scene.objects if o.type != "MESH"]:
+    bpy.data.objects.remove(o)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True)
+print("written", OUT)
