@@ -58,8 +58,9 @@ interface Internals {
   shadowMap: { enabled: boolean; type: number };
   [field: string]: unknown;
 }
-/** A render object, as far as the builds need it. */
-interface RenderObject { material: unknown }
+/** A render object, as far as the builds need it: its material and its lights (three's LightsNode, whose list each
+ * frame's draw sets anew). */
+interface RenderObject { material: unknown; lightsNode: { getLights(): unknown[]; setLights(l: unknown[]): unknown } }
 /** A node builder (three's NodeBuilder), as far as its stages are run here. */
 interface Builder {
   context: { position?: { isNode?: boolean } };
@@ -77,9 +78,10 @@ interface BuildState { fields: unknown[]; shadow: [boolean, number] }
 const stateOf = (r: Internals): BuildState => ({ fields: BUILD_STATE.map(k => r[k]), shadow: [r.shadowMap.enabled, r.shadowMap.type] });
 const putState = (r: Internals, s: BuildState) => { BUILD_STATE.forEach((k, i) => { r[k] = s.fields[i]; }); [r.shadowMap.enabled, r.shadowMap.type] = s.shadow; };
 
-/** The objects whose shader nodes are left to build between frames, each with the renderer's state as its draw had it,
- * by the key three keeps the built state under (one build a key). */
-const queued = new Map<string, { ro: RenderObject; state: BuildState }>();
+/** The objects whose shader nodes are left to build between frames, by the key three keeps the built state under (one
+ * build a key): each its builder, made in the draw (the scene's environment and fog as the draw had them), the
+ * renderer's state and the lights as the draw had them. */
+const queued = new Map<string, { ro: RenderObject; b: Builder; state: BuildState; lights: unknown[] }>();
 
 /** The most times a slice is drawn again for builds it deferred (an object whose build never ends is then drawn as
  * three draws it, at once). */
@@ -98,7 +100,7 @@ function drawDeferring<T>(renderer: THREE.WebGPURenderer | undefined, draw: () =
     if (nodes.get(ro).nodeBuilderState === undefined) {
       const key = nodes.getForRenderCacheKey(ro);
       if (!nodes.nodeBuilderCache.has(key)) {
-        if (!queued.has(key)) queued.set(key, { ro, state: stateOf(this) });
+        if (!queued.has(key)) queued.set(key, { ro, b: nodes._createNodeBuilder(ro, ro.material), state: stateOf(this), lights: [...ro.lightsNode.getLights()] });
         deferred++;
         return;
       }
@@ -145,12 +147,20 @@ function* buildPieces(b: Builder): Generator<void, void, void> {
 async function buildsDone(renderer: THREE.WebGPURenderer, signal?: AbortSignal): Promise<void> {
   const r = renderer as unknown as Internals, nodes = r._nodes;
   let from = performance.now();
-  for (const [key, { ro, state }] of queued) {
+  for (const [key, { ro, b, state, lights }] of queued) {
     queued.delete(key);
     if (nodes.nodeBuilderCache.has(key)) continue;
-    const inState = <T>(work: () => T): T => { const was = stateOf(r); putState(r, state); try { return work(); } finally { putState(r, was); } };
+    // (Each piece with the renderer's state and the lights put as the draw had them, and put back after: the page's
+    // frames in between set their own; built under another's, the shader was not the one its key names: the table's
+    // room went dark, 2026-12-01.)
+    const inState = <T>(work: () => T): T => {
+      const was = stateOf(r), wasLights = ro.lightsNode.getLights();
+      putState(r, state);
+      ro.lightsNode.setLights(lights);
+      try { return work(); } finally { putState(r, was); ro.lightsNode.setLights(wasLights); }
+    };
     try {
-      const b = inState(() => nodes._createNodeBuilder(ro, ro.material)), pieces = buildPieces(b);
+      const pieces = buildPieces(b);
       while (!inState(() => pieces.next()).done) {
         if (performance.now() - from > SLICE.budgetMs) { await nextFrame(); signal?.throwIfAborted(); from = performance.now(); }
       }
