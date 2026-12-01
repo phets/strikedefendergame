@@ -6,7 +6,8 @@ into the game's nodes:
 - `tail_rotor`: the tail rotor (the print's rests along the boom);
 - `tow_1`..`tow_8`: the TOW tubes of the two M65 launchers at the wing tips, four a side, 1 to 4 on the right (each tube
   the faces inside its circle in front view; the launchers' frames stay on the fuselage);
-- `canopy`: the glazing (the print's canopy is solid: its wide flat panels, not the frames), see-through;
+- `canopy`: the glazing, see-through: the solid canopy's wide flat panes (not the frames) and the kit's clear plates
+  lying in the openings; the fragments of 1 to 29 faces on and behind the glass (dark slivers) are left out;
 - `fuselage`: everything else fixed, with the crew added in tandem under the glass (a dark floor, two seats, the
   gunner in front and low, the pilot behind and higher);
 - left out: the two spare launchers the print lays beside the wing tips.
@@ -76,6 +77,7 @@ def tube_of(f):
 
 
 NODE = {}                                                             # face index -> node
+PLATES = set()                                                        # the kit's clear plates (glass)
 GLASS = set()
 for grp in parts():
     lo, hi = box(grp)
@@ -91,6 +93,12 @@ for grp in parts():
             t = tube_of(f)
             NODE[f.index] = "tow_%d" % (ORDER.index(t) + 1) if t is not None else "fuselage"
         continue
+    elif len(grp) < 20000 and -95.0 < (lo[1] + hi[1]) / 2 < -20.0 and (lo[2] + hi[2]) / 2 > 40.0 and             abs(lo[0] + hi[0]) / 2 < 16.0 and size[1] < 40.0:        # a loose part in the canopy (not a sill's strip)
+        if len(grp) >= 30:                                            # the kit's clear plates in the openings, their
+            PLATES.update(f.index for f in grp)                       # rims: glass
+            nd = "fuselage"
+        else:                                                         # fragments of 1 to 29 faces on and behind the
+            nd = None                                                 # glass, too small to be any part: dark slivers
     else:
         nd = "fuselage"
     for f in grp:
@@ -145,6 +153,7 @@ def panels():
 
 ANGLE, MIN_AREA, MIN_WIDTH = 12.0, 25.0, 3.6                         # degrees; square mm; mm (1/35)
 panels()
+GLASS |= PLATES
 for i in GLASS:                                                       # the glazing its own node, a see-through material
     NODE[i] = "canopy"
 print("faces by node", {n: sum(1 for v in NODE.values() if v == n) for n in sorted(set(NODE.values()), key=str)},
@@ -197,6 +206,28 @@ for nd, me in made.items():
     else:
         continue
     me.transform(Matrix.Translation(-o_)); ob.location = o_
+# the nose's sides below the canopy: the fragments left out there were pieces of its skin, so their small gaps (loops
+# of at most 16 edges, below the glass) are filled flush with the skin
+fb = bmesh.new(); fb.from_mesh(made["fuselage"]); bmesh.ops.remove_doubles(fb, verts=fb.verts, dist=1e-5)
+gaps, seen_ = [], set()
+for e in [e for e in fb.edges if e.is_boundary]:
+    if e in seen_:
+        continue
+    st, g = [e], []
+    seen_.add(e)
+    while st:
+        x_ = st.pop(); g.append(x_)
+        for v in x_.verts:
+            for h in v.link_edges:
+                if h.is_boundary and h not in seen_:
+                    seen_.add(h); st.append(h)
+    pts = np.array([v.co[:] for x_ in g for v in x_.verts])
+    if len(g) <= 16 and pts[:, 1].max() > 5.4 and pts[:, 2].max() < 0.35:
+        gaps += g
+filled = bmesh.ops.holes_fill(fb, edges=gaps, sides=16)["faces"]
+bmesh.ops.triangulate(fb, faces=filled)
+fb.to_mesh(made["fuselage"]); fb.free(); print("nose gaps filled:", len(filled))
+
 # ---------------------------------------------------------------- the crew in tandem under the glass (the game's frame)
 # the print's cockpit is solid: under the glazing, now its own node, a dark floor at the sills, two seats and the crew,
 # the gunner in front and low, the pilot behind and higher; each helmet's top 0.1 m under the glass above it
@@ -232,7 +263,57 @@ def box(name, lo_, hi_):
 
 
 ys = gl[:, 1]
-box("cockpit_dark", (-0.4, float(ys.min()) - 0.05, SILL - 0.5), (0.4, float(ys.max()) + 0.05, SILL))   # the floor
+# the cabin closed from inside (the game draws one side: from inside, the skin's faces are their backs and the far side
+# showed through): every skin face round the cockpit (the frames, the sills, the sides above the floor) gets a twin
+# facing in, dark; and the tub below the sills is a box drawn inside out (its floor and walls face in)
+fb = bmesh.new(); fb.from_mesh(made["fuselage"]); fb.faces.ensure_lookup_table()
+round_ = [f for f in fb.faces if float(ys.min()) - 0.15 < f.calc_center_median().y < float(ys.max()) + 0.8   # (the nose's well)
+          and f.calc_center_median().z > SILL - 1.3 and abs(f.calc_center_median().x) < 0.6]   # down to the belly
+twins = bmesh.ops.duplicate(fb, geom=round_)["geom"]
+twins = [g for g in twins if isinstance(g, bmesh.types.BMFace)]
+bmesh.ops.reverse_faces(fb, faces=twins); fb.normal_update()
+for v in {v for f in twins for v in f.verts}:                         # 0.6 mm in: not welded to the skin by the adoption
+    v.co += v.normal * 0.0006
+for f in twins:
+    f.material_index = 3                                              # cockpit_dark (appended below)
+fb.to_mesh(made["fuselage"]); fb.free(); print("cabin: inner twins", len(twins))
+made["fuselage"].materials.append(bpy.data.materials.new("cockpit_dark"))
+tb = bmesh.new()
+g = bmesh.ops.create_cube(tb, size=1.0)
+lo_, hi_ = (-0.32, float(ys.min()) + 0.05, SILL - 0.3), (0.32, float(ys.max()) - 0.45, SILL)   # inside the nose's skin
+bmesh.ops.scale(tb, vec=[h - l for l, h in zip(lo_, hi_)], verts=g["verts"])                  # where it narrows
+bmesh.ops.translate(tb, vec=[(l + h) / 2 for l, h in zip(lo_, hi_)], verts=g["verts"])
+bmesh.ops.recalc_face_normals(tb, faces=tb.faces); bmesh.ops.reverse_faces(tb, faces=tb.faces)   # inside out
+tm = bpy.data.meshes.new("cabin"); tb.to_mesh(tm); tb.free(); tm.materials.append(bpy.data.materials.get("cockpit_dark") or bpy.data.materials.new("cockpit_dark"))
+bpy.context.scene.collection.objects.link(bpy.data.objects.new("cabin", tm))
+# the cabin's ends closed: the aft bulkhead behind the pilot's seat (the owner saw the light through the gaps behind
+# it) and the gunner's instrument panel under the windscreen
+def wall(name, yb, z_top):
+    """A dark wall across the cabin at yb: the fuselage's and canopy's section there, 5 mm in from the skin, from the
+    belly to z_top (the roof's when None), a closed slab (drawn from both sides)."""
+    sec = np.concatenate([np.array([p_.co[:] for p_ in made[n_].vertices]) for n_ in ("fuselage", "canopy")])
+    sec = sec[np.abs(sec[:, 1] - yb) < 0.06]
+    z0, z1 = float(sec[:, 2].min()) + 0.01, (float(sec[:, 2].max()) - 0.01) if z_top is None else z_top
+    rows = []
+    for z in np.linspace(z0, z1, 48):                                 # (fine: a coarse outline leaves slits at the sides)
+        band = sec[(np.abs(sec[:, 2] - z) < 0.03) & (np.abs(sec[:, 0]) < 0.55)]   # the cabin's skin (not the wings' roots)
+        if len(band):
+            rows.append((z, max(0.02, float(np.abs(band[:, 0]).max()) - 0.005)))   # to the skin's twins
+    bb = bmesh.new()
+    f_ = bb.faces.new([bb.verts.new((w, yb, z)) for z, w in rows] + [bb.verts.new((-w, yb, z)) for z, w in reversed(rows)])
+    bmesh.ops.triangulate(bb, faces=[f_]); bb.normal_update()
+    bmesh.ops.reverse_faces(bb, faces=[f for f in bb.faces if f.normal.y < 0])   # its front faces forward
+    bmesh.ops.solidify(bb, geom=list(bb.faces), thickness=0.002)      # a closed slab 2 mm thick, its rims too: no open
+    bmesh.ops.recalc_face_normals(bb, faces=bb.faces)                 # edge for a grazing ray to slip past
+    me_ = bpy.data.meshes.new(name); bb.to_mesh(me_); bb.free(); me_.materials.append(bpy.data.materials.get("cockpit_dark"))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me_))
+    print(name, "at y", round(yb, 3), "rows", len(rows), "z", round(z0, 3), round(z1, 3))
+
+
+wall("bulkhead", float(ys.min()) - 0.02, None)                        # behind the glass's aft edge, belly to roof
+wall("panel", SEATS[0][1] + 0.47, 0.45)                                # the gunner's instrument panel, below his view
+front_ = gl[gl[:, 1] > float(ys.max()) - 0.12]                        # the nose's well closed under the windscreen's foot
+wall("well", float(ys.max()) - 0.06, float(front_[:, 2].min()) - 0.005)
 for who, y in SEATS:
     hz = roof(y) - 0.1 - 0.17
     print("crew", who, "head at y", y, "z", round(hz, 3), "glass above", round(roof(y), 3), "sill", round(SILL, 3))
