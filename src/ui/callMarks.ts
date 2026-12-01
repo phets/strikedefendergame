@@ -24,7 +24,9 @@ export interface CallContext {
 
 /** A call to draw: as laid, where each hit is aimed, its weapon, its strength (1 drawn, the style's `pending` once
  * ordered), and its key (its appearing is kept by it: src/ui/marks.ts appear). */
-export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string }
+export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string;
+  /** The preview under the pointer before any press: a sketch in the style's `call.previewRgb`, its edge half as wide again on a pale under-stroke, its fill a third. */
+  isMuted?: boolean }
 
 /** The share of a hatched area's colour the hatching gives it (its lines' width over their spacing, at their strength). */
 const HATCH_SHARE = 0.16;
@@ -41,8 +43,9 @@ export function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
 
 /** The call `call` added to `layer` in style `m`. */
 export function callMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
-  if (m.call.shape === 'lane') lane(layer, c, m, call);
-  else plain(layer, c, m, call);
+  const k = m.call, style = call.isMuted ? { ...m, call: { ...k, rgb: k.previewRgb, core: k.previewRgb, edge: k.edge * 1.5, fill: k.fill / 3, fillDense: k.fillDense / 3, area: k.area / 3 } } : m;
+  if (m.call.shape === 'lane') lane(layer, c, style, call);
+  else plain(layer, c, style, call);
 }
 
 /** A ground point with its height. */
@@ -50,6 +53,14 @@ const lift = (c: CallContext, p: XY) => ({ x: p.x, y: p.y, z: c.heightAt(p.x, p.
 
 /** The dark under-stroke of the style, as the marks' ink takes it. */
 const casedBy = (m: MarkStyle) => ({ casing: m.casing, under: m.casingAlpha, keep: true });
+
+/** The preview's pale under-stroke (Rendering, 2026-12-01: like the reach rings' band), so its dark line stays apart
+ * from dark roofs and trees. */
+const HALO = { rgb: '225,225,215', alpha: 0.35, px: 1 };
+/** A muted preview's edge `pts` laid on its pale under-stroke first (nothing for a drawn call). */
+function haloUnder(layer: MarkLayer, m: MarkStyle, call: CallMark, pts: XY[]): void {
+  if (call.isMuted) layer.ground.polyline(pts, { rgb: HALO.rgb, alpha: HALO.alpha, width: m.call.edge + 2 * HALO.px, keep: true });
+}
 
 /** A lane: area, edge, line and ticks on the ground; the impact marks, A and B, and the aim point on the screen. */
 function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
@@ -59,6 +70,7 @@ function lane(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): v
   // The area's tint (its hatching's share of colour laid in with it), then its edge.
   const tint = k.area * alpha + (k.fill + k.fillDense) * alpha * a * HATCH_SHARE;
   polygon(layer, c, area, { rgb: k.rgb, alpha: tint, keep: true });
+  haloUnder(layer, m, call, [...area, area[0]!]);
   layer.ground.polyline([...area, area[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
   if (isDrawn) {
     layer.ground.segment(laid.start, end, { rgb: k.core, alpha, width: k.line, ...casedBy(m) });
@@ -91,6 +103,7 @@ function plain(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): 
   const { laid, weapon: w, alpha } = call, k = m.call, outline = outlineOf(w.pattern, laid);
   if (outline) {
     polygon(layer, c, outline, { rgb: k.rgb, alpha: k.fill + k.fillDense * alpha, keep: true });
+    haloUnder(layer, m, call, [...outline, outline[0]!]);
     layer.ground.polyline([...outline, outline[0]!], { rgb: k.rgb, alpha, width: k.edge, ...casedBy(m) });
   } else if (laid.length > 0) layer.ground.segment(laid.start, offset(laid.start, laid.heading, laid.length, 0), { rgb: k.rgb, alpha: 0.5 * alpha, width: k.line, ...casedBy(m) });
   aimMarks(layer, c, m, call.aims, alpha);
