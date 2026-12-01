@@ -300,6 +300,18 @@ def hull(detail):
                 b.cyl((s * (SKIRT_X - 0.30), y, 1.20), (s, 0, 0.35), 0.07, 0.08, 8, "paint", cap0=None, cap1=True, cap_kind="black")
             b.box((s * 0.75, YR + 0.05, 1.05), (0.70, 0.08, 0.80), "paint")      # the rear doors
             b.cyl((s * 0.95, YF - 0.80, DECK + 0.04), (0, 1, 0), 0.08, 0.10, 8, "paint", cap0=None, cap1=True, cap_kind="glass")   # headlights
+        # the tactical number's blank panels, 8 mm off the paint, on their fixed rectangles (u along the number as read
+        # from outside, v up): forward on each side's upper plate, as on the period's BMP-2s, and on the left rear door
+        def side_pt(s, y, z, off=0.008):
+            t = (z - 1.0) / (DECK - 1.0)                                # the upper plate leans in from the skirt to the roof
+            return (s * (SKIRT_X - 0.38 * t + off * 0.85), y, z + off * 0.52)
+        for s, rect in ((-1, "number_left"), (1, "number_right")):
+            y0, y1 = (1.7, 0.5) if s < 0 else (0.5, 1.7)
+            pts = [side_pt(s, y0, 1.10), side_pt(s, y1, 1.10), side_pt(s, y1, 1.46), side_pt(s, y0, 1.46)]
+            b.poly(pts, "paint", away=(0, 1.1, 1.0), auv=[ruv(rect, 0, 0), ruv(rect, 1, 0), ruv(rect, 1, 1), ruv(rect, 0, 1)])
+        yb = YR - 0.008                                                # 8 mm behind the rear plate
+        b.poly([(-1.05, yb, 1.20), (-0.45, yb, 1.20), (-0.45, yb, 1.38), (-1.05, yb, 1.38)], "paint", away=(-0.75, YR + 1.0, 1.29),
+               auv=[ruv("number_rear", 0, 0), ruv("number_rear", 1, 0), ruv("number_rear", 1, 1), ruv("number_rear", 0, 1)])
         b.box((-0.75, 1.75, DECK + 0.05), (0.55, 0.6, 0.08), "paint")             # the driver's hatch
         for k in range(3):
             b.box((-0.75 + (k - 1) * 0.16, 2.08, DECK + 0.05), (0.12, 0.05, 0.05), "glass", faces=("front", "top"))
@@ -757,6 +769,14 @@ def save_png(arr, name, colour):
     im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()
 
 
+# the tactical number, white, on its blank panels (left, right, rear): the stencil of assets/vehicles/tools/markings.py
+NUMBERS = {"left": "231", "right": "231", "rear": "231"}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import markings as MK
+_alb = px(IMGS["albedo"])
+for k_, t_ in NUMBERS.items():
+    MK.paint_rect(_alb, RECTS["number_" + k_], t_, bottom_up=True)
+IMGS["albedo"].pixels.foreach_set(np.ascontiguousarray(_alb, np.float32).ravel())
 IMGS["albedo"].filepath_raw = os.path.join(OUT, NAME + "_albedo.png"); IMGS["albedo"].file_format = "PNG"; IMGS["albedo"].save()
 save_png(px(IMGS["normal"]), NAME + "_normal", False)
 ao, ro, me_ = px(IMGS["ao"]), px(IMGS["rough"]), px(IMGS["metal"])

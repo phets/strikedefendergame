@@ -371,7 +371,9 @@ def turret(detail, far=False):
         b.cyl((0.42, -0.20, TURRET_TOP - 0.12), (0, 0, 1), 0.40, 0.16, 6, "paint", cap0=None, cap1=True)
         return b
     if detail:
-        number_panel(b, "number_left", 270); number_panel(b, "number_right", 90); number_panel(b, "number_rear", 180, 14)
+        # the number's panels high on the turret's sides and back, clear of the deck's stowage (as the period's T-72s), within one ring band (0.40-0.61) so they cannot sink into its crease
+        number_panel(b, "number_left", 270, z0=0.42, z1=0.60); number_panel(b, "number_right", 90, z0=0.42, z1=0.60)
+        number_panel(b, "number_rear", 180, 14, z0=0.42, z1=0.60)
         b.box((-0.55, 0.50, TURRET_TOP - 0.02), (0.34, 0.42, 0.26), "paint")
         b.box((-0.55, 0.72, TURRET_TOP + 0.04), (0.20, 0.03, 0.10), "glass", faces=("front",))
         b.cyl((0.42, -0.20, TURRET_TOP - 0.03), (0, 0, 1), 0.42, 0.13, 18, "paint", cap0=None, cap1=True)
@@ -816,6 +818,14 @@ def save_png(arr, name, colour):
     im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()
 
 
+# the tactical number, white, on its blank panels (left, right, rear): the stencil of assets/vehicles/tools/markings.py
+NUMBERS = {"left": "512", "right": "512", "rear": "512"}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import markings as MK
+_alb = px(IMGS["albedo"])
+for k_, t_ in NUMBERS.items():
+    MK.paint_rect(_alb, RECTS["number_" + k_], t_, bottom_up=True)
+IMGS["albedo"].pixels.foreach_set(np.ascontiguousarray(_alb, np.float32).ravel())
 IMGS["albedo"].filepath_raw = os.path.join(OUT, "t72_albedo.png"); IMGS["albedo"].file_format = "PNG"; IMGS["albedo"].save()
 save_png(px(IMGS["normal"]), "t72_normal", False)
 ao, ro, me_ = px(IMGS["ao"]), px(IMGS["rough"]), px(IMGS["metal"])
