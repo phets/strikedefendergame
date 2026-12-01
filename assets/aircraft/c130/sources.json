@@ -1,19 +1,34 @@
 {
  "about": "What the strike game's C-130H Hercules (a video game asset) is made from.",
  "model": {
-  "title": "lowpoly_ac-130.glb",
-  "by": "\"Lowpoly AC-130\" by SIpriv",
+  "title": "FAB 2471 C-130 Hercules-Free",
+  "by": "\"FAB 2471 C-130 Hercules-Free\" by ioai25312",
   "licence": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/lowpoly-ac-130-63238efa8edd4c5ca518cf8fa7f49747",
-  "file": "source/lowpoly_ac-130.glb",
-  "kept": "untouched, as it is in phets/merge (src/data/aircraft/ac130u/)",
-  "changes": "the packed copy is posed by the file's own landing clip at its end, leaves out the gunship's side guns, merges its parts into the game's nodes, cuts out the control surfaces and the propellers, makes three levels and carries a new paint; the source file is not modified"
+  "url": "https://sketchfab.com/3d-models/fab-2471-c-130-hercules-free-f5fae27c4270472fac399055699facb4",
+  "file": "source/c130_ioai.glb",
+  "kept": "the download's objects, untouched but for: the gear's wheels and legs left out, the sponsons' wheel-well openings filled, the nose's skin cut away under the window panes, the panes joined as the canopy, two pilots added, its textures high-passed (its paint out), turned and scaled evenly (tools/prep_source.py); the download itself is not in the repo",
+  "changes": "the packed copy makes its control surfaces and propellers nodes, makes three levels and carries a new paint"
  },
  "measures": [
-  {"what": "span 40.41 m, the model scaled evenly to it; length 29.79 m; height 11.66 m", "from": "the C-130H's published figures"}
+  {
+   "what": "span 40.41 m, the model scaled evenly to it (30.22 m long, 11.37 m tall); length 29.79 m; height 11.66 m",
+   "from": "the C-130H's published figures"
+  }
  ],
- "scheme": {"what": "European One: two greens and a dark grey, wrapping round with no light belly", "from": "the period's published USAF tactical airlift paint scheme"},
+ "scheme": {
+  "what": "European One: two greens and a dark grey, wrapping round with no light belly",
+  "from": "the period's published USAF tactical airlift paint scheme"
+ },
  "textures": [
-  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
- ]
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal"
+  }
+ ],
+ "formerly": {
+  "what": "SIpriv's \"Lowpoly AC-130\" (CC BY 4.0, source/lowpoly_ac-130.glb), replaced by this model and removed (in the history)"
+ }
 }
