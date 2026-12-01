@@ -9,14 +9,19 @@
   "lengthOverall": 14.08
  },
  "triangles": {
-  "near": 15989,
-  "middle": 2998,
-  "far": 721
+  "near": 15991,
+  "middle": 3003,
+  "far": 783
  },
  "kinds": {
+  "cockpit_dark": "black",
+  "cockpit_seat": "seat",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
   "skin": "paint",
-  "glass": "glass",
-  "black": "black"
+  "black": "black",
+  "glass": "glass"
  },
  "regions": {
   "near": {
@@ -51,10 +56,11 @@
   "about": "The damage mask on the same layout (linear), the A-10's rule."
  },
  "nodes": {
-  "fuselage": "everything fixed: the fuselage, the canopy (its panels painted as glass), stub wings and the launchers' frames, skids, turret and gun, fin, stabilizer",
+  "fuselage": "everything fixed: the fuselage, the canopy's frames, the crew and their seats, stub wings and the launchers' frames, skids, turret and gun, fin, stabilizer",
   "rotor": "the main rotor (mast, hub and two blades), spinning about its own +Y",
   "tail_rotor": "the tail rotor on the fin's right, spinning about its own +X",
   "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8",
-  "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins"
+  "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins",
+  "canopy": "the glazing, its own blended material ah1_glass; the crew under it (on the fuselage): the gunner in front and low, the pilot behind and higher"
  }
 }

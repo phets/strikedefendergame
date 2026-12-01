@@ -1132,9 +1132,9 @@ if DISCS:                                                             # the disc
 for o in SRC:
     bpy.data.objects.remove(o, do_unlink=True)
 ALL = [o for lvl in LEVELS.values() for o in lvl[1]]
-for o in ALL:
-    if "src" in o.data.uv_layers:
-        o.data.uv_layers.remove(o.data.uv_layers["src"])
+for o in ALL:                                                         # only the atlas's uv: a source's own (its first
+    for l_ in [l_.name for l_ in o.data.uv_layers if l_.name != "UVMap"]:   # "src", a second one too) would be exported
+        o.data.uv_layers.remove(o.data.uv_layers[l_])                     # before it, as TEXCOORD_0
     o.data.materials.clear()
 root["size"] = CFG["size"]
 root["credit"] = CFG["credit"]

@@ -6,7 +6,9 @@ into the game's nodes:
 - `tail_rotor`: the tail rotor (the print's rests along the boom);
 - `tow_1`..`tow_8`: the TOW tubes of the two M65 launchers at the wing tips, four a side, 1 to 4 on the right (each tube
   the faces inside its circle in front view; the launchers' frames stay on the fuselage);
-- `fuselage`: everything else fixed; the canopy's flat plates painted as glass;
+- `canopy`: the glazing (the print's canopy is solid: its wide flat panels, not the frames), see-through;
+- `fuselage`: everything else fixed, with the crew added in tandem under the glass (a dark floor, two seats, the
+  gunner in front and low, the pilot behind and higher);
 - left out: the two spare launchers the print lays beside the wing tips.
 
 It scales the print up to metres (35 to 1), turns the nose to +Y and puts the origin at the middle in plan and at 0.35
@@ -142,6 +144,8 @@ def panels():
 
 ANGLE, MIN_AREA, MIN_WIDTH = 12.0, 25.0, 2.3                         # degrees; square millimetres; millimetres (1/35)
 panels()
+for i in GLASS:                                                       # the glazing its own node, a see-through material
+    NODE[i] = "canopy"
 print("faces by node", {n: sum(1 for v in NODE.values() if v == n) for n in sorted(set(NODE.values()), key=str)},
       "glass", len(GLASS))
 
@@ -192,6 +196,57 @@ for nd, me in made.items():
     else:
         continue
     me.transform(Matrix.Translation(-o_)); ob.location = o_
+# ---------------------------------------------------------------- the crew in tandem under the glass (the game's frame)
+# the print's cockpit is solid: under the glazing, now its own node, a dark floor at the sills, two seats and the crew,
+# the gunner in front and low, the pilot behind and higher; each helmet's top 0.1 m under the glass above it
+gl = np.array([p.co[:] for p in made["canopy"].vertices])
+SILL = float(gl[:, 2].min()) + 0.04
+SEATS = [("gunner", 5.15), ("pilot", 4.15)]                           # the heads' places along (y): under the two top panels
+
+
+def roof(y):
+    near = gl[(np.abs(gl[:, 1] - y) < 0.2) & (np.abs(gl[:, 0]) < 0.2)]
+    return float(near[:, 2].max())
+
+
+CREW = [  # material, centre (x, y, z) from the helmet's centre, radii (x, y, z), pitch (degrees, + the top aft)
+    ("pilot_suit", (0.0, -0.04, -0.42), (0.22, 0.15, 0.3), 12), ("pilot_suit", (0.19, -0.06, -0.2), (0.09, 0.11, 0.07), 12),
+    ("pilot_suit", (-0.19, -0.06, -0.2), (0.09, 0.11, 0.07), 12), ("pilot_helmet", (0.0, 0.0, 0.0), (0.16, 0.18, 0.17), 8),
+    ("pilot_visor", (0.0, 0.1, -0.02), (0.15, 0.12, 0.09), 8)]
+cm = bpy.data.meshes.new("crew"); bm = bmesh.new(); mats = []
+
+
+def add(name, verts):
+    if name not in mats:
+        mats.append(name)
+    for f in {f for v in verts for f in v.link_faces}:
+        f.material_index = mats.index(name)
+
+
+def box(name, lo_, hi_):
+    g = bmesh.ops.create_cube(bm, size=1.0); vs = g["verts"]
+    bmesh.ops.scale(bm, vec=[h - l for l, h in zip(lo_, hi_)], verts=vs)
+    bmesh.ops.translate(bm, vec=[(l + h) / 2 for l, h in zip(lo_, hi_)], verts=vs)
+    add(name, vs)
+
+
+ys = gl[:, 1]
+box("cockpit_dark", (-0.4, float(ys.min()) - 0.05, SILL - 0.5), (0.4, float(ys.max()) + 0.05, SILL))   # the floor
+for who, y in SEATS:
+    hz = roof(y) - 0.1 - 0.17
+    print("crew", who, "head at y", y, "z", round(hz, 3), "glass above", round(roof(y), 3), "sill", round(SILL, 3))
+    box("cockpit_seat", (-0.25, y - 0.34, SILL), (0.25, y - 0.22, hz - 0.08))
+    for name, c_, r_, pitch in CREW:
+        g = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1.0); vs = g["verts"]
+        bmesh.ops.scale(bm, vec=r_, verts=vs)
+        bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-pitch), 3, "X"))
+        bmesh.ops.translate(bm, verts=vs, vec=(c_[0], y + c_[1], hz + c_[2]))
+        add(name, vs)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(cm); bm.free()
+for name in mats:
+    cm.materials.append(bpy.data.materials.new(name))
+crew = bpy.data.objects.new("crew", cm); bpy.context.scene.collection.objects.link(crew)
 for o in MESHES:
     bpy.data.objects.remove(o)
 for o in [o for o in bpy.context.scene.objects if o.type != "MESH"]:
