@@ -135,5 +135,132 @@
    ],
    "about": "the flat place for the game's recognition cloth, on the rear deck, glTF frame (+Y up, forward -Z); the cloth's long side across (x)"
   }
- }
+ },
+ "markings": [
+  {
+   "kind": "text",
+   "face": "front",
+   "text": "3AD 4-7",
+   "at": [
+    0.8,
+    0.55
+   ],
+   "height": 0.1,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     2.45,
+     3.15
+    ],
+    "z": [
+     0.3,
+     0.95
+    ],
+    "x": [
+     -1.55,
+     -0.1
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "front",
+   "text": "C-31",
+   "at": [
+    -0.8,
+    0.55
+   ],
+   "height": 0.1,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     2.45,
+     3.15
+    ],
+    "z": [
+     0.3,
+     0.95
+    ],
+    "x": [
+     0.1,
+     1.55
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "rear",
+   "text": "3AD 4-7",
+   "at": [
+    -0.5,
+    1.6
+   ],
+   "height": 0.08,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     -3.2,
+     -2.6
+    ],
+    "z": [
+     1.45,
+     1.9
+    ],
+    "x": [
+     -1.0,
+     -0.05
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "rear",
+   "text": "C-31",
+   "at": [
+    0.5,
+    1.6
+   ],
+   "height": 0.08,
+   "stroke": 0.18,
+   "align": "centre",
+   "colour": [
+    22,
+    22,
+    20
+   ],
+   "where": {
+    "y": [
+     -3.2,
+     -2.6
+    ],
+    "z": [
+     1.45,
+     1.9
+    ],
+    "x": [
+     0.05,
+     1.0
+    ]
+   }
+  }
+ ],
+ "markingsNote": "1985 US Army Europe practice: bumper codes in lusterless black front and rear, the unit on the vehicle's left, the company and vehicle on its right (markings.py)"
 }

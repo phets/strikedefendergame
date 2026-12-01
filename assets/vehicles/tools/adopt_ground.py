@@ -361,6 +361,13 @@ def fix_marking_faces(objs):
                     sel.append((o, p.index)); taken.add((o.name, p.index))
         if not sel:
             print("marking: no faces under", mk.get("text", mk["kind"]), mk["face"]); continue
+        if mk.get("outermost"):                                       # only the outermost layer (within 4 cm of the farthest
+            depth = {(o.name, pi): (o.matrix_world @ o.data.polygons[pi].center).dot(d_) for o, pi in sel}   # out): a plate's
+            far_ = max(depth.values())                                # backing or a skirt behind it would share the patch's
+            for o, pi in sel:                                         # texels and bake its own paint over the plate's
+                if depth[(o.name, pi)] < far_ - 0.04:
+                    taken.discard((o.name, pi))
+            sel = [(o, pi) for o, pi in sel if depth[(o.name, pi)] >= far_ - 0.04]
         ab = [face_ab(mk["face"], o.matrix_world @ o.data.vertices[o.data.loops[li].vertex_index].co)
               for o, pi in sel for li in o.data.polygons[pi].loop_indices]
         lo = (min(a_ for a_, _ in ab), min(b_ for _, b_ in ab)); hi = (max(a_ for a_, _ in ab), max(b_ for _, b_ in ab))

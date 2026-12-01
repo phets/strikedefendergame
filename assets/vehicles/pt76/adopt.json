@@ -54,5 +54,70 @@
  "about": "PT-76B (1985), a video game asset: the Soviet naval infantry's amphibious light tank, which swims ashore. Built by tools/gen_pt76.py, packed in the T-72's format: levels near, middle and far, hull > turret (traverses about +Y) > gun (elevates about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres. waterline: the water's height above the origin when it swims, m (afloat, the track tops just under water): the renderer sinks an afloat unit by it.",
  "rootExtras": {
   "waterline": 1.0
- }
+ },
+ "markings": [
+  {
+   "kind": "text",
+   "face": "left",
+   "text": "308",
+   "at": [
+    -0.55,
+    1.72
+   ],
+   "height": 0.2,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     0.6,
+     1.1
+    ],
+    "y": [
+     -0.5,
+     1.6
+    ],
+    "z": [
+     1.55,
+     2.1
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "right",
+   "text": "308",
+   "at": [
+    0.55,
+    1.72
+   ],
+   "height": 0.2,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     0.6,
+     1.1
+    ],
+    "y": [
+     -0.5,
+     1.6
+    ],
+    "z": [
+     1.55,
+     2.1
+    ]
+   }
+  }
+ ],
+ "markingsNote": "1985 Soviet practice: the tactical number in white on the turret's sides (markings.py)"
 }

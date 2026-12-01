@@ -53,5 +53,70 @@
  "about": "BTR-60PB (1985), a video game asset: the Soviet amphibious eight-wheeled armoured personnel carrier, which swims ashore. Built by tools/gen_btr60.py, packed in the T-72's format: levels near, middle and far, hull (the wheels in it) > turret (traverses about +Y) > gun (the KPVT and the PKT, elevating about +X) > muzzle. The T-72's protective green. size: the real vehicle in metres. waterline: the water's height above the origin when it swims, m (afloat, the wheels under water): the renderer sinks an afloat unit by it.",
  "rootExtras": {
   "waterline": 1.1
- }
+ },
+ "markings": [
+  {
+   "kind": "text",
+   "face": "left",
+   "text": "417",
+   "at": [
+    0.2,
+    1.2
+   ],
+   "height": 0.24,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     0.9,
+     1.45
+    ],
+    "y": [
+     -1.2,
+     0.8
+    ],
+    "z": [
+     1.1,
+     1.62
+    ]
+   }
+  },
+  {
+   "kind": "text",
+   "face": "right",
+   "text": "417",
+   "at": [
+    -0.2,
+    1.2
+   ],
+   "height": 0.24,
+   "stroke": 0.17,
+   "align": "centre",
+   "colour": [
+    232,
+    232,
+    226
+   ],
+   "where": {
+    "ax": [
+     0.9,
+     1.45
+    ],
+    "y": [
+     -1.2,
+     0.8
+    ],
+    "z": [
+     1.1,
+     1.62
+    ]
+   }
+  }
+ ],
+ "markingsNote": "1985 Soviet practice: the tactical number in white on the hull's upper sides (markings.py)"
 }
