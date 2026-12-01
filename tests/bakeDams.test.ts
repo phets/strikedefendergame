@@ -28,6 +28,7 @@ describe('the dams laid into a patch', () => {
     layDam(p, dam);
     const h = (x: number, y: number) => p.heights[Math.round(y / p.hstep) * p.hn + Math.round(x / p.hstep)]!;
     expect(h(100, 108)).toBe(106);
+    expect(h(100, 100)).toBe(106); // the water's strip under the wall too: the crest's walkway runs along it
     expect(h(100, 80)).toBeCloseTo(100.4, 1);
     expect(h(100, 160)).toBe(50);
   });

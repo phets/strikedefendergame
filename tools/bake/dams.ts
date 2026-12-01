@@ -5,8 +5,8 @@
  * where the wall should be.
  *
  * - The reservoir is filled out to the wall: the ground beside the water, no higher than its level and reached from it
- *   without crossing the wall, is water at the level; the water runs EDGE_UNDER m under the wall, so its shore and foam
- *   are hidden by the wall's face.
+ *   without crossing the wall, is water at the level; the water runs EDGE_UNDER m under the wall (at the crest's height,
+ *   inside the wall), so its shore and foam are hidden by the wall's face.
  * - The rest of the footprint is the crest's height (OSM's `ele`), the crest road's ground for the units on it, in the
  *   crest's material (no wood grows on it).
  *
@@ -77,12 +77,14 @@ export function layDam(p: PatchGround, d: Dam): number | null {
     foot[j * wn + i] = nearWater ? 2 : 1;
   }
   for (let c = 0; c < wn * wn; c++) if (filled[c] || foot[c] === 2) ids[c] = water; else if (foot[c] === 1) ids[c] = p.crest;
-  // The heights: the filled water and its strip under the wall at the level, the footprint at the crest.
+  // The heights: the filled water at the level; the whole footprint at the crest, its strip of water too (hidden under
+  // the wall; at the level, the crest's walkway along the footprint's upstream edge, the column's road over the Ecker
+  // dam, was drawn 5 m down in it, 2026-12-01).
   const step = p.hstep / wstep;
   for (let j = 0; j < p.hn; j++) for (let i = 0; i < p.hn; i++) {
     const c = Math.min(wn - 1, Math.round(j * step)) * wn + Math.min(wn - 1, Math.round(i * step));
-    if (foot[c] === 1) p.heights[j * p.hn + i] = d.crest;
-    else if (filled[c] || foot[c] === 2) p.heights[j * p.hn + i] = level;
+    if (foot[c]) p.heights[j * p.hn + i] = d.crest;
+    else if (filled[c]) p.heights[j * p.hn + i] = level;
   }
   return level;
 }
