@@ -1,40 +1,39 @@
 /**
- * Where a weapon's hits are aimed. Every weapon has one fixed footprint, its tightest (the owner's rule of 2026-11-29,
- * replacing the drawn size of 2026-11-25: "each impact area has its fixed shape"; the drag that sized it was read by
- * nobody, since a spread pattern traded kills, seen, for wounds, unseen). The press is the footprint's start; the drag
- * sets only its direction, for the shapes that have one: a stick's bombs and a strafe's hits evenly along its line, a
- * cluster's ellipse with that line as its long axis, a barrage's pillbox from the press along it. A salvo's circle is centred on the press, a point weapon is on the
- * press, and neither has a direction. A click with no drag lays it along the asset's own approach. Every size comes
- * from the balance table (a weapon's least length; an upgrade may change it). Pure; the scatter is seeded.
+ * Where a weapon's hits are aimed. Every weapon lays one fixed footprint (the owner's rule of 2026-11-29, restated
+ * 2026-12-01: "impact areas are fixed"; the drag that once sized it was read by nobody, since a spread pattern traded
+ * kills, seen, for wounds, unseen): its length, width or radius is the weapon's own, in the balance table (an upgrade
+ * may change it), and the player only places and turns it. The press is the footprint's start; the drag sets only
+ * its direction, for the shapes that have one: a stick's bombs and a strafe's hits evenly along its line, a cluster's
+ * ellipse with that line as its long axis, a barrage's pillbox from the press along it. A salvo's circle is centred
+ * on the press, a point weapon is on the press, and neither has a direction. A click with no drag lays it along the
+ * heading the order gives (the asset's own approach when it gives none). Pure; the scatter is seeded.
  *
  * @module
  */
 import type { Rng } from './rng';
 
-/** A weapon's pattern (src/balance.json `pattern`): its shape and that shape's limits, m. */
+/** A weapon's pattern (src/balance.json `pattern`): its shape and that shape's fixed size, m. */
 export type Pattern =
-  /** `count` bombs evenly along the drawn segment, between `minSpacing` and `maxSpacing` apart. */
-  | { shape: 'stick'; count: number; minSpacing: number; maxSpacing: number }
-  /** `count` bomblets over an ellipse whose long axis is the drawn segment (`minLength` to `maxLength`), its width
-   * `widthRatio` of its length (so its density changes with it). */
-  | { shape: 'cluster'; count: number; minLength: number; maxLength: number; widthRatio: number }
+  /** `count` bombs evenly along the line, `spacing` apart. */
+  | { shape: 'stick'; count: number; spacing: number }
+  /** `count` bomblets over an ellipse whose long axis is the line, `length` long and `widthRatio` of it wide. */
+  | { shape: 'cluster'; count: number; length: number; widthRatio: number }
   /** One hit on the press (the rules aim it at the vehicle nearest the press). */
   | { shape: 'point' }
-  /** `count` rounds over a circle round the press, its radius the drag's length (`minRadius` to `maxRadius`). */
-  | { shape: 'salvo'; count: number; minRadius: number; maxRadius: number }
-  /** `count` hits along the drawn segment (`minLength` to `maxLength`), `width` wide. */
-  | { shape: 'strafe'; count: number; minLength: number; maxLength: number; width: number }
+  /** `count` rounds over a circle of `radius` round the press. */
+  | { shape: 'salvo'; count: number; radius: number }
+  /** `count` hits along the line, `length` long and `width` wide. */
+  | { shape: 'strafe'; count: number; length: number; width: number }
   /** `count` rounds over a pillbox (a rectangle with round ends) `length` m long from the press along the drag and
-   * `width` m wide: the HEAVY's barrage (its tree's path B, the owner, 2026-11-30: the drag sets only its direction). */
+   * `width` m wide: the HEAVY's barrage (its tree's path B, the owner, 2026-11-30). */
   | { shape: 'barrage'; count: number; length: number; width: number };
 
 /** A point in the area's frame, m. */
 export interface XY { x: number; y: number }
 
 /** A pattern as laid: from `start` along `heading` (rad, clockwise from north) for `length` m (a salvo: its radius),
- * its fixed size; `isAtMax` is always false now that nothing is drawn past a size (kept for the order marks, the UI
- * expert's, until they drop it). */
-export interface Laid { start: XY; heading: number; length: number; isAtMax: boolean }
+ * its fixed size. */
+export interface Laid { start: XY; heading: number; length: number }
 
 /** The point `along` m forward and `across` m to the right of `at`, facing `heading`. */
 export const offset = (at: XY, heading: number, along: number, across: number): XY => ({
@@ -42,26 +41,25 @@ export const offset = (at: XY, heading: number, along: number, across: number): 
   y: at.y + Math.cos(heading) * along - Math.sin(heading) * across,
 });
 
-/** A weapon's least and greatest length, m (a stick's from its spacing; a salvo's are its radius; a point's 0). */
-export function limitsOf(p: Pattern): { min: number; max: number } {
+/** A weapon's footprint length, m: a stick's from its spacing, a salvo's its radius, a point's 0. */
+export function sizeOf(p: Pattern): number {
   switch (p.shape) {
-    case 'stick': return { min: (p.count - 1) * p.minSpacing, max: (p.count - 1) * p.maxSpacing };
-    case 'salvo': return { min: p.minRadius, max: p.maxRadius };
-    case 'point': return { min: 0, max: 0 };
-    case 'barrage': return { min: p.length, max: p.length };
-    default: return { min: p.minLength, max: p.maxLength };
+    case 'stick': return (p.count - 1) * p.spacing;
+    case 'salvo': return p.radius;
+    case 'point': return 0;
+    default: return p.length;
   }
 }
 
-/** A drag shorter than this, m, is a click: the footprint along the asset's approach. */
+/** A drag shorter than this, m, is a click: the footprint along the given heading. */
 const CLICK_M = 3;
 
-/** The footprint laid by a press at `start` dragged to `end`: its fixed size (the weapon's least length), along the
- * drag's direction, or along `approach` (rad: the asset's own heading) for a click. */
+/** The footprint laid by a press at `start` dragged to `end`: its fixed size along the drag's direction, or along
+ * `approach` (rad) for a click. */
 export function layPattern(p: Pattern, start: XY, end: XY, approach: number): Laid {
   const d = Math.hypot(end.x - start.x, end.y - start.y);
   const heading = d < CLICK_M ? approach : Math.atan2(end.x - start.x, end.y - start.y);
-  return { start: { ...start }, heading, length: limitsOf(p).min, isAtMax: false };
+  return { start: { ...start }, heading, length: sizeOf(p) };
 }
 
 /** A point evenly at random in a pillbox `length` long from `at` along `heading` and `width` wide: drawn in its
@@ -106,11 +104,4 @@ export function outlineOf(p: Pattern, l: Laid): XY[] | null {
   if (p.shape === 'salvo') return ring(0, l.length, l.length);
   if (p.shape === 'barrage') return pillboxEdge(l.start, l.heading, l.length, p.width);
   return null;
-}
-
-/** How dense a pattern laid `l` is, 0 to 1: 1 at its least length (its fixed footprint, so 1 for every order now),
- * falling as it spreads. */
-export function densityOf(p: Pattern, l: Laid): number {
-  const { min } = limitsOf(p);
-  return min > 0 && l.length > 0 ? Math.min(1, (min / l.length) ** (p.shape === 'stick' || p.shape === 'strafe' ? 1 : 2)) : 1;
 }
