@@ -1,25 +1,36 @@
 # HERK: the C-130H Hercules (1985), adopted
 
-A video game asset: the strike game's transport, which flies the paratroopers' pass at about 300 m. It starts from
-SIpriv's "Lowpoly AC-130" (CC BY 4.0), adopted without changing its file. `source/lowpoly_ac-130.glb` is the file exactly
-as in phets/merge (src/data/aircraft/ac130u/), kept and credited. `c130.glb` is a packed copy in the A-10's format:
-- **Pose:** the file's own landing clip at its end, so the gear is up.
-- **Left out:** the gunship's side guns. With them gone, and with four-bladed propellers (the T56's), it reads as a
-  1985 C-130H.
-- **Scale:** evenly, by the span (40.41 m), the rule for downloaded models. The lowpoly source is a little long
-  (30.9 m against 29.79 m) and low (9.5 m against 11.66 m).
-- **Paint:** the period's "European One" wrap-around camouflage: two greens and a grey, no light belly.
-- **No people:** the source has none, and none are added.
+A video game asset: the strike game's transport, which flies the paratroopers' pass at about 300 m. It is ioai25312's
+"FAB 2471 C-130 Hercules-Free" (Sketchfab, CC BY 4.0; `sources.json`), a C-130 with its cockpit modelled, adopted
+like the other downloaded aircraft: `tools/prep_source.py` makes `source/c130_ioai.glb` from the download, and the
+adoption tool packs it.
+- **Gear up:** the wheels and legs left out; the doors, drawn closed, stay; the wheel wells' openings in the sponsons
+  filled flush.
+- **Side panels:** two panels on the fuselage's sides were drawn facing in (the game draws one side: they showed the
+  dark hold); turned to face out.
+- **Cockpit:** the window panes (the windscreen's and the others') are the `canopy` node on a see-through material,
+  the nose's skin cut away under them; inside, a dark panel, floor and bulkhead in place of the source's panels and consoles (some 40,000 faces hardly seen
+  through the windows), its seats and window frames kept, and two pilots of the build's own. Only the panes are glass:
+  the frames between them keep the paint.
+- **Its own parts:** the ailerons, elevators and rudder are hinged nodes about their front edges; the four propellers
+  spin.
+- **Scale:** evenly, by the span (40.41 m), the rule for downloaded models: 30.22 m long (29.79 m real) and 11.37 m
+  tall (11.66 m).
+- **Paint:** the period's "European One" wrap-around camouflage: two greens and a grey, no light belly. The source's
+  own (the Brazilian Air Force's) is high-passed out of its textures: only their panel lines and rivets are kept.
 
 ## The file
 
-- **`c130.glb`:** three levels under the root `c130`: near 6,223, middle 1,802 and far 571 triangles.
+- **`c130.glb`:** three levels under the root `c130`: near 31,989, middle 3,767 and far 1,388 triangles. The near
+  level is given 32,000: at 18,000 the simplification opened the skin ahead of the sponsons and round the windows. The
+  far is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
 - **Hinges:** each node turns about its own +X within `extras.hingeLimits`.
 
 | Node | Limits | What |
 |---|---|---|
 | `aileron_L`, `aileron_R` | −25…20 | outboard of the outer engines |
+| `canopy` | | the cockpit's window panes, their own blended material `c130_glass` |
 | `elevator_L`, `elevator_R` | −25…15 | the tailplane's trailing edge |
 | `rudder` | −35…35 | positive: trailing edge left |
 | `prop_1`…`prop_4` | | left outboard to right outboard: four-bladed propellers spinning about their own +X (forward), `extras.spin` |
@@ -36,8 +47,7 @@ When the paratrooper batch lands, the C-130 is a unit the player owns (asset `c1
 
 - **Desk model:** the packed `c130.glb` on its walnut stand. The shelf and the depot find it by its id, like the other
   aircraft. It is drawn by its longest side, the 40.4 m span, as the B-52 is.
-- **Smoke:** `smoke_1`..`smoke_4`, in `assets/attach.json`, at the four nacelles' tail cones under the wing's trailing
-  edge: the inboard pair first, then the outboard pair.
+- **Smoke:** `smoke_1`..`smoke_4`, in `assets/attach.json`, at the four nacelles' tail cones (measured on this model): the inboard pair first, then the outboard pair.
 - **Damage:** `c130_damage.png` (holes, soot, scorch), with the aircraft's rule, packed as `c130_damage.ktx2`.
 - **Hit vignette:** it works under `mount`, smoking from `smoke_1`.
 - **No store meshes** (3D Models' call, 2026-11-29). A C-130's load is its paratroop sticks, and those cannot be drawn
@@ -47,8 +57,9 @@ When the paratrooper batch lands, the C-130 is a unit the player owns (asset `c1
 ## Making it again
 
 ```
+blender -b --factory-startup -P assets/aircraft/c130/tools/prep_source.py -- <the download's .glb> <absolute path to assets/aircraft/c130/source/c130_ioai.glb>
 blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- assets/aircraft/c130/adopt.json <CC0 folder> <absolute path to assets/aircraft/c130>
 ```
 
-The CC0 folder holds ambientCG's `PaintedMetal005_2K-JPG`. The adoption tool can now give a cut-out part its own extras
-(`cuts[].extras`): that is how the propellers are cut from the source's nacelle mesh and spin.
+The CC0 folder holds ambientCG's `PaintedMetal005_2K-JPG`. The download is too large for the repo (58 MB) and is not
+kept; `source/c130_ioai.glb` is what the adoption reads.

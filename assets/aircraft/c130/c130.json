@@ -6,17 +6,64 @@
   "height": 11.66
  },
  "triangles": {
-  "near": 6223,
-  "middle": 1802,
-  "far": 571
+  "near": 31989,
+  "middle": 3767,
+  "far": 1388
  },
  "kinds": {
-  "material_0": "glass",
-  "material_1": "paint",
-  "material_2": "paint",
-  "material_4": "paint",
-  "material_5": "paint",
-  "material_6": "black"
+  "Back1Mtl": "paint",
+  "Meshes3091Mtl": "paint",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "cockpit_dark": "cockpit",
+  "Meshes2491Mtl": "paint",
+  "D1Mtl": "paint",
+  "Dokuz1Mtl": "paint",
+  "Doorhinge1Mtl": "paint",
+  "Meshes4721Mtl": "paint",
+  "FrontHead1Mtl": "paint",
+  "MainBody1Mtl": "paint",
+  "FrontHead1Mtl.001": "paint",
+  "Glass11Mtl": "glass",
+  "Meshes3471Mtl": "paint",
+  "Meshes701Mtl": "paint",
+  "Meshes751Mtl": "paint",
+  "Meshes3141Mtl": "paint",
+  "Meshes2091Mtl": "paint",
+  "Meshes2191Mtl": "paint",
+  "Meshes2391Mtl": "paint",
+  "Meshes3191Mtl": "paint",
+  "material_0": "paint",
+  "Meshes3371Mtl": "paint",
+  "Meshes3561Mtl": "paint",
+  "Meshes3641Mtl": "paint",
+  "Meshes3741Mtl": "paint",
+  "Meshes3841Mtl": "paint",
+  "Meshes3941Mtl": "cockpit",
+  "Meshes3942Mtl": "paint",
+  "Meshes4031Mtl": "paint",
+  "Meshes4121Mtl": "paint",
+  "Meshes4141Mtl": "paint",
+  "Meshes2791Mtl": "paint",
+  "Meshes4221Mtl": "paint",
+  "Meshes4321Mtl": "paint",
+  "Meshes4421Mtl": "paint",
+  "Meshes4621Mtl": "paint",
+  "Meshes4821Mtl": "black",
+  "Meshes5131Mtl": "paint",
+  "Meshes5911Mtl": "paint",
+  "Meshes6011Mtl": "paint",
+  "Meshes6111Mtl": "paint",
+  "Meshes6311Mtl": "paint",
+  "Meshes6411Mtl": "black",
+  "Meshes7121Mtl": "paint",
+  "Meshes10111Mtl": "paint",
+  "Meshes11131Mtl": "paint",
+  "Meshes13111Mtl": "paint",
+  "Weld11Mtl": "paint",
+  "WighRight1Mtl": "paint",
+  "WingLeft1Mtl": "paint"
  },
  "regions": {
   "near": {
@@ -24,40 +71,12 @@
     0,
     0,
     2048,
-    1400
+    2048
    ],
    "uv": [
     0.0,
     0.0,
     1.0,
-    0.683594
-   ]
-  },
-  "middle": {
-   "px": [
-    0,
-    1416,
-    2048,
-    400
-   ],
-   "uv": [
-    0.0,
-    0.691406,
-    1.0,
-    0.886719
-   ]
-  },
-  "far": {
-   "px": [
-    0,
-    1832,
-    1024,
-    216
-   ],
-   "uv": [
-    0.0,
-    0.894531,
-    0.5,
     1.0
    ]
   }
@@ -79,11 +98,12 @@
   "about": "The damage mask on the same layout (linear), the A-10's rule."
  },
  "nodes": {
-  "fuselage": "everything fixed: fuselage, wing, nacelles, fuel tanks, fin and tailplane, gear (up)",
+  "fuselage": "everything fixed: fuselage, wing, flaps, nacelles, fuel tanks, fin and tailplane, the gear doors closed",
   "aileron_L, aileron_R": "outboard of the outer engines, about their own +X",
   "elevator_L, elevator_R": "the tailplane's trailing edge",
   "rudder": "the fin's trailing edge",
   "prop_1..prop_4": "the four-bladed propellers, spinning about their own +X (forward)",
-  "prop_N_disc": "translucent discs (c130_disc.png), children of the propellers, hidden by default (extras.hiddenByDefault)"
+  "prop_N_disc": "translucent discs (c130_disc.png), children of the propellers, hidden by default (extras.hiddenByDefault)",
+  "canopy": "the cockpit's window panes (windscreen, side and eyebrow windows), its own blended material c130_glass; the cockpit (its own, dark grey) and the two pilots added under it are on the fuselage"
  }
 }

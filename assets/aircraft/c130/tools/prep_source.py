@@ -1,0 +1,183 @@
+"""HERK's source (the strike game's C-130, a video game asset): ioai25312's "FAB 2471 C-130 Hercules-Free" (Sketchfab,
+CC BY 4.0) made into the adoption's source, its objects untouched but for these:
+
+- the gear left out (the wheels and legs; the doors, drawn closed, stay; the wheel wells' openings in the sponsons
+  filled flush): the game flies it gear up;
+- the cockpit's window panes (the windscreen's and the other windows') joined as `canopy`
+  (adopt.json makes it a see-through node); the cockpit's panels and consoles left out for a dark panel, floor and
+  bulkhead; two pilots added in the cockpit's seats (the source has the cockpit but no crew);
+- its four propellers named `prop_1`..`prop_4` from the left, each about its own hub (adopt.json makes them nodes);
+- its textures high-passed: their own paint job (the Brazilian Air Force's) out, their panel lines and rivets kept for
+  the adoption's bake;
+- turned nose to +Y, scaled evenly by the span to the real 40.41 m, the origin on the fuselage's centre line at 0.4 of
+  the height (the game's frame: adopt.json "inGameFrame").
+
+    blender -b --factory-startup -P prep_source.py -- <the download's .glb> <out .glb>
+
+Places here are the download's (Blender's import): the nose to -X, +Y the aircraft's right, +Z up.
+"""
+import bpy, bmesh, sys, math, os, tempfile
+import numpy as np
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+SPAN = 40.41
+GEAR = ("Bir1", "Iki1", "Uc1", "Dort1", "Bes1", "Alti1", "Yedi1")    # the main wheels and legs, the nose wheel and leg
+WINDOWS = ("Glass11.002", "Meshes5131")                             # the windscreen's panes, the other windows' panes
+SKIN_UNDER_PANES, PANE_GAP = ("FrontHead1", "Meshes3191"), 0.06      # the skin cut away within 6 cm of a pane
+INSIDE = tuple("Meshes%d" % n for n in (651, 661, 671, 681, 691, 701, 711, 721, 731, 741, 761, 771, 781, 791, 801, 811, 821,
+                                       831, 841, 851, 861, 871, 6211)) + ("Meshesc212node1071", "Meshesc212node1072")
+# the cockpit's panels, consoles, overhead and yokes (some 40,000 faces, hardly seen through the windows): left out,
+# a dark panel, floor and bulkhead of the build's own in their place (the seats and the window frames kept)
+OUTWARD = ("Meshes4721", "Meshes4721.001")                          # the side panels drawn facing in
+PILOTS_X, PILOTS_Y, PILOTS_Z = (-0.52, 0.52), 11.85, -1.32              # the helmets' centres (the game's frame)
+SPONSONS = ("BackTail1", "Meshes3561")                              # the main gear's sponsons, the fairing behind
+PROPS = {"Meshes2891": "prop_1", "Meshes2691": "prop_2", "Meshes2591": "prop_3", "Meshes2491": "prop_4"}
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+bpy.context.view_layer.update()
+MESHES = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+for o in MESHES:                                                      # each its own copy, in place (some share a mesh)
+    o.data = o.data.copy(); o.data.transform(o.matrix_world)
+for o in MESHES:
+    o.parent = None; o.matrix_world = Matrix.Identity(4)
+for o in [o for o in bpy.context.scene.objects if o.type != "MESH"]:
+    bpy.data.objects.remove(o)
+for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in GEAR]:
+    print("left out", o.name); MESHES.remove(o); bpy.data.objects.remove(o)
+for o in [o for o in MESHES if o.name.split("_")[0] in SPONSONS]:  # the wheel wells shut: with the wheels gone their
+    bm = bmesh.new(); bm.from_mesh(o.data)                            # openings in the sponsons showed the dark inside;
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)           # each small hole filled (not the sponson's long
+    made_ = bmesh.ops.holes_fill(bm, edges=bm.edges, sides=20)["faces"]   # seam to the fuselage), a door flush with it
+    bmesh.ops.triangulate(bm, faces=made_)
+    bm.to_mesh(o.data); bm.free(); print("filled", o.name, len(made_), "holes")
+
+
+def box(objs):
+    v = np.concatenate([np.array([p.co[:] for p in o.data.vertices]) for o in objs])
+    return v.min(0), v.max(0)
+
+
+wings = [o for o in MESHES if "Wing" in o.name or "Wigh" in o.name]
+wl, wh = box(wings)
+body = [o for o in MESHES if o.name.startswith("MainBody1")]
+bl, bh = box(body)
+lo, hi = box(MESHES)
+yc = (bl[1] + bh[1]) / 2                                              # the fuselage's centre line
+half = max(yc - wl[1], wh[1] - yc)
+S = SPAN / (2 * half)
+c = Vector(((lo[0] + hi[0]) / 2, yc, lo[2] + 0.4 * (hi[2] - lo[2])))
+G = Matrix.Diagonal((S, S, S, 1.0)) @ Matrix.Rotation(-math.pi / 2, 4, "Z") @ Matrix.Translation(-c)
+print("wings", wl.round(2), wh.round(2), "centre line", round(yc, 3), "scale", round(S, 4),
+      "length", round((hi[0] - lo[0]) * S, 2), "height", round((hi[2] - lo[2]) * S, 2))
+for o in MESHES:
+    o.data.transform(G)
+    base = o.name.split("_")[0].split(".")[0]
+    if base in PROPS and "." not in o.name.split("_")[0]:
+        v = np.array([p.co[:] for p in o.data.vertices]); hub = Vector((v.min(0) + v.max(0)) / 2)
+        o.data.transform(Matrix.Translation(-hub)); o.location = hub; o.name = PROPS[base]
+        print(o.name, "hub", hub)
+for o in [o for o in MESHES if o.name.split("_")[0] in INSIDE]:
+    MESHES.remove(o); bpy.data.objects.remove(o)
+for o in [o for o in MESHES if o.name.split("_")[0] in OUTWARD]:      # panels on the fuselage's side drawn facing in:
+    bm = bmesh.new(); bm.from_mesh(o.data)                            # the game draws one side, so they showed the dark
+    axis_z = -1.6                                                     # hold through them; turned to face out from the
+    flip = [f for f in bm.faces if f.normal.dot(Vector((f.calc_center_median().x, 0.0,   # fuselage's centre line
+                                                        f.calc_center_median().z - axis_z)).normalized()) < 0]
+    bmesh.ops.reverse_faces(bm, faces=flip)
+    bm.to_mesh(o.data); bm.free(); print("turned out:", o.name, len(flip), "faces")
+panes = [o for o in MESHES if o.name.split("_")[0] in WINDOWS]       # the cockpit's window panes (drawn black in the
+bpy.ops.object.select_all(action="DESELECT")                          # source: opaque) joined: adopt.json's glass node
+for o in panes:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = panes[0]
+MESHES = [o for o in MESHES if o not in panes[1:]]                    # (the others are gone into the first)
+bpy.ops.object.join()
+panes[0].name = "canopy"
+print("canopy", len(panes[0].data.polygons), "faces from", len(panes), "objects")
+# the nose's skin is closed behind the panes (they lie on it): its faces right under a pane cut away, so the cockpit shows
+pane_bm = bmesh.new(); pane_bm.from_mesh(panes[0].data); pane_tree = BVHTree.FromBMesh(pane_bm)
+for o in [o for o in MESHES if o.name.split("_")[0].split(".")[0] in SKIN_UNDER_PANES]:
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    def under(co):
+        hit = pane_tree.find_nearest(co)
+        return hit[0] is not None and hit[3] < PANE_GAP
+    cut = [f for f in bm.faces if all(under(v.co) for v in f.verts) and under(f.calc_center_median())]   # wholly under
+    bmesh.ops.delete(bm, geom=cut, context="FACES")
+    bm.to_mesh(o.data); bm.free(); print("cut under the panes:", o.name, len(cut), "faces")
+pane_bm.free()
+
+# ---------------------------------------------------------------- the two pilots in the cockpit's seats (the game's frame)
+# the source has the cockpit (its panel, consoles, walls) but no crew: the pilot on the left, the co-pilot on the right,
+# behind the windscreen, their helmets at its middle's height
+CREW = [  # material, centre (x, y, z) from the helmet's centre, radii (x, y, z), pitch (degrees, + the top aft)
+    ("pilot_suit", (0.0, -0.04, -0.42), (0.22, 0.15, 0.3), 12), ("pilot_suit", (0.19, 0.08, -0.25), (0.08, 0.2, 0.07), 0),
+    ("pilot_suit", (-0.19, 0.08, -0.25), (0.08, 0.2, 0.07), 0), ("pilot_helmet", (0.0, 0.0, 0.0), (0.16, 0.18, 0.17), 8),
+    ("pilot_visor", (0.0, 0.1, -0.02), (0.15, 0.12, 0.09), 8)]
+cm = bpy.data.meshes.new("crew"); bm = bmesh.new(); mats = []
+for sx in PILOTS_X:
+    for name, c_, r_, pitch in CREW:
+        g = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1.0); vs = g["verts"]
+        bmesh.ops.scale(bm, vec=r_, verts=vs)
+        bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-pitch), 3, "X"))
+        bmesh.ops.translate(bm, verts=vs, vec=(sx + c_[0], PILOTS_Y + c_[1], PILOTS_Z + c_[2]))
+        if name not in mats:
+            mats.append(name)
+        for f in {f for v_ in vs for f in v_.link_faces}:
+            f.material_index = mats.index(name)
+for lo_, hi_ in (((-0.9, 12.45, -2.4), (0.9, 12.8, -1.72)), ((-1.0, 10.3, -2.7), (1.0, 12.6, -2.4)),    # panel, floor,
+                 ((-1.1, 10.1, -2.7), (1.1, 10.3, -1.0))):                                         # bulkhead (inside
+    # the nose's skin where it narrows)
+    g = bmesh.ops.create_cube(bm, size=1.0); vs = g["verts"]
+    bmesh.ops.scale(bm, vec=[h - l for l, h in zip(lo_, hi_)], verts=vs)
+    bmesh.ops.translate(bm, vec=[(l + h) / 2 for l, h in zip(lo_, hi_)], verts=vs)
+    if "cockpit_dark" not in mats:
+        mats.append("cockpit_dark")
+    for f in {f for v_ in vs for f in v_.link_faces}:
+        f.material_index = mats.index("cockpit_dark")
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(cm); bm.free()
+for name in mats:
+    cm.materials.append(bpy.data.materials.new(name))
+bpy.context.scene.collection.objects.link(bpy.data.objects.new("crew", cm))
+
+
+def high_pass(im, r=5):
+    """Its own paint job out, its fine detail kept (the panel lines, the rivets): only what is distinctly darker than
+    its neighbourhood and thin (a thicker stroke is a marking: it and its rim go), on a flat grey."""
+    w, h = im.size
+    a = np.zeros(w * h * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)
+    lum = a[..., :3].mean(-1)
+    p = np.pad(lum, r + 1, mode="edge").cumsum(0).cumsum(1)
+    k = 2 * r + 1
+    blur = (p[k:, k:] - p[:-k, k:] - p[k:, :-k] + p[:-k, :-k])[:h, :w] / (k * k)
+    d = lum - blur
+    dark = d < -0.04
+    thick = dark.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        thick &= np.roll(np.roll(dark, dy, 0), dx, 1)
+    grown = thick.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+        grown |= np.roll(np.roll(thick, dy, 0), dx, 1)
+    d = np.where(grown, 0.0, d)
+    v = np.clip(0.6 + np.minimum(d + 0.04, 0.0) * 3.0, 0, 1)
+    a[..., 0] = a[..., 1] = a[..., 2] = v
+    im.pixels.foreach_set(a.ravel())
+
+
+TMP = tempfile.mkdtemp()
+for im in list(bpy.data.images):                                      # its textures high-passed (at most 512: the atlas has fewer)
+    if im.size[0] < 16:
+        continue
+    if im.size[0] > 512:
+        im.scale(512, int(512 * im.size[1] / im.size[0]))
+    high_pass(im)
+    path = os.path.join(TMP, bpy.path.clean_name(im.name) + ".jpg")
+    im.filepath_raw = path; im.file_format = "JPEG"; im.save()
+    if im.packed_file:                                                # (the export takes a packed image's packed bytes:
+        im.unpack(method="REMOVE"); im.filepath_raw = path; im.reload()   # it reads the edited file instead)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_image_format="JPEG",
+                          export_jpeg_quality=85)
+print("written", OUT)
