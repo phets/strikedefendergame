@@ -24,9 +24,16 @@ adoption tool packs it.
 
 ## The file
 
-- **`c130.glb`:** three levels under the root `c130`: near 31,992, middle 3,639 and far 1,348 triangles. The near
-  level is given 32,000: at 18,000 the simplification opened the skin ahead of the sponsons and round the windows. The
-  far is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
+- **`c130.glb`:** three levels under the root `c130`: near 39,996, middle 5,044 and far 1,290 triangles. The near
+  level is given 40,000, as the other large aircraft. At 18,000 the simplification opened the skin ahead of the
+  sponsons and round the windows. At 32,000 it let the cockpit's inside twins drift off the skin round the windscreen.
+  The far level is over its 900 (the model's many small parts; the lead's call, 2026-12-01).
+- **The cockpit closed from inside:** the game draws one side of each face.
+  - Every skin part round the cockpit gets a dark twin 1.5 cm inside it, facing in.
+  - Each open edge of the twins, round the panes' openings, gets a rim back to its skin's edge.
+  - The cockpit's own parts are drawn from both sides.
+  - The canopy sweep (`assets/aircraft/tools/canopy_sweep.py`) finds at worst 7 rays of about 630 in a side view
+    that show the sky through the frames, down from 29.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its length on the fuselage's axis.
 - **Hinges:** each node turns about its own +X within `extras.hingeLimits`.
 

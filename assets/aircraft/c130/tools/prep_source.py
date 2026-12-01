@@ -148,8 +148,19 @@ for o in [o for o in MESHES if o.name != "canopy" and not in_cockpit(o)]:   # un
                                                           and f.calc_center_median().z > -4.6)], context="FACES")
     me_ = bpy.data.meshes.new("t"); b_.to_mesh(me_); b_.free(); tw.from_mesh(me_); bpy.data.meshes.remove(me_)
 bmesh.ops.reverse_faces(tw, faces=tw.faces); tw.normal_update()
+rim = [(e.verts[0], e.verts[1]) for e in tw.edges if e.is_boundary]  # the twins' open edges (round the panes' openings)
+was = {v: v.co.copy() for e in rim for v in e}
 for v in tw.verts:
     v.co += v.normal * 0.015
+# a rim from each open edge back to its skin's edge, drawn from both sides: rays from inside slipped sideways into the
+# gap between a frame and its twin at the openings (the sweep's last leaks)
+back = {v: tw.verts.new(c) for v, c in was.items()}
+for a, b in rim:
+    for q in ([a, b, back[b], back[a]], [back[a], back[b], b, a]):
+        try:
+            tw.faces.new(q)
+        except ValueError:
+            pass
 for f in tw.faces:
     f.material_index = 0
 tm = bpy.data.meshes.new("cockpit_inside"); tw.to_mesh(tm); tw.free()
