@@ -66,6 +66,8 @@ export const PLACE_VIEWS: Readonly<Record<string, typeof VIEWS>> = {
     play300: { dist: 424, el: 45, from: 200, at: { x: 1766, y: 2129 } },
     play800: { dist: 1131, el: 45, from: 200, at: { x: 1766, y: 2129 } },
     play1500: { dist: 2121, el: 45, from: 200, at: { x: 1766, y: 2129 } },
+    // (The summit's station of 1985 low and near: its towers' and wall's look, summit.ts.)
+    summit: { dist: 650, el: 20, from: 160, at: { x: 1763, y: 2140 } },
     hairpins: { dist: 1100, el: 16, from: 130, at: { x: 2300, y: 1500 } },
     eckerValley: { dist: 1400, el: 9, from: 10, at: { x: -200, y: 5200 } },
     torfhausEast: { dist: 2600, el: 7, from: 275, at: { x: 1000, y: 2200 } },
