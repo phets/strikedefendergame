@@ -1,0 +1,93 @@
+/**
+ * The farm, village and garden kits drawn where propPlan.ts places them (in the strike video game): each piece's whole and
+ * wrecked meshes one instanced draw each over the patch, set on the drawn ground. A prop within a burst's reach shows
+ * its wreck from the burst's time (the READMEs' cheap damaged look, on the same footprint); before it, its whole self,
+ * so a replay and a scrub draw the same. A kit that does not load leaves its props out, with a warning.
+ *
+ * @module
+ */
+import * as THREE from 'three/webgpu';
+import { gltfLoader } from '../look/ktx2';
+import type { BurstPose } from '../standin/units';
+import type { PropPlace } from './propPlan';
+
+/** A burst's reach for a prop: its radius times this, and this much more for the prop's own size, m. */
+const REACH = { share: 1.1, more: 1.5 } as const;
+
+/** One piece's draws: its whole and wrecked instanced meshes, and its props (their places and matrices). */
+interface Piece { whole: THREE.InstancedMesh[]; wrecked: THREE.InstancedMesh[]; places: PropPlace[]; matrices: THREE.Matrix4[] }
+
+/** The props' layer: its group, `update` (each frame: the battle's landed bursts and its time) and how many stand
+ * wrecked. */
+export interface Props { group: THREE.Group; update(bursts: readonly BurstPose[], time: number): void; wrecked(): number; ready: Promise<void> }
+
+/** The props `places` from the kits under `dir` (`<kit>_kit.glb`), set on `groundAt`. */
+export function props(places: readonly PropPlace[], dir: string, groundAt: (x: number, y: number) => number): Props {
+  const group = new THREE.Group(), pieces = new Map<string, Piece>();
+  group.name = 'props';
+  // (Which props show their wreck now, as last drawn; changed only when a burst lands or the time goes back.)
+  let shown = '', wreckedCount = 0;
+  const ready = Promise.all((['farm', 'village', 'garden'] as const).map(async kit => {
+    const mine = places.filter(p => p.kit === kit);
+    if (!mine.length) return;
+    try {
+      const g = await gltfLoader().loadAsync(`${dir}/${kit}_kit.glb`);
+      for (const name of new Set(mine.map(p => p.piece))) {
+        // (A piece's `_lod1` where its kit has one, the garden kit's: from the closest zoom, 150 m, it is all that reads.)
+        const whole = g.scene.getObjectByName(`${name}_lod1`) ?? g.scene.getObjectByName(name), wreck = g.scene.getObjectByName(`${name}_wrecked`);
+        if (!whole) { console.warn(`props: ${kit}_kit has no ${name}`); continue; }
+        const at = mine.filter(p => p.piece === name), matrices = at.map(p => placeOf(p, groundAt));
+        const piece: Piece = { whole: drawsOf(whole, matrices), wrecked: wreck ? drawsOf(wreck, matrices) : [], places: at, matrices };
+        for (const m of [...piece.whole, ...piece.wrecked]) group.add(m);
+        for (const m of piece.wrecked) m.count = 0;
+        pieces.set(name, piece);
+      }
+    } catch (e) { console.warn(`props: the ${kit} kit did not load, its props left out: ${String(e)}`); }
+  })).then(() => { shown = ''; });
+  return {
+    group, ready, wrecked: () => wreckedCount,
+    update(bursts, time) {
+      // (The bursts landed by now: a key of their count, so a new one or a scrub back redraws.)
+      let n = 0;
+      for (const b of bursts) if (b.t <= time) n++;
+      const key = `${n} ${pieces.size}`;
+      if (key === shown) return;
+      shown = key;
+      wreckedCount = 0;
+      for (const piece of pieces.values()) {
+        let w = 0, k = 0;
+        piece.places.forEach((p, i) => {
+          const hit = bursts.some(b => b.t <= time && Math.hypot(b.x - p.x, b.y - p.y) < b.radius * REACH.share + REACH.more);
+          const m = piece.matrices[i]!;
+          if (hit && piece.wrecked.length) { for (const d of piece.wrecked) d.setMatrixAt(w, m); w++; } else { for (const d of piece.whole) d.setMatrixAt(k, m); k++; }
+        });
+        for (const d of piece.whole) { d.count = k; d.instanceMatrix.needsUpdate = true; }
+        for (const d of piece.wrecked) { d.count = w; d.instanceMatrix.needsUpdate = true; }
+        wreckedCount += w;
+      }
+    },
+  };
+}
+
+/** Prop `p`'s matrix: on the ground under it, turned. */
+function placeOf(p: PropPlace, groundAt: (x: number, y: number) => number): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(new THREE.Vector3(p.x, groundAt(p.x, p.y), -p.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.turn), new THREE.Vector3(1, 1, 1));
+}
+
+/** Node `node`'s meshes as instanced draws of `matrices.length` (their own place in the node baked in). */
+function drawsOf(node: THREE.Object3D, matrices: readonly THREE.Matrix4[]): THREE.InstancedMesh[] {
+  const out: THREE.InstancedMesh[] = [];
+  node.updateMatrixWorld(true);
+  const inverse = new THREE.Matrix4().copy(node.matrixWorld).invert();
+  node.traverse(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const geo = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+    const d = new THREE.InstancedMesh(geo, m.material, matrices.length);
+    matrices.forEach((mx, i) => d.setMatrixAt(i, mx));
+    d.castShadow = d.receiveShadow = true;
+    d.computeBoundingSphere();
+    out.push(d);
+  });
+  return out;
+}

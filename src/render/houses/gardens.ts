@@ -31,6 +31,17 @@ export interface PlotTextures { cells: THREE.DataTexture; n: number; step: numbe
 /** How deep an old-town yard reaches from its house, m (tools/bake/plots.ts YARD_DEPTH). */
 const YARD_DEPTH = 8;
 
+/** The gardens' ground at every zoom (the village study's A, 3D Models' rules, the owner's pick of 2026-12-02), linear
+ * colours: a lawn's tone wandering ±11 % by plot, a worn verge (packed earth, about one plot in four, 1.5 m in from its
+ * edge); a yard's trodden earth round the house and a darker trodden band at its walls; beds' soil and leaf rows strong
+ * enough to read as a striped plot from the battle camera; a puddle of wet mud in about one plot in three. */
+const A = {
+  tone: 0.11, verge: { share: 0.25, width: 1.5, amount: 0.38, earth: [0.215, 0.163, 0.089] },
+  trodden: { earth: [0.342, 0.262, 0.147], reach: 8, amount: [0.45, 0.7], dark: [0.073, 0.043, 0.022], wall: 2.5 },
+  beds: { soil: [0.055, 0.03, 0.013], leaf: [0.107, 0.162, 0.047], share: 0.85 },
+  puddle: { share: 0.33, mud: [0.043, 0.027, 0.016], sheen: [0.095, 0.107, 0.12], cell: 9, size: 0.75 },
+} as const;
+
 /** The plots' texture from plots.bin. */
 export function plotTextures(p: PatchFile, bytes: Uint8Array): PlotTextures {
   const n = p.weights.n, t = new THREE.DataTexture(bytes, n, n, THREE.RGBAFormat);
@@ -86,7 +97,21 @@ function gardenLook(use: THREE.Node<'int'>, hash: F, edge: F, house: F, east: F,
   const beds = mix(mix(leaves, s.soil.mul(0.7), row.mul(0.35)), s.soil.mul(0.85), path.mul(0.7));
   // Orchard grass: longer and yellower than the lawn.
   const orchard = base.mul(vec3(1.06, 1.02, 0.84));
-  const look = select(use.equal(int(1)), lawn, select(use.equal(int(2)), yard, select(use.equal(int(3)), mix(beds, base, smoothstep(float(1.2), float(0.6), edge)), select(use.equal(int(4)), orchard, base))));
+  // (The village study's A over each kind, A's numbers: the lawn's tone by plot and its worn verge; the yard trodden.)
+  const vergeNoise = mx_noise_float(vec3(east.div(3), north.div(3), 4)).mul(0.5).add(0.5);
+  const verge = select(fract(hash.mul(7.3)).lessThan(A.verge.share), smoothstep(float(A.verge.width), float(0.3), edge).mul(vergeNoise).mul(A.verge.amount), float(0));
+  const lawnA = mix(lawn.mul(hash.sub(0.5).mul(2 * A.tone).add(1)), vec3(...A.verge.earth), verge);
+  const trodNoise = mx_noise_float(vec3(east.div(2), north.div(2), 9)).mul(0.5).add(0.5);
+  const trodden = smoothstep(float(A.trodden.reach), float(0), house).mul(mix(float(A.trodden.amount[0]), float(A.trodden.amount[1]), trodNoise));
+  const yardA = mix(mix(yard, vec3(...A.trodden.earth), trodden), vec3(...A.trodden.dark), smoothstep(float(A.trodden.wall), float(0.4), house).mul(0.5));
+  const bedsA = mix(base, mix(vec3(...A.beds.soil), vec3(...A.beds.leaf), float(1).sub(row)), A.beds.share);
+  const look0 = select(use.equal(int(1)), lawnA, select(use.equal(int(2)), yardA, select(use.equal(int(3)), mix(mix(beds, bedsA, 0.7), base, smoothstep(float(1.2), float(0.6), edge)), select(use.equal(int(4)), orchard, base))));
+  // A puddle: one A.puddle.cell m cell in a few of a third of the plots, a ragged blob of wet mud, a dull sheen at its middle.
+  const pc = vec2(east.div(A.puddle.cell).floor(), north.div(A.puddle.cell).floor()), pin = cellHash(pc.x, pc.y);
+  const at = vec2(cellHash(pc.y, pc.x).mul(0.6).add(0.2), fract(pin.mul(13.1)).mul(0.6).add(0.2)).mul(A.puddle.cell).add(pc.mul(A.puddle.cell));
+  const r = vec2(east, north).sub(at).length().add(mx_noise_float(vec3(east.div(0.6), north.div(0.6), 3)).mul(0.25));
+  const puddle = select(fract(hash.mul(3.7)).lessThan(A.puddle.share).and(pin.lessThan(0.35)).and(use.notEqual(int(3))).and(edge.greaterThan(1.5)), smoothstep(float(A.puddle.size), float(A.puddle.size * 0.6), r), float(0));
+  const look = mix(look0, mix(vec3(...A.puddle.mud), vec3(...A.puddle.sheen), smoothstep(float(A.puddle.size * 0.6), float(0.1), r)), puddle);
   // The shade at a hedge's foot, deeper than its cast shadow alone.
   const hedged = select(use.equal(int(2)).or(use.equal(int(0))), float(1), smoothstep(float(0.2), float(1.8), edge).mul(0.4).add(0.6));
   return vec3(look).mul(hedged);

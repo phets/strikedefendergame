@@ -225,7 +225,8 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const byArea = LOOKS.find(l => area < l.below)!.look, box = orientedBox(f.ring);
     const look = byArea.name === 'garage' && f.top - f.base > SMALL_HOUSE ? LOOKS[2]!.look : byArea;
     const wall = pick(look.walls, rnd), roof = pick(look.roofs, rnd);
-    B.house.wear = 0.35 + rnd() * 0.5;
+    // (Every house worn, none fresh: 0.55 to 0.95, the village study's B.)
+    B.house.wear = 0.55 + rnd() * 0.4;
     // Each house starts its strips at its own place along them, so no two show the same patches and stains (the lead on
     // step 6: the same cloud-shaped blotches on every house).
     B.house.offset = rnd() * 30;
