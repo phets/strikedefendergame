@@ -408,6 +408,34 @@ export const refusingVehicle = (s: Battle, at: XY, w: WeaponSpec): Vehicle | nul
   return v && !isPickable(s, v) ? v : null;
 };
 
+/** Why an order is refused (the owner, 2026-12-02: "no limiting rule without an in-world cue; silent refusals are
+ * bugs"): the mission is lost; the asset is not ready (turning, rearming, inbound) or has no rounds of the weapon; its
+ * pick is a vehicle under forest (src/rules/cover.ts); its guided weapon has no running vehicle of its class (the
+ * WEASEL takes only anti-aircraft); every one it could take is in smoke (src/rules/smoke.ts); a drop costs more than
+ * the money in hand, or a team would find no free roof in its glide. */
+export type Refusal = 'lost' | 'notReady' | 'noRounds' | 'covered' | 'noTarget' | 'inSmoke' | 'noMoney' | 'noRoof';
+
+/** Why asset `a`'s weapon `w` pressed at `start` (dragged to `end`) would be refused, with the vehicle it concerns
+ * (`at`: the covered or smoked one), or null when orderStrike would take it (one press; orderStrike's own reasons, in
+ * its order). The page marks and sounds each (src/game/app.ts). */
+export function refusalOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY): { why: Refusal; at?: XY } | null {
+  if (isLost(s)) return { why: 'lost' };
+  if (!isReady(s, a)) return { why: 'notReady' };
+  if ((s.rounds[a.id]?.[w.id] ?? 0) <= 0) return { why: 'noRounds' };
+  if (w.drop && s.money < w.drop.cost) return { why: 'noMoney' };
+  const place = (v: Vehicle) => { const p = vehiclePlace(s, v); return { x: p.x, y: p.y }; };
+  const covered = refusingVehicle(s, start, w);
+  if (covered) return { why: 'covered', at: place(covered) };
+  if (w.drop && dropHouses(s, { ...w, drop: w.drop }, start).some(h => !h)) return { why: 'noRoof' };
+  if (w.guided && a.pass && !guidedTarget(s, start, w)) {
+    // (None of its class runs, or every one it could take is in smoke: the nearest of those, then.)
+    const can = (v: Vehicle) => v.hp > 0 && v.along >= 0 && (w.guided?.only !== 'aa' || !!typeOf(s.cfg, v).aa) && isPickable(s, v);
+    const smoked = s.vehicles.filter(can).map(v => ({ v, p: place(v) })).sort((p, q) => Math.hypot(p.p.x - start.x, p.p.y - start.y) - Math.hypot(q.p.x - start.x, q.p.y - start.y))[0];
+    return smoked ? { why: 'inSmoke', at: smoked.p } : { why: 'noTarget' };
+  }
+  return null;
+}
+
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
 export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
 
