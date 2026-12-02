@@ -29,6 +29,7 @@ import { areaTreesInPieces, type Box } from '../trees/areaForest';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
+import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { SUMMITS, summit } from '../houses/summit';
 import { landmarkFalls, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
 import { KIT } from '../destruction/ruinPlan';
@@ -55,6 +56,11 @@ const HAZE = 0xb4c6d6;
 
 /** The play area for the full-area measure: 16 × 12 km round the patch's middle `mid` (the area's frame, m). */
 const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0: mid.y - 6000, w: 16000, h: 12000 });
+/** How long the scene's build waits for the collapses' bakes and warm-up, ms (about 1.3 s on the 5080). */
+const COLLAPSE_WAIT_MS = 8000;
+/** The houses' baked collapses, seven archetypes in three variants each (assets/destruction/house-collapse, packed by
+ * tools/bake/pack.ts). */
+const COLLAPSE_DIR = new URL('../../../packed/destruction/archetypes', import.meta.url).href;
 /** The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit, packed by tools/bake/pack.ts). */
 const RUBBLE_KIT = new URL('../../../packed/destruction/rubble_kit.glb', import.meta.url).href;
 /** The tree files (3D MODELS' assets/trees, packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in
@@ -201,6 +207,9 @@ export interface LookScene {
   /** A building of the area's (its index in buildings.json) left out of the picture or put back (its collapse stands in
    * its place); false when the patch does not draw it. */
   hideHouse(index: number, isHidden: boolean): boolean;
+  /** The houses the battle has brought down, falling and fallen in their place (src/render/destruction/collapse.ts);
+   * null when the patch draws no houses or the collapses did not load. */
+  collapses: HouseCollapses | null;
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -369,6 +378,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   /** The landmarks' falls (landmarkFall.ts), when the patch has a landmark. */
   let falls: LandmarkFalls | null = null;
   let hideHouse: (index: number, isHidden: boolean) => boolean = () => false;
+  let collapses: HouseCollapses | null = null;
+  /** The rubble kit (ruinPlan.ts KIT), once loaded with the houses. */
+  let kit: THREE.BufferGeometry[] | undefined;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -392,14 +404,15 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     await s.step?.();
     const summitGroup = top ? top.place(bilinear) : null;
     if (summitGroup) v.group.add(summitGroup);
+    // (The rubble kit, a fallen landmark's ruin and a big house's heap heaped from; without it, mounds alone, warned.)
+    kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).then(k => (k.length === KIT.length ? k : undefined)).catch(e => { console.warn(`the rubble kit did not load, the ruins left bare: ${String(e)}`); return undefined; });
     // The landmarks' falls until each has a collapse of its own (landmarkFall.ts): the village's landmark (Geisa's church,
     // its footprint the town's ring) and each of the summit's structures (by its box). `window.__landmarks` fells one.
     const mark = v.group.getObjectByName('landmark'), ring = town.landmark?.ring.map(([dx, dy]) => [town.landmark!.x + dx, town.landmark!.y + dy] as [number, number]);
     const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o }))];
     if (fallable.length) {
-      // (The rubble kit their ruins are heaped from; a mound alone, with a warning, if it does not load.)
-      const kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).catch(e => { console.warn(`the rubble kit did not load, the landmarks' ruins left bare: ${String(e)}`); return undefined; });
-      falls = landmarkFalls(fallable, bilinear, kit?.length === KIT.length ? kit : undefined);
+      // (Their ruins heaped from the rubble kit loaded above; a mound alone if it did not load.)
+      falls = landmarkFalls(fallable, bilinear, kit);
       scene.add(falls.group);
       const f = falls;
       (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, performance.now() / 1000), at: (t: number | null) => f.at(t) };
@@ -414,6 +427,14 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
     roofTopAt = v.roofTopAt;
     hideHouse = v.hide;
+    // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
+    // behind the start; the houses stand, with a warning, if they do not load).
+    const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
+    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, bilinear, v.paintOf);
+    scene.add(collapses.group);
+    // (The bakes loaded and their warm-up stood in the scene before the build ends, so the view's warm-up behind the table
+    // builds their pipelines with the world's: at most COLLAPSE_WAIT_MS.)
+    await Promise.race([collapses.ready, new Promise(done => setTimeout(done, COLLAPSE_WAIT_MS))]);
     // (`?hideHouses=12,40`: those buildings left out from the start, the check of the hide.)
     for (const k of (new URLSearchParams(globalThis.location?.search ?? '').get('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
     await s.stage?.('houses', scene, camera, follow);
@@ -486,7 +507,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), landmarkDust: (now: number) => falls?.update(now) ?? [], footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), get collapses() { return collapses; }, landmarkDust: (now: number) => falls?.update(now) ?? [], footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

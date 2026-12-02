@@ -11,11 +11,11 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
-import { structuresOf } from '../rules/buildings';
+import { hurtBuildings, structuresOf } from '../rules/buildings';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, placeIn, vehicleUnder, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, placeIn, vehicleUnder, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
@@ -49,7 +49,7 @@ import { openingCamera } from './opening';
 import { airSnapshot } from './airSnapshot';
 import { egressTracker, flightPoseOf } from './egress';
 import { drawnFlight } from './drawnPass';
-import type { CameraState, PositionPose, View } from '../render/view';
+import type { CameraState, FallenPose, PositionPose, View } from '../render/view';
 import { listenCamera, type CameraLimits } from '../ui/camera';
 import { limitsForPlace } from './cameraBox';
 import { listenOrders, PATH_STEP, type PassView } from '../ui/order';
@@ -78,6 +78,13 @@ declare global {
       /** For the smoke's pictures (tools/hurtSmokeShots.mjs): leaves the first vehicles on the road these shares of
        * their hit points, in column order; their places now. */
       hurtVehicles(shares: readonly number[]): { x: number; y: number }[];
+      /** For the collapses' pictures (tools/collapseShots.mjs): the `n` buildings standing nearest (x, y) (each its index
+       * in the area's buildings and its middle), and a blow at (x, y) of `radius` m that brings down every building it
+       * reaches (the rules' own hurtBuildings); the indices brought down. */
+      buildingsNear(x: number, y: number, n: number): { index: number; x: number; y: number; reach: number }[];
+      bringDown(x: number, y: number, radius: number): number[];
+      /** The buildings brought down so far (Battle.fallen, as the picture is given them). */
+      fallen(): readonly FallenPose[];
       stageForecast(loss: number | null): void;
       /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
       playCue(cue: Cue): void;
@@ -427,6 +434,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
   signal.addEventListener('abort', () => watch.dispose());
   /** Our units' recent shots as the picture is handed them (from the unit's spot to its target, on the ground). */
+  // The buildings brought down, as the picture draws them: made again only when one more has fallen (or a new battle).
+  let fallenFor: Battle['fallen'] | null = null, fallenSeen = -1, fallen: FallenPose[] = [];
+  const fallenOf = (): readonly FallenPose[] => {
+    const n = Object.keys(battle.fallen).length;
+    if (battle.fallen !== fallenFor || n !== fallenSeen) { fallenFor = battle.fallen; fallenSeen = n; fallen = Object.entries(battle.fallen).map(([k, f]) => ({ index: Number(k), t: f.t, x: f.x, y: f.y })); }
+    return fallen;
+  };
   const unitShotsOf = () => battle.unitShots.flatMap(q => {
     const u = battle.units.find(w => w.id === q.unit), v = battle.vehicles.find(w => w.id === q.target);
     if (!u || !v) return [];
@@ -518,6 +532,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     pick: (k: number) => { picked = k; },
     setMoney: n => { battle.money = n; },
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
+    buildingsNear: (x, y, n) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index]).map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, d: Math.hypot(st.x - x, st.y - y) })).sort((p, q) => p.d - q.d).slice(0, n).map(({ index, x: sx, y: sy, reach }) => ({ index, x: sx, y: sy, reach })),
+    bringDown: (x, y, radius) => hurtBuildings(BALANCE.structures, battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Number.MAX_SAFE_INTEGER, 1),
+    fallen: () => fallenOf(),
     hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(BALANCE, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
     stageForecast: loss => { stagedLoss = loss; },
@@ -690,7 +707,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), hud, para };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), hud, para };
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();

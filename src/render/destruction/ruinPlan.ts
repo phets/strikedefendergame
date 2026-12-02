@@ -78,10 +78,10 @@ function kindOf(u: number): KitKind {
   return 0;
 }
 
-/** The pieces over `ring`, heaped `height` m at the middle, seeded by `seed`: denser toward the middle, the larger
+/** The pieces over `ring`, heaped `height` m at the middle, seeded by `seed`, at most `most`: denser toward the middle, the larger
  * there, the darker with soot there. */
-export function ruinPieces(ring: Ring, height: number, seed: number): RuinPiece[] {
-  const m = measure(ring), n = Math.round(Math.min(SCATTER.most, Math.max(SCATTER.least, m.area * SCATTER.perM2))), out: RuinPiece[] = [];
+export function ruinPieces(ring: Ring, height: number, seed: number, most: number = SCATTER.most): RuinPiece[] {
+  const m = measure(ring), n = Math.round(Math.min(most, SCATTER.most, Math.max(Math.min(SCATTER.least, most), m.area * SCATTER.perM2))), out: RuinPiece[] = [];
   for (let tries = 0, k = 0; out.length < n && tries < n * 40; tries++) {
     const x = m.x0 + (m.x1 - m.x0) * hash(tries + seed, 1.7), y = m.y0 + (m.y1 - m.y0) * hash(tries + seed, 5.3), u = inwardOf(ring, x, y) / m.deepest;
     // (Heaped: a place near the outline kept less often than one in the middle.)
