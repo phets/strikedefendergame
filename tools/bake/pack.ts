@@ -139,6 +139,12 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     mkdirSync(dirname(out), { recursive: true }); copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
+  // The landmarks' own collapse bakes (the same prototype), copied as they are: the Martini-Kirche's.
+  for (const v of ['a', 'b', 'c']) {
+    const from = `assets/proto/house-collapse/landmarks/andreasberg-church/collapse_${v}.glb`, out = `packed/proto/landmarks/andreasberg_church_${v}.glb`;
+    mkdirSync(dirname(out), { recursive: true }); copyFileSync(from, out);
+    rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+  }
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   await model('packed/vehicles/t72.glb', ['assets/vehicles/t72/t72.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/t72/t72_${m}.png`), VEHICLE_TEXELS);

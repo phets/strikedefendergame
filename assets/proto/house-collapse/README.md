@@ -100,6 +100,21 @@ meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack cop
 the pieces, with nothing left standing (the lead's call). Variant `a` is pushed from inside low, `b` from inside, `c`
 from the street.
 
+## The landmarks
+
+**The Martini-Kirche** (`landmarks/andreasberg-church`):
+- **Source:** the `church` node of `assets/landmarks/andreasberg-church/church.glb` (branch
+  `models/andreasberg-church`).
+- **Preparation:** `tools/prep_church.py` turns it to run along +X and tags it as a building.
+- **Bake:**
+  - `tools/collapse.py` bakes it in the three variants, with `TURN=12.24` turning the rig back to the church's
+    bearing;
+  - the turret breaks with the walls, not as roof tiles.
+- **Result per variant:** 270 pieces, 11,860 triangles, 566–576 KB meshopt-compressed.
+  - Its farthest piece lands 19 m away: the turret falling from 20 m.
+  - Its material is the church's own, `martinikirche`, which takes `church_albedo.png`.
+- **Packed:** `packed/proto/landmarks/andreasberg_church_<v>.glb`.
+
 ## Making it again
 
 ```
