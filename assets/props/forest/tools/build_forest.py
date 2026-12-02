@@ -106,46 +106,100 @@ def scorch(p, w, d, at=(0, 0)):
     p.quad([(x - w / 2, 0.02, z + d / 2), (x + w / 2, 0.02, z + d / 2), (x + w / 2, 0.02, z - d / 2), (x - w / 2, 0.02, z - d / 2)], "ash")
 
 
-def pile(wrecked):
-    """A roadside pile of felled spruce: 5 m logs along X, a trapezoid 2.6 m deep at the foot, 1.5 m high, the logs'
-    ends on its two short faces (the picture at half scale: logs 15-35 cm across); wrecked: the pile thrown down, logs
-    rolled out, some burnt."""
-    p = Piece(); L = 5.0
-    if not wrecked:
-        Hb, Db, Dt = 1.5, 2.6, 1.3
-        ring = [(-Db / 2, 0.0), (Db / 2, 0.0), (Dt / 2, Hb), (-Dt / 2, Hb)]   # (z, y) round the section
-        for sx in (-1, 1):
-            P = [(sx * L / 2, y, z) for z, y in ring]
-            U = [((z + Db / 2) / Db * 0.9, 1 - y / Hb * 0.55) for z, y in ring]
-            p.poly(P if sx > 0 else P[::-1], "logs_face", U if sx > 0 else U[::-1])
-        for k in range(4):
-            (za, ya), (zb, yb) = ring[k], ring[(k + 1) % 4]
-            if ya == 0 and yb == 0:
+def log(p, x, y, z, r, length, burnt=False, n=6, yaw=0.0, sides=True):
+    """One log along X (turned `yaw` about Y): its middle at (x, y, z), radius `r`; its bark runs along it (the side
+    strip's long axis along the log), its two sawn ends on the log-end disc (burnt: both blackened). `sides` False: its
+    ends only (a log buried in the stack, its round never seen)."""
+    s = len(p.pos)
+    ring = [(math.cos(2 * math.pi * (k + 0.5) / n), math.sin(2 * math.pi * (k + 0.5) / n)) for k in range(n)]
+    h = length / 2; side = "wood_char" if burnt else "log_side"
+    for k in range(n if sides else 0):
+        (ca, sa), (cb, sb) = ring[k], ring[(k + 1) % n]
+        p.quad([(x - h, y + sa * r, z + ca * r), (x - h, y + sb * r, z + cb * r), (x + h, y + sb * r, z + cb * r), (x + h, y + sa * r, z + ca * r)],
+               side, [(0, k / n), (0, (k + 1) / n), (min(1.0, length / 4.0), (k + 1) / n), (min(1.0, length / 4.0), k / n)])
+    for e, ks in ((h, list(range(n))), (-h, list(range(n - 1, -1, -1)))):
+        p.poly([(x + e, y + ring[k][1] * r, z + ring[k][0] * r) for k in ks], "wood_char" if burnt else "log_end",
+               [(0.5 + 0.5 * ring[k][0], 0.5 - 0.5 * ring[k][1]) for k in ks])
+    if yaw:
+        p.turned(yaw, "y", (x, 0, z), s)
+
+
+def stacked(rng, depth, rows):
+    """A polter's section: rows of logs across `depth` m at the foot, each row laid in the hollows of the one below,
+    one log fewer a row, the top rows broken off short (an uneven top line): (z, y, r, seen) each, `seen` False for a
+    log with logs in both hollows above it (its round hidden in the stack)."""
+    grid = [[]]
+    z = -depth / 2
+    while z < depth / 2 - 0.14:                                           # the foot: logs side by side
+        r = rng.uniform(0.14, 0.21); grid[0].append((z + r, r, r)); z += 2 * r + rng.uniform(0.0, 0.02)
+    for k in range(1, rows):
+        below, nxt = grid[-1], []
+        for a_, b_ in zip(below, below[1:]):                              # in each hollow, a log touching both below
+            if a_ is None or b_ is None:
+                nxt.append(None); continue
+            (za, ya, ra), (zb, yb, rb) = a_, b_
+            r = rng.uniform(0.14, 0.21); zc = (za + zb) / 2
+            y_ = max(ya + math.sqrt(max((ra + r) ** 2 - (zc - za) ** 2, 0)), yb + math.sqrt(max((rb + r) ** 2 - (zc - zb) ** 2, 0)))
+            nxt.append((zc, y_, r) if (k < rows - 2 or rng.random() < 0.7) else None)   # the top: some never put on
+        if not any(nxt):
+            break
+        grid.append(nxt)
+    out = []
+    for k, row in enumerate(grid):
+        above = grid[k + 1] if k + 1 < len(grid) else []
+        for i, q in enumerate(row):
+            if q is None:
                 continue
-            p.quad([(L / 2, ya, za), (L / 2, yb, zb), (-L / 2, yb, zb), (-L / 2, ya, za)], "pile_side",
-                   [(1, 1 - ya / Hb), (1, 1 - yb / Hb), (0, 1 - yb / Hb), (0, 1 - ya / Hb)] if yb != ya else
-                   [(1, 0.5 + za / Db), (1, 0.5 + zb / Db), (0, 0.5 + zb / Db), (0, 0.5 + za / Db)])   # (the top: logs side by side)
+            covered = 0 < i < len(row) - 1 and i - 1 < len(above) and i < len(above) and above[i - 1] is not None and above[i] is not None
+            out.append((*q, not covered))
+    return out
+
+
+def core(p, pts, length):
+    """The stack's dark inside: the hull of the logs' centres (z, y) in section, `length` m along X, its ends set back
+    from the logs' (so the gaps between the rounds read dark, not the ground through the stack)."""
+    pts = sorted(set(pts))
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for q in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], q) <= 0:
+            lo.pop()
+        lo.append(q)
+    for q in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], q) <= 0:
+            hi.pop()
+        hi.append(q)
+    hull = lo[:-1] + hi[:-1]                                              # counter-clockwise in (z, y)
+    h = length / 2
+    for (za, ya), (zb, yb) in zip(hull, hull[1:] + hull[:1]):
+        if ya < 0.25 and yb < 0.25:
+            continue                                                      # (the foot: on the ground, never seen)
+        p.quad([(h, ya, za), (h, yb, zb), (-h, yb, zb), (-h, ya, za)], "wood_char")
+    for e, ring in ((h, hull[::-1]), (-h, hull)):
+        p.poly([(e, y, z) for z, y in ring], "wood_char", [(0.5, 0.5)] * len(ring))
+
+
+def pile(wrecked):
+    """A roadside pile of felled spruce (a polter): 5 m logs along X, lying lengthwise in rows, each row in the hollows
+    of the one below, about 2.6 m deep at the foot and 1.5 m high, their ends uneven and the top line broken; each log a
+    real seven-sided round, bark along it and a sawn end; wrecked: the pile thrown down, logs rolled out, some burnt."""
+    p = Piece(); L = 5.0
+    rng = np.random.default_rng(7 if not wrecked else 8)
+    if not wrecked:
+        logs = stacked(rng, 2.6, 5)
+        for z, y, r, seen in logs:
+            log(p, rng.uniform(-0.18, 0.18), y, z, r, L + rng.uniform(-0.25, 0.1), sides=seen)
+        core(p, [(z, y) for z, y, r, seen in logs], L - 0.5)
         return p
-    Hb, Db, Dt = 0.6, 3.2, 2.0
-    ring = [(-Db / 2, 0.0), (Db / 2, 0.0), (Dt / 2, Hb), (-Dt / 2, Hb)]
-    for sx in (-1, 1):
-        P = [(sx * L / 2, y, z) for z, y in ring]
-        U = [((z + Db / 2) / Db * 0.9, 1 - y / Hb * 0.25) for z, y in ring]
-        p.poly(P if sx > 0 else P[::-1], "wood_char" if sx > 0 else "logs_face", U if sx > 0 else U[::-1])
-    for k in range(4):
-        (za, ya), (zb, yb) = ring[k], ring[(k + 1) % 4]
-        if ya == 0 and yb == 0:
-            continue
-        p.quad([(L / 2, ya, za), (L / 2, yb, zb), (-L / 2, yb, zb), (-L / 2, ya, za)], "wood_char" if k == 2 else "pile_side",
-               [(1, 1 - ya / 1.5), (1, 1 - yb / 1.5), (0, 1 - yb / 1.5), (0, 1 - ya / 1.5)])
+    for z, y, r, seen in stacked(rng, 3.2, 2):                            # thrown down: two low rows, spread
+        log(p, rng.uniform(-0.4, 0.4), y, z, r, L + rng.uniform(-0.3, 0.1), burnt=rng.random() < 0.35, yaw=rng.uniform(-0.12, 0.12), sides=seen)
     for x, z, a, burnt in ((-0.6, 2.2, 0.15, False), (0.4, 2.8, -0.1, True), (1.0, -2.3, 0.3, False), (-1.2, -2.9, -0.25, True)):
-        s = len(p.pos); p.drum((x, 0.15, z), "x", 0.15, 5.0, 6, "wood_char" if burnt else "log_side", "wood_char" if burnt else "logs_face")
-        p.turned(a, "y", (x, 0, z), s)
+        log(p, x, 0.15, z, 0.15, 5.0, burnt=burnt, yaw=a)
     scorch(p, 6.0, 6.0, (0.5, 0.4))
     return p
 
 
-add("log_pile", pile(False), footprint=[5.0, 2.6], height=1.5, what="a roadside pile of felled spruce, 5 m logs, their ends on the short faces")
+add("log_pile", pile(False), footprint=[5.0, 2.6], height=1.5, what="a roadside pile (polter) of felled spruce: 5 m logs lying lengthwise in rows, their ends uneven, the top line broken")
 add("log_pile_wrecked", pile(True), footprint=[5.0, 2.6], height=0.6, what="thrown down, logs rolled out, some burnt")
 
 

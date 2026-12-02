@@ -15,7 +15,7 @@ other prop kits' (`assets/props`).
 
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|
-| `log_pile` | 5.0 × 2.6 m | 1.5 m | 10 / 92 | a roadside pile of felled spruce, 5 m logs, their ends on the short faces, the logs stacked on the long ones; wrecked: thrown down, logs rolled out, some burnt |
+| `log_pile` | 5.0 × 2.6 m | 1.6 m | 348 / 338 | a roadside polter of felled spruce: 5 m logs lying lengthwise in five rows, each row in the hollows of the one below, real six-sided rounds with the bark running along them and a sawn end each, their ends uneven and the top line broken, a dark core between; wrecked: thrown down into two low rows, logs rolled out, some burnt |
 | `hunting_stand` | 2.2 × 3.0 m | 5.4 m | 136 / 46 | a hunting stand: legs splayed to a closed hide of grey boards at 3.5 m, its open window, its ladder at the front; wrecked: the legs broken, the hide fallen on its side |
 | `km_post` | 0.24 × 0.12 m | 0.8 m | 10 / 20 | a kilometre post at the road's edge, white, its black band and number; wrecked: snapped, lying |
 | `guard_rail` | 4.0 m run | 0.75 m | 32 / 32 | a steel W-beam on posts every 2 m, the road toward +Z; wrecked: stove in and down in its middle, a post knocked flat |
@@ -37,7 +37,7 @@ other prop kits' (`assets/props`).
 - **`forest_atlas.json`:** the regions.
 - **From the yard kit's atlas** (`assets/yard`): the bark and the boards (weathered silver-grey for the stand).
 - **Drawn here:**
-  - the logs' ends, as the farm kit's firewood: pale cream-tan sawn wood with bark rims;
+  - the logs' ends, as the farm kit's firewood: pale cream-tan sawn wood with bark rims (`logs_face`), and one log's sawn end (`log_end`), its rings and bark rim, for each log of the pile;
   - the pile's long sides: logs lying one on another, staggered;
   - the kilometre post's paint, the rail's galvanised W-beam, and everything burnt.
 

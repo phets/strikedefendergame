@@ -120,6 +120,15 @@ for cx, cy, r in placed:
 a[..., :3] *= (1 + noise(256, 384, 3, 0.05))[..., None]
 n[:] = height_normal(hgt, 4.0); o[..., 1] = 0.85
 
+# ---- one log's sawn end (128 x 128 px, a disc filling it): pale cream-tan wood, its growth rings, a darker heart, a
+# thin bark rim; each log of the pile shows one at either end
+a, n, o = region("log_end", 896, 0, 128, 128, (0.4, 0.4))
+yy, xx = np.mgrid[0:128, 0:128] - 63.5; d = np.hypot(xx, yy) / 63.5
+wood = rgb((214, 186, 140)) * (0.92 + 0.08 * np.sin(d * 46.0))[..., None] * (1 - 0.15 * d[..., None] ** 2)
+wood = np.where((d < 0.12)[..., None], wood * 0.82, wood)
+a[..., :3] = np.where((d > 0.88)[..., None], rgb((84, 62, 44)), wood) * (1 + noise(128, 128, 3, 0.05))[..., None]
+n[:] = height_normal(np.clip(1 - d ** 2, 0, 1).astype(np.float32) * 0.3, 4.0); o[..., 1] = 0.85
+
 
 # ---- bark and boards from the yard kit (the village's wood); the boards weathered silver-grey for the stand
 for nm, src, x, y, w, h, m in (("bark", "bark", 384, 0, 256, 256, (1.0, 1.0)), ("boards", "cart_boards", 640, 0, 128, 256, (0.6, 1.2))):
