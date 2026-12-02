@@ -94,6 +94,10 @@ export interface Snapshot {
    * those the rules have dropped (Battle.bridgesDown: when and where), drawn by src/render/destruction/bridgeSpans.ts. */
   bridges?: readonly { id: string; from: readonly [number, number]; to: readonly [number, number] }[];
   bridgesDown?: Readonly<Record<string, { t: number; x: number; y: number }>>;
+  /** The battle's crossings made for the game (a bridge's `link`, src/rules/bridges.ts): each a line bank to bank, m,
+   * and a point upstream (its bridge's middle), drawn as a pontoon bridge (src/render/units/pontoons.ts). The same
+   * array every frame of a battle. */
+  crossings?: readonly { line: readonly (readonly [number, number])[]; upstream?: readonly [number, number] }[];
 }
 
 /** A building brought down, as the picture draws it (Snapshot.fallen). */
