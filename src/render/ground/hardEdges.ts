@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
+import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, uniform, uniformArray, vec2, vec3, Fn, If } from 'three/tsl';
 import { BATTLE_LOOK } from '../look/battleLook';
 import type { PatchFile } from './patchGround';
 import { waterSurface } from './waterLook';
@@ -43,21 +43,55 @@ export function edgeTextures(p: PatchFile, roads: Uint8Array, water: Uint8Array)
 /** What the ground's textures give the hard features: its soil, gravel, asphalt, grass and yard colours there. */
 export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
 
-/** A stretch of road whose paint is left out, a bridge's deck drawn over it (bridgeSpans.ts): its ends (x, y, m, the
- * area's frame) and half width, m; far off until a bridge is placed. */
-const cut = uniform(new THREE.Vector4(1e7, 1e7, 1e7, 1e7)), cutHalf = uniform(0);
+/** A stretch of road paint changed by the picture (bridgeSpans.ts): its ends (x, y, m, the area's frame) and half
+ * width, m. */
+export type RoadSeg = readonly [number, number, number, number, number];
 
-/** The road paint left out within `half` m of the stretch from `a` to `b` (x, y, m): a bridge's deck stands there. */
-export function cutRoad(a: readonly [number, number], b: readonly [number, number], half: number): void {
-  cut.value.set(a[0], a[1], b[0], b[1]);
-  cutHalf.value = half;
+/** The most stretches cut and added (each a uniform; a loop over them where the ground is inside their box). */
+const CUTS = 24, ADDS = 8;
+const far = () => new THREE.Vector4(1e7, 1e7, 1e7, 1e7);
+const cuts = uniformArray(Array.from({ length: CUTS }, far), 'vec4'), cutHalves = uniformArray(new Array<number>(CUTS).fill(0), 'float');
+const adds = uniformArray(Array.from({ length: ADDS }, far), 'vec4'), addHalves = uniformArray(new Array<number>(ADDS).fill(0), 'float');
+/** The box round every stretch, (x0, y0, x1, y1): outside it, nothing is looked at. */
+const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
+
+/** The road paint changed: `cut`, the stretches whose baked paint is left out (a bridge's deck drawn over it, or a road
+ * the bake drew on another line); `add`, stretches painted as a road (that road on its right line). None: the baked
+ * paint as it is. */
+export function paintRoad(cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] = []): void {
+  const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7);
+  const put = (list: readonly RoadSeg[], arr: typeof cuts, halves: typeof cutHalves, n: number) => {
+    for (let k = 0; k < n; k++) {
+      const q = list[k], v = (arr.value as THREE.Vector4[])[k]!;
+      if (q) { v.set(q[0], q[1], q[2], q[3]); (halves.value as number[])[k] = q[4]; box.set(Math.min(box.x, q[0] - q[4], q[2] - q[4]), Math.min(box.y, q[1] - q[4], q[3] - q[4]), Math.max(box.z, q[0] + q[4], q[2] + q[4]), Math.max(box.w, q[1] + q[4], q[3] + q[4])); } else { v.set(1e7, 1e7, 1e7, 1e7); (halves.value as number[])[k] = 0; }
+    }
+  };
+  if (cut.length > CUTS || add.length > ADDS) console.warn(`roads: ${cut.length} cuts and ${add.length} adds, past ${CUTS} and ${ADDS}`);
+  put(cut, cuts, cutHalves, CUTS);
+  put(add, adds, addHalves, ADDS);
 }
 
-/** The road paint drawn everywhere again (a world without such a bridge). */
-export function uncutRoad(): void {
-  cut.value.set(1e7, 1e7, 1e7, 1e7);
-  cutHalf.value = 0;
+/** How far (`east`, `north`) is inside the nearest of `n` stretches (`segs`, `halves`): negative inside, m. */
+function nearestInside(segs: typeof cuts, halves: typeof cutHalves, n: number, east: F, north: F): F {
+  let d: F = float(1e6);
+  const at = vec2(east, north);
+  for (let k = 0; k < n; k++) {
+    const q = segs.element(k) as unknown as THREE.Node<'vec4'>, a = q.xy, span = q.zw.sub(a), f = at.sub(a).dot(span).div(span.dot(span).max(1)).clamp(0, 1);
+    d = d.min(at.sub(a.add(span.mul(f))).length().sub(halves.element(k) as unknown as F)) as F;
+  }
+  return d;
 }
+
+/** Where the picture changes the road paint at (`east`, `north`): how much of the baked paint is cut and how much road
+ * is added (0 to 1), both 0 outside the stretches' box. */
+const changedPaint = Fn(([east, north]: [F, F]) => {
+  const cut = float(0).toVar(), add = float(0).toVar();
+  If(east.greaterThan(paintBox.x).and(east.lessThan(paintBox.z)).and(north.greaterThan(paintBox.y)).and(north.lessThan(paintBox.w)), () => {
+    cut.assign(inside(nearestInside(cuts, cutHalves, CUTS, east, north)));
+    add.assign(inside(nearestInside(adds, addHalves, ADDS, east, north)));
+  });
+  return vec2(cut, add);
+});
 
 /** An edge's coverage: 1 inside (`d` < 0), 0 outside, about a pixel wide across the line. */
 const inside = (d: F): F => { const aa = fwidth(d).mul(0.75).add(0.01); return smoothstep(aa, aa.negate(), d); };
@@ -84,10 +118,10 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const water = waterSurface(east, north, waterEdge);
   color = mix(color, water.color, inside(waterEdge));
   // Roads: a verge of trodden, drier grass 1 m wide (not a drawn band), then the surface by kind.
-  // (Not under a bridge's deck: its own model draws the road there, cutRoad.)
-  const along = vec2(east, north).sub(cut.xy), span = cut.zw.sub(cut.xy), f = along.dot(span).div(span.dot(span).max(1)).clamp(0, 1);
-  const underDeck = inside(along.sub(span.mul(f)).length().sub(cutHalf));
-  const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge).mul(underDeck.oneMinus());
+  // (The baked paint cut where a bridge's deck or a road's right line takes its place, and painted where that road's
+  // right line runs: paintRoad.)
+  const changed = changedPaint(east, north) as unknown as THREE.Node<'vec2'>;
+  const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge).mul(changed.x.oneMinus()).max(changed.y);
   color = mix(color, color.mul(vec3(1.04, 0.98, 0.82)), inside(roadEdge.sub(1)).mul(onRoad.oneMinus()).mul(0.7));
   // A farm track or a concrete one: the ground's own grass, trodden a little darker; its ruts or strips are geometry
   // along the track's line (tracks.ts: the distance field, 2 m a sample, pinched them into ovals).
@@ -97,7 +131,8 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const patches = smoothstep(float(0.1), float(0.4), mx_noise_float(vec3(east.div(6), north.div(6), 81)));
   const asphalt = mix(s.asphalt.mul(0.55).mul(patches.mul(0.25).add(0.85)), s.soil.mul(0.7), smoothstep(float(-0.35), float(-0.02), roadEdge).mul(0.6));
   // (The painted model (battleLook.ts): every road one clean white paint, as the table's.)
-  const surface = BATTLE_LOOK === 'painted' ? s.asphalt : select(kind.equal(int(1)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
+  // (A road the picture adds is asphalt, whatever the baked kind under it.)
+  const surface = BATTLE_LOOK === 'painted' ? s.asphalt : select(kind.equal(int(1)).or(changed.y.greaterThan(0.5)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
   color = mix(color, surface, onRoad);
   // Houses: a drip strip of gravel half a metre round each footprint (from step 6b the gardens and yards are the plots';
   // the lead on step 6: a pale kerb round every house).

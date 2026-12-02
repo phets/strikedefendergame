@@ -15,18 +15,51 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
+import type { RoadSeg } from '../ground/hardEdges';
 
 /** A bridge's model as the bakes give it (packed/landmarks): its standing file and its falls' (`<name>_collapse_<v>`),
  * the stretch of its span whose road paint it covers (x along the span from its middle, m: its abutments) and its
  * deck's half width, m; and which fall a drop at `s` m along the span from its middle brings. Each bake's origin is
  * the span's middle at the area's height zero, +X from the span's `from` to its `to`. */
-export interface BridgeModel { name: string; falls: readonly string[]; deck: readonly [number, number]; half: number; fallAt(s: number): string }
+export interface BridgeModel {
+  name: string; falls: readonly string[]; deck: readonly [number, number]; half: number; fallAt(s: number): string;
+  /** The baked road paint the picture corrects round it (hardEdges.ts paintRoad): stretches cut and added. */
+  paint?: { cut: readonly RoadSeg[]; add: readonly RoadSeg[] };
+}
 
 /** The bridges with models, by the missions' bridge id (3D Models' bakes, 2026-12-02). */
 export const BRIDGE_MODELS: Readonly<Record<string, BridgeModel>> = {
   // (The Herrenbrücke of 1964: its bascule leaves over the Trave, x −99 to +21 m. A drop on the river's west half
   // brings down the west pair only (fall b); any other, all four leaves and the spans next to the piers (fall a).)
-  herrenbruecke: { name: 'herrenbruecke', falls: ['a', 'b'], deck: [-139.4, 270.6], half: 14, fallAt: s => (s >= -99 && s < -39 ? 'b' : 'a') },
+  herrenbruecke: {
+    name: 'herrenbruecke', falls: ['a', 'b'], deck: [-139.4, 270.6], half: 14, fallAt: s => (s >= -99 && s < -39 ? 'b' : 'a'),
+    // (The bake painted the 1985 road on the 2005 Herrentunnel's curve, r6381 to r6383, 35 to 80 m off the straight
+    // bridge; the rules' roads were put on the bridge's line (#393): that paint is cut, the road painted on its line.
+    // Until the patch is baked again from a raw dump with the straight line.)
+    paint: {
+      cut: [
+        [-6684.1, -3961.1, -6574, -3913.5, 10],
+        [-6574, -3913.5, -6497.2, -3878.6, 10],
+        [-6497.2, -3878.6, -6478.7, -3867.6, 10],
+        [-6478.7, -3867.6, -6422.1, -3841.2, 10],
+        [-6422.1, -3841.2, -6168.2, -3716.4, 10],
+        [-6168.2, -3716.4, -6106.1, -3673.1, 10],
+        [-6106.1, -3673.1, -6042.4, -3616.6, 10],
+        [-6042.4, -3616.6, -5987.1, -3552.8, 10],
+        [-5987.1, -3552.8, -5960.5, -3505.6, 10],
+        [-5978, -3497.6, -6001.3, -3535.3, 10],
+        [-6001.3, -3535.3, -6054.6, -3598.5, 10],
+        [-6054.6, -3598.5, -6116.6, -3651.3, 10],
+        [-6116.6, -3651.3, -6183.2, -3695, 10],
+        [-6183.2, -3695, -6256.5, -3734.5, 10],
+        [-6256.5, -3734.5, -6433.4, -3824.2, 10],
+        [-6433.4, -3824.2, -6507.3, -3863, 10],
+        [-6507.3, -3863, -6580.8, -3898.1, 10],
+        [-6580.8, -3898.1, -6689.3, -3943.1, 10],
+      ],
+      add: [],
+    },
+  },
 };
 
 /** A bridge as the snapshot gives it: its id and its span's ends (x, y, m, the area's frame). */
@@ -63,9 +96,9 @@ function ready(gltf: GLTF): THREE.Object3D {
   return root;
 }
 
-/** The bridges in `scene` from the bakes under `dir` (packed/landmarks); `road` leaves the road paint out under a
- * deck. `sync` each frame with the battle's bridges, those down and its time. */
-export function bridgeSpans(scene: THREE.Scene, dir: string, road: { cut(a: readonly [number, number], b: readonly [number, number], half: number): void; uncut(): void }) {
+/** The bridges in `scene` from the bakes under `dir` (packed/landmarks); `paintRoad` leaves the road paint out under a
+ * deck and corrects it round it. `sync` each frame with the battle's bridges, those down and its time. */
+export function bridgeSpans(scene: THREE.Scene, dir: string, paintRoad: (cut?: readonly RoadSeg[], add?: readonly RoadSeg[]) => void) {
   const group = new THREE.Group(), drawn = new Map<string, Drawn>();
   group.name = 'bridges';
   scene.add(group);
@@ -77,7 +110,6 @@ export function bridgeSpans(scene: THREE.Scene, dir: string, road: { cut(a: read
     d.group.name = model.name;
     group.add(d.group);
     drawn.set(b.id, d);
-    road.cut([f.mx + f.ux * model.deck[0], f.my + f.uy * model.deck[0]], [f.mx + f.ux * model.deck[1], f.my + f.uy * model.deck[1]], model.half);
     void gltfLoader().loadAsync(`${dir}/${model.name}.glb`).then(g => { d.standing = ready(g); d.standing.visible = !d.shown; d.group.add(d.standing); }, e => console.warn(`bridges: ${model.name} did not load: ${String(e)}`));
     for (const v of model.falls) {
       void gltfLoader().loadAsync(`${dir}/${model.name}_collapse_${v}.glb`).then(g => {
@@ -90,8 +122,17 @@ export function bridgeSpans(scene: THREE.Scene, dir: string, road: { cut(a: read
   const build = (bridges: readonly SpanPose[]) => {
     for (const d of drawn.values()) group.remove(d.group);
     drawn.clear();
-    road.uncut();
-    for (const b of bridges) { const model = BRIDGE_MODELS[b.id]; if (model) place(b, model); }
+    // (The road paint: cut under each deck, between its abutments, and corrected round it as its model says.)
+    const cut: RoadSeg[] = [], add: RoadSeg[] = [];
+    for (const b of bridges) {
+      const model = BRIDGE_MODELS[b.id];
+      if (!model) continue;
+      place(b, model);
+      const f = spanFrame(b);
+      cut.push([f.mx + f.ux * model.deck[0], f.my + f.uy * model.deck[0], f.mx + f.ux * model.deck[1], f.my + f.uy * model.deck[1], model.half], ...(model.paint?.cut ?? []));
+      add.push(...(model.paint?.add ?? []));
+    }
+    paintRoad(cut, add);
   };
   /** Bridge `b` drawn standing or fallen by `down` (the rules' drop: its time and point), at game time `time`. */
   const show = (b: SpanPose, d: Drawn, down: { t: number; x: number; y: number } | undefined, time: number) => {
