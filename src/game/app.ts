@@ -517,6 +517,14 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const egress = egressTracker(area.heightAt);
   /** Every hit landed, with its ground height (kept, not made again each frame). */
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
+  // (The battle's crossings made for the game, its bridges' `link` lines (src/rules/bridges.ts), drawn as pontoons: the
+  // same array while the mission's bridges are the same.)
+  let crossingsFrom: unknown = null, crossings: readonly (readonly (readonly [number, number])[])[] = [];
+  const crossingsOf = () => {
+    const bridges = (BALANCE as { bridges?: readonly { link?: readonly (readonly [number, number])[] }[] }).bridges;
+    if (bridges !== crossingsFrom) { crossingsFrom = bridges; crossings = (bridges ?? []).flatMap(b => (b.link && b.link.length > 1 ? [b.link] : [])); }
+    return crossings;
+  };
   /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
    * ended; a sum's chit starts where the newest money was made, if that is in view. */
   let lastHud: HudModel | null = null, isEnded = false;
@@ -711,7 +719,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), hud, para };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), crossings: crossingsOf(), hud, para };
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();
