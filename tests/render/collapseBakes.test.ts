@@ -58,3 +58,22 @@ test("the lean sampler poses a real bake as three's mixer does", async () => {
     }
   }
 });
+
+test.each(Object.keys(TABLE).flatMap(name => ['a', 'b', 'c'].map(v => [name, v] as const)))('%s %s has a far bake laid out as its own, lighter and the same size', async (name, v) => {
+  await MeshoptDecoder.ready;
+  const read = async (file: string) => { const b = readFileSync(`assets/destruction/house-collapse/archetypes/${name}/${file}.glb`); return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ''); };
+  const [near, far] = await Promise.all([read(`collapse_${v}`), read(`collapse_${v}_far`)]);
+  const skinned = (g: THREE.Object3D) => { const out: THREE.SkinnedMesh[] = []; g.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) out.push(o as THREE.SkinnedMesh); }); return out; };
+  const triangles = (g: THREE.Object3D) => skinned(g).reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3, 0);
+  const [a, b] = [skinned(near.scene), skinned(far.scene)];
+  // (One skinned mesh each, the same materials, one clip named collapse; fewer triangles and no more bones.)
+  expect(b.length).toBe(a.length);
+  expect(b.map(m => (m.material as THREE.Material).name).sort()).toEqual(a.map(m => (m.material as THREE.Material).name).sort());
+  expect(far.animations.map(c => c.name)).toContain('collapse');
+  expect(triangles(far.scene)).toBeLessThan(triangles(near.scene) * 0.5);
+  expect(b[0]!.skeleton.bones.length).toBeLessThanOrEqual(a[0]!.skeleton.bones.length);
+  // (Its pile and footprint the same: its standing size within a few centimetres.)
+  const [sa, sb] = [sizeOf(near.scene), sizeOf(far.scene)];
+  expect(Math.abs(sa.length - sb.length)).toBeLessThan(0.2);
+  expect(Math.abs(sa.depth - sb.depth)).toBeLessThan(0.2);
+});

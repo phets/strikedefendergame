@@ -30,7 +30,7 @@ import { settle, settledMesh } from './settle';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { ringArea } from '../houses/houseShapes';
 
-/** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim` leaves those parts out, one cost told from another;
+/** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim,far` leaves those parts out, one cost told from another;
  * `?collapseTiming` logs each bake's preparation.) */
 const TIMING = new URLSearchParams(globalThis.location?.search ?? '').has('collapseTiming');
 const OFF = new Set((new URLSearchParams(globalThis.location?.search ?? '').get('collapseOff') ?? '').split(',').filter(Boolean));
@@ -49,7 +49,7 @@ interface Down { group: THREE.Group; pieces: Piece[]; burst: Burst | null; t: nu
   /** A big building's heap (collapseHeap.ts), the pool its pieces go to, and whether they have. */ heap?: Heap & { pool: HeapPool | null; isHeaped: boolean } }
 /** The archetypes' bakes (variants a, b and c) and standing sizes, and the most bones of any (every skeleton is padded
  * to it). */
-type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands }> & { bones: number };
+type Bakes = Record<Archetype, { variants: GLTF[]; far: GLTF[]; size: BakeSize; bands: Bands }> & { bones: number };
 
 /** The fallen houses' collapses: their group (in the scene), `sync` (each frame, with the snapshot's fallen and the
  * battle's time), the dust's puffs this frame (for the smoke layer) and how many buildings stand fallen. */
@@ -109,6 +109,8 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     warmNext = 0;
   }, e => { console.warn(`the houses' collapses did not load, fallen houses left standing: ${String(e)}`); });
   let seen: readonly FallenPose[] | null = null;
+  /** The camera's place at the last frame (three's axes), for each fall's level of detail. */
+  let lastEye: THREE.Vector3 | null = null;
   // (The work a fall brings, a queue of jobs done one a frame (each puts something new on the screen, whose first draw
   // costs: four big buildings placed at once made a frame of 31 ms, a building a frame still 18 to 26 ms): first every
   // building's first piece (the house hidden with it), so a blow's buildings start a frame apart, a ripple the flash
@@ -119,7 +121,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   const place = (f: FallenPose, down: Down) => () => {
     const house = houseOf(f.index);
     if (!downs.has(f.index) || !house) return;
-    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => hide(f.index, true) });
+    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => hide(f.index, true) }, lastEye);
     group.add(down.group);
   };
   const reconcile = (fallen: readonly FallenPose[]) => {
@@ -139,6 +141,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     group, dust, ready, count: () => downs.size,
     sync(fallen, time, eye) {
       if (!bakes) return;
+      lastEye = eye ?? null;
       if (!isFilling && !OFF.has('pool')) { isFilling = true; fillPool(bakes, pool, look, prime); }
       if (fallen !== seen) { seen = fallen; reconcile(fallen); }
       // (Clones drawn once under the ground leave it.)
@@ -200,12 +203,14 @@ function settleOne(downs: Iterable<Down>): void {
 async function loadBakes(dir: string, trim?: Trim): Promise<Bakes> {
   const entries = await Promise.all(ARCHETYPES.map(async name => {
     const variants = await Promise.all(['a', 'b', 'c'].map(v => gltfLoader().loadAsync(`${dir}/${name}_${v}.glb`)));
-    return [name, { variants, size: sizeOf(variants[0]!.scene), bands: trim ? bandsOf(trim, houseUvs(variants[0]!.scene)) : NO_BANDS }] as const;
+    // (Its far levels of detail; without one, the full bake at every distance.)
+    const far = await Promise.all(['a', 'b', 'c'].map((v, k) => gltfLoader().loadAsync(`${dir}/${name}_${v}_far.glb`).catch(() => variants[k]!)));
+    return [name, { variants, far, size: sizeOf(variants[0]!.scene), bands: trim ? bandsOf(trim, houseUvs(variants[0]!.scene)) : NO_BANDS }] as const;
   }));
   // (The most bones of any bake: every skeleton padded to it, one skinned shader for all.)
   let bones = 0;
-  for (const [, { variants }] of entries) for (const g of variants) g.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) bones = Math.max(bones, m.skeleton.bones.length); });
-  return { ...(Object.fromEntries(entries) as Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands }>), bones };
+  for (const [, { variants, far }] of entries) for (const g of [...variants, ...far]) g.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) bones = Math.max(bones, m.skeleton.bones.length); });
+  return { ...(Object.fromEntries(entries) as Record<Archetype, { variants: GLTF[]; far: GLTF[]; size: BakeSize; bands: Bands }>), bones };
 }
 
 /** No bands (no trim description: the bakes as they are). */
@@ -239,7 +244,7 @@ export function sizeOf(scene: THREE.Object3D): BakeSize {
 
 /** `down`'s pieces built for `house`, fallen as `f`: each its archetype's bake of its variant, stretched to its piece
  * and its height, turned and set on the house's lowest ground; or, too small for a bake, its burst. */
-function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, jobs: Jobs = NOW): void {
+function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, jobs: Jobs = NOW, eye: THREE.Vector3 | null = null): void {
   const { later, soon, prime } = jobs;
   const base = house.ground?.min ?? house.base, sizes = Object.fromEntries(ARCHETYPES.map(n => [n, bakes[n].size])) as Record<Archetype, BakeSize>;
   const plan = collapsePlan(house, f.x === null || f.y === null ? null : { x: f.x, y: f.y }, sizes);
@@ -264,14 +269,21 @@ function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, lo
   down.paints = paints;
   down.painted = look.paint?.material;
   for (const [k, p] of (OFF.has('pieces') ? [] : plan).entries()) {
-    const key = `${p.archetype}_${p.variant}`, size = bakes[p.archetype].size;
+    // (Its far level of detail when it falls far from the camera: the same fall and pile, a third of the triangles.)
+    const isFar = !!eye && Math.hypot(p.cx - eye.x, -p.cy - eye.z, base - eye.y) > FAR.from && !OFF.has('far');
+    const key = poolKey(p.archetype, p.variant, isFar), size = bakes[p.archetype].size;
     // (Each piece a job of its own, its clone the pool's if it has one; the first ahead of other buildings' work, the
     // house hidden with it.)
-    const job = () => { if (k === 0) jobs.hide(); stand(down, p, pool?.get(key)?.pop() ?? prepare(bakes, p.archetype, p.variant, look), size, base); };
+    const job = () => { if (k === 0) jobs.hide(); stand(down, p, pool?.get(key)?.pop() ?? prepare(bakes, p.archetype, p.variant, look, isFar), size, base); };
     if (k === 0) soon(job); else later(job);
-    if (pool) later(() => (pool.get(key) ?? pool.set(key, []).get(key)!).push(prime(prepare(bakes, p.archetype, p.variant, look))));
+    if (pool) later(() => (pool.get(key) ?? pool.set(key, []).get(key)!).push(prime(prepare(bakes, p.archetype, p.variant, look, isFar))));
   }
 }
+
+/** A fallen piece farther than this from the camera, m, falls in its far level of detail (3D Models' far bakes: 27 to
+ * 36 % of the triangles, 45 to 85 % of the bones, the same fall and the same pile): a house 12 m across is then under
+ * about a tenth of the screen's height (`?collapseFar=<m>` another, for the measures). */
+export const FAR = { from: Number(new URLSearchParams(globalThis.location?.search ?? '').get('collapseFar') ?? 140) } as const;
 
 /** Where a fall's work goes (houseCollapses' queue): `later` the queue, `soon` ahead of it (a building's first piece),
  * `prime` a new pool clone drawn once, `hide` the house left out. */
@@ -309,9 +321,9 @@ function padSkeleton(m: THREE.SkinnedMesh, count: number): void {
  * fall's clip bound to its bones (boneClip.ts). */
 interface Prepared { root: THREE.Object3D; clip: BoneClip; duration: number }
 
-/** Archetype `name`'s bake of `variant` made ready (Prepared). */
-function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: CollapseLook): Prepared {
-  const t0 = performance.now(), bake = bakes[name].variants['abc'.indexOf(variant)]!, root = cloneSkinned(bake.scene), t1 = performance.now();
+/** Archetype `name`'s bake of `variant` made ready (Prepared): its far level of detail if `isFar`. */
+function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: CollapseLook, isFar = false): Prepared {
+  const t0 = performance.now(), bake = bakes[name][isFar ? 'far' : 'variants']['abc'.indexOf(variant)]!, root = cloneSkinned(bake.scene), t1 = performance.now();
   root.traverse(o => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
@@ -325,15 +337,23 @@ function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: 
     m.frustumCulled = false;
   });
   const clip = bake.animations.find(c => c.name === 'collapse') ?? bake.animations[0]!;
-  if (TIMING) console.info(`collapses: ${name}_${variant} cloned in ${(t1 - t0).toFixed(1)} ms, bound in ${(performance.now() - t1).toFixed(1)} ms`);
+  if (TIMING) console.info(`collapses: ${name}_${variant}${isFar ? '_far' : ''} cloned in ${(t1 - t0).toFixed(1)} ms, bound in ${(performance.now() - t1).toFixed(1)} ms`);
   return { root, clip: boneClip(root, clip), duration: clip.duration };
 }
 
-/** Two ready clones of every bake in `pool` (a big building takes several of one), made one a task (in idle time, not
+/** A pool's key: the archetype, its variant and its level of detail. */
+const poolKey = (n: Archetype, v: 'a' | 'b' | 'c', isFar: boolean): string => `${n}_${v}${isFar ? '_far' : ''}`;
+
+/** Two ready clones of every bake (near and far) in `pool` (a big building takes several of one), made one a task (in idle time, not
  * all in one frame). */
 function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook, prime: (r: Prepared) => Prepared): void {
-  const keys = [1, 2].flatMap(() => ARCHETYPES.flatMap(n => (['a', 'b', 'c'] as const).map(v => [n, v] as const)));
-  const next = (k: number) => { if (k >= keys.length) return; const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prime(prepare(bakes, n, v, look))); setTimeout(() => next(k + 1), 0); };
+  const keys = [1, 2].flatMap(() => [false, true].flatMap(isFar => ARCHETYPES.flatMap(n => (['a', 'b', 'c'] as const).map(v => [n, v, isFar] as const))));
+  const next = (k: number) => {
+    if (k >= keys.length) return;
+    const [n, v, isFar] = keys[k]!, key = poolKey(n, v, isFar);
+    (pool.get(key) ?? pool.set(key, []).get(key)!).push(prime(prepare(bakes, n, v, look, isFar)));
+    setTimeout(() => next(k + 1), 0);
+  };
   setTimeout(() => next(0), 0);
 }
 
@@ -343,10 +363,10 @@ const WARM = { frames: 4, at: 1.2, under: 5000 } as const;
 
 /** A warm-up piece: bake `name` of variant `v` stood in `down` (far under the ground, never culled), the `k`-th
  * archetype's `j`-th. */
-function warmPiece(down: Down, bakes: Bakes, look: CollapseLook, k: number, j: number): void {
-  const z = -WARM.under, name = ARCHETYPES[k]!, ready = prepare(bakes, name, (['a', 'b', 'c'] as const)[j]!, look), holder = new THREE.Group();
+function warmPiece(down: Down, bakes: Bakes, look: CollapseLook, k: number, j: number, isFar = false): void {
+  const z = -WARM.under, name = ARCHETYPES[k]!, ready = prepare(bakes, name, (['a', 'b', 'c'] as const)[j]!, look, isFar), holder = new THREE.Group();
   holder.add(ready.root);
-  holder.position.set(k * 40, z, j * 40);
+  holder.position.set(k * 40, z, j * 40 + (isFar ? 140 : 0));
   // (In the painted look a fallen house takes, so its pipeline is the one built.)
   const own = look.paint?.dataFor(bakes[name].bands, null, new THREE.Vector3(0, z, 0), 40), shared = look.paint?.material;
   if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
@@ -388,12 +408,13 @@ function warmUp(down: Down, bakes: Bakes, look: CollapseLook, rubble: HeapPool |
   }
 }
 
-/** The warm-up's next bake (after the first, one a frame: each its own geometry, uploaded so, not on a fall), or false
+/** The warm-up's next bake, near then far (after the first, one a frame: each its own geometry, uploaded so, not on a fall), or false
  * when every bake has stood. */
 function warmRest(down: Down, bakes: Bakes, look: CollapseLook, n: number): boolean {
-  const k = Math.floor(n / 3), j = n % 3;
+  // (The near bakes, then the far ones.)
+  const isFar = n >= 3 * ARCHETYPES.length, m = isFar ? n - 3 * ARCHETYPES.length : n, k = Math.floor(m / 3), j = m % 3;
   if (k >= ARCHETYPES.length) return false;
-  if (k > 0 || j > 1) warmPiece(down, bakes, look, k, j);
+  if (isFar || k > 0 || j > 1) warmPiece(down, bakes, look, k, j, isFar);
   return true;
 }
 

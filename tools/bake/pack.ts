@@ -126,8 +126,9 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
-  // baked (EXT_meshopt_compression: the loader carries three's MeshoptDecoder), copied as they are.
-  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const v of ['a', 'b', 'c']) {
+  // baked (EXT_meshopt_compression: the loader carries three's MeshoptDecoder), copied as they are; each with its far
+  // level of detail (`<v>_far`: 3D Models' tools/far_lod.mjs, proto/house-collapse e03991b).
+  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
     const from = `assets/destruction/house-collapse/archetypes/${n}/collapse_${v}.glb`, out = `packed/destruction/archetypes/${n}_${v}.glb`;
     mkdirSync(dirname(out), { recursive: true });
     copyFileSync(from, out);

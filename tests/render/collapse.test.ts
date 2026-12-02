@@ -86,9 +86,9 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   await c.ready;
   // (The ready clones made in idle time, as a battle's opening gives them.)
   await new Promise(done => setTimeout(done, 300));
-  // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after.)
+  // (The warm-up: its bakes one a frame, near then far, a hidden fall of them all for a few frames, gone after.)
   const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool'), before = falls().length;
-  for (let k = 0; k < 30; k++) c.sync([], 0);
+  for (let k = 0; k < 60; k++) c.sync([], 0);
   expect(before).toBe(1);
   expect(falls()).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
