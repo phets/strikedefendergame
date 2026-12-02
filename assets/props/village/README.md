@@ -1,0 +1,60 @@
+# Village kit
+
+The strike game's street props for a 1985 village round Geisa and in the Harz: parked cars, a telephone box, a bus
+shelter, the road signs and a corrugated shed. Each piece also has a wrecked state, its cheap damaged look, which is
+swapped in where a strike lands. The kit follows the yard kit's form (`assets/yard`) and the farm kit's
+(`assets/props/farm`).
+
+## The file
+
+- **`village_kit.glb`:** one node per piece, all at the origin. Each origin is on the ground at the footprint's middle,
+  with the front toward +Z (a car's nose), +Y up, in metres.
+- **Wrecked state:** `<piece>_wrecked`, on the same footprint, so the swap needs no other placing. Node extras:
+  `wrecked` on a piece and `of` on its wreck, plus `footprint`, `height`, `triangles` and `what`.
+
+| Node | Footprint | Height | Triangles, whole / wrecked | What |
+|---|---|---|---|---|
+| `car_trabant` | 1.51 × 3.56 m | 1.44 m | 150 / 136 | Trabant 601, the GDR's commonest car, pastel blue |
+| `car_wartburg` | 1.63 × 4.22 m | 1.50 m | 150 / 136 | Wartburg 353, beige |
+| `car_lada` | 1.61 × 4.07 m | 1.44 m | 150 / 136 | Lada 2105, red |
+| `phone_box` | 1.0 × 1.0 m | 2.38 m | 18 / 20 | a yellow public telephone box, panes all round |
+| `bus_shelter` | 4.2 × 1.6 m | 2.6 m | 56 / 56 | a precast concrete shelter, its bench, the stop's H sign on a pole |
+| `sign_town` | 1.0 m | 2.0 m | 18 / 18 | the yellow place-name sign on two posts |
+| `sign_direction` | 2.5 m | 2.5 m | 12 / 12 | a white direction post with two arrows |
+| `shed_corrugated` | 3.0 × 4.0 m | 2.45 m | 10 / 16 | a corrugated-iron shed or garage, a pent roof falling to the back |
+
+- **Wrecks:**
+  - cars: burnt out, black, on their rims, the glass gone, on their own scorched ground;
+  - the telephone box: blown over onto its front;
+  - the shelter: a side wall down, the roof slab dropped at one end, the sign bent;
+  - the signs: knocked flat or bent over;
+  - the shed: flattened, sheets thrown.
+- **Material:** one, `village`, alpha-tested at 0.5 (the scorched ground's soft edge) and double-sided.
+
+## Real-world density (for placing them)
+
+- **Parked cars:** a GDR village of the period had about one car to every four or five people. One or two stand in
+  front of or beside about one house in three, more round the square, the church and the inn.
+- **Telephone box:** one per village, at the square or the post office.
+- **Bus shelter:** one or two per village on the through road, facing each other across it.
+- **Place-name signs:** one on each road at the village's edge.
+- **Direction posts:** at the main junctions.
+- **Corrugated sheds and garages:** behind about one house in four.
+
+## The textures
+
+- **`village_albedo.png`:** 1024, sRGB.
+- **`village_normal.png`:** OpenGL convention.
+- **`village_orm.png`:** R occlusion, G roughness, B metalness.
+- **`village_atlas.json`:** the regions.
+- **From the house trim sheet** (`assets/houses`): the concrete, the corrugated iron and the felt, so the props read as
+  the village's.
+- **Drawn here:** the cars' paint (with road grime low down), glass, tyres and wheels, the telephone box, the signs,
+  and everything burnt.
+
+## Making it again
+
+```
+python assets/props/village/tools/paint_village.py assets/props/village
+python assets/props/village/tools/build_village.py assets/props/village
+```
