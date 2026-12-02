@@ -123,6 +123,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
   // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
   // 1.3 and 1.6 MB of the one-file build for nothing seen.)
+  // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
+  await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/border/border_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
