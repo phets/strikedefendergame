@@ -273,7 +273,12 @@ function reasonGlyph(layer: MarkLayer, m: MarkStyle, g: Pt, why: RefusedWhy, of?
   } else if (why === 'inSmoke') {
     for (const [dx, dy, r] of [[-0.42, 0.25, 0.42], [0.38, 0.22, 0.45], [0, -0.2, 0.55]] as const) layer.screen.disc({ x: g.x + dx * s, y: g.y + dy * s }, r * s, { rgb: k.smoke, alpha: 0.95, keep: true });
   } else if (why === 'noTarget') {
-    if (!of || !layer.screen.picture(g, of, { px: REFUSED.glyph.px * 1.15, ink: { rgb: m.call.rgb, alpha: 1, vital: true, keep: true } })) layer.screen.disc(g, s * 0.6, line(m.call.rgb));
+    // (In the enemy's class colour, never our green: SAM violet, AAA amber, the owner's of 2026-11-28; as the ghosts draw
+    // a type: a dark drop, a light rim, then the class's ink.)
+    const rgb = !of ? m.enemy.rgb : of.startsWith('sa') ? m.enemy.missile : of.startsWith('zsu') ? m.enemy.gun : m.enemy.rgb, px = REFUSED.glyph.px * 1.15;
+    const drawn = !!of && layer.screen.picture({ x: g.x, y: g.y + 1.5 }, of, { px, bold: 2.5, ink: { rgb: '0,0,0', alpha: 0.7, vital: true, keep: true } });
+    if (drawn) { layer.screen.picture(g, of!, { px, bold: 1, ink: { rgb: '238,242,246', alpha: 0.55, vital: true, keep: true } }); layer.screen.picture(g, of!, { px, ink: { rgb, alpha: 1, vital: true, keep: true } }); }
+    else layer.screen.disc(g, s * 0.6, line(rgb));
   } else if (why === 'noMoney') {
     layer.screen.disc(g, s * 0.85, { rgb: k.coin, alpha: 1, keep: true });
     layer.screen.arc(g, s * 0.62, 0, 1, line(k.coinDark, 1.8));
