@@ -180,7 +180,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The village props (assets/props/village): cars, the telephone box, the bus shelter, signs, a shed, each whole and wrecked.
   await model('packed/props/village_kit.glb', ['assets/props/village/village_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/village/village_${m}.png`));
   // The garden kit (assets/props/garden): fences, gates, hedges, letterboxes, the yards' clutter, each with _lod1 and _wrecked.
-  await model('packed/props/garden_kit.glb', ['assets/props/garden/garden_kit.glb'], 'etc1s', ['basecolor', 'normal', 'orm'].map(m => `assets/props/garden/garden_${m}.png`));
+  await model('packed/props/garden_kit.glb', ['assets/props/garden/garden_kit.glb'], 'etc1s', ['basecolor', 'normal', 'orm', 'cards'].map(m => `assets/props/garden/garden_${m}.png`));
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
