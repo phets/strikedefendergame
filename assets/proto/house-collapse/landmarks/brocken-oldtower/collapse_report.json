@@ -1,0 +1,29 @@
+{
+ "a": {
+  "pieces": 213,
+  "bones": 213,
+  "triangles": 33603,
+  "bytes": 4439600,
+  "cutSeconds": 1.0,
+  "bakeSeconds": 2.3,
+  "keys": 121
+ },
+ "b": {
+  "pieces": 213,
+  "bones": 213,
+  "triangles": 33603,
+  "bytes": 4441264,
+  "cutSeconds": 1.0,
+  "bakeSeconds": 2.4,
+  "keys": 121
+ },
+ "c": {
+  "pieces": 213,
+  "bones": 213,
+  "triangles": 33603,
+  "bytes": 4440572,
+  "cutSeconds": 1.0,
+  "bakeSeconds": 2.3,
+  "keys": 121
+ }
+}

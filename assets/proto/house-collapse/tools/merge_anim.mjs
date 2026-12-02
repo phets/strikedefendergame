@@ -18,7 +18,7 @@ const io = new NodeIO();
 for (const file of process.argv.slice(2)) {
   const doc = await io.read(file);
   const root = doc.getRoot(), all = root.listAnimations();
-  const one = doc.createAnimation('collapse');
+  const one = doc.createAnimation(process.env.CLIP ?? 'collapse');     // (CLIP=breach: the dam's)
   for (const a of all) {
     for (const s of a.listSamplers()) one.addSampler(s);
     for (const c of a.listChannels()) one.addChannel(c);
