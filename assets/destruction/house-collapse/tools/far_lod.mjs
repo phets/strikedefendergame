@@ -12,7 +12,7 @@
  *   cut) go.
  * - **Simplified:** what is left welded and simplified (meshoptimizer) to the quarter of the triangles.
  *
- *     node assets/proto/house-collapse/tools/far_lod.mjs <collapse_x.glb> [more ...]
+ *     node assets/destruction/house-collapse/tools/far_lod.mjs <collapse_x.glb> [more ...]
  *
  * Writes `<name>_far.glb` (uncompressed: `npx gltf-transform meshopt` it after, as the full bakes) and prints its
  * pieces, bones and triangles against the source's.

@@ -135,7 +135,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   }
   // The landmarks' own collapses (assets/destruction/house-collapse/landmarks: the Martini-Kirche, Geisa's church, the
   // Brocken's buildings), baked as the houses' and each with its far level (`_far`), copied as they are.
-  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower']) {
+  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower', 'brocken-newtower', 'brocken-hvamast', 'brocken-gru']) {
     for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
       const from = `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, out = `packed/destruction/landmarks/${n}_${v}.glb`;
       mkdirSync(dirname(out), { recursive: true });
