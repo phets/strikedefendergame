@@ -142,3 +142,19 @@ test("a long building's pieces are broken up: turned, mirrored, staggered, not a
   // (A single house stays as its bake stands.)
   expect(collapsePlan(house(box(0, 0, 12, 10), 8), null, SIZES)[0]).toMatchObject({ delay: 0, turn: 0 });
 });
+
+test("a settled piece stands where its skinned mesh drew it: every vertex moved by its own bone, its normal turned", async () => {
+  const { settledMesh } = await import('../../src/render/destruction/settle');
+  const bake = fakeBake(), mesh = bake.scene.children.find(o => (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh, bone = mesh.skeleton.bones[0]!;
+  bone.position.set(1, -2, 0.5);
+  bone.rotation.set(0.3, 0.2, -0.4);
+  bake.scene.updateMatrixWorld(true);
+  const still = settledMesh(mesh), p = still.geometry.getAttribute('position'), v = new THREE.Vector3(), want = new THREE.Vector3();
+  for (const i of [0, 5, 17]) {
+    want.fromBufferAttribute(mesh.geometry.getAttribute('position'), i);
+    mesh.applyBoneTransform(i, want);
+    expect(v.fromBufferAttribute(p, i).distanceTo(want)).toBeLessThan(1e-4);
+  }
+  expect(still.userData.isSettled).toBe(true);
+  expect(still.material).toBe(mesh.material);
+});

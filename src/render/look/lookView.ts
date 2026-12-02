@@ -629,7 +629,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
-      look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time);
+      look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position);
       loose.length = 0;
       loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(performance.now() / 1000));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);

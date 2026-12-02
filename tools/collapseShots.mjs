@@ -61,7 +61,9 @@ try {
   if (process.env.SECOND) {
     const big = (await page.evaluate(([x, y]) => window.__strike.buildingsNear(x, y, 40), [first.x, first.y])).find(b => b.reach > 12 && Math.hypot(b.x - first.x, b.y - first.y) > 40);
     report.frames.firstFall = await paces(3000);
+    if (process.env.TRACE2) await browser.startTracing(page, { path: join(out, 'trace2.json'), categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'disabled-by-default-v8.cpu_profiler', 'gpu'] });
     report.struck.push({ second: await page.evaluate(b => window.__strike.bringDown(b.x, b.y, 1), big), at: big });
+    if (process.env.TRACE2) { await page.waitForTimeout(600); await browser.stopTracing(); }
   }
   // (From the blows on, as long as standing was measured: the fall, its dust, its first use of everything.)
   if (process.env.MEASURE) report.frames.falling = await paces(Number(process.env.MEASURE_MS ?? 12000));

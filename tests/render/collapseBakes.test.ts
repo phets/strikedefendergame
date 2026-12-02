@@ -35,3 +35,26 @@ test("a bake's own strips found from its faces: house2's plaster and half-timber
   expect(house2.roof).toEqual(band('roof_clay'));
   expect(barn.wallA).toEqual(band('wall_barn_boards'));
 });
+
+test("the lean sampler poses a real bake as three's mixer does", async () => {
+  const THREE = await import('three/webgpu');
+  const { clone } = await import('three/addons/utils/SkeletonUtils.js');
+  const { boneClip, pose } = await import('../../src/render/destruction/boneClip');
+  await MeshoptDecoder.ready;
+  const b = readFileSync('assets/destruction/house-collapse/archetypes/house2/collapse_b.glb');
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '');
+  const clip = gltf.animations[0]!, a = clone(gltf.scene), c = clone(gltf.scene), mixer = new THREE.AnimationMixer(a), action = mixer.clipAction(clip), lean = boneClip(c, clip);
+  action.play();
+  for (const t of [0.4, 1.33, 2.9, 4.7]) {
+    action.time = t;
+    mixer.update(0);
+    pose(lean, t);
+    const bones: [THREE.Object3D, THREE.Object3D][] = [];
+    a.traverse(o => { if ((o as THREE.Bone).isBone) bones.push([o, c.getObjectByName(o.name)!]); });
+    for (const [x, y] of bones.slice(0, 40)) {
+      expect(x.position.distanceTo(y.position)).toBeLessThan(1e-4);
+      // (Within half a degree: the mixer and the sampler slerp the quantised keys a little differently.)
+      expect(Math.abs(x.quaternion.dot(y.quaternion))).toBeGreaterThan(1 - 2e-5);
+    }
+  }
+});
