@@ -46,11 +46,12 @@ const lin = (c: readonly number[]) => { const k = new THREE.Color().setRGB(c[0]!
 /** Where the sheet's openings begin, v (trim.json `openings`: from row 3385 of 4096). */
 const OPENINGS_FROM = 0.82;
 
-/** The weathering's numbers (trim.json `weathering`). */
+/** The weathering's numbers (trim.json `weathering`): raised for the village study's B, the owner's pick of 2026-12-02
+ * (3D Models' numbers: stronger grime and its eaves and foot gradients, more patches and moss). */
 const W = {
-  grime: { colour: [58, 52, 44], strength: 0.55, underEaves: 1.2, atFoot: 0.8, gradient: 0.6 },
-  patches: { lighter: [214, 208, 194], darker: [150, 146, 138], strength: 0.3 },
-  moss: { colour: [70, 82, 46], strength: 0.7 },
+  grime: { colour: [58, 52, 44], strength: 0.8, underEaves: 1.6, atFoot: 1.0, gradient: 0.9 },
+  patches: { lighter: [214, 208, 194], darker: [150, 146, 138], strength: 0.4 },
+  moss: { colour: [70, 82, 46], strength: 0.85 },
   toneStrength: 0.12,
 } as const;
 

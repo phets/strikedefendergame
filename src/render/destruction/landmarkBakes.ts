@@ -92,8 +92,10 @@ export function sootedOwn(object: THREE.Object3D, name: string, at: { x: number;
 
 /** `gltf`'s fall made ready in `group` in the landmark's own material `own` and `core`, waiting under the ground. */
 function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: THREE.Material): BakedFall | null {
-  const clip = gltf.animations.find(c => c.name === 'collapse') ?? gltf.animations[0];
-  if (!clip) return null;
+  // (Only the clip named `collapse`: a bake with a stale first clip beside it once played that one, its pieces 0.6 m
+  // into the ground; tests/collapseClips.test.ts checks the files, this stops a bad one loudly.)
+  const clip = gltf.animations.find(c => c.name === 'collapse');
+  if (!clip) throw new Error(`landmark bake: no clip named "collapse" (has: ${gltf.animations.map(c => c.name).join(', ') || 'none'})`);
   const root = cloneSkinned(gltf.scene);
   root.traverse(o => {
     const m = o as THREE.Mesh;

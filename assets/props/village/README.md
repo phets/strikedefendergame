@@ -11,6 +11,15 @@ swapped in where a strike lands. The kit follows the yard kit's form (`assets/ya
   with the front toward +Z (a car's nose), +Y up, in metres.
 - **Wrecked state:** `<piece>_wrecked`, on the same footprint, so the swap needs no other placing. Node extras:
   `wrecked` on a piece and `of` on its wreck, plus `footprint`, `height`, `triangles` and `what`.
+- **Far level (the LOD plan):** `<piece>_card` for every piece and wreck (extras `of`, `lod: 2`): two crossed upright
+  quads and a flat one at half the piece's height, carrying its own render from the front, the side and above, on
+  `village_cards.png` (8 × 8 tiles of 128, alpha-tested), material `village_card`. Made by `../tools/cards.py` and added to the
+  kit by `../tools/add_cards.mjs` (the kit's own nodes untouched):
+
+  ```
+  blender -b --factory-startup -P assets/props/tools/cards.py -- <abs path>/village_kit.glb <abs out dir>
+  node assets/props/tools/add_cards.mjs assets/props/village/village_kit.glb <out dir>/cards.glb assets/props/village/village_kit.glb
+  ```
 
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|

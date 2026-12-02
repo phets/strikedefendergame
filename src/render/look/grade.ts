@@ -9,7 +9,7 @@ import type * as THREE from 'three/webgpu';
 import { float, saturation, vec3 } from 'three/tsl';
 
 /** The grade's saturation, its contrast (a power round mid-grey, 0.18 linear) and the renderer's exposure under AgX. */
-export const GRADE = { saturation: 1.08, contrast: 1.12, exposure: 1.15 } as const;
+export const GRADE = { saturation: 1.2, contrast: 1.12, exposure: 1.15 } as const;
 
 /** `lit` graded: richer colour, and contrast round mid-grey (a power, so the middle steepens without crushing the
  * shade to black); `sat` the saturation (GRADE's unless a look page tunes it). */

@@ -235,9 +235,11 @@ const REFUSED_RGB = '224,72,60';
 /** The refusal mark's reticle radius, its quarters' gap from the middle and the cross's half size, px. */
 const REFUSED = { r: 20, gap: 9, cross: 8 };
 
-/** A call refused at screen point `q`, over a vehicle under forest (src/rules/cover.ts; the owner's c2 of 2026-12-02):
- * the call's reticle broken into four quarters splayed apart, a red cross in the middle; never words (the owner's
- * rule: no instruction text). The forest that is the reason shows on the vehicle's tag and the column's band. */
+/** A call refused at screen point `q` (src/rules/battle.ts refusalOf; the owner's c2 of 2026-12-02, and "silent
+ * refusals are bugs"): over the vehicle under forest or in smoke that refuses it, or at the press when nothing of the
+ * weapon's class runs, the drop can't be paid or no round is left. The call's reticle broken into four quarters splayed
+ * apart, a red cross in the middle; never words (the owner's rule: no instruction text). Its reason shows beside it
+ * where the world can: the forest on the vehicle's tag and the column's band, the smoke cloud, the empty rounds chip. */
 export function refusedMarks(layer: MarkLayer, m: MarkStyle, q: Pt): void {
   const { r, gap, cross } = REFUSED, arc: Ink = { rgb: m.call.rgb, alpha: 0.75, width: 3.5, ...cased(m) };
   for (let j = 0; j < 4; j++) {

@@ -165,10 +165,18 @@ class Builder {
    * point so far. */
   house = { wear: 0.5, base: 0, wallTop: 3, tints: new Map<string, number[]>(), offset: 0, n: 0, top: -Infinity };
   feet: WallFoot[] = [];
+  /** While above 0, polygons are left out (the far level's dropped detail: made, so the seeded draws match the near
+   * level's, but not drawn). */
+  muted = 0;
   /** A planar polygon (convex, a fan from its first point) of points (x, y, z: the area's frame, z up), with its
    * outward normal and the direction along its strip, mapped on `strip` (`s` and `h`: each point's metres along and
    * up the strip, offset by the strip's start). */
   poly(points: number[][], normal: number[], along: number[], strip: Strip | Opening, sh: number[][], isRoof: boolean, isOpening = false): void {
+    if (this.muted > 0) {
+      // (A muted roof still counts to the house's highest point: both levels report one house.)
+      if (isRoof) for (const p of points) this.house.top = Math.max(this.house.top, p[2]!);
+      return;
+    }
     const base = this.pos.length / 3, tint = this.house.tints.get(strip.name) ?? [1, 1, 1];
     const tw = 'tileWidthMetres' in strip ? strip.tileWidthMetres : strip.widthMetres, hm = strip.heightMetres;
     points.forEach((p, k) => {
@@ -202,14 +210,20 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
   return [0, 1, 2].map(k => linear(c[k]!) / linear(t.baseMean[k]!));
 }
 
+/** The houses' levels: `near`, every detail; `far` (the LOD plan's far level, about a quarter of the triangles, for a
+ * house under FAR_LEVEL_PX.houses on the screen, src/render/farForced.ts), the same walls, roofs, overhangs and fascias, built from the same
+ * seeded draws so nothing moves between the two, without the openings, the plinth's bands, the verges, the ridge caps,
+ * the dormers and roof windows; each wall one quad from the skirt to the eaves. */
+export type HouseLevel = 'near' | 'far';
+
 /** The shapes of every footprint in `list` (the module comment). */
-export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Shapes {
-  return drain(houseShapesInPieces(list, trim, seed, groundAt, roadAt));
+export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Shapes {
+  return drain(houseShapesInPieces(list, trim, seed, groundAt, roadAt, level));
 }
 
 /** `houseShapes` in pieces (src/render/look/paced.ts): a yield every HOUSES_PIECE footprints, so the sand table's
  * frames go on while a world builds behind them. The same shapes. */
-export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number): Pieces<Shapes> {
+export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Pieces<Shapes> {
   const B = new Builder(), chimneys: number[] = [], counts: Record<string, number> = {}, built: Built[] = [], inside = othersIndex(list);
   const strip = (name: string) => trim.strips.find(s => s.name === name) ?? trim.strips[0]!;
   const opening = (name: string) => trim.openings.find(o => o.name === name)!;
@@ -225,7 +239,8 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const byArea = LOOKS.find(l => area < l.below)!.look, box = orientedBox(f.ring);
     const look = byArea.name === 'garage' && f.top - f.base > SMALL_HOUSE ? LOOKS[2]!.look : byArea;
     const wall = pick(look.walls, rnd), roof = pick(look.roofs, rnd);
-    B.house.wear = 0.35 + rnd() * 0.5;
+    // (Every house worn, none fresh: 0.55 to 0.95, the village study's B.)
+    B.house.wear = 0.55 + rnd() * 0.4;
     // Each house starts its strips at its own place along them, so no two show the same patches and stains (the lead on
     // step 6: the same cloud-shaped blotches on every house).
     B.house.offset = rnd() * 30;
@@ -240,7 +255,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), terrace: strip('wall_concrete_block'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), terrace: strip('wall_concrete_block'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n), far: level === 'far' };
     const parts = rect ? [box] : wings(f.ring, box);
     ctx.parts = parts?.length ?? 0;
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
@@ -268,6 +283,14 @@ interface Ctx {
   /** Whether a point is inside another building; how many boxes the outline came out as. */
   others?: (x: number, y: number) => boolean;
   parts?: number;
+  /** The far level (HouseLevel). */
+  far?: boolean;
+}
+
+/** Runs `make` with its polygons left out on the far level (its draws still made). */
+function nearOnly<T>(c: Ctx, make: () => T): T {
+  if (c.far) c.B.muted++;
+  try { return make(); } finally { if (c.far) c.B.muted--; }
 }
 
 /** A wall from ground point a to b (the area's frame), outward to the right of a→b, up to `top(s)` (its height at s
@@ -283,6 +306,9 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
   // to it there. Without the drawn ground, the band stands on the house's highest ground as before.
   const gA = c.groundAt ? c.groundAt(a[0]!, a[1]!) : zp - PLINTH, gB = c.groundAt ? c.groundAt(b[0]!, b[1]!) : zp - PLINTH;
   const pA = c.look.plinth ? Math.min(zp, gA + PLINTH_BAND) : gA, pB = c.look.plinth ? Math.min(zp, gB + PLINTH_BAND) : gB;
+  // The far level: the wall one quad from the skirt to its top, in the wall's strip; the rest made muted.
+  if (c.far) c.B.poly([P(0, z0), P(len, z0), P(len, topB), P(0, topA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, topB - zp], [0, topA - zp]], false);
+  if (c.far) c.B.muted++;
   if (c.look.plinth) {
     // Standing PROUD m out of the wall (past the corners by as much, so they close), the strip's bottom row at the
     // ground (its damp and splash there), repeated below it down the skirt; on top a drip ledge sloping out.
@@ -301,6 +327,7 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
   if (tA > pA + 0.05 || tB > pB + 0.05) c.B.poly([P(0, pA), P(len, pB), P(len, tB), P(0, tA)], out, along, c.terrace, [[0, pA - zp], [len, pB - zp], [len, tB - zp], [0, tA - zp]], false);
   c.B.poly([P(0, tA), P(len, tB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, tA - zp], [len, tB - zp], [len, topB - zp], [0, topA - zp]], false);
   const doorZ = openings ? wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door) : null;
+  if (c.far) c.B.muted--;
   const mid = P(len / 2, 0), street = !!c.roadAt && c.roadAt(mid[0]! + out[0]!, mid[1]! + out[1]!) < STREET_FOOT;
   c.B.feet.push({ a: [a[0]!, a[1]!], b: [b[0]!, b[1]!], ground: [gA, gB], out: [out[0]!, out[1]!], street, door: doorZ === null ? null : { s: len / 2, z: doorZ }, look: c.look.name, oldTown: !!c.f.oldTown, house: c.B.house.n });
 }
@@ -384,16 +411,19 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
   }
   if (forms.half >= 0) {
     const [r0, r1] = hippedRoof(c.B, c.roof, G, L, W, eaves, rise, EAVES_OUT, forms.half);
-    ridgeCap(c, G, r0, r1, eaves + rise);
+    nearOnly(c, () => ridgeCap(c, G, r0, r1, eaves + rise));
   }
   // The dormers laid out first: the wall dormers cut the main roof from its eaves up to where their own eaves meet it.
   const placed = forms.dormers.flatMap(d => layDormers(c, L, W, eaves, rise, pitch, d));
   const cuts = placed.flatMap(q => (q.kind === 'dormer' && q.o.t0 === 0 && q.o.wallUp > 0 ? [{ side: q.o.side, s0: q.o.s - q.o.width / 2, s1: q.o.s + q.o.width / 2, u: q.o.wallUp / q.o.tanP }] : []));
-  if (forms.half < 0) roofOf(c, G, L, W, at, eaves, cuts);
-  for (const q of placed) {
-    if (q.kind === 'window') roofWindow(c.B, q.picture, G, q.o);
-    else over(c, eaves + rise, dormer(c.B, c.wall, c.roof, G, q.o));
-  }
+  // (The far level: the slopes whole, no dormer cut in them, and the dormers and roof windows left out.)
+  if (forms.half < 0) roofOf(c, G, L, W, at, eaves, c.far ? [] : cuts);
+  nearOnly(c, () => {
+    for (const q of placed) {
+      if (q.kind === 'window') roofWindow(c.B, q.picture, G, q.o);
+      else over(c, eaves + rise, dormer(c.B, c.wall, c.roof, G, q.o));
+    }
+  });
   if (c.flues && c.look.form === 'gable') {
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
@@ -537,7 +567,7 @@ function gableWall(c: Ctx, a: number[], b: number[], s: number, W: number, at: (
   const roofTop = half > 0 ? e + (at(0) - e) * half : at(0);
   // An attic window in a house's gable, where the triangle has room (the lead on step 6: blank gable ends).
   const attic = c.opening(c.look.name === 'barn' ? 'vent_barn' : 'window_small'), sill = e + 0.5;
-  if (c.look.name !== 'shed' && sill + attic.heightMetres + 0.3 < roofTop - (attic.widthMetres / 2) * ((at(0) - e) / (W / 2))) {
+  if (!c.far && c.look.name !== 'shed' && sill + attic.heightMetres + 0.3 < roofTop - (attic.widthMetres / 2) * ((at(0) - e) / (W / 2))) {
     const w = attic.widthMetres / 2, off = out.map(v => v * OFF_WALL), mid = [a[0]! + along[0]! * len / 2, a[1]! + along[1]! * len / 2];
     const Q = (ds: number, z: number) => [mid[0]! + along[0]! * ds + off[0]!, mid[1]! + along[1]! * ds + off[1]!, z];
     c.B.poly([Q(-w, sill), Q(w, sill), Q(w, sill + attic.heightMetres), Q(-w, sill + attic.heightMetres)], out, along, attic, [[0, 0], [1, 0], [1, 1], [0, 1]], false, true);
@@ -589,14 +619,14 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
     void len;
     // The verges: the sheet's verge strip along each gable end, 0.31 m wide on the slope, its top edge outward, 2 cm
     // over the tiles.
-    if (c.look.form === 'gable') {
+    if (c.look.form === 'gable') nearOnly(c, () => {
       const verge = c.strip('roof_verge'), vw = Math.min(0.31, verge.heightMetres - 0.002), nn = n.map(v => v / nl), lift = (q: number[]) => q.map((v, k) => v + nn[k]! * 0.02);
       const up = upS.map(v => v / len);
       for (const [edge, inward] of [[s0, 1], [s1, -1]] as const) {
         const q = [G(edge, tE, zE), G(edge + inward * vw, tE, zE), G(edge + inward * vw, tB!, at(tB!)), G(edge, tB!, at(tB!))].map(lift);
         c.B.poly(q, nn, up, verge, [[0, vw], [0, 0.001], [len, 0.001], [len, vw]], true);
       }
-    }
+    });
     // The fascia under the eave: a vertical band 0.25 m.
     if (c.look.form !== 'flat') {
       const outv = [-(p[3]![0]! - p[0]![0]!), -(p[3]![1]! - p[0]![1]!), 0], ol = Math.hypot(outv[0]!, outv[1]!) || 1, o = outv.map(v => v / ol);
@@ -613,7 +643,7 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
       }
     }
   }
-  if (c.look.form === 'gable') ridgeCap(c, G, s0, s1, at(0));
+  if (c.look.form === 'gable') nearOnly(c, () => ridgeCap(c, G, s0, s1, at(0)));
   void eaves;
 }
 

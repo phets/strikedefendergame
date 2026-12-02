@@ -11,7 +11,7 @@
 
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
-import { isInsideRing } from './summit';
+import { hideFarLevels, isInsideRing } from './summit';
 
 /** A model of landmarks: its file in packed/, its root node's name, and the root's place in the area's frame, m. */
 export interface LandmarkSet { file: string; root: string; origin: { x: number; y: number } }
@@ -80,6 +80,7 @@ export async function landmarkSet(url: string, s: LandmarkSet): Promise<{ marks:
         const under = [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.max.x, box.max.z], [box.min.x, box.max.z], [0, 0]].map(([dx, dz]) => groundAt(x + dx!, y - dz!));
         o.position.set(x, Math.min(...under), -y);
         o.traverse(q => { q.castShadow = q.receiveShadow = true; });
+        hideFarLevels(o);
         group.add(o);
         placed.push({ name: o.name, x, y, object: o });
       });

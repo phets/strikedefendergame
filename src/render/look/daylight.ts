@@ -32,8 +32,13 @@ import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
 
-/** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. */
-export const SUN = { el: 38, az: 200 } as const;
+/** GTAO's reach, m, and its share of the picture: 6 m and 80 % (the village study's C, the owner's pick of 2026-12-02:
+ * the houses' feet and the gaps between them read from the battle camera; 2.5 m, 60 % found little from 150 m up). */
+const AO = { radius: 6, share: 0.8 } as const;
+
+/** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. (Low, 20°: the owner's pick
+ * of the village study, village-aaa D, 2026-12-02: long shadows anchor every house and hedge at every zoom.) */
+export const SUN = { el: 20, az: 200 } as const;
 /** The haze's colour near the horizon (the sky's own there, a little greyed). */
 const HAZE = new THREE.Color(0xc9d8e6);
 /** The valley floor round Geisa (m above sea level) and how far above it the height fog reaches. */
@@ -65,7 +70,8 @@ export function lightTheDay(renderer: THREE.WebGPURenderer, scene: THREE.Scene, 
   sky.sunPosition.value.copy(dir);
   scene.add(sky);
   scene.background = null;
-  sun.color.set(0xfff0dc);
+  // (Warm, as a low sun is: the study's D.)
+  sun.color.set(0xffd9a8);
   sun.intensity = tuned('sun', 5.2);
   sun.position.copy(focus).addScaledVector(dir, 6000);
   sun.target.position.copy(focus);
@@ -216,10 +222,10 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // (Reaching 2.5 m, not GTAO's 0.25: from the play view that found nothing; this darkens the gaps between houses and
   // the ground at their walls.)
   const gtao = ao(depth, scenePass.getTextureNode('normal'), camera);
-  gtao.radius.value = tuned('aoRadius', 2.5);
+  gtao.radius.value = tuned('aoRadius', AO.radius);
   // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
   // its shadow).
-  const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(0.6).add(0.4)).add(glare.light));
+  const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(AO.share).add(1 - AO.share)).add(glare.light));
   // (The plain chain's picture, and its depth, may be drawn below the canvas's size: `lowScale` of it.)
   const lowScale = uniform(1);
   // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
