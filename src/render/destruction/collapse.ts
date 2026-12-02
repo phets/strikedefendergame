@@ -18,7 +18,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { Footprint } from '../houses/houseShapes';
 import type { TrimTextures } from '../houses/houseMaterial';
 import type { HousePaint, Trim } from '../houses/houseShapes';
-import { bandsOf, charredCore, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
+import { bandsOf, charredCore, charredInside, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
 import type { LoosePuff } from '../units/smoke';
 import type { FallenPose } from '../view';
 import { ARCHETYPES, collapsePlan, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
@@ -71,7 +71,9 @@ export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapsh
 
 /** The materials the bake's two are replaced by: `house`, its faces on the trim sheet; `core`, the cut faces, timbers and
  * rubble. */
-export interface CollapseLook { house: THREE.Material; core: THREE.Material; /** The trim sheet's description and the
+export interface CollapseLook { house: THREE.Material; core: THREE.Material;
+  /** A staged bake's insides (its walls' inner sides, the roof's undersides, the attic floor, the battens: its `inside`
+   * material), charred on the sheet's own grain (collapsePaint.ts charredInside). */ inside: THREE.Material; /** The trim sheet's description and the
  * painter of a fallen house's own look (collapsePaint.ts), when the village gives it. */ trim?: Trim; paint?: Painter;
   /** The trim sheet's colour and the rubble kit (#383's), for a big building's heap (collapseHeap.ts), when loaded. */
   albedo?: THREE.Texture; kit?: readonly THREE.BufferGeometry[] }
@@ -80,8 +82,8 @@ export interface CollapseLook { house: THREE.Material; core: THREE.Material; /**
  * sheet's), the cut faces, timbers and rubble a broken brick and plaster. */
 export function collapseLook(t: TrimTextures, trim?: Trim, kit?: readonly THREE.BufferGeometry[]): CollapseLook {
   const house = new THREE.MeshStandardNodeMaterial({ map: t.albedo, normalMap: t.normal, roughnessMap: t.orm, aoMap: t.orm, metalness: 0, side: THREE.DoubleSide });
-  const core = charredCore();
-  return { house, core, albedo: t.albedo, ...(trim ? { trim, paint: painter(t, trim) } : {}), ...(kit ? { kit } : {}) };
+  const core = charredCore(), inside = charredInside(t.albedo);
+  return { house, core, inside, albedo: t.albedo, ...(trim ? { trim, paint: painter(t, trim) } : {}), ...(kit ? { kit } : {}) };
 }
 
 /** The collapses from the archetypes' bakes under `dir` (`<archetype>_<variant>.glb`), drawn in `look`; `houseOf` the
@@ -418,7 +420,7 @@ function stand(down: Down, p: CollapsePiece, ready: Prepared, size: BakeSize, ba
   const own = down.paints?.get(p.archetype), shared = own ? down.painted : undefined;
   if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
   // (Its cut faces read its paint too: their embers' heat, charredCore.)
-  if (own) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'core') m.userData.paint = own; });
+  if (own) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.userData.face === 'core' || m.userData.face === 'inside')) m.userData.paint = own; });
   // (Its box's middle on the piece's: the L's is off its origin.)
   ready.root.scale.set(p.sx, p.sy, p.sz);
   ready.root.position.set(-size.cx * p.sx, 0, -size.cz * p.sz);
@@ -457,10 +459,11 @@ function prepareFrom(bake: GLTF, bones: number, look: CollapseLook): Prepared {
     const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
     if (m.isSkinnedMesh) padSkeleton(m, bones);
-    m.userData.face = (m.material as THREE.Material).name === 'core' ? 'core' : 'house';
+    const named = (m.material as THREE.Material).name;
+    m.userData.face = named === 'core' || named === 'inside' ? named : 'house';
     // (Its house faces in the painted material from the start (its paint set when it stands): a material changed at the
     // fall made its drawing anew there.)
-    m.material = m.userData.face === 'core' ? look.core : look.paint?.material ?? look.house;
+    m.material = m.userData.face === 'core' ? look.core : m.userData.face === 'inside' ? look.inside : look.paint?.material ?? look.house;
     m.castShadow = !OFF.has('shadow');
     m.receiveShadow = true;
     m.frustumCulled = false;
