@@ -33,7 +33,7 @@ import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { callMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
-import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, refusedMarks, targetMarks, warningMarks, windowMarks } from './orderMarks';
+import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, refusedMarks, slotMarks, targetMarks, warningMarks, windowMarks } from './orderMarks';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -223,7 +223,13 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   };
 
   /** The vehicles a call that picks several has taken so far: a target ring round each. */
-  const pickedRings = (layer: MarkLayer) => { for (const p of picked) { const t = c.target(p); if (t) targetRing(layer, t, 1, null, ''); } };
+  const pickedRings = (layer: MarkLayer) => {
+    let last: XY | null = null;
+    for (const p of picked) { const t = c.target(p); if (t) { targetRing(layer, t, 1, null, ''); last = t; } }
+    // (Under the latest: the call's slots, taken and still open.)
+    const q = last ? on(last) : null;
+    if (q?.isVisible) slotMarks(layer, m, q, picked.length, c.picks?.() ?? 1);
+  };
 
   /** The vehicle under forest that refuses a call pressed at `at`: the refusal mark on it. */
   const hiddenRing = (layer: MarkLayer, at: XY) => {
