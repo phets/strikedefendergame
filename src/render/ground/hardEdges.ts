@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, vec2, vec3 } from 'three/tsl';
+import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, uniform, vec2, vec3 } from 'three/tsl';
 import { BATTLE_LOOK } from '../look/battleLook';
 import type { PatchFile } from './patchGround';
 import { waterSurface } from './waterLook';
@@ -43,6 +43,22 @@ export function edgeTextures(p: PatchFile, roads: Uint8Array, water: Uint8Array)
 /** What the ground's textures give the hard features: its soil, gravel, asphalt, grass and yard colours there. */
 export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
 
+/** A stretch of road whose paint is left out, a bridge's deck drawn over it (bridgeSpans.ts): its ends (x, y, m, the
+ * area's frame) and half width, m; far off until a bridge is placed. */
+const cut = uniform(new THREE.Vector4(1e7, 1e7, 1e7, 1e7)), cutHalf = uniform(0);
+
+/** The road paint left out within `half` m of the stretch from `a` to `b` (x, y, m): a bridge's deck stands there. */
+export function cutRoad(a: readonly [number, number], b: readonly [number, number], half: number): void {
+  cut.value.set(a[0], a[1], b[0], b[1]);
+  cutHalf.value = half;
+}
+
+/** The road paint drawn everywhere again (a world without such a bridge). */
+export function uncutRoad(): void {
+  cut.value.set(1e7, 1e7, 1e7, 1e7);
+  cutHalf.value = 0;
+}
+
 /** An edge's coverage: 1 inside (`d` < 0), 0 outside, about a pixel wide across the line. */
 const inside = (d: F): F => { const aa = fwidth(d).mul(0.75).add(0.01); return smoothstep(aa, aa.negate(), d); };
 
@@ -68,7 +84,10 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const water = waterSurface(east, north, waterEdge);
   color = mix(color, water.color, inside(waterEdge));
   // Roads: a verge of trodden, drier grass 1 m wide (not a drawn band), then the surface by kind.
-  const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge);
+  // (Not under a bridge's deck: its own model draws the road there, cutRoad.)
+  const along = vec2(east, north).sub(cut.xy), span = cut.zw.sub(cut.xy), f = along.dot(span).div(span.dot(span).max(1)).clamp(0, 1);
+  const underDeck = inside(along.sub(span.mul(f)).length().sub(cutHalf));
+  const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge).mul(underDeck.oneMinus());
   color = mix(color, color.mul(vec3(1.04, 0.98, 0.82)), inside(roadEdge.sub(1)).mul(onRoad.oneMinus()).mul(0.7));
   // A farm track or a concrete one: the ground's own grass, trodden a little darker; its ruts or strips are geometry
   // along the track's line (tracks.ts: the distance field, 2 m a sample, pinched them into ovals).

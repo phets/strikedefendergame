@@ -34,6 +34,8 @@ import { aaReach } from '../units/aaReach';
 import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
+import { bridgeSpans } from '../destruction/bridgeSpans';
+import { cutRoad, uncutRoad } from '../ground/hardEdges';
 import { booms } from '../units/booms';
 import { setFxSun } from '../units/blast/gpuFx';
 import { blastSheets } from '../units/blast/blasts';
@@ -277,6 +279,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
   const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
+  // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
+  // left out (hardEdges.ts).
+  const spans = bridgeSpans(scene, new URL('../../../packed/landmarks', import.meta.url).href, { cut: cutRoad, uncut: uncutRoad });
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
@@ -635,6 +640,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
       look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position);
+      spans.sync(s.bridges, s.bridgesDown, s.clock.time);
       loose.length = 0;
       loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(performance.now() / 1000));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
