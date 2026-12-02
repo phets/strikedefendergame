@@ -17,7 +17,7 @@ import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
 import { isCovered } from '../rules/cover';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, picksOf, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
@@ -156,6 +156,8 @@ declare global {
       dropSpot(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
       /** Lays a lost team's chute on the ground at the screen point (px), for a picture of one (a miss is rare). */
       stageChute(px: number, py: number): boolean;
+      /** Gives the fleet's assets of type `template` `n` picks a call, as the VIPER's and WEASEL's nodes do (the multi-pick's pictures); false when there is none. */
+      givePicks(template: string, n: number): boolean;
       /** The paratroopers handed to the picture this frame (the drop's checks). */
       paraNow(): unknown;
       /** The world's marks last sent: how many of each kind (the marks' checks). */
@@ -378,15 +380,16 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     rounds: () => battle.rounds[asset().id]?.[weapon().id] ?? 0,
     callsign: () => callsignOf(asset()),
     others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? groupsOf().map(g => g.at) : [])],
-    approach: () => approachOf(asset()), order: (a, z) => {
+    approach: () => approachOf(asset()), order: (a, z, more) => {
       const ready = isReady(battle, asset(), weapon()), money = battle.money;
-      const ok = orderStrike(battle, asset(), weapon(), a, z);
+      const ok = orderStrike(battle, asset(), weapon(), a, z, more ?? []);
       lastOrder = { ok, ready, money, asset: asset().id, start: a, end: z, time: battle.time };
-      // (Refused over a vehicle under forest: the refusal's sound, src/audio/audio.ts; its mark is the order's, hidden.)
       // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/battle.ts refusalOf.)
       if (!ok && ready && refusalOf(battle, asset(), weapon(), a)) window.dispatchEvent(new Event('strike:refused'));
       columns.release();
     },
+    // (A call that picks several vehicles, the VIPER's and the WEASEL's nodes: the page collects that many presses.)
+    picks: () => picksOf(battle, asset(), weapon()),
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
     // (The vehicle under forest that refuses a call pressed at the pointer, one that picks a vehicle: src/rules/cover.ts.)
     hidden: at => { const r = refusalOf(battle, asset(), weapon(), at); return r && SHOWN_REFUSALS.includes(r.why) ? r.at ?? at : null; },
@@ -653,6 +656,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     lastOrder: () => lastOrder,
     paraNow: () => { const p = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
+    givePicks(template, n) { const fleet = battle.fleet.filter(q => (q.template ?? q.id) === template); for (const q of fleet) q.weapon = { ...q.weapon, picks: n }; return fleet.length > 0; },
     stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
     dropSpot() {
       const w = weapon(), mid = view.groundAt(innerWidth / 2, innerHeight / 2);
