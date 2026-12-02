@@ -1,0 +1,10 @@
+{
+ "about": "What the strike game's forest and roads kit (a video game asset) is made from.",
+ "made": "assets/props/forest/tools/paint_forest.py and build_forest.py: drawn and built here, no download",
+ "wood": {"what": "the bark and the boards", "from": "the yard kit's own atlas (assets/yard: ambientCG Planks012 and Bark001, CC0 1.0)"},
+ "measures": [
+  {"what": "a roadside timber pile: 5 m logs, about 2.5 m deep and 1.5 m high", "from": "the usual forestry pile"},
+  {"what": "a hunting stand (Hochsitz): a hide about 1.4 m square at 3-4 m", "from": "the usual stand of the region"},
+  {"what": "a guard rail: a steel W-beam at about 0.75 m on posts every 2 m", "from": "the usual road guard rail"}
+ ]
+}
