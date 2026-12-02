@@ -10,9 +10,10 @@
 
 import * as THREE from 'three/webgpu';
 
-/** A bay: its length along the line, its width, its deck's thickness and how far its deck stands above the water, m;
+/** A bay: its length along the line, its width, its deck's thickness, how far its deck stands above the water and the
+ * gap between bays, m;
  * its hull's depth; and its rocking (its rise, m, its roll and pitch, rad, and their period, s). */
-export const BAY = { length: 6.8, width: 8, deck: 0.35, freeboard: 0.45, hull: 0.9, rise: 0.06, roll: 0.012, pitch: 0.008, period: 4.2 } as const;
+export const BAY = { length: 6.8, width: 8, deck: 0.35, freeboard: 0.6, seam: 0.35, hull: 0.9, rise: 0.06, roll: 0.012, pitch: 0.008, period: 4.2 } as const;
 
 /** The ramps: their width, m, and how far each runs onto the bank past the water's edge, m. */
 export const RAMP = { width: 4.2, onto: 9 } as const;
@@ -50,8 +51,8 @@ export function layBays(link: Link, isWater: (x: number, y: number) => boolean):
 /** A bay's geometry (three's axes, its length along x, centred, its deck's top at 0): the deck, its two kerbs and the
  * hull under it, narrower at the keel. */
 function bayGeometry(): THREE.BufferGeometry {
-  const deck = new THREE.BoxGeometry(BAY.length - 0.08, BAY.deck, BAY.width).translate(0, -BAY.deck / 2, 0);
-  const kerb = (side: number) => new THREE.BoxGeometry(BAY.length - 0.08, 0.25, 0.3).translate(0, 0.12, side * (BAY.width / 2 - 0.15));
+  const deck = new THREE.BoxGeometry(BAY.length - BAY.seam, BAY.deck, BAY.width).translate(0, -BAY.deck / 2, 0);
+  const kerb = (side: number) => new THREE.BoxGeometry(BAY.length - BAY.seam, 0.35, 0.35).translate(0, 0.12, side * (BAY.width / 2 - 0.15));
   // (The hull: a box whose bottom is drawn in, a trapezoid in section.)
   const hull = new THREE.BoxGeometry(BAY.length - 0.3, BAY.hull, BAY.width - 0.6).translate(0, -BAY.deck - BAY.hull / 2, 0);
   const pos = hull.getAttribute('position');
@@ -63,7 +64,7 @@ function bayGeometry(): THREE.BufferGeometry {
   let o = 0;
   parts.forEach((g, k) => {
     const gp = g.getAttribute('position'), gn = g.getAttribute('normal');
-    for (let i = 0; i < gp.count; i++, o++) { p.set([gp.getX(i), gp.getY(i), gp.getZ(i)], 3 * o); nm.set([gn.getX(i), gn.getY(i), gn.getZ(i)], 3 * o); shade[o] = k === 3 ? 0.55 : k === 0 ? 1 : 0.8; }
+    for (let i = 0; i < gp.count; i++, o++) { p.set([gp.getX(i), gp.getY(i), gp.getZ(i)], 3 * o); nm.set([gn.getX(i), gn.getY(i), gn.getZ(i)], 3 * o); shade[o] = k === 3 ? 0.45 : k === 0 ? 1 : 1.35; }
   });
   out.setAttribute('position', new THREE.BufferAttribute(p, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
@@ -75,7 +76,7 @@ function bayGeometry(): THREE.BufferGeometry {
 }
 
 /** The military grey the bays and ramps are painted (linear). */
-const GREY = new THREE.Color(0.16, 0.17, 0.16);
+const GREY = new THREE.Color(0.075, 0.08, 0.072);
 
 /** The pontoon bridges in `scene` on the ground `heightAt` (the drawn surface: the water's, over water). `sync` each
  * frame with the battle's crossings made for the game and its time. */
