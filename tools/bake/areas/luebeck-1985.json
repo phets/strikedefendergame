@@ -13,6 +13,7 @@
   "bridge1985": {
     "about": "The Herrenbrücke (a bascule bridge, 1964, pulled down 2005-06 after the Herrentunnel opened beside it; Structurae: 53° 54' 6\" N, 10° 46' 21\" E): the tunnel's road is drawn as the bridge of 1985.",
     "tunnelName": "Herrentunnel",
-    "name": "herrenbruecke"
+    "name": "herrenbruecke",
+    "straight": { "about": "The 1964 bridge stood straight between its abutments, 35 to 80 m north-west of the tunnel's curve (the lead, 2026-12-02): the bridge roads are laid on its axis after package.ts (tools/bake/straighten1985.ts), the mission's span and the drawn bridge on the same line. axis: the two ends of the bridge's road (BRIDGE's bridges[0] from, to); reach: how near a bridge road must lie to be one of its carriageways, m; deck: the other carriageway's distance from the axis, m.", "axis": [[-6689.3, -3943.1], [-5978, -3497.6]], "reach": 100, "deck": 7 }
   }
 }

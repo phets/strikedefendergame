@@ -1,0 +1,16 @@
+{
+ "about": "What the strike game's Herrenbrücke (a video game landmark) is made from.",
+ "made": "assets/landmarks/herrenbruecke/tools/paint_bridge.py and gen_bridge.py: drawn and built here, no download",
+ "photos": [
+  {"what": "the bridge with its leaves closed, 1970; open, 1972; without its leaves, 1980; after its repair, 1987", "by": "Wasserstraßen- und Schifffahrtsamt Lübeck (WSA Lübeck)", "licence": "CC BY 4.0",
+   "url": ["https://commons.wikimedia.org/wiki/File:Herrenbr%C3%BCcke_L%C3%BCbeck-Trave,_Klappen_geschlossen_1970_HBdia00261.jpg",
+           "https://commons.wikimedia.org/wiki/File:Herrenbr%C3%BCcke_L%C3%BCbeck-Trave,_Klappen_offen_1972_HBdia00262.jpg",
+           "https://commons.wikimedia.org/wiki/File:Herrenbr%C3%BCcke_L%C3%BCbeck_ohne_Klappen_1980_HBdia00269.jpg",
+           "https://commons.wikimedia.org/wiki/File:Herrenbr%C3%BCcke_L%C3%BCbeck_nach_Sanierung_1987_HBdia00272.jpg"]}
+ ],
+ "measures": [
+  {"what": "about 550 m with its approaches; 27 m wide, two carriageways of 7.5 m; a movable field of 2 x 40.66 m in steel, four leaves; reinforced-concrete piers, prestressed approach viaducts", "from": "Structurae (structurae.net/de/bauwerke/herrenbruecke) and the German Wikipedia (Herrenbrücke (Herrenwyk))"},
+  {"what": "its span in the game, its abutments' heights and the Trave's width along it", "from": "src/missions/luebeck/m3.json bridges[0] and areas/luebeck-1985/patch-herrenbruecke/heights.bin"}
+ ],
+ "concrete": {"what": "the piers' and viaducts' concrete", "from": "the house trim sheet (assets/houses: CC0 1.0 sets)"}
+}

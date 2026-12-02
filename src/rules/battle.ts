@@ -22,7 +22,7 @@ import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type A
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
-import { afterFall, hurtBridges, type BridgeSpec, type Crossing } from './bridges';
+import { afterFall, hurtBridges, throughSlow, type BridgeSpec, type Crossing } from './bridges';
 import { hurtBuildings, stageBookOf, type BlastRing, type BuildingsSpec, type Fallen, type Staged, type Structure, type Wrecks } from './buildings';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -580,7 +580,7 @@ export function vehicleUnder(s: Battle, at: XY, reach: number): Vehicle | null {
 export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
   const r = s.routes[v.route]!;
   if (v.hp <= 0 || v.isHalted || v.at || v.along < 0 || v.along >= r.length) return 0;
-  return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1);
+  return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1) * (r.slow && v.along >= r.slow.from && v.along < r.slow.to ? r.slow.share : 1);
 };
 
 /** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
@@ -591,7 +591,9 @@ const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 export function aheadIn(s: Battle, b: Balance, v: Vehicle, dt: number): number {
   if (v.at) return v.along;
   const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dt };
-  return b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
+  const next = b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
+  // (Slowed through a crossing made for the game: src/rules/bridges.ts.)
+  return throughSlow(r, v.along, next, dt);
 }
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
