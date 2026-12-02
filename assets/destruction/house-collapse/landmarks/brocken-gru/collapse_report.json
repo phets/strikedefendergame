@@ -1,23 +1,23 @@
 {
  "a": {
-  "pieces": 13,
-  "bones": 13,
+  "pieces": 21,
+  "bones": 21,
   "triangles": 1260,
-  "bytes": 191024,
+  "bytes": 224928,
   "keys": 91
  },
  "b": {
-  "pieces": 13,
-  "bones": 13,
+  "pieces": 21,
+  "bones": 21,
   "triangles": 1260,
-  "bytes": 191024,
+  "bytes": 224928,
   "keys": 91
  },
  "c": {
-  "pieces": 13,
-  "bones": 13,
+  "pieces": 21,
+  "bones": 21,
   "triangles": 1260,
-  "bytes": 191024,
+  "bytes": 224928,
   "keys": 91
  }
 }
