@@ -13,7 +13,7 @@ json: {"domes": [{"at": [x, y], "r": radius, "base": z}], "masts": [{"at": [x, y
 @module
 """
 import bpy, bmesh, json, math, os, sys
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Matrix, Quaternion, Vector, noise
 
 a = sys.argv[sys.argv.index("--") + 1:]; GLB, NODE, OUT, SPEC = a[0], a[1], a[2], json.loads(a[3])
 FPS, STEP = 30, 2
@@ -22,6 +22,7 @@ MID = {}                                                               # each do
 ZB = {}                                                                # each dome's foot (its sphere's centre), m
 BAND = {}                                                              # each petal band: rest centre, turn, place
 BANDS = 4
+TEAR = float(SPEC.get("tear", 0.22))                                     # how far a petal's edge wanders, radians
 CAPZ = {}                                                              # each cap piece's height: what it drops into the drum
 SEAM_R = {}                                                            # its radius there, m
 PETALS = int(SPEC.get("petals", 8))                                   # (eight: a peeled fruit, not a square of four)
@@ -47,7 +48,8 @@ def part_of(c, n=None):
     for i, d in enumerate(SPEC["domes"]):
         dx, dy = c.x - d["at"][0], c.y - d["at"][1]
         if math.hypot(dx, dy) < d["r"] * 1.05 and c.z > d["base"] - 0.4:    # (the drum's cap too: the drum stands open)
-            k = int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * PETALS) % PETALS
+            tear = TEAR * noise.noise(Vector((c.x * 0.9, c.y * 0.9, c.z * 0.9)) + Vector((i * 17.3, 0, 0)))   # (a torn
+            k = int((math.atan2(dy, dx) + math.pi + tear) / (2 * math.pi) * PETALS) % PETALS               # edge, not a seam)
             if n is not None and abs(n.z) > 0.8 and (c.z < d["base"] + 0.6 or c.z < ZB.get(i, 0) + 0.6):
                 return ("cap", i, k // 2)                                   # (four sectors of the flat cap and of the
                                                                             # dome's floor disc: into the drum)
@@ -110,6 +112,11 @@ def bake(variant, ways):
                 if abs(v.co.z - MID[i]) < 0.8 and math.hypot(v.co.x - d["at"][0], v.co.y - d["at"][1]) < d["r"] * 1.05]
         SEAM_R[i] = max(ring) if ring else d["r"] * 0.8
         ZB[i] = min(zs) if zs else d["base"] + 1.5
+    shell = [f for f in bm.faces if any(math.hypot(f.calc_center_median().x - d["at"][0], f.calc_center_median().y - d["at"][1]) < d["r"] * 1.05
+                                         and f.calc_center_median().z > ZB[i] + 0.3 for i, d in enumerate(SPEC["domes"]))]
+    edges = list({e for f in shell for e in f.edges})                 # the domes' shells cut finer, so a petal's torn
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=2, use_grid_fill=True)   # edge can wander between their faces
+    bm.faces.ensure_lookup_table()
     parts = {}
     for f in bm.faces:
         parts.setdefault(part_of(f.calc_center_median(), f.normal), []).append(f.index)
@@ -208,7 +215,9 @@ def bake(variant, ways):
             break
         for pk, dz in off.items():
             SETTLE[pk] = SETTLE.get(pk, 0.0) + dz
-        arm.animation_data_clear(); key_all()
+        stale = arm.animation_data.action                              # (the old keys' action removed, not just let go:
+        arm.animation_data_clear(); bpy.data.actions.remove(stale)     # the export wrote every action, and the game
+        key_all()                                                      # played the first, uncorrected one: a 0.6 m dig)
     print("PETALS", variant, {"_".join(str(x) for x in pk): round(z, 2) for pk, z in sorted(lowest().items())})
     # each bone's quaternions kept in one hemisphere from key to key (a petal turned near 180 degrees flipped sign
     # between keys, and any interpolation that does not take the short way cut through nonsense)
@@ -239,6 +248,9 @@ def bake(variant, ways):
             comp[c].update()
     print("FLIPS", variant, flips)
     bpy.ops.object.mode_set(mode="OBJECT")
+    arm.animation_data.action.name = "collapse"                        # one clip, named as landmarkBakes.ts finds it
+    for a_ in [x for x in bpy.data.actions if x != arm.animation_data.action]:
+        bpy.data.actions.remove(a_)
     arm["about"] = ("The strike game's %s falling (variant %s): its radomes peeled open in four petals each, its masts "
                     "toppled and broken, its drums and huts standing; one skinned mesh, one clip, %d s." % (NODE, variant, SECONDS))
     path = os.path.join(OUT, "collapse_%s.glb" % variant)

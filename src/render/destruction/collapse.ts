@@ -468,7 +468,8 @@ function prepareFrom(bake: GLTF, bones: number, look: CollapseLook): Prepared {
     m.receiveShadow = true;
     m.frustumCulled = false;
   });
-  const clip = bake.animations.find(c => c.name === 'collapse') ?? bake.animations[0]!;
+  const clip = bake.animations.find(c => c.name === 'collapse');                  // (never the first clip: see landmarkBakes.ts)
+  if (!clip) throw new Error(`collapse bake: no clip named "collapse" (has: ${bake.animations.map(c => c.name).join(', ') || 'none'})`);
   return { root, clip: boneClip(root, clip), duration: clip.duration };
 }
 

@@ -95,10 +95,10 @@ interface Fall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettl
 interface Drawn { group: THREE.Group; standing: THREE.Object3D | null; falls: Map<string, Fall>; bakes: Map<string, GLTF>; shown: { v: string; t: number } | null }
 
 /** Bake `g`'s fall made ready in `group`, drawn far under the ground until it falls (its pipeline and its bones'
- * buffer made then, not at the drop); null without a clip. */
+ * buffer made then, not at the drop); it throws without a clip named `collapse`. */
 function readyFall(g: GLTF, group: THREE.Group): Fall | null {
-  const root = cloneSkinned(g.scene), clip = g.animations.find(c => c.name === 'collapse') ?? g.animations[0];
-  if (!clip) return null;
+  const root = cloneSkinned(g.scene), clip = g.animations.find(c => c.name === 'collapse');   // (never the first clip)
+  if (!clip) throw new Error(`bridge bake: no clip named "collapse" (has: ${g.animations.map(c => c.name).join(', ') || 'none'})`);
   root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
   root.position.y = -5000;
   group.add(root);
