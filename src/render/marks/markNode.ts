@@ -174,8 +174,8 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   const isVital = t0.y.mod(4).greaterThan(1.5), isPulse = t0.y.mod(8).greaterThan(3.5), goesOn = t0.y.mod(16).greaterThan(7.5), dpx = dist.div(across).sub(select(isGlyph, t4.x, float(0))).toVar(), half = max(t2.x, t2.y.div(across)).mul(select(isPulse, u.pulseWidth, float(1))).toVar();
   // (Held to a point: hidden where the scene's depth there is nearer than the point.)
   const anchor = int(t2.z), shown = fade.toVar();
-  // (A building's own faces: never faint, they are what is seen.)
-  If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)), () => { shown.assign(1); });
+  // (A building's own faces: never faint, they are what is seen; nor a mark drawn whole.)
+  If(kind.greaterThan(KIND.roof - 0.5).and(kind.lessThan(KIND.roof + 0.5)).or(t0.y.mod(64).greaterThan(31.5)), () => { shown.assign(1); });
   If(anchor.greaterThanEqual(0).and(anchor.lessThan(ANCHORS)), () => {
     const a = textureLoad(s.anchors.value, ivec2(anchor, int(0)));
     If(s.depth.sample(a.xy).x.lessThan(a.z.sub(0.00002)), () => { shown.assign(0); });
@@ -194,6 +194,8 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
   // (A soft disc, `metres` given: its fill fades in over that many metres inside its edge, the light round a house.)
   If(kind.greaterThan(1.5).and(kind.lessThan(2.5)).and(t2.y.greaterThan(0)), () => { cover.assign(clamp(dist.negate().div(t2.y.mul(2)), 0, 1)); });
   if (s.roof) roofCover(t0, t1, t2, s.roof, cover);
+  // (A hatched triangle: only its lines, on the screen's grid.)
+  If(kind.greaterThan(KIND.triangle - 0.5).and(kind.lessThan(KIND.triangle + 0.5)).and(t4.x.greaterThan(0)), () => { cover.mulAssign(hatchCover(t4, u)); });
   // (A dome's edge, its width given: a band that wide inside its outline.)
   If(isDome.and(t2.x.greaterThan(0)), () => { const edge = t2.x.mul(2); cover.assign(clamp(edge.sub(abs(dpx.add(edge))).add(0.5), 0, 1)); });
   // (A text's casing is its dark outline, t4.z px out from its edge.)
@@ -217,6 +219,15 @@ function drawShape(k: THREE.Node<'int'>, q: V2, jac: Jac, col: THREE.Node<'vec3'
     col.assign(mix(col, run.rgb, run.cover));
     run.glow.assign(0); run.casing.assign(0); run.cover.assign(0);
   });
+}
+
+/** A hatch's lines at this pixel (0 between, 1 on one): `t4` its spacing and width, px, and its slant, rad, as an SVG
+ * pattern's of a line at x = 0 in a tile that wide, turned by the slant (the tile clips the line to its own side: the
+ * half of its width from 0 on is what shows). */
+function hatchCover(t4: THREE.Node<'vec4'>, u: MarkUniforms): F {
+  const px = screenUV.mul(u.view), across = px.x.mul(t4.z.cos()).add(px.y.mul(t4.z.sin())), half = t4.y.mul(0.25);
+  const d = abs(fract(across.sub(half).div(t4.x).add(0.5)).sub(0.5)).mul(t4.x);
+  return clamp(half.sub(d).add(0.5), 0, 1);
 }
 
 /** A building's own faces (a roof shape: its outline's box, centre t0.zw, half sizes t1.xy, turned by t1.zw's cos and
