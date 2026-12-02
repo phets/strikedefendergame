@@ -66,14 +66,40 @@ export function wallPlaces(course: readonly (readonly [number, number])[], width
   return out;
 }
 
+/** A summit structure's ground plan: its node's name and its model's box, m, in the area's frame. */
+export interface Plan { name: string; x0: number; x1: number; y0: number; y1: number }
+
+/** The ground plans of the structures under `root` (each node placed at `userData.at`, east and north from `stone`; the
+ * wall's element and the gate left out): each its model's box, east its X, north its −Z. */
+export function plansOf(root: THREE.Object3D, stone: { x: number; y: number }): Plan[] {
+  return [...root.children].flatMap(o => {
+    const p = (o.userData as { at?: [number, number] }).at;
+    if (!p || o.name === 'wall_element' || o.name === 'gate') return [];
+    const b = new THREE.Box3();
+    o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox!); });
+    if (b.isEmpty()) return [];
+    const x = stone.x + p[0], y = stone.y + p[1];
+    return [{ name: o.name, x0: x + b.min.x, x1: x + b.max.x, y0: y - b.max.z, y1: y - b.min.z }];
+  });
+}
+
+/** The name of the structure of `plans` standing over (x, y), or null. */
+export function standingOver(plans: readonly Plan[], x: number, y: number): string | null {
+  return plans.find(q => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1)?.name ?? null;
+}
+
 /** The summit `s`'s model loaded from `url`: its standing structures on the ground `groundAt` at their places, its wall
- * along its course, its gate in it; and whether a point is inside the wall (the map's buildings there are left out). */
-export async function summit(url: string, s: Summit): Promise<{ inside(x: number, y: number): boolean; place(groundAt: (x: number, y: number) => number): THREE.Group }> {
+ * along its course, its gate in it; whether a point is inside the wall (the map's buildings there are left out); and
+ * the structure standing over a point, by its node's name, or null (a rules building under it, the GRU's radomes of
+ * #423, is that structure's, not a house drawn inside it). */
+export async function summit(url: string, s: Summit): Promise<{ inside(x: number, y: number): boolean; standingOver(x: number, y: number): string | null; place(groundAt: (x: number, y: number) => number): THREE.Group }> {
   const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.getObjectByName('brocken') ?? gltf.scene;
   const at = (o: THREE.Object3D) => (o.userData as { at?: [number, number] }).at;
   const course = ((root.userData as { wallCourse?: [number, number][] }).wallCourse ?? []).map(([e, n]) => [s.stone.x + e, s.stone.y + n] as [number, number]);
+  const plans = plansOf(root, s.stone);
   return {
     inside: (x, y) => course.length > 2 && isInsideRing(course, x, y),
+    standingOver: (x, y) => standingOver(plans, x, y),
     place(groundAt) {
       const group = new THREE.Group();
       group.name = 'summit';

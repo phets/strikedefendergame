@@ -420,7 +420,15 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // they stand on left out. (Left out with a warning if the model does not load: the map's houses stand.)
     const set = LANDMARK_SETS[at.patch] ? await landmarkSet(new URL(`../../../packed/${LANDMARK_SETS[at.patch]!.file}`, import.meta.url).href, LANDMARK_SETS[at.patch]!).catch(e => { console.warn(`the patch's landmarks did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
     const middleOf = (r: ArrayLike<number>) => { let x = 0, y = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]!; y += r[k + 1]!; } return { x: (2 * x) / r.length, y: (2 * y) / r.length }; };
-    const fpAll = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
+    // (A rules building a summit's structure stands over (#423's radomes under the GRU's domes) is that structure's: not
+    // drawn as a house inside it, where its fall would leave it standing; it falls with the structure.)
+    const under = new Map<number, string>();
+    const fpAll = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => {
+      if (!top) return true;
+      const c = middleOf(f.ring), over = top.standingOver(c.x, c.y);
+      if (over && f.index !== undefined) under.set(f.index, `summit:${over}`);
+      return !over && !top.inside(c.x, c.y);
+    });
     // (Each landmark's footprint: the map's building it stands in place of, its ruin's outline when it falls.)
     const replaced = new Map((set?.marks ?? []).map(m => [m.name, fpAll.find(f => isReplaced(f.ring, [m]))]));
     const fp = fpAll.filter(f => !set || !isReplaced(f.ring, set.marks));
@@ -455,6 +463,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       // nearest of them, within 80 m. The rules' fallen name buildings by their index.)
       const kept = new Set(fp.flatMap(f2 => (f2.index === undefined ? [] : [f2.index]))), spots = fallable.map(q => { const w = new THREE.Vector3(); q.object.updateMatrixWorld(true); q.object.getWorldPosition(w); return { name: q.name, x: w.x, y: -w.z }; });
       for (const [k, n] of landmarksOver(buildings.json.offsets, buildings.bin, kept, spots, p.box)) landmarkOf.set(k, n);
+      for (const [k, n] of under) if (fallable.some(q => q.name === n)) landmarkOf.set(k, n);
     }
     scene.add(v.group, hg);
     parts.houses = [v.group];
