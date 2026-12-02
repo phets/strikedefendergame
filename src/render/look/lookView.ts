@@ -663,6 +663,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
       look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position, s.staged ?? NO_STAGED);
+      // (The props wrecked where the bursts have landed by now.)
+      look.props?.update(s.marks, s.clock.time);
       spans.sync(s.bridges, s.bridgesDown, s.clock.time);
       pontoons.sync(s.crossings, s.clock.time);
       if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
