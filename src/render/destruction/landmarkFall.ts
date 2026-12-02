@@ -152,7 +152,7 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
         q.f.object.visible = true;
         group.remove(q.mound);
         const own = bakedFalls.get(name);
-        if (own && baked) bakedFalls.set(name, standBaked(own, group, ownOf.get(name) ?? null, baked.core));
+        if (own && baked) bakedFalls.set(name, standBaked(own, group, ownOf.get(name) ?? null));
       }
       falling.clear();
       held = null;

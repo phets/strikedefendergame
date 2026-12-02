@@ -26,6 +26,26 @@ export const LANDMARK_BAKES: Readonly<Record<string, Readonly<Record<string, str
   ...Object.fromEntries(['patch-brocken'].map(p => [p, Object.fromEntries(['station', 'post', 'weather', 'moschee', 'wolkenhaeuschen', 'oldtower'].map(n => [`summit:${n}`, `brocken-${n}`]))])),
 };
 
+/** Each bake's broken stone, its cut faces' colour (linear): the landmark's own (Geisa's red-brown sandstone, the
+ * Martini-Kirche's timber and plaster, the Brocken's dark boards and grey granite and concrete), so its rubble reads as
+ * it; the rest a grey-brown. */
+export const LANDMARK_CORE: Readonly<Record<string, readonly [number, number, number]>> = {
+  'geisa-church': [0.2, 0.11, 0.08], 'andreasberg-church': [0.42, 0.36, 0.24], 'brocken-station': [0.19, 0.19, 0.2], 'brocken-post': [0.3, 0.29, 0.27],
+  'brocken-weather': [0.12, 0.085, 0.065], 'brocken-moschee': [0.1, 0.09, 0.08], 'brocken-wolkenhaeuschen': [0.2, 0.2, 0.2], 'brocken-oldtower': [0.14, 0.085, 0.06],
+};
+
+/** The cut faces' material of `bake`, made once each. */
+const cores = new Map<string, THREE.Material>();
+
+/** Bake `bake`'s cut faces' material (LANDMARK_CORE), else `fallback`. */
+function coreOf(bake: string, fallback: THREE.Material): THREE.Material {
+  const c = LANDMARK_CORE[bake];
+  if (!c) return fallback;
+  let m = cores.get(bake);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color: new THREE.Color(...c), roughness: 0.95, metalness: 0, side: THREE.DoubleSide }); cores.set(bake, m); }
+  return m;
+}
+
 /** A seeded choice among a, b and c by the landmark's name. */
 export function fallOf(name: string): 'a' | 'b' | 'c' {
   let h = 7;
@@ -35,7 +55,7 @@ export function fallOf(name: string): 'a' | 'b' | 'c' {
 
 /** A baked fall ready: its clone (drawn under the ground until the fall, its pipeline built then), its clip bound to
  * its bones, its length, s, and its bake (to make it again after it settles). */
-export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean; gltf: GLTF }
+export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean; gltf: GLTF; core: THREE.Material }
 
 /** Each landmark's sooted own material, for standing its fall again (standBaked). */
 export const ownOf = new Map<string, THREE.Material | null>();
@@ -82,7 +102,7 @@ function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: 
   });
   root.position.y = -UNDER;
   group.add(root);
-  return { root, clip: boneClip(root, clip), duration: clip.duration, isSettled: false, gltf };
+  return { root, clip: boneClip(root, clip), duration: clip.duration, isSettled: false, gltf, core };
 }
 
 /** The bakes of `names` (each a landmark's name and its standing object) for `patch`, from `dir`, made ready in `group`
@@ -99,7 +119,7 @@ export function landmarkBakes(patch: string, dir: string, names: readonly { name
       object.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(object), c = box.getCenter(new THREE.Vector3()), own = sootedOwn(object, named, { x: c.x, y: -c.z }, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
       ownOf.set(name, own);
-      const f = made(g, group, own, core);
+      const f = made(g, group, own, coreOf(bake, core));
       if (f) out.set(name, f);
     }, e => console.warn(`landmarks: ${bake} did not load, it sinks: ${String(e)}`));
   }
@@ -116,8 +136,8 @@ export function playBaked(fall: BakedFall, object: THREE.Object3D, t: number): v
 }
 
 /** `fall` back under the ground, unfallen (a new battle): made again from its bake if it had settled. */
-export function standBaked(fall: BakedFall, group: THREE.Group, own: THREE.Material | null, core: THREE.Material): BakedFall {
+export function standBaked(fall: BakedFall, group: THREE.Group, own: THREE.Material | null): BakedFall {
   if (!fall.isSettled) { fall.root.position.y = -UNDER; pose(fall.clip, 0); return fall; }
   group.remove(fall.root);
-  return made(fall.gltf, group, own, core) ?? fall;
+  return made(fall.gltf, group, own, fall.core) ?? fall;
 }
