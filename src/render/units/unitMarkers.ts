@@ -4,13 +4,14 @@
  * vehicle up to a small glyph of its type (a tank, an anti-aircraft gun, a missile launcher, a carrier), the glyph a
  * constant size on the screen, the pin at least PIN_MIN m tall so the glyph clears roofs and crowns; in the highlight's
  * colours (lookUnits.ts HIGHLIGHT: signal red, the anti-aircraft vehicles amber); casting no shadow; fading only once the
- * vehicle itself is drawn larger than the glyph.
+ * vehicle itself is drawn larger than the glyph. A vehicle under forest, which a call that picks one can't take
+ * (src/rules/cover.ts), has a gray conifer in front of its glyph (the owner's c2 in gray, 2026-12-02: gray for hidden).
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, texture, uv, vec2 } from 'three/tsl';
+import { attribute, max, mix, texture, uv, vec2 } from 'three/tsl';
 import type { UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
 import { uploadUsed } from '../uploadUsed';
@@ -24,14 +25,18 @@ const LENGTH_PER_BODY = 1.75;
 /** The glyphs in the atlas, in order. */
 export const GLYPHS = ['tank', 'gun', 'launcher', 'carrier'] as const;
 
+/** The conifer in front of a covered vehicle's glyph: its fill (gray, for hidden), its middle and height in a cell, px. */
+const TREE = { fill: '#5c5c58', x: 13, y: 8, h: 38 } as const;
+
 /** A vehicle type's glyph (the balance table's types: the T-72 a tank, the ZSU-23-4 a gun, the SA-9 a launcher; any
  * other a carrier). */
 export const glyphOf = (type: string): number => (type.startsWith('t') ? 0 : type.startsWith('zsu') ? 1 : type.startsWith('sa') ? 2 : 3);
 
-/** The glyphs drawn white on a dark outline, one 64 px cell each, in a row. */
+/** The glyphs drawn white on a dark outline, one 64 px cell each, in a row; and again for a vehicle under forest (its
+ * conifer is the trees' atlas). */
 function atlas(): THREE.CanvasTexture {
   const S = 64, cv = document.createElement('canvas');
-  cv.width = S * GLYPHS.length;
+  cv.width = S * GLYPHS.length * 2;
   cv.height = S;
   const g = cv.getContext('2d')!;
   const draw = (k: number, shape: (g: CanvasRenderingContext2D) => void) => {
@@ -49,14 +54,47 @@ function atlas(): THREE.CanvasTexture {
     }
     g.restore();
   };
+  for (let k = 0; k < 2 * GLYPHS.length; k++) shapeOf(k % GLYPHS.length, (shape) => draw(k, shape));
+  return canvasTexture(cv);
+}
+
+/** Glyph `k`'s shape, handed to `draw`. */
+function shapeOf(k: number, draw: (shape: (g: CanvasRenderingContext2D) => void) => void): void {
   // A tank: hull, turret, gun.
-  draw(0, g => { g.rect(-20, -6, 40, 18); g.moveTo(-6, -6); g.arc(-2, -6, 8, Math.PI, 0); g.moveTo(6, -10); g.lineTo(24, -16); });
+  if (k === 0) draw( g => { g.rect(-20, -6, 40, 18); g.moveTo(-6, -6); g.arc(-2, -6, 8, Math.PI, 0); g.moveTo(6, -10); g.lineTo(24, -16); });
   // An anti-aircraft gun: hull and two barrels raised.
-  draw(1, g => { g.rect(-20, 2, 40, 14); g.moveTo(-6, 2); g.lineTo(10, -22); g.moveTo(2, 2); g.lineTo(18, -22); });
+  else if (k === 1) draw( g => { g.rect(-20, 2, 40, 14); g.moveTo(-6, 2); g.lineTo(10, -22); g.moveTo(2, 2); g.lineTo(18, -22); });
   // A missile launcher: hull and a raised rail with its missile.
-  draw(2, g => { g.rect(-20, 4, 40, 12); g.moveTo(-10, 4); g.lineTo(14, -18); g.moveTo(8, -14); g.lineTo(20, -24); });
+  else if (k === 2) draw( g => { g.rect(-20, 4, 40, 12); g.moveTo(-10, 4); g.lineTo(14, -18); g.moveTo(8, -14); g.lineTo(20, -24); });
   // A carrier: a long hull on wheels.
-  draw(3, g => { g.rect(-22, -6, 44, 14); g.moveTo(-12, 16); g.arc(-14, 14, 3, 0, Math.PI * 2); g.moveTo(16, 16); g.arc(14, 14, 3, 0, Math.PI * 2); });
+  else draw( g => { g.rect(-22, -6, 44, 14); g.moveTo(-12, 16); g.arc(-14, 14, 3, 0, Math.PI * 2); g.moveTo(16, 16); g.arc(14, 14, 3, 0, Math.PI * 2); });
+}
+
+/** The covered glyphs' conifer, gray on a dark outline, in the atlas's cells (none in the first row's). */
+function trees(): THREE.CanvasTexture {
+  const S = 64, cv = document.createElement('canvas');
+  cv.width = S * GLYPHS.length * 2;
+  cv.height = S;
+  const g = cv.getContext('2d')!, { x, y, h } = TREE;
+  for (let k = GLYPHS.length; k < 2 * GLYPHS.length; k++) {
+    const cx = k * S + S / 2 + x, foot = S / 2 + y + h / 2;
+    g.beginPath();
+    for (const [u, v] of [[0, -1], [0.42, -0.38], [0.2, -0.38], [0.5, -0.05], [-0.5, -0.05], [-0.2, -0.38], [-0.42, -0.38]] as const) g.lineTo(cx + u * h, foot + v * h);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(10,10,10,0.9)';
+    g.fillStyle = TREE.fill;
+    g.fill();
+    g.stroke();
+    g.fillStyle = 'rgba(10,10,10,0.9)';
+    g.fillRect(cx - 2, foot - 0.05 * h, 4, 0.14 * h);
+  }
+  return canvasTexture(cv);
+}
+
+/** `cv` as a texture in sRGB. */
+function canvasTexture(cv: HTMLCanvasElement): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -64,16 +102,17 @@ function atlas(): THREE.CanvasTexture {
 
 /** The markers layer: added to `scene`, updated each frame. */
 export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean) {
-  const tex = atlas();
+  const tex = atlas(), treeTex = trees();
   // The glyph: a quad turned to the camera, its cell of the atlas, tinted by its colour (the white parts; the outline
-  // stays dark).
-  const glyphGeo = new THREE.PlaneGeometry(1, 1), glyphIdx = new Float32Array(MAX), fade = new Float32Array(MAX);
+  // stays dark), a covered vehicle's conifer over it untinted.
+  const glyphGeo = new THREE.PlaneGeometry(1, 1), glyphIdx = new Float32Array(MAX), fade = new Float32Array(MAX), tint = new Float32Array(MAX * 3);
   glyphGeo.setAttribute('aGlyph', new THREE.InstancedBufferAttribute(glyphIdx, 1));
   glyphGeo.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
-  const cell = vec2(uv().x.add(attribute<'float'>('aGlyph', 'float')).div(GLYPHS.length), uv().y), px = texture(tex, cell);
+  glyphGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
+  const cell = vec2(uv().x.add(attribute<'float'>('aGlyph', 'float')).div(GLYPHS.length * 2), uv().y), px = texture(tex, cell), tree = texture(treeTex, cell);
   const glyphMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
-  glyphMat.colorNode = px.rgb;
-  glyphMat.opacityNode = px.a.mul(attribute<'float'>('aFade', 'float'));
+  glyphMat.colorNode = mix(px.rgb.mul(attribute<'vec3'>('aTint', 'vec3')), tree.rgb, tree.a);
+  glyphMat.opacityNode = max(px.a, tree.a).mul(attribute<'float'>('aFade', 'float'));
   const glyphs = new THREE.InstancedMesh(glyphGeo, glyphMat, MAX);
   // The pin: a thin quad standing from the vehicle to the glyph, turned about the vertical to the camera.
   const pinGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -81,8 +120,8 @@ export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number)
   const pinMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   pinMat.opacityNode = attribute<'float'>('aFade', 'float').mul(0.9);
   const pins = new THREE.InstancedMesh(pinGeo, pinMat, MAX);
+  pins.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
   for (const o of [glyphs, pins]) {
-    o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
     o.frustumCulled = false;
     o.castShadow = o.receiveShadow = false;
     o.count = 0;
@@ -104,23 +143,24 @@ export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number)
         const top = Math.max(PIN_MIN, PIN_PX * mpp), size = GLYPH_PX * mpp;
         m.compose(p.set(u.x, z + top + size / 2, -u.y), q.copy(camera.quaternion), s.set(size, size, size));
         glyphs.setMatrixAt(n, m);
-        glyphs.setColorAt(n, c);
+        c.toArray(tint, n * 3);
         m.compose(p.set(u.x, z + 1, -u.y), q.setFromAxisAngle(up, Math.atan2(camera.position.x - u.x, camera.position.z + u.y)), s.set(PIN_WIDTH_PX * mpp, top - 1, 1));
         pins.setMatrixAt(n, m);
         pins.setColorAt(n, c);
-        glyphIdx[n] = glyphOf(u.type);
+        glyphIdx[n] = glyphOf(u.type) + (u.isCovered ? GLYPHS.length : 0);
         fade[n] = f;
         n++;
       }
       for (const o of [glyphs, pins]) {
         o.count = n;
         uploadUsed(o.instanceMatrix, n);
-        uploadUsed(o.instanceColor, n);
       }
+      uploadUsed(pins.instanceColor!, n);
+      uploadUsed(glyphGeo.getAttribute('aTint') as THREE.InstancedBufferAttribute, n);
       uploadUsed(glyphGeo.getAttribute('aGlyph') as THREE.InstancedBufferAttribute, n);
       uploadUsed(glyphGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
       uploadUsed(pinGeo.getAttribute('aFade') as THREE.InstancedBufferAttribute, n);
     },
-    dispose() { for (const o of [glyphs, pins]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } tex.dispose(); },
+    dispose() { for (const o of [glyphs, pins]) { scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } tex.dispose(); treeTex.dispose(); },
   };
 }
