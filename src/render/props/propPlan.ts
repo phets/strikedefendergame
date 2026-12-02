@@ -22,7 +22,7 @@ import { toDrive, type Drive } from '../houses/drives';
 
 /** A prop placed: its kit, its piece (the kit's node), where (the area's frame, m) and its turn about the vertical
  * (three's rotation.y, rad). */
-export interface PropPlace { kit: 'farm' | 'village'; piece: string; x: number; y: number; turn: number }
+export interface PropPlace { kit: 'farm' | 'village' | 'garden'; piece: string; x: number; y: number; turn: number }
 
 /** What the plan reads of a patch: its houses (each its outline, x and y pairs, m, and whether it is a barn), its
  * fields (the cells' grid and its list: crop, rows' angle, ...), the distance to a road's edge and to the nearest house
@@ -46,10 +46,16 @@ export const HALF: Readonly<Record<string, readonly [number, number]>> = {
   bale_round: [0.6, 0.75], bale_stack: [1.8, 0.45], firewood: [1.5, 0.5], tractor: [1.05, 2.05],
   car_trabant: [0.76, 1.78], car_wartburg: [0.82, 2.11], car_lada: [0.8, 2.04], phone_box: [0.5, 0.5], bus_shelter: [2.1, 0.8],
   sign_town: [0.5, 0.15], shed_corrugated: [1.5, 2.0],
+  // (The garden kit, assets/props/garden/README.md.)
+  wheelbarrow: [0.32, 0.75], picket_fence: [1.25, 0.2], garden_gate: [0.69, 0.07], wire_fence: [1.5, 0.06], mailbox_post: [0.18, 0.16],
+  postbox_wall: [0.21, 0.24], washing_line: [2, 0.62], dustbins: [0.65, 0.33], bicycle: [0.28, 0.9], garden_bench: [0.8, 0.45],
+  rabbit_hutch: [0.8, 0.41], compost_heap: [0.65, 0.7], flower_tubs: [0.6, 0.27], hand_cart: [0.43, 1.1], rain_barrel: [0.26, 0.28],
+  hedge_hornbeam: [2.5, 0.48], hedge_privet: [2.5, 0.47],
 };
 /** The clearances, m: from a house (a stack set against its wall may touch it), a hedge (its half width and a little),
- * a road's edge, another prop; how far from the road's edge a parking strip reaches. */
-const CLEAR = { house: 0.3, wall: -0.35, hedge: 0.55, road: 0.3, prop: 0.2, strip: 3 } as const;
+ * a road's edge, another prop; how far from the road's edge a parking strip reaches; from a drive's line (any prop but a
+ * car, so every car has its way out). */
+const CLEAR = { house: 0.3, wall: -0.35, hedge: 0.55, road: 0.3, prop: 0.2, strip: 3, drive: 1.4 } as const;
 
 /** Prop `piece` at (x, y) turned `turn` as circles: along its long side, each the radius of its short half. */
 export function circlesOf(piece: string, x: number, y: number, turn: number): { x: number; y: number; r: number }[] {
@@ -102,6 +108,10 @@ export const alongZ = (dx: number, dy: number): number => Math.atan2(dx, -dy);
 /** The props of `site`, seeded by `seed`. */
 export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
   const out: PropPlace[] = [], r = rng(seed), counts = new Map<string, number>(), hedgeAt = hedgeField(site.hedges);
+  // (The drives by cells of 16 m: a prop other than a car keeps off them, so every car has its way out.)
+  const driveCells = new Map<string, Drive[]>(), DC = 16;
+  for (const d of site.drives ?? []) for (let i = Math.floor(Math.min(d.ax, d.bx) / DC) - 1; i <= Math.floor(Math.max(d.ax, d.bx) / DC) + 1; i++) for (let j = Math.floor(Math.min(d.ay, d.by) / DC) - 1; j <= Math.floor(Math.max(d.ay, d.by) / DC) + 1; j++) (driveCells.get(`${i},${j}`) ?? driveCells.set(`${i},${j}`, []).get(`${i},${j}`)!).push(d);
+  const offDrives = (q: { x: number; y: number; r: number }) => (driveCells.get(`${Math.floor(q.x / DC)},${Math.floor(q.y / DC)}`) ?? []).every(d => toDrive(d, q.x, q.y) > q.r + CLEAR.drive);
   // (Every circle placed so far, in cells of 8 m, for the props' own overlaps.)
   const placed = new Map<string, { x: number; y: number; r: number }[]>(), CELL = 8;
   const isFree = (c: { x: number; y: number; r: number }) => {
@@ -113,7 +123,7 @@ export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
     const c = counts.get(piece) ?? 0;
     if (c >= MOST) return false;
     const circles = circlesOf(piece, x, y, turn), house = how.wall ? CLEAR.wall : CLEAR.house;
-    if (!circles.every(q => site.houseAt(q.x, q.y) > q.r + house && hedgeAt(q.x, q.y) > q.r + CLEAR.hedge && site.roadAt(q.x, q.y) > q.r + CLEAR.road && isFree(q))) return false;
+    if (!circles.every(q => site.houseAt(q.x, q.y) > q.r + house && hedgeAt(q.x, q.y) > q.r + CLEAR.hedge && site.roadAt(q.x, q.y) > q.r + CLEAR.road && isFree(q) && (how.car || offDrives(q)))) return false;
     // (A car only on a yard plot or a parking strip beside the road.)
     if (how.car && site.plotAt(x, y) !== 2 && site.roadAt(x, y) > CLEAR.strip) return false;
     for (const q of circles) { const key = `${Math.floor(q.x / CELL)},${Math.floor(q.y / CELL)}`; (placed.get(key) ?? placed.set(key, []).get(key)!).push(q); }
@@ -124,6 +134,7 @@ export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
   fieldProps(site, r, put);
   const shapes = site.houses.map(h => shapeOf(h.ring));
   site.houses.forEach((h, k) => houseProps(site, h.isBarn, shapes[k]!, r, put));
+  site.houses.forEach((h, k) => { if (!h.isBarn) gardenProps(site, shapes[k]!, r, put); });
   for (const v of villages(site.houses, shapes)) villageProps(site, v, r, put);
   return out;
 }
@@ -194,8 +205,12 @@ function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, 
   // Firewood against the wall facing south most nearly (its outward normal's y the least), 0.7 m out.
   const south = s.walls.filter(w => w.len >= 3.5).sort((a, b) => a.ny - b.ny)[0];
   if (south && south.ny < -0.3 && r() < FARM.firewood) {
-    const x = south.x + south.nx * 0.7, y = south.y + south.ny * 0.7;
-    put('farm', 'firewood', x, y, alongX(south.ux, south.uy), { wall: true });
+    // (At the wall's middle, else slid along it either way, off the drive leaving it.)
+    for (const along of [0, 3.4, -3.4, 2.6, -2.6]) {
+      if (Math.abs(along) + 1.5 > south.len / 2 + 0.05) continue;
+      const x = south.x + south.nx * 0.7 + south.ux * along, y = south.y + south.ny * 0.7 + south.uy * along;
+      if (put('farm', 'firewood', x, y, alongX(south.ux, south.uy), { wall: true })) break;
+    }
   }
   const toRoad = roadward(site, s.x, s.y);
   if (isBarn) {
@@ -248,6 +263,55 @@ function driveOf(drives: PropSite['drives'], s: Shape): Drive | null {
   for (const d of drives ?? []) { const dist = Math.hypot(d.ax - s.x, d.ay - s.y); if (dist <= reach && dist < bestD && toDrive(d, s.x, s.y) < reach) { best = d; bestD = dist; } }
   return best;
 }
+
+/** The garden kit round a house with a drive (the village study's A, 3D Models' rules, assets/props/garden/README.md):
+ * - **the front:** a run across the drive's line GARDEN.front m in from the road's edge, 8-14 m long, open where the
+ *   drive passes (cars get out) with a gate and a letterbox beside the opening: picket fence twice in three, wire once,
+ *   a hornbeam hedge on about a third of the houses instead; the yellow postbox at about one house in five;
+ * - **a side:** from one end of the front, a run back along the plot, 8-15 m (privet three times in ten);
+ * - **the yard:** bins and a bicycle by the house's road side, tubs at the front, the washing line, hutch and compost
+ *   behind, and one or two more, each turned at random.
+ * Every piece goes through `put`, so it stays clear of the houses, hedges, roads, the drive and each other. */
+function gardenProps(site: PropSite, s: Shape, r: () => number, put: Put): void {
+  const drive = driveOf(site.drives, s);
+  if (!drive) return;
+  const len = Math.hypot(drive.bx - drive.ax, drive.by - drive.ay);
+  if (len < GARDEN.front + 2) return;
+  // (u toward the road along the drive, v across it.)
+  const ux = (drive.bx - drive.ax) / len, uy = (drive.by - drive.ay) / len, vx = -uy, vy = ux;
+  const fx = drive.bx - ux * GARDEN.front, fy = drive.by - uy * GARDEN.front;
+  const hedge = r() < 0.33, piece = hedge ? 'hedge_hornbeam' : r() < 0.67 ? 'picket_fence' : 'wire_fence', seg = 2 * HALF[piece]![0];
+  const half = (8 + r() * 6) / 2, gap = GARDEN.opening / 2;
+  // (The front run's segments either side of the opening, each along v.)
+  const sides: (1 | -1)[] = [1, -1];
+  for (const side of sides) for (let d = gap + seg / 2; d + seg / 2 <= half; d += seg) put('garden', piece, fx + vx * d * side, fy + vy * d * side, alongX(vx, vy));
+  // (The gate and the letterbox beside the opening, on the side the run's first segment stands.)
+  const gx = fx + vx * (gap + 0.75), gy = fy + vy * (gap + 0.75);
+  if (!hedge) put('garden', 'garden_gate', gx, gy, alongX(vx, vy));
+  put('garden', r() < 0.2 ? 'postbox_wall' : 'mailbox_post', fx - vx * (gap + 0.4) + ux * 0.4, fy - vy * (gap + 0.4) + uy * 0.4, alongX(vx, vy) + Math.PI);
+  // (A side run back from one end, toward the house.)
+  const end = r() < 0.5 ? 1 : -1, ex = fx + vx * half * end, ey = fy + vy * half * end, sideLen = 8 + r() * 7;
+  const sp = r() < 0.3 ? 'hedge_privet' : piece === 'hedge_hornbeam' ? 'picket_fence' : piece, ss = 2 * HALF[sp]![0];
+  for (let d = ss / 2; d + ss / 2 <= sideLen; d += ss) put('garden', sp, ex - ux * d, ey - uy * d, alongX(ux, uy));
+  // (The yard: each piece its spot, tried a few times.)
+  const front = { x: drive.ax, y: drive.ay }, back = { x: s.x - (drive.ax - s.x), y: s.y - (drive.ay - s.y) };
+  const yard: [string, { x: number; y: number }, number][] = [
+    ['dustbins', front, 3], ['bicycle', front, 3], ['flower_tubs', { x: fx - ux * 2, y: fy - uy * 2 }, 3],
+    ['washing_line', back, 6], ['rabbit_hutch', back, 5], ['compost_heap', back, 7],
+  ];
+  const more = ['wheelbarrow', 'garden_bench', 'hand_cart', 'rain_barrel'];
+  for (let k = Math.floor(r() * 2) + 1; k > 0; k--) yard.push([more[Math.floor(r() * more.length)]!, r() < 0.5 ? front : back, 5]);
+  for (const [name, at, spread] of yard) {
+    if (r() < 0.25) continue;
+    for (let t = 0; t < GARDEN.tries; t++) {
+      const a = r() * Math.PI * 2, d = 1 + r() * spread;
+      if (put('garden', name, at.x + Math.cos(a) * d, at.y + Math.sin(a) * d, r() * Math.PI * 2)) break;
+    }
+  }
+}
+
+/** The garden kit's numbers: the front run in from the road's edge, m; its opening for the drive, m; tries a yard piece. */
+const GARDEN = { front: 1, opening: 3.4, tries: 6 } as const;
 
 /** The way toward the nearest road from (x, y) (its distance field's slope downhill), or null where none is near. */
 function roadward(site: PropSite, x: number, y: number): { x: number; y: number } | null {

@@ -1,5 +1,5 @@
 /**
- * The farm and village kits drawn where propPlan.ts places them (in the strike video game): each piece's whole and
+ * The farm, village and garden kits drawn where propPlan.ts places them (in the strike video game): each piece's whole and
  * wrecked meshes one instanced draw each over the patch, set on the drawn ground. A prop within a burst's reach shows
  * its wreck from the burst's time (the READMEs' cheap damaged look, on the same footprint); before it, its whole self,
  * so a replay and a scrub draw the same. A kit that does not load leaves its props out, with a warning.
@@ -27,13 +27,14 @@ export function props(places: readonly PropPlace[], dir: string, groundAt: (x: n
   group.name = 'props';
   // (Which props show their wreck now, as last drawn; changed only when a burst lands or the time goes back.)
   let shown = '', wreckedCount = 0;
-  const ready = Promise.all((['farm', 'village'] as const).map(async kit => {
+  const ready = Promise.all((['farm', 'village', 'garden'] as const).map(async kit => {
     const mine = places.filter(p => p.kit === kit);
     if (!mine.length) return;
     try {
       const g = await gltfLoader().loadAsync(`${dir}/${kit}_kit.glb`);
       for (const name of new Set(mine.map(p => p.piece))) {
-        const whole = g.scene.getObjectByName(name), wreck = g.scene.getObjectByName(`${name}_wrecked`);
+        // (A piece's `_lod1` where its kit has one, the garden kit's: from the closest zoom, 150 m, it is all that reads.)
+        const whole = g.scene.getObjectByName(`${name}_lod1`) ?? g.scene.getObjectByName(name), wreck = g.scene.getObjectByName(`${name}_wrecked`);
         if (!whole) { console.warn(`props: ${kit}_kit has no ${name}`); continue; }
         const at = mine.filter(p => p.piece === name), matrices = at.map(p => placeOf(p, groundAt));
         const piece: Piece = { whole: drawsOf(whole, matrices), wrecked: wreck ? drawsOf(wreck, matrices) : [], places: at, matrices };

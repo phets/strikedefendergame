@@ -95,4 +95,13 @@ describe('the farm and village props', () => {
     // (The bales in the field's interior: clear of its edge, the hedges and the paths.)
     for (const b of plan.filter(p => p.piece === 'bale_round')) expect(b.y).toBeGreaterThan(204);
   });
+
+  it('fences a house with a drive and furnishes its yard, the drive left open (the garden kit)', () => {
+    const s = site(), plan = propPlan(s), garden = plan.filter(p => p.kit === 'garden');
+    expect(garden.some(p => /fence|hedge_/.test(p.piece))).toBe(true);
+    expect(garden.some(p => p.piece === 'mailbox_post' || p.piece === 'postbox_wall')).toBe(true);
+    expect(garden.some(p => ['dustbins', 'bicycle', 'washing_line', 'rabbit_hutch', 'compost_heap', 'flower_tubs'].includes(p.piece))).toBe(true);
+    // (Nothing but a car on a drive: each piece's middle more than its short half and the clearance off every drive.)
+    for (const p of garden) expect(Math.min(...s.drives!.map(d => toDrive(d, p.x, p.y)))).toBeGreaterThan(1.4);
+  });
 });
