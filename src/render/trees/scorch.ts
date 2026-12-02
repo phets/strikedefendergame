@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { mix, mx_noise_float, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, float, mix, mx_noise_float, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 
 /** The field: its texel, m; a burst's scorched reach over its radius; the burn at its middle (more where bursts
  * overlap, to 1); and how far from the woods a burst still scorches them, m. */
@@ -53,10 +53,18 @@ const map = texture(NONE), place = uniform(new THREE.Vector4(0, 0, 1, 1));
 /** How burnt world (`east`, `north`) is, m: 0 untouched, to 1: the field (filtered between texels) made ragged by a
  * noise some 10 m across, so a blast's patch is not a disc; none where the field has none. */
 export function scorchAt(east: THREE.Node<'float'>, north: THREE.Node<'float'>): THREE.Node<'float'> {
-  const raw = map.sample(vec2(east.sub(place.x).div(place.z), north.sub(place.y).div(place.w))).r;
-  const ragged = raw.mul(1.5).add(mx_noise_float(vec2(east, north).mul(0.1)).mul(0.45)).sub(0.1).clamp(0, 1);
-  return ragged.mul(smoothstep(0, 0.08, raw)) as THREE.Node<'float'>;
+  return raggedAt(map.sample(vec2(east.sub(place.x).div(place.z), north.sub(place.y).div(place.w))).r, east, north) as THREE.Node<'float'>;
 }
+
+/** The field's `raw` burn at (`east`, `north`) made ragged; its noise only where there is a burn (a branch: nearly every
+ * pixel of the woods has none, and the noise on all of them cost the standing frame about a millisecond). */
+const raggedAt = Fn(([raw, east, north]: [THREE.Node<'float'>, THREE.Node<'float'>, THREE.Node<'float'>]) => {
+  const out = float(0).toVar();
+  If(raw.greaterThan(0.002), () => {
+    out.assign(raw.mul(1.5).add(mx_noise_float(vec2(east, north).mul(0.1)).mul(0.45)).sub(0.1).clamp(0, 1).mul(smoothstep(0, 0.08, raw)));
+  });
+  return out;
+});
 
 /** Burnt's looks: charcoal (linear), and how dark bark and ground go at the worst (a share of their own colour). */
 export const CHAR = { colour: [0.035, 0.031, 0.028], bark: 0.22, ground: 0.3, lost: 0.9 } as const;
@@ -70,8 +78,15 @@ export function charred(colour: THREE.Node<'vec3'>, burnt: THREE.Node<'float'>):
 /** Whether a leaf or needle at world `at` (three's axes) is kept, `burnt` there: lost in clumps (a noise a metre or two
  * across), more of them the more burnt; 1 kept, 0 lost (an alpha's factor). */
 export function kept(at: THREE.Node<'vec3'>, burnt: THREE.Node<'float'>): THREE.Node<'float'> {
-  return step(burnt.mul(CHAR.lost), mx_noise_float(at.mul(0.7)).mul(0.5).add(0.5)) as THREE.Node<'float'>;
+  return keptAt(at, burnt) as THREE.Node<'float'>;
 }
+
+/** kept's test, its noise only where there is a burn. */
+const keptAt = Fn(([at, burnt]: [THREE.Node<'vec3'>, THREE.Node<'float'>]) => {
+  const out = float(1).toVar();
+  If(burnt.greaterThan(0), () => { out.assign(step(burnt.mul(CHAR.lost), mx_noise_float(at.mul(0.7)).mul(0.5).add(0.5))); });
+  return out;
+});
 
 /** The battle's scorch: `sync` (each frame, with the snapshot's landed bursts) stamps those new since the last frame
  * that land in or beside the woods (`isWoods`), and starts afresh when the list is shorter (a new battle); the field's
