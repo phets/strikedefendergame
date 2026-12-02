@@ -15,7 +15,7 @@ strike lands. The kit follows the yard kit's form (`assets/yard`).
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|
 | `bale_round` | 1.2 × 1.5 m | 1.5 m | 44 / 38 | a round straw bale lying on its round; wrecked: burnt, slumped to a black heap |
-| `bale_stack` | 3.6 × 0.9 m | 1.4 m | 10 / 52 | small square bales (0.9 × 0.45 × 0.35 m) stacked four high; wrecked: burnt to its lowest course, loose bales thrown |
+| `bale_stack` | 3.6 × 0.9 m | 1.4 m | 40 / 52 | small square bales (0.9 × 0.45 × 0.35 m) stacked four high by hand, each course a little off the one below; wrecked: burnt to its lowest course, loose bales thrown |
 | `firewood` | 3.0 × 1.0 m | 1.64 m | 20 / 40 | split metre logs under a sheet of boards; wrecked: thrown into a heap, logs scattered |
 | `tractor` | 2.1 × 4.1 m | 2.76 m | 262 / 256 | the Fortschritt ZT 300, the GDR farms' common tractor: red, pale cab roof; wrecked: burnt out on its rims, the glass gone, settled to one side |
 | `fence_pasture` | 3.0 m segment | 1.25 m | 10 / 10 | the post at x = 0, three strands of barbed wire to the next post, the field toward −Z; wrecked: the post snapped and leaning, the wire slack |
@@ -40,8 +40,12 @@ strike lands. The kit follows the yard kit's form (`assets/yard`).
 - **`farm_normal.png`:** OpenGL convention.
 - **`farm_orm.png`:** R occlusion, G roughness, B metalness.
 - **`farm_atlas.json`:** the regions.
-- **The village's own wood:** the logs' sawn ends, the bark and the boards are taken from the yard kit's atlas, so farm
-  and garden read as one village.
+- **The village's own wood:** the bark and the boards are taken from the yard kit's atlas, so farm and garden read as
+  one village.
+- **The log ends:** drawn here as pale cream-tan sawn wood, packed in rows, each with a darker bark rim. Sizes and tones
+  vary; some rounds are split and some are greyed with age.
+- **The bales' sides:** each bale is its own loose straw, ragged at the edges and set a little off its neighbours,
+  with two strands of twine along it.
 - **Drawn here:** the straw, the bales' ends with their twine, the tractor's paint (with field mud low down), tyres,
   rims and glass, the barbed wire, and everything burnt.
 

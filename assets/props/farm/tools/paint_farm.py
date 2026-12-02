@@ -94,16 +94,31 @@ ring = 0.5 + 0.5 * np.sin((r * 26 + th / (2 * np.pi) * 1.0) * 2 * np.pi)        
 a[..., :3] = rgb((186, 160, 90)) * (0.7 + 0.3 * ring + noise(256, 256, 2, 0.15))[..., None] * (0.8 + 0.2 * np.clip(r, 0, 1))[..., None]
 n[:] = height_normal(ring * 0.6, 1.5); o[..., 1] = 0.95
 
-# ---- the small bales' stack, its long side (512 x 256 px, 3.6 x 1.4 m): bales 0.9 x 0.35 m, their joints and twine
+# ---- the small bales' stack, its long side (512 x 256 px, 3.6 x 1.4 m): four courses of bales 0.9 x 0.35 m, each
+# its own loose straw, ragged at the edges and set a little off its neighbours, two strands of twine along it; between
+# them only the shadow where straw meets straw (no joints: it read as a brick wall)
 a, n, o = region("bales_side", 0, 256, 512, 256, (3.6, 1.4))
+ppm = 512 / 3.6
+a[..., :3] = rgb((138, 116, 64)); hgt = np.full((256, 512), 0.35, np.float32)   # the shadow where bales meet
 ys_, xs_ = np.mgrid[0:256, 0:512]
-course = (ys_ / 256 * 1.4) / 0.35; bale = (xs_ / 512 * 3.6 + (np.floor(course) % 2) * 0.45) / 0.9
-joint = np.minimum(np.abs(course - np.round(course)), np.abs(bale - np.round(bale)))
-hgt = np.clip(joint * 10, 0, 1)
-fib = blur(rng.random((256, 512)), 1)
-a[..., :3] = rgb((200, 176, 102)) * (0.75 + 0.35 * fib)[..., None] * (0.55 + 0.45 * hgt)[..., None]
-twine = (np.abs((course % 1) - 0.3) < 0.025) | (np.abs((course % 1) - 0.7) < 0.025)
-a[twine, :3] = rgb((60, 110, 150))                                     # the blue baler twine, two strands round each bale
+for c in range(4):
+    yb = 256 - (c + 1) * 0.35 * (256 / 1.4)
+    off = (c % 2) * 0.45 + rng.uniform(-0.08, 0.08)
+    for k in range(-1, 5):
+        x0 = (k * 0.9 + off) * ppm + rng.uniform(-3, 3); y0 = yb + rng.uniform(-2, 2)
+        w_, h_ = 0.9 * ppm * rng.uniform(0.98, 1.01), 0.35 * (256 / 1.4) * rng.uniform(0.97, 1.01)
+        edge = blur(rng.random((256, 512)), 1) * 4                       # a ragged edge, a few px in and out
+        inside = (xs_ > x0 + 1 + edge) & (xs_ < x0 + w_ - 1 - edge) & (ys_ > y0 + 1 + edge * 0.6) & (ys_ < y0 + h_ - 1 - edge * 0.6)
+        tone = rng.uniform(0.85, 1.08)
+        fib = blur(np.repeat(rng.random((256, 1)), 512, 1), 1) * 0.5 + blur(rng.random((256, 512)), 1) * 0.5
+        col = rgb((204, 178, 104)) * tone * (0.72 + 0.4 * fib)[..., None]
+        a[inside, :3] = col[inside]; hgt[inside] = 0.6 + 0.4 * fib[inside]
+        for f in (0.22, 0.78):                                           # the twine along the bale, near its corners
+            ty = y0 + h_ * f
+            tw = inside & (np.abs(ys_ - ty - 1.5 * np.sin(xs_ / 23.0)) < 1.2)
+            a[tw, :3] = rgb((182, 160, 96)) * 0.55 + rgb((60, 110, 150)) * 0.45
+stray = (blur(rng.random((256, 512)), 0) > 0.993) & (hgt < 0.5)          # loose straws over the shadows
+a[stray, :3] = rgb((214, 190, 116)); hgt[stray] = 0.8
 n[:] = height_normal(hgt, 3.0); o[..., 1] = 0.95
 
 # ---- the small bales' cut ends (256 x 256 px, 0.9 x 1.4 m): four courses of bale ends
@@ -114,8 +129,49 @@ hgt = np.clip(np.minimum(np.abs(course - np.round(course)), np.abs(part - np.rou
 a[..., :3] = rgb((176, 150, 84)) * (0.6 + 0.45 * blur(rng.random((256, 256)), 1))[..., None] * (0.55 + 0.45 * hgt)[..., None]
 n[:] = height_normal(hgt, 3.0); o[..., 1] = 0.95
 
-# ---- the logs' sawn ends and bark, from the yard kit (the village's wood)
-for nm, src, x, y, w, h, m in (("logs_face", "logs_face", 512, 0, 384, 256, (1.5, 1.0)), ("bark", "bark", 768, 256, 256, 256, (1.0, 1.0)),
+# ---- the stack's log ends (384 x 256 px, 1.5 x 1.0 m): pale cream-tan sawn wood, a darker bark rim, sizes and tones
+# varied, some split halves and quarters, some greyed with age; dark gaps between
+a, n, o = region("logs_face", 512, 0, 384, 256, (1.5, 1.0))
+ppm = 256.0
+a[..., :3] = rgb((44, 34, 24)); hgt = np.zeros((256, 384), np.float32)
+ys_, xs_ = np.mgrid[0:256, 0:384]
+placed = []                                                            # stacked in rows, each log against the last
+y = 0.0
+while y < 256 + 30:
+    x = rng.uniform(-20, 0); rows = []
+    while x < 384 + 30:
+        r = rng.uniform(0.04, 0.085) * ppm
+        x += r; rows.append((x, y + rng.uniform(-4, 4), r)); x += r * rng.uniform(0.98, 1.06)
+    placed += rows
+    y += 2 * 0.062 * ppm * 0.9
+for cx, cy, r in placed:
+    x0, x1, y0, y1 = int(max(0, cx - r - 1)), int(min(384, cx + r + 2)), int(max(0, cy - r - 1)), int(min(256, cy + r + 2))
+    if x1 <= x0 or y1 <= y0:
+        continue
+    yy, xx = ys_[y0:y1, x0:x1] - cy, xs_[y0:y1, x0:x1] - cx
+    d = np.hypot(xx, yy) / r
+    kind = rng.random()
+    disc = d < 1.0
+    split = None
+    if kind < 0.3:                                                       # split: the round's halves apart a little, a
+        th = rng.uniform(0, 2 * np.pi)                                   # crack between, one half's face lighter
+        split = xx * np.cos(th) + yy * np.sin(th)
+    wood = rgb((214, 186, 140)) * rng.uniform(0.82, 1.08) + rgb((8, 4, -6)) * rng.normal()
+    if rng.random() < 0.3:                                               # greyed with age
+        wood = wood * 0.55 + rgb((150, 146, 136)) * 0.45
+    rings = 0.92 + 0.08 * np.sin(d * r * 0.9)
+    col = wood * rings[..., None] * (1 - 0.18 * d[..., None] ** 2)
+    col = np.where((d > 0.86)[..., None] & (True), rgb((84, 62, 44)) * rng.uniform(0.8, 1.1), col)   # bark rim
+    if split is not None:
+        col = np.where((split > 0)[..., None], col * 1.12, col)
+        disc &= np.abs(split) > 1.2
+    blk = a[y0:y1, x0:x1, :3]; blk[disc] = col[disc]
+    h = hgt[y0:y1, x0:x1]; h[disc] = 0.7 + 0.3 * (1 - d[disc] ** 2)
+a[..., :3] *= (1 + noise(256, 384, 3, 0.05))[..., None]
+n[:] = height_normal(hgt, 4.0); o[..., 1] = 0.85
+
+# ---- the bark and the boards, from the yard kit (the village's wood)
+for nm, src, x, y, w, h, m in (("bark", "bark", 768, 256, 256, 256, (1.0, 1.0)),
                                ("boards", "cart_boards", 896, 0, 128, 256, (0.6, 1.2))):
     a, n, o = region(nm, x, y, w, h, m)
     ya, yn, yo = from_yard(src, h, w)

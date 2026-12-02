@@ -112,8 +112,15 @@ add("bale_round_wrecked", p, footprint=[1.2, 1.5], height=0.85, what="burnt out,
 
 # ---- a stack of small bales: 4 long x 2 deep x 4 high, 3.6 x 0.9 x 1.4 m, the common bale of the period
 p = Piece(); L, D, H = 3.6, 0.9, 1.4
-p.box(-L / 2, L / 2, 0, H, -D / 2, D / 2, "bales_side", ("front", "back", "top"), regions={"top": "straw"})
-p.box(-L / 2, L / 2, 0, H, -D / 2, D / 2, "bales_end", ("left", "right"))
+for c, (dx, dz, dl) in enumerate(((0.0, 0.0, 0.0), (0.07, -0.04, -0.05), (-0.05, 0.03, 0.04), (0.04, 0.05, -0.12))):
+    # each course of bales its own box, set a little off the one below (stacked by hand), its quarter of the picture
+    y0, y1 = c * 0.35, (c + 1) * 0.35; xa, xb = -L / 2 + dx - dl / 2, L / 2 + dx + dl / 2; za, zb = -D / 2 + dz, D / 2 + dz
+    v0, v1 = 1 - (c + 1) / 4, 1 - c / 4
+    p.quad([(xa, y0, zb), (xb, y0, zb), (xb, y1, zb), (xa, y1, zb)], "bales_side", [(0, v1), (1, v1), (1, v0), (0, v0)])
+    p.quad([(xb, y0, za), (xa, y0, za), (xa, y1, za), (xb, y1, za)], "bales_side", [(0.1, v1), (0.9, v1), (0.9, v0), (0.1, v0)])
+    p.quad([(xa, y0, za), (xa, y0, zb), (xa, y1, zb), (xa, y1, za)], "bales_end", [(0, v1), (1, v1), (1, v0), (0, v0)])
+    p.quad([(xb, y0, zb), (xb, y0, za), (xb, y1, za), (xb, y1, zb)], "bales_end", [(0, v1), (1, v1), (1, v0), (0, v0)])
+    p.quad([(xa, y1, zb), (xb, y1, zb), (xb, y1, za), (xa, y1, za)], "straw")
 add("bale_stack", p, footprint=[L, D], height=H, what="small square bales, 0.9 x 0.45 x 0.35 m each, stacked by hand")
 p = Piece(); scorch(p, 5.0, 3.0)
 p.box(-L / 2, L / 2, 0, 0.5, -D / 2 - 0.1, D / 2 + 0.1, "straw_char", ("front", "back", "top", "left", "right"))
