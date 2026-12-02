@@ -82,16 +82,18 @@ function unlessHidden(hidden: THREE.DataTexture): THREE.Node<'vec3'> {
 /** A damaged house's look (houseStages.ts): its soot (black, in patches, thickest high on the walls and on the roof,
  * where the fire's smoke rises), and its charred roof's black hole in the middle of its soot; a burning house's windows
  * lit orange by the fire inside, flickering. */
-const BURN = { soot: [10, 9, 8], patch: 4.5, char: 0.6, glow: [255, 120, 40], bright: 7 } as const;
+const BURN = { soot: [10, 9, 8], rim: [52, 34, 22], patch: 4.5, char: 0.6, glow: [255, 120, 40], bright: 7 } as const;
 
 /** `color` sooted by the house's damage, and the fire in its windows (`glassy` where they are) as an emissive. */
 function burnt(color: V, hidden: THREE.DataTexture, isRoof: F, up: F, wallTop: F, glassy: F): { color: V; glow: V } {
   const t = vertexStage(houseTexel(hidden).gb) as THREE.Node<'vec2'>, soot = t.x, heat = t.y;
   const patches = mx_noise_float(positionWorld.div(BURN.patch)).mul(0.5).add(0.5), high = mix(clamp(up.div(wallTop.max(1)), 0, 1), float(1), isRoof);
   const amount = clamp(soot.mul(patches.mul(0.8).add(0.4)).mul(high.mul(0.6).add(0.5)), 0, 1);
-  // (A charred patch of roof, black: where the hit's fire broke through, its middle.)
-  const charred = smoothstep(float(1).sub(soot.mul(BURN.char)), float(1.05).sub(soot.mul(BURN.char)), patches).mul(isRoof).mul(step(float(0.3), soot));
-  const sooted = mix(color, lin(BURN.soot), max(amount.mul(0.92), charred));
+  // (A charred patch of roof where the fire broke through: a burnt brown rim fading in over the tiles, its middle black;
+  // its edge broken by a finer noise, so it reads as burnt, not as spilt paint.)
+  const edge = patches.add(mx_noise_float(positionWorld.div(0.9)).mul(0.06)), from = float(1).sub(soot.mul(BURN.char)), onRoof = isRoof.mul(step(float(0.3), soot));
+  const rim = smoothstep(from.sub(0.12), from, edge).mul(onRoof), core = smoothstep(from.add(0.02), from.add(0.1), edge).mul(onRoof);
+  const sooted = mix(mix(color, lin(BURN.rim), rim.mul(0.85)), lin(BURN.soot), max(amount.mul(0.92), core));
   const flicker = mx_noise_float(vec3(positionWorld.x.div(3), positionWorld.z.div(3), time.mul(2.5))).mul(0.35).add(0.75);
   return { color: sooted, glow: lin(BURN.glow).mul(glassy.mul(heat).mul(flicker).mul(BURN.bright)) };
 }
