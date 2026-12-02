@@ -30,8 +30,9 @@ export interface Crossing { line: Link; upstream?: readonly [number, number] }
 /** A track over a bank, m (the area's frame): its first point the ramp's head, its last the road's end. */
 export type Track = readonly (readonly [number, number])[];
 
-/** A bay's place: its middle (x, y), its turn (rad, from east), and its seed for the rocking. */
-export interface BayPlace { x: number; y: number; turn: number; seed: number }
+/** A bay's place: its middle (x, y), its turn (rad, from east), its seed for the rocking, and whether it stands at a
+ * bend. */
+export interface BayPlace { x: number; y: number; turn: number; seed: number; isCorner?: boolean }
 
 /** The bays along `link` (one every BAY.length, their middles over water by `isWater`), and at each end the track
  * over the bank: from the ramp's head (RAMP.onto past the water) along the line to its end, the road's end, where the
@@ -54,6 +55,15 @@ export function layBays(link: Link, isWater: (x: number, y: number) => boolean):
     bays.push({ ...p, seed: k * 0.6180339 % 1 });
   }
   if (!bays.length) return { bays, banks: null };
+  // (A bay at each bend over the water, turned halfway, closing the wedge the bays either side leave open.)
+  let d0 = 0;
+  for (let k = 1; k < link.length - 1; k++) {
+    d0 += lengths[k - 1]!;
+    const v = link[k]!;
+    if (d0 <= first || d0 >= last || !isWater(v[0], v[1])) continue;
+    const a = Math.atan2(v[1] - link[k - 1]![1], v[0] - link[k - 1]![0]), b = Math.atan2(link[k + 1]![1] - v[1], link[k + 1]![0] - v[0]);
+    bays.push({ x: v[0], y: v[1], turn: a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) / 2, seed: (k * 0.37) % 1, isCorner: true });
+  }
   // (Each track: the line's points from the ramp's head to its end, every 2 m and at its corners.)
   const track = (from: number, to: number): Track => {
     const pts: [number, number][] = [], step = from < to ? 2 : -2;
@@ -71,21 +81,40 @@ const GREY = new THREE.Color(0.075, 0.08, 0.072), MATTING = new THREE.Color(0.07
 /** A bay as placed: its place, the water's height there, and whether it carries bows and a cable. */
 type Placed = BayPlace & { z: number; isBowed: boolean };
 
+/** A stretch of the bridge's driving surface: from (ax, ay) at height za to (bx, by) at zb, m, and its half width. */
+interface Deck { ax: number; ay: number; za: number; bx: number; by: number; zb: number; half: number }
+
+/** The height of the driving surface `decks` at (x, y), or null off it. */
+export function deckAt(decks: readonly Deck[], x: number, y: number): number | null {
+  for (const d of decks) {
+    const ex = d.bx - d.ax, ey = d.by - d.ay, len2 = ex * ex + ey * ey || 1, f = ((x - d.ax) * ex + (y - d.ay) * ey) / len2;
+    if (f < 0 || f > 1) continue;
+    if (Math.abs((x - d.ax) * ey - (y - d.ay) * ex) / Math.sqrt(len2) <= d.half) return d.za + (d.zb - d.za) * f;
+  }
+  return null;
+}
+
 /** The bays of crossing `c`, turned so their +z faces upstream, and its ramps' and matting's meshes. */
 function layCrossing(c: Crossing, heightAt: (x: number, y: number) => number, isWater: (x: number, y: number) => boolean, paint: { grey: THREE.Material; mat: THREE.Material }) {
-  const laid = layBays(c.line, isWater), out = { bays: [] as Placed[], meshes: [] as THREE.Mesh[] };
+  const laid = layBays(c.line, isWater), out = { bays: [] as Placed[], meshes: [] as THREE.Mesh[], decks: [] as Deck[] };
   if (!laid.banks) return out;
   out.bays = laid.bays.map((b, k) => {
     // (A bay's +z is the right of its line, (sin, −cos) in the area's frame: turned half round if upstream is left.)
     const up = c.upstream, isLeft = up ? (up[0] - b.x) * Math.sin(b.turn) - (up[1] - b.y) * Math.cos(b.turn) < 0 : false;
     return { ...b, turn: b.turn + (isLeft ? Math.PI : 0), z: heightAt(b.x, b.y), isBowed: k % 2 === 0 };
   });
-  for (const [bank, bay] of [[laid.banks[0], out.bays[0]!], [laid.banks[1], out.bays[out.bays.length - 1]!]] as const) out.meshes.push(...landing(bank, bay, heightAt, paint));
+  for (const b of out.bays) {
+    const hx = Math.cos(b.turn) * BAY.length / 2, hy = Math.sin(b.turn) * BAY.length / 2, z = b.z + BAY.freeboard;
+    out.decks.push({ ax: b.x - hx, ay: b.y - hy, za: z, bx: b.x + hx, by: b.y + hy, zb: z, half: BAY.width / 2 });
+  }
+  // (The first and last bays along the line, the bends' bays left out: they are pushed after the rest.)
+  const lined = out.bays.filter(b => !b.isCorner);
+  for (const [bank, bay] of [[laid.banks[0], lined[0]!], [laid.banks[1], lined[lined.length - 1]!]] as const) out.meshes.push(...landing(bank, bay, heightAt, paint, out.decks));
   return out;
 }
 
 /** A ramp from the head of `track` down to `bay`'s deck, and the matting laid along the track to the road's end. */
-function landing(track: Track, bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }): THREE.Mesh[] {
+function landing(track: Track, bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }, decks: Deck[]): THREE.Mesh[] {
   const bank = track[0]!, ux = Math.cos(bay.turn), uy = Math.sin(bay.turn), dir = Math.sign((bay.x - bank[0]) * ux + (bay.y - bank[1]) * uy) || 1;
   const endX = bay.x - dir * ux * BAY.length / 2, endY = bay.y - dir * uy * BAY.length / 2;
   const top = new THREE.Vector3(bank[0], heightAt(bank[0], bank[1]) + 0.1, -bank[1]), foot = new THREE.Vector3(endX, bay.z + BAY.freeboard, -endY);
@@ -94,6 +123,7 @@ function landing(track: Track, bay: Placed, heightAt: (x: number, y: number) => 
   ramp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), foot.clone().sub(top).normalize());
   ramp.castShadow = ramp.receiveShadow = true;
   ramp.name = 'pontoon ramp';
+  decks.push({ ax: bank[0], ay: bank[1], za: top.y, bx: endX, by: endY, zb: foot.y, half: RAMP.width / 2 });
   // (The engineers' matting from the ramp's head along the line to the road's end, where the detour leaves it.)
   const mat = new THREE.Mesh(mattingGeometry(track, heightAt), paint.mat);
   mat.receiveShadow = true;
@@ -118,7 +148,7 @@ export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: numb
   const group = new THREE.Group();
   group.name = 'pontoons';
   scene.add(group);
-  let seen: readonly Crossing[] | null = null, kinds: { mesh: THREE.InstancedMesh; bays: Placed[] }[] = [], lastT = Number.NaN;
+  let seen: readonly Crossing[] | null = null, kinds: { mesh: THREE.InstancedMesh; bays: Placed[] }[] = [], lastT = Number.NaN, decks: Deck[] = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   /** The bays posed at time `t`, s: each risen and rolled by its own phase, its foam with it. */
   const pose = (t: number) => {
@@ -143,6 +173,7 @@ export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: numb
   const build = (crossings: readonly Crossing[]) => {
     for (const o of [...group.children]) { group.remove(o); (o as THREE.Mesh).geometry.dispose(); }
     const laid = crossings.map(c => layCrossing(c, heightAt, isWater, { grey, mat })), bays = laid.flatMap(l => l.bays);
+    decks = laid.flatMap(l => l.decks);
     if (laid.length) group.add(...laid.flatMap(l => l.meshes));
     const bowed = bays.filter(b => b.isBowed), plain = bays.filter(b => !b.isBowed);
     kinds = [];
@@ -155,6 +186,9 @@ export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: numb
   };
   return {
     group,
+    /** The bridges' driving surface at (x, y), m (the decks and ramps), or null off them: the picture's ground there, so
+     * what crosses rides on the deck. */
+    deckAt: (x: number, y: number) => (decks.length ? deckAt(decks, x, y) : null),
     /** This frame's crossings made for the game (built when they change) and the battle's time, s. */
     sync(crossings: readonly Crossing[] | undefined, time: number) {
       if ((crossings ?? null) !== seen) { seen = crossings ?? null; build(crossings ?? []); }

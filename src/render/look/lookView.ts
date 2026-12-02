@@ -204,7 +204,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
-  const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
+  const groundAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  let deckAt: (x: number, y: number) => number | null = () => null;
+  const heightAt = (x: number, y: number) => deckAt(x, y) ?? groundAt(x, y);
   // The marks' ground (their faint test under trees and roofs), a slice a frame behind another screen.
   if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
   // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
@@ -279,7 +282,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
   const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
   // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
-  const pontoons = pontoonBridges(scene, heightAt, isWater);
+  const pontoons = pontoonBridges(scene, groundAt, isWater);
+  deckAt = pontoons.deckAt;
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
