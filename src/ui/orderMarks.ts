@@ -294,6 +294,20 @@ function reasonGlyph(layer: MarkLayer, m: MarkStyle, g: Pt, why: RefusedWhy, of?
   }
 }
 
+/** The slots of a call that picks several vehicles, under the ring at screen point `q`: `taken` filled, the rest hollow,
+ * so a player who pressed once and waits sees the call still open (the owner's "no silent rules"). */
+const SLOTS = { below: 36, r: 7.5, gap: 20 } as const;
+
+/** A call's picks taken (`taken` of `of`), as slots under the ring at `q`: a filled disc each taken, a ring each open. */
+export function slotMarks(layer: MarkLayer, m: MarkStyle, q: Pt, taken: number, of: number): void {
+  const k = m.call, x0 = q.x - ((of - 1) * SLOTS.gap) / 2, y = q.y + SLOTS.below;
+  for (let j = 0; j < of; j++) {
+    const at = { x: x0 + j * SLOTS.gap, y };
+    if (j < taken) layer.screen.disc(at, SLOTS.r, { rgb: k.rgb, alpha: 1, ...cased(m) });
+    else layer.screen.arc(at, SLOTS.r, 0, 1, { rgb: k.rgb, alpha: 0.9, width: 2, ...cased(m) });
+  }
+}
+
 /** A guided weapon's launch at screen point `l`: a diamond where it is let go, a dashed line from there to its target `t`. */
 export function launchMarks(layer: MarkLayer, m: MarkStyle, l: Pt, t: Pt): void {
   const k = m.call, d = 6 * Math.SQRT2, diamond = [{ x: l.x, y: l.y - d }, { x: l.x + d, y: l.y }, { x: l.x, y: l.y + d }, { x: l.x - d, y: l.y }];
