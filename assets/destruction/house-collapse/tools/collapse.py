@@ -454,6 +454,7 @@ def staged(chunks, side):
     if not side in "lr":                                              # (an L's corner: the outline's nearest real one)
         corner = min((Vector((p[0], p[1], 0)) for p in ARCH["outline"]), key=lambda q: (q - corner).length)
     gable = side in "lr"
+    K = max(1.0, max(x1 - x0, y1 - y0) / 14.0)                        # (a church's damage the size of its walls, not a house's)
     srand = random.Random("fblr".index(side) + 11)
     st1, st2 = set(), set()
     for ob in chunks:
@@ -461,13 +462,13 @@ def staged(chunks, side):
         kind = ob.name[3:].split("_")[0]                             # (px_chunk_.., px_tile_.., px_rubble_.., px_ridge..)
         d_hit = (Vector((c.x, c.y, c.z)) - hit).length
         on_side = (c - hit).dot(out_) > -1.2                          # in the hit's wall, not across the house
-        if kind == "chunk" and d_hit < 2.8 and on_side and c.z < 4.5:
+        if kind == "chunk" and d_hit < 2.8 * K and on_side and c.z < 4.5 * K:
             st1.add(ob)
-        elif kind == "tile" and abs((c.x if not gable else c.y) - (hit.x if not gable else hit.y)) < 2.6 * (0.6 + 0.6 * srand.random()) and                 ((c.y - (y0 + y1) / 2) * out_.y > 0 if not gable else abs(c.x - hit.x) < 3.5) and srand.random() < 0.8:
+        elif kind == "tile" and abs((c.x if not gable else c.y) - (hit.x if not gable else hit.y)) < 2.6 * K * (0.6 + 0.6 * srand.random()) and                 ((c.y - (y0 + y1) / 2) * out_.y > 0 if not gable else abs(c.x - hit.x) < 3.5 * K) and srand.random() < 0.8:
             st1.add(ob)                                               # (a ragged hole, not a strip: some tiles hang on)
-        elif kind == "rubble" and d_hit < 3.0:
+        elif kind == "rubble" and d_hit < 3.0 * K:
             st1.add(ob)
-        reach = abs(c.x - corner.x) < 3.2 if gable else Vector((c.x - corner.x, c.y - corner.y)).length < 4.2
+        reach = abs(c.x - corner.x) < 3.2 * K if gable else Vector((c.x - corner.x, c.y - corner.y)).length < 4.2 * K
         if ob not in st1 and reach and kind in ("chunk", "tile", "rubble") and c.z > 1.1:
             st2.add(ob)
     F1, F2 = int(S1 * FPS) + 1, int(S2 * FPS) + 1
@@ -480,7 +481,7 @@ def staged(chunks, side):
         ob.rigid_body.kinematic = False; ob.rigid_body.keyframe_insert("kinematic", frame=start)
     for fr0, at, peak in ((1, hit + out_ * 2.5, 2.5e5), (F1, Vector((corner.x, corner.y, 5.0)) + out_ * 2.5, 1.5e5)):
         bpy.ops.object.effector_add(type="FORCE", location=at); f = bpy.context.object
-        f.field.use_max_distance = True; f.field.distance_max = 4.5; f.field.flow = 0.0
+        f.field.use_max_distance = True; f.field.distance_max = 4.5 * K; f.field.flow = 0.0
         f.field.strength = 0.0; f.keyframe_insert(data_path="field.strength", frame=max(1, fr0 - 1))
         for fr, k in ((fr0, 1.0), (fr0 + 4, 1.0), (fr0 + 5, 0.0)):     # positive: away from the field, into the house
             f.field.strength = peak * k; f.keyframe_insert(data_path="field.strength", frame=fr)

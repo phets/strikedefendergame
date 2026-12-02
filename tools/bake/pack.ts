@@ -144,6 +144,15 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
+  // The landmarks' staged falls (as the houses': damaged, burning, collapse, by the hit's side), with their far levels.
+  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower']) {
+    for (const s of ['f', 'b', 'l', 'r']) for (const far of ['', '_far']) {
+      const from = `assets/destruction/house-collapse/landmarks/${n}/staged_${s}${far}.glb`, out = `packed/destruction/landmarks/${n}_staged_${s}${far}.glb`;
+      mkdirSync(dirname(out), { recursive: true });
+      copyFileSync(from, out);
+      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    }
+  }
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
