@@ -1,0 +1,27 @@
+{
+ "about": "What the strike game's UAZ-469 (a video game asset) is made from.",
+ "model": {
+  "by": "\"Military Uaz 469 car 3D model\" by Dzikus (the uploader's own work)",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/military-uaz-469-car-3d-model-17f7fa53c9744a33983695f746ad4af8",
+  "kept": "source/uaz469_dzikus.glb, untouched"
+ },
+ "measures": [
+  {
+   "what": "4.025 m long, 1.785 m wide, 2.015 m high with the soft top up",
+   "from": "the vehicle's published figures"
+  }
+ ],
+ "scheme": {
+  "what": "plain Soviet-army olive, a shade lighter than the T-72's green; a khaki-olive canvas top",
+  "from": "the period's photos: a Soviet-built UAZ-469B, Grenada 1983 (US DoD, public domain, https://commons.wikimedia.org/wiki/File:UAZ-469B_(1983).JPEG)"
+ },
+ "textures": [
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/view?id=PaintedMetal005"
+  }
+ ]
+}

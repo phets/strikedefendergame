@@ -19,12 +19,12 @@ const SIZE = { w: 512, h: 320, over: 2 } as const;
 const VIEW = { az: 0.85, el: 0.3, fov: 22, fill: 0.9 } as const;
 /** The enemy's vehicles, drawn from the side for their silhouettes (the marks' pictures in the faces' atlas, src/game/app.ts):
  * their view's turn and height, rad. */
-const SIDE = { ids: ['t72', 'zsu23_4', 'sa9', 'pt76', 'btr60', 'btr80', 'bmp2'], az: Math.PI / 2, el: 0.04 } as const;
+const SIDE = { ids: ['t72', 'zsu23_4', 'sa9', 'pt76', 'btr60', 'btr80', 'bmp2', 'uaz'], az: Math.PI / 2, el: 0.04 } as const;
 /** The sun as the play camera sees it (behind it and above, daylight.ts's 38°), turned this far to the camera's left
  * (rad), and its colour and strength; the sky's fill; the exposure. */
 const LIGHT = { turn: 0.6, el: (38 * Math.PI) / 180, colour: 0xfff0dc, sun: 5.2, sky: 0x9ec4f0, ground: 0x6b5a3e, fill: 0.85, exposure: 1.15 } as const;
 /** The models drawn: each portrait's id and its file (packed/...). */
-const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/t72.glb', '../../../packed/vehicles/zsu23_4.glb', '../../../packed/vehicles/sa9.glb', '../../../packed/vehicles/pt76.glb', '../../../packed/vehicles/btr60.glb', '../../../packed/vehicles/btr80.glb', '../../../packed/vehicles/bmp2.glb', '../../../packed/vehicles/m110.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+const FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m1.glb', '../../../packed/vehicles/m3.glb', '../../../packed/vehicles/t72.glb', '../../../packed/vehicles/zsu23_4.glb', '../../../packed/vehicles/sa9.glb', '../../../packed/vehicles/pt76.glb', '../../../packed/vehicles/btr60.glb', '../../../packed/vehicles/btr80.glb', '../../../packed/vehicles/bmp2.glb', '../../../packed/vehicles/uaz.glb', '../../../packed/vehicles/m110.glb', '../../../packed/vehicles/m102.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
 
 /** `root` made ready for its portrait: its near level only, its flashes and rotor discs hidden, its stores kept, its
  * gear up (each `gear_*` node turned about its +X to the far end of its `hingeLimits`, the legs up and the doors shut,
