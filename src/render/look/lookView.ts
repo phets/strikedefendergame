@@ -233,7 +233,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The smoke from a staged house's roof hole, and no glow of its own where its flames burn: houseFlames.ts.)
   const opening = (k: number) => { const o = look.collapses?.openingOf(k); return o ? { x: o.x, y: o.y, roof: Math.max(0, o.z - heightAt(o.x, o.y)) } : null; };
   const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
-  const sheets = await blastSheets(renderer), flames = houseFlames(scene, sheets.flame);
+  const sheets = await blastSheets(renderer), flames = houseFlames(scene, sheets.flame), allFires: FirePoint[] = [];
   /** The buildings fallen, by index (made again only when the snapshot's list changes). */
   let fallenFor: readonly FallenPose[] | null = null;
   const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
@@ -656,7 +656,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
       // (Their smoke with the posts': the list is made afresh each frame by updatePosts.)
       for (const sg of houseDamage.signals) postSignals.push(sg);
-      flames.update(look.collapses?.fires ?? NO_FIRES, performance.now() / 1000, cam);
+      // (The houses' fires and the strikes' ground fires, one layer of flames.)
+      allFires.length = 0;
+      for (const f of look.collapses?.fires ?? NO_FIRES) allFires.push(f);
+      for (const f of boom.fires) allFires.push(f);
+      flames.update(allFires, performance.now() / 1000, cam);
       // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
       const fallenNow = s.fallen ?? NO_FALLEN;
       if (fallenNow.length < landmarksSeen) look.standLandmarks();
