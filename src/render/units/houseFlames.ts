@@ -8,7 +8,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, positionGeometry, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, float, mix, positionGeometry, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { baked, frame } from './blast/blastLayers';
 import { WIND } from './blast/gpuFx';
 
@@ -35,7 +35,7 @@ export function houseFlames(scene: THREE.Scene, flame: THREE.Texture) {
   // Upright cards turned to the camera about the vertical (flames rise straight), their foot at the point.
   const p = positionGeometry;
   mat.positionNode = A.xyz.add(right.mul(p.x.mul(A.w))).add(vec3(0, p.y.add(0.5).mul(A.w).mul(L.z), 0));
-  const q = uv().mul(2).sub(1).mul(vec2(1, -1)), isEmber = L.w.greaterThan(0.5);
+  const q = uv().mul(2).sub(1), isEmber = L.w.greaterThan(0.5);
   const s = frame(flame, q, time.mul(float(0.8).add(L.x.mul(0.4))).add(L.x).fract(), true), c = baked(s, SOOT, 0.7);
   const flameRgb = c.emit.mul(L.y).add(c.lit.mul(L.y).mul(0.35)), flameA = s.w.mul(L.y).mul(0.6);
   const dot = float(1).sub(q.length().smoothstep(0, 1)).pow(2), emberRgb = vec3(1, 0.42, 0.1).mul(dot).mul(L.y).mul(3);
