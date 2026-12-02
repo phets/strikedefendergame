@@ -343,10 +343,11 @@ const PROUD = 0.035, DRIP = 0.012, STREET_FOOT = 6;
 /** Returns the door's sill height, or null without a door. */
 function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: number[], out: number[], len: number, zp: number, top: number, door: boolean): number | null {
   const storeys = Math.max(1, Math.floor((top - zp + 0.4) / STOREY));
-  const put = (o: Opening, s: number, z: number) => {
+  const put = (o: Opening, s: number, z: number, isDoor = false) => {
     const w = o.widthMetres / 2, h = o.heightMetres, off = out.map(v => v * OFF_WALL);
     const Q = (ds: number, dz: number) => P(s + ds, z + dz).map((v, k) => v + off[k]!);
     c.B.poly([Q(-w, 0), Q(w, 0), Q(w, h), Q(-w, h)], out, along, o, [[0, 0], [1, 0], [1, 1], [0, 1]], false, true);
+    nearOnly(c, () => openingRelief(c, P, along, out, s, z, w, h, isDoor));
   };
   const win = c.look.windows.length ? c.opening(pick(c.look.windows, c.rnd)) : null;
   for (let st = 0; st < storeys; st++) {
@@ -361,9 +362,58 @@ function wallOpenings(c: Ctx, P: (s: number, z: number) => number[], along: numb
   }
   if (door) {
     const d = c.opening(c.look.door), z = c.look.plinth ? zp - 0.4 : zp;
-    if (d.widthMetres < len - 0.6 && zp + d.heightMetres < top) { put(d, len / 2, z); return z; }
+    if (d.widthMetres < len - 0.6 && zp + d.heightMetres < top) { put(d, len / 2, z, true); return z; }
   }
   return null;
+}
+
+/** The openings' relief (round 2 of the village look: at the closest zoom, 150 m, about 11 px a metre, a flat window
+ * read as a sticker): a plastered house's window in a surround SURROUND.band wide standing SURROUND.proud out of the
+ * wall, its reveals (the surround's inner sides) and its head's top drawn, the picture back at the wall so it sits
+ * in a recess; under it a stone sill. A half-timbered house, a barn, a shed or a garage: the sill alone (their windows
+ * sit between the posts or in boards). A door: the surround and, a house's, a stone step. The far level leaves it all
+ * out. */
+const SURROUND = { band: 0.11, proud: 0.09, sill: { out: 0.14, deep: 0.07, past: 0.06 }, step: { out: 0.38, high: 0.17, past: 0.12 } } as const;
+
+/** A planar quad whose winding is turned, if need be, to face its normal (the builder's polygons face their normals). */
+function facing(c: Ctx, q: number[][], n: number[], along: number[], strip: Strip, sh: number[][], isRoof = false): void {
+  const e1 = [0, 1, 2].map(k => q[1]![k]! - q[0]![k]!), e2 = [0, 1, 2].map(k => q[2]![k]! - q[0]![k]!), x = cross(e1, e2);
+  const right = x[0]! * n[0]! + x[1]! * n[1]! + x[2]! * n[2]! >= 0;
+  c.B.poly(right ? q : [...q].reverse(), n, along, strip, right ? sh : [...sh].reverse(), isRoof);
+}
+
+/** An opening's surround, reveals, sill or step (SURROUND), on the wall of P (its along and out), the opening's
+ * middle s along it, its foot z, its half width w and height h. */
+function openingRelief(c: Ctx, P: (s: number, z: number) => number[], along: number[], out: number[], s: number, z: number, w: number, h: number, isDoor: boolean): void {
+  const R = (ds: number, dz: number, o: number) => P(s + ds, z + dz).map((v, k) => v + out[k]! * o);
+  const up = [0, 0, 1], back = along.map(v => -v), stone = c.strip('plinth_stone');
+  const plastered = c.look.name === 'house' && c.wall.name !== 'wall_halftimber';
+  const { band: b, proud: d } = SURROUND;
+  if (plastered) {
+    const sur = c.strip('wall_roughcast_grey');
+    // The surround's face: its two sides and its head over them.
+    facing(c, [R(-w - b, 0, d), R(-w, 0, d), R(-w, h, d), R(-w - b, h, d)], out, along, sur, [[0, 0], [b, 0], [b, h], [0, h]]);
+    facing(c, [R(w, 0, d), R(w + b, 0, d), R(w + b, h, d), R(w, h, d)], out, along, sur, [[0, 0], [b, 0], [b, h], [0, h]]);
+    facing(c, [R(-w - b, h, d), R(w + b, h, d), R(w + b, h + b, d), R(-w - b, h + b, d)], out, along, sur, [[0, 0], [2 * (w + b), 0], [2 * (w + b), b], [0, b]]);
+    // The reveals (the surround's inner sides, facing into the opening) and the head's top (its outer sides, 9 cm
+    // seen edge on from the cameras' heights, left out: 14,500 openings in Geisa alone).
+    facing(c, [R(-w, 0, OFF_WALL), R(-w, 0, d), R(-w, h, d), R(-w, h, OFF_WALL)], along, out, sur, [[0, 0], [d, 0], [d, h], [0, h]]);
+    facing(c, [R(w, 0, OFF_WALL), R(w, 0, d), R(w, h, d), R(w, h, OFF_WALL)], back, out, sur, [[0, 0], [d, 0], [d, h], [0, h]]);
+    facing(c, [R(-w - b, h + b, 0), R(w + b, h + b, 0), R(w + b, h + b, d), R(-w - b, h + b, d)], up, along, sur, [[0, 0], [2 * (w + b), 0], [2 * (w + b), d], [0, d]]);
+  }
+  if (!isDoor) {
+    // The sill: a stone slab under the opening, past it each side, its top sloping off a little, its front face (its
+    // ends, 7 cm, left out).
+    const { out: so, deep, past } = SURROUND.sill, x0 = -w - (plastered ? b : 0) - past, x1 = -x0;
+    facing(c, [R(x0, 0, 0), R(x1, 0, 0), R(x1, -0.015, so), R(x0, -0.015, so)], up, along, stone, [[0, 0.5], [x1 - x0, 0.5], [x1 - x0, 0.5 + so], [0, 0.5 + so]]);
+    facing(c, [R(x0, -deep, so), R(x1, -deep, so), R(x1, -0.015, so), R(x0, -0.015, so)], out, along, stone, [[0, 0.4], [x1 - x0, 0.4], [x1 - x0, 0.45], [0, 0.45]]);
+  } else if (c.look.name === 'house') {
+    // A house's door: a stone step before it, its top at the door's foot.
+    const { out: so, high, past } = SURROUND.step, x0 = -w - past, x1 = w + past;
+    facing(c, [R(x0, 0, 0), R(x1, 0, 0), R(x1, 0, so), R(x0, 0, so)], up, along, stone, [[0, 0.5], [x1 - x0, 0.5], [x1 - x0, 0.5 + so], [0, 0.5 + so]]);
+    facing(c, [R(x0, -high, so), R(x1, -high, so), R(x1, 0, so), R(x0, 0, so)], out, along, stone, [[0, 0.3], [x1 - x0, 0.3], [x1 - x0, 0.3 + high], [0, 0.3 + high]]);
+    for (const [x, n] of [[x0, back], [x1, along]] as const) facing(c, [R(x, -high, 0), R(x, -high, so), R(x, 0, so), R(x, 0, 0)], n, out, stone, [[0, 0.3], [so, 0.3], [so, 0.3 + high], [0, 0.3 + high]]);
+  }
 }
 
 /** A building on its oriented box: four walls, the roof across the short side (gable, pent or flat), overhangs, the
@@ -411,7 +461,17 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
   }
   if (forms.half >= 0) {
     const [r0, r1] = hippedRoof(c.B, c.roof, G, L, W, eaves, rise, EAVES_OUT, forms.half);
-    nearOnly(c, () => ridgeCap(c, G, r0, r1, eaves + rise));
+    nearOnly(c, () => {
+      ridgeCap(c, G, r0, r1, eaves + rise);
+      // The hips' tiles from the ridge's ends down to the eaves' corners (a half-hip's to its gable's top), and the
+      // gutters along the eaves: the long sides', and a full hip's ends'.
+      const Lo = L / 2 + EAVES_OUT, Wo = W / 2 + EAVES_OUT, zE = eaves - EAVES_OUT * (rise / (W / 2)), half = forms.half;
+      const tw = Math.max(0.01, (W / 2) * (1 - half)), zh = eaves + rise * half, top = eaves + rise;
+      for (const e of [-1, 1]) for (const side of [-1, 1]) roundTiles(c, G(e * r1, 0, top), half > 0 ? G(e * Lo, side * tw, zh) : G(e * Lo, side * Wo, zE));
+      const out = (t: number[]) => { const a = G(0, 0, 0), b = G(t[0]!, t[1]!, 0), l = Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!); return [(b[0]! - a[0]!) / l, (b[1]! - a[1]!) / l, 0]; };
+      for (const side of [-1, 1]) gutterAlong(c, G(-Lo, side * Wo, zE), G(Lo, side * Wo, zE), out([0, side]));
+      if (half === 0) for (const e of [-1, 1]) gutterAlong(c, G(e * Lo, -Wo, zE), G(e * Lo, Wo, zE), out([e, 0]));
+    });
   }
   // The dormers laid out first: the wall dormers cut the main roof from its eaves up to where their own eaves meet it.
   const placed = forms.dormers.flatMap(d => layDormers(c, L, W, eaves, rise, pitch, d));
@@ -640,6 +700,8 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
         const A = G(a!, tE, zE), Bp = G(b!, tE, zE), l = b! - a!;
         const fq = [[A[0]!, A[1]!, zE - 0.25], [Bp[0]!, Bp[1]!, zE - 0.25], [Bp[0]!, Bp[1]!, zE], [A[0]!, A[1]!, zE]];
         c.B.poly(fl ? fq : [fq[1]!, fq[0]!, fq[3]!, fq[2]!], o, u, c.strip('eaves'), fl ? [[0, 0], [l, 0], [l, 0.25], [0, 0.25]] : [[l, 0], [0, 0], [0, 0.25], [l, 0.25]], false);
+        // A pitched roof's gutter in front of the fascia (gutterAlong).
+        if (c.look.form === 'gable') nearOnly(c, () => gutterAlong(c, A, Bp, o));
       }
     }
   }
@@ -647,18 +709,44 @@ function roofOf(c: Ctx, G: (s: number, t: number, z?: number) => number[], L: nu
   void eaves;
 }
 
-/** The ridge cap: two narrow strips leaning off the ridge, 0.13 m each side, 0.08 m proud. */
+/** A gutter: how far it stands out of the fascia, its rim under the roof's edge, its depth, m. */
+const GUTTER = { wide: 0.13, under: 0.03, deep: 0.1 } as const;
+
+/** The ridge cap: half-round ridge tiles RIDGE.radius over the ridge in RIDGE.facets facets (round 2 of the village
+ * look: the two flat strips before read as a line), their foot a little into the slopes either side. */
+const RIDGE = { radius: 0.15, facets: 4, rise: 0.75 } as const;
+
 function ridgeCap(c: Ctx, G: (s: number, t: number, z?: number) => number[], s0: number, s1: number, z: number): void {
-  // Clay ridge tiles on clay and corrugated roofs; a slate roof's ridge in its own slates.
-  const ridge = c.roof.name === 'roof_slate' ? c.roof : c.strip('roof_ridge');
-  for (const side of [-1, 1]) {
-    const a = G(s0, 0, z + 0.08), b = G(s1, 0, z + 0.08), a2 = G(s0, side * 0.13, z), b2 = G(s1, side * 0.13, z);
-    const u = [b[0]! - a[0]!, b[1]! - a[1]!, 0].map(v => v / (s1 - s0)), d = [a2[0]! - a[0]!, a2[1]! - a[1]!, a2[2]! - a[2]!];
-    let n = cross(u, d);
-    if (n[2]! < 0) n = n.map(v => -v);
-    const nl = Math.hypot(...n), flip = cross(d, u)[2]! > 0;
-    c.B.poly(flip ? [b, a, a2, b2] : [a, b, b2, a2], n.map(v => v / nl), u, ridge, flip ? [[s1 - s0, 0.5], [0, 0.5], [0, 0.25], [s1 - s0, 0.25]] : [[0, 0.5], [s1 - s0, 0.5], [s1 - s0, 0.25], [0, 0.25]], true);
+  roundTiles(c, G(s0, 0, z), G(s1, 0, z));
+}
+
+/** Half-round tiles (RIDGE) along the line p → q (a ridge, or a hip from the ridge's end down to the eaves' corner),
+ * standing over it; clay ridge tiles on clay and corrugated roofs, a slate roof's in its own slates. */
+function roundTiles(c: Ctx, p: number[], q: number[]): void {
+  const tile = c.roof.name === 'roof_slate' ? c.roof : c.strip('roof_ridge'), { radius: r, facets: n, rise } = RIDGE;
+  const L = Math.hypot(q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!), a = [0, 1, 2].map(k => (q[k]! - p[k]!) / L);
+  // Its frame: across it, level (h), and over it (v, up from the line).
+  const hx = cross(a, [0, 0, 1]), hl = Math.hypot(...hx) || 1, h = hx.map(x => x / hl), v = cross(h, a);
+  if (v[2]! < 0) for (let k = 0; k < 3; k++) { v[k] = -v[k]!; h[k] = -h[k]!; }
+  const off = (k: number) => { const t = -Math.PI / 2 + (Math.PI * k) / n; return [0, 1, 2].map(i => r * Math.sin(t) * h[i]! + r * Math.cos(t) * rise * v[i]!); };
+  for (let k = 0; k < n; k++) {
+    // The facet's normal: its middle's direction round the line, the ellipse's (rise) taken into account.
+    const o0 = off(k), o1 = off(k + 1), mid = -Math.PI / 2 + (Math.PI * (k + 0.5)) / n, w = Math.sin(mid), up = Math.cos(mid) / rise;
+    const nm = [0, 1, 2].map(i => w * h[i]! + up * v[i]!), nl = Math.hypot(...nm);
+    const P = (base: number[], o: number[]) => [0, 1, 2].map(i => base[i]! + o[i]!);
+    const v0 = 0.25 * (k / n), v1 = 0.25 * ((k + 1) / n);
+    facing(c, [P(p, o0), P(q, o0), P(q, o1), P(p, o1)], nm.map(x => x / nl), a, tile, [[0, 0.25 + v0], [L, 0.25 + v0], [L, 0.25 + v1], [0, 0.25 + v1]], true);
   }
+}
+
+/** A half-round zinc gutter (GUTTER) along an eave from A to B (its edge, the area's frame), outward `o` (level): its
+ * open top (the sheet's gutter round, dark inside) and its front, its rim GUTTER.under the edge. From above, at the
+ * closest zoom, the dark line that draws the eaves (round 2 of the village look). */
+function gutterAlong(c: Ctx, A: number[], B: number[], o: number[]): void {
+  const { wide, under, deep } = GUTTER, l = Math.hypot(B[0]! - A[0]!, B[1]! - A[1]!), u = [(B[0]! - A[0]!) / l, (B[1]! - A[1]!) / l, 0];
+  const at = (q: number[], ow: number, dz: number) => [q[0]! + o[0]! * ow, q[1]! + o[1]! * ow, q[2]! + dz];
+  facing(c, [at(A, 0, -under), at(B, 0, -under), at(B, wide, -under), at(A, wide, -under)], [0, 0, 1], u, c.strip('eaves'), [[0, 0.36], [l, 0.36], [l, 0.49], [0, 0.49]]);
+  facing(c, [at(A, wide, -under - deep), at(B, wide, -under - deep), at(B, wide, -under), at(A, wide, -under)], o, u, c.strip('eaves'), [[0, 0.35], [l, 0.35], [l, 0.42], [0, 0.42]]);
 }
 
 /** A building that keeps its own outline: walls round it to its top (no taller than two storeys over the plinth when
