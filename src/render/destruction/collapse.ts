@@ -51,7 +51,8 @@ interface Piece { clip: BoneClip; duration: number; x: number; y: number; z: num
 interface Down { group: THREE.Group; pieces: Piece[]; burst: Burst | null; t: number; shown: number; /** Its house faces' paint (its look), one an archetype (the painter's one material reads it from each mesh). */ paints?: Map<Archetype, PaintData>; painted?: THREE.Material;
   /** A big building's heap (collapseHeap.ts), the pool its pieces go to, and whether they have. */ heap?: Heap & { pool: HeapPool | null; isHeaped: boolean };
   /** A staged building (stagedFalls.ts): its stages' times, and whether it has fallen (`t` its fall's time then; till
-   * then Infinity). */ staged?: StagedTimes & { isFallen: boolean } }
+   * then Infinity). */ staged?: StagedTimes & { isFallen: boolean };
+  /** Whether the village left its house out (false: it draws no such house; unset: not yet). */ hidden?: boolean }
 /** The archetypes' bakes (variants a, b and c) and standing sizes, and the most bones of any (every skeleton is padded
  * to it). */
 type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands }> & { bones: number };
@@ -98,6 +99,9 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   group.name = 'collapses';
   // (For the checks: the group, read by tools/collapseShots.mjs.)
   (globalThis as unknown as { __collapses?: THREE.Group }).__collapses = group;
+  // (For the checks: each building fallen or staged, whether it has its collapse (pieces or a burst), a house drawn here,
+  // and its house left out of the village, read by the shots' tools.)
+  (globalThis as unknown as { __collapseReport?: () => unknown }).__collapseReport = () => [...(seen ?? [])].map(f => { const d = downs.get(f.index); return { i: f.index, t: f.t, down: !!d, house: !!houseOf(f.index), pieces: d?.pieces.length ?? 0, burst: !!d?.burst, hidden: d?.hidden ?? null, staged: !!d?.staged }; });
   // (Once loaded: two clones of each bake made ready in idle time, and the warm-up (warmUp) stood far under the ground,
   // so the first real fall finds its pipelines built, its geometry uploaded and its dust's buffers grown.)
   let warm: Down | null = null, warmFrames = -1, warmNext = -1, isFilling = false;
@@ -128,7 +132,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   const place = (f: FallenPose, down: Down) => () => {
     const house = houseOf(f.index);
     if (!downs.has(f.index) || !house) return;
-    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => hide(f.index, true) });
+    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => { down.hidden = hide(f.index, true); } });
     group.add(down.group);
   };
   const reconcile = (fallen: readonly FallenPose[]) => {
@@ -160,7 +164,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
       const fresh: Down = { group: new THREE.Group(), pieces: [], burst: null, t: Infinity, shown: -1, staged: { ...st, isFallen: false } };
       downs.set(index, fresh);
       const bakesNow = bakes!, stagedNow = staged;
-      places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => hide(index, true) })) { downs.delete(index); return; } group.add(fresh.group); });
+      places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });
     }
     for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { hide(index, false); group.remove(down.group); downs.delete(index); }
   };
