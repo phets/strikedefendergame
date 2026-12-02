@@ -132,6 +132,18 @@ the forest only scorches; and props react to weapons without rules.
 - The detour is fixed and known in advance, so the battle stays deterministic and the player can read where the
   column will go.
 - **The decision:** spend the heavy strikes on the bridge to buy time, or on the column itself.
+- **BRIDGE's Herrenbrücke (Lübeck) [his answer, 2026-12-02: "Invented near crossing"]:**
+  - The real next crossing is 15 km round through the city, off the map, so the game gives it a near one: **pontoons
+    on the old Herrenfähre's line.** The Herrenbrücke replaced the Herrenfähre ferry, and the pontoons lie about 300 m
+    downstream between the two banks' road ends.
+  - **The detour:** a column whose bridge has dropped drives to the near ramp, crosses the pontoons one vehicle at a
+    time at a fifth of its road speed, and drives on from the far ramp. It is about the same length as the bridge road
+    but held up on the water, so the columns bunch at the ramp in view.
+  - **The numbers:** 1,500 hit points, about 100 s of everything that can hit it. The bots show that dropping it never
+    costs a win but costs the stars, because the strikes go to the bridge instead of the anti-aircraft and the column.
+    It is a tactic for a player who then strikes the queue at the ramp, not a way to win by waiting.
+  - **For the picture (Rendering):** a pontoon bridge of grey military pontoons with a ramp on each bank, along the
+    mission's `link` line, there from the start, so the player sees where the detour goes before the bridge falls.
 
 **Sparing the town: a star [his answer]**
 - Some missions put a **spare-the-town** condition among their stars, and it is strict: destroy **zero empty houses**

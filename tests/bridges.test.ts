@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
-import { afterFall, withDetours, type BridgeSpec } from '../src/rules/bridges';
+import { afterFall, LINK_SHARE, throughSlow, withDetours, type BridgeSpec } from '../src/rules/bridges';
 import { battleRoutes } from '../src/rules/mission';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -96,5 +96,30 @@ describe('a bridge brought down in the battle', () => {
     const c = structuredClone({ ...s, rng: undefined, routes: [], cfg: undefined });
     c.bridgesDown.b1 = { t: 1, x: 0, y: 0 };
     expect(s.bridgesDown.b1).toBeUndefined();
+  });
+});
+
+describe('a crossing made for the game (the owner, 2026-12-02: BRIDGE’s pontoons)', () => {
+  /** The same main road; no road round, but a stub up from each bank (x = 500 and 1700) to the water at y = 300, and
+   * the pontoons' line between their ends. */
+  const banks = roadGraph([
+    road('a', [0, 0], [500, 0]), road('b', [500, 0], [1000, 0]), road('bridge', [1000, 0], [1200, 0]), road('c', [1200, 0], [1700, 0]), road('d', [1700, 0], [2000, 0]),
+    road('near', [500, 0], [500, 300]), road('far', [1700, 300], [1700, 0]),
+  ]);
+  const pontoons: BridgeSpec = { id: 'b2', from: [1000, 0], to: [1200, 0], hp: 300, link: [[500, 300], [1100, 340], [1700, 300]] };
+  it('the detour drives to the near ramp, over the pontoons and on from the far ramp to the position', () => {
+    const { routes, crossings } = withDetours(banks, [main], [pontoons]), d = routes[crossings[0]!.detour]!;
+    expect(d.pts).toEqual([[0, 0], [500, 0], [500, 300], [1100, 340], [1700, 300], [1700, 0], [2000, 0]]);
+    expect(crossings[0]!.fork).toBe(500);
+    // The pontoons are driven slowly: from the near ramp (800 m along) to the far one.
+    expect(d.slow).toEqual({ from: 800, to: 800 + Math.hypot(600, 40) * 2, share: LINK_SHARE });
+  });
+  it('slows a vehicle through the stretch only, the same speed before and after', () => {
+    const r = { ...routeOf([[0, 0], [1000, 0]]), slow: { from: 400, to: 600, share: 0.25 } };
+    expect(throughSlow(r, 0, 100, 10)).toBe(100);
+    // 10 m/s: 2 s to the stretch, then 8 s at 2.5 m/s.
+    expect(throughSlow(r, 380, 480, 10)).toBeCloseTo(400 + 2.5 * 8, 6);
+    // Out of it after 200 m at 2.5 m/s (80 s), then on at 10 m/s.
+    expect(throughSlow(r, 400, 400 + 10 * 90, 90)).toBeCloseTo(600 + 10 * 10, 6);
   });
 });
