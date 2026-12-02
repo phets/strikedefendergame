@@ -47,11 +47,12 @@ export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
  * width, m. */
 export type RoadSeg = readonly [number, number, number, number, number];
 
-/** The most stretches cut and added (each a uniform; a loop over them where the ground is inside their box). */
-const CUTS = 24, ADDS = 16;
+/** The most stretches changed (cut and added together): two uniform arrays in all, the ground's fragment stage being at
+ * its 12 uniform buffers' limit. */
+const SEGS = 40;
 const far = () => new THREE.Vector4(1e7, 1e7, 1e7, 1e7);
-const cuts = uniformArray(Array.from({ length: CUTS }, far), 'vec4'), cutHalves = uniformArray(new Array<number>(CUTS).fill(0), 'float');
-const adds = uniformArray(Array.from({ length: ADDS }, far), 'vec4'), addHalves = uniformArray(new Array<number>(ADDS).fill(0), 'float');
+/** Each stretch's ends (x, y, x, y), and its half width and whether it adds (1) or cuts (0) road. */
+const ends = uniformArray(Array.from({ length: SEGS }, far), 'vec4'), sides = uniformArray(Array.from({ length: SEGS }, () => new THREE.Vector4()), 'vec4');
 /** The box round every stretch, (x0, y0, x1, y1): outside it, nothing is looked at. */
 const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
 
@@ -59,38 +60,33 @@ const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
  * the bake drew on another line); `add`, stretches painted as a road (that road on its right line). None: the baked
  * paint as it is. */
 export function paintRoad(cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] = []): void {
-  const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7);
-  const put = (list: readonly RoadSeg[], arr: typeof cuts, halves: typeof cutHalves, n: number) => {
-    for (let k = 0; k < n; k++) {
-      const q = list[k], v = (arr.value as THREE.Vector4[])[k]!;
-      if (q) { v.set(q[0], q[1], q[2], q[3]); (halves.value as number[])[k] = q[4]; box.set(Math.min(box.x, q[0] - q[4], q[2] - q[4]), Math.min(box.y, q[1] - q[4], q[3] - q[4]), Math.max(box.z, q[0] + q[4], q[2] + q[4]), Math.max(box.w, q[1] + q[4], q[3] + q[4])); } else { v.set(1e7, 1e7, 1e7, 1e7); (halves.value as number[])[k] = 0; }
-    }
-  };
-  if (cut.length > CUTS || add.length > ADDS) console.warn(`roads: ${cut.length} cuts and ${add.length} adds, past ${CUTS} and ${ADDS}`);
-  put(cut, cuts, cutHalves, CUTS);
-  put(add, adds, addHalves, ADDS);
-}
-
-/** How far (`east`, `north`) is inside the nearest of `n` stretches (`segs`, `halves`): negative inside, m. */
-function nearestInside(segs: typeof cuts, halves: typeof cutHalves, n: number, east: F, north: F): F {
-  let d: F = float(1e6);
-  const at = vec2(east, north);
-  for (let k = 0; k < n; k++) {
-    const q = segs.element(k) as unknown as THREE.Node<'vec4'>, a = q.xy, span = q.zw.sub(a), f = at.sub(a).dot(span).div(span.dot(span).max(1)).clamp(0, 1);
-    d = d.min(at.sub(a.add(span.mul(f))).length().sub(halves.element(k) as unknown as F)) as F;
+  const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7), all = [...cut.map(q => [q, 0] as const), ...add.map(q => [q, 1] as const)];
+  if (all.length > SEGS) console.warn(`roads: ${all.length} stretches changed, past ${SEGS}`);
+  for (let k = 0; k < SEGS; k++) {
+    const e = (ends.value as THREE.Vector4[])[k]!, w = (sides.value as THREE.Vector4[])[k]!, it = all[k];
+    if (!it) { e.set(1e7, 1e7, 1e7, 1e7); w.set(0, 0, 0, 0); continue; }
+    const [q, isAdd] = it;
+    e.set(q[0], q[1], q[2], q[3]);
+    w.set(q[4], isAdd, 0, 0);
+    box.set(Math.min(box.x, q[0] - q[4], q[2] - q[4]), Math.min(box.y, q[1] - q[4], q[3] - q[4]), Math.max(box.z, q[0] + q[4], q[2] + q[4]), Math.max(box.w, q[1] + q[4], q[3] + q[4]));
   }
-  return d;
 }
 
 /** Where the picture changes the road paint at (`east`, `north`): how much of the baked paint is cut and how much road
  * is added (0 to 1), both 0 outside the stretches' box. */
 const changedPaint = Fn(([east, north]: [F, F]) => {
-  const cut = float(0).toVar(), add = float(0).toVar();
+  const cut = float(1e6).toVar(), add = float(1e6).toVar();
   If(east.greaterThan(paintBox.x).and(east.lessThan(paintBox.z)).and(north.greaterThan(paintBox.y)).and(north.lessThan(paintBox.w)), () => {
-    cut.assign(inside(nearestInside(cuts, cutHalves, CUTS, east, north)));
-    add.assign(inside(nearestInside(adds, addHalves, ADDS, east, north)));
+    const at = vec2(east, north);
+    for (let k = 0; k < SEGS; k++) {
+      const q = ends.element(k) as unknown as THREE.Node<'vec4'>, w = sides.element(k) as unknown as THREE.Node<'vec4'>, a = q.xy, span = q.zw.sub(a);
+      const f = at.sub(a).dot(span).div(span.dot(span).max(1)).clamp(0, 1), d = at.sub(a.add(span.mul(f))).length().sub(w.x);
+      // (Each stretch's distance kept as a cut's or an add's by its flag.)
+      cut.assign(cut.min(select(w.y.greaterThan(0.5), float(1e6), d)));
+      add.assign(add.min(select(w.y.greaterThan(0.5), d, float(1e6))));
+    }
   });
-  return vec2(cut, add);
+  return vec2(inside(cut), inside(add));
 });
 
 /** An edge's coverage: 1 inside (`d` < 0), 0 outside, about a pixel wide across the line. */
