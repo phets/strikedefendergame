@@ -30,4 +30,18 @@ describe('the yards\' drives and the hedges\' openings', () => {
     expect(runs.length).toBe(3);
     expect(Math.min(...pts.map(([x]) => x!))).toBeCloseTo(-30, 6);
   });
+
+  it('keeps a hedge beside a road whole: only a crossing opens it, never the road edge passing near (the lead on #422)', () => {
+    // (A hedge 0.8 m off the road's edge, the edge's distance read off a 2 m grid: jittering by up to a metre.)
+    const jitter = (x: number, y: number) => roadAt(x, y) + Math.sin(x * 2.3) * 0.75;
+    const runs = runsOf(openHedges(bin([[[-40, 4.8], [40, 4.8]]]), [], jitter));
+    expect(runs.length).toBe(1);
+    expect(runs[0]!.length).toBe(81);
+  });
+
+  it('leaves no stump: a stub under 4 m between two openings goes with them', () => {
+    const two = drivesOf([{ ring: [-5, 10, -1.5, 10, -1.5, 20, -5, 20] }, { ring: [1.5, 10, 5, 10, 5, 20, 1.5, 20] }], roadAt);
+    const runs = runsOf(openHedges(bin([[[-30, 7], [30, 7]]]), two, roadAt));
+    expect(runs.length).toBe(2);
+  });
 });

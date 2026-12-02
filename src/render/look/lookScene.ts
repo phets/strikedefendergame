@@ -32,6 +32,7 @@ import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { propPlan } from '../props/propPlan';
+import { driveRibbons } from '../houses/driveRibbons';
 import { drivesOf, openHedges } from '../houses/drives';
 import { props as propsLayer, type Props } from '../props/props';
 import { SUMMITS, summit } from '../houses/summit';
@@ -475,7 +476,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       const kept = new Set(fp.flatMap(f2 => (f2.index === undefined ? [] : [f2.index]))), spots = fallable.map(q => { const w = new THREE.Vector3(); q.object.updateMatrixWorld(true); q.object.getWorldPosition(w); return { name: q.name, x: w.x, y: -w.z }; });
       for (const [k, n] of landmarksOver(buildings.json.offsets, buildings.bin, kept, spots, p.box)) landmarkOf.set(k, n);
     }
-    scene.add(v.group, hg);
+    scene.add(v.group, hg, driveRibbons(drives, bilinear));
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
     parts.wallfoot = v.group.children.filter(o => o.name === 'wallfoot' || o.name === 'chimneys');
