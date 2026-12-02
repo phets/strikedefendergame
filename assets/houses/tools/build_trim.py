@@ -603,7 +603,7 @@ spec["tints"] = {
                         "names": ["warm cream", "pale yellow", "pale pink", "cream", "off-white"],
                         "weights": [0.3, 0.25, 0.2, 0.15, 0.1]},
     "roof_clay": {"baseMean": [132, 70, 50], "palette": [[132, 70, 50], [118, 62, 46], [146, 82, 58], [104, 66, 52], [124, 78, 60]]},
-    "roof_slate": {"baseMean": [78, 82, 88], "palette": [[78, 82, 88], [66, 70, 76], [90, 92, 96]]},
+    "roof_slate": {"baseMean": [78, 82, 88], "palette": [[84, 88, 94], [76, 80, 86], [92, 95, 100]]},  # mid-step of the painted look (#439)
     "roof_ridge": {"baseMean": [140, 74, 52], "palette": "the roof's own tint"},
 }
 spec["looks"] = {

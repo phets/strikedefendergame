@@ -148,6 +148,11 @@ were looked at for reference only and are not shipped.
 - **The plaster (round 2):** `python assets/houses/tools/plaster.py assets/houses`, on the sheet `build_trim.py` made:
   the `wall_plaster` strip unique over its 31.5 m, its tile's banding flattened, mottled, patched and with a few
   settling cracks, its mean colour kept.
+- **The slate (#439):** `python assets/houses/tools/slate.py assets/houses`: the slate strip's colour taken 70% back
+  to its blue-grey mean, each slate's light and dark kept; its tints raised to the middle of a step of the painted
+  look's posterising (`battleLook.ts paintSurface`), so the slates' variation no longer flips between two steps.
+- **The weathering's corrections (#439):** `python assets/houses/tools/weather_tune.py assets/houses`: the walls' grime
+  streaks halved about their mean, the slate's moss cut to 10%.
 - **The chimneys:** `blender -b --factory-startup -P assets/houses/tools/chimneys.py -- assets/houses assets/houses/chimneys.glb`.
 - **The sample house:** `blender -b --factory-startup -P assets/houses/tools/sample_house.py -- assets/houses assets/houses/sample_house.glb`.
 - **The sample village renders:** `blender -b --factory-startup -P assets/houses/tools/sample_village.py -- assets/houses <out dir>`.

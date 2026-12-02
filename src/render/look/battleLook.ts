@@ -38,8 +38,11 @@ export function paintHouse(isRoof: THREE.Node<'float'>, pick: THREE.Node<'float'
  * richer and lighter, as a painted miniature has it (the owner, 2026-11-27: keep the roofs' variety and the walls'
  * timbering, windows and doors). */
 export function paintSurface(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
-  const s = c.max(0).pow(1 / 2.2), stepped = s.mul(6).add(0.5).floor().div(6).pow(2.2);
-  return saturation(mix(c, stepped, 0.5), float(1.15)).mul(1.08);
+  // The steps by brightness, the hue kept (#439): stepped a channel at a time, a dark, nearly grey colour (the slate
+  // roofs) had its red, green and blue rounded to different steps by its slightest variation, a camouflage of purple
+  // and teal blocks.
+  const luma = luminance(c.max(0)).max(1e-4), s = luma.pow(1 / 2.2), stepped = s.mul(6).add(0.5).floor().div(6).pow(2.2);
+  return saturation(mix(c, c.max(0).mul(stepped.div(luma)), 0.5), float(1.15)).mul(1.08);
 }
 
 /** The painted relief's shading (the table's: lit from the north-west, steepened) from the world normal `n`. */
