@@ -311,7 +311,7 @@ function gardenProps(site: PropSite, s: Shape, r: () => number, put: Put): void 
 }
 
 /** The garden kit's numbers: the front run in from the road's edge, m; its opening for the drive, m; tries a yard piece. */
-const GARDEN = { front: 1, opening: 3.4, tries: 6 } as const;
+const GARDEN = { front: 1.8, opening: 3.4, tries: 6 } as const;
 
 /** The way toward the nearest road from (x, y) (its distance field's slope downhill), or null where none is near. */
 function roadward(site: PropSite, x: number, y: number): { x: number; y: number } | null {
