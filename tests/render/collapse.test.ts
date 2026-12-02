@@ -84,11 +84,12 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
-  // (The ready clones made in idle time, as a battle's opening gives them.)
-  await new Promise(done => setTimeout(done, 300));
-  // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after.)
+  // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after; the ready clones made
+  // in idle time from the first sync, as a battle's opening gives them, waited for themselves, not for the clock.)
   const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool'), before = falls().length;
-  for (let k = 0; k < 30; k++) c.sync([], 0);
+  c.sync([], 0);
+  await c.pooled;
+  for (let k = 1; k < 30; k++) c.sync([], 0);
   expect(before).toBe(1);
   expect(falls()).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
@@ -111,7 +112,7 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   c.sync([], 0);
   expect(hidden.size).toBe(0);
   expect(falls()).toHaveLength(0);
-});
+}, 30_000);
 
 test("the ground's cover knows in from out: positive inside the outline, negative outside", () => {
   const sq: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
@@ -158,3 +159,43 @@ test("a settled piece stands where its skinned mesh drew it: every vertex moved 
   expect(still.userData.isSettled).toBe(true);
   expect(still.material).toBe(mesh.material);
 });
+
+test('a piece posed and settled in one frame, never drawn, settles at its pose (not its rest)', async () => {
+  const { settledMesh } = await import('../../src/render/destruction/settle');
+  const bake = fakeBake(), mesh = bake.scene.children.find(o => (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh;
+  bake.scene.updateMatrixWorld(true);
+  // (Posed after the last draw, as capLive does: no world matrices brought up to it.)
+  mesh.skeleton.bones[0]!.position.set(0, -3, 0);
+  const still = settledMesh(mesh);
+  still.geometry.computeBoundingBox();
+  expect(still.geometry.boundingBox!.min.y).toBeCloseTo(-3, 4);
+});
+
+test('every fallen building ends hidden with its pile, past the falling pieces cap (45 at once from one PIG stick)', async () => {
+  const { houseCollapses } = await import('../../src/render/destruction/collapse');
+  const hidden = new Set<number>(), houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = {};
+  for (let k = 0; k < 14; k++) houses[100 + k] = { ring: box(30 * k, 0, 12, 10), base: 300, top: 309, index: 100 + k };
+  const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
+  const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
+  await c.ready;
+  c.sync([], 0);
+  await c.pooled;
+  for (let k = 1; k < 30; k++) c.sync([], 0);
+  const fallen = Object.keys(houses).map(k => ({ index: Number(k), t: 10, x: null, y: null }));
+  // (The camera at one end: the far ones capped straight to their piles.)
+  const eye = new THREE.Vector3(0, 400, 0);
+  for (let k = 0; k < 120; k++) c.sync(fallen, 10.2 + k * 0.1, eye);
+  for (const f of fallen) expect(hidden.has(f.index)).toBe(true);
+  // (Every piece at its pile: its bone 3 m down while skinned, or its settled mesh's floor 3 m down.)
+  const falls = c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool');
+  let piles = 0;
+  for (const g of falls) g.traverse(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.userData.face !== 'house') return;
+    piles++;
+    if ((m as THREE.SkinnedMesh).isSkinnedMesh) { expect((m as THREE.SkinnedMesh).skeleton.bones[0]!.position.y).toBeCloseTo(-3, 4); return; }
+    m.geometry.computeBoundingBox();
+    expect(m.geometry.boundingBox!.min.y).toBeCloseTo(-3, 4);
+  });
+  expect(piles).toBe(14);
+}, 30_000);

@@ -13,7 +13,12 @@ import * as THREE from 'three/webgpu';
 /** `m` (a skinned mesh posed: its skeleton's bones where they stand) as a plain mesh at that pose, in the same place,
  * material and look (its userData). */
 export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
+  // (Its bones' world matrices brought up to their pose first: they are not the mesh's children, and a piece posed and
+  // settled in the same frame (capped straight to its pile: collapse.ts capLive) baked the pose last drawn, its rest,
+  // an intact house left standing on a fallen building's place, the lead's PIG proof of 2026-12-02.)
+  m.parent?.updateWorldMatrix(true, false);
   m.updateMatrixWorld(true);
+  for (const b of m.skeleton.bones) b.updateWorldMatrix(true, false);
   m.skeleton.update();
   const geo = m.geometry, pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), bone = geo.getAttribute('skinIndex');
   const out = new Float32Array(3 * pos.count), normals = nor ? new Float32Array(3 * pos.count) : null, v = new THREE.Vector3(), n = new THREE.Vector3();

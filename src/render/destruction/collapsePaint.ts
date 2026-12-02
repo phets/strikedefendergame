@@ -4,13 +4,16 @@
  * in its archetype's own strips (house1's plaster, the barn's boards, a clay or slate roof); here each of those strips
  * is moved, in the shader, onto the strip the village drew that house with (its wall and its roof, trim.json's
  * horizontal bands), tinted with that house's own tints, and darkened with soot toward the heap's middle. One material
- * for every fallen house, each mesh's paint read from the mesh as it draws (onObjectUpdate).
+ * for every fallen house, each mesh's paint read from the mesh as it draws (onObjectUpdate). The bakes' cut faces
+ * (`core`: broken masonry, the roof's undersides, the gables' insides) are charred (charredCore): near black-brown in a
+ * grain, glowing like embers while their house burns (PaintData.heat; the lead, 2026-12-02: the roof holes "read as
+ * stickers", the piles pale grey-white slabs).
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
-import { mix, mx_noise_float, normalMap, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { mix, mx_noise_float, normalMap, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { TrimTextures } from '../houses/houseMaterial';
 import type { HousePaint, Strip, Trim } from '../houses/houseShapes';
 
@@ -48,12 +51,28 @@ function bandOf(trim: Trim, name: string | undefined): Band {
 /** A fallen house's paint for its pieces' faces: its bake's own bands, the house's wall and roof bands they move onto,
  * the house's tints, the heap's middle (three's axes) and reach, m. Carried on each mesh (userData.paint) and read by
  * the one shared material as it draws (painter). */
-export interface PaintData { wallA: THREE.Vector2; wallB: THREE.Vector2; roof: THREE.Vector2; toWall: THREE.Vector2; toRoof: THREE.Vector2; wallTint: THREE.Vector3; roofTint: THREE.Vector3; middle: THREE.Vector3; reach: number }
+export interface PaintData { wallA: THREE.Vector2; wallB: THREE.Vector2; roof: THREE.Vector2; toWall: THREE.Vector2; toRoof: THREE.Vector2; wallTint: THREE.Vector3; roofTint: THREE.Vector3; middle: THREE.Vector3; reach: number;
+  /** How hot its broken insides glow, 0 to 1 (its house burning: houseStages.ts). */ heat: number }
 
 /** The painter: the one material every fallen house's faces share (a material made for each fallen house was built from
  * its nodes as it first drew, a frame of 200 ms and more), and `dataFor`, a house's paint (PaintData) from its bake's
  * own `bands`, its `paint` (null: the bake as it is), the heap's middle and reach. */
 export interface Painter { material: THREE.Material; dataFor(bands: Bands, paint: HousePaint | null, middle: THREE.Vector3, reach: number): PaintData }
+
+/** Charred timber's colour (linear), its embers' colour and brightness. */
+const CHAR = { colour: [0.05, 0.04, 0.032], glow: [1, 0.35, 0.08], bright: 6 } as const;
+/** The bakes' cut faces charred: near black-brown in a grain (streaked along the timbers, patchy on the masonry), its
+ * embers glowing while the house burns (the mesh's own PaintData.heat, as the painter reads it; none: cold). One
+ * material for every fallen house. */
+export function charredCore(): THREE.Material {
+  const heat = uniform(0).onObjectUpdate(({ object }) => (object?.userData.paint as PaintData | undefined)?.heat ?? 0);
+  const grain = mx_noise_float(positionWorld.mul(vec3(0.6, 3.2, 0.6))).mul(0.5).add(0.5), patches = mx_noise_float(positionWorld.mul(0.45)).mul(0.5).add(0.5);
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  material.colorNode = vec3(...CHAR.colour).mul(grain.mul(0.7).add(0.5)).mul(patches.mul(0.6).add(0.7));
+  const embers = smoothstep(0.55, 0.9, mx_noise_float(positionWorld.mul(1.7).add(vec3(0, time.mul(0.4), 0)))).mul(heat);
+  material.emissiveNode = vec3(...CHAR.glow).mul(embers.mul(CHAR.bright));
+  return material;
+}
 
 /** The painter on trim sheet `t` (`trim` its description). */
 export function painter(t: TrimTextures, trim: Trim): Painter {
@@ -62,13 +81,13 @@ export function painter(t: TrimTextures, trim: Trim): Painter {
     const wall = paint ? bandOf(trim, paint.wall) : NONE, roof = paint ? bandOf(trim, paint.roof) : NONE;
     return {
       wallA: v2(bands.wallA), wallB: v2(bands.wallB), roof: v2(bands.roof), toWall: v2(wall[0] >= 0 ? wall : bands.wallA), toRoof: v2(roof[0] >= 0 ? roof : bands.roof),
-      wallTint: new THREE.Vector3(...(paint?.wallTint ?? [1, 1, 1])), roofTint: new THREE.Vector3(...(paint?.roofTint ?? [1, 1, 1])), middle: middle.clone(), reach: Math.max(1, reach),
+      wallTint: new THREE.Vector3(...(paint?.wallTint ?? [1, 1, 1])), roofTint: new THREE.Vector3(...(paint?.roofTint ?? [1, 1, 1])), middle: middle.clone(), reach: Math.max(1, reach), heat: 0,
     };
   };
   const none = dataFor({ wallA: NONE, wallB: NONE, roof: NONE }, null, new THREE.Vector3(), 1);
   // (Each value the drawn mesh's own: read from its userData.paint as it draws.)
   const of = <K extends keyof PaintData>(key: K) => uniform(none[key] as never).onObjectUpdate(({ object }) => ((object?.userData.paint as PaintData | undefined) ?? none)[key] as never);
-  const u = { wallA: of('wallA'), wallB: of('wallB'), roof: of('roof'), toWall: of('toWall'), toRoof: of('toRoof'), wallTint: of('wallTint'), roofTint: of('roofTint'), middle: of('middle'), reach: of('reach') } as unknown as Record<'wallA' | 'wallB' | 'roof' | 'toWall' | 'toRoof', THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> }> & Record<'wallTint' | 'roofTint', THREE.Node<'vec3'>> & { middle: THREE.Node<'vec3'> & { xz: THREE.Node<'vec2'> }; reach: THREE.Node<'float'> };
+  const u = { wallA: of('wallA'), wallB: of('wallB'), roof: of('roof'), toWall: of('toWall'), toRoof: of('toRoof'), wallTint: of('wallTint'), roofTint: of('roofTint'), middle: of('middle'), reach: of('reach'), heat: of('heat') } as unknown as Record<'wallA' | 'wallB' | 'roof' | 'toWall' | 'toRoof', THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> }> & Record<'wallTint' | 'roofTint', THREE.Node<'vec3'>> & { middle: THREE.Node<'vec3'> & { xz: THREE.Node<'vec2'> }; reach: THREE.Node<'float'>; heat: THREE.Node<'float'> };
   const v = uv().y, inBand = (b: typeof u.roof) => v.greaterThanEqual(b.x).and(v.lessThanEqual(b.y));
   const onto = (b: typeof u.roof, to: typeof u.roof) => to.x.add(v.sub(b.x).div(b.y.sub(b.x).max(1e-6)).mul(to.y.sub(to.x)));
   const isWallA = inBand(u.wallA), isWallB = inBand(u.wallB), isRoof = inBand(u.roof);

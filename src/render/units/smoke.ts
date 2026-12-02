@@ -57,8 +57,9 @@ export interface Screen { x: number; y: number; radius: number; t: number; until
 const SCREEN = { puffs: 44, from: 12, to: 30, high: 9, buildS: 3, fadeS: 8, rollS: 9, density: 0.8, colour: [0.62, 0.63, 0.62] } as const;
 
 /** A smoke pot: where (the area's frame, m), its smoke's colour (linear), its density and size over SIGNAL's (1 when
- * not given), and whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's). */
-export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean }
+ * not given), whether a fire burns at its foot (a glow, and one of the fires' lights: an overrun roadblock's), and how
+ * high over the ground its foot is, m (a burning house's roof: 0 when not given). */
+export interface Signal { x: number; y: number; colour: readonly number[]; density?: number; size?: number; isBurning?: boolean; z?: number }
 
 /** A puff placed by its caller (the anti-aircraft's flak, trails and bursts: aaReach.ts): where (z above sea level), its
  * size, m, its life share (0 to 1), its colour (linear), density and seed. */
@@ -186,7 +187,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // (A narrow foot widening with height; billows breaking its edge; each column its own lean, height and turn; thinning
       // into the haze at its top rather than ending in a cap.)
       for (const sg of signals) {
-        const ground = heightAt(sg.x, sg.y), key = sg.x * 0.37 + sg.y * 0.71, big = sg.size ?? 1;
+        const ground = heightAt(sg.x, sg.y) + (sg.z ?? 0), key = sg.x * 0.37 + sg.y * 0.71, big = sg.size ?? 1;
         const lean = COLUMN_LOOK.lean[0] + (COLUMN_LOOK.lean[1] - COLUMN_LOOK.lean[0]) * hash(key, 91);
         const tall = COLUMN_LOOK.tall[0] + (COLUMN_LOOK.tall[1] - COLUMN_LOOK.tall[0]) * hash(key, 92), life = SIGNAL.life * tall;
         const turn = (hash(key, 93) - 0.5) * 2 * COLUMN_LOOK.turn, c = Math.cos(turn), sn = Math.sin(turn);
@@ -242,7 +243,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // The fires at the burning smoke pots' feet, for as long as they stand.
       for (const sg of signals) {
         if (!sg.isBurning || g >= 64) continue;
-        const ground = heightAt(sg.x, sg.y), key = sg.x * 0.37 + sg.y * 0.71, flick = 0.75 + 0.25 * Math.sin(time * 17 + key) * Math.sin(time * 7.3 + key * 2);
+        const ground = heightAt(sg.x, sg.y) + (sg.z ?? 0), key = sg.x * 0.37 + sg.y * 0.71, flick = 0.75 + 0.25 * Math.sin(time * 17 + key) * Math.sin(time * 7.3 + key * 2);
         m.compose(p.set(sg.x, ground + 2, -sg.y), camera.quaternion, s.setScalar((7 + 2 * flick) * (sg.size ?? 1)));
         glows.setMatrixAt(g, m);
         glowAmt[g++] = flick;
