@@ -47,12 +47,11 @@ export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
  * width, m. */
 export type RoadSeg = readonly [number, number, number, number, number];
 
-/** The most stretches changed (cut and added together): two uniform arrays in all, the ground's fragment stage being at
- * its 12 uniform buffers' limit. */
+/** The most stretches changed (cut and added together), in one uniform array: the ground's fragment stage has room
+ * for one more uniform buffer under WebGPU's 12. */
 const SEGS = 40;
-const far = () => new THREE.Vector4(1e7, 1e7, 1e7, 1e7);
-/** Each stretch's ends (x, y, x, y), and its half width and whether it adds (1) or cuts (0) road. */
-const ends = uniformArray(Array.from({ length: SEGS }, far), 'vec4'), sides = uniformArray(Array.from({ length: SEGS }, () => new THREE.Vector4()), 'vec4');
+/** Each stretch as two entries: its ends (x, y, x, y), then its half width and whether it adds (1) or cuts (0) road. */
+const segs = uniformArray(Array.from({ length: 2 * SEGS }, (_, k) => (k % 2 ? new THREE.Vector4() : new THREE.Vector4(1e7, 1e7, 1e7, 1e7))), 'vec4');
 /** The box round every stretch, (x0, y0, x1, y1): outside it, nothing is looked at. */
 const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
 
@@ -63,7 +62,7 @@ export function paintRoad(cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] 
   const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7), all = [...cut.map(q => [q, 0] as const), ...add.map(q => [q, 1] as const)];
   if (all.length > SEGS) console.warn(`roads: ${all.length} stretches changed, past ${SEGS}`);
   for (let k = 0; k < SEGS; k++) {
-    const e = (ends.value as THREE.Vector4[])[k]!, w = (sides.value as THREE.Vector4[])[k]!, it = all[k];
+    const e = (segs.value as THREE.Vector4[])[2 * k]!, w = (segs.value as THREE.Vector4[])[2 * k + 1]!, it = all[k];
     if (!it) { e.set(1e7, 1e7, 1e7, 1e7); w.set(0, 0, 0, 0); continue; }
     const [q, isAdd] = it;
     e.set(q[0], q[1], q[2], q[3]);
@@ -79,7 +78,7 @@ const changedPaint = Fn(([east, north]: [F, F]) => {
   If(east.greaterThan(paintBox.x).and(east.lessThan(paintBox.z)).and(north.greaterThan(paintBox.y)).and(north.lessThan(paintBox.w)), () => {
     const at = vec2(east, north);
     for (let k = 0; k < SEGS; k++) {
-      const q = ends.element(k) as unknown as THREE.Node<'vec4'>, w = sides.element(k) as unknown as THREE.Node<'vec4'>, a = q.xy, span = q.zw.sub(a);
+      const q = segs.element(2 * k) as unknown as THREE.Node<'vec4'>, w = segs.element(2 * k + 1) as unknown as THREE.Node<'vec4'>, a = q.xy, span = q.zw.sub(a);
       const f = at.sub(a).dot(span).div(span.dot(span).max(1)).clamp(0, 1), d = at.sub(a.add(span.mul(f))).length().sub(w.x);
       // (Each stretch's distance kept as a cut's or an add's by its flag.)
       cut.assign(cut.min(select(w.y.greaterThan(0.5), float(1e6), d)));
