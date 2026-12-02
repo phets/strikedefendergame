@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, vec2, vec3 } from 'three/tsl';
+import { clamp, float, fwidth, int, ivec2, mix, mx_noise_float, select, smoothstep, texture, textureLoad, uniform, uniformArray, vec2, vec3, Fn, If } from 'three/tsl';
 import { BATTLE_LOOK } from '../look/battleLook';
 import type { PatchFile } from './patchGround';
 import { waterSurface } from './waterLook';
@@ -43,6 +43,51 @@ export function edgeTextures(p: PatchFile, roads: Uint8Array, water: Uint8Array)
 /** What the ground's textures give the hard features: its soil, gravel, asphalt, grass and yard colours there. */
 export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
 
+/** A stretch of road paint changed by the picture (bridgeSpans.ts): its ends (x, y, m, the area's frame) and half
+ * width, m. */
+export type RoadSeg = readonly [number, number, number, number, number];
+
+/** The most stretches changed (cut and added together), in one uniform array: the ground's fragment stage has room
+ * for one more uniform buffer under WebGPU's 12. */
+const SEGS = 40;
+/** Each stretch as two entries: its ends (x, y, x, y), then its half width and whether it adds (1) or cuts (0) road. */
+const segs = uniformArray(Array.from({ length: 2 * SEGS }, (_, k) => (k % 2 ? new THREE.Vector4() : new THREE.Vector4(1e7, 1e7, 1e7, 1e7))), 'vec4');
+/** The box round every stretch, (x0, y0, x1, y1): outside it, nothing is looked at. */
+const paintBox = uniform(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
+
+/** The road paint changed: `cut`, the stretches whose baked paint is left out (a bridge's deck drawn over it, or a road
+ * the bake drew on another line); `add`, stretches painted as a road (that road on its right line). None: the baked
+ * paint as it is. */
+export function paintRoad(cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] = []): void {
+  const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7), all = [...cut.map(q => [q, 0] as const), ...add.map(q => [q, 1] as const)];
+  if (all.length > SEGS) console.warn(`roads: ${all.length} stretches changed, past ${SEGS}`);
+  for (let k = 0; k < SEGS; k++) {
+    const e = (segs.array as THREE.Vector4[])[2 * k]!, w = (segs.array as THREE.Vector4[])[2 * k + 1]!, it = all[k];
+    if (!it) { e.set(1e7, 1e7, 1e7, 1e7); w.set(0, 0, 0, 0); continue; }
+    const [q, isAdd] = it;
+    e.set(q[0], q[1], q[2], q[3]);
+    w.set(q[4], isAdd, 0, 0);
+    box.set(Math.min(box.x, q[0] - q[4], q[2] - q[4]), Math.min(box.y, q[1] - q[4], q[3] - q[4]), Math.max(box.z, q[0] + q[4], q[2] + q[4]), Math.max(box.w, q[1] + q[4], q[3] + q[4]));
+  }
+}
+
+/** Where the picture changes the road paint at (`east`, `north`): how much of the baked paint is cut and how much road
+ * is added (0 to 1), both 0 outside the stretches' box. */
+const changedPaint = Fn(([east, north]: [F, F]) => {
+  const cut = float(1e6).toVar(), add = float(1e6).toVar();
+  If(east.greaterThan(paintBox.x).and(east.lessThan(paintBox.z)).and(north.greaterThan(paintBox.y)).and(north.lessThan(paintBox.w)), () => {
+    const at = vec2(east, north);
+    for (let k = 0; k < SEGS; k++) {
+      const q = segs.element(2 * k) as unknown as THREE.Node<'vec4'>, w = segs.element(2 * k + 1) as unknown as THREE.Node<'vec4'>, a = q.xy, span = q.zw.sub(a);
+      const f = at.sub(a).dot(span).div(span.dot(span).max(1)).clamp(0, 1), d = at.sub(a.add(span.mul(f))).length().sub(w.x);
+      // (Each stretch's distance kept as a cut's or an add's by its flag.)
+      cut.assign(cut.min(select(w.y.greaterThan(0.5), float(1e6), d)));
+      add.assign(add.min(select(w.y.greaterThan(0.5), d, float(1e6))));
+    }
+  });
+  return vec2(inside(cut), inside(add));
+});
+
 /** An edge's coverage: 1 inside (`d` < 0), 0 outside, about a pixel wide across the line. */
 const inside = (d: F): F => { const aa = fwidth(d).mul(0.75).add(0.01); return smoothstep(aa, aa.negate(), d); };
 
@@ -68,7 +113,10 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const water = waterSurface(east, north, waterEdge);
   color = mix(color, water.color, inside(waterEdge));
   // Roads: a verge of trodden, drier grass 1 m wide (not a drawn band), then the surface by kind.
-  const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge);
+  // (The baked paint cut where a bridge's deck or a road's right line takes its place, and painted where that road's
+  // right line runs: paintRoad.)
+  const changed = changedPaint(east, north) as unknown as THREE.Node<'vec2'>;
+  const roadEdge = roadD.sub(roadH), onRoad = inside(roadEdge).mul(changed.x.oneMinus()).max(changed.y);
   color = mix(color, color.mul(vec3(1.04, 0.98, 0.82)), inside(roadEdge.sub(1)).mul(onRoad.oneMinus()).mul(0.7));
   // A farm track or a concrete one: the ground's own grass, trodden a little darker; its ruts or strips are geometry
   // along the track's line (tracks.ts: the distance field, 2 m a sample, pinched them into ovals).
@@ -78,7 +126,8 @@ export function hardEdges(e: EdgeTextures, p: PatchFile, east: F, north: F, base
   const patches = smoothstep(float(0.1), float(0.4), mx_noise_float(vec3(east.div(6), north.div(6), 81)));
   const asphalt = mix(s.asphalt.mul(0.55).mul(patches.mul(0.25).add(0.85)), s.soil.mul(0.7), smoothstep(float(-0.35), float(-0.02), roadEdge).mul(0.6));
   // (The painted model (battleLook.ts): every road one clean white paint, as the table's.)
-  const surface = BATTLE_LOOK === 'painted' ? s.asphalt : select(kind.equal(int(1)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
+  // (A road the picture adds is asphalt, whatever the baked kind under it.)
+  const surface = BATTLE_LOOK === 'painted' ? s.asphalt : select(kind.equal(int(1)).or(changed.y.greaterThan(0.5)), asphalt, select(kind.equal(int(3)), track, select(kind.equal(int(4)), concrete, s.gravel)));
   color = mix(color, surface, onRoad);
   // Houses: a drip strip of gravel half a metre round each footprint (from step 6b the gardens and yards are the plots';
   // the lead on step 6: a pale kerb round every house).
