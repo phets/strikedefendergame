@@ -25,12 +25,15 @@ try {
   page.on('console', m => { if (m.type() === 'error') report.errors.push(`console: ${m.text().slice(0, 300)}`); });
   await page.goto(`${pathToFileURL(resolve(file)).href}?${query}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 300000 });
+  // (SETTLE_MS: a wait for the world to be laid in around the place before the shots; the patch is built in steps.)
+  await page.waitForTimeout(Number(process.env.SETTLE_MS ?? 0));
   if (!(await page.evaluate(() => window.__strike.isPaused?.() ?? false))) await page.keyboard.press('KeyP');
   for (const [name, v] of Object.entries(views)) {
     await page.evaluate(c => window.__strike.lookFrom(c), { at: { x: v.x, y: v.y }, az: v.az, el: v.el, dist: v.dist });
     await page.mouse.move(W - 4, 4);
     for (const t of AT) {
-      await page.evaluate(([n, s]) => { window.__landmarks.fall(n); window.__landmarks.at(s); }, [LANDMARK, t]);
+      // (LANDMARK=none: the place as it stands, nothing felled.)
+      if (LANDMARK !== 'none') await page.evaluate(([n, s]) => { window.__landmarks.fall(n); window.__landmarks.at(s); }, [LANDMARK, t]);
       await page.waitForTimeout(1500);
       await page.screenshot({ path: join(out, `${label}-${name}-${t}s.png`) });
       report.shots.push(`${name}-${t}s`);
