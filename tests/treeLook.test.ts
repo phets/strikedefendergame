@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProgress, type Progress } from '../src/rules/progress';
 import { buyNode, refit, stateOf, treeViewOf, type UnitTree } from '../src/rules/trees';
-import { branchCourse, columnCourses, isBuyable, lockedView, supportOf, lensLook, pressOn, pressStand, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
+import { branchCourse, columnCourses, isAnotherTree, isBuyable, lockedView, neededFirst, supportOf, lensLook, pressOn, pressStand, SAME_TREE_M, stepsOf, tagName, TREE, treeSpots, trunkCourse, type Pickable } from '../src/ui/table/treeLook';
 
 const node = (id: string, price: number) => ({ id, price, sign: 'rounds' });
 /** A made-up HOG tree: standard 100, two nodes a path. */
@@ -143,5 +143,30 @@ describe('the upgrade tree on the chapter table', () => {
       // A column between each lens and the next.
       expect(columnCourses(t, 'a', steps)).toHaveLength(steps - 1);
     }
+  });
+});
+
+describe('a refused press on the tree (the owner’s bug of 2026-12-02: A REARM pressed before SOONER)', () => {
+  it('names the lens to buy first: the standard while it is not owned, else the next node of the same path', () => {
+    // Nothing owned: REARM (a:0) and REARM AGAIN (a:1) both wait on SOONER, the standard.
+    const none = at(rich());
+    expect(pressOn(none, null, A0)).toEqual({ picked: null, buy: null });
+    expect(neededFirst(none, A0)).toEqual(STD);
+    expect(neededFirst(none, { path: 'a', k: 1 })).toEqual(STD);
+    // The standard owned: a:1 waits on a:0.
+    const std = at(buyNode(rich(), T, 'a'));
+    expect(neededFirst(std, { path: 'a', k: 1 })).toEqual(A0);
+    // Nothing is needed first for what is not locked: the next one (buyable, or too dear) or the refit cap.
+    expect(neededFirst(none, STD)).toBeNull();
+    expect(neededFirst(at({ ...buyNode(rich(), T, 'a'), currency: 10 }), A0)).toBeNull();
+    expect(neededFirst(none, REFIT)).toBeNull();
+  });
+
+  it('keeps the same unit’s tree up when its place is measured again a little off (the unit flies in place)', () => {
+    const was = { asset: 'light', at: { x: 0.2, y: 0.9, z: 0.74 } };
+    expect(isAnotherTree(was, 'light', { x: 0.21, y: 0.93, z: 0.74 })).toBe(false);
+    expect(isAnotherTree(was, 'light', { x: 0.2 + SAME_TREE_M * 2, y: 0.9, z: 0.74 })).toBe(true);
+    expect(isAnotherTree(was, 'hog', { x: 0.2, y: 0.9, z: 0.74 })).toBe(true);
+    expect(isAnotherTree(null, 'light', { x: 0.2, y: 0.9, z: 0.74 })).toBe(true);
   });
 });
