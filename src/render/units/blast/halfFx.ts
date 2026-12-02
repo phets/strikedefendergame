@@ -18,6 +18,11 @@ import { cameraFar, cameraNear, float, ivec2, perspectiveDepthToViewZ, screenCoo
 /** The scene the blasts' particle layers are drawn in: no background (its pass clears to nothing), no fog, no light. */
 export const FX_SCENE = new THREE.Scene();
 FX_SCENE.name = 'half-size effects';
+// (Its pass clears to nothing, whatever the renderer's clear colour is when it draws: set as the scene is drawn, the
+// clear read after it, and put back after; set round the whole post chain, something in the frame set it back first.)
+let alphaWas = 1;
+FX_SCENE.onBeforeRender = renderer => { alphaWas = renderer.getClearAlpha(); renderer.setClearAlpha(0); };
+FX_SCENE.onAfterRender = renderer => { renderer.setClearAlpha(alphaWas); };
 
 /** A depth texture to stand in until the scene's pass is made (never drawn: its pass gives its own). */
 const STAND_IN = new THREE.DepthTexture(1, 1);
@@ -42,6 +47,7 @@ export function fxDepthPixel(at: THREE.Node<'vec2'>): THREE.Node<'ivec2'> {
 
 /** The scene's distance from the camera behind this half-size pixel, m (the camera's own near and far). */
 export function sceneDepthBehind(): THREE.Node<'float'> {
+  // (By the pixel's own place in the pass's half-size target: screenUV there is measured against the canvas.)
   const d = textureLoad(fxSceneDepth, fxDepthPixel(vec2(screenCoordinate.xy).floor() as THREE.Node<'vec2'>)).x;
   return perspectiveDepthToViewZ(d, cameraNear, cameraFar).negate() as unknown as THREE.Node<'float'>;
 }

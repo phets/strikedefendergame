@@ -14,7 +14,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { attribute, cameraProjectionMatrix, cameraViewMatrix, cos, float, Fn, fract, max, mix, positionGeometry, select, sin, smoothstep, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, cos, float, Fn, fract, max, mix, positionGeometry, select, sin, smoothstep, uniform, varyingProperty, vec2, vec3, vec4, viewportLinearDepth } from 'three/tsl';
 import { hiddenBehindScene, sceneDepthBehind } from './halfFx';
 
 type N<T extends string = 'float'> = THREE.Node<T>;
@@ -91,10 +91,10 @@ export function setFxFrame(time: number, camera: THREE.PerspectiveCamera, viewH:
 
 /** How much of a card is left where it meets what stands behind it: 0 where the scene's depth is at the card's, 1 a
  * quarter of its width `w` (m) in front, so a card cut by a wood or a roof fades into it instead of a hard, stepped
- * edge (the owner's shots of 2026-11-30). `depth`: the card's own distance from the camera, m. */
-export function softAgainstScene(depth: N, w: N): N {
-  // (The scene's depth read from its own pass: the blasts are drawn apart from it, at half size, halfFx.ts.)
-  const behind = sceneDepthBehind();
+ * edge (the owner's shots of 2026-11-30). `depth`: the card's own distance from the camera, m; `behind` the scene's
+ * there, m: by default the depth of the pass it is drawn in (a card drawn in the scene's own pass, smoke.ts's puffs);
+ * the blasts', drawn apart at half size, read the scene's from its pass (halfFx.ts sceneDepthBehind). */
+export function softAgainstScene(depth: N, w: N, behind: N = viewportLinearDepth.mul(cameraFar.sub(cameraNear)).add(cameraNear)): N {
   // (And faded out as it comes within about one and a half of its widths of the camera: a low camera behind a column
   // looked up through its nearest cards, each a disc wider than the screen's top, their round edges showing, the lead's
   // low orbit views of 2026-11-30.)
@@ -185,7 +185,7 @@ export function particleLayer(scene: THREE.Scene, spec: ParticleSpec) {
   // (Drawn apart from the scene (halfFx.ts), a streak or a layer without a soft edge is hidden by the scene's depth
   // itself.)
   const hidden = hiddenBehindScene(vSoft.x);
-  const fade = select(vSoft.y.greaterThan(0), softAgainstScene(vSoft.x, vSoft.y), hidden);
+  const fade = select(vSoft.y.greaterThan(0), softAgainstScene(vSoft.x, vSoft.y, sceneDepthBehind()), hidden);
   const soft = <T extends N<'float'> | N<'vec3'>>(v: T): T => (spec.soft === false ? (v.mul(hidden) as T) : (v.mul(fade) as T));
   mat.colorNode = soft(shade.rgb);
   mat.opacityNode = soft(shade.a);

@@ -51,7 +51,7 @@ try {
   if (process.env.TRACE) await browser.startTracing(page, { path: join(out, 'trace.json'), categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'disabled-by-default-v8.cpu_profiler', 'gpu', 'disabled-by-default-devtools.timeline.frame'] });
   const t0 = Date.now();
   await page.evaluate(([q, n, r]) => { for (let k = 0; k < n; k++) { const a = k * 2.399, d = k ? 25 + 12 * k : 0; window.__strike.landBurst(q.x + d * Math.cos(a), q.y + d * Math.sin(a), r * (0.8 + 0.1 * (k % 3))); } }, [p, N, RADIUS]);
-  if (process.env.TRACE) { await page.waitForTimeout(2000); await browser.stopTracing(); }
+  if (process.env.TRACE) { await page.waitForTimeout(Number(process.env.TRACE_MS ?? 2000)); await browser.stopTracing(); }
   // (PROBE=1: each frame for 3 s from the bursts: its interval, the layers' JavaScript, the submit, the GPU's time (with
   // ?gputime) and the draws.)
   if (process.env.PROBE_MS) await page.evaluate(ms => { window.__probeMs = ms; }, Number(process.env.PROBE_MS));

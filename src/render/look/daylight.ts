@@ -32,8 +32,8 @@ import { glareOf, glowOutput } from './glare';
 import { laidOver, syncCamera, upsampled } from './fxComposite';
 import { FX_SCENE, useSceneDepth } from '../units/blast/halfFx';
 
-/** The explosions' pass's size, a share of the screen's (halfFx.ts). */
-const FX_SCALE = 0.5;
+/** The explosions' pass's size, a share of the screen's (halfFx.ts; `?fxScale=1` the full size, for the measures and the pictures' before). */
+const FX_SCALE = Number(new URLSearchParams(globalThis.location?.search ?? '').get('fxScale') ?? 0.5);
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
 
@@ -311,7 +311,12 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   return {
     // (For the tests: the last pass's node, and whether the pipeline tone maps it itself.)
     get output() { return { node: pipeline.outputNode, transformed: pipeline.outputColorTransform }; },
-    render: async () => { track(); syncFx(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
+    render: async () => {
+      track(); syncFx();
+      if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); }
+      pipeline.render();
+      viewProjLast.value.copy(viewProj);
+    }, configure,
     setMood: (p, h, g = 0, k = 0) => {
       paused.value = p; hit.value = h; graded.value = g; dip.value = k;
       // (The drain undone by its own amounts, mood()'s saturation and darkening, for the wave board (app.ts).)
