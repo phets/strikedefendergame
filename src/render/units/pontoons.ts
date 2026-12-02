@@ -15,8 +15,9 @@ import * as THREE from 'three/webgpu';
  * its hull's depth; and its rocking (its rise, m, its roll and pitch, rad, and their period, s). */
 export const BAY = { length: 6.8, width: 8, deck: 0.35, freeboard: 0.6, seam: 0.35, hull: 0.9, rise: 0.06, roll: 0.012, pitch: 0.008, period: 4.2 } as const;
 
-/** The ramps: their width, m, and how far each runs onto the bank past the water's edge, m. */
-export const RAMP = { width: 4.2, onto: 9 } as const;
+/** The ramps: their width, m, how far each runs onto the bank past the water's edge, m, and the farthest a road's end
+ * on the bank may be for the ramp to run to it, m. */
+export const RAMP = { width: 7, onto: 9, most: 45 } as const;
 
 /** A crossing's line, m (the area's frame: x east, y north), bank to bank. */
 export type Link = readonly (readonly [number, number])[];
@@ -25,7 +26,8 @@ export type Link = readonly (readonly [number, number])[];
 export interface BayPlace { x: number; y: number; turn: number; seed: number }
 
 /** The bays along `link` (one every BAY.length, their middles over water by `isWater`), and the line's last land point
- * at each end (where each ramp starts: the bank's road end, or the last land along the line before the water). */
+ * at each end (where each ramp starts: the bank's road end, the line's own end, when it is within RAMP.most of the
+ * water, or else RAMP.onto onto the bank). */
 export function layBays(link: Link, isWater: (x: number, y: number) => boolean): { bays: BayPlace[]; banks: [readonly [number, number], readonly [number, number]] | null } {
   const lengths = link.slice(1).map((p, k) => Math.hypot(p[0] - link[k]![0], p[1] - link[k]![1])), total = lengths.reduce((a, b) => a + b, 0);
   const at = (d: number): { x: number; y: number; turn: number } => {
@@ -44,8 +46,11 @@ export function layBays(link: Link, isWater: (x: number, y: number) => boolean):
     bays.push({ ...p, seed: k * 0.6180339 % 1 });
   }
   if (!bays.length) return { bays, banks: null };
+  // (The line's ends are the roads' ends on the banks: the ramps run to them, or RAMP.onto past the water if they are
+  // farther.)
   const a = at(Math.max(0, first - BAY.length / 2 - RAMP.onto)), b = at(Math.min(total, last + BAY.length / 2 + RAMP.onto));
-  return { bays, banks: [[a.x, a.y], [b.x, b.y]] };
+  const near = (p: { x: number; y: number }, end: readonly [number, number], d: number) => (d <= RAMP.most ? end : [p.x, p.y] as const);
+  return { bays, banks: [near(a, link[0]!, first - BAY.length / 2), near(b, link[link.length - 1]!, total - last - BAY.length / 2)] };
 }
 
 /** A bay's geometry (three's axes, its length along x, centred, its deck's top at 0): the deck, its two kerbs and the
