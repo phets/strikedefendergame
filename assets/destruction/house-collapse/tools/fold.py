@@ -215,7 +215,9 @@ def bake(variant, ways):
             break
         for pk, dz in off.items():
             SETTLE[pk] = SETTLE.get(pk, 0.0) + dz
-        arm.animation_data_clear(); key_all()
+        stale = arm.animation_data.action                              # (the old keys' action removed, not just let go:
+        arm.animation_data_clear(); bpy.data.actions.remove(stale)     # the export wrote every action, and the game
+        key_all()                                                      # played the first, uncorrected one: a 0.6 m dig)
     print("PETALS", variant, {"_".join(str(x) for x in pk): round(z, 2) for pk, z in sorted(lowest().items())})
     # each bone's quaternions kept in one hemisphere from key to key (a petal turned near 180 degrees flipped sign
     # between keys, and any interpolation that does not take the short way cut through nonsense)
@@ -246,6 +248,9 @@ def bake(variant, ways):
             comp[c].update()
     print("FLIPS", variant, flips)
     bpy.ops.object.mode_set(mode="OBJECT")
+    arm.animation_data.action.name = "collapse"                        # one clip, named as landmarkBakes.ts finds it
+    for a_ in [x for x in bpy.data.actions if x != arm.animation_data.action]:
+        bpy.data.actions.remove(a_)
     arm["about"] = ("The strike game's %s falling (variant %s): its radomes peeled open in four petals each, its masts "
                     "toppled and broken, its drums and huts standing; one skinned mesh, one clip, %d s." % (NODE, variant, SECONDS))
     path = os.path.join(OUT, "collapse_%s.glb" % variant)
