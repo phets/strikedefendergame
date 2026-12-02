@@ -1,0 +1,9 @@
+{
+ "about": "What the strike game's border kit (a video game asset) is made from.",
+ "made": "assets/props/border/tools/paint_border.py and build_border.py: drawn and built here, no download",
+ "concrete": {"what": "the tower's, the posts' and the blocks' concrete", "from": "the house trim sheet (assets/houses: CC0 1.0 sets)"},
+ "measures": [
+  {"what": "the round BT-11 watchtower: about 11 m, a shaft of concrete rings about 1.2 m across, a cabin about 2.7 m across", "from": "the towers' published figures and surviving towers"},
+  {"what": "the border pillar about 1.8 m; the expanded-metal fence about 3.2 m high on concrete posts", "from": "the border's published figures"}
+ ]
+}
