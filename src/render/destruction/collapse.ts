@@ -18,7 +18,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { Footprint } from '../houses/houseShapes';
 import type { TrimTextures } from '../houses/houseMaterial';
 import type { HousePaint, Trim } from '../houses/houseShapes';
-import { bandsOf, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
+import { bandsOf, charredCore, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
 import type { LoosePuff } from '../units/smoke';
 import type { FallenPose } from '../view';
 import { ARCHETYPES, collapsePlan, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
@@ -30,6 +30,7 @@ import { settle, settledMesh } from './settle';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { ringArea } from '../houses/houseShapes';
 import type { StagePose } from './houseStages';
+import type { FirePoint } from '../units/houseFlames';
 import { ONE_BLOW_S, loadStaged, sideOf, stagedClipAt, stagesOf, type StagedBakes, type StagedTimes } from './stagedFalls';
 
 /** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim` leaves those parts out, one cost told from another;
@@ -45,7 +46,8 @@ const DUST = { after: 0.6, s: 10, most: 36, all: 72, least: 6, from: 5, to: 22, 
  * its half reach, m). */
 interface Piece { clip: BoneClip; duration: number; x: number; y: number; z: number; r: number; /** Its fall's start after the building's, s, and the time last posed (-1: never). */ delay: number; shown: number;
   /** Its bake's root (its skinned meshes), and whether it has settled into still meshes (settle.ts). */ root?: THREE.Object3D; isSettled?: boolean;
-  /** A staged bake's stages before the collapse (stagedFalls.ts), and the clip and time last posed. */ stages?: { damaged: BoneClip; burning: BoneClip; posed: string } }
+  /** A staged bake's stages before the collapse (stagedFalls.ts), and the clip and time last posed. */ stages?: { damaged: BoneClip; burning: BoneClip; posed: string };
+  /** A staged bake's fire points (fire_0 the blown wall, fire_1 the crumbling gable, fire_2 the roof's hole). */ fires?: THREE.Object3D[] }
 /** A building down: its pieces' group, its pieces (or its burst, blown apart), when it fell (game time, s) and the time
  * last drawn. */
 interface Down { group: THREE.Group; pieces: Piece[]; burst: Burst | null; t: number; shown: number; /** Its house faces' paint (its look), one an archetype (the painter's one material reads it from each mesh). */ paints?: Map<Archetype, PaintData>; painted?: THREE.Material;
@@ -60,7 +62,9 @@ type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands 
 /** The fallen houses' collapses: their group (in the scene), `sync` (each frame, with the snapshot's fallen and the
  * battle's time), the dust's puffs this frame (for the smoke layer) and how many buildings stand fallen. */
 export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapshot's fallen, the battle's time and the camera's place (three's axes; the farthest pieces past
- * LIVE.most falling at once settle at once). */ sync(fallen: readonly FallenPose[], time: number, eye?: THREE.Vector3, staged?: readonly StagePose[]): void; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
+ * LIVE.most falling at once settle at once). */ sync(fallen: readonly FallenPose[], time: number, eye?: THREE.Vector3, staged?: readonly StagePose[]): void;
+  /** The staged houses' fire points burning this frame (houseFlames.ts), made by sync. */ readonly fires: FirePoint[];
+  /** A staged house's roof hole (the area's frame, m; z its height, three's y), where its smoke rises, or null. */ openingOf(index: number): { x: number; y: number; z: number } | null; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
  * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void> }
 
 /** The materials the bake's two are replaced by: `house`, its faces on the trim sheet; `core`, the cut faces, timbers and
@@ -74,7 +78,7 @@ export interface CollapseLook { house: THREE.Material; core: THREE.Material; /**
  * sheet's), the cut faces, timbers and rubble a broken brick and plaster. */
 export function collapseLook(t: TrimTextures, trim?: Trim, kit?: readonly THREE.BufferGeometry[]): CollapseLook {
   const house = new THREE.MeshStandardNodeMaterial({ map: t.albedo, normalMap: t.normal, roughnessMap: t.orm, aoMap: t.orm, metalness: 0, side: THREE.DoubleSide });
-  const core = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, color: new THREE.Color(0.24, 0.215, 0.19), side: THREE.DoubleSide });
+  const core = charredCore();
   return { house, core, albedo: t.albedo, ...(trim ? { trim, paint: painter(t, trim) } : {}), ...(kit ? { kit } : {}) };
 }
 
@@ -168,8 +172,16 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     }
     for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { hide(index, false); group.remove(down.group); downs.delete(index); }
   };
+  const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
-    group, dust, ready, count: () => downs.size,
+    group, dust, ready, fires, count: () => downs.size,
+    openingOf(index) {
+      const p = downs.get(index)?.pieces.find(q => q.fires?.length);
+      const hole = p?.fires?.find(o => o.name === 'fire_2') ?? p?.fires?.[0];
+      if (!hole) return null;
+      hole.getWorldPosition(spot);
+      return { x: spot.x, y: -spot.z, z: spot.y };
+    },
     sync(fallen, time, eye, stagedList = []) {
       if (!bakes) return;
       if (!isFilling && !OFF.has('pool')) { isFilling = true; fillPool(bakes, pool, look, prime); }
@@ -186,7 +198,13 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
       let dusty = 0;
       for (const down of downs.values()) { const a = time - down.t - DUST.after; if (a >= 0 && a <= DUST.s && down.pieces.length) dusty++; }
       const share = Math.floor(Math.min(DUST.most, DUST.all / Math.max(1, dusty)));
-      for (const down of downs.values()) if (down.staged && !down.staged.isFallen) poseStaged(down, time); else playDown(down, time - down.t, dust, share);
+      fires.length = 0;
+      for (const down of downs.values()) {
+        if (down.staged && !down.staged.isFallen) { poseStaged(down, time); firesOf(down, time, fires); continue; }
+        playDown(down, time - down.t, dust, share);
+        // (A burnt house's pile glowing on, dying out.)
+        if (down.staged?.tB != null) { const heat = Math.max(0, 1 - (time - down.t) / EMBERS.die); down.paints?.forEach(p => { p.heat = heat; }); }
+      }
       // (One piece whose fall is over settled into still meshes a frame: the GPU skins only what falls; past LIVE.most
       // falling at once, the farthest from the camera skip to their piles.)
       if (!OFF.has('settle')) { settleOne(downs.values()); if (eye) capLive(downs.values(), eye); }
@@ -199,6 +217,15 @@ function freeGround(down: Down): void {
   down.group.traverse(o => { if (o.name === 'rubble ground') (o as THREE.Mesh).geometry.dispose(); });
   down.heap?.mound.geometry.dispose();
 }
+
+/** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
+ * its house burns). */
+const FIRES = [{ name: 'fire_0', size: 4, smoulders: false }, { name: 'fire_1', size: 5.5, smoulders: false }, { name: 'fire_2', size: 4.5, smoulders: true }] as const;
+/** A smouldering roof hole's size and strength. */
+const SMOULDER = { size: 2.2, heat: 0.35 } as const;
+
+/** A burning house's embers: how long they take to kindle, and to die out in its pile once it has fallen, s. */
+const EMBERS = { kindle: 2, die: 30 } as const;
 
 /** The most pieces falling (skinned, animated) at once; past them, the farthest from the camera settle straight into
  * their piles, one a frame (a Mk 84 levels a block: four big buildings at once made frames of 17 to 24 ms). */
@@ -333,7 +360,9 @@ function placeStaged(down: Down, house: Footprint, hit: { x: number; y: number }
       stand(down, p, ready, size, base);
       const clipOf = (name: string) => bake.animations.find(c => c.name === name);
       const d = clipOf('damaged'), b = clipOf('burning');
-      if (d && b) down.pieces[down.pieces.length - 1]!.stages = { damaged: boneClip(ready.root, d), burning: boneClip(ready.root, b), posed: '' };
+      const piece = down.pieces[down.pieces.length - 1]!;
+      if (d && b) piece.stages = { damaged: boneClip(ready.root, d), burning: boneClip(ready.root, b), posed: '' };
+      piece.fires = FIRES.map(f => ready.root.getObjectByName(f.name)).filter((o): o is THREE.Object3D => !!o);
     };
     if (k === 0) jobs.soon(job); else jobs.later(job);
   }
@@ -343,6 +372,9 @@ function placeStaged(down: Down, house: Footprint, hit: { x: number; y: number }
 /** A staged building before its fall posed at `time`: its pieces at their stage's clip (only when that changes). */
 function poseStaged(down: Down, time: number): void {
   const first = down.pieces.find(p => p.stages), at = stagedClipAt(down.staged!, time, first?.stages?.damaged.duration ?? 0);
+  // (Its broken insides glowing as it burns: collapsePaint.ts.)
+  const heat = at.clip === 'burning' ? Math.min(1, at.t / EMBERS.kindle) : 0;
+  down.paints?.forEach(p => { p.heat = heat; });
   for (const p of down.pieces) {
     if (!p.stages) continue;
     const clip = p.stages[at.clip], t = Math.min(at.t, clip.duration), key = `${at.clip}${t.toFixed(3)}`;
@@ -351,6 +383,23 @@ function poseStaged(down: Down, time: number): void {
     pose(clip, OFF.has('anim') ? 0 : t);
   }
 }
+
+/** A staged house's fire points burning at `time` into `out`: its roof hole smouldering once damaged, every opening
+ * burning (kindling over EMBERS.kindle s) once it burns. */
+function firesOf(down: Down, time: number, out: FirePoint[]): void {
+  const first = down.pieces.find(p => p.stages), at = stagedClipAt(down.staged!, time, first?.stages?.damaged.duration ?? 0);
+  const burn = at.clip === 'burning' ? Math.min(1, at.t / EMBERS.kindle) : 0;
+  for (const p of down.pieces) for (const o of p.fires ?? []) {
+    const f = FIRES.find(q => q.name === o.name);
+    const heat = Math.max(burn, f?.smoulders ? SMOULDER.heat : 0);
+    if (!f || heat <= 0) continue;
+    o.getWorldPosition(FIRE_AT);
+    out.push({ x: FIRE_AT.x, y: FIRE_AT.y, z: FIRE_AT.z, size: burn > 0 ? f.size * (0.6 + 0.4 * burn) : SMOULDER.size, heat });
+  }
+}
+
+/** A fire point's place, worked out in place. */
+const FIRE_AT = new THREE.Vector3();
 
 /** Where a fall's work goes (houseCollapses' queue): `later` the queue, `soon` ahead of it (a building's first piece),
  * `prime` a new pool clone drawn once, `hide` the house left out. */
@@ -364,6 +413,8 @@ function stand(down: Down, p: CollapsePiece, ready: Prepared, size: BakeSize, ba
   const holder = new THREE.Group();
   const own = down.paints?.get(p.archetype), shared = own ? down.painted : undefined;
   if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
+  // (Its cut faces read its paint too: their embers' heat, charredCore.)
+  if (own) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'core') m.userData.paint = own; });
   // (Its box's middle on the piece's: the L's is off its origin.)
   ready.root.scale.set(p.sx, p.sy, p.sz);
   ready.root.position.set(-size.cx * p.sx, 0, -size.cz * p.sz);

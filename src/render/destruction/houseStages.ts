@@ -26,7 +26,10 @@ const BURNING = { soot: 0.9, heat: 1, kindle: 2, most: 8, colour: [0.045, 0.04, 
 
 /** What the stages need of the scene: a house's damage set (its soot and heat, 0 to 1; false when it is not drawn
  * here), and where a house stands and its roof's top over the ground (null: not drawn here). */
-export interface StageScene { damage(index: number, soot: number, heat: number): boolean; houseAt(index: number): { x: number; y: number; roof: number } | null }
+export interface StageScene { damage(index: number, soot: number, heat: number): boolean; houseAt(index: number): { x: number; y: number; roof: number } | null;
+  /** Whether the house burns in its own flames (houseFlames.ts: its staged bake's openings), so its smoke's foot has no
+   * glow of its own. */
+  hasFlames?(index: number): boolean }
 
 /** The damage stages, kept from frame to frame (the houses set, so each is cleared once it drops out). */
 export function houseStages(scene: StageScene) {
@@ -46,7 +49,7 @@ export function houseStages(scene: StageScene) {
         now.add(st.index);
         if (st.stage !== 'burning') continue;
         const at = scene.houseAt(st.index);
-        if (at) burning.push({ s: { x: at.x, y: at.y, z: at.roof, colour: BURNING.colour, size: BURNING.size * Math.min(1, 0.3 + heat), density: BURNING.density, isBurning: true }, d: Math.hypot(at.x - eye.x, at.y - eye.y) });
+        if (at) burning.push({ s: { x: at.x, y: at.y, z: at.roof, colour: BURNING.colour, size: BURNING.size * Math.min(1, 0.3 + heat), density: BURNING.density, isBurning: !scene.hasFlames?.(st.index) }, d: Math.hypot(at.x - eye.x, at.y - eye.y) });
       }
       // (A house no longer staged, fallen or a new battle: clean again.)
       for (const k of shown) if (!now.has(k)) scene.damage(k, 0, 0);

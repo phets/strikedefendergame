@@ -21,6 +21,7 @@ import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
 import { LAND, type Area } from '../../area/area';
 import { houseStages, type StagePose } from '../destruction/houseStages';
+import { houseFlames, type FirePoint } from '../units/houseFlames';
 import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
 import type { Place } from './patchFiles';
@@ -68,6 +69,8 @@ const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2,
 const NO_FALLEN: readonly FallenPose[] = [];
 /** No building damaged (a snapshot without its stages). */
 const NO_STAGED: readonly StagePose[] = [];
+/** No house burning in its own flames. */
+const NO_FIRES: readonly FirePoint[] = [];
 /** The camera's least height over the ground under it, m (the stand-in view's). */
 const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
@@ -227,7 +230,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // and smoke.ts.
   const fire = unitFire();
   // The houses' damage stages short of their fall: soot, fire in the windows, smoke from the roof (houseStages.ts).
-  const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => look.houseAt(k) });
+  // (The smoke from a staged house's roof hole, and no glow of its own where its flames burn: houseFlames.ts.)
+  const opening = (k: number) => { const o = look.collapses?.openingOf(k); return o ? { x: o.x, y: o.y, roof: Math.max(0, o.z - heightAt(o.x, o.y)) } : null; };
+  const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
+  const sheets = await blastSheets(renderer), flames = houseFlames(scene, sheets.flame);
   /** The buildings fallen, by index (made again only when the snapshot's list changes). */
   let fallenFor: readonly FallenPose[] | null = null;
   const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
@@ -286,7 +292,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
   const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
-  const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
+  const boom = booms(scene, heightAt, sheets, isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
@@ -650,6 +656,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
       // (Their smoke with the posts': the list is made afresh each frame by updatePosts.)
       for (const sg of houseDamage.signals) postSignals.push(sg);
+      flames.update(look.collapses?.fires ?? NO_FIRES, performance.now() / 1000, cam);
       // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
       const fallenNow = s.fallen ?? NO_FALLEN;
       if (fallenNow.length < landmarksSeen) look.standLandmarks();
