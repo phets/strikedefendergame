@@ -9,14 +9,16 @@ import { describe, expect, it } from 'vitest';
 import { LANDMARK_BAKES, fallOf } from '../../src/render/destruction/landmarkBakes';
 
 describe('landmark bakes', () => {
-  it("name 3D Models' eight bakes, the Soviet station left to sink", () => {
+  it("name 3D Models' eleven bakes, every one in the assets the packer copies: every summit building its own collapse", () => {
     const all = Object.values(LANDMARK_BAKES).flatMap(m => Object.values(m));
-    expect(all.sort()).toEqual(['andreasberg-church', 'brocken-moschee', 'brocken-oldtower', 'brocken-post', 'brocken-station', 'brocken-weather', 'brocken-wolkenhaeuschen', 'geisa-church']);
-    expect(LANDMARK_BAKES['patch-brocken']!['summit:gru']).toBeUndefined();
+    expect(all.sort()).toEqual(['andreasberg-church', 'brocken-gru', 'brocken-hvamast', 'brocken-moschee', 'brocken-newtower', 'brocken-oldtower', 'brocken-post', 'brocken-station', 'brocken-weather', 'brocken-wolkenhaeuschen', 'geisa-church']);
+    for (const bake of all) for (const v of ['a', 'b', 'c']) expect(existsSync(`assets/destruction/house-collapse/landmarks/${bake}/collapse_${v}.glb`)).toBe(true);
+    // (The summit's model's every building, its gate and wall apart, falls in its own collapse: none left to sink.)
+    for (const n of ['gru', 'hvamast', 'moschee', 'newtower', 'oldtower', 'post', 'station', 'weather', 'wolkenhaeuschen']) expect(LANDMARK_BAKES['patch-brocken']![`summit:${n}`]).toBe(`brocken-${n}`);
   });
 
   it('fall one of a, b and c by the name, the same every time, and not all the same', () => {
-    const names = ['church', 'summit:station', 'summit:post', 'summit:weather', 'summit:moschee', 'summit:wolkenhaeuschen', 'summit:oldtower'];
+    const names = ['church', 'summit:station', 'summit:post', 'summit:weather', 'summit:moschee', 'summit:wolkenhaeuschen', 'summit:oldtower', 'summit:newtower', 'summit:hvamast', 'summit:gru'];
     for (const n of names) expect(fallOf(n)).toBe(fallOf(n));
     expect(new Set(names.map(fallOf)).size).toBeGreaterThan(1);
   });
