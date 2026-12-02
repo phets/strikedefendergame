@@ -133,6 +133,16 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
+  // The landmarks' own collapses (assets/destruction/house-collapse/landmarks: the Martini-Kirche, Geisa's church, the
+  // Brocken's buildings), baked as the houses' and each with its far level (`_far`), copied as they are.
+  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower']) {
+    for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
+      const from = `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, out = `packed/destruction/landmarks/${n}_${v}.glb`;
+      mkdirSync(dirname(out), { recursive: true });
+      copyFileSync(from, out);
+      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    }
+  }
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);

@@ -29,7 +29,7 @@ HOUSE, OUT = a[0], a[1]
 CHUNKS = int(a[2]) if len(a) > 2 else 0                              # 0: by the walls' area
 TRIM = os.environ.get("TRIM", "assets/houses/trim.json")              # the trim sheet's spec (its strips' rectangles)
 VARIANTS = a[3] if len(a) > 3 else "abc"
-FPS, SECONDS, STEP = 30, 5, 2
+FPS, SECONDS, STEP = 30, int(os.environ.get("SECONDS", 5)), 2                 # (SECONDS=8: a tall tower, all landed by the end)
 NEIGHBOUR = 15.0                                                      # the neighbours' middles, m along the row (x)
 WALL, ROOF = 0.4, 0.25                                                # the solid's thicknesses, m
 os.makedirs(OUT, exist_ok=True)
@@ -43,7 +43,8 @@ def fresh():
     global ARCH
     ARCH = {"kind": h.get("kind", "house"), "length": float(h.get("length", 12.0)), "depth": float(h.get("depth", 10.0)),
             "eave": float(h.get("eave", 6.0)), "roof": h.get("roof", "gable"), "pitch": float(h.get("pitch", 45.0)),
-            "outline": [tuple(p) for p in h.get("outline", [(-6, -5), (6, -5), (6, 5), (-6, 5)])]}
+            "outline": [tuple(p) for p in h.get("outline", [(-6, -5), (6, -5), (6, 5), (-6, 5)])],
+            "ridge": float(h.get("ridge", 1e9))}
     return h
 
 
@@ -53,7 +54,7 @@ def solid(h):
     bm = bmesh.new(); bm.from_mesh(h.data); bm.normal_update()
     top = max(v.co.z for v in bm.verts)
     eave = ARCH["eave"]
-    roof = [f for f in bm.faces if f.calc_center_median().z > eave - 0.7 and f.normal.z > 0.15 and
+    roof = [f for f in bm.faces if eave - 0.7 < f.calc_center_median().z < ARCH["ridge"] + 0.2 and f.normal.z > 0.15 and
             (f.normal.z < 0.97 or ARCH["roof"] == "flat")]
     global ROOF
     ROOF = bpy.data.meshes.new("roof_src")
@@ -61,6 +62,8 @@ def solid(h):
     keep = {f.index for f in roof}
     bmesh.ops.delete(rb_, geom=[f for f in rb_.faces if f.index not in keep], context="FACES")
     rb_.to_mesh(ROOF); rb_.free()
+    for m in h.data.materials:                                        # (its material: the tiles keep the roof's look)
+        ROOF.materials.append(m)
     bmesh.ops.delete(bm, geom=roof, context="FACES")
     bm.to_mesh(h.data); bm.free(); bm = bmesh.new()
     m = h.modifiers.new("s", "SOLIDIFY"); m.thickness = WALL; m.offset = -1.0; m.use_even_offset = True
@@ -278,7 +281,8 @@ def roof_tiles_of_roof():
         me = bpy.data.meshes.new("tile_%03d" % k); t.to_mesh(me); t.free()
         if not me.vertices:
             continue
-        for m in (bpy.data.materials["house"], core_material()):
+        own = [m for m in ROOF.materials if m.name not in ("core", "timber")]
+        for m in (own[0] if own else bpy.data.materials["house"], core_material()):
             me.materials.append(m)
         c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
         me.transform(Matrix.Translation(-c))
@@ -381,7 +385,7 @@ def simulate(chunks, variant, top):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -1.0)); g = bpy.context.object; g.name = "ground"
     g.scale = (300, 300, 2.0)                                         # a thick slab: the pieces never pass through
     bpy.ops.rigidbody.object_add(type="PASSIVE"); g.rigid_body.friction = 0.9; g.rigid_body.collision_shape = "BOX"
-    for x in (-(ARCH["length"] / 2 + 9.0), ARCH["length"] / 2 + 9.0):                                 # the row's neighbours, gable to gable, 3 m off:
+    for x in ((-(ARCH["length"] / 2 + 9.0), ARCH["length"] / 2 + 9.0) if os.environ.get("NEIGHBOURS", "1") != "0" else ()):   # the row's neighbours (NEIGHBOURS=0: a building alone, the Brocken's), 3 m off:
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 4.5)); nb = bpy.context.object   # what lands on them
         nb.name = "neighbour"; nb.scale = (12.0, 10.0, 9.0)                                   # stays on them
         bpy.ops.rigidbody.object_add(type="PASSIVE"); nb.rigid_body.collision_shape = "BOX"; nb.rigid_body.friction = 0.8
@@ -398,7 +402,15 @@ def simulate(chunks, variant, top):
         rb.friction = 0.8; rb.restitution = 0.05; rb.collision_margin = 0.005
         rb.linear_damping = 0.4; rb.angular_damping = 0.4
         ob.select_set(False)
-    # the charge (b) and the shell's hit (c): a force field's pulse over the first five frames
+    # the charge (b) and the shell's hit (c): a force field's pulse over the first five frames; a small building (under
+    # 40 m2: a garage, a shed) is blown apart in every variant, nothing left standing (the lead's call)
+    area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
+    small = area < 40.0
+    if small and variant == "a":
+        bpy.ops.object.effector_add(type="FORCE", location=(0.0, 0.0, 0.3)); f = bpy.context.object
+        f.field.use_max_distance = True; f.field.distance_max = 8.0; f.field.flow = 0.0
+        for fr, k in ((1, 1.0), (5, 1.0), (6, 0.0)):
+            f.field.strength = 1.2e6 * k; f.keyframe_insert(data_path="field.strength", frame=fr)
     if variant in "bc":
         if variant == "b":
             bpy.ops.object.effector_add(type="FORCE", location=(0.0, 0.0, 1.5)); f = bpy.context.object
@@ -410,8 +422,7 @@ def simulate(chunks, variant, top):
             f.field.use_max_distance = True; f.field.distance_max = 10.0      # street: in a row, the gables touch)
             peak = 2.0e6
         f.field.flow = 0.0
-        area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
-        peak *= min(1.0, area / 120.0)                                # a garage or a shed is pushed as lightly as it weighs
+        peak = 1.2e6 if small else peak * min(1.0, area / 120.0)      # (a mid-sized house pushed as lightly as it weighs)
         for fr, k in ((1, 1.0), (5, 1.0), (6, 0.0)):                  # positive strength: away from the field's place
             f.field.strength = peak * k; f.keyframe_insert(data_path="field.strength", frame=fr)
     return 0.0
@@ -464,7 +475,8 @@ def skin(chunks, frames, variant):
         b = arm_d.edit_bones.new(ob.name); b.head = rest[ob].translation; b.tail = rest[ob].translation + Vector((0, 0, 0.3))
     bpy.ops.object.mode_set(mode="OBJECT")
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); dl = bm.verts.layers.deform.verify()
-    mats = [bpy.data.materials["house"] if "house" in bpy.data.materials else core_material(), core_material()]
+    own = [m for m in bpy.data.materials if m.name not in ("core", "timber", "g") and not m.name.startswith("Material")]
+    mats = [own[0] if own else core_material(), core_material()]      # the building's own material (a house's `house`)
     for gi, ob in enumerate(chunks):
         t = bmesh.new(); t.from_mesh(ob.data); t.transform(rest[ob])
         tuv = t.loops.layers.uv.get("UVMap")
@@ -477,7 +489,7 @@ def skin(chunks, frames, variant):
             except ValueError:
                 continue
             src = ob.data.materials[f.material_index].name if f.material_index < len(ob.data.materials) else "core"
-            nf.material_index = 0 if src.startswith("house") else 1
+            nf.material_index = 0 if src not in ("core", "timber") else 1
             for l_new, l_old in zip(nf.loops, f.loops):
                 l_new[uv].uv = l_old[tuv].uv if tuv is not None else (0.0, 0.0)
         t.free()
@@ -511,6 +523,8 @@ def export(chunks, variant, frames):
             bpy.data.objects.remove(o)
     chunks = [body]
     root = arm
+    if os.environ.get("TURN"):                                        # a building baked lying along +X turned back to
+        arm.rotation_euler = (0, 0, math.radians(float(os.environ["TURN"])))   # its own bearing (the church: 12.2 degrees)
     root["about"] = ("The strike game's building-collapse prototype, variant %s: a 12 x 10 m two-storey gabled house in "
                      "%d pieces as one skinned mesh, a bone per piece, baked from Bullet; one animation, %d fps, %d s; "
                      "the last frame is the rubble pile. The house's faces carry the trim sheet's uvs (material "

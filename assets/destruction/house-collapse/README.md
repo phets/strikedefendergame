@@ -100,6 +100,40 @@ meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack cop
 The shed hardly breaks: its few large planks fold and the core shows. A small timber building may be better blown
 over, or simply gone, than baked.
 
+## The landmarks
+
+`landmarks/<name>/collapse_<v>.glb` and `collapse_<v>_far.glb`: each landmark's own collapse, in place of the ruin heaped
+from the rubble kit. They are baked as the houses are: one skinned mesh, the landmark's own material and `core`, one
+clip `collapse`, meshopt. Each far level comes from `tools/far_lod.mjs`, which drops most of the rubble, merges cells
+that move together, drops inner faces and simplifies (a quarter to a third of the triangles).
+
+- **Prepared** by `tools/prep_*.py`: a landmark's node, its world placement applied, in the bake's frame (Blender's x
+  east, y north, z up). The origin is where the game stands the node.
+- **Tagged** with the measures `collapse.py` reads: kind, eave, roof, pitch, ridge and outline.
+- **Baked alone:** the Brocken's buildings stand alone on the summit, so their bake has no neighbours
+  (`NEIGHBOURS=0`).
+
+| Name | What | Pieces | Triangles | File | Far | How |
+|---|---|---|---|---|---|---|
+| `andreasberg-church` | the Martini-Kirche, Sankt Andreasberg | 270 | 11,860 | 579–589 KB | 267–301 KB | its church node, turned to run along +X (`prep_church.py`), the rig turned back (`TURN=12.24`) |
+| `geisa-church` | Geisa's parish church | 228 | 13,996 | 627–632 KB | 298–318 KB | its middle level (`prep_geisa.py`): the near one cut into 38–64k triangles; the hall with its east end as the outline, the tower broken by its cells |
+| `brocken-station` | the Brocken station (1924) | 255 | 7,924 | 540–542 KB | 340–348 KB | `prep_landmark.py`, eave 4.5 m, hipped |
+| `brocken-post` | the Deutsche Post building | 176 | 9,633 | 431–439 KB | 231–237 KB | eave 8 m, flat |
+| `brocken-weather` | the weather station (1939) | 197 | 15,307 | 557–566 KB | 297–302 KB | a tower, eave 24 m, flat |
+| `brocken-moschee` | the Stasi radio intelligence building | 239 | 19,358 | 691–696 KB | 373–376 KB | eave 10.5 m, flat, its radome |
+| `brocken-wolkenhaeuschen` | the stone hut (1736) | 132 | 3,136 | 265–268 KB | 195–199 KB | eave 3.5 m, hipped; small, so blown apart |
+| `brocken-oldtower` | the old TV tower (1936/37, cut 1948) | 213 | 33,603 | 832–838 KB | 396–400 KB | a tower kept whole to its top (`roof: none`: its flat roof as light tiles flew 115 m), 8 s (`SECONDS=8`) |
+
+To make one again:
+```
+blender -b --factory-startup -P assets/destruction/house-collapse/tools/prep_landmark.py -- assets/landmarks/brocken-1985/brocken.glb station <prep .glb> '{"kind": "station", "eave": 4.5, "ridge": 9.0, "roof": "hip"}'
+NEIGHBOURS=0 blender -b --factory-startup -P assets/destruction/house-collapse/tools/collapse.py -- <prep .glb> <out dir> 0 abc
+node assets/destruction/house-collapse/tools/merge_anim.mjs <out dir>/collapse_a.glb <out dir>/collapse_b.glb <out dir>/collapse_c.glb
+npx gltf-transform meshopt <out dir>/collapse_a.glb <out dir>/collapse_a.glb --level high   (and b, c)
+node assets/destruction/house-collapse/tools/far_lod.mjs <out dir>/collapse_a.glb <out dir>/collapse_b.glb <out dir>/collapse_c.glb
+npx gltf-transform meshopt <out dir>/collapse_a_far.glb <out dir>/collapse_a_far.glb --level high   (and b, c)
+```
+
 ## Making it again
 
 ```
