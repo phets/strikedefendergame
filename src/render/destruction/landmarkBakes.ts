@@ -1,21 +1,26 @@
 /**
  * The landmarks' own collapses (in the strike video game; 3D Models' bakes of 2026-12-02, models/landmark-collapses):
  * Geisa's church, the Martini-Kirche and the Brocken summit's buildings, each baked as the houses are (one skinned mesh
- * in the landmark's own material and `core`, one clip `collapse`, three falls a, b and c), in place of the sinking and
+ * on the houses' trim sheet and `core`, one clip `collapse`, three falls a, b and c), in place of the sinking and
  * the rubble-kit ruin (landmarkFall.ts keeps those for a landmark without one). A landmark's fall is one of its three,
  * chosen by its name, so the same battle draws the same; it stands where the landmark stands (each bake's origin is its
  * node's own, in the world's axes), plays from the fall's time (boneClip.ts) and is left still once done (settle.ts).
+ * Its faces are drawn as a fallen house's are (collapsePaint.ts, #387): the bake's wall and roof strips moved onto the
+ * strips and tints of the landmark's own look (LANDMARK_PAINT: the church's stone and slate, the tower's brown boards),
+ * sooted toward its middle.
  *
  * @module
  */
 
 import * as THREE from 'three/webgpu';
-import { float, materialColor, mix, mx_noise_float, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
+import { houseUvs, type CollapseLook } from './collapse';
+import { bandsOf } from './collapsePaint';
+import type { HousePaint } from '../houses/houseShapes';
 
 /** The bakes by patch and landmark name (landmarkFall.ts's names: `church`, `summit:<node>`), under
  * packed/destruction/landmarks as `<bake>_<v>.glb`. */
@@ -24,6 +29,22 @@ export const LANDMARK_BAKES: Readonly<Record<string, Readonly<Record<string, str
   'patch-andreasberg': { church: 'andreasberg-church' },
   // (The Brocken's summit; its Soviet station, `gru`, has no bake: it sinks.)
   ...Object.fromEntries(['patch-brocken'].map(p => [p, Object.fromEntries(['station', 'post', 'weather', 'moschee', 'wolkenhaeuschen', 'oldtower'].map(n => [`summit:${n}`, `brocken-${n}`]))])),
+};
+
+/** Each bake's look on the houses' trim sheet: its walls' and roof's strips and tints (linear ratios), as near the
+ * landmark's own textures as the sheet goes. */
+export const LANDMARK_PAINT: Readonly<Record<string, HousePaint>> = {
+  // (Geisa's church: its red-brown sandstone and grey slate.)
+  'geisa-church': { wall: 'plinth_stone', roof: 'roof_slate', wallTint: [0.92, 0.66, 0.55], roofTint: [0.85, 0.88, 0.95] },
+  // (The Martini-Kirche: pale yellow weatherboarding under orange-red clay.)
+  'andreasberg-church': { wall: 'wall_planks_rough', roof: 'roof_clay', wallTint: [1.25, 1.1, 0.62], roofTint: [1.05, 0.9, 0.8] },
+  // (The Brocken's: the dark boarded towers and blocks, the granite station and hut, the post's concrete.)
+  'brocken-station': { wall: 'plinth_stone', roof: 'roof_slate', wallTint: [0.8, 0.8, 0.82], roofTint: [0.7, 0.72, 0.75] },
+  'brocken-post': { wall: 'wall_concrete_block', roof: 'roof_felt', wallTint: [0.95, 0.94, 0.9], roofTint: [1, 1, 1] },
+  'brocken-weather': { wall: 'wall_barn_boards', roof: 'roof_felt', wallTint: [0.55, 0.4, 0.3], roofTint: [1, 1, 1] },
+  'brocken-moschee': { wall: 'wall_barn_boards', roof: 'roof_felt', wallTint: [0.5, 0.45, 0.4], roofTint: [1, 1, 1] },
+  'brocken-wolkenhaeuschen': { wall: 'plinth_stone', roof: 'roof_slate', wallTint: [0.85, 0.82, 0.78], roofTint: [0.8, 0.8, 0.85] },
+  'brocken-oldtower': { wall: 'wall_barn_boards', roof: 'roof_felt', wallTint: [0.72, 0.48, 0.34], roofTint: [1, 1, 1] },
 };
 
 /** A seeded choice among a, b and c by the landmark's name. */
@@ -35,67 +56,43 @@ export function fallOf(name: string): 'a' | 'b' | 'c' {
 
 /** A baked fall ready: its clone (drawn under the ground until the fall, its pipeline built then), its clip bound to
  * its bones, its length, s, and its bake (to make it again after it settles). */
-export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean; gltf: GLTF }
-
-/** Each landmark's sooted own material, for standing its fall again (standBaked). */
-export const ownOf = new Map<string, THREE.Material | null>();
+export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean; gltf: GLTF; middle: THREE.Vector3; reach: number; paint: HousePaint | null }
 
 /** How far under the ground a fall waits, m. */
 const UNDER = 5000;
 
-/** The landmark's own material for its fall: the standing model's material of the bake's name (the level the bake was
- * cut from: Geisa's file holds three), else its first; sooted toward its middle (`at`, x, y in the area's frame) within
- * `reach` m, as a fallen house is (collapsePaint.ts). */
-export function sootedOwn(object: THREE.Object3D, name: string, at: { x: number; y: number }, reach: number): THREE.Material | null {
-  let byName: THREE.Material | null = null, first: THREE.Material | null = null;
-  object.traverse(o => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const mt = m.material as THREE.Material;
-    first ??= mt;
-    if (!byName && mt.name === name) byName = mt;
-  });
-  const own = (byName ?? first) as THREE.MeshStandardMaterial | null;
-  if (!own) return null;
-  const sooted = new THREE.MeshStandardNodeMaterial();
-  sooted.copy(own as unknown as THREE.MeshStandardNodeMaterial);
-  const middle = uniform(new THREE.Vector2(at.x, -at.y)), d = vec2(positionWorld.x, positionWorld.z).sub(middle).length().div(Math.max(4, reach));
-  sooted.colorNode = materialColor.mul(mix(float(0.45), float(1), smoothstep(0.1, 1, d.add(mx_noise_float(positionWorld.div(2.3)).mul(0.15)))));
-  return sooted;
-}
-
-/** `gltf`'s fall made ready in `group` in the landmark's own material `own` and `core`, waiting under the ground. */
-function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: THREE.Material): BakedFall | null {
+/** `gltf`'s fall made ready in `group` in `look` (the house collapses' painter and core), painted as `paint` round its
+ * `middle` within `reach` m, waiting under the ground. */
+function made(gltf: GLTF, group: THREE.Group, look: CollapseLook, paint: HousePaint | null, middle: THREE.Vector3, reach: number): BakedFall | null {
   const clip = gltf.animations.find(c => c.name === 'collapse') ?? gltf.animations[0];
   if (!clip) return null;
   const root = cloneSkinned(gltf.scene);
   root.traverse(o => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    if ((m.material as THREE.Material).name === 'core') m.material = core; else if (own) m.material = own;
+    if ((m.material as THREE.Material).name === 'core') { m.material = look.core; return void (m.castShadow = m.receiveShadow = true, m.frustumCulled = false); }
+    // (Its faces on the trim sheet: the shared painter, this landmark's paint read as it draws.)
+    if (look.paint && look.trim) { m.material = look.paint.material; m.userData.paint = look.paint.dataFor(bandsOf(look.trim, houseUvs(gltf.scene)), paint, middle, reach); } else m.material = look.house;
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false;
   });
   root.position.y = -UNDER;
   group.add(root);
-  return { root, clip: boneClip(root, clip), duration: clip.duration, isSettled: false, gltf };
+  return { root, clip: boneClip(root, clip), duration: clip.duration, isSettled: false, gltf, middle, reach, paint };
 }
 
 /** The bakes of `names` (each a landmark's name and its standing object) for `patch`, from `dir`, made ready in `group`
  * as they load: a map from the landmark's name to its fall (missing while it loads, or without a bake). */
-export function landmarkBakes(patch: string, dir: string, names: readonly { name: string; object: THREE.Object3D }[], group: THREE.Group, core: THREE.Material): Map<string, BakedFall> {
+export function landmarkBakes(patch: string, dir: string, names: readonly { name: string; object: THREE.Object3D }[], group: THREE.Group, look: CollapseLook): Map<string, BakedFall> {
   const out = new Map<string, BakedFall>(), bakes = LANDMARK_BAKES[patch] ?? {};
-  ownOf.clear();
   for (const { name, object } of names) {
     const bake = bakes[name];
     if (!bake) continue;
     void gltfLoader().loadAsync(`${dir}/${bake}_${fallOf(name)}.glb`).then(g => {
-      // (The landmark's own material, by the bake's own material's name, so the fall wears its atlas; sooted inward.)
-      const named = g.scene.getObjectsByProperty('isMesh', true).map(o => ((o as THREE.Mesh).material as THREE.Material).name).find(n => n !== 'core') ?? '';
+      // (Sooted toward the landmark's middle, over its reach.)
       object.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(object), c = box.getCenter(new THREE.Vector3()), own = sootedOwn(object, named, { x: c.x, y: -c.z }, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
-      ownOf.set(name, own);
-      const f = made(g, group, own, core);
+      const box = new THREE.Box3().setFromObject(object), c = box.getCenter(new THREE.Vector3());
+      const f = made(g, group, look, LANDMARK_PAINT[bake] ?? null, new THREE.Vector3(c.x, box.min.y, c.z), Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
       if (f) out.set(name, f);
     }, e => console.warn(`landmarks: ${bake} did not load, it sinks: ${String(e)}`));
   }
@@ -111,9 +108,9 @@ export function playBaked(fall: BakedFall, object: THREE.Object3D, t: number): v
   if (t >= fall.duration) { settle(fall.root); fall.isSettled = true; }
 }
 
-/** `fall` back under the ground, unfallen (a new battle): made again from its bake if it had settled. */
-export function standBaked(fall: BakedFall, group: THREE.Group, own: THREE.Material | null, core: THREE.Material): BakedFall {
+/** `fall` back under the ground, unfallen (a new battle): made again from its bake in `look` if it had settled. */
+export function standBaked(fall: BakedFall, group: THREE.Group, look: CollapseLook): BakedFall {
   if (!fall.isSettled) { fall.root.position.y = -UNDER; pose(fall.clip, 0); return fall; }
   group.remove(fall.root);
-  return made(fall.gltf, group, own, core) ?? fall;
+  return made(fall.gltf, group, look, fall.paint, fall.middle, fall.reach) ?? fall;
 }

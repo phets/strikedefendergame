@@ -6,7 +6,8 @@
  */
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LANDMARK_BAKES, fallOf } from '../../src/render/destruction/landmarkBakes';
+import { LANDMARK_BAKES, LANDMARK_PAINT, fallOf } from '../../src/render/destruction/landmarkBakes';
+import { readFileSync } from 'node:fs';
 
 describe('landmark bakes', () => {
   it("name 3D Models' eight bakes, the Soviet station left to sink", () => {
@@ -19,6 +20,15 @@ describe('landmark bakes', () => {
     const names = ['church', 'summit:station', 'summit:post', 'summit:weather', 'summit:moschee', 'summit:wolkenhaeuschen', 'summit:oldtower'];
     for (const n of names) expect(fallOf(n)).toBe(fallOf(n));
     expect(new Set(names.map(fallOf)).size).toBeGreaterThan(1);
+  });
+
+  it("paint every bake's faces with strips the houses' trim sheet has", () => {
+    const strips = new Set((JSON.parse(readFileSync('assets/houses/trim.json', 'utf8')) as { strips: { name: string }[] }).strips.map(q => q.name));
+    for (const bake of Object.values(LANDMARK_BAKES).flatMap(m => Object.values(m))) {
+      const paint = LANDMARK_PAINT[bake]!;
+      expect(strips.has(paint.wall)).toBe(true);
+      expect(strips.has(paint.roof)).toBe(true);
+    }
   });
 
   it('have their packed files where the game looks, when packed', () => {
