@@ -18,9 +18,8 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { settle } from './settle';
-import { houseUvs, type CollapseLook } from './collapse';
-import { bandsOf } from './collapsePaint';
-import type { HousePaint } from '../houses/houseShapes';
+import type { CollapseLook } from './collapse';
+import type { HousePaint, Trim } from '../houses/houseShapes';
 
 /** The bakes by patch and landmark name (landmarkFall.ts's names: `church`, `summit:<node>`), under
  * packed/destruction/landmarks as `<bake>_<v>.glb`. */
@@ -47,6 +46,25 @@ export const LANDMARK_PAINT: Readonly<Record<string, HousePaint>> = {
   'brocken-oldtower': { wall: 'wall_barn_boards', roof: 'roof_felt', wallTint: [0.72, 0.48, 0.34], roofTint: [1, 1, 1] },
 };
 
+/** The bake's faces (`geometry`'s uv, on the trim sheet `trim`) moved onto `paint`'s strips, once (the bake is the
+ * landmark's alone): a face on a roof strip onto its roof's, any other onto its wall's, at its place within its strip.
+ * Gives the two strips' bands. (The painter moves a house's two commonest walls and its roof only; a landmark's bake
+ * uses more: the church's half-timbering, brick and plinths.) */
+function onto(geometry: THREE.BufferGeometry, trim: Trim, paint: HousePaint): { wall: readonly [number, number]; roof: readonly [number, number] } {
+  const strip = (name: string) => trim.strips.find(q => q.name === name)!, wall = strip(paint.wall), roof = strip(paint.roof);
+  const out = { wall: [wall.v0, wall.v1] as const, roof: [roof.v0, roof.v1] as const }, uv = geometry.getAttribute('uv');
+  if (!uv || geometry.userData.isOnto) return out;
+  for (let i = 0; i < uv.count; i++) {
+    const v = uv.getY(i), from = trim.strips.find(q => v >= q.v0 && v <= q.v1);
+    if (!from) continue;
+    const to = from.name.startsWith('roof') ? roof : wall;
+    uv.setY(i, to.v0 + ((v - from.v0) / Math.max(1e-6, from.v1 - from.v0)) * (to.v1 - to.v0));
+  }
+  uv.needsUpdate = true;
+  geometry.userData.isOnto = true;
+  return out;
+}
+
 /** A seeded choice among a, b and c by the landmark's name. */
 export function fallOf(name: string): 'a' | 'b' | 'c' {
   let h = 7;
@@ -71,8 +89,13 @@ function made(gltf: GLTF, group: THREE.Group, look: CollapseLook, paint: HousePa
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     if ((m.material as THREE.Material).name === 'core') { m.material = look.core; return void (m.castShadow = m.receiveShadow = true, m.frustumCulled = false); }
-    // (Its faces on the trim sheet: the shared painter, this landmark's paint read as it draws.)
-    if (look.paint && look.trim) { m.material = look.paint.material; m.userData.paint = look.paint.dataFor(bandsOf(look.trim, houseUvs(gltf.scene)), paint, middle, reach); } else m.material = look.house;
+    // (Its faces on the trim sheet: every strip moved onto the landmark's own (onto), the shared painter tinting and
+    // sooting them, this landmark's paint read as it draws.)
+    if (look.paint && look.trim && paint) {
+      const bands = onto(m.geometry, look.trim, paint);
+      m.material = look.paint.material;
+      m.userData.paint = look.paint.dataFor({ wallA: bands.wall, wallB: [-1, -1], roof: bands.roof }, paint, middle, reach);
+    } else m.material = look.house;
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false;
   });
