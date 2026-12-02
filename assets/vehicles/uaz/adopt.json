@@ -1,0 +1,40 @@
+{
+ "id": "uaz",
+ "source": "source/uaz469_dzikus.glb",
+ "length": 4.025,
+ "nose": "+x",
+ "size": {
+  "length": 4.025,
+  "width": 1.785,
+  "height": 2.015
+ },
+ "nodes": {},
+ "empties": {},
+ "levels": {
+  "near": 6000,
+  "middle": 1400,
+  "far": 260
+ },
+ "minPart": {
+  "near": 0.0,
+  "middle": 0.15,
+  "far": 0.45
+ },
+ "kinds": {
+  "mat_0-okna.jpg": "glass",
+  "mat_1-vnitrek_.jpg": "black",
+  "mat_2-venek_1.jpg": "paint",
+  "mat_3-venek_1.jpg": "paint",
+  "mat_4-venek_2.jpg": "paint"
+ },
+ "kindsBySource": {
+  "Mesh_2.001": "rubber",
+  "Mesh_2.002": "rubber",
+  "Mesh_2.004": "rubber",
+  "Mesh_2.005": "rubber",
+  "Mesh_2.008": "rubber"
+ },
+ "kindsNote": "the four wheels and the spare on the tailgate share the body's material in the source: rubber by their parts; the windows' material glass, the interior's dark",
+ "credit": "\"Military Uaz 469 car 3D model\" by Dzikus (sketchfab.com/dzik), CC BY 4.0, sketchfab.com/3d-models/military-uaz-469-car-3d-model-17f7fa53c9744a33983695f746ad4af8; repainted and simplified into levels",
+ "about": "UAZ-469 (1985), a video game asset: the Soviet light 4x4, the scout: Dzikus's model adopted untouched (source/), scaled evenly by its length to the real 4.025 m, packed in the T-72's format: levels near, middle and far, one hull node. A new paint set baked the T-72's way. size: the real vehicle in metres (soft top up)."
+}

@@ -51,7 +51,8 @@ def owner(o):
 
 # the frame: nose to +Y (Blender; glTF -Z), scaled evenly so the longest horizontal extent is the real length,
 # centred over the origin, standing on the ground
-turn = Matrix.Rotation(math.pi, 4, "Z") if CFG.get("nose", "-z") == "+z" else Matrix.Identity(4)
+TURNS = {"-z": 0.0, "+z": math.pi, "+x": math.pi / 2, "-x": -math.pi / 2}   # the source's nose, in glTF's frame (Blender's
+turn = Matrix.Rotation(TURNS[CFG.get("nose", "-z")], 4, "Z")          # +X stays +X, glTF's -Z is Blender's +Y)
 pts = [turn @ o.matrix_world @ Vector(c) for o in MESHES for c in o.bound_box]
 lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
 S_ = CFG["length"] / max(hi.x - lo.x, hi.y - lo.y)

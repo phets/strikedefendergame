@@ -1,0 +1,79 @@
+{
+ "about": "uaz's texture layout (a video game asset). uv as glTF reads it, from the image's top-left: [u0, v0, u1, v1].",
+ "size": {
+  "length": 4.025,
+  "width": 1.785,
+  "height": 2.015
+ },
+ "triangles": {
+  "near": 5999,
+  "middle": 1399,
+  "far": 780
+ },
+ "kinds": {
+  "mat_2-venek_1.jpg__rubber": "rubber",
+  "mat_0-okna.jpg": "glass",
+  "mat_1-vnitrek_.jpg": "black",
+  "mat_2-venek_1.jpg": "paint",
+  "mat_3-venek_1.jpg": "paint",
+  "mat_4-venek_2.jpg": "paint"
+ },
+ "regions": {
+  "near": {
+   "px": [
+    0,
+    0,
+    2048,
+    1400
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    1.0,
+    0.683594
+   ]
+  },
+  "middle": {
+   "px": [
+    0,
+    1416,
+    2048,
+    400
+   ],
+   "uv": [
+    0.0,
+    0.691406,
+    1.0,
+    0.886719
+   ]
+  },
+  "far": {
+   "px": [
+    0,
+    1832,
+    1024,
+    216
+   ],
+   "uv": [
+    0.0,
+    0.894531,
+    0.5,
+    1.0
+   ]
+  },
+  "marks": {
+   "px": [
+    1040,
+    1832,
+    1008,
+    216
+   ],
+   "uv": [
+    0.507812,
+    0.894531,
+    1.0,
+    1.0
+   ]
+  }
+ }
+}
