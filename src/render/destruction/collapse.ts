@@ -18,7 +18,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { Footprint } from '../houses/houseShapes';
 import type { TrimTextures } from '../houses/houseMaterial';
 import type { HousePaint, Trim } from '../houses/houseShapes';
-import { bandsOf, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
+import { bandsOf, charredCore, painter, type Bands, type PaintData, type Painter } from './collapsePaint';
 import type { LoosePuff } from '../units/smoke';
 import type { FallenPose } from '../view';
 import { ARCHETYPES, collapsePlan, type Archetype, type BakeSize, type CollapsePiece } from './collapsePlan';
@@ -29,6 +29,9 @@ import { heapPool, type HeapPool } from './heapPool';
 import { settle, settledMesh } from './settle';
 import { boneClip, pose, type BoneClip } from './boneClip';
 import { ringArea } from '../houses/houseShapes';
+import type { StagePose } from './houseStages';
+import type { FirePoint } from '../units/houseFlames';
+import { ONE_BLOW_S, loadStaged, sideOf, stagedClipAt, stagesOf, type StagedBakes, type StagedTimes } from './stagedFalls';
 
 /** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,heap,settle,warm,shadow,anim` leaves those parts out, one cost told from another;
  * `?collapseTiming` logs each bake's preparation.) */
@@ -42,11 +45,16 @@ const DUST = { after: 0.6, s: 10, most: 36, all: 72, least: 6, from: 5, to: 22, 
 /** One piece falling: its bones' clip (boneClip.ts), the clip's length, s, and where it stands (its middle, its ground,
  * its half reach, m). */
 interface Piece { clip: BoneClip; duration: number; x: number; y: number; z: number; r: number; /** Its fall's start after the building's, s, and the time last posed (-1: never). */ delay: number; shown: number;
-  /** Its bake's root (its skinned meshes), and whether it has settled into still meshes (settle.ts). */ root?: THREE.Object3D; isSettled?: boolean }
+  /** Its bake's root (its skinned meshes), and whether it has settled into still meshes (settle.ts). */ root?: THREE.Object3D; isSettled?: boolean;
+  /** A staged bake's stages before the collapse (stagedFalls.ts), and the clip and time last posed. */ stages?: { damaged: BoneClip; burning: BoneClip; posed: string };
+  /** A staged bake's fire points (fire_0 the blown wall, fire_1 the crumbling gable, fire_2 the roof's hole). */ fires?: THREE.Object3D[] }
 /** A building down: its pieces' group, its pieces (or its burst, blown apart), when it fell (game time, s) and the time
  * last drawn. */
 interface Down { group: THREE.Group; pieces: Piece[]; burst: Burst | null; t: number; shown: number; /** Its house faces' paint (its look), one an archetype (the painter's one material reads it from each mesh). */ paints?: Map<Archetype, PaintData>; painted?: THREE.Material;
-  /** A big building's heap (collapseHeap.ts), the pool its pieces go to, and whether they have. */ heap?: Heap & { pool: HeapPool | null; isHeaped: boolean } }
+  /** A big building's heap (collapseHeap.ts), the pool its pieces go to, and whether they have. */ heap?: Heap & { pool: HeapPool | null; isHeaped: boolean };
+  /** A staged building (stagedFalls.ts): its stages' times, and whether it has fallen (`t` its fall's time then; till
+   * then Infinity). */ staged?: StagedTimes & { isFallen: boolean };
+  /** Whether the village left its house out (false: it draws no such house; unset: not yet). */ hidden?: boolean }
 /** The archetypes' bakes (variants a, b and c) and standing sizes, and the most bones of any (every skeleton is padded
  * to it). */
 type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands }> & { bones: number };
@@ -54,8 +62,12 @@ type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize; bands: Bands 
 /** The fallen houses' collapses: their group (in the scene), `sync` (each frame, with the snapshot's fallen and the
  * battle's time), the dust's puffs this frame (for the smoke layer) and how many buildings stand fallen. */
 export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapshot's fallen, the battle's time and the camera's place (three's axes; the farthest pieces past
- * LIVE.most falling at once settle at once). */ sync(fallen: readonly FallenPose[], time: number, eye?: THREE.Vector3): void; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
- * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void> }
+ * LIVE.most falling at once settle at once). */ sync(fallen: readonly FallenPose[], time: number, eye?: THREE.Vector3, staged?: readonly StagePose[]): void;
+  /** The staged houses' fire points burning this frame (houseFlames.ts), made by sync. */ readonly fires: FirePoint[];
+  /** A staged house's roof hole (the area's frame, m; z its height, three's y), where its smoke rises, or null. */ openingOf(index: number): { x: number; y: number; z: number } | null; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
+ * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void>;
+  /** Settled once the ready clones made in idle time from the first sync on (fillPool) are all made (at once with
+   * `?collapseOff=pool`): what a check waits on, not the wall clock. */ pooled: Promise<void> }
 
 /** The materials the bake's two are replaced by: `house`, its faces on the trim sheet; `core`, the cut faces, timbers and
  * rubble. */
@@ -68,7 +80,7 @@ export interface CollapseLook { house: THREE.Material; core: THREE.Material; /**
  * sheet's), the cut faces, timbers and rubble a broken brick and plaster. */
 export function collapseLook(t: TrimTextures, trim?: Trim, kit?: readonly THREE.BufferGeometry[]): CollapseLook {
   const house = new THREE.MeshStandardNodeMaterial({ map: t.albedo, normalMap: t.normal, roughnessMap: t.orm, aoMap: t.orm, metalness: 0, side: THREE.DoubleSide });
-  const core = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, color: new THREE.Color(0.24, 0.215, 0.19), side: THREE.DoubleSide });
+  const core = charredCore();
   return { house, core, albedo: t.albedo, ...(trim ? { trim, paint: painter(t, trim) } : {}), ...(kit ? { kit } : {}) };
 }
 
@@ -93,6 +105,9 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   group.name = 'collapses';
   // (For the checks: the group, read by tools/collapseShots.mjs.)
   (globalThis as unknown as { __collapses?: THREE.Group }).__collapses = group;
+  // (For the checks: each building fallen or staged, whether it has its collapse (pieces or a burst), a house drawn here,
+  // and its house left out of the village, read by the shots' tools.)
+  (globalThis as unknown as { __collapseReport?: () => unknown }).__collapseReport = () => [...(seen ?? [])].map(f => { const d = downs.get(f.index); return { i: f.index, t: f.t, down: !!d, house: !!houseOf(f.index), pieces: d?.pieces.length ?? 0, burst: !!d?.burst, hidden: d?.hidden ?? null, staged: !!d?.staged }; });
   // (Once loaded: two clones of each bake made ready in idle time, and the warm-up (warmUp) stood far under the ground,
   // so the first real fall finds its pipelines built, its geometry uploaded and its dust's buffers grown.)
   let warm: Down | null = null, warmFrames = -1, warmNext = -1, isFilling = false;
@@ -108,6 +123,12 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     warmFrames = WARM.frames;
     warmNext = 0;
   }, e => { console.warn(`the houses' collapses did not load, fallen houses left standing: ${String(e)}`); });
+  // (The staged bakes, loaded after the collapses: until they are, or if they fail, a damaged house stands sooted.)
+  let staged: StagedBakes | null = null;
+  void ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => { staged = b; }, e => { console.warn(`the houses' staged falls did not load, damaged houses stand whole: ${String(e)}`); });
+  const stageMap = new Map<number, StagedTimes>(), fallenAt = new Map<number, FallenPose>();
+  let poolDone: () => void = () => undefined;
+  const pooled = new Promise<void>(done => { poolDone = done; });
   let seen: readonly FallenPose[] | null = null;
   // (The work a fall brings, a queue of jobs done one a frame (each puts something new on the screen, whose first draw
   // costs: four big buildings placed at once made a frame of 31 ms, a building a frame still 18 to 26 ms): first every
@@ -119,28 +140,57 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   const place = (f: FallenPose, down: Down) => () => {
     const house = houseOf(f.index);
     if (!downs.has(f.index) || !house) return;
-    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => hide(f.index, true) });
+    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => { down.hidden = hide(f.index, true); } });
     group.add(down.group);
   };
   const reconcile = (fallen: readonly FallenPose[]) => {
     const now = new Set<number>();
     for (const f of fallen) {
       now.add(f.index);
-      if (downs.has(f.index)) continue;
+      const was = downs.get(f.index);
+      // (A staged building falling: its collapse played on from its burning pose, its ground and heap from now.)
+      if (was?.staged && !was.staged.isFallen) { was.staged.isFallen = true; was.t = f.t; const house = houseOf(f.index); if (house) groundJobs(was, house, f, look, groundAt, paintOf(f.index), rubble, later); continue; }
+      if (was) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
       downs.set(f.index, down);
       places.push(place(f, down));
     }
-    for (const [index, down] of downs) if (!now.has(index)) { hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
+    for (const [index, down] of downs) if (!now.has(index) && !(down.staged && !down.staged.isFallen)) { hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
     // (None fallen (a new battle): the pool's rooms free again.)
     if (!downs.size) rubble?.reset();
   };
+  // (Each frame: the buildings staged and not fallen stood in their staged bakes from their first stage; one no longer
+  // staged nor fallen (a scrub back, a new battle) stands whole again.)
+  const reconcileStaged = (list: readonly StagePose[], time: number) => {
+    stagesOf(list, time, stageMap);
+    for (const [index, st] of stageMap) {
+      const down = downs.get(index), f = fallenAt.get(index);
+      if (down?.staged) { down.staged.tB = st.tB; continue; }
+      if (down || !staged || (f && f.t - st.tD < ONE_BLOW_S)) continue;
+      const house = houseOf(index);
+      if (!house) continue;
+      const fresh: Down = { group: new THREE.Group(), pieces: [], burst: null, t: Infinity, shown: -1, staged: { ...st, isFallen: false } };
+      downs.set(index, fresh);
+      const bakesNow = bakes!, stagedNow = staged;
+      places.push(() => { if (downs.get(index) !== fresh) return; if (!placeStaged(fresh, house, st.hit, bakesNow, stagedNow, look, paintOf(index), { later, soon, prime, hide: () => { fresh.hidden = hide(index, true); } })) { downs.delete(index); return; } group.add(fresh.group); });
+    }
+    for (const [index, down] of downs) if (down.staged && !down.staged.isFallen && !stageMap.has(index)) { hide(index, false); group.remove(down.group); downs.delete(index); }
+  };
+  const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
-    group, dust, ready, count: () => downs.size,
-    sync(fallen, time, eye) {
+    group, dust, ready, pooled, fires, count: () => downs.size,
+    openingOf(index) {
+      const p = downs.get(index)?.pieces.find(q => q.fires?.length);
+      const hole = p?.fires?.find(o => o.name === 'fire_2') ?? p?.fires?.[0];
+      if (!hole) return null;
+      hole.getWorldPosition(spot);
+      return { x: spot.x, y: -spot.z, z: spot.y };
+    },
+    sync(fallen, time, eye, stagedList = []) {
       if (!bakes) return;
-      if (!isFilling && !OFF.has('pool')) { isFilling = true; fillPool(bakes, pool, look, prime); }
-      if (fallen !== seen) { seen = fallen; reconcile(fallen); }
+      if (!isFilling) { isFilling = true; if (OFF.has('pool')) poolDone(); else fillPool(bakes, pool, look, prime, poolDone); }
+      if (fallen !== seen) { seen = fallen; fallenAt.clear(); for (const f of fallen) fallenAt.set(f.index, f); reconcile(fallen); }
+      if (stagedList.length || stageMap.size) reconcileStaged(stagedList, time);
       // (Clones drawn once under the ground leave it.)
       for (const r of primed.splice(0)) if (r.parent === primer) primer.remove(r);
       if (places.length || firsts.length || chores.length) runChores();
@@ -152,7 +202,13 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
       let dusty = 0;
       for (const down of downs.values()) { const a = time - down.t - DUST.after; if (a >= 0 && a <= DUST.s && down.pieces.length) dusty++; }
       const share = Math.floor(Math.min(DUST.most, DUST.all / Math.max(1, dusty)));
-      for (const down of downs.values()) playDown(down, time - down.t, dust, share);
+      fires.length = 0;
+      for (const down of downs.values()) {
+        if (down.staged && !down.staged.isFallen) { poseStaged(down, time); firesOf(down, time, fires); continue; }
+        playDown(down, time - down.t, dust, share);
+        // (A burnt house's pile glowing on, dying out.)
+        if (down.staged?.tB != null) { const heat = Math.max(0, 1 - (time - down.t) / EMBERS.die); down.paints?.forEach(p => { p.heat = heat; }); }
+      }
       // (One piece whose fall is over settled into still meshes a frame: the GPU skins only what falls; past LIVE.most
       // falling at once, the farthest from the camera skip to their piles.)
       if (!OFF.has('settle')) { settleOne(downs.values()); if (eye) capLive(downs.values(), eye); }
@@ -166,6 +222,15 @@ function freeGround(down: Down): void {
   down.heap?.mound.geometry.dispose();
 }
 
+/** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
+ * its house burns). */
+const FIRES = [{ name: 'fire_0', size: 9, smoulders: false }, { name: 'fire_1', size: 12, smoulders: false }, { name: 'fire_2', size: 10, smoulders: true }] as const;
+/** A smouldering roof hole's size and strength. */
+const SMOULDER = { size: 4.5, heat: 0.4 } as const;
+
+/** A burning house's embers: how long they take to kindle, and to die out in its pile once it has fallen, s. */
+const EMBERS = { kindle: 2, die: 30 } as const;
+
 /** The most pieces falling (skinned, animated) at once; past them, the farthest from the camera settle straight into
  * their piles, one a frame (a Mk 84 levels a block: four big buildings at once made frames of 17 to 24 ms). */
 const LIVE = { most: 8 } as const;
@@ -173,7 +238,7 @@ const LIVE = { most: 8 } as const;
 /** Past LIVE.most pieces of `downs` still falling, the one farthest from `eye` posed at its fall's end and settled. */
 function capLive(downs: Iterable<Down>, eye: THREE.Vector3): void {
   const live: Piece[] = [];
-  for (const down of downs) for (const p of down.pieces) if (!p.isSettled && p.root && p.shown < p.duration) live.push(p);
+  for (const down of downs) if (!down.staged || down.staged.isFallen) for (const p of down.pieces) if (!p.isSettled && p.root && p.shown < p.duration) live.push(p);
   if (live.length <= LIVE.most) return;
   const far = live.reduce((a, b) => (Math.hypot(b.x - eye.x, -b.y - eye.z) > Math.hypot(a.x - eye.x, -a.y - eye.z) ? b : a));
   pose(far.clip, far.duration);
@@ -185,6 +250,7 @@ function capLive(downs: Iterable<Down>, eye: THREE.Vector3): void {
 /** The first piece of `downs` whose fall is over and that is still skinned, settled (settle.ts). */
 function settleOne(downs: Iterable<Down>): void {
   for (const down of downs) {
+    if (down.staged && !down.staged.isFallen) continue;
     for (const p of down.pieces) {
       if (p.isSettled || !p.root || p.shown < p.duration) continue;
       const t0 = performance.now();
@@ -243,26 +309,13 @@ function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, lo
   const { later, soon, prime } = jobs;
   const base = house.ground?.min ?? house.base, sizes = Object.fromEntries(ARCHETYPES.map(n => [n, bakes[n].size])) as Record<Archetype, BakeSize>;
   const plan = collapsePlan(house, f.x === null || f.y === null ? null : { x: f.x, y: f.y }, sizes);
-  // (The ground it leaves: dirt and scorch over its outline, not the floor the ground's shading paints there.)
-  if (!OFF.has('cover')) later(() => down.group.add(rubbleGround(house.ring, groundAt)));
   if (!plan.length) {
+    if (!OFF.has('cover')) later(() => down.group.add(rubbleGround(house.ring, groundAt)));
     soon(() => { jobs.hide(); down.burst = blowApart(house.ring, house.top - house.base, groundAt, look.core, f.index); down.group.add(down.burst.mesh); });
     return;
   }
-  // (A big building's heap, rising as it falls, in its own look.)
-  const high = heapHeight(ringArea(house.ring).area);
-  if (high > 0 && look.kit && look.trim && look.albedo && !OFF.has('heap')) {
-    const pairs = Array.from({ length: house.ring.length / 2 }, (_, k) => [house.ring[2 * k]!, house.ring[2 * k + 1]!] as [number, number]), { albedo, trim } = look;
-    later(() => { down.heap = { ...collapseHeap(albedo, trim, paint, pairs, high, groundAt, f.index), pool: rubble, isHeaped: false }; down.group.add(down.heap.mound); });
-  }
-  // (Its own look: its walls' and roof's strips and tints on the bake's faces, soot toward the heap's middle.)
-  const reach = Math.max(...plan.map(p => Math.hypot(p.cx - plan[0]!.cx, p.cy - plan[0]!.cy)), 0) + 8, mid = plan.reduce((m, p) => m.add(new THREE.Vector3(p.cx / plan.length, 0, -p.cy / plan.length)), new THREE.Vector3());
-  mid.y = base;
-  // (One a building's archetype: each its own strips moved onto the house's.)
-  const paints = new Map<Archetype, PaintData>();
-  if (look.paint) for (const p of plan) if (!paints.has(p.archetype)) paints.set(p.archetype, look.paint.dataFor(bakes[p.archetype].bands, paint, mid, reach));
-  down.paints = paints;
-  down.painted = look.paint?.material;
+  groundJobs(down, house, f, look, groundAt, paint, rubble, later);
+  paintDown(down, plan, bakes, look, paint, base);
   for (const [k, p] of (OFF.has('pieces') ? [] : plan).entries()) {
     const key = `${p.archetype}_${p.variant}`, size = bakes[p.archetype].size;
     // (Each piece a job of its own, its clone the pool's if it has one; the first ahead of other buildings' work, the
@@ -272,6 +325,85 @@ function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, lo
     if (pool) later(() => (pool.get(key) ?? pool.set(key, []).get(key)!).push(prime(prepare(bakes, p.archetype, p.variant, look))));
   }
 }
+
+/** The ground a fall leaves (dirt and scorch over its outline, not the floor the ground's shading paints there) and a
+ * big building's heap, rising as it falls, in its own look: `later` jobs. */
+function groundJobs(down: Down, house: Footprint, f: FallenPose, look: CollapseLook, groundAt: (x: number, y: number) => number, paint: HousePaint | null, rubble: HeapPool | null, later: (job: () => void) => void): void {
+  if (!OFF.has('cover')) later(() => down.group.add(rubbleGround(house.ring, groundAt)));
+  const high = heapHeight(ringArea(house.ring).area);
+  if (high > 0 && look.kit && look.trim && look.albedo && !OFF.has('heap')) {
+    const pairs = Array.from({ length: house.ring.length / 2 }, (_, k) => [house.ring[2 * k]!, house.ring[2 * k + 1]!] as [number, number]), { albedo, trim } = look;
+    later(() => { down.heap = { ...collapseHeap(albedo, trim, paint, pairs, high, groundAt, f.index), pool: rubble, isHeaped: false }; down.group.add(down.heap.mound); });
+  }
+}
+
+/** `down`'s own look for `plan`: its walls' and roof's strips and tints on the bakes' faces (one an archetype), soot
+ * toward the building's middle. */
+function paintDown(down: Down, plan: readonly CollapsePiece[], bakes: Bakes, look: CollapseLook, paint: HousePaint | null, base: number): void {
+  const reach = Math.max(...plan.map(p => Math.hypot(p.cx - plan[0]!.cx, p.cy - plan[0]!.cy)), 0) + 8, mid = plan.reduce((m, p) => m.add(new THREE.Vector3(p.cx / plan.length, 0, -p.cy / plan.length)), new THREE.Vector3());
+  mid.y = base;
+  const paints = new Map<Archetype, PaintData>();
+  if (look.paint) for (const p of plan) if (!paints.has(p.archetype)) paints.set(p.archetype, look.paint.dataFor(bakes[p.archetype].bands, paint, mid, reach));
+  down.paints = paints;
+  down.painted = look.paint?.material;
+}
+
+/** A staged building's pieces stood for `house`, damaged by a blow at `hit`: each its archetype's staged bake for the
+ * side the hit came from, made ready one a job (the house hidden with the first); false when the house is too small for
+ * a bake (it stands, sooted, and is blown apart when it falls). */
+function placeStaged(down: Down, house: Footprint, hit: { x: number; y: number } | null, bakes: Bakes, staged: StagedBakes, look: CollapseLook, paint: HousePaint | null, jobs: Jobs): boolean {
+  const base = house.ground?.min ?? house.base, sizes = Object.fromEntries(ARCHETYPES.map(n => [n, bakes[n].size])) as Record<Archetype, BakeSize>;
+  const plan = collapsePlan(house, hit, sizes);
+  if (!plan.length) return false;
+  paintDown(down, plan, bakes, look, paint, base);
+  for (const [k, p] of plan.entries()) {
+    const size = bakes[p.archetype].size, bake = staged[p.archetype][sideOf(p, size, hit)];
+    const job = () => {
+      if (k === 0) jobs.hide();
+      const ready = prepareFrom(bake, bakes.bones, look);
+      stand(down, p, ready, size, base);
+      const clipOf = (name: string) => bake.animations.find(c => c.name === name);
+      const d = clipOf('damaged'), b = clipOf('burning');
+      const piece = down.pieces[down.pieces.length - 1]!;
+      if (d && b) piece.stages = { damaged: boneClip(ready.root, d), burning: boneClip(ready.root, b), posed: '' };
+      piece.fires = FIRES.map(f => ready.root.getObjectByName(f.name)).filter((o): o is THREE.Object3D => !!o);
+    };
+    if (k === 0) jobs.soon(job); else jobs.later(job);
+  }
+  return true;
+}
+
+/** A staged building before its fall posed at `time`: its pieces at their stage's clip (only when that changes). */
+function poseStaged(down: Down, time: number): void {
+  const first = down.pieces.find(p => p.stages), at = stagedClipAt(down.staged!, time, first?.stages?.damaged.duration ?? 0);
+  // (Its broken insides glowing as it burns: collapsePaint.ts.)
+  const heat = at.clip === 'burning' ? Math.min(1, at.t / EMBERS.kindle) : 0;
+  down.paints?.forEach(p => { p.heat = heat; });
+  for (const p of down.pieces) {
+    if (!p.stages) continue;
+    const clip = p.stages[at.clip], t = Math.min(at.t, clip.duration), key = `${at.clip}${t.toFixed(3)}`;
+    if (key === p.stages.posed) continue;
+    p.stages.posed = key;
+    pose(clip, OFF.has('anim') ? 0 : t);
+  }
+}
+
+/** A staged house's fire points burning at `time` into `out`: its roof hole smouldering once damaged, every opening
+ * burning (kindling over EMBERS.kindle s) once it burns. */
+function firesOf(down: Down, time: number, out: FirePoint[]): void {
+  const first = down.pieces.find(p => p.stages), at = stagedClipAt(down.staged!, time, first?.stages?.damaged.duration ?? 0);
+  const burn = at.clip === 'burning' ? Math.min(1, at.t / EMBERS.kindle) : 0;
+  for (const p of down.pieces) for (const o of p.fires ?? []) {
+    const f = FIRES.find(q => q.name === o.name);
+    const heat = Math.max(burn, f?.smoulders ? SMOULDER.heat : 0);
+    if (!f || heat <= 0) continue;
+    o.getWorldPosition(FIRE_AT);
+    out.push({ x: FIRE_AT.x, y: FIRE_AT.y, z: FIRE_AT.z, size: burn > 0 ? f.size * (0.6 + 0.4 * burn) : SMOULDER.size, heat });
+  }
+}
+
+/** A fire point's place, worked out in place. */
+const FIRE_AT = new THREE.Vector3();
 
 /** Where a fall's work goes (houseCollapses' queue): `later` the queue, `soon` ahead of it (a building's first piece),
  * `prime` a new pool clone drawn once, `hide` the house left out. */
@@ -285,6 +417,8 @@ function stand(down: Down, p: CollapsePiece, ready: Prepared, size: BakeSize, ba
   const holder = new THREE.Group();
   const own = down.paints?.get(p.archetype), shared = own ? down.painted : undefined;
   if (own && shared) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'house') { m.material = shared; m.userData.paint = own; } });
+  // (Its cut faces read its paint too: their embers' heat, charredCore.)
+  if (own) ready.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'core') m.userData.paint = own; });
   // (Its box's middle on the piece's: the L's is off its origin.)
   ready.root.scale.set(p.sx, p.sy, p.sz);
   ready.root.position.set(-size.cx * p.sx, 0, -size.cz * p.sz);
@@ -311,11 +445,18 @@ interface Prepared { root: THREE.Object3D; clip: BoneClip; duration: number }
 
 /** Archetype `name`'s bake of `variant` made ready (Prepared). */
 function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: CollapseLook): Prepared {
-  const t0 = performance.now(), bake = bakes[name].variants['abc'.indexOf(variant)]!, root = cloneSkinned(bake.scene), t1 = performance.now();
+  const t0 = performance.now(), ready = prepareFrom(bakes[name].variants['abc'.indexOf(variant)]!, bakes.bones, look);
+  if (TIMING) console.info(`collapses: ${name}_${variant} made ready in ${(performance.now() - t0).toFixed(1)} ms`);
+  return ready;
+}
+
+/** `bake` made ready (Prepared), its skeleton padded to `bones`, its `collapse` clip bound. */
+function prepareFrom(bake: GLTF, bones: number, look: CollapseLook): Prepared {
+  const root = cloneSkinned(bake.scene);
   root.traverse(o => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
-    if (m.isSkinnedMesh) padSkeleton(m, bakes.bones);
+    if (m.isSkinnedMesh) padSkeleton(m, bones);
     m.userData.face = (m.material as THREE.Material).name === 'core' ? 'core' : 'house';
     // (Its house faces in the painted material from the start (its paint set when it stands): a material changed at the
     // fall made its drawing anew there.)
@@ -325,15 +466,14 @@ function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: 
     m.frustumCulled = false;
   });
   const clip = bake.animations.find(c => c.name === 'collapse') ?? bake.animations[0]!;
-  if (TIMING) console.info(`collapses: ${name}_${variant} cloned in ${(t1 - t0).toFixed(1)} ms, bound in ${(performance.now() - t1).toFixed(1)} ms`);
   return { root, clip: boneClip(root, clip), duration: clip.duration };
 }
 
 /** Two ready clones of every bake in `pool` (a big building takes several of one), made one a task (in idle time, not
  * all in one frame). */
-function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook, prime: (r: Prepared) => Prepared): void {
+function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook, prime: (r: Prepared) => Prepared, done: () => void = () => undefined): void {
   const keys = [1, 2].flatMap(() => ARCHETYPES.flatMap(n => (['a', 'b', 'c'] as const).map(v => [n, v] as const)));
-  const next = (k: number) => { if (k >= keys.length) return; const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prime(prepare(bakes, n, v, look))); setTimeout(() => next(k + 1), 0); };
+  const next = (k: number) => { if (k >= keys.length) return done(); const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prime(prepare(bakes, n, v, look))); setTimeout(() => next(k + 1), 0); };
   setTimeout(() => next(0), 0);
 }
 

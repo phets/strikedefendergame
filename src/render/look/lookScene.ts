@@ -216,6 +216,11 @@ export interface LookScene {
   /** A building of the area's (its index in buildings.json) left out of the picture or put back (its collapse stands in
    * its place); false when the patch does not draw it. */
   hideHouse(index: number, isHidden: boolean): boolean;
+  /** A building's damage stages drawn (houseStages.ts): its soot and its fire's heat, 0 to 1; false when the patch does
+   * not draw it. */
+  damageHouse(index: number, soot: number, heat: number): boolean;
+  /** A building's middle (m) and its drawn roof's top over the ground there, m; null when the patch does not draw it. */
+  houseAt(index: number): { x: number; y: number; roof: number } | null;
   /** The houses the battle has brought down, falling and fallen in their place (src/render/destruction/collapse.ts);
    * null when the patch draws no houses or the collapses did not load. */
   collapses: HouseCollapses | null;
@@ -395,6 +400,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   /** The landmark standing in place of each building of the area the village leaves out, by the building's index. */
   const landmarkOf = new Map<number, string>();
   let hideHouse: (index: number, isHidden: boolean) => boolean = () => false;
+  let damageHouse: (index: number, soot: number, heat: number) => boolean = () => false;
+  let houseAt: (index: number) => { x: number; y: number; roof: number } | null = () => null;
   let collapses: HouseCollapses | null = null;
   /** The rubble kit (ruinPlan.ts KIT), once loaded with the houses. */
   let kit: THREE.BufferGeometry[] | undefined;
@@ -462,6 +469,24 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
     // behind the start; the houses stand, with a warning, if they do not load).
     const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
+    damageHouse = v.damage;
+    // (A house's middle and its roof's top over the ground, worked out once a house.)
+    const middles = new Map<number, { x: number; y: number; roof: number } | null>();
+    houseAt = k => {
+      if (middles.has(k)) return middles.get(k)!;
+      const f = byIndex.get(k);
+      let at: { x: number; y: number; roof: number } | null = null;
+      if (f) {
+        let x = 0, y = 0;
+        const n = f.ring.length / 2;
+        for (let j = 0; j < f.ring.length; j += 2) { x += f.ring[j]!; y += f.ring[j + 1]!; }
+        x /= n; y /= n;
+        const top = v.roofTopAt(x, y), ground = bilinear(x, y);
+        at = { x, y, roof: top === null ? Math.max(3, f.top - f.base) : Math.max(0, top - ground) };
+      }
+      middles.set(k, at);
+      return at;
+    };
     collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, bilinear, v.paintOf);
     scene.add(collapses.group);
     // (The bakes loaded and their warm-up stood in the scene before the build ends, so the view's warm-up behind the table
@@ -539,7 +564,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), get collapses() { return collapses; }, scorch, landmarkDust: (now: number) => { lastTime = now; return falls?.update(now) ?? []; }, fellLandmark: (index: number, t: number) => { const n = landmarkOf.get(index); return n ? (falls?.fall(n, t) ?? false) : false; }, standLandmarks: () => falls?.stand(), footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), damageHouse: (index: number, soot: number, heat: number) => damageHouse(index, soot, heat), houseAt: (index: number) => houseAt(index), get collapses() { return collapses; }, scorch, landmarkDust: (now: number) => { lastTime = now; return falls?.update(now) ?? []; }, fellLandmark: (index: number, t: number) => { const n = landmarkOf.get(index); return n ? (falls?.fall(n, t) ?? false) : false; }, standLandmarks: () => falls?.stand(), footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

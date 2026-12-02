@@ -38,6 +38,7 @@ import { attribute, float, mix, mx_noise_float, smoothstep, uv, vec3 } from 'thr
 import type { BurstPose, UnitPose, Xyz } from '../view';
 import type { FxExtra } from './flightFx';
 import { WIND, type LoosePuff } from './smoke';
+import type { FirePoint } from './houseFlames';
 import { set4, uploadUsed } from '../uploadUsed';
 import { BLAST_S, blasts, type BlastSheets } from './blast/blasts';
 import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from './petrolSlick';
@@ -165,6 +166,9 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const puffs: LoosePuff[] = [];
+  /** The ground fires this frame, drawn as flames (houseFlames.ts), not glowing rounds (the lead, 2026-12-02: nothing
+   * in a strike reads as a glowing ball). */
+  const groundFires: FirePoint[] = [];
   const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false, keepsColumn: false };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCam = new THREE.Vector3();
   let level: BoomLevel = 'full', shakePx = 0, punch = 0, dip = 0;
@@ -334,8 +338,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const h1 = hash(b.seed * 5 + k, 3.3), h2 = hash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
       const fx = b.x + (h1 - 0.5) * reach, fy = b.y + (h2 - 0.5) * reach, foot = heightAt(fx, fy) + (b.isWreck ? WRECK_FIRE.lift : 0);
       const flick = 0.75 + 0.25 * Math.sin(time * 13 + k * 2.1) * Math.sin(time * 7.3 + h1 * 9), size = (5 + 5 * h2) * flick;
-      sprite(glows, p.set(fx, foot + size * 0.45, -fy), size, 1.9, 0.55, 0.08, 0.85 * fade, camera);
-      sprite(glows, p.set(fx, foot + size * 0.9, -fy), size * 0.6, 1.4, 0.3, 0.03, 0.6 * fade * flick, camera);
+      groundFires.push({ x: fx, y: foot, z: -fy, size: size * 1.6, heat: 0.85 * fade });
     }
     if (!b.isWreck && !b.isWet && b.kind !== 'gun' && age > 0.8 && age < EMBERS.s) {
       for (let k = 0; k < EMBERS.n; k++) {
@@ -352,6 +355,8 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     extra: { rounds, sparks, trails: [], flashes: [] } as FxExtra,
     /** The dirt and the columns' puffs this frame (smoke.ts's loose puffs). */
     puffs: puffs as readonly LoosePuff[],
+    /** The ground fires burning this frame (houseFlames.ts). */
+    fires: groundFires as readonly FirePoint[],
     /** The camera's shake this frame, px at 720 p (0 while paused). */
     shake: () => shakePx,
     /** The camera's zoom punch this frame, 0 to 1 (0 while paused). */
@@ -363,7 +368,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     /** The blasts of the hits `landed` and of the vehicles knocked out in `units`, at game time `time`, seen from
      * `camera` (`isPaused`: no shake nor punch); `gunStarts` where the gun lines being fired start (gunFire.ts). */
     update(landed: readonly BurstPose[], units: readonly UnitPose[], time: number, camera: THREE.Camera, isPaused: boolean, gunStarts: readonly { x: number; y: number }[] = []) {
-      rounds.length = sparks.length = puffs.length = 0;
+      rounds.length = sparks.length = puffs.length = groundFires.length = 0;
       for (const L of layers) L.n = 0;
       lastUnits = units;
       // (Game time gone back, a restart: what was seen is forgotten, so the new run's kills and hits are drawn.)
