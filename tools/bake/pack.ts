@@ -26,6 +26,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
+// @ts-expect-error: a tool's plain module, without types
+import { unloadedHere } from '../packedNames.mjs';
 import { delimiter, dirname, join } from 'node:path';
 
 /** Where KTX-Software's installers put toktx (Windows, macOS with Homebrew, Linux). */
@@ -262,6 +264,11 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     packImage(from, out, 'sheet');
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
+  // Only what the game loads stays (the lead, 2026-12-02: every packed file rides in the one-file build, seen or not):
+  // a file no code names (tools/packedNames.mjs) is taken out again, and is packed as soon as a loader names it.
+  const unloaded = new Set<string>(unloadedHere(rows.map(r => r.out)));
+  for (const out of unloaded) { rmSync(out, { force: true }); console.log(`${out}: not packed, no code loads it`); }
+  rows.splice(0, rows.length, ...rows.filter(r => !unloaded.has(r.out)));
   writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));
   return rows;
 }
