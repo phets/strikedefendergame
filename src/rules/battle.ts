@@ -23,7 +23,7 @@ import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
 import { afterFall, hurtBridges, throughSlow, type BridgeSpec, type Crossing } from './bridges';
-import { hurtBuildings, stageBookOf, type BuildingsSpec, type Fallen, type Staged, type Structure, type Wrecks } from './buildings';
+import { hurtBuildings, stageBookOf, type BlastRing, type BuildingsSpec, type Fallen, type Staged, type Structure, type Wrecks } from './buildings';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
@@ -46,7 +46,10 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   drop?: DropSpec;
   /** Its share of its damage that a building takes (src/rules/buildings.ts; the owner's destruction rule of
    * 2026-12-01): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
-  structure?: number }
+  structure?: number;
+  /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing; the owner, 2026-12-02):
+   * when given, each of its hits takes these rings in place of its radius, damage and structure factor. */
+  blast?: BlastRing[] }
 
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
 export interface DropSpec { row: string; glide: number; cost: number }
@@ -660,7 +663,7 @@ export function step(s: Battle, b: Balance): void {
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
     // Paratroopers land (each glides to a building, or is lost); anything else bursts.
-    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1); });
+    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
@@ -769,7 +772,7 @@ function fireAa(s: Battle, b: Balance): void {
  * (src/rules/buildings.ts).
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. */
-function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number): void {
+function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number, blast?: readonly BlastRing[]): void {
   s.bursts.push({ x: p.x, y: p.y, t: s.time, radius });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
@@ -783,7 +786,7 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
   // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
   hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
   // The buildings it reaches (the owner, 2026-12-01: everything drawn can be destroyed).
-  const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure, stageBookOf(s));
+  const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure, stageBookOf(s), blast);
   if (gone.length) {
     s.razed += gone.filter(i => !isHeld(s, s.cfg, i)).length;
     collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
