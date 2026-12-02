@@ -6,11 +6,11 @@
 // rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
 // (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
-import { missingHere } from './packedNames.mjs';
+import { missingHere, unloadedHere } from './packedNames.mjs';
 
 const OUT = 'dist/look-game-build';
 // The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
@@ -81,7 +81,10 @@ const add = (key, path) => {
 };
 // (Emitted files by their hashed names alone: the page names them beside its script, wherever it is opened.)
 for (const p of walk(join(OUT, 'assets'))) if (!p.endsWith('.js')) add(relative(join(OUT, 'assets'), p), p);
-for (const p of walk('packed')) add(relative('.', p).replaceAll('\\', '/'), p);
+// (Never a packed file no code loads: a checkout packed by an older pack.ts may still hold one; tools/packedNames.mjs.)
+const packedFiles = walk('packed').map(p => [relative('.', p).split(sep).join('/'), p]);
+const unloaded = new Set(unloadedHere(packedFiles.map(([k]) => k).filter(k => /\.(?:glb|ktx2)$/.test(k))));
+for (const [k, p] of packedFiles) if (!unloaded.has(k)) add(k, p);
 for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) add(`basis/${f}`, join('node_modules/three/examples/jsm/libs/basis', f));
 add('houses/trim.json', 'assets/houses/trim.json');
 
