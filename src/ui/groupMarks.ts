@@ -11,7 +11,8 @@
  * - **The diamond** over the group's middle on a dashed drop line, its count inside; not while a call is drawn (the
  *   columns' ghosts carry the count then: src/ui/columnMarks.ts).
  *
- * The band is drawn whole (Ink.whole): over the trees it drives under, as the SVG was.
+ * All of it is drawn whole (Ink.whole: over the trees it drives under) and kept through the pause's drain (Ink.keep), as the
+ * page's SVG was.
  *
  * @module
  */
@@ -49,16 +50,16 @@ function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyl
   if (!q.isVisible || g.path.length < 2) return;
   const a = appear(m, `group ${g.id}`, now), mpp = c.metresPerPx(mid), half = Math.max(GROUP.bandM, GROUP.bandPx * mpp);
   const { left, right, edge } = bandOf(g.path, half), n = left.length;
-  const glow = m.glow > 0 ? 1 : 0, line: Ink = { rgb: e.rgb, alpha: e.bandAlpha * a, width: e.bandWidth, casing: m.casing, under: e.bandUnder, glow, whole: true };
+  const glow = m.glow > 0 ? 1 : 0, line: Ink = { rgb: e.rgb, alpha: e.bandAlpha * a, width: e.bandWidth, casing: m.casing, under: e.bandUnder, glow, whole: true, keep: true };
   const isHid = (k: number) => picks && !!g.covered?.[k] && !!g.covered[k + 1];
   // The fill under all of it: the strip between the edges, then the two round ends.
-  layer.ground.fill([...stripOf(left, right, 0, n - 1), ...fanOf(edge.slice(n - 1, n + 4)), ...fanOf([...edge.slice(2 * n + 2), edge[0]!])], { rgb: e.rgb, alpha: e.bandFill * a, whole: true });
+  layer.ground.fill([...stripOf(left, right, 0, n - 1), ...fanOf(edge.slice(n - 1, n + 4)), ...fanOf([...edge.slice(2 * n + 2), edge[0]!])], { rgb: e.rgb, alpha: e.bandFill * a, whole: true, keep: true });
   // Its edges by runs of road points all open or all under forest: under forest hatched, its edges dashed.
   for (let i = 0; i < n - 1;) {
     let j = i + 1;
     while (j < n - 1 && isHid(j) === isHid(i)) j++;
     const hid = isHid(i), pen = hid ? { ...line, dash: COVER.dash } : line;
-    if (hid) layer.ground.fill(stripOf(left, right, i, j), { rgb: COVER.hatch, alpha: COVER.alpha * a, hatch: { spacing: COVER.spacing, width: COVER.width, slant: COVER.slant }, whole: true });
+    if (hid) layer.ground.fill(stripOf(left, right, i, j), { rgb: COVER.hatch, alpha: COVER.alpha * a, hatch: { spacing: COVER.spacing, width: COVER.width, slant: COVER.slant }, whole: true, keep: true });
     layer.ground.polyline(left.slice(i, j + 1), pen);
     layer.ground.polyline(right.slice(i, j + 1), pen);
     i = j;
@@ -74,10 +75,10 @@ function groupMark(layer: MarkLayer, c: GroupContext, g: EnemyGroup, m: MarkStyl
 function diamond(layer: MarkLayer, q: Pt, over: number, count: string, m: MarkStyle, a: number): void {
   const e = m.enemy, h = GROUP.half, x = q.x, y = q.y - over - GROUP.lift - 10 * (1 - a), glow = m.glow > 0 ? 1 : 0;
   const pts = [{ x, y: y - 2 * h }, { x: x + h, y: y - h }, { x, y }, { x: x - h, y: y - h }];
-  layer.screen.polyline([q, { x, y }], { rgb: e.rgb, alpha: a, width: DIAMOND.drop, dash: DIAMOND.dropDash, casing: m.casing, under: m.casingAlpha, glow });
-  layer.screen.polygon(pts, { rgb: DIAMOND.fill, alpha: DIAMOND.fillAlpha * a });
-  layer.screen.polyline([...pts, pts[0]!], { rgb: e.rgb, alpha: a, width: DIAMOND.edge, casing: m.casing, under: m.casingAlpha, glow });
-  layer.screen.text({ x, y: y - h }, count, { face: 'digits', px: DIAMOND.count, align: 'centre', ink: { rgb: e.core, alpha: a, casing: 1.5, under: 0.8 * a } });
+  layer.screen.polyline([q, { x, y }], { rgb: e.rgb, alpha: a, width: DIAMOND.drop, dash: DIAMOND.dropDash, casing: m.casing, under: m.casingAlpha, glow, keep: true });
+  layer.screen.polygon(pts, { rgb: DIAMOND.fill, alpha: DIAMOND.fillAlpha * a, keep: true });
+  layer.screen.polyline([...pts, pts[0]!], { rgb: e.rgb, alpha: a, width: DIAMOND.edge, casing: m.casing, under: m.casingAlpha, glow, keep: true });
+  layer.screen.text({ x, y: y - h }, count, { face: 'digits', px: DIAMOND.count, align: 'centre', ink: { rgb: e.core, alpha: a, casing: 1.5, under: 0.8 * a, keep: true } });
 }
 
 /** A band `half` m to each side of `path`: its left and right edges (one point each per road point) and its whole
