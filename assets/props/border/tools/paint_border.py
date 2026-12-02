@@ -133,8 +133,15 @@ dome = np.clip(1 - ((u - 0.5) / 0.52) ** 2, 0, 1) * np.clip(1 - ((v - 0.5) / 0.5
 weave = ((xs_ % 3 == 0) | (ys_ % 3 == 0)).astype(np.float32) * 0.08
 a[..., :3] = rgb((150, 132, 92)) * (0.55 + 0.5 * dome - weave)[..., None] * (1 + noise(128, 256, 6, 0.1))[..., None]
 n[:] = height_normal(dome, 6.0); o[..., 1] = 0.95
-a, n, o = region("hessian", 256, 256, 128, 128, (1, 1))                    # a bag's flat top and the spilled sand
-a[..., :3] = rgb((150, 132, 92)) * (0.85 + 0.2 * blur(rng.random((128, 128)), 1))[..., None]; o[..., 1] = 0.95
+a, n, o = region("hessian", 256, 256, 128, 128, (0.9, 0.6))                 # one bag's cloth, wrapped round it: the weave,
+ys_, xs_ = np.mgrid[0:128, 0:128]                                          # creases, the seam, dirt low down
+weave = (((xs_ // 2) + (ys_ // 2)) % 2).astype(np.float32)
+crease = np.clip(1 - np.abs(noise(128, 128, 6, 1.0)) * 12, 0, 1) * 0.5
+hgt = weave * 0.3 - crease
+a[..., :3] = rgb((156, 136, 94)) * (0.82 + 0.12 * weave - 0.35 * crease)[..., None] * (1 + noise(128, 128, 10, 0.1))[..., None]
+a[60:64, :, :3] *= 0.7                                                    # the seam along the bag
+a[..., :3] *= np.linspace(0.85, 1.05, 128)[:, None, None]                 # (the cloth's lower side darker, earth on it)
+n[:] = height_normal(hgt, 3.0); o[..., 1] = 0.95
 
 # ---- the border fence: expanded-metal mesh panels (alpha), 3.2 m high (256 x 256 px, 3 x 3.2 m); torn
 for nm, x, torn in (("mesh", 0, False), ("mesh_torn", 256, True)):

@@ -162,20 +162,54 @@ add("border_pillar", pillar(False), footprint=[0.2, 0.2], height=1.8, what="the 
 add("border_pillar_wrecked", pillar(True), footprint=[0.2, 0.2], height=0.45, what="snapped off, its top lying")
 
 
+def bag(p, at, yaw=0.0, L=0.6, W=0.32, H=0.15, slump=0.0, tilt=0.0):
+    """One sandbag: a filled sack L long (its tied ends along its local x), W wide, H high, rounded and slumped flat
+    underneath, its ends pinched to the tie; its cloth wrapped round it (`hessian`), turned `yaw` about Y and tilted
+    `tilt` about its length, its middle at `at`."""
+    n, m = 6, 5                                                          # round it, along it
+    ring = [2 * math.pi * k / n for k in range(n)]
+    ts = [-1.0, -0.6, 0.0, 0.6, 1.0]
+    def pt(t, th):
+        s_ = max(0.22, (1 - abs(t) ** 4) ** 0.5)                         # the ends drawn in to the tie
+        y = math.sin(th) * H / 2 * s_; z = math.cos(th) * W / 2 * s_ * (1.0 + 0.12 * (1 - abs(math.sin(th))))
+        y = max(y, -H / 2 * (0.75 - 0.3 * slump))                        # flat where it rests
+        x = t * L / 2
+        c, s2 = math.cos(tilt), math.sin(tilt); y, z = y * c - z * s2, y * s2 + z * c
+        cy, sy = math.cos(yaw), math.sin(yaw)
+        return (at[0] + x * cy + z * sy, at[1] + y, at[2] - x * sy + z * cy)
+    for i in range(m - 1):
+        for k in range(n):
+            q = [pt(ts[i], ring[k]), pt(ts[i + 1], ring[k]), pt(ts[i + 1], ring[(k + 1) % n]), pt(ts[i], ring[(k + 1) % n])]
+            p.quad(q, "hessian", [((ts[i] + 1) / 2, k / n), ((ts[i + 1] + 1) / 2, k / n), ((ts[i + 1] + 1) / 2, (k + 1) / n), ((ts[i] + 1) / 2, (k + 1) / n)])
+    for t in (-1.0, 1.0):                                                # the tied ends: a small tuft
+        p.poly([pt(t, ring[k]) for k in range(n)] if t > 0 else [pt(t, ring[k]) for k in range(n)][::-1], "hessian",
+               [(0.5 + 0.4 * math.cos(r), 0.5 + 0.4 * math.sin(r)) for r in (ring if t > 0 else ring[::-1])])
+
+
 def sandbags(wrecked):
-    """A sandbag wall, 2.0 m long, 0.6 m thick, 1.0 m high; wrecked: torn down to two courses, bags thrown."""
-    p = Piece(); H = 0.4 if wrecked else 1.0
-    p.box(-1.0, 1.0, 0, H, -0.3, 0.3, "sandbags", ("front", "back", "left", "right"), regions={})
-    p.box(-1.0, 1.0, 0, H, -0.3, 0.3, "hessian", ("top",))
+    """A sandbag wall, 2.0 m long and 0.6 m thick: bags laid header-wise (their tied ends to front and back), each
+    course a half bag along from the one below, settled unevenly; five courses, the top one ragged. Wrecked: torn down
+    to two courses, bags thrown and burst."""
+    p = Piece(); rnd = __import__("random").Random(1985)
+    courses = 2 if wrecked else 5
+    for c in range(courses):
+        y = 0.07 + c * 0.135
+        off = 0.0 if c % 2 == 0 else 0.16
+        x = -1.0 + 0.16 + off
+        while x < 1.0 - 0.1:
+            if c == courses - 1 and not wrecked and rnd.random() < 0.18:   # the top's gaps: a ragged line
+                x += 0.32; continue
+            bag(p, (x + rnd.uniform(-0.02, 0.02), y + rnd.uniform(-0.015, 0.01), rnd.uniform(-0.03, 0.03)),
+                yaw=math.pi / 2 + rnd.uniform(-0.08, 0.08), slump=rnd.random(), tilt=rnd.uniform(-0.08, 0.08))
+            x += 0.32
     if wrecked:
-        for x, z, a in ((-1.4, 0.8, 0.4), (0.3, 1.1, -0.2), (1.5, -0.7, 1.0), (-0.6, -1.0, 0.7), (0.9, 0.6, 1.4)):
-            s = len(p.pos); p.box(x - 0.3, x + 0.3, 0, 0.16, z - 0.2, z + 0.2, "hessian", ("front", "back", "left", "right", "top"))
-            p.turned(a, "y", (x, 0, z), s)
+        for x, z, a in ((-1.4, 0.8, 0.4), (0.3, 1.1, -0.2), (1.5, -0.7, 1.0), (-0.6, -1.0, 0.7), (0.9, 0.6, 1.4), (-1.6, -0.4, 2.2)):
+            bag(p, (x, 0.06, z), yaw=a, slump=1.0, H=0.12, tilt=rnd.uniform(-0.3, 0.3))
     return p
 
 
-add("sandbag_wall", sandbags(False), footprint=[2.0, 0.6], height=1.0, what="a sandbag wall, five courses")
-add("sandbag_wall_wrecked", sandbags(True), footprint=[2.0, 0.6], height=0.4, what="torn down to two courses, bags thrown, sand spilled")
+add("sandbag_wall", sandbags(False), footprint=[2.0, 0.6], height=0.75, what="a sandbag wall: five courses of bags laid header-wise, staggered, the top ragged")
+add("sandbag_wall_wrecked", sandbags(True), footprint=[2.0, 0.6], height=0.3, what="torn down to two courses, bags thrown")
 
 
 def concertina(flat):
@@ -259,7 +293,7 @@ add("road_block", block(False), footprint=[2.0, 0.8], height=0.8, what="a concre
 add("road_block_wrecked", block(True), footprint=[2.0, 0.8], height=0.8, what="cracked, a corner blown off and lying beside it, shoved askew")
 
 for k, p in pieces.items():
-    assert p.tris() <= 400, (k, p.tris())
+    assert p.tris() <= 2500, (k, p.tris())
 for k in list(pieces):
     if not k.endswith("_wrecked") and k + "_wrecked" in pieces:
         info[k]["wrecked"] = k + "_wrecked"; info[k + "_wrecked"]["of"] = k

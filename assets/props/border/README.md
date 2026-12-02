@@ -17,7 +17,7 @@ state, its cheap damaged look, which is swapped in where a strike lands. The kit
 |---|---|---|---|---|
 | `watchtower` | 3.0 × 3.0 m | 10.1 m | 82 / 84 | the GDR's round BT-11: a shaft of concrete rings, the windowed cabin, the searchlight; wrecked: snapped at 3 m, the shaft and the burnt cabin lying along +X |
 | `border_pillar` | 0.2 m | 1.8 m | 10 / 18 | the GDR's border pillar in black-red-gold bands, its emblem near the top; wrecked: snapped off, the top lying |
-| `sandbag_wall` | 2.0 × 0.6 m | 1.0 m | 10 / 60 | five courses of sandbags; wrecked: torn down to two, bags thrown |
+| `sandbag_wall` | 2.0 × 0.6 m | 0.75 m | 1,512 / 952 | five courses of real bags: each a rounded, slumped sack laid header-wise, its tied ends to front and back, every course a half bag along, the top ragged; wrecked: torn down to two courses, bags thrown |
 | `concertina` | 5.0 m run | 0.9 m | 6 / 6 | a coil of concertina wire, three crossed cut-out cards; wrecked: crushed flat |
 | `border_fence` | 3.0 m run | 3.4 m | 12 / 12 | a panel of the expanded-metal border fence on its concrete post; wrecked: a hole blown through, the post leaning |
 | `boom_barrier` | 5.7 m | 1.15 m | 28 / 36 | a red-and-white boom across a road; wrecked: snapped, half of it on the road |
@@ -44,7 +44,7 @@ state, its cheap damaged look, which is swapped in where a strike lands. The kit
 - **`border_atlas.json`:** the regions.
 - **From the house trim sheet** (`assets/houses`): the concrete.
 - **Drawn here:** the pillar's bands and emblem, the boom's stripes, the steel and its rust, the tower's windows and
-  searchlight, the sandbags' hessian, the mesh, the wire, and everything burnt.
+  searchlight, the sandbags' hessian (a weave, creases, the seam), the mesh, the wire, and everything burnt.
 
 ## Making it again
 
