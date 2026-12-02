@@ -3,7 +3,7 @@
   "pieces": 25,
   "bones": 25,
   "triangles": 2163,
-  "bytes": 351836,
+  "bytes": 351564,
   "cutSeconds": 0.0,
   "bakeSeconds": 0.2,
   "keys": 151
@@ -21,7 +21,7 @@
   "pieces": 25,
   "bones": 25,
   "triangles": 2163,
-  "bytes": 352108,
+  "bytes": 351972,
   "cutSeconds": 0.0,
   "bakeSeconds": 0.2,
   "keys": 151
