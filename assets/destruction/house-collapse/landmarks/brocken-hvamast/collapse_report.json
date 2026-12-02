@@ -1,0 +1,23 @@
+{
+ "a": {
+  "pieces": 4,
+  "bones": 4,
+  "triangles": 1144,
+  "bytes": 148020,
+  "keys": 106
+ },
+ "b": {
+  "pieces": 4,
+  "bones": 4,
+  "triangles": 1144,
+  "bytes": 148156,
+  "keys": 106
+ },
+ "c": {
+  "pieces": 4,
+  "bones": 4,
+  "triangles": 1144,
+  "bytes": 148020,
+  "keys": 106
+ }
+}

@@ -123,6 +123,11 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
   // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
   // 1.3 and 1.6 MB of the one-file build for nothing seen.)
+  // The Herrenbrücke (Lübeck's BRIDGE): the standing bridge and its falls, one material on its own atlas (the falls one
+  // skinned mesh and the clip `collapse`, as the house bakes).
+  for (const f of ['herrenbruecke', 'herrenbruecke_collapse_a', 'herrenbruecke_collapse_a_far', 'herrenbruecke_collapse_b', 'herrenbruecke_collapse_b_far']) {
+    await model(`packed/landmarks/${f}.glb`, [`assets/landmarks/herrenbruecke/${f}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/herrenbruecke/bridge_${m}.png`));
+  }
   // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
   await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/border/border_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
@@ -134,6 +139,16 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     mkdirSync(dirname(out), { recursive: true });
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+  }
+  // The landmarks' own collapses (assets/destruction/house-collapse/landmarks: the Martini-Kirche, Geisa's church, the
+  // Brocken's buildings), baked as the houses' and each with its far level (`_far`), copied as they are.
+  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower', 'brocken-newtower', 'brocken-hvamast', 'brocken-gru']) {
+    for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
+      const from = `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, out = `packed/destruction/landmarks/${n}_${v}.glb`;
+      mkdirSync(dirname(out), { recursive: true });
+      copyFileSync(from, out);
+      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    }
   }
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
