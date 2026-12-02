@@ -68,6 +68,12 @@ const COLLAPSE_WAIT_MS = 8000;
 const COLLAPSE_DIR = new URL('../../../packed/destruction/archetypes', import.meta.url).href;
 /** The props' kits (assets/props/farm and village, packed by tools/bake/pack.ts: farm_kit.glb, village_kit.glb). */
 const PROPS_DIR = new URL('../../../packed/props', import.meta.url).href;
+/** hedges.bin's runs (each its count, then its points' x, y, z) as their points, m. */
+const hedgeRuns = (bin: Float32Array): [number, number][][] => {
+  const out: [number, number][][] = [];
+  for (let k = 0; k < bin.length;) { const n = bin[k++]!, run: [number, number][] = []; for (let j = 0; j < n; j++, k += 3) run.push([bin[k]!, bin[k + 1]!]); out.push(run); }
+  return out;
+};
 /** (`?props=0`: no props, for the measures.) */
 const OFF_PROPS = new URLSearchParams(globalThis.location?.search ?? '').get('props') === '0';
 /** The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit, packed by tools/bake/pack.ts). */
@@ -510,6 +516,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
         houses: fp.filter(f => f.index !== undefined).map(f => ({ index: f.index!, ring: f.ring, isBarn: v.paintOf(f.index!)?.wall === 'wall_barn_boards' })),
         fields: { x0: p.box.x0, y0: p.box.y0, step: pf.step, n: pf.n, cells: fb, list: pf.list, edgeUnit: pf.edgeUnit ?? 1 },
         roadAt: roadEdge, houseAt: (x, y) => eb[cell(x, y) + 3]! / 10 - 12.8, plotAt: (x, y) => pb[cell(x, y)]!, roads,
+        hedges: hedgeRuns(new Float32Array((await bytesOf(patchHedges)).buffer)),
       });
       props = propsLayer(plan, PROPS_DIR, bilinear);
       scene.add(props.group);

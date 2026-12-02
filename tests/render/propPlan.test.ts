@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { propPlan, shapeOf, type PropSite } from '../../src/render/props/propPlan';
+import { circlesOf, propPlan, shapeOf, type PropSite } from '../../src/render/props/propPlan';
 
 // A video game's farm and village props (src/render/props/propPlan.ts): placed from a patch's own data at the kits'
 // real-world densities, clear of houses and roads, the same every battle.
@@ -23,6 +23,8 @@ function site(): PropSite {
     houses, fields: { x0, y0, step, n, cells, list: [[6, 0, 0, 0]], edgeUnit: 0.125 },
     roadAt: (_x, y) => Math.abs(y) - 4, houseAt, plotAt: (_x, y) => (y > 0 && y < 60 ? 2 : 0),
     roads: [{ pts: [[-300, 0], [700, 0]], width: 8 }],
+    // (A garden hedge along the houses' fronts, 7 m north of the road's middle, gaps at its driveways.)
+    hedges: Array.from({ length: 12 }, (_, k) => [[25 * k - 11, 7], [25 * k - 3, 7]] as [number, number][]),
   };
 }
 
@@ -64,5 +66,20 @@ describe('the farm and village props', () => {
 
   it('is the same every battle', () => {
     expect(propPlan(site())).toEqual(propPlan(site()));
+  });
+
+  it('stands every prop clear of the houses, the hedges, the roads and each other; a car on a yard or the strip only', () => {
+    const s = site(), plan = propPlan(s), circles = plan.map(p => ({ p, c: circlesOf(p.piece, p.x, p.y, p.turn) }));
+    const hedgeAt = (x: number, y: number) => Math.min(...s.hedges!.map(run => { const [ax, ay] = run[0]!, [bx] = run[1]!, t = Math.max(0, Math.min(1, (x - ax) / (bx - ax))); return Math.hypot(x - ax - (bx - ax) * t, y - ay); }));
+    for (const { p, c } of circles) for (const q of c) {
+      const wall = p.piece === 'firewood' || p.piece === 'bale_stack';
+      expect(s.houseAt(q.x, q.y)).toBeGreaterThan(q.r + (wall ? -0.35 : 0.3) - 1e-9);
+      expect(hedgeAt(q.x, q.y)).toBeGreaterThan(q.r + 0.5);
+      expect(s.roadAt(q.x, q.y)).toBeGreaterThan(q.r);
+    }
+    for (let a = 0; a < circles.length; a++) for (let b = a + 1; b < circles.length; b++) for (const p of circles[a]!.c) for (const q of circles[b]!.c) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.r + q.r);
+    for (const c of plan.filter(p => p.piece.startsWith('car_'))) expect(s.plotAt(c.x, c.y) === 2 || s.roadAt(c.x, c.y) <= 3).toBe(true);
+    // (The bales in the field's interior: clear of its edge, the hedges and the paths.)
+    for (const b of plan.filter(p => p.piece === 'bale_round')) expect(b.y).toBeGreaterThan(204);
   });
 });

@@ -10,8 +10,10 @@
  *   more) a telephone box near its middle on the through road, two bus shelters facing each other across it, and a
  *   place-name sign on each road where it leaves the village.
  *
- * Every prop clear of the houses and the roads (the patch's distance fields). Pasture fences wait for the meadows that
- * hold livestock (no data says which); the border kit for the border's course.
+ * Every prop's footprint (its half sizes along its own axes, a row of circles along its long side) clear of the houses,
+ * the hedges, the roads and every prop placed before it; a car only on a yard plot or a parking strip beside the road
+ * (the lead's review of #422: a car in a hedge, another across the kerb). Pasture fences wait for the meadows that hold
+ * livestock (no data says which); the border kit for the border's course.
  *
  * @module
  */
@@ -31,6 +33,45 @@ export interface PropSite {
   houseAt(x: number, y: number): number;
   plotAt(x: number, y: number): number;
   roads: readonly { pts: readonly (readonly [number, number])[]; width?: number }[];
+  /** The hedges (hedges.bin's runs: each its points, m); none where the patch has none. */
+  hedges?: readonly (readonly (readonly [number, number])[])[];
+}
+
+/** Each piece's half sizes along its own X and Z, m (the kits' READMEs' footprints). */
+export const HALF: Readonly<Record<string, readonly [number, number]>> = {
+  bale_round: [0.6, 0.75], bale_stack: [1.8, 0.45], firewood: [1.5, 0.5], tractor: [1.05, 2.05],
+  car_trabant: [0.76, 1.78], car_wartburg: [0.82, 2.11], car_lada: [0.8, 2.04], phone_box: [0.5, 0.5], bus_shelter: [2.1, 0.8],
+  sign_town: [0.5, 0.15], shed_corrugated: [1.5, 2.0],
+};
+/** The clearances, m: from a house (a stack set against its wall may touch it), a hedge (its half width and a little),
+ * a road's edge, another prop; how far from the road's edge a parking strip reaches. */
+const CLEAR = { house: 0.3, wall: -0.35, hedge: 0.55, road: 0.3, prop: 0.2, strip: 3 } as const;
+
+/** Prop `piece` at (x, y) turned `turn` as circles: along its long side, each the radius of its short half. */
+export function circlesOf(piece: string, x: number, y: number, turn: number): { x: number; y: number; r: number }[] {
+  const [hx, hz] = HALF[piece] ?? [0.5, 0.5], alongX = hx >= hz, long = Math.max(hx, hz), r = Math.min(hx, hz);
+  // (Its own X in the area's frame (cos, sin of the turn), its own Z (sin, −cos).)
+  const ux = alongX ? Math.cos(turn) : Math.sin(turn), uy = alongX ? Math.sin(turn) : -Math.cos(turn), n = Math.max(1, Math.ceil((long - r) / r) + 1), out = [];
+  for (let k = 0; k < n; k++) { const t = n === 1 ? 0 : -(long - r) + ((2 * (long - r)) * k) / (n - 1); out.push({ x: x + ux * t, y: y + uy * t, r }); }
+  return out;
+}
+
+/** The distance to the nearest hedge from (x, y), m, over a grid of its runs' segments. */
+function hedgeField(runs: PropSite['hedges']): (x: number, y: number) => number {
+  const CELL = 20, grid = new Map<string, number[][]>();
+  for (const run of runs ?? []) for (let k = 1; k < run.length; k++) {
+    const [ax, ay] = run[k - 1]!, [bx, by] = run[k]!;
+    for (let i = Math.floor(Math.min(ax, bx) / CELL); i <= Math.floor(Math.max(ax, bx) / CELL); i++) for (let j = Math.floor(Math.min(ay, by) / CELL); j <= Math.floor(Math.max(ay, by) / CELL); j++) (grid.get(`${i},${j}`) ?? grid.set(`${i},${j}`, []).get(`${i},${j}`)!).push([ax, ay, bx, by]);
+  }
+  return (x, y) => {
+    let best = Infinity;
+    const i0 = Math.floor(x / CELL), j0 = Math.floor(y / CELL);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const [ax, ay, bx, by] of grid.get(`${i},${j}`) ?? []) {
+      const dx = bx! - ax!, dy = by! - ay!, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax!) * dx + (y - ay!) * dy) / l2));
+      best = Math.min(best, Math.hypot(x - ax! - dx * t, y - ay! - dy * t));
+    }
+    return best;
+  };
 }
 
 /** The crops' indices the plan reads (patch.json fields.crops). */
@@ -56,12 +97,25 @@ export const alongZ = (dx: number, dy: number): number => Math.atan2(dx, -dy);
 
 /** The props of `site`, seeded by `seed`. */
 export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
-  const out: PropPlace[] = [], r = rng(seed), counts = new Map<string, number>();
-  const put = (kit: PropPlace['kit'], piece: string, x: number, y: number, turn: number) => {
+  const out: PropPlace[] = [], r = rng(seed), counts = new Map<string, number>(), hedgeAt = hedgeField(site.hedges);
+  // (Every circle placed so far, in cells of 8 m, for the props' own overlaps.)
+  const placed = new Map<string, { x: number; y: number; r: number }[]>(), CELL = 8;
+  const isFree = (c: { x: number; y: number; r: number }) => {
+    const i0 = Math.floor(c.x / CELL), j0 = Math.floor(c.y / CELL);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const o of placed.get(`${i},${j}`) ?? []) if (Math.hypot(o.x - c.x, o.y - c.y) < o.r + c.r + CLEAR.prop) return false;
+    return true;
+  };
+  const put: Put = (kit, piece, x, y, turn, how = {}) => {
     const c = counts.get(piece) ?? 0;
-    if (c >= MOST) return;
+    if (c >= MOST) return false;
+    const circles = circlesOf(piece, x, y, turn), house = how.wall ? CLEAR.wall : CLEAR.house;
+    if (!circles.every(q => site.houseAt(q.x, q.y) > q.r + house && hedgeAt(q.x, q.y) > q.r + CLEAR.hedge && site.roadAt(q.x, q.y) > q.r + CLEAR.road && isFree(q))) return false;
+    // (A car only on a yard plot or a parking strip beside the road.)
+    if (how.car && site.plotAt(x, y) !== 2 && site.roadAt(x, y) > CLEAR.strip) return false;
+    for (const q of circles) { const key = `${Math.floor(q.x / CELL)},${Math.floor(q.y / CELL)}`; (placed.get(key) ?? placed.set(key, []).get(key)!).push(q); }
     counts.set(piece, c + 1);
     out.push({ kit, piece, x, y, turn });
+    return true;
   };
   fieldProps(site, r, put);
   const shapes = site.houses.map(h => shapeOf(h.ring));
@@ -70,8 +124,8 @@ export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
   return out;
 }
 
-/** What placing a prop takes. */
-type Put = (kit: PropPlace['kit'], piece: string, x: number, y: number, turn: number) => void;
+/** What placing a prop takes: whether it stands against a wall (its house's), whether it is a car; true when placed. */
+type Put = (kit: PropPlace['kit'], piece: string, x: number, y: number, turn: number, how?: { wall?: boolean; car?: boolean }) => boolean;
 
 /** A footprint's middle and its walls: each its middle, its direction along it and its outward normal, and length. */
 interface Shape { x: number; y: number; walls: { x: number; y: number; ux: number; uy: number; nx: number; ny: number; len: number }[] }
@@ -130,11 +184,6 @@ function fieldProps(site: PropSite, r: () => number, put: Put): void {
   }
 }
 
-/** Whether a prop at (x, y) of half reach `half` m is clear of the houses by `house` m and the roads by `road` m. */
-function isClear(site: PropSite, x: number, y: number, house: number, road: number): boolean {
-  return site.houseAt(x, y) > house && site.roadAt(x, y) > road;
-}
-
 /** A house's own props: firewood on its sunny side; a barn's bale stacks and yard tractor; a house's cars on its street
  * side and a shed behind it. */
 function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, put: Put): void {
@@ -142,7 +191,7 @@ function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, 
   const south = s.walls.filter(w => w.len >= 3.5).sort((a, b) => a.ny - b.ny)[0];
   if (south && south.ny < -0.3 && r() < FARM.firewood) {
     const x = south.x + south.nx * 0.7, y = south.y + south.ny * 0.7;
-    if (site.roadAt(x, y) > 1) put('farm', 'firewood', x, y, alongX(south.ux, south.uy));
+    put('farm', 'firewood', x, y, alongX(south.ux, south.uy), { wall: true });
   }
   const toRoad = roadward(site, s.x, s.y);
   if (isBarn) {
@@ -152,11 +201,11 @@ function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, 
     const stacks = r() < FARM.stackTwo ? 2 : 1;
     for (let k = 0; k < stacks; k++) {
       const off = (k - (stacks - 1) / 2) * 4.2, x = long.x + long.nx * 0.65 + long.ux * off, y = long.y + long.ny * 0.65 + long.uy * off;
-      if (site.roadAt(x, y) > 1.5) put('farm', 'bale_stack', x, y, alongX(long.ux, long.uy));
+      put('farm', 'bale_stack', x, y, alongX(long.ux, long.uy), { wall: true });
     }
     if (r() < FARM.yardTractor) for (const w of walls.slice(0, 2)) {
       const x = w.x + w.nx * 6, y = w.y + w.ny * 6;
-      if (isClear(site, x, y, 3, 2)) { put('farm', 'tractor', x, y, alongZ(w.ux, w.uy) + (r() < 0.5 ? Math.PI : 0)); break; }
+      if (put('farm', 'tractor', x, y, alongZ(w.ux, w.uy) + (r() < 0.5 ? Math.PI : 0))) break;
     }
     return;
   }
@@ -164,16 +213,17 @@ function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, 
   // Cars on the street side: from the house toward the road, past its wall, parked along the road.
   if (r() < VILLAGE.cars) {
     const cars = r() < VILLAGE.carsTwo ? 2 : 1, model = ['car_trabant', 'car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 4)]!;
-    const spot = walkTo(site, s.x, s.y, toRoad.x, toRoad.y, (x, y) => site.houseAt(x, y) > 1.6 && site.roadAt(x, y) < 2.5, 25);
-    if (spot) for (let k = 0; k < cars; k++) {
-      const x = spot.x - toRoad.y * 4.8 * k, y = spot.y + toRoad.x * 4.8 * k;
-      if (isClear(site, x, y, 1.4, -0.5)) put('village', k ? ['car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 3)]! : model, x, y, alongZ(-toRoad.y, toRoad.x) + (r() < 0.5 ? Math.PI : 0));
+    // (From the house toward the road, the first spot where it stands clear: a driveway, the yard or the strip.)
+    for (let k = 0, d = 3; k < cars && d <= 25; d += 0.5) {
+      const x = s.x + toRoad.x * d, y = s.y + toRoad.y * d;
+      if (site.houseAt(x, y) < 1) continue;
+      if (put('village', k ? ['car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 3)]! : model, x, y, alongZ(-toRoad.y, toRoad.x) + (r() < 0.5 ? Math.PI : 0), { car: true })) { k++; d += 2; }
     }
   }
   // A shed behind it: away from the road, in its garden, clear of the houses and the roads.
   if (r() < VILLAGE.sheds) {
     const spot = walkTo(site, s.x, s.y, -toRoad.x, -toRoad.y, (x, y) => site.houseAt(x, y) > 4, 30);
-    if (spot && site.plotAt(spot.x, spot.y) > 0 && isClear(site, spot.x, spot.y, 3, 4)) put('village', 'shed_corrugated', spot.x, spot.y, alongX(-toRoad.y, toRoad.x));
+    if (spot && site.plotAt(spot.x, spot.y) > 0) put('village', 'shed_corrugated', spot.x, spot.y, alongX(-toRoad.y, toRoad.x));
   }
 }
 
@@ -229,13 +279,11 @@ function villageProps(site: PropSite, v: Village, r: () => number, put: Put): vo
   }
   if (best) {
     const side = (s: number, along: number, out: number) => ({ x: best!.x + best!.ux * along - best!.uy * s * (best!.half + out), y: best!.y + best!.uy * along + best!.ux * s * (best!.half + out) });
-    const box = side(1, 12, 2.5);
-    if (isClear(site, box.x, box.y, 1, 0.5)) put('village', 'phone_box', box.x, box.y, alongX(best.ux, best.uy));
-    for (const s of [1, -1]) {
-      const at = side(s, -40, 2.2);
-      // (Its back to the houses, its open side to the road: facing each other across it.)
-      if (isClear(site, at.x, at.y, 1.5, 0.3)) put('village', 'bus_shelter', at.x, at.y, alongX(best.ux, best.uy) + (s > 0 ? Math.PI : 0));
-    }
+    // (Each at the first clear spot of a few along the road and off its edge.)
+    const ALONG = [12, 20, 30, -12, -20, 45], OUT = [2.5, 1.6, 3.5];
+    tryAt: for (const along of ALONG) for (const s of [1, -1]) for (const out of OUT) { const box = side(s, along, out); if (put('village', 'phone_box', box.x, box.y, alongX(best.ux, best.uy))) break tryAt; }
+    // (Its back to the houses, its open side to the road: facing each other across it.)
+    for (const s of [1, -1]) shelter: for (const along of [-40, -50, -60, -30]) for (const out of [2.2, 1.6, 3.2]) { const at = side(s, along, out); if (put('village', 'bus_shelter', at.x, at.y, alongX(best.ux, best.uy) + (s > 0 ? Math.PI : 0))) break shelter; }
   }
   // Place-name signs: along each road, where it passes from within 60 m of a house of the village to beyond it.
   const near = (x: number, y: number) => v.members.some(m => Math.hypot(m.x - x, m.y - y) < 60);
@@ -249,7 +297,7 @@ function villageProps(site: PropSite, v: Village, r: () => number, put: Put): vo
         if (was !== null && is !== was) {
           // (On the right of the way out, facing the traffic coming in.)
           const ux = (bx - ax) / len, uy = (by - ay) / len, out = is ? -1 : 1, hx = x - uy * out * ((road.width ?? 6) / 2 + 2), hy = y + ux * out * ((road.width ?? 6) / 2 + 2);
-          if (site.houseAt(hx, hy) > 1) put('village', 'sign_town', hx, hy, alongX(-uy, ux) + (r() - 0.5) * 0.1);
+          put('village', 'sign_town', hx, hy, alongX(-uy, ux) + (r() - 0.5) * 0.1);
         }
         was = is;
       }
