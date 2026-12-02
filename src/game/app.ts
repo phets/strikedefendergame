@@ -11,7 +11,7 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
-import { hurtBuildings, stageOf, structureAt, structuresOf, type Fall } from '../rules/buildings';
+import { hurtBuildings, stageBookOf, stageOf, structureAt, structuresOf } from '../rules/buildings';
 import type { StagePose } from '../render/destruction/houseStages';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
@@ -88,6 +88,8 @@ declare global {
       /** For the damage stages' pictures (houseStages.ts): a blow at (x, y) that leaves every building within `radius` m
        * at `left` of its hit points (0.5 damaged, 0.15 burning), through the rules' own hurtBuildings; their indices. */
       damageAround(x: number, y: number, radius: number, left: number): number[];
+      /** The buildings' stages as the picture is given them (Snapshot.staged), copied. */
+      staged(): StagePose[];
       /** For the scorch's pictures (tools/scorchShots.mjs): a burst of `radius` m landed at (x, y) now, as the battle's
        * record keeps one (its smoke and marks follow from it; no harm done by it). */
       landBurst(x: number, y: number, radius: number): void;
@@ -530,21 +532,26 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
    * ended; a sum's chit starts where the newest money was made, if that is in view. */
   let lastHud: HudModel | null = null, isEnded = false;
-  /** The buildings damaged or burning and not down, as the picture draws them (houseStages.ts): each its stage, from
-   * the rules' record of when and where it was reached (Battle.staged, when the rules keep it), else as the damage done
-   * stands (no time: drawn whole at once). The list is reused frame to frame. */
+  /** The buildings damaged or burning and not down, as the picture draws them (houseStages.ts, collapse.ts): each stage
+   * reached, damaged before burning, from the rules' record of when and where (Battle.staged; an older black box without
+   * it: as the damage done stands, drawn whole at once). The list is reused frame to frame. */
   const staged: StagePose[] = [];
+  /** The stages in the order they are reached. */
+  const STAGE_ORDER = ['damaged', 'burning'] as const;
   const stagedOf = (): readonly StagePose[] => {
-    const spec = BALANCE.buildings, rec = (battle as { staged?: Record<number, { damaged?: Fall; burning?: Fall }> }).staged;
+    const spec = BALANCE.buildings, rec = battle.staged;
     let n = 0;
     if (spec) for (const k in battle.wrecks) {
       const index = Number(k), st = structureAt(BALANCE.structures, index);
       if (!st || battle.fallen[index]) continue;
       const stage = stageOf(st, battle.wrecks, spec);
       if (stage !== 'damaged' && stage !== 'burning') continue;
-      const when = rec?.[index]?.[stage], p = (staged[n] ??= { index, stage, t: 0, x: null, y: null });
-      p.index = index; p.stage = stage; p.t = when?.t ?? -1e9; p.x = when?.x ?? null; p.y = when?.y ?? null;
-      n++;
+      // (Each stage reached its own entry, damaged first: the staged fall plays one clip after the other.)
+      for (const at of stage === 'burning' ? STAGE_ORDER : STAGE_ORDER.slice(0, 1)) {
+        const when = rec?.[index]?.[at], p = (staged[n] ??= { index, stage: at, t: 0, x: null, y: null });
+        p.index = index; p.stage = at; p.t = when?.t ?? -1e9; p.x = when?.x ?? null; p.y = when?.y ?? null;
+        n++;
+      }
     }
     staged.length = n;
     return staged;
@@ -567,9 +574,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     buildingsNear: (x, y, n) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index]).map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, d: Math.hypot(st.x - x, st.y - y) })).sort((p, q) => p.d - q.d).slice(0, n).map(({ index, x: sx, y: sy, reach }) => ({ index, x: sx, y: sy, reach })),
     bringDown: (x, y, radius) => hurtBuildings(BALANCE.structures, battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Number.MAX_SAFE_INTEGER, 1),
     damageAround: (x, y, radius, left) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index] && Math.hypot(st.x - x, st.y - y) < radius + st.reach).map(st => {
-      hurtBuildings([st], battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Math.max(0, st.hp * (1 - left) - (battle.wrecks[st.index] ?? 0)), 1);
+      hurtBuildings([st], battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Math.max(0, st.hp * (1 - left) - (battle.wrecks[st.index] ?? 0)), 1, stageBookOf(battle));
       return st.index;
     }),
+    staged: () => stagedOf().map(p => ({ ...p })),
     fallen: () => fallenOf(),
     landBurst: (x, y, radius) => { battle.bursts.push({ x, y, t: battle.time, radius }); },
     hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(BALANCE, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
