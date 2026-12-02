@@ -92,8 +92,8 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   expect(before).toBe(1);
   expect(falls()).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
-  // (Buildings fallen together placed one a frame.)
-  for (let k = 0; k < 3; k++) c.sync(fallen, 11);
+  // (Buildings fallen together placed a frame apart, then their other work, a job a frame.)
+  for (let k = 0; k < 16; k++) c.sync(fallen, 11);
   expect([...hidden].sort()).toEqual([7, 9]);
   expect(c.count()).toBe(3);
   // (Each fallen building's ground covered with dirt and scorch: the house's and the hut's.)
