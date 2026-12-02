@@ -110,6 +110,17 @@
         "lasts": 40
       }
     },
+    "uaz": {
+      "about": "The UAZ-469 4x4 (the owner, 2026-12-01): a scout, the fastest and most fragile vehicle of the enemy, first down the road ahead of a column, with a machine gun's short reach on our teams and no smoke. Cheap to stop, costly to ignore. Starting numbers, to be set with the bot tables.",
+      "hp": 25,
+      "reward": 20,
+      "ground": {
+        "range": 200,
+        "damage": 10,
+        "reload": 1.5
+      },
+      "speed": 1.8
+    },
     "nest": {
       "hp": 120,
       "reward": 80,
@@ -301,7 +312,7 @@
         "gunShare": 1
       },
       "weapon": {
-        "id": "mk82se", "structure": 1,
+        "id": "mk82se", "structure": 4.5,
         "name": "Mk 82 SE",
         "pattern": {
           "shape": "stick",
@@ -332,7 +343,7 @@
         "hp": 200
       },
       "weapon": {
-        "id": "mk84", "structure": 1.5,
+        "id": "mk84", "structure": 6.5,
         "name": "Mk 84",
         "pattern": {
           "shape": "cluster",
@@ -514,7 +525,7 @@
     }
   },
   "about_assets": "The roster (the owner, 2026-11-26; the first six from strikedefendergame-roster-research.md): one row a type, one weapon, its price and delay in the shop with it. The four dials: lag, click to impact (toImpact; a guided one's lead + standOff / speed); damage and radius; spread (the pattern); exposure, which follows from the pass's height and stand-off against the anti-aircraft's floor, ceiling and reach: guns up to 1,500 m, missile launchers from 100 m to 3,500 m. So the PIG (F-111, 60 m, no climb in its break) and the COBRA (AH-1S, 30 m, 600 m short of its target) are never seen by the launchers, only by a gun near them; the BUFF (B-52, 3,000 m) only by the launchers; the WEASEL (F-4G) launches its AGM-88 from beyond any anti-aircraft's reach, and only:'aa' takes only anti-aircraft. pass.climb: the share of the break's climb (1 when absent). fleet.slots: the most aircraft the player has at once; fleet.batteries: the most artillery batteries, apart from the slots; fleet.unlocked: the types the shop sells (the outer loop will set it per mission). Faked figures, for play. model: the id of the aircraft's 3D model (the picture draws a stand-in while it has none). c130: the C-130 Hercules (the owner's paratroopers, 2026-11-28), 3D Models' C-130H (packed/aircraft/c130.glb, #258).",
-  "buildings": { "about": "Buildings that can be destroyed (the owner, 2026-12-01; src/rules/buildings.ts): every building of a mission's patch has base + perFloor hit points a square metre of floor (footprint times storeys), cap at most; a weapon's burst takes damage times its structure factor off every building it reaches; the enemy's guns firing at our team in a house take fireShare of their damage off the house. damaged and burning: the share of hit points left below which the picture draws those stages. Starting numbers, to be set with the bot tables.", "base": 150, "perFloor": 2.5, "cap": 2000, "fireShare": 0.5, "damaged": 0.6, "burning": 0.25 },
+  "buildings": { "about": "Buildings that can be destroyed (the owner, 2026-12-01; src/rules/buildings.ts): every building of a mission's patch has base + perFloor hit points a square metre of floor (footprint times storeys), cap at most; a weapon's burst takes damage times its structure factor off every building it reaches; the enemy's guns firing at our team in a house take fireShare of their damage off the house. damaged and burning: the share of hit points left below which a building is damaged, then burning (parts crumbling before the collapse, the owner's \"damaged in stages\"); each crossing is kept in Battle.staged for the picture. The bombs' structure factors (the lead, 2026-12-02, after the owner never saw a building fall): a Mk 82 (495 a hit) flattens a 2-storey 10 x 12 m house (750) in two hits, the first leaving it burning, and a smaller one in one; a Mk 84 (780 a hit) flattens it in one and leaves a bigger building damaged or burning; the cannon (7.5 a round) only chips. Set with the bot tables.", "base": 150, "perFloor": 2.5, "cap": 2000, "fireShare": 0.5, "damaged": 0.8, "burning": 0.45 },
   "units": [
     {
       "id": "para",

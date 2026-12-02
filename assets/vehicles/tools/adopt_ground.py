@@ -51,7 +51,8 @@ def owner(o):
 
 # the frame: nose to +Y (Blender; glTF -Z), scaled evenly so the longest horizontal extent is the real length,
 # centred over the origin, standing on the ground
-turn = Matrix.Rotation(math.pi, 4, "Z") if CFG.get("nose", "-z") == "+z" else Matrix.Identity(4)
+TURNS = {"-z": 0.0, "+z": math.pi, "+x": math.pi / 2, "-x": -math.pi / 2}   # the source's nose, in glTF's frame (Blender's
+turn = Matrix.Rotation(TURNS[CFG.get("nose", "-z")], 4, "Z")          # +X stays +X, glTF's -Z is Blender's +Y)
 pts = [turn @ o.matrix_world @ Vector(c) for o in MESHES for c in o.bound_box]
 lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
 S_ = CFG["length"] / max(hi.x - lo.x, hi.y - lo.y)
@@ -112,6 +113,25 @@ def node_mesh(nm):
     mats = []
     for o in ms:
         me = o.data.copy()
+        # a kind for a source material's faces above a height in the source's own frame (a soft top sharing the
+        # body's material): those faces get a copy of the material named for the kind; with "dropLining", its faces
+        # that face in (a top's lining, a few mm under it, fought the top and baked as blocks) left out
+        for mname, (zmin, kind_, *opt) in CFG.get("kindsAbove", {}).items():
+            if "dropLining" in opt:
+                bm_ = bmesh.new(); bm_.from_mesh(me); mw_ = o.matrix_world
+                mid_ = sum((mw_ @ v.co for v in bm_.verts), Vector()) / max(len(bm_.verts), 1)
+                lining = [f for f in bm_.faces if f.material_index < len(me.materials) and me.materials[f.material_index].name == mname
+                          and (mw_ @ f.calc_center_median()).z > zmin
+                          and (mw_.to_3x3() @ f.normal).dot(mw_ @ f.calc_center_median() - mid_) < 0]
+                bmesh.ops.delete(bm_, geom=lining, context="FACES_ONLY"); bm_.to_mesh(me); bm_.free()
+                print("lining", o.name, len(lining), "faces left out")
+            for p in me.polygons:
+                if p.material_index < len(me.materials) and me.materials[p.material_index].name == mname and (o.matrix_world @ p.center).z > zmin:
+                    cp = bpy.data.materials.get(f"{mname}__{kind_}") or me.materials[p.material_index].copy()
+                    cp.name = f"{mname}__{kind_}"; KIND_OF[cp.name] = kind_
+                    if cp.name not in [m_.name for m_ in me.materials]:
+                        me.materials.append(cp)
+                    p.material_index = [m_.name for m_ in me.materials].index(cp.name)
         me.transform(W @ o.matrix_world)
         forced = None                                                 # a kind for a whole subtree (tracks sharing the paint's material)
         p_ = o
@@ -519,7 +539,7 @@ def material(src):
             base = mix(base, cols[-1], band)
         L(base, paint.inputs[7])
     else:
-        paint.inputs[7].default_value = tuple(v / PM_MEAN for v in lin(GREEN)[:3]) + (1,)
+        paint.inputs[7].default_value = tuple(v / PM_MEAN for v in lin(tuple(CFG.get("green", GREEN)))[:3]) + (1,)
     col_ = paint.outputs[2]
     rough = mth("ADD", 0.55, mth("MULTIPLY", box_img(load("PaintedMetal005_2K-JPG", "_Roughness", False), 0.8).outputs[0], 0.25))
     metal = 0.0
@@ -535,9 +555,13 @@ def material(src):
         col_, rough, metal = lin((18, 24, 28)), 0.12, 0.0
     elif kind == "black":
         col_, rough, metal = lin((14, 14, 13)), 0.7, 0.0
+    elif kind == "canvas":                                            # a soft top: olive tarpaulin, matt, a shade lighter
+        cv = tuple(CFG.get("canvas", (84, 86, 64)))                   # its own tone, not the metal's grain (box-projected,
+        col_ = mix(lin(cv), lin(tuple(int(c * 0.86) for c in cv)), ramp(noise(5.0, detail_=4.0), 0.3, 0.7))  # a blotch a face)
+        rough = 0.95
     elif kind == "rubber":                                            # tyres: dark, matt (a model asks for it by its kinds)
         col_, rough, metal = lin((28, 28, 26)), 0.92, 0.0
-    if detail is not None and kind != "glass":
+    if detail is not None and kind not in ("glass", "canvas"):            # (a canvas's source detail: blocks)
         dm = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); dm.inputs[0].default_value = 1.0
         if isinstance(col_, tuple):
             dm.inputs[6].default_value = col_
@@ -549,11 +573,11 @@ def material(src):
             L(detail, cmb.inputs[i])
         L(cmb.outputs[0], dm.inputs[7]); col_ = dm.outputs[2]
     # the edges: worn through to the steel where a bevel turns the normal, broken by noise
-    if kind in ("paint", "steel"):
+    if kind in ("paint", "steel"):                                    # (a canvas never chips to steel)
         bev = nd("ShaderNodeBevel", samples=8); bev.inputs["Radius"].default_value = 0.03; L(nrm, bev.inputs["Normal"])
         dot = nd("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["Normal"], dot.inputs[1])
         edge = ramp(mth("SUBTRACT", 1.0, dot.outputs["Value"]), 0.003, 0.03)
-        chips = mth("MULTIPLY", edge, ramp(noise(14.0, detail_=8.0), 0.34, 0.52))
+        chips = mth("MULTIPLY", mth("MULTIPLY", edge, ramp(noise(14.0, detail_=8.0), 0.34, 0.52)), CFG.get("wear", 1.0))
         steel = mix(lin(STEEL), lin(RUST), ramp(noise(40.0), 0.5, 0.75))
         col_ = mix(col_, steel, chips); rough = mix(rough, 0.42, chips); metal = mth("MULTIPLY", chips, 0.75)
     if kind != "glass":
@@ -563,7 +587,8 @@ def material(src):
         sh = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(col_, sh.inputs[6]); sh.inputs[7].default_value = (0.8, 0.8, 0.82, 1)
         L(mth("SUBTRACT", 1.0, side), sh.inputs[0]); col_ = sh.outputs[2]
         dust = mth("MULTIPLY", ramp(nz, 0.6, 0.95), ramp(noise(2.5, detail_=6.0), 0.5, 0.85))
-        col_ = mix(col_, lin(DUST), mth("MULTIPLY", dust, 0.35)); rough = mix(rough, 0.92, dust)
+        if kind != "canvas":                                          # (a soft top's faces, each a little tilted, read as
+            col_ = mix(col_, lin(DUST), mth("MULTIPLY", dust, 0.35)); rough = mix(rough, 0.92, dust)   # blocks of dust)
         aon = nd("ShaderNodeAmbientOcclusion", samples=16); aon.inputs["Distance"].default_value = 0.25
         ao_ = nd("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); L(col_, ao_.inputs[6])
         L(mth("SUBTRACT", 1.0, aon.outputs["AO"]), ao_.inputs[0]); ao_.inputs[7].default_value = (0.45, 0.45, 0.45, 1)

@@ -55,6 +55,30 @@ export function isBuyable(v: TreeView, what: Pickable): boolean {
   return !!n && n.state === 'next' && n.canPay;
 }
 
+/** The lens to buy before `what` can be bought, for a press on a locked lens (the owner's bug of 2026-12-02: a refused
+ * press shows what is needed first, never words): the standard while it is not owned, else the next node of the
+ * lens's own path. None for a lens that is not locked (the next one too dear shows its red price; a closed path its
+ * shutter) or for the refit cap. */
+export function neededFirst(v: TreeView, what: Pickable): LensId | null {
+  if (what.path === 'refit') return null;
+  const n = nodeAt(v, what);
+  if (!n || n.state !== 'locked') return null;
+  if (v.standard.state !== 'owned') return { path: 'std', k: 0 };
+  if (what.path === 'std') return null;
+  const k = v.paths.find(p => p.id === what.path)?.nodes.findIndex(q => q.state === 'next') ?? -1;
+  return k >= 0 ? { path: what.path, k } : null;
+}
+
+/** How near, m, the tree's new place may be to its old for the same unit's tree to stay up: a unit picked on its stand
+ * flies in place (rolling, bobbing), so its top measured again is never quite where it was. */
+export const SAME_TREE_M = 0.1;
+
+/** Whether a tree shown for `asset` at `top` is another tree than the one up (`was`: its asset and place; none up):
+ * another unit's, or the same unit's stand elsewhere on the shelf. */
+export function isAnotherTree(was: { asset: string; at: { x: number; y: number; z: number } } | null, asset: string, top: { x: number; y: number; z: number }): boolean {
+  return !was || was.asset !== asset || Math.hypot(was.at.x - top.x, was.at.y - top.y, was.at.z - top.z) > SAME_TREE_M;
+}
+
 /** What a press on `what` does with `picked` picked before: the thing picked after it, and what to buy (the node's
  * path, `refit`, or none). The first press on a buyable thing picks it; a second press on the same buys it; a press on
  * anything that cannot be bought picks nothing. */

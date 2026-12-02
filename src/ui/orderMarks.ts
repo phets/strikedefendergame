@@ -230,13 +230,23 @@ export function targetMarks(layer: MarkLayer, m: MarkStyle, q: Pt, alpha: number
   }
 }
 
-/** A vehicle a guided call can't take at screen point `q` (under forest, src/rules/cover.ts): a ring round it, struck
- * through by a cross, never words (the owner's rule: no instruction text). */
-export function crossedMarks(layer: MarkLayer, m: MarkStyle, q: Pt): void {
-  const k = m.call, r = 16, d = r * Math.SQRT1_2, ink: Ink = { rgb: k.rgb, alpha: 0.9, width: 2.5, ...cased(m) };
-  layer.screen.arc(q, r, 0, 1, ink);
-  layer.screen.segment({ x: q.x - d, y: q.y - d }, { x: q.x + d, y: q.y + d }, ink);
-  layer.screen.segment({ x: q.x - d, y: q.y + d }, { x: q.x + d, y: q.y - d }, ink);
+/** The refusal's red, the enemy's own (a call that fires nothing). */
+const REFUSED_RGB = '224,72,60';
+/** The refusal mark's reticle radius, its quarters' gap from the middle and the cross's half size, px. */
+const REFUSED = { r: 20, gap: 9, cross: 8 };
+
+/** A call refused at screen point `q`, over a vehicle under forest (src/rules/cover.ts; the owner's c2 of 2026-12-02):
+ * the call's reticle broken into four quarters splayed apart, a red cross in the middle; never words (the owner's
+ * rule: no instruction text). The forest that is the reason shows on the vehicle's tag and the column's band. */
+export function refusedMarks(layer: MarkLayer, m: MarkStyle, q: Pt): void {
+  const { r, gap, cross } = REFUSED, arc: Ink = { rgb: m.call.rgb, alpha: 0.75, width: 3.5, ...cased(m) };
+  for (let j = 0; j < 4; j++) {
+    const mid = ((j + 0.5) / 4) * 2 * Math.PI, ox = Math.cos(mid) * gap, oy = Math.sin(mid) * gap;
+    layer.screen.arc({ x: q.x + ox, y: q.y + oy }, r, j / 4 + 0.05, (j + 1) / 4 - 0.05, arc);
+  }
+  const ink: Ink = { rgb: REFUSED_RGB, alpha: 1, width: 4.5, ...cased(m) };
+  layer.screen.segment({ x: q.x - cross, y: q.y - cross }, { x: q.x + cross, y: q.y + cross }, ink);
+  layer.screen.segment({ x: q.x - cross, y: q.y + cross }, { x: q.x + cross, y: q.y - cross }, ink);
 }
 
 /** A guided weapon's launch at screen point `l`: a diamond where it is let go, a dashed line from there to its target `t`. */
