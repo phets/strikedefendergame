@@ -119,6 +119,16 @@ in, so the pieces carry on rather than reset.
   joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
 - **Layout:** as the full collapses: one skinned mesh, `house` and `core` (the house's own uvs on the trim sheet),
   meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
+- **The roof's holes (round 2):** an opening shows depth, not a pale patch. With `INTERIOR=1`, the default:
+  - The roof slab's inner faces are on `house`, on the trim's dark strips: undersides on `roof_felt`, upward faces on
+    `wall_planks_rough`.
+  - An attic floor slab sits just under the eaves, its top on planks.
+  - Battens run under the tiles, 0.9 m apart in segments of about 2.4 m, their tops on planks. About half of those
+    over the hole drop with it; the rest hang broken.
+  - Only true cut faces and broken masonry stay `core`, which Rendering draws charred.
+
+  The near files were re-baked this way. The far files are still the earlier bake (same clips, stages and fire
+  points): at range the hole's inside does not show, and the download stays smaller (near files 20 MB, from 15 MB).
 - **Fire points:** each file has three empties under its root, in the rest frame (`tools/add_fires.mjs`). Rendering
   puts the flames and the smoke's foot there.
   - `fire_0`: the wall blown in at the hit, 2 m up (extras `stage: damaged`).
@@ -129,19 +139,19 @@ in, so the pieces carry on rather than reset.
   Brocken's station, Post building, weather station, Stasi building, stone hut and old tower, each from its own
   prepared model. They are packed as `packed/destruction/landmarks/<name>_staged_<side>.glb`.
   - **Scaled damage:** the stages' reach (the hit's hole, the corner that crumbles, the pulses) scales with the
-    building's length over 14 m (`K`), so a 34 m church loses a church-sized piece. The archetypes were baked before
-    the scale; a barn rebaked now would lose a little more.
+    building's length over 14 m (`K`), so a 34 m church loses a church-sized piece. The archetypes' near files are baked
+    with it too (round 2).
   - **The masts and domes** (topple, fold) have no stages: they stand or fall.
 
 | Name | Pieces | Triangles | Files | Far |
 |---|---|---|---|---|
-| `house1` | 161 | 4,783 | 443–449 KB | 200–221 KB |
-| `house2` | 218 | 8,062 | 637–652 KB | 355–366 KB |
-| `house3` | 267 | 11,961 | 814–820 KB | 469–501 KB |
-| `houseL` | 289 | 13,728 | 852–881 KB | 430–456 KB |
-| `barn` | 255 | 9,464 | 694–705 KB | 316–339 KB |
-| `garage` | 84 | 3,061 | 236–246 KB | 107–122 KB |
-| `shed` | 25 | 2,063 | 101–103 KB | 50–58 KB |
+| `house1` | 214 | 5,733 | 582–599 KB | 200–221 KB |
+| `house2` | 304 | 8,834 | 847–856 KB | 355–366 KB |
+| `house3` | 367 | 12,376 | 1,059–1,086 KB | 469–501 KB |
+| `houseL` | 285 | 12,825 | 844–881 KB | 430–456 KB |
+| `barn` | 448 | 11,240 | 1,179–1,207 KB | 316–339 KB |
+| `garage` | 119 | 3,689 | 322–334 KB | 107–122 KB |
+| `shed` | 26 | 2,328 | 109–113 KB | 50–58 KB |
 
 To make one again:
 ```

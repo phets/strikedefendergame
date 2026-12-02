@@ -76,7 +76,10 @@ def solid(h):
     # the upper floors: a slab 0.25 m thick at each storey, inside the walls (the outline's box, for an L its wings')
     bm = bmesh.new(); bm.from_mesh(h.data)
     st = 3.0 if ARCH["kind"] == "house" else ARCH["eave"]
-    for z in [k * st for k in range(1, int(round(ARCH["eave"] / st)))]:
+    zs = [k * st for k in range(1, int(round(ARCH["eave"] / st)))]
+    if INTERIOR and ARCH["roof"] != "flat" and all(abs(z - (ARCH["eave"] - 0.15)) > 1.0 for z in zs):
+        zs.append(ARCH["eave"] - 0.15)                                 # the attic's floor: what a hole in the roof shows
+    for z in zs:
         for (x0, y0, x1, y1) in boxes_of(ARCH["outline"]):
             x0, x1, y0, y1 = x0 + WALL + 0.6, x1 - WALL - 0.6, y0 + WALL + 0.6, y1 - WALL - 0.6
             if x1 - x0 < 1 or y1 - y0 < 1:
@@ -86,8 +89,42 @@ def solid(h):
                 v.co = Vector(((x0 + x1) / 2 + v.co.x * (x1 - x0), (y0 + y1) / 2 + v.co.y * (y1 - y0), z - 0.125 + v.co.z * 0.25))
             for f in {f for v in g["verts"] for f in v.link_faces}:
                 f.material_index = 1
+    if INTERIOR and h.data.materials[0].name == "house":
+        interior(bm)
     bm.to_mesh(h.data); bm.free()
     return top
+
+
+# The inside as a hole in the roof shows it (the lead, 2026-12-02: the holes read as flat pale shapes): the walls' inner
+# sides and the slabs on the house's own material, on the trim sheet's dark felt; the slabs' tops on its rough boards.
+# (The cut faces, the broken masonry, stay `core`.) INTERIOR=0 leaves them all core, as the first bakes.
+INTERIOR = os.environ.get("INTERIOR", "1") != "0"
+STRIPS_ = {s_["name"]: s_ for s_ in json.load(open(TRIM, encoding="utf-8"))["strips"]} if os.path.exists(TRIM) else {}
+
+
+def strip_uv(f, uvl, name):
+    """Face `f` mapped onto the trim strip `name` by metres (its two directions: a top's x and y, a wall's run and z),
+    clamped to the strip's height (dark, plain strips: a stretch does not show)."""
+    st = STRIPS_[name]; n = f.normal
+    if abs(n.z) > 0.8:
+        cs = [(l.vert.co.x, l.vert.co.y) for l in f.loops]
+    else:
+        hz = Vector((-n.y, n.x, 0.0)).normalized() if Vector((n.x, n.y, 0)).length > 1e-6 else Vector((1, 0, 0))
+        cs = [(l.vert.co.dot(hz), l.vert.co.z) for l in f.loops]
+    a0 = min(c[0] for c in cs); b0 = min(c[1] for c in cs)
+    for l, (a_, b_) in zip(f.loops, cs):
+        u = st["u0"] + min((a_ - a0) / st["tileWidthMetres"], 1.0) * (st["u1"] - st["u0"])
+        v = st["v1"] - min((b_ - b0) / st["heightMetres"], 1.0) * (st["v1"] - st["v0"])
+        l[uvl].uv = (u, 1.0 - v)
+
+
+def interior(bm):
+    uvl = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        if f.material_index != 1:
+            continue
+        f.material_index = 0
+        strip_uv(f, uvl, "wall_planks_rough" if f.normal.z > 0.9 else "roof_felt")
 
 
 def boxes_of(outline):
@@ -252,7 +289,7 @@ def roof_tiles_of_roof():
     area = sum(f.calc_area() for f in bm.faces)
     if area < 1.0:
         bm.free(); return out
-    ts = max(1.0, math.sqrt(area / 80.0))
+    ts = max(0.7, math.sqrt(area / float(os.environ.get("TILES", 80))))   # (TILES=160: a ragged hole's edge)
     xs = [v.co.x for v in bm.verts]; ys = [v.co.y for v in bm.verts]
     for x in [math.floor(min(xs) / ts) * ts + k * ts for k in range(1, int((max(xs) - min(xs)) / ts) + 2)]:
         bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(x, 0, 0), plane_no=(1, 0, 0))
@@ -334,6 +371,29 @@ def timbers():
             d = D_ / 4
             c = Vector((x, side * d, ridge_z - d * math.tan(pt))) - n * 0.2
             out.append(place(raft, "rafter_%d%s" % (k, "ns"[side > 0]), c, (-side * pt, 0, 0)))
+    return out
+
+
+def battens():
+    """A gable roof's battens: laths across the rafters every 0.9 m down each slope, in 2.4 m lengths (a hole breaks
+    some and leaves the rest), just under the tiles; their tops on the trim's rough boards, their sides the core."""
+    if ARCH["roof"] != "gable" or not INTERIOR:
+        return []
+    L_, D_, eave, pt = ARCH["length"], ARCH["depth"], ARCH["eave"], math.radians(ARCH["pitch"])
+    ridge_z = eave + D_ / 2 * math.tan(pt); slope = D_ / 2 / math.cos(pt)
+    st = STRIPS_.get("wall_planks_rough")
+    uv = (st["u0"], st["v0"], st["u0"] + 2.4 / st["tileWidthMetres"] * (st["u1"] - st["u0"]), st["v0"] + 0.06 / st["heightMetres"] * (st["v1"] - st["v0"])) if st else None
+    own = [m for m in bpy.data.materials if m.name == "house"]
+    me = shared_box("batten", (2.35, 0.07, 0.05), [own[0] if own else core_material(), core_material()], uv=uv)
+    out = []
+    nseg = max(1, int(round(L_ / 2.4)))
+    for side in (-1, 1):
+        n = Vector((0, side * math.sin(pt), math.cos(pt)))
+        for j, d in enumerate(np.arange(0.5, slope - 0.2, 0.9)):
+            for i in range(nseg):
+                x = -L_ / 2 + (i + 0.5) * L_ / nseg
+                c = Vector((x, side * d * math.cos(pt), ridge_z - d * math.sin(pt))) - n * 0.12
+                out.append(place(me, "batten_%s%02d%02d" % ("ns"[side > 0], j, i), c, (-side * pt, 0, 0)))
     return out
 
 
@@ -466,10 +526,12 @@ def staged(chunks, side):
             st1.add(ob)
         elif kind == "tile" and abs((c.x if not gable else c.y) - (hit.x if not gable else hit.y)) < 2.6 * K * (0.6 + 0.6 * srand.random()) and                 ((c.y - (y0 + y1) / 2) * out_.y > 0 if not gable else abs(c.x - hit.x) < 3.5 * K) and srand.random() < 0.8:
             st1.add(ob)                                               # (a ragged hole, not a strip: some tiles hang on)
+        elif kind == "batten" and abs((c.x if not gable else c.y) - (hit.x if not gable else hit.y)) < 2.2 * K and                 ((c.y - (y0 + y1) / 2) * out_.y > 0 if not gable else abs(c.x - hit.x) < 3.0 * K) and srand.random() < 0.5:
+            st1.add(ob)                                               # (half the laths over the hole broken, half hanging)
         elif kind == "rubble" and d_hit < 3.0 * K:
             st1.add(ob)
         reach = abs(c.x - corner.x) < 3.2 * K if gable else Vector((c.x - corner.x, c.y - corner.y)).length < 4.2 * K
-        if ob not in st1 and reach and kind in ("chunk", "tile", "rubble") and c.z > 1.1:
+        if ob not in st1 and reach and kind in ("chunk", "tile", "rubble", "batten") and c.z > 1.1:
             st2.add(ob)
     F1, F2 = int(S1 * FPS) + 1, int(S2 * FPS) + 1
     for ob in chunks:                                                 # held till its stage, then let go
@@ -608,7 +670,7 @@ for variant in VARIANTS:
     t0 = time.time(); chunks = cells(h, pts); t_cut = time.time() - t0
     bpy.data.objects.remove(h)
     area = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ARCH["outline"], ARCH["outline"][1:] + ARCH["outline"][:1]))) / 2
-    chunks += roof_tiles_of_roof() + timbers() + rubble(random.Random(7), int(min(90, area / 1.7)))
+    chunks += roof_tiles_of_roof() + timbers() + battens() + rubble(random.Random(7), int(min(90, area / 1.7)))
     px = proxies(chunks)
     simulate(list(px.values()), variant, top)
     frames, t_bake = to_keys(chunks, px)

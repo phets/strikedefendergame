@@ -1,38 +1,38 @@
 {
  "f": {
-  "pieces": 161,
-  "bones": 161,
-  "triangles": 4783,
-  "bytes": 1321752,
+  "pieces": 214,
+  "bones": 214,
+  "triangles": 5733,
+  "bytes": 1694140,
   "cutSeconds": 0.0,
-  "bakeSeconds": 0.8,
+  "bakeSeconds": 1.4,
   "keys": 151
  },
  "b": {
-  "pieces": 161,
-  "bones": 161,
-  "triangles": 4783,
-  "bytes": 1320648,
+  "pieces": 214,
+  "bones": 214,
+  "triangles": 5733,
+  "bytes": 1695128,
   "cutSeconds": 0.0,
-  "bakeSeconds": 0.9,
+  "bakeSeconds": 1.5,
   "keys": 151
  },
  "l": {
-  "pieces": 161,
-  "bones": 161,
-  "triangles": 4783,
-  "bytes": 1320512,
+  "pieces": 214,
+  "bones": 214,
+  "triangles": 5733,
+  "bytes": 1695248,
   "cutSeconds": 0.0,
-  "bakeSeconds": 0.9,
+  "bakeSeconds": 1.6,
   "keys": 151
  },
  "r": {
-  "pieces": 161,
-  "bones": 161,
-  "triangles": 4783,
-  "bytes": 1320512,
+  "pieces": 214,
+  "bones": 214,
+  "triangles": 5733,
+  "bytes": 1695116,
   "cutSeconds": 0.0,
-  "bakeSeconds": 1.0,
+  "bakeSeconds": 2.1,
   "keys": 151
  }
 }
