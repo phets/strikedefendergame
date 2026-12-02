@@ -123,6 +123,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   };
   for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
+  // The forest and roads props (assets/props/forest): timber piles, the hunting stand, kilometre posts, guard rails, whole and wrecked.
+  await model('packed/props/forest_kit.glb', ['assets/props/forest/forest_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/forest/forest_${m}.png`));
   // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
   // 1.3 and 1.6 MB of the one-file build for nothing seen.)
   // The Herrenbrücke (Lübeck's BRIDGE): the standing bridge and its falls, one material on its own atlas (the falls one
