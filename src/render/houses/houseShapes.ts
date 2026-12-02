@@ -56,7 +56,13 @@ export interface Built { look: string; storeys: number; edge: number; roofOverWa
    * flat roof's top), for what stands on it (the paratroopers' kit: paraDrop.ts). */
   n: number; top: number;
   /** The roof rules that gave its roofs (roofRules.ts), and its dormers' highest ridge over the main ridge, m. */
-  forms: string[]; dormerOverRidge: number }
+  forms: string[]; dormerOverRidge: number;
+  /** Its walls' and roof's strips (trim.json names) and their tints (linear ratios): its look, for what stands in its
+   * place when it falls (src/render/destruction/collapse.ts). */
+  paint: HousePaint }
+
+/** A house's walls and roof as drawn: their strips (trim.json names) and tints (linear ratios to the strips' own). */
+export interface HousePaint { wall: string; roof: string; wallTint: number[]; roofTint: number[] }
 
 /** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
  * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio) and its house (its place in the footprints:
@@ -241,7 +247,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
-    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge, n, top: B.house.top });
+    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge, n, top: B.house.top, paint: { wall, roof, wallTint: B.house.tints.get(wall)!, roofTint: B.house.tints.get(roof)! } });
   }
   yield;
   return {

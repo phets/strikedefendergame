@@ -47,7 +47,7 @@ export function rubbleMound(ring: readonly (readonly [number, number])[], height
     // (A heap: steep at its edge, rounded over its top, broken by blocks a metre or two across.)
     const lump = u > 0 ? (0.75 + 0.5 * hash(i * 1.3 + seed, j * 0.7)) : 0, h = height * Math.sqrt(u) * lump;
     pos.set([x, groundAt(x, y) + h - (u > 0 ? 0 : 0.3), -y], 3 * k);
-    if (i < nx - 1 && j < ny - 1 && (u > 0 || inward[k + 1]! > 0 || inward[k + nx]! > 0 || inward[k + nx + 1]! > 0)) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+    if (i < nx - 1 && j < ny - 1 && (u > 0 || inward[k + 1]! > 0 || inward[k + nx]! > 0 || inward[k + nx + 1]! > 0)) idx.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

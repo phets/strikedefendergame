@@ -15,8 +15,10 @@ is downloaded.
     `extras.bearing` is the church's long axis (102°). Each node's `extras.at` is its place, in metres east and north.
     Each node's `extras.osm` is the OSM building it is: draw this, not a house of the map's own.
 - **Material:** one, `martinikirche`, roughness 0.9, on a 1024 atlas (`church_albedo.png`) painted by
-  `tools/paint_atlas.py`: pale yellow weatherboarding, clay tiles, slate, the stone plinth, a white sash window, the
-  doors, a clock face, flat cells.
+  `tools/paint_atlas.py`, so the church reads as one of the village's houses:
+  - from the village's own trim sheet (`assets/houses`): the clay tiles (aged darker, browner and less saturated), the
+    slate, the plinth's stone, and the boards' grain under the pale yellow;
+  - painted: the white sash windows, the doors, the clock face and the flat cells.
 
 | Node | What | Height | Triangles |
 |---|---|---|---|

@@ -17,7 +17,7 @@ export type KitKind = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 /** How many pieces a m² of footprint, the fewest and the most; each kind's share (KIT's order); each kind's size, from
  * and to (its scale on the kit's); a piece's share sunk in the heap. */
-const SCATTER = { perM2: 0.9, least: 140, most: 700, share: [0.2, 0.2, 0.17, 0.16, 0.12, 0.1, 0.05], scale: [[1.2, 3.8], [1.2, 3.8], [1.2, 3.8], [0.8, 1.3], [1.2, 2.8], [1, 2.2], [0.5, 1]], sunk: 0.3 } as const;
+const SCATTER = { perM2: 1.8, least: 200, most: 1100, share: [0.25, 0.25, 0.24, 0.1, 0.08, 0.06, 0.02], scale: [[1.6, 4.6], [1.6, 4.6], [1.6, 4.6], [0.8, 1.3], [1.2, 2.6], [1, 2], [0.5, 1]], sunk: 0.45, lying: 0.5 } as const;
 /** The corner stubs: the sharpest corners kept, the least turn (rad); their length along each wall (m, at most a share
  * of the wall), their height (m) and thickness (m). */
 const STUB = { corners: 6, turn: 0.8, length: [1.5, 4], wallShare: 0.4, height: [1, 3], thick: 0.7 } as const;
@@ -78,16 +78,16 @@ function kindOf(u: number): KitKind {
   return 0;
 }
 
-/** The pieces over `ring`, heaped `height` m at the middle, seeded by `seed`: denser toward the middle, the larger
+/** The pieces over `ring`, heaped `height` m at the middle, seeded by `seed`, at most `most`: denser toward the middle, the larger
  * there, the darker with soot there. */
-export function ruinPieces(ring: Ring, height: number, seed: number): RuinPiece[] {
-  const m = measure(ring), n = Math.round(Math.min(SCATTER.most, Math.max(SCATTER.least, m.area * SCATTER.perM2))), out: RuinPiece[] = [];
+export function ruinPieces(ring: Ring, height: number, seed: number, most: number = SCATTER.most): RuinPiece[] {
+  const m = measure(ring), n = Math.round(Math.min(most, SCATTER.most, Math.max(Math.min(SCATTER.least, most), m.area * SCATTER.perM2))), out: RuinPiece[] = [];
   for (let tries = 0, k = 0; out.length < n && tries < n * 40; tries++) {
     const x = m.x0 + (m.x1 - m.x0) * hash(tries + seed, 1.7), y = m.y0 + (m.y1 - m.y0) * hash(tries + seed, 5.3), u = inwardOf(ring, x, y) / m.deepest;
     // (Heaped: a place near the outline kept less often than one in the middle.)
     if (u <= 0 || hash(tries, seed + 9.1) > 0.3 + 0.7 * u) continue;
     const kind = kindOf(hash(k, seed + 3.3)), [lo, hi] = SCATTER.scale[kind]!, r = hash(k, seed + 4.4), scale = lo + (hi - lo) * r * (0.6 + 0.4 * u);
-    const lying = kind >= 3, tilt = lying ? 1.1 : Math.PI;
+    const lying = kind >= 3, tilt = lying ? SCATTER.lying : Math.PI;
     out.push({ kind, x, y, z: heapAt(ring, m.deepest, height, x, y) - SCATTER.sunk * scale * 0.5, scale, rx: (hash(k, seed + 6.6) - 0.5) * tilt, ry: hash(k, seed + 7.7) * Math.PI * 2, rz: (hash(k, seed + 8.8) - 0.5) * tilt, soot: 0.95 - 0.55 * u * hash(k, seed + 2.2), pick: hash(k, seed + 1.1) });
     k++;
   }
@@ -98,7 +98,13 @@ export function ruinPieces(ring: Ring, height: number, seed: number): RuinPiece[
  * height toward its end. */
 function brokenWall(ax: number, ay: number, bx: number, by: number, high: number, thick: number, seed: number, falloff = 0.75): Stub {
   const steps = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / STUB_STEP)), heights: number[] = [];
-  for (let k = 0; k < steps; k++) heights.push(Math.max(0.3, high * (1 - (falloff * k) / steps) * (0.65 + 0.35 * hash(k, seed))));
+  // (Ragged, not stepped: a walk that wanders a little block to block, now and then broken down by a fallen piece.)
+  let walk = 1;
+  for (let k = 0; k < steps; k++) {
+    walk = Math.min(1, Math.max(0.55, walk + (hash(k, seed) - 0.5) * 0.25));
+    const broken = hash(k, seed + 5) < 0.12 ? 0.55 : 1;
+    heights.push(Math.max(0.3, high * (1 - (falloff * k) / steps) * walk * broken));
+  }
   return { ax, ay, bx, by, heights, thick, soot: 0.55 + 0.4 * hash(seed, 3), pick: hash(seed, 7) };
 }
 

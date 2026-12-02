@@ -21,7 +21,10 @@ import { strikesOf, type Tally } from './tally';
  *   wave beaten in time: a stronger tempo);
  * - `overlap`: at least `n` waves on the map at once, some time in the battle. A dare: calls never make it (they need a
  *   clear field), only letting a wave live until the next comes in on its own. Never set beside `early` in one
- *   mission: the two pull opposite ways. */
+ *   mission: the two pull opposite ways.
+ * - `spareTown`: no empty house destroyed, strictly (the owner, 2026-12-01: "flattening ZERO empty houses keeps it;
+ *   one empty house destroyed loses it"). An empty house is one with neither an enemy nest nor our team in it
+ *   (src/rules/buildings.ts); levelling a nest's house never costs it. No threshold: it is always zero. */
 export type Condition =
   | { is: 'hold'; x: number }
   | { is: 'keepOut'; n: number }
@@ -31,10 +34,11 @@ export type Condition =
   | { is: 'thrift'; x: number }
   | { is: 'multiKill'; n: number; k: number }
   | { is: 'early'; n: number }
-  | { is: 'overlap'; n: number };
+  | { is: 'overlap'; n: number }
+  | { is: 'spareTown' };
 
 /** The pool's ids, in the order the design lists them. */
-export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill', 'early', 'overlap'] as const;
+export const CONDITIONS = ['hold', 'keepOut', 'noLoss', 'aaQuick', 'tempo', 'thrift', 'multiKill', 'early', 'overlap', 'spareTown'] as const;
 
 /** The tally's figure for condition `c`: the number shown beside its threshold. */
 export function figureOf(t: Tally, c: Condition): number {
@@ -48,6 +52,7 @@ export function figureOf(t: Tally, c: Condition): number {
     case 'multiKill': return strikesOf(t, c.k);
     case 'early': return t.early;
     case 'overlap': return t.overlap;
+    case 'spareTown': return t.razed;
   }
 }
 
@@ -57,6 +62,7 @@ export function targetOf(c: Condition): number {
     case 'hold': case 'thrift': return c.x;
     case 'keepOut': case 'noLoss': case 'tempo': case 'multiKill': case 'early': case 'overlap': return c.n;
     case 'aaQuick': return c.t;
+    case 'spareTown': return 0;
   }
 }
 
