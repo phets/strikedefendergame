@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
-import { hpOf, hurtBuildings, isStanding, stageOf, structureAt, structuresOf, type BuildingsSpec, type Fallen, type Structure } from '../src/rules/buildings';
+import { hpOf, hurtBuildings, isStanding, stageOf, WALL_SHARE, structureAt, structuresOf, wearBuilding, type BuildingsSpec, type Fallen, type Staged, type Structure } from '../src/rules/buildings';
 import { isFree } from '../src/rules/ground';
 import { routeOf } from '../src/rules/road';
 
@@ -41,6 +41,56 @@ describe('a building’s hit points and damage', () => {
     // The anti-radar missile's factor is 0: never a building.
     expect(hurtBuildings(list, wrecks, fallen, 12, { x: 100, y: 0 }, 30, 999, 0)).toEqual([]);
   });
+  it('a bomb’s blast by distance from the walls: a Mk 82 fells a house only on it or a few feet off, a Mk 84 everything near; the cannon only chips', () => {
+    // (The owner, 2026-12-02: "a single mk82 can only knock down a house if it enters through the roof and explodes
+    // inside, or if it explodes within a few feet of the house"; a Mk 84 obliterates it and leaves its neighbours
+    // rubble. A 2-storey 10 x 12 m house, its walls about 5.5 m from its middle.)
+    const weapon = (id: string) => SHIPPED.assets.map(a => a.weapon).find(w => w.id === id)!;
+    const stageAfter = (id: string, wall: number) => {
+      const w = weapon(id), st: Structure = { index: 1, x: 0, y: 0, reach: 8, hp: hpOf(2 * 10 * 12, T) }, wrecks = {};
+      hurtBuildings([st], wrecks, {}, 1, { x: st.reach * WALL_SHARE + wall, y: 0 }, w.radius, w.damage, w.structure ?? 1, undefined, w.blast);
+      return stageOf(st, wrecks, T);
+    };
+    expect(['mk82se', 'mk84'].map(id => stageAfter(id, 0))).toEqual(['destroyed', 'destroyed']);
+    expect(stageAfter('mk82se', 2)).toBe('destroyed');
+    expect(stageAfter('mk82se', 8)).toBe('damaged');
+    expect(stageAfter('mk82se', 20)).toBe('intact');
+    expect(stageAfter('mk84', 20)).toBe('destroyed');
+    expect(stageAfter('mk84', 45)).toBe('burning');
+    expect(stageAfter('mk84', 80)).toBe('intact');
+    // The cannon: twenty rounds on it leave it standing.
+    const gau = weapon('gau8'), st: Structure = { index: 2, x: 0, y: 0, reach: 8, hp: hpOf(240, T) }, wrecks = {};
+    for (let k = 0; k < 20; k++) hurtBuildings([st], wrecks, {}, k, { x: 0, y: 0 }, gau.radius, gau.damage, gau.structure ?? 1, undefined, gau.blast);
+    expect(isStanding([st], wrecks, 2)).toBe(true);
+  });
+  it('keep when each stage was crossed and from where, so the picture plays parts crumbling before the fall', () => {
+    const list: Structure[] = [{ index: 4, x: 0, y: 0, reach: 8, hp: 1000 }], wrecks = {}, fallen: Fallen = {}, staged: Staged = {}, book = { staged, spec: T };
+    const at = (share: number) => 1000 * (1 - share) + 1;
+    // A burst that only damages it: its damaged stage, at its time and point.
+    hurtBuildings(list, wrecks, fallen, 5, { x: 3, y: 4 }, 30, at(T.damaged), 1, book);
+    expect(staged).toEqual({ 4: { damaged: { t: 5, x: 3, y: 4 } } });
+    // The enemy's fire wears it into burning: no burst point; the damaged stage kept as it was.
+    wearBuilding(list, wrecks, fallen, 9, 4, at(T.burning) - at(T.damaged), book);
+    expect(staged[4]).toEqual({ damaged: { t: 5, x: 3, y: 4 }, burning: { t: 9, x: null, y: null } });
+    // Another burst crosses no stage: nothing new.
+    hurtBuildings(list, wrecks, fallen, 11, { x: 0, y: 0 }, 30, 1, 1, book);
+    expect(staged[4]!.burning!.t).toBe(9);
+    // One burst through both stages at once records both at its time.
+    const one: Staged = {};
+    hurtBuildings([{ ...list[0]!, index: 6 }], {}, {}, 2, { x: 1, y: 1 }, 30, at(T.burning), 1, { staged: one, spec: T });
+    expect(one).toEqual({ 6: { damaged: { t: 2, x: 1, y: 1 }, burning: { t: 2, x: 1, y: 1 } } });
+  });
+
+  it('a Mk 82 a few metres off a house leaves it damaged; a second there sets it burning; one on the roof fells it', () => {
+    const w = SHIPPED.assets.map(a => a.weapon).find(q => q.id === 'mk82se')!, staged: Staged = {}, wrecks = {}, st: Structure = { index: 1, x: 0, y: 0, reach: 8, hp: hpOf(240, T) };
+    const hit = (wall: number) => hurtBuildings([st], wrecks, {}, 1, { x: st.reach * WALL_SHARE + wall, y: 0 }, w.radius, w.damage, w.structure ?? 1, { staged, spec: T }, w.blast);
+    expect(hit(8)).toEqual([]);
+    expect(Object.keys(staged[1]!)).toEqual(['damaged']);
+    expect(hit(8)).toEqual([]);
+    expect(Object.keys(staged[1]!).sort()).toEqual(['burning', 'damaged']);
+    expect(hit(0)).toEqual([1]);
+  });
+
   it('show their stages by the share of hit points left', () => {
     const st: Structure = { index: 3, x: 0, y: 0, reach: 5, hp: 100 }, t: BuildingsSpec = { ...T, damaged: 0.6, burning: 0.25 };
     expect(stageOf(st, {}, t)).toBe('intact');

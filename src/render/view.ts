@@ -8,6 +8,7 @@
  */
 import type { ClothPose, DropPose, HeldPose, NestPose } from './units/paraDrop';
 import type { MarkLayer } from './marks/markLayer';
+import type { StagePose } from './destruction/houseStages';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
 import { groundMesh } from './standin/ground';
@@ -90,6 +91,17 @@ export interface Snapshot {
   /** The buildings brought down (src/rules/buildings.ts, Battle.fallen): each its index in the area's buildings, when it
    * fell (game time, s) and where the blow that brought it down landed (m; null: no one blow, it crumbled). */
   fallen?: readonly FallenPose[];
+  /** The buildings damaged or burning, not yet down (src/rules/buildings.ts stageOf): each its stage, when it was
+   * reached and where the blow that did it landed (src/render/destruction/houseStages.ts). */
+  staged?: readonly StagePose[];
+  /** The battle's destructible bridges (the mission's `bridges`: id and span ends, m), the same array every frame, and
+   * those the rules have dropped (Battle.bridgesDown: when and where), drawn by src/render/destruction/bridgeSpans.ts. */
+  bridges?: readonly { id: string; from: readonly [number, number]; to: readonly [number, number] }[];
+  bridgesDown?: Readonly<Record<string, { t: number; x: number; y: number }>>;
+  /** The battle's crossings made for the game (a bridge's `link`, src/rules/bridges.ts): each a line bank to bank, m,
+   * and a point upstream (its bridge's middle), drawn as a pontoon bridge (src/render/units/pontoons.ts). The same
+   * array every frame of a battle. */
+  crossings?: readonly { line: readonly (readonly [number, number])[]; upstream?: readonly [number, number] }[];
 }
 
 /** A building brought down, as the picture draws it (Snapshot.fallen). */

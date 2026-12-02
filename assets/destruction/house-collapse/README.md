@@ -100,6 +100,118 @@ meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack cop
 The shed hardly breaks: its few large planks fold and the core shows. A small timber building may be better blown
 over, or simply gone, than baked.
 
+## Staged falls (damaged, burning, collapse)
+
+The owner, 2026-12-02: "We ideally need building to get damaged in stages and have parts of them crumble before they
+collapse completely." Each archetype's `staged_<side>.glb` is the same fracture as its full collapse, baked as one
+continuous fall in three stages. It is split into three clips. Each clip starts at time 0 in the pose the one before ends
+in, so the pieces carry on rather than reset.
+
+| Clip | Time | What falls |
+|---|---|---|
+| `damaged` | 2 s | the roof over the hit caves in (a ragged hole: some tiles hang on); the wall section at the hit is blown in by a pulse from outside; the rest is held |
+| `burning` | 3 s | the corner (or, hit on a gable end, that gable) nearest the hit crumbles to the ground floor, the upper floor opens, the timbers stay (the beams showing) |
+| `collapse` | 5 s | everything else, under its own weight, to the same kind of pile as the full collapse |
+
+- **Side:** the hit's side in the bake's frame (Blender: x along the ridge, y across): `f` front (−y; glTF +Z), `b`
+  back, `l` the −x gable end, `r` the +x one. For an L the corner is its outline's nearest real corner.
+- **How:** `tools/collapse.py` with `STAGED=1`. Each piece is held still (kinematic) until its stage lets it go, then
+  joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
+- **Layout:** as the full collapses: one skinned mesh, `house` and `core` (the house's own uvs on the trim sheet),
+  meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
+- **The roof's holes (round 2):** an opening shows depth, not a pale patch. With `INTERIOR=1`, the default:
+  - The roof slab's inner faces are on `house`, on the trim's dark strips: undersides on `roof_felt`, upward faces on
+    `wall_planks_rough`.
+  - An attic floor slab sits just under the eaves, its top on planks.
+  - Battens run under the tiles, 0.9 m apart in segments of about 2.4 m, their tops on planks. About half of those
+    over the hole drop with it; the rest hang broken.
+  - Only true cut faces and broken masonry stay `core`, which Rendering draws charred.
+
+  The near files were re-baked this way. The far files are still the earlier bake (same clips, stages and fire
+  points): at range the hole's inside does not show, and the download stays smaller (near files 20 MB, from 15 MB).
+- **Fire points:** each file has three empties under its root, in the rest frame (`tools/add_fires.mjs`). Rendering
+  puts the flames and the smoke's foot there.
+  - `fire_0`: the wall blown in at the hit, 2 m up (extras `stage: damaged`).
+  - `fire_1`: the crumbling corner or gable at the upper floor (`burning`).
+  - `fire_2`: the hole in the roof over the hit (`damaged`).
+- **Packed:** `packed/destruction/archetypes/<name>_staged_<side>.glb`, once code loads it (#410). `pack.ts` packs only
+  what a loader names (`tools/packedNames.mjs`, tested): every packed file rides in the one-file build. The far files
+  stay in assets.
+- **The landmarks too:** `landmarks/<name>/staged_<side>(_far).glb` for the Martini-Kirche, Geisa's church and the
+  Brocken's station, Post building, weather station, Stasi building, stone hut and old tower, each from its own
+  prepared model. They are packed as `packed/destruction/landmarks/<name>_staged_<side>.glb`.
+  - **Scaled damage:** the stages' reach (the hit's hole, the corner that crumbles, the pulses) scales with the
+    building's length over 14 m (`K`), so a 34 m church loses a church-sized piece. The archetypes' near files are baked
+    with it too (round 2).
+  - **The masts and domes** (topple, fold) have no stages: they stand or fall.
+
+| Name | Pieces | Triangles | Files | Far |
+|---|---|---|---|---|
+| `house1` | 214 | 5,733 | 582–599 KB | 200–221 KB |
+| `house2` | 304 | 8,834 | 847–856 KB | 355–366 KB |
+| `house3` | 367 | 12,376 | 1,059–1,086 KB | 469–501 KB |
+| `houseL` | 285 | 12,825 | 844–881 KB | 430–456 KB |
+| `barn` | 448 | 11,240 | 1,179–1,207 KB | 316–339 KB |
+| `garage` | 119 | 3,689 | 322–334 KB | 107–122 KB |
+| `shed` | 26 | 2,328 | 109–113 KB | 50–58 KB |
+
+To make one again:
+```
+STAGED=1 SECONDS=10 blender -b --factory-startup -P assets/destruction/house-collapse/tools/collapse.py -- <house.glb> <out dir> 0 fblr
+node assets/destruction/house-collapse/tools/merge_anim.mjs <out dir>/collapse_f.glb ... (b, l, r)
+node assets/destruction/house-collapse/tools/far_lod.mjs <out dir>/collapse_f.glb ... (b, l, r)
+node assets/destruction/house-collapse/tools/split_stages.mjs <out dir>/collapse_?.glb <out dir>/collapse_?_far.glb
+node assets/destruction/house-collapse/tools/add_fires.mjs <archetype dir>   (its staged files named staged_<side>(_far).glb, house.glb beside them)
+npx gltf-transform meshopt <each> <each> --level high
+```
+
+## The landmarks
+
+`landmarks/<name>/collapse_<v>.glb` and `collapse_<v>_far.glb`: each landmark's own collapse, in place of the ruin heaped
+from the rubble kit. They are baked as the houses are: one skinned mesh, the landmark's own material and `core`, one
+clip `collapse`, meshopt. Each far level comes from `tools/far_lod.mjs`, which drops most of the rubble, merges cells
+that move together, drops inner faces and simplifies (a quarter to a third of the triangles).
+
+- **Prepared** by `tools/prep_*.py`: a landmark's node, its world placement applied, in the bake's frame (Blender's x
+  east, y north, z up). The origin is where the game stands the node.
+- **Tagged** with the measures `collapse.py` reads: kind, eave, roof, pitch, ridge and outline.
+- **Textures a straight swap:** each bake keeps its model's own UVs on the landmark's own atlas, checked frame 1 against
+  the standing model with that atlas on both.
+- **Baked alone:** the Brocken's buildings stand alone on the summit, so their bake has no neighbours
+  (`NEIGHBOURS=0`).
+
+| Name | What | Pieces | Triangles | File | Far | How |
+|---|---|---|---|---|---|---|
+| `andreasberg-church` | the Martini-Kirche, Sankt Andreasberg (baked from its model with the village's tiles, #395 and #402) | 271 | 18,772 | 710–717 KB | 355–368 KB | its church node, turned to run along +X (`prep_church.py`), the rig turned back to its bearing of 102.2 (`TURN=-12.24`) |
+| `geisa-church` | Geisa's parish church | 228 | 13,996 | 627–632 KB | 298–318 KB | its middle level (`prep_geisa.py`): the near one cut into 38–64k triangles; the hall with its east end as the outline, the tower broken by its cells |
+| `brocken-station` | the Brocken station (1924) | 255 | 7,924 | 540–542 KB | 340–348 KB | `prep_landmark.py`, eave 4.5 m, hipped |
+| `brocken-post` | the Deutsche Post building | 176 | 9,633 | 431–439 KB | 231–237 KB | eave 8 m, flat |
+| `brocken-weather` | the weather station (1939) | 197 | 15,307 | 557–566 KB | 297–302 KB | a tower, eave 24 m, flat |
+| `brocken-moschee` | the Stasi radio intelligence building | 239 | 19,358 | 691–696 KB | 373–376 KB | eave 10.5 m, flat, its radome |
+| `brocken-wolkenhaeuschen` | the stone hut (1736) | 132 | 3,136 | 265–268 KB | 195–199 KB | eave 3.5 m, hipped; small, so blown apart |
+| `brocken-oldtower` | the old TV tower (1936/37, cut 1948) | 213 | 33,603 | 832–838 KB | 396–400 KB | a tower kept whole to its top (`roof: none`: its flat roof as light tiles flew 115 m), 8 s (`SECONDS=8`) |
+| `brocken-newtower` | the antenna carrier of 1973-76, 123 m | 5 | 1,780 | 31–31 KB | 21–22 KB | `topple.py`: cut at 22, 53, 78 and 100 m, toppled over its legs, its tube broken as it lands; 10 s |
+| `brocken-hvamast` | the HV A lattice mast, 40 m | 4 | 1,144 | 23–23 KB | 12–12 KB | `topple.py`: cut at 12, 24 and 33 m; 7 s |
+| `brocken-gru` | the Soviet station: two radomes, two masts, the huts | 13 | 1,260 | 35–35 KB | 25–25 KB | `fold.py`: each radome peeled open in four petals that fold out and down onto the ground, the masts toppled and broken at their middles, the drums and huts standing; 6 s |
+
+**The masts and towers** topple rather than crumble: a 123 m tower that can't fall would be scenery the battle can't
+touch.
+- **`tools/topple.py`** cuts a structure up its height and keys its segments falling as a chain. The base pivots on its
+  foot, and each joint above gives as it lands.
+- **`tools/fold.py`** takes a cluster part by part: the GRU station's domes, masts and huts.
+
+Each variant falls its own way. Both write the same layout as the crumbles, and the same far level follows.
+
+To make one again:
+```
+blender -b --factory-startup -P assets/destruction/house-collapse/tools/prep_landmark.py -- assets/landmarks/brocken-1985/brocken.glb station <prep .glb> '{"kind": "station", "eave": 4.5, "ridge": 9.0, "roof": "hip"}'
+NEIGHBOURS=0 blender -b --factory-startup -P assets/destruction/house-collapse/tools/collapse.py -- <prep .glb> <out dir> 0 abc
+node assets/destruction/house-collapse/tools/merge_anim.mjs <out dir>/collapse_a.glb <out dir>/collapse_b.glb <out dir>/collapse_c.glb
+npx gltf-transform meshopt <out dir>/collapse_a.glb <out dir>/collapse_a.glb --level high   (and b, c)
+node assets/destruction/house-collapse/tools/far_lod.mjs <out dir>/collapse_a.glb <out dir>/collapse_b.glb <out dir>/collapse_c.glb
+npx gltf-transform meshopt <out dir>/collapse_a_far.glb <out dir>/collapse_a_far.glb --level high   (and b, c)
+```
+
 ## Making it again
 
 ```

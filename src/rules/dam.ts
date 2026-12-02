@@ -23,7 +23,7 @@
 import type { XY } from './pattern';
 import type { Balance, Battle, Vehicle } from './battle';
 import { isActive, unitPlace } from './ground';
-import { wearBuilding } from './buildings';
+import { stageBookOf, wearBuilding } from './buildings';
 
 /** The water over which a vehicle is swept away, m. */
 export const SWEEP_M = 1.2;
@@ -121,7 +121,7 @@ export function floodStep(s: Battle, b: Balance, dt: number, place: (v: Vehicle)
   }
   for (const st of b.structures ?? []) {
     const w = floodAt(f, st.x, st.y);
-    if (w && arrives(w) && wearBuilding(b.structures, s.wrecks, s.fallen, s.time, st.index, w.deepest * HOUSE_PER_M)) gone.push(st.index);
+    if (w && arrives(w) && wearBuilding(b.structures, s.wrecks, s.fallen, s.time, st.index, w.deepest * HOUSE_PER_M, stageBookOf(s))) gone.push(st.index);
   }
   for (const br of b.bridges ?? []) {
     const mid = { x: (br.from[0] + br.to[0]) / 2, y: (br.from[1] + br.to[1]) / 2 }, w = floodAt(f, mid.x, mid.y);
