@@ -114,10 +114,14 @@ for x0 in range(36, 220, 22):
     a[28:42, x0:x0 + 12, :3] = rgb((30, 30, 30))                          # its lettering, as dashes at this size
 
 # ---- concrete and corrugated iron from the trim sheet; the shelter's bench boards
-for nm, strip, x, y, w, h, m in (("concrete", "wall_concrete_block", 0, 384, 256, 256, (3, 3)),
+for nm, strip, x, y, w, h, m in (("concrete", "plinth_render", 0, 384, 256, 256, (3, 3)),
                                  ("corrugated", "wall_corrugated", 256, 384, 256, 256, (3, 3)),
                                  ("felt", "roof_felt", 896, 0, 128, 128, (2, 2))):
     a, n, o = region(nm, x, y, w, h, m); a[..., :3], n[:], o[:] = from_strip(strip, h, w, *m)
+    if nm == "concrete":                                                 # precast slabs: smooth grey concrete, stained (the
+        a[..., :3] = a[..., :3] / a[..., :3].reshape(-1, 3).mean(0) * rgb((168, 168, 162))   # render's colour taken out)
+        a[..., :3] *= (1 - 0.18 * np.clip(noise(h, w, 16, 1.0) + np.linspace(-0.4, 0.4, h)[:, None], 0, 1))[..., None]
+        a[(np.arange(h) % 85) < 2, :, :3] *= 0.7                         # the slabs' joints, 1 m apart
 a, n, o = region("bench", 896, 128, 128, 128, (1, 1))
 a[..., :3] = rgb((120, 86, 56)) * (0.85 + 0.3 * blur(rng.random((128, 128)), 1))[..., None]
 a[(np.arange(128) % 32) < 3, :, :3] *= 0.5; o[..., 1] = 0.8
@@ -148,7 +152,7 @@ a[..., :3] = char(np.full((128, 128, 3), 0.25, np.float32))
 yy, xx = np.mgrid[0:128, 0:128] - 63.5; r = np.hypot(xx, yy) / 63.5
 a[..., 3] = np.clip((1 - r) * 3 + noise(128, 128, 5, 0.8), 0, 1); o[..., 1] = 1.0
 a, n, o = region("concrete_broken", 384, 640, 128, 128, (1.5, 1.5))
-ca, cn, co = from_strip("wall_concrete_block", 128, 128, 1.5, 1.5)
+ca, cn, co = from_strip("plinth_render", 128, 128, 1.5, 1.5)
 crack = np.clip(np.abs(noise(128, 128, 3, 1.0)) < 0.04, 0, 1).astype(np.float32)
 a[..., :3] = ca * (1 - 0.6 * crack[..., None]) * 0.85; n[:] = cn; o[:] = co
 

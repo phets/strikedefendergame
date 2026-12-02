@@ -14,17 +14,19 @@ swapped in where a strike lands. The kit follows the yard kit's form (`assets/ya
 
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|
-| `car_trabant` | 1.51 × 3.56 m | 1.44 m | 150 / 136 | Trabant 601, the GDR's commonest car, pastel blue |
-| `car_wartburg` | 1.63 × 4.22 m | 1.50 m | 150 / 136 | Wartburg 353, beige |
-| `car_lada` | 1.61 × 4.07 m | 1.44 m | 150 / 136 | Lada 2105, red |
+| `car_trabant` | 1.51 × 3.56 m | 1.42 m | 176 / 160 | Trabant 601, the GDR's commonest car: small and short, its rear rounded and sloping, pastel blue |
+| `car_wartburg` | 1.63 × 4.22 m | 1.48 m | 172 / 156 | Wartburg 353: a longer, flat-sided three-box saloon with a long boot, beige |
+| `car_lada` | 1.61 × 4.07 m | 1.43 m | 172 / 156 | Lada 2105: a squarer three-box, its flat bonnet, a plain black front, red |
 | `phone_box` | 1.0 × 1.0 m | 2.38 m | 18 / 20 | a yellow public telephone box, panes all round |
 | `bus_shelter` | 4.2 × 1.6 m | 2.6 m | 56 / 56 | a precast concrete shelter, its bench, the stop's H sign on a pole |
 | `sign_town` | 1.0 m | 2.0 m | 18 / 18 | the yellow place-name sign on two posts |
 | `sign_direction` | 2.5 m | 2.5 m | 12 / 12 | a white direction post with two arrows |
 | `shed_corrugated` | 3.0 × 4.0 m | 2.45 m | 10 / 16 | a corrugated-iron shed or garage, a pent roof falling to the back |
 
+- **The cars:** each is built from its own side profile, measured from the car's figures and side views, so they read
+  apart at battle height by size and shape.
 - **Wrecks:**
-  - cars: burnt out, black, on their rims, the glass gone, on their own scorched ground;
+  - cars: burnt out, each its own outline blackened and settled on its rims, the glass gone, on scorched ground;
   - the telephone box: blown over onto its front;
   - the shelter: a side wall down, the roof slab dropped at one end, the sign bent;
   - the signs: knocked flat or bent over;
@@ -47,8 +49,8 @@ swapped in where a strike lands. The kit follows the yard kit's form (`assets/ya
 - **`village_normal.png`:** OpenGL convention.
 - **`village_orm.png`:** R occlusion, G roughness, B metalness.
 - **`village_atlas.json`:** the regions.
-- **From the house trim sheet** (`assets/houses`): the concrete, the corrugated iron and the felt, so the props read as
-  the village's.
+- **From the house trim sheet** (`assets/houses`): the corrugated iron and the felt, and the concrete's grain, so the
+  props read as the village's. The concrete is the precast slabs' smooth grey, its joints a metre apart.
 - **Drawn here:** the cars' paint (with road grime low down), glass, tyres and wheels, the telephone box, the signs,
   and everything burnt.
 
