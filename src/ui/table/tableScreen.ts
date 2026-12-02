@@ -57,7 +57,7 @@ import { EXAGGERATION, RELIEF_MARK, WORLD_GAIN } from './relief';
 import { buildRoom, UNLOCK, type Room, type Seat } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
-import { isBuyable, isSame, pressOn, pressStand, type Pickable } from './treeLook';
+import { isBuyable, isSame, neededFirst, pressOn, pressStand, type Pickable } from './treeLook';
 import { FOCUS, focusBlur } from './treeFocus';
 
 /** A view of the camera: where it stands, what it looks at, its field of view (deg). */
@@ -112,6 +112,9 @@ interface TableHook {
   afterResult?(k: number): Promise<number>;
   frames(n: number): Promise<{ cpuMs: number; worstMs: number; gpuMs: number | null }>; at(s: number | null): void;
   project(x: number, y: number): { x: number; y: number }; camera(): { dist: number; el: number; fov: number; aspect: number; ex: number };
+  /** The upgrade tree now: the stand whose tree is up, how far it has grown (0 to 1), the lens picked, and when the
+   * last press on it was refused (NaN: none), for the checks (tools/treePressCheck.mjs). */
+  tree?(): { at: string | null; grown: number; picked: string | null; refusedAt: number };
 }
 
 /** Eases 0 to 1 (smoother step). */
@@ -534,9 +537,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const treeUp = (offer: string | null) => { treeAt = offer; treePicked = null; s?.treeUp(offer, null); treeSounds(); standSounds(); };
   /** A press on a lens or the refit cap of the tree up: picked, then bought. */
   const pressTree = (el: HTMLElement) => {
-    const v = treeNow(), [path, k] = el.dataset.lens!.split(':');
+    const v = treeNow(), [path, k] = el.dataset.lens!.split(':'), what = { path, k: Number(k) } as Pickable;
     if (!s || !v) return;
-    const r = pressOn(v, treePicked, { path, k: Number(k) } as Pickable);
+    // (Refused: the tree stays as it is, the pick too; the lens shakes and the lens to buy first pulses, the press's
+    // sound the refused one: no words. The owner's bug of 2026-12-02.)
+    if (!isBuyable(v, what)) { s.tree?.refuse(what, neededFirst(v, what)); return; }
+    const r = pressOn(v, treePicked, what);
     treePicked = r.picked;
     const next = r.buy ? controls.buyTree?.(v.asset, r.buy, chapters[at]!.id) ?? null : null;
     if (next) show(next);
@@ -996,6 +1002,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   root.dataset.smoke = 'chapter';
   // (The checks' clock: the table's first frame, and the world laid into it (tools/smokeOwner.mjs).)
   (window as unknown as { __tableShownAt?: number }).__tableShownAt ??= performance.now();
+  hook.tree = () => ({ at: treeAt, grown: s?.tree?.grown() ?? 0, picked: treePicked ? `${treePicked.path}:${treePicked.k}` : null, refusedAt: s?.tree?.refusedAt() ?? NaN });
   hook.builtMs = Math.round(performance.now() - startedAt);
   hook.ready = true;
 
