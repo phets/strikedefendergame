@@ -124,7 +124,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   for (const s of ['spruce', 'beech', 'oak']) await model(`packed/trees/${s}.glb`, [`assets/trees/${s}_a.glb`, `assets/trees/${s}_b.glb`], 'etc1s', tex(s));
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
   // The forest and roads props (assets/props/forest): timber piles, the hunting stand, kilometre posts, guard rails, whole and wrecked.
-  await model('packed/props/forest_kit.glb', ['assets/props/forest/forest_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/forest/forest_${m}.png`));
+  await model('packed/props/forest_kit.glb', ['assets/props/forest/forest_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/forest/forest_${m}.png`));
   // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
   // 1.3 and 1.6 MB of the one-file build for nothing seen.)
   // The Herrenbrücke (Lübeck's BRIDGE): the standing bridge and its falls, one material on its own atlas (the falls one
@@ -133,7 +133,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     await model(`packed/landmarks/${f}.glb`, [`assets/landmarks/herrenbruecke/${f}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/herrenbruecke/bridge_${m}.png`));
   }
   // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
-  await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/border/border_${m}.png`));
+  await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/border/border_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
@@ -178,9 +178,9 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
   // The village props (assets/props/village): cars, the telephone box, the bus shelter, signs, a shed, each whole and wrecked.
-  await model('packed/props/village_kit.glb', ['assets/props/village/village_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/village/village_${m}.png`));
+  await model('packed/props/village_kit.glb', ['assets/props/village/village_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/village/village_${m}.png`));
   // The garden kit (assets/props/garden): fences, gates, hedges, letterboxes, the yards' clutter, each with _lod1 and _wrecked.
-  await model('packed/props/garden_kit.glb', ['assets/props/garden/garden_kit.glb'], 'etc1s', ['basecolor', 'normal', 'orm'].map(m => `assets/props/garden/garden_${m}.png`));
+  await model('packed/props/garden_kit.glb', ['assets/props/garden/garden_kit.glb'], 'etc1s', ['basecolor', 'normal', 'orm', 'cards'].map(m => `assets/props/garden/garden_${m}.png`));
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
@@ -219,7 +219,7 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
   await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
   // The farm props (assets/props/farm): bales, firewood, the ZT 300, the pasture fence, each whole and wrecked.
-  await model('packed/props/farm_kit.glb', ['assets/props/farm/farm_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/farm/farm_${m}.png`));
+  await model('packed/props/farm_kit.glb', ['assets/props/farm/farm_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm', 'cards'].map(m => `assets/props/farm/farm_${m}.png`));
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   // The player's placed vehicles (the M1, the M3 Bradley) and the prepared position they fill, in the tank's format
   // (3D MODELS' lines, 2026-11-26).

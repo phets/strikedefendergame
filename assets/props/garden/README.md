@@ -10,7 +10,10 @@ state, on the same footprint. The kit follows the yard, farm, village, border an
 
 - **`garden_kit.glb`:** one node per piece, all at the origin. Each origin is on the ground at its footprint's
   middle, +Y up, metres. Fences, gates and hedges run along X (a run's segments lie end to end along it).
-- **Levels:** `<piece>_lod1` (extras `of`, `lod: 1`), `<piece>_wrecked` (extras `of`). On a piece: `wrecked`,
+- **Levels:** `<piece>_lod1` (extras `of`, `lod: 1`), `<piece>_card` (extras `of`, `lod: 2`), `<piece>_wrecked`
+  (extras `of`). The card: two crossed upright quads and a flat one at half the piece's height, 6 triangles, carrying
+  the piece's own render from the front, the side and above (the game looks 35-52 degrees down), on its own atlas
+  `garden_cards.png` (8 × 8 tiles of 128, alpha-tested), material `garden_card`. On a piece: `wrecked`,
   `footprint` [x, z] in m, `height`, `triangles`, `source`.
 - **Material:** two, `garden` and `garden_burnt` (the wrecks: base colour × 0.2), alpha-tested at 0.5 and
   double-sided, on one 1024 atlas (`garden_basecolor/normal/orm.png`, 5 × 5 tiles of 204 texels, a tile a material).
@@ -52,7 +55,8 @@ Per house, against its nearest road (in the game: the drive's line, drives.ts):
    turned at random: bins, wheelbarrow, bicycle, bench, washing line, rabbit hutch, compost heap, flower tubs, hand
    cart, rain barrel, about evenly. In the game: bins and a bicycle by the door, the line, hutch and compost behind the
    house, tubs at the front.
-4. **Levels:** `_lod1` from 150 m (the closest zoom); no shadow past ~300 m; culled past ~600 m (the LOD plan).
+4. **Levels:** `_lod1` from 150 m (the closest zoom), `_card` from ~300 m (8-30 px on screen), culled past ~600 m;
+   no shadow past ~300 m (the LOD plan, village-aaa/LOD-PLAN.md).
 
 ## Made with
 
@@ -61,10 +65,12 @@ Per house, against its nearest road (in the game: the drive's line, drives.ts):
   texture. **`tools/kit.py`** (Blender): each piece's meshes joined (a hedge's soil plate dropped), decimated to its
   budget, scaled evenly to its real largest size, its origin on the ground; its materials into the shared atlas, its
   `_lod1` and `_wrecked`. **`tools/post.mjs`**: the materials finished (occlusion from the ORM, alpha-tested,
-  double-sided, the burnt one darkened).
+  double-sided, the burnt one darkened). **`../tools/cards.py`** (Blender, shared by the kits): each piece's card, rendered orthographic from
+  three sides into `garden_cards.png`, and the kit written again with its cards.
 
 ```
 bash assets/props/garden/tools/dl.sh            (into a models/ folder beside the tools)
 blender -b --factory-startup -P assets/props/garden/tools/kit.py -- <models dir> assets/props/garden/garden_kit.glb <tiles/s.png>
-node assets/props/garden/tools/post.mjs assets/props/garden/garden_kit.glb
+blender -b --factory-startup -P assets/props/tools/cards.py -- assets/props/garden/garden_kit.glb <out dir>
+node assets/props/garden/tools/post.mjs <out dir>/garden_kit.glb      (then copied over assets/props/garden/)
 ```

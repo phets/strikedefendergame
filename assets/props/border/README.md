@@ -12,6 +12,15 @@ state, its cheap damaged look, which is swapped in where a strike lands. The kit
   +Y up, in metres.
 - **Wrecked state:** `<piece>_wrecked`, on the same footprint. Node extras: `wrecked` on a piece and `of` on its wreck,
   plus `footprint`, `height`, `triangles`, `what` and, for runs, `length`.
+- **Far level (the LOD plan):** `<piece>_card` for every piece and wreck (extras `of`, `lod: 2`): two crossed upright
+  quads and a flat one at half the piece's height, carrying its own render from the front, the side and above, on
+  `border_cards.png` (8 × 8 tiles of 128, alpha-tested), material `border_card`. Made by `../tools/cards.py` and added to the
+  kit by `../tools/add_cards.mjs` (the kit's own nodes untouched):
+
+  ```
+  blender -b --factory-startup -P assets/props/tools/cards.py -- <abs path>/border_kit.glb <abs out dir>
+  node assets/props/tools/add_cards.mjs assets/props/border/border_kit.glb <out dir>/cards.glb assets/props/border/border_kit.glb
+  ```
 
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|

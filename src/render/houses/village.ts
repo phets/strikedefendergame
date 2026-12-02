@@ -17,6 +17,7 @@ import { wallFoot } from './wallFoot';
 import { hideInstance } from '../hideInstance';
 import { sharedGeometry } from '../disposeScene';
 import { roofTops } from './roofTops';
+import { FAR_FORCED } from '../farForced';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
@@ -68,7 +69,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
  * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
 export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
-  const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
+  const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt, FAR_FORCED.has('houses') ? 'far' : 'near'), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
@@ -177,7 +178,9 @@ async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<{
  * ground). */
 async function landmark(url: string, m: NonNullable<Town['landmark']>, groundAt?: (x: number, y: number) => number): Promise<THREE.Object3D> {
   const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
-  for (const name of ['middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = false; }
+  // (The far level instead, when the page asks for it: farForced.ts.)
+  const shown = FAR_FORCED.has('landmarks') ? 'far' : 'near';
+  for (const name of ['near', 'middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = name === shown || (name === 'near' && !gltf.scene.getObjectByName(shown)); }
   // On the drawn ground as the houses are (the lead: the houses round it stood nearly as high as its nave): its base at
   // the drawn ground's highest under its outline, which its 0.5 m skirt covers downhill; the model's own ground where the
   // drawing has none.
