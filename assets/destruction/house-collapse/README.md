@@ -119,6 +119,14 @@ in, so the pieces carry on rather than reset.
   joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
 - **Layout:** as the full collapses: one skinned mesh, `house`, `core` and `inside` (the house's own uvs on the trim sheet),
   meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
+- **Ragged bomb holes (round 4):** a hole is no clean rectangle of whole tiles (it read as a skylight).
+  - `hole_shape()` draws an irregular outline in plan round the hit, 11 points at 0.6 to 1.15 of its reach, on the
+    hit's slope (a gable end's hole straddles the ridge), at most 30% of the roof's length and depth.
+  - The roof's tiles are cut along it, so the rim's tiles have slanted, broken edges; inside it they are half size
+    (`tile_h…`) and fall in the `damaged` stage.
+  - About 40% of the rim's tiles and some battens hang by a hinge at their edge away from the hole, swinging down into
+    it, and drop with everything else in `collapse`. Not on the garage or the shed (eaves under 3.5 m): their low
+    roofs sit in the wall's blast, which flipped the hung tiles up.
 - **The roof's holes (rounds 2 and 3):** an opening shows depth, not a pale patch. With `INTERIOR=1`, the default:
   - The inside's faces are on a third material, `inside`: the walls' inner sides, the roof slab's undersides, the
     attic floor and the battens. Their uvs are on the trim's dark strips (undersides and walls on `roof_felt`, upward
