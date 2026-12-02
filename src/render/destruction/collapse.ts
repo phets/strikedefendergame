@@ -95,11 +95,12 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   (globalThis as unknown as { __collapses?: THREE.Group }).__collapses = group;
   // (Once loaded: two clones of each bake made ready in idle time, and the warm-up (warmUp) stood far under the ground,
   // so the first real fall finds its pipelines built, its geometry uploaded and its dust's buffers grown.)
-  let warm: Down | null = null, warmFrames = -1, warmNext = -1;
+  let warm: Down | null = null, warmFrames = -1, warmNext = -1, isFilling = false;
   const ready = (OFF.has('load') ? new Promise<Bakes>(() => undefined) : loadBakes(dir, look.trim)).then(b => {
     bakes = b;
     console.info(`collapses: the bakes loaded in ${Math.round(performance.now() - t0)} ms`);
-    if (!OFF.has('pool')) fillPool(b, pool, look, prime);
+    // (The pool filled from the battle's first frame (sync), not behind the table: each clone drawn once as it is made,
+    // which the view's warm-up behind the table drew too, 42 skinned clones costing its build 20 s.)
     if (OFF.has('warm')) return;
     warm = { group: new THREE.Group(), pieces: [], burst: null, t: 0, shown: -1 };
     warmUp(warm, b, look, rubble);
@@ -139,6 +140,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     group, dust, ready, count: () => downs.size,
     sync(fallen, time, eye) {
       if (!bakes) return;
+      if (!isFilling && !OFF.has('pool')) { isFilling = true; fillPool(bakes, pool, look, prime); }
       if (fallen !== seen) { seen = fallen; reconcile(fallen); }
       // (Clones drawn once under the ground leave it.)
       for (const r of primed.splice(0)) if (r.parent === primer) primer.remove(r);
