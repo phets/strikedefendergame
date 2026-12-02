@@ -114,6 +114,12 @@ describe('a crossing made for the game (the owner, 2026-12-02: BRIDGE’s pontoo
     // The pontoons are driven slowly: from the near ramp (800 m along) to the far one.
     expect(d.slow).toEqual({ from: 800, to: 800 + Math.hypot(600, 40) * 2, share: LINK_SHARE });
   });
+  it('a ramp short of its road’s junction joins the road there, not at the junction', () => {
+    // The far ramp 100 m down its stub from the water: the detour leaves the pontoons onto the stub at the ramp.
+    const short: BridgeSpec = { ...pontoons, link: [[500, 300], [1100, 340], [1700, 200]] };
+    const { routes, crossings } = withDetours(banks, [main], [short]), d = routes[crossings[0]!.detour]!;
+    expect(d.pts).toEqual([[0, 0], [500, 0], [500, 300], [1100, 340], [1700, 200], [1700, 0], [2000, 0]]);
+  });
   it('slows a vehicle through the stretch only, the same speed before and after', () => {
     const r = { ...routeOf([[0, 0], [1000, 0]]), slow: { from: 400, to: 600, share: 0.25 } };
     expect(throughSlow(r, 0, 100, 10)).toBe(100);

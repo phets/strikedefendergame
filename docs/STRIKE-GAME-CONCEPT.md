@@ -135,7 +135,8 @@ the forest only scorches; and props react to weapons without rules.
 - **BRIDGE's Herrenbrücke (Lübeck) [his answer, 2026-12-02: "Invented near crossing"]:**
   - The real next crossing is 15 km round through the city, off the map, so the game gives it a near one: **pontoons
     on the old Herrenfähre's line.** The Herrenbrücke replaced the Herrenfähre ferry, and the pontoons lie about 300 m
-    downstream between the two banks' road ends.
+    downstream, from a road's end on the Herrenwyk bank to a quay road on the north-east bank, round the warehouse at
+    that road's end.
   - **The detour:** a column whose bridge has dropped drives to the near ramp, crosses the pontoons one vehicle at a
     time at a fifth of its road speed, and drives on from the far ramp. It is about the same length as the bridge road
     but held up on the water, so the columns bunch at the ramp in view.

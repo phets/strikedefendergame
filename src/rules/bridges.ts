@@ -79,6 +79,21 @@ function way(g: RoadGraph, a: readonly [number, number], b: readonly [number, nu
   return shortestWay(g, nearestNode(g, a[0], a[1], joinedTo(g, to)), to);
 }
 
+/** Way `w` (to a junction) ending at ramp `p` instead: unchanged when the ramp is the junction, its last leg cut at the
+ * ramp when the ramp lies on it, else the ramp after it. */
+function toRamp(w: [number, number][], p: [number, number]): [number, number][] {
+  const end = w.at(-1)!, prev = w.at(-2);
+  if (Math.hypot(p[0] - end[0], p[1] - end[1]) < 0.5) return w;
+  const isOnLast = !!prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) < Math.hypot(end[0] - prev[0], end[1] - prev[1]);
+  return isOnLast ? [...w.slice(0, -1), p] : [...w, p];
+}
+
+/** Way `w` (from a junction) starting at ramp `p` instead: its first leg cut at the ramp when the ramp lies on it, else
+ * the ramp before it. */
+function fromRamp(w: [number, number][], p: [number, number]): [number, number][] {
+  return toRamp([...w].reverse(), p).reverse();
+}
+
 /** The length along `pts` that `p` and `q` share from their start (where two ways over the same roads part). */
 function sharedFrom(p: Route, q: Route): number {
   let k = 0;
@@ -99,12 +114,14 @@ export function withDetours(g: RoadGraph, routes: readonly Route[], bridges: rea
       // By the junction of the next crossing, or over the crossing made for the game, between its two road ends.
       const near = br.link?.[0] ?? br.via, far = br.link?.at(-1) ?? br.via;
       if (!near || !far) return;
-      const first = way(open, r.pts[0]!, near), second = way(open, far, r.pts.at(-1)!);
-      if (!first || !second) return;
+      const ways = [way(open, r.pts[0]!, near), way(open, far, r.pts.at(-1)!)];
+      if (!ways[0] || !ways[1]) return;
+      // A ramp on a road short of its junction: the way leaves the road there (the owner's ramps land on open road).
+      const first = br.link ? toRamp(ways[0], near) : ways[0], second = br.link ? fromRamp(ways[1], far) : ways[1];
       const over = br.link ? [...br.link.slice(1, -1), ...second] : second.slice(1);
       const made = routeOf([...first, ...over]), onLink = br.link ? routeOf(first).length : 0;
       // (The crossing made for the game is driven slowly: from the near ramp to the far one.)
-      const slow = br.link ? { from: onLink, to: onLink + routeOf([first.at(-1)!, ...br.link.slice(1, -1), second[0]!]).length, share: br.linkShare ?? LINK_SHARE } : null;
+      const slow = br.link ? { from: onLink, to: onLink + routeOf([near, ...br.link.slice(1, -1), far]).length, share: br.linkShare ?? LINK_SHARE } : null;
       const detour = { ...made, ...(slow ? { slow } : {}), ...(r.to ? { to: r.to } : {}) }, fork = Math.min(sharedFrom(r, detour), at);
       // The turn-back: from the span's start back along the road to the fork, then on along the detour.
       const back = r.pts.filter((_, k) => r.cum[k]! >= fork && r.cum[k]! <= at).reverse(), on = detour.pts.filter((_, k) => detour.cum[k]! > fork);
