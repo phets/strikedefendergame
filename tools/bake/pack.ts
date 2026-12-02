@@ -135,6 +135,14 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
+  // The Ecker dam's breach (DAM; assets/landmarks/ecker-dam-1985/breach): the wall cut into blocks round the old bed, one
+  // skinned mesh and the clip `breach`, meshopt-compressed as baked, its textures the standing wall's; copied as they are.
+  for (const f of ['ecker_breach', 'ecker_breach_far']) {
+    const from = `assets/landmarks/ecker-dam-1985/breach/${f}.glb`, out = `packed/landmarks/${f}.glb`;
+    mkdirSync(dirname(out), { recursive: true });
+    copyFileSync(from, out);
+    rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+  }
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
