@@ -32,6 +32,7 @@ import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { propPlan } from '../props/propPlan';
+import { drivesOf, openHedges } from '../houses/drives';
 import { props as propsLayer, type Props } from '../props/props';
 import { SUMMITS, summit } from '../houses/summit';
 import { LANDMARK_SETS, isReplaced, landmarkSet } from '../houses/landmarkSet';
@@ -446,7 +447,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const beyond = s.far ? { footprints: footprintsAround(new Float32Array((await bytesOf(buildingsBin)).buffer), json, { x: p.box.x0 + p.box.size / 2, y: p.box.y0 + p.box.size / 2, reach: Math.min(reach, FAR_REACH) }, p.box, farAt), groundAt: farAt } : undefined;
     await s.step?.();
     const v = await village(renderer, fp, { trim: new URL('../../../assets/houses/trim.json', import.meta.url).href, packed: new URL('../../../packed', import.meta.url).href }, bilinear, roadEdge, beyond, town, s.step);
-    const hg = await paced(hedgesInPieces(new Float32Array((await bytesOf(patchHedges)).buffer)), s.step);
+    // The yards' drives to the roads, and the hedges opened where a drive, a road or a farm track crosses them (drives.ts).
+    const drives = drivesOf(fp, roadEdge), hedgeBin = openHedges(new Float32Array((await bytesOf(patchHedges)).buffer), drives, roadEdge);
+    const hg = await paced(hedgesInPieces(hedgeBin), s.step);
     await s.step?.();
     const summitGroup = top ? top.place(bilinear) : null;
     if (summitGroup) v.group.add(summitGroup);
@@ -516,7 +519,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
         houses: fp.filter(f => f.index !== undefined).map(f => ({ index: f.index!, ring: f.ring, isBarn: v.paintOf(f.index!)?.wall === 'wall_barn_boards' })),
         fields: { x0: p.box.x0, y0: p.box.y0, step: pf.step, n: pf.n, cells: fb, list: pf.list, edgeUnit: pf.edgeUnit ?? 1 },
         roadAt: roadEdge, houseAt: (x, y) => eb[cell(x, y) + 3]! / 10 - 12.8, plotAt: (x, y) => pb[cell(x, y)]!, roads,
-        hedges: hedgeRuns(new Float32Array((await bytesOf(patchHedges)).buffer)),
+        hedges: hedgeRuns(hedgeBin), drives,
       });
       props = propsLayer(plan, PROPS_DIR, bilinear);
       scene.add(props.group);

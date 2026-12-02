@@ -18,6 +18,8 @@
  * @module
  */
 
+import { toDrive, type Drive } from '../houses/drives';
+
 /** A prop placed: its kit, its piece (the kit's node), where (the area's frame, m) and its turn about the vertical
  * (three's rotation.y, rad). */
 export interface PropPlace { kit: 'farm' | 'village'; piece: string; x: number; y: number; turn: number }
@@ -35,6 +37,8 @@ export interface PropSite {
   roads: readonly { pts: readonly (readonly [number, number])[]; width?: number }[];
   /** The hedges (hedges.bin's runs: each its points, m); none where the patch has none. */
   hedges?: readonly (readonly (readonly [number, number])[])[];
+  /** The yards' drives from their houses' walls to the roads (drives.ts): a car parks only on one. */
+  drives?: readonly Drive[];
 }
 
 /** Each piece's half sizes along its own X and Z, m (the kits' READMEs' footprints). */
@@ -213,11 +217,21 @@ function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, 
   // Cars on the street side: from the house toward the road, past its wall, parked along the road.
   if (r() < VILLAGE.cars) {
     const cars = r() < VILLAGE.carsTwo ? 2 : 1, model = ['car_trabant', 'car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 4)]!;
-    // (From the house toward the road, the first spot where it stands clear: a driveway, the yard or the strip.)
-    for (let k = 0, d = 3; k < cars && d <= 25; d += 0.5) {
-      const x = s.x + toRoad.x * d, y = s.y + toRoad.y * d;
-      if (site.houseAt(x, y) < 1) continue;
-      if (put('village', k ? ['car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 3)]! : model, x, y, alongZ(-toRoad.y, toRoad.x) + (r() < 0.5 ? Math.PI : 0), { car: true })) { k++; d += 2; }
+    // (On the house's own drive, from just off its wall toward the road, nose to the house: its way out open.)
+    const drive = driveOf(site.drives, s);
+    if (drive) {
+      const len = Math.hypot(drive.bx - drive.ax, drive.by - drive.ay), ux = (drive.bx - drive.ax) / (len || 1), uy = (drive.by - drive.ay) / (len || 1);
+      let k = 0;
+      for (let d = 2.6; k < cars && d <= len; d += 0.5) {
+        const x = drive.ax + ux * d, y = drive.ay + uy * d;
+        if (put('village', k ? ['car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 3)]! : model, x, y, alongZ(-ux, -uy), { car: true })) { k++; d += 4.5; }
+      }
+      // (A drive too short for one: on the strip at its mouth, along the road, off its edge and outside any hedge.)
+      for (const side of [0, 4.8, -4.8]) {
+        if (k >= cars) break;
+        const x = drive.bx - ux * 1.3 - uy * side, y = drive.by - uy * 1.3 + ux * side;
+        if (put('village', k ? ['car_trabant', 'car_wartburg', 'car_lada'][Math.floor(r() * 3)]! : model, x, y, alongZ(-uy, ux) + (r() < 0.5 ? Math.PI : 0), { car: true })) k++;
+      }
     }
   }
   // A shed behind it: away from the road, in its garden, clear of the houses and the roads.
@@ -225,6 +239,14 @@ function houseProps(site: PropSite, isBarn: boolean, s: Shape, r: () => number, 
     const spot = walkTo(site, s.x, s.y, -toRoad.x, -toRoad.y, (x, y) => site.houseAt(x, y) > 4, 30);
     if (spot && site.plotAt(spot.x, spot.y) > 0) put('village', 'shed_corrugated', spot.x, spot.y, alongX(-toRoad.y, toRoad.x));
   }
+}
+
+/** The drive of the house shaped `s`: the one starting on its walls (within its reach of its middle, the nearest). */
+function driveOf(drives: PropSite['drives'], s: Shape): Drive | null {
+  const reach = Math.max(...s.walls.map(w => Math.hypot(w.x - s.x, w.y - s.y))) + 0.5;
+  let best: Drive | null = null, bestD = Infinity;
+  for (const d of drives ?? []) { const dist = Math.hypot(d.ax - s.x, d.ay - s.y); if (dist <= reach && dist < bestD && toDrive(d, s.x, s.y) < reach) { best = d; bestD = dist; } }
+  return best;
 }
 
 /** The way toward the nearest road from (x, y) (its distance field's slope downhill), or null where none is near. */

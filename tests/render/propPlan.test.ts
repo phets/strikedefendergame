@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { circlesOf, propPlan, shapeOf, type PropSite } from '../../src/render/props/propPlan';
+import { drivesOf, openHedges, toDrive } from '../../src/render/houses/drives';
+
+/** The runs of a hedges.bin, as points. */
+const runsOf = (b: Float32Array) => { const out: [number, number][][] = []; for (let k = 0; k < b.length;) { const n = b[k++]!, r: [number, number][] = []; for (let j = 0; j < n; j++, k += 3) r.push([b[k]!, b[k + 1]!]); out.push(r); } return out; };
 
 // A video game's farm and village props (src/render/props/propPlan.ts): placed from a patch's own data at the kits'
 // real-world densities, clear of houses and roads, the same every battle.
@@ -19,12 +23,14 @@ function site(): PropSite {
     if (x >= 0 && x < 200 && y >= 200 && y < 400) { const c = 4 * (j * n + i); cells[c] = 1; cells[c + 2] = Math.min(255, Math.min(x, 200 - x, y - 200, 400 - y) * 8); }
   }
   const houseAt = (x: number, y: number) => Math.min(...houses.map((h, k) => { const s = shapes[k]!, half = h.isBarn ? 10 : 5; return Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) - half; }));
+  const roadAt = (_x: number, y: number) => Math.abs(y) - 4;
   return {
-    houses, fields: { x0, y0, step, n, cells, list: [[6, 0, 0, 0]], edgeUnit: 0.125 },
+    drives: drivesOf(houses, roadAt), houses, fields: { x0, y0, step, n, cells, list: [[6, 0, 0, 0]], edgeUnit: 0.125 },
     roadAt: (_x, y) => Math.abs(y) - 4, houseAt, plotAt: (_x, y) => (y > 0 && y < 60 ? 2 : 0),
     roads: [{ pts: [[-300, 0], [700, 0]], width: 8 }],
-    // (A garden hedge along the houses' fronts, 7 m north of the road's middle, gaps at its driveways.)
-    hedges: Array.from({ length: 12 }, (_, k) => [[25 * k - 11, 7], [25 * k - 3, 7]] as [number, number][]),
+    // (A garden hedge along the houses' fronts, 7 m north of the road's middle, opened at their drives as the game
+    // opens them.)
+    hedges: runsOf(openHedges(new Float32Array([2, -20, 7, 300, 300, 7, 300]), drivesOf(houses, roadAt), roadAt)),
   };
 }
 
@@ -48,8 +54,8 @@ describe('the farm and village props', () => {
     const s = site(), cars = propPlan(s).filter(p => p.piece.startsWith('car_'));
     expect(cars.length).toBeGreaterThan(0);
     for (const c of cars) { expect(c.y).toBeLessThan(10); expect(s.houseAt(c.x, c.y)).toBeGreaterThan(1.4); expect(s.roadAt(c.x, c.y)).toBeGreaterThan(-0.5); }
-    // (Along the road: their length, +Z, east or west.)
-    for (const c of cars) expect(Math.abs(Math.cos(c.turn))).toBeLessThan(1e-6);
+    // (Along the road (their length, +Z, east or west) or along their north-south drive.)
+    for (const c of cars) expect(Math.min(Math.abs(Math.cos(c.turn)), Math.abs(Math.sin(c.turn)))).toBeLessThan(1e-3);
   });
 
   it('gives a village its telephone box, two bus shelters facing across the through road and its place-name signs', () => {
@@ -70,7 +76,7 @@ describe('the farm and village props', () => {
 
   it('stands every prop clear of the houses, the hedges, the roads and each other; a car on a yard or the strip only', () => {
     const s = site(), plan = propPlan(s), circles = plan.map(p => ({ p, c: circlesOf(p.piece, p.x, p.y, p.turn) }));
-    const hedgeAt = (x: number, y: number) => Math.min(...s.hedges!.map(run => { const [ax, ay] = run[0]!, [bx] = run[1]!, t = Math.max(0, Math.min(1, (x - ax) / (bx - ax))); return Math.hypot(x - ax - (bx - ax) * t, y - ay); }));
+    const hedgeAt = (x: number, y: number) => Math.min(...s.hedges!.flat().map(([hx, hy]) => Math.hypot(x - hx, y - hy)));
     for (const { p, c } of circles) for (const q of c) {
       const wall = p.piece === 'firewood' || p.piece === 'bale_stack';
       expect(s.houseAt(q.x, q.y)).toBeGreaterThan(q.r + (wall ? -0.35 : 0.3) - 1e-9);
@@ -79,6 +85,13 @@ describe('the farm and village props', () => {
     }
     for (let a = 0; a < circles.length; a++) for (let b = a + 1; b < circles.length; b++) for (const p of circles[a]!.c) for (const q of circles[b]!.c) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(p.r + q.r);
     for (const c of plan.filter(p => p.piece.startsWith('car_'))) expect(s.plotAt(c.x, c.y) === 2 || s.roadAt(c.x, c.y) <= 3).toBe(true);
+    // (Every car on a drive, and no hedge across that drive: its way out to the road open.)
+    for (const c of plan.filter(p => p.piece.startsWith('car_'))) {
+      // (On the drive, or on the strip at its mouth: within its car's length of the drive's road end.)
+      const d = s.drives!.find(q => toDrive(q, c.x, c.y) < 0.5 || Math.hypot(c.x - q.bx, c.y - q.by) < 6)!;
+      expect(d).toBeDefined();
+      for (let t = 0; t <= 1; t += 0.05) expect(hedgeAt(d.ax + (d.bx - d.ax) * t, d.ay + (d.by - d.ay) * t)).toBeGreaterThan(1.3);
+    }
     // (The bales in the field's interior: clear of its edge, the hedges and the paths.)
     for (const b of plan.filter(p => p.piece === 'bale_round')) expect(b.y).toBeGreaterThan(204);
   });
