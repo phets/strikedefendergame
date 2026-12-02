@@ -59,6 +59,28 @@ export function rubbleMound(ring: readonly (readonly [number, number])[], height
   return geo;
 }
 
+/** The landmark standing in place of each building the village leaves out (`kept`: the indices it draws): the area's
+ * buildings (`offsets` into `ring`, x, y pairs) whose middle is in `box` and not kept, each the nearest of `spots`
+ * within NEAR m. The rules' fallen name buildings by their index: this is how a blow on the church's building reaches
+ * the church. */
+export function landmarksOver(offsets: readonly number[], ring: Float32Array, kept: ReadonlySet<number>, spots: readonly { name: string; x: number; y: number }[], box: { x0: number; y0: number; size: number }): Map<number, string> {
+  const out = new Map<number, string>();
+  for (let k = 0; k + 1 < offsets.length; k++) {
+    if (kept.has(k)) continue;
+    let x = 0, y = 0;
+    const a = 2 * offsets[k]!, b = 2 * offsets[k + 1]!, n = (b - a) / 2;
+    for (let i = a; i < b; i += 2) { x += ring[i]! / n; y += ring[i + 1]! / n; }
+    if (x < box.x0 || y < box.y0 || x > box.x0 + box.size || y > box.y0 + box.size) continue;
+    let best: { name: string; d: number } | null = null;
+    for (const q of spots) { const d = Math.hypot(q.x - x, q.y - y); if (d < NEAR && (!best || d < best.d)) best = { name: q.name, d }; }
+    if (best) out.set(k, best.name);
+  }
+  return out;
+}
+
+/** How far a left-out building's middle may be from the landmark it is given to, m. */
+export const NEAR = 80;
+
 /** A landmark that can fall: the object standing (in the scene, three's axes), its footprint ([x, y], the area's frame) or
  * its box's when none. */
 export interface Fallable { name: string; object: THREE.Object3D; ring?: readonly (readonly [number, number])[] }

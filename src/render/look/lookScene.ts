@@ -33,7 +33,7 @@ import { footprintsAround, footprintsIn, townOf, village } from '../houses/villa
 import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { SUMMITS, summit } from '../houses/summit';
 import { LANDMARK_SETS, isReplaced, landmarkSet } from '../houses/landmarkSet';
-import { landmarkFalls, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
+import { landmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
 import { landmarkBakes } from '../destruction/landmarkBakes';
 import { KIT } from '../destruction/ruinPlan';
 import { gltfLoader } from './ktx2';
@@ -443,18 +443,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
       falls = landmarkFalls(fallable, bilinear, kit, { make: g => landmarkBakes(at.patch, LANDMARK_DIR, fallable, g, core), core });
       scene.add(falls.group);
       const f = falls;
-      (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, lastTime), at: (t: number | null) => f.at(t) };
+      (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, lastTime), at: (t: number | null) => f.at(t), over: () => [...landmarkOf] };
       // (Each building of the area the village leaves out, a landmark standing in its place, is that landmark's: the
       // nearest of them, within 80 m. The rules' fallen name buildings by their index.)
-      const kept = new Set(fp.map(f2 => f2.index)), spots = fallable.map(q => { const w = new THREE.Vector3(); q.object.updateMatrixWorld(true); q.object.getWorldPosition(w); return { name: q.name, x: w.x, y: -w.z }; });
-      const offs = buildings.json.offsets;
-      for (let k = 0; k + 1 < offs.length; k++) {
-        if (kept.has(k)) continue;
-        const c = middleOf(buildings.bin.subarray(2 * offs[k]!, 2 * offs[k + 1]!));
-        if (c.x < p.box.x0 || c.y < p.box.y0 || c.x > p.box.x0 + p.box.size || c.y > p.box.y0 + p.box.size) continue;
-        const near = spots.map(q => ({ q, d: Math.hypot(q.x - c.x, q.y - c.y) })).sort((a2, b2) => a2.d - b2.d)[0];
-        if (near && near.d < 80) landmarkOf.set(k, near.q.name);
-      }
+      const kept = new Set(fp.flatMap(f2 => (f2.index === undefined ? [] : [f2.index]))), spots = fallable.map(q => { const w = new THREE.Vector3(); q.object.updateMatrixWorld(true); q.object.getWorldPosition(w); return { name: q.name, x: w.x, y: -w.z }; });
+      for (const [k, n] of landmarksOver(buildings.json.offsets, buildings.bin, kept, spots, p.box)) landmarkOf.set(k, n);
     }
     scene.add(v.group, hg);
     parts.houses = [v.group];
