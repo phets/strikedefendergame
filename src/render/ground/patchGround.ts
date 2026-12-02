@@ -21,10 +21,10 @@ import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, 
 import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 import { CHAR, scorchAt } from '../trees/scorch';
 
-/** patch.json as the baker writes it. */
 /** The houses' contact band on the ground: how dark at the wall, and how wide, m. */
 const CONTACT = { dark: 0.45, width: 3 } as const;
 
+/** patch.json as the baker writes it. */
 export interface PatchFile {
   box: { x0: number; y0: number; size: number };
   heights: { step: number; n: number };
