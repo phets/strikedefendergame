@@ -74,6 +74,22 @@ export function charredCore(): THREE.Material {
   return material;
 }
 
+/** A staged bake's insides (its `inside` material: the walls' inner sides and the roof's undersides on roof_felt, the
+ * attic floor and battens on wall_planks_rough) charred: the sheet's own grain at that place (`albedo`), darkened to
+ * soot, its embers glowing while the house burns, as charredCore's. One material for every fallen house. */
+export function charredInside(albedo: THREE.Texture): THREE.Material {
+  const heat = uniform(0).onObjectUpdate(({ object }) => (object?.userData.paint as PaintData | undefined)?.heat ?? 0);
+  const grain = texture(albedo, uv()).rgb, patches = mx_noise_float(positionWorld.mul(0.6)).mul(0.5).add(0.5);
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  material.colorNode = grain.mul(INSIDE.dark).mul(patches.mul(0.5).add(0.75)).add(vec3(...CHAR.colour).mul(0.5));
+  const embers = smoothstep(0.6, 0.92, mx_noise_float(positionWorld.mul(1.3).add(vec3(0, time.mul(0.35), 0)))).mul(heat);
+  material.emissiveNode = vec3(...CHAR.glow).mul(embers.mul(CHAR.bright * 0.7));
+  return material;
+}
+
+/** How dark an inside's grain is charred (a share of the sheet's colour). */
+const INSIDE = { dark: 0.22 } as const;
+
 /** The painter on trim sheet `t` (`trim` its description). */
 export function painter(t: TrimTextures, trim: Trim): Painter {
   const v2 = (b: Band) => new THREE.Vector2(b[0], b[1]);
