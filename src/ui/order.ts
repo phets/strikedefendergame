@@ -33,7 +33,7 @@ import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { callMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
-import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, refusedMarks, targetMarks, warningMarks, windowMarks } from './orderMarks';
+import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, refusedMarks, targetMarks, warningMarks, windowMarks, type RefusedWhy } from './orderMarks';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -56,9 +56,9 @@ export interface OrderContext {
   order(start: XY, end: XY): void;
   /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
   target(at: XY): XY | null;
-  /** Where to mark a press at `at` refused (src/rules/battle.ts refusalOf): the covered or smoked vehicle, or the press
-   * itself (none of its class, no money, no rounds), else null. */
-  hidden?(at: XY): XY | null;
+  /** A press at `at` refused (src/rules/battle.ts refusalOf): where to mark it (the covered or smoked vehicle, or the
+   * press itself), why, and for none of its class the missing class's picture; else null. */
+  hidden?(at: XY): { at: XY; why: RefusedWhy; of?: string } | null;
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
    * (m along it from where it comes in), the hit points it would lose, and whether it would be shot down. */
@@ -82,6 +82,9 @@ export interface OrderContext {
    * drawn is: while the clock is paused, so several orders queued in one pause can each be read; none otherwise. */
   inFlight(): PassView[];
 }
+
+/** How long a press refused while not ready shows its refusal, ms. */
+const REFUSED_FLASH_MS = 1200;
 
 /** The call being drawn, pressed or only aimed (the pointer over the map with the asset ready): as laid, its outline
  * (null: a line or a point), the vehicle a guided weapon takes, its seconds to impact, its pass's forecast. */
@@ -126,6 +129,8 @@ type Px = { x: number; y: number };
  * ring and chip, our own units under the call drawn, a guided weapon's target. */
 export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => WeaponSpec, signal?: AbortSignal): { world(layer: MarkLayer): void; over(layer: MarkLayer): void; isDrawing(): boolean; aim(): Aim | null } {
   let cursor: XY | null = null, start: XY | null = null;
+  // (The last press refused while not ready: where and when, for its moment of refusal mark.)
+  let refusedFlash: { at: XY; t: number } | null = null;
   /** The press on the screen, px; whether the pointer has moved off it far enough to be a drag; the end a click orders
    * (to the right along the screen, as previewed when it was pressed). */
   let pressPx: Px | null = null, isDragged = false, clickEnd: XY | null = null;
@@ -151,7 +156,9 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   // Taken before the camera's own (capture): a right press during the drag cancels it and turns nothing.
   el.addEventListener('pointerdown', e => {
     if (e.button === 2 && start) { cancel(); e.stopImmediatePropagation(); e.preventDefault(); return; }
-    if (e.button !== 0 || c.readiness() < 1) return;
+    if (e.button !== 0) return;
+    // (A press while it is not ready is refused: the refusal at the press for a moment, its rearm arc beside it.)
+    if (c.readiness() < 1) { const at = toGround(e); if (at) { refusedFlash = { at, t: performance.now() }; window.dispatchEvent(new Event('strike:refused')); } return; }
     start = toGround(e);
     if (start) { cursor = start; pressPx = { x: e.clientX, y: e.clientY }; isDragged = false; clickEnd = screenAhead(start); el.setPointerCapture(e.pointerId); }
   }, { capture: true, signal });
@@ -208,8 +215,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
 
   /** The vehicle under forest that refuses a call pressed at `at`: the refusal mark on it. */
   const hiddenRing = (layer: MarkLayer, at: XY) => {
-    const h = c.hidden?.(at), q = h ? on(h) : null;
-    if (q?.isVisible) refusedMarks(layer, m, q);
+    const h = c.hidden?.(at), q = h ? on(h.at) : null;
+    if (q?.isVisible) refusedMarks(layer, m, q, h!.why, h!.of);
   };
 
   /** A laid call's countdown: by its start (the kit), or in its window by the lane's middle on the side with room (the
@@ -244,7 +251,12 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
   const cursorMarks = (layer: MarkLayer, p: XY) => {
     const ready = c.readiness(), q = on(p);
     if (q.isVisible) chipMarks(layer, m, q, weapon(), c.rounds(), ready >= 1);
-    if (ready < 1) { cursorRing(layer, v, m, p, ready, 0, time(c.readyIn())); return; }
+    if (ready < 1) {
+      cursorRing(layer, v, m, p, ready, 0, time(c.readyIn()));
+      const f = refusedFlash, q2 = f && performance.now() - f.t < REFUSED_FLASH_MS ? on(f.at) : null;
+      if (q2?.isVisible) refusedMarks(layer, m, q2, 'notReady');
+      return;
+    }
     const taken = weapon().guided ? c.target(p) : null, t = taken ? on(taken) : null;
     hiddenRing(layer, p);
     if (taken && t?.isVisible && q.isVisible) { snapLine(layer, m, q, t); targetRing(layer, taken, 0.85, null, ''); }
