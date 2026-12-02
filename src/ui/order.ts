@@ -56,8 +56,8 @@ export interface OrderContext {
   order(start: XY, end: XY): void;
   /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
   target(at: XY): XY | null;
-  /** For a weapon that picks a vehicle (guided or point), the one under forest that refuses a press at `at` (src/rules/cover.ts),
-   * where it is, else null. */
+  /** Where to mark a press at `at` refused (src/rules/battle.ts refusalOf): the covered or smoked vehicle, or the press
+   * itself (none of its class, no money, no rounds), else null. */
   hidden?(at: XY): XY | null;
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
    * forecast, src/rules/battle.ts forecastPass): where it comes in and leaves, its heading, the stretches under fire
@@ -233,7 +233,8 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     if (taken && pass?.launch) { const l = on(pass.launch), t = on(taken); if (l.isVisible && t.isVisible) launchMarks(layer, m, l, t); }
     hiddenRing(layer, from);
     if (taken) targetRing(layer, taken, 1, inS, name);
-    else callCount(layer, laid, 1, inS, name, 'drawn', false, w);
+    // (A guided weapon with nothing to take draws no call: the refusal mark says why, src/rules/battle.ts refusalOf.)
+    else if (!w.guided) callCount(layer, laid, 1, inS, name, 'drawn', false, w);
     if (m.call.shape !== 'lane') pressRing(layer, v, m, from);
   };
 

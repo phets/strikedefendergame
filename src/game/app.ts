@@ -17,7 +17,7 @@ import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
 import { isCovered } from '../rules/cover';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, refusingVehicle, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
@@ -212,6 +212,9 @@ const GROUP_AHEAD = { from: 25, step: 12, points: 14 } as const, GROUP_ROAD = { 
 const FALL_S = 4;
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
+/** The refusals the order's refusal mark shows at the pointer (or at the covered or smoked vehicle): the rest have their
+ * own cue (the cursor ring's rearm arc; the drop's roofless teams; the result). */
+const SHOWN_REFUSALS: readonly Refusal[] = ['covered', 'inSmoke', 'noTarget', 'noMoney', 'noRounds'];
 /** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
 const PREPAINT_MS = 3000;
 /** The frames painted after it before the first step (two left a raster of about 100 ms in the first frames). */
@@ -380,12 +383,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       const ok = orderStrike(battle, asset(), weapon(), a, z);
       lastOrder = { ok, ready, money, asset: asset().id, start: a, end: z, time: battle.time };
       // (Refused over a vehicle under forest: the refusal's sound, src/audio/audio.ts; its mark is the order's, hidden.)
-      if (!ok && ready && refusingVehicle(battle, a, weapon())) window.dispatchEvent(new Event('strike:refused'));
+      // (Every refused press sounds the refusal, the owner's "silent refusals are bugs": src/rules/battle.ts refusalOf.)
+      if (!ok && ready && refusalOf(battle, asset(), weapon(), a)) window.dispatchEvent(new Event('strike:refused'));
       columns.release();
     },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
     // (The vehicle under forest that refuses a call pressed at the pointer, one that picks a vehicle: src/rules/cover.ts.)
-    hidden: at => { const v = refusingVehicle(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
+    hidden: at => { const r = refusalOf(battle, asset(), weapon(), at); return r && SHOWN_REFUSALS.includes(r.why) ? r.at ?? at : null; },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
