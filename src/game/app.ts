@@ -123,6 +123,12 @@ declare global {
        * column's lead, along its road (the type joined to the fleet if missing, ready, its rounds topped up); false
        * when no vehicle is on the map. */
       strikeLead(template: string): boolean;
+      /** For the rules-must-show shots: asset type `template`'s weapon struck at once at (x, y) (as strikeLead); false
+       * when it could not be ordered. */
+      strikeAt(template: string, x: number, y: number): boolean;
+      /** For the rules-must-show shots: a smoke cloud `radius` m round the first column's lead, standing 60 s (as a
+       * smoke-laying vehicle's, src/rules/smoke.ts); false when no vehicle is on the map. */
+      smokeOnLead(radius: number): boolean;
       /** For the smoke (tools/smoke.mjs): a C-130 joined to the fleet if missing, ready, with a drop's money; the camera
        * over the free houses nearest the position; and on the screen a drop line over them that every team can glide
        * from (src/rules/ground.ts dropPlan: tried on a copy of the battle), or null. */
@@ -594,6 +600,17 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
   let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
+  /** Asset type `template` in the fleet (joined if missing), ready, its rounds topped up: for the test hooks' strikes. */
+  const readyType = (template: string): AssetSpec | null => {
+    const t = BALANCE.assets.find(q => q.id === template);
+    if (!t) return null;
+    let a = battle.fleet.find(q => (q.template ?? q.id) === template);
+    if (!a) { a = { ...structuredClone(t), id: `${t.id}-busy`, template: t.id }; battle.fleet.push(a); }
+    if (a.pass) battle.airHp[a.id] = a.pass.hp;
+    battle.readyAt[a.id] = 0;
+    battle.rounds[a.id] = { [a.weapon.id]: 99 };
+    return a;
+  };
   const hook: NonNullable<Window['__strike']> = {
     time: () => clock.time, isPaused: () => clock.isPaused, backend: () => view.backend, frames: () => frames, kills: () => battle.kills, isReady: () => isReady(battle, asset(), weapon()),
     pick: (k: number) => { picked = k; },
@@ -686,15 +703,21 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     onMap: () => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).length,
     coveredAt: () => { const v = battle.vehicles.find(w => w.hp > 0 && w.along > 0 && !isPickable(battle, w)); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     strikeLead(template) {
-      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), t = BALANCE.assets.find(q => q.id === template);
-      if (!lead || !t) return false;
-      let a = battle.fleet.find(q => (q.template ?? q.id) === template);
-      if (!a) { a = { ...structuredClone(t), id: `${t.id}-busy`, template: t.id }; battle.fleet.push(a); }
-      if (a.pass) battle.airHp[a.id] = a.pass.hp;
-      battle.readyAt[a.id] = 0;
-      battle.rounds[a.id] = { [a.weapon.id]: 99 };
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60), a = readyType(template);
+      if (!lead || !a) return false;
       const p = vehiclePlace(battle, lead), q = vehiclePlace(battle, { ...lead, along: lead.along + 160 });
       return orderStrike(battle, a, a.weapon, { x: p.x, y: p.y }, { x: q.x, y: q.y });
+    },
+    strikeAt(template, x, y) {
+      const a = readyType(template);
+      return !!a && orderStrike(battle, a, a.weapon, { x, y }, { x: x + 1, y });
+    },
+    smokeOnLead(radius) {
+      const lead = battle.vehicles.find(v => v.hp > 0 && v.along > 60);
+      if (!lead) return false;
+      const p = vehiclePlace(battle, lead);
+      (battle.smokes ??= []).push({ x: p.x, y: p.y, radius, t: battle.time, until: battle.time + 60 });
+      return true;
     },
     dropLine() {
       const t = BALANCE.assets.find(q => q.weapon.drop);
