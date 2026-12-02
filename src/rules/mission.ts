@@ -128,8 +128,7 @@ function damOf(m: Mission, d: DamSpec): DamBalance {
   const flood = FLOODS[d.flood], opensAt = m.entries[d.opens];
   if (!flood) throw new Error(`mission ${m.id}: no flood ${d.flood}`);
   if (!opensAt || !m.entries[d.closes]) throw new Error(`mission ${m.id}: the dam's entries ${d.closes} and ${d.opens} must be its entries`);
-  const { flood: _name, closes, opens: _opens, ...rest } = d;
-  return { ...rest, flood, opensAt, waves: m.waves.list.flatMap((w, n) => (w.entry === closes ? [n] : [])) };
+  return { id: d.id, from: d.from, to: d.to, hp: d.hp, least: d.least, flood, opensAt, waves: m.waves.list.flatMap((w, n) => (w.entry === d.closes ? [n] : [])) };
 }
 
 /** The area's ground as a battle reads it once at its start: its height and its land class at a point (src/area/area.ts
