@@ -196,6 +196,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The infantry fighting vehicle ahead of the tanks (the BMP-2, P3 of the Harz design), in the tank's format.
   await model('packed/vehicles/bmp2.glb', ['assets/vehicles/bmp2/bmp2.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/bmp2/bmp2_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
+  // The houses' relief (assets/houses/house_detail.glb: surrounds, sills, steps, canopies, gutters, pipes, boards), drawn with the trim sheet as the chimneys are.
+  await model('packed/houses/house_detail.glb', ['assets/houses/house_detail.glb'], 'none', []);
   // The occupied house's kit (Rendering instances each kind): one material, its one 256 atlas.
   await model('packed/props/occupied.glb', ['assets/props/occupied/occupied.glb'], 'etc1s', ['assets/props/occupied/occupied_albedo.png']);
   // The battle shelf's rail, its money and stars ends (depot units): walnut and cork from SINNON, normals UASTC.

@@ -25,6 +25,24 @@ roofs need from above, and the outbuildings' surfaces.
   - 0.5 m square and 1.2 m tall, with a concrete cap and a dark flue.
   - The pivot is at the base's middle. Each reaches 1.5 m below the pivot so it can be sunk into any roof's slope.
   - On the sheet and its material.
+- **`house_detail.glb`:** the houses' relief, small pieces the generator places where it knows the openings, eaves,
+  corners and plinths (the village look study's round 2), on the sheet and its material (`house`) so tint and grime
+  carry over. Frame: +Z out of the wall, +Y up, m; the generator scales X and Y, never Z.
+
+  | Node | Triangles | Origin, and what the generator scales |
+  |---|---|---|
+  | `window_surround` | 50 | the opening's centre on the wall's face; X, Y to its width and height (a 1 × 1 opening, an 8 cm surround 4 cm out, a wider lintel, a stone sill 10 cm out with a drip) |
+  | `window_sill` | 20 | as a window's: the sill alone (barns, sheds, plain houses) |
+  | `door_surround` | 40 | as a window's, round the door: sides, lintel and a stone step 35 cm out |
+  | `door_canopy` | 60 | the door's top middle; X to its width (a felt-topped canopy 70 cm out on two brackets) |
+  | `gutter_run` | 10 | the eaves board's lower front edge; X along the eaves (a half-round zinc gutter) |
+  | `downpipe` | 22 | its foot on the wall's face; Y to the wall's height (a pipe 6 cm off the wall, its shoe turned out) |
+  | `eaves_board`, `verge_board` | 10 each | the board's top back edge; X along the eaves or the gable's edge (20 and 24 cm deep) |
+  | `plinth_cap` | 10 | the plinth's top on the wall's face; X along the wall (a stone course 6 cm tall, 5 cm out) |
+
+  Surrounds on `wall_roughcast_grey`, sills, steps and the plinth cap on `plinth_stone`, gutters and pipes on
+  `roof_corrugated`'s zinc, boards and brackets on `wall_planks_rough`, the canopy's top on `roof_felt`.
+  `docs/shots/house-detail/demo.webp` shows them on a plain wall.
 - **`sample_house.glb`:** a two-storey half-timbered house mapped as the generator would. It is a reference, not a game
   asset.
 - **`tools/sample_village.py`:** builds and renders houses and outbuildings with the tints and weathering applied by
@@ -132,6 +150,7 @@ were looked at for reference only and are not shipped.
   - Python 3 with Pillow and numpy.
   - Each strip's scale was measured from its source's course spacing.
 - **The chimneys:** `blender -b --factory-startup -P assets/houses/tools/chimneys.py -- assets/houses assets/houses/chimneys.glb`.
+- **The details:** `blender -b --factory-startup -P assets/houses/tools/house_detail.py -- assets/houses assets/houses/house_detail.glb`.
 - **The sample house:** `blender -b --factory-startup -P assets/houses/tools/sample_house.py -- assets/houses assets/houses/sample_house.glb`.
 - **The sample village renders:** `blender -b --factory-startup -P assets/houses/tools/sample_village.py -- assets/houses <out dir>`.
 - All of them run headless.
