@@ -26,6 +26,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
+// @ts-expect-error: a tool's plain module, without types
+import { unloadedHere } from '../packedNames.mjs';
 import { delimiter, dirname, join } from 'node:path';
 
 /** Where KTX-Software's installers put toktx (Windows, macOS with Homebrew, Linux). */
@@ -125,6 +127,13 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/props/forest_kit.glb', ['assets/props/forest/forest_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/forest/forest_${m}.png`));
   // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
   // 1.3 and 1.6 MB of the one-file build for nothing seen.)
+  // The Herrenbrücke (Lübeck's BRIDGE): the standing bridge and its falls, one material on its own atlas (the falls one
+  // skinned mesh and the clip `collapse`, as the house bakes).
+  for (const f of ['herrenbruecke', 'herrenbruecke_collapse_a', 'herrenbruecke_collapse_a_far', 'herrenbruecke_collapse_b', 'herrenbruecke_collapse_b_far']) {
+    await model(`packed/landmarks/${f}.glb`, [`assets/landmarks/herrenbruecke/${f}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/herrenbruecke/bridge_${m}.png`));
+  }
+  // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
+  await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/border/border_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
@@ -135,9 +144,41 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
+  // The houses' staged falls (the same archetypes; tools/collapse.py with STAGED=1): by the hit's side (f, b, l, r), each
+  // one skinned mesh with three clips, `damaged`, `burning` and `collapse`, each from the last one's end. Copied as
+  // they are. (Their far levels, staged_<side>_far.glb, stay in assets until the game loads one: every packed file rides
+  // in the one-file build, and the far levels were 11 MB gzipped of it, unseen.)
+  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const s of ['f', 'b', 'l', 'r']) {
+    const from = `assets/destruction/house-collapse/archetypes/${n}/staged_${s}.glb`, out = `packed/destruction/archetypes/${n}_staged_${s}.glb`;
+    mkdirSync(dirname(out), { recursive: true });
+    copyFileSync(from, out);
+    rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+  }
+  // The landmarks' staged falls (as the houses': damaged, burning, collapse, by the hit's side); their far levels stay
+  // in assets, as the houses'.
+  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower']) {
+    for (const s of ['f', 'b', 'l', 'r']) {
+      const from = `assets/destruction/house-collapse/landmarks/${n}/staged_${s}.glb`, out = `packed/destruction/landmarks/${n}_staged_${s}.glb`;
+      mkdirSync(dirname(out), { recursive: true });
+      copyFileSync(from, out);
+      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    }
+  }
+  // The landmarks' own collapses (assets/destruction/house-collapse/landmarks: the Martini-Kirche, Geisa's church, the
+  // Brocken's buildings), baked as the houses', copied as they are; their far levels (`_far`) stay in assets.
+  for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower', 'brocken-newtower', 'brocken-hvamast', 'brocken-gru']) {
+    for (const v of ['a', 'b', 'c']) {
+      const from = `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, out = `packed/destruction/landmarks/${n}_${v}.glb`;
+      mkdirSync(dirname(out), { recursive: true });
+      copyFileSync(from, out);
+      rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+    }
+  }
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
+  // The village props (assets/props/village): cars, the telephone box, the bus shelter, signs, a shed, each whole and wrecked.
+  await model('packed/props/village_kit.glb', ['assets/props/village/village_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/village/village_${m}.png`));
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
@@ -225,6 +266,11 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     packImage(from, out, 'sheet');
     rows.push({ out, from: [from], before: size(from), after: size(out) });
   }
+  // Only what the game loads stays (the lead, 2026-12-02: every packed file rides in the one-file build, seen or not):
+  // a file no code names (tools/packedNames.mjs) is taken out again, and is packed as soon as a loader names it.
+  const unloaded = new Set<string>(unloadedHere(rows.map(r => r.out)));
+  for (const out of unloaded) { rmSync(out, { force: true }); console.log(`${out}: not packed, no code loads it`); }
+  rows.splice(0, rows.length, ...rows.filter(r => !unloaded.has(r.out)));
   writeFileSync('packed/sizes.json', JSON.stringify(rows, null, 1));
   return rows;
 }

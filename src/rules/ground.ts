@@ -12,7 +12,7 @@
 import type { XY } from './pattern';
 import type { Balance, Battle, Vehicle } from './battle';
 import type { Route } from './road';
-import { isStanding, wearBuilding } from './buildings';
+import { isStanding, wearBuilding, stageBookOf } from './buildings';
 
 /** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
 export interface UnitShot { unit: string; target: string; t: number }
@@ -191,7 +191,7 @@ export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, kno
     u.hp = Math.max(0, u.hp - g.damage);
     // The house it holds wears down under the fire (src/rules/buildings.ts), and its fall takes the team with it.
     const house = b.spots?.find(q => q.id === u.spot)?.building;
-    if (house !== undefined && s.cfg.buildings && wearBuilding(s.cfg.structures, s.wrecks, s.fallen, s.time, house, g.damage * s.cfg.buildings.fireShare)) collapseHouses(s, b, [house], v.id, () => {});
+    if (house !== undefined && s.cfg.buildings && wearBuilding(s.cfg.structures, s.wrecks, s.fallen, s.time, house, g.damage * s.cfg.buildings.fireShare, stageBookOf(s))) collapseHouses(s, b, [house], v.id, () => {});
   }
 }
 

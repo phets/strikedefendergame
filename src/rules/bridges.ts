@@ -1,8 +1,8 @@
 /**
  * Bridges that drop (a video game's rules; the owner, 2026-12-01: docs/STRIKE-GAME-CONCEPT.md, "Bridges can drop"). A
- * mission names its destructible bridges: each a span (from, to: its two ends on the road, m), its hit points, and a
- * fixed point on the next crossing (`via`). At the battle's start each route that runs over a bridge gets two more
- * routes, made once: its detour (from its entry by way of `via` to its position, never over the bridge) and its
+ * mission names its destructible bridges: each a span (from, to: its two ends on the road, m), its hit points, and its
+ * next crossing: a junction of a real one (`via`), or a crossing made for the game (`link`, its line from bank to bank). At the battle's start each route that runs over a bridge gets two more
+ * routes, made once: its detour (from its entry by its next crossing to its position, never over the bridge) and its
  * turn-back (back along its own road from the bridge to where the detour leaves it, then the detour). A burst takes its
  * damage times the weapon's structure factor off a bridge whose span it reaches (as off a building,
  * src/rules/buildings.ts). A bridge at 0 drops: what is on it is lost with it; a vehicle behind it takes the detour
@@ -17,9 +17,31 @@ import { routeOf, type Route } from './road';
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 
 /** A destructible bridge as a mission names it (its file's `bridges`): its id, its span's two ends on the road (m,
- * the area's frame), its hit points, and a junction of the next crossing that its detours go by (a junction: the
- * roads' graph has nodes only where roads end or meet, src/rules/roadGraph.ts). */
-export interface BridgeSpec { id: string; from: [number, number]; to: [number, number]; hp: number; via: [number, number] }
+ * the area's frame), its hit points, and its next crossing: either a junction of a real one that its detours go by
+ * (`via`: a junction, since the roads' graph has nodes only where roads end or meet, src/rules/roadGraph.ts), or one
+ * made for the game (`link`: its line, m, from a road's end on one bank to a road's end on the other, driven at road
+ * speed; the owner, 2026-12-02: "Invented near crossing", BRIDGE's pontoons on the old Herrenfähre's line, drawn by
+ * the picture along it). */
+export interface BridgeSpec { id: string; from: [number, number]; to: [number, number]; hp: number; via?: [number, number]; link?: [number, number][];
+  /** The share of its road speed a vehicle keeps on the crossing made for the game (pontoons: one at a time, slowly);
+   * LINK_SHARE when absent. */
+  linkShare?: number }
+
+/** The share of its road speed a vehicle keeps on a crossing made for the game, unless the bridge names its own. */
+export const LINK_SHARE = 0.25;
+
+/** How far along route `r` a vehicle at `along` m gets when it would get to `next` m on the road: slowed through the
+ * route's slow stretch (its share of the speed there), at the same speed before and after it. */
+export function throughSlow(r: Route, along: number, next: number, dt: number): number {
+  const sl = r.slow;
+  if (!sl || next <= sl.from || along >= sl.to || dt <= 0) return next;
+  const speed = (next - along) / dt;
+  if (speed <= 0) return next;
+  let t = dt, at = along;
+  if (at < sl.from) { t -= (sl.from - at) / speed; at = sl.from; }
+  const inside = (sl.to - at) / (speed * sl.share);
+  return t <= inside ? at + speed * sl.share * t : sl.to + speed * (t - inside);
+}
 
 /** A route that runs over a bridge: the route, the bridge, where along it the span starts and ends (m), where its
  * detour leaves it (m along it: the two share the road up to there), and the indices of its detour and turn-back
@@ -57,6 +79,21 @@ function way(g: RoadGraph, a: readonly [number, number], b: readonly [number, nu
   return shortestWay(g, nearestNode(g, a[0], a[1], joinedTo(g, to)), to);
 }
 
+/** Way `w` (to a junction) ending at ramp `p` instead: unchanged when the ramp is the junction, its last leg cut at the
+ * ramp when the ramp lies on it, else the ramp after it. */
+function toRamp(w: [number, number][], p: [number, number]): [number, number][] {
+  const end = w.at(-1)!, prev = w.at(-2);
+  if (Math.hypot(p[0] - end[0], p[1] - end[1]) < 0.5) return w;
+  const isOnLast = !!prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) < Math.hypot(end[0] - prev[0], end[1] - prev[1]);
+  return isOnLast ? [...w.slice(0, -1), p] : [...w, p];
+}
+
+/** Way `w` (from a junction) starting at ramp `p` instead: its first leg cut at the ramp when the ramp lies on it, else
+ * the ramp before it. */
+function fromRamp(w: [number, number][], p: [number, number]): [number, number][] {
+  return toRamp([...w].reverse(), p).reverse();
+}
+
 /** The length along `pts` that `p` and `q` share from their start (where two ways over the same roads part). */
 function sharedFrom(p: Route, q: Route): number {
   let k = 0;
@@ -74,12 +111,22 @@ export function withDetours(g: RoadGraph, routes: readonly Route[], bridges: rea
       const a = nearestAlong(r, br.from), b = nearestAlong(r, br.to);
       if (a.gap > ON_M || b.gap > ON_M) return;
       const at = Math.min(a.along, b.along), end = Math.max(a.along, b.along);
-      const first = way(open, r.pts[0]!, br.via), second = way(open, br.via, r.pts.at(-1)!);
-      if (!first || !second) return;
-      const detour = { ...routeOf([...first, ...second.slice(1)]), ...(r.to ? { to: r.to } : {}) }, fork = Math.min(sharedFrom(r, detour), at);
+      // By the junction of the next crossing, or over the crossing made for the game, between its two road ends.
+      const near = br.link?.[0] ?? br.via, far = br.link?.at(-1) ?? br.via;
+      if (!near || !far) return;
+      const ways = [way(open, r.pts[0]!, near), way(open, far, r.pts.at(-1)!)];
+      if (!ways[0] || !ways[1]) return;
+      // A ramp on a road short of its junction: the way leaves the road there (the owner's ramps land on open road).
+      const first = br.link ? toRamp(ways[0], near) : ways[0], second = br.link ? fromRamp(ways[1], far) : ways[1];
+      const over = br.link ? [...br.link.slice(1, -1), ...second] : second.slice(1);
+      const made = routeOf([...first, ...over]), onLink = br.link ? routeOf(first).length : 0;
+      // (The crossing made for the game is driven slowly: from the near ramp to the far one.)
+      const slow = br.link ? { from: onLink, to: onLink + routeOf([near, ...br.link.slice(1, -1), far]).length, share: br.linkShare ?? LINK_SHARE } : null;
+      const detour = { ...made, ...(slow ? { slow } : {}), ...(r.to ? { to: r.to } : {}) }, fork = Math.min(sharedFrom(r, detour), at);
       // The turn-back: from the span's start back along the road to the fork, then on along the detour.
       const back = r.pts.filter((_, k) => r.cum[k]! >= fork && r.cum[k]! <= at).reverse(), on = detour.pts.filter((_, k) => detour.cum[k]! > fork);
-      const turnback = { ...routeOf([...back, ...on]), ...(r.to ? { to: r.to } : {}) };
+      const backLength = at - fork, turned = routeOf([...back, ...on]);
+      const turnback = { ...turned, ...(slow ? { slow: { ...slow, from: backLength + slow.from - fork, to: backLength + slow.to - fork } } : {}), ...(r.to ? { to: r.to } : {}) };
       all.push(detour, turnback);
       crossings.push({ route: i, bridge: br.id, at, end, fork, detour: all.length - 2, turnback: all.length - 1 });
     });

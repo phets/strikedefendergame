@@ -11,6 +11,9 @@
 export interface Route { pts: [number, number][]; cum: number[]; length: number; to?: number;
   /** From the sea: how far, m from its start, it runs on the water to its landing (src/rules/water.ts); absent on land. */
   water?: number;
+  /** A stretch driven slowly, m along it, and the share of its speed a vehicle keeps there: a crossing made for the
+   * game (src/rules/bridges.ts, BRIDGE's pontoons); absent on most routes. */
+  slow?: { from: number; to: number; share: number };
   /** The ground's height at each point, m (src/rules/climb.ts withHeights); absent when the battle reads no climbs. */
   zs?: number[];
   /** Whether each leg runs under forest (leg k, from point k − 1 to point k; the first entry the first leg's again:

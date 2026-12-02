@@ -118,6 +118,8 @@ export function createAudio(): GameAudio {
   // A store or round seated on the unit shelf as its unit reloads (src/ui/shelf/shelf.ts): the rack's click (Sound's
   // recorded take, quiet; a latch's tick until it is in).
   window.addEventListener('strike:seat', () => { if (!started) return; note('seat'); if (!playClip(started.ctx, started.buses.panel, 'shelf-seat', { gain: 0.2 })) latch(started.ctx, started.buses.panel, true); });
+  // A call refused over a vehicle under forest (src/game/app.ts): the panels' refusal, at the press.
+  window.addEventListener('strike:refused', () => { if (started) { note('click:refused'); sfx.denied(started.ctx, started.buses.panel); } });
   window.addEventListener('strike:unlock', e => { if (started) { note('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf((e as CustomEvent).detail)); } });
   window.addEventListener('keydown', e => {
     start();

@@ -60,9 +60,10 @@ type Order = (a: AssetSpec, w: WeaponSpec, start: XY, end: XY, dry?: boolean) =>
  * salvo has is drawn once here, so the bot's answer is the same every time. */
 export function reachesEmptyHouse(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
   const list = s.cfg.structures;
-  if (!list?.length || w.drop || (w.structure ?? 1) <= 0) return false;
+  if (!list?.length || w.drop || (!w.blast && (w.structure ?? 1) <= 0)) return false;
   const aims = w.guided ? [start] : aimsOf(w.pattern, layPattern(w.pattern, start, end, approachOf(a)), createRng(1));
-  const r = w.radius + w.scatter;
+  // (A bomb's blast reaches as far as its last ring; src/rules/buildings.ts.)
+  const r = (w.blast ? w.blast[w.blast.length - 1]!.m : w.radius) + w.scatter;
   // (The distance first: of a patch's thousand houses only a few are near the hits.)
   for (const st of list) {
     if (!aims.some(p => Math.abs(p.x - st.x) < r + st.reach && Math.abs(p.y - st.y) < r + st.reach && Math.hypot(p.x - st.x, p.y - st.y) < r + st.reach)) continue;

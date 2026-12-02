@@ -8,7 +8,7 @@
  * @module
  */
 import { edgePoint } from './edgeChip';
-import { appear, ink, isLowGfx, label, line, marksNow, stroke, tint, type MarkStyle } from './marks';
+import { appear, ink, isLowGfx, label, line, marksNow, stroke, tint, type MarkStyle, type Paint } from './marks';
 import { catchBox } from './pane';
 import type { AaSpec } from '../rules/air';
 import type { XY } from '../rules/pattern';
@@ -38,10 +38,13 @@ export interface ThreatState {
   view: { w: number; h: number };
   /** The enemy's groups on the roads (drawn by a style that marks them: src/ui/marks.ts). */
   groups?: EnemyGroup[];
-  /** The columns' chevrons, strips and ghosts and the pass's "!" are drawn in the world (src/ui/columnMarks.ts,
-   * src/ui/threatSign.ts): no chevrons here, no group's diamond while a call is drawn (its ghost carries the count), no
-   * reach rings (the "!" says it). */
+  /** The columns' chevrons, strips and ghosts, the pass's "!" and the groups' bands and diamonds are drawn in the world
+   * (src/ui/columnMarks.ts, src/ui/threatSign.ts, src/ui/groupMarks.ts): none of them here, and no reach rings (the "!"
+   * says it). */
   inWorld?: { isDrawing: boolean };
+  /** Whether the weapon in hand picks one vehicle (guided, or a point weapon): then a group's stretches under forest,
+   * where such a call is refused, are drawn as cover (groupSvg). */
+  picks?: boolean;
   /** The player's guided missiles in the air: where each is (z its height above sea level) and the vehicle it follows. */
   outgoing: { track: { x: number; y: number; z: number; age: number }[]; head: { x: number; y: number; z: number } | null; flash: { x: number; y: number; z: number; age: number } | null }[];
 }
@@ -100,7 +103,9 @@ export function clipToBox(poly: { x: number; y: number }[], box: { x0: number; y
 /** A group of enemy vehicles on a road, for the style that marks it (src/ui/marks.ts enemy.group): its id, its middle
  * and the way it drives there (a unit vector), its road's points from just behind its last vehicle to just ahead of
  * its first, how many still run, and points along its route ahead of its lead, nearest first. */
-export interface EnemyGroup { id: string; at: XY; along: XY; path: XY[]; count: number; ahead: XY[] }
+export interface EnemyGroup { id: string; at: XY; along: XY; path: XY[]; count: number; ahead: XY[];
+  /** For each point of `path`, whether it lies under forest (src/rules/cover.ts); none where cover is off. */
+  covered?: boolean[] }
 
 /** The threat as SVG for this frame, in the look of the style in use (src/ui/marks.ts). */
 export function threatSvg(c: ThreatContext, s: ThreatState): string {
@@ -117,7 +122,8 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
     const isThreat = s.drawingHeight !== null && !isOut;
     svg += stroke(m, `path d="${path(ring)}Z"`, { rgb: colour, alpha: isOut ? 0.2 : isThreat ? 1 : 0.85, width: isThreat ? e.ringThreat : e.ring, dash: isThreat ? undefined : aa.kind === 'gun' ? '2 5' : '10 5', fill: tint(m, colour, isOut ? 0.02 : isThreat ? e.reachThreat : e.reach), cap: 'butt' });
   }
-  if (e.group) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now, s.inWorld); }
+  // (Where the view has the world's marks, the groups are drawn there: src/ui/groupMarks.ts.)
+  if (e.group && !s.inWorld) { const now = performance.now(); for (const g of s.groups ?? []) svg += groupSvg(m, c, g, now, !!s.picks); }
   // Each anti-aircraft vehicle marked where it stands, in its ring's colour: which box it is reads close up, where its
   // ring is bigger than the view.
   for (const { at, aa } of s.aa) {
@@ -172,11 +178,42 @@ export function threatSvg(c: ThreatContext, s: ThreatState): string {
  * least half-width on the screen, px, and on the ground, m, and the chevrons on its route (their size and the space
  * between two, px; how many at most). */
 const GROUP = { half: 20, lift: 14, bandPx: 10, bandM: 14, chevron: 7, spacing: 22, chevrons: 4 } as const;
+/** A band's stretch under forest while the weapon in hand picks a vehicle (the owner's c2 in gray, 2026-12-02): its
+ * edges dashed (px), and hatched gray, the colour of hidden (green would read as good): the hatch's ink, spacing, px,
+ * slant, degrees, and strength. */
+const COVER = { dash: '8 6', hatch: '185,185,180', spacing: 8, slant: 35, alpha: 0.8 } as const;
+
+/** A point on the screen, px. */
+type Px = { x: number; y: number };
+
+/** A group's band with its stretches under forest drawn as cover: its fill under all of it, its edges solid in the open
+ * and dashed under forest, the forest's stretches hatched gray; `left` and `right` its edges' points, one per road point,
+ * `edge` its whole outline (left, the head's round end, right back, the tail's), `isHid` whether the road from point k to
+ * k + 1 lies under forest. */
+function coveredBand(m: MarkStyle, id: string, left: Px[], right: Px[], edge: Px[], isHid: (k: number) => boolean, band: Paint, fill: string): string {
+  const f = (p: Px) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`, n = left.length, hatch = `cover-${id.replace(/\W/g, '-')}`;
+  let svg = `<defs><pattern id="${hatch}" width="${COVER.spacing}" height="${COVER.spacing}" patternUnits="userSpaceOnUse" patternTransform="rotate(${COVER.slant})">`
+    + `<line x1="0" y1="0" x2="0" y2="${COVER.spacing}" stroke="${ink(COVER.hatch, COVER.alpha)}" stroke-width="2.4"/></pattern></defs>`
+    + `<path d="M${edge.map(f).join('L')}Z" fill="${fill}" stroke="none"/>`;
+  // (The runs of road points between which it is all open, or all under forest.)
+  for (let a = 0; a < n - 1;) {
+    let b = a + 1;
+    while (b < n - 1 && isHid(b) === isHid(a)) b++;
+    const l = left.slice(a, b + 1), r = right.slice(a, b + 1), hid = isHid(a);
+    if (hid) svg += `<path d="M${[...l, ...[...r].reverse()].map(f).join('L')}Z" fill="url(#${hatch})" stroke="none"/>`;
+    for (const side of [l, r]) svg += stroke(m, `polyline points="${side.map(f).join(' ')}"`, { ...band, ...(hid ? { dash: COVER.dash } : {}) });
+    a = b;
+  }
+  // (Its two round ends, always solid.)
+  for (const end of [edge.slice(n - 1, n + 4), [...edge.slice(2 * n + 2), edge[0]!]]) svg += stroke(m, `polyline points="${end.map(f).join(' ')}"`, band);
+  return svg;
+}
 
 /** An enemy group: a band on the ground along its road from its last vehicle to its first, a diamond over it on a
  * dashed drop line with its count inside (the style's numerals), and chevrons on its route ahead of its lead, marching
- * the way it drives (standing still on low graphics). `now` the page's clock, ms. */
-function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, inWorld?: { isDrawing: boolean }): string {
+ * the way it drives (standing still on low graphics); the stand-in's (the look draws them in the world: groupMarks.ts). `now` the
+ * page's clock, ms. */
+function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, picks = false): string {
   const e = m.enemy, ground = (p: XY) => c.project({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) + 1 }), q = ground(g.at);
   if (!q.isVisible || g.path.length < 2) return '';
   const a = appear(m, `group ${g.id}`), f = (p: { x: number; y: number }) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
@@ -188,11 +225,14 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, in
   const out = (k: number, turn: number) => { const d = way(k), p = g.path[k]!, cos = Math.cos(turn), sin = Math.sin(turn); return ground({ x: p.x + (d.x * cos + d.y * sin) * half, y: p.y + (d.y * cos - d.x * sin) * half }); };
   const sides = g.path.map((_, k) => k), quarter = Math.PI / 2;
   const edge = [...sides.map(k => out(k, quarter)), out(last, quarter / 2), out(last, 0), out(last, -quarter / 2), ...sides.reverse().map(k => out(k, -quarter)), out(0, -1.5 * quarter), out(0, 2 * quarter), out(0, 1.5 * quarter)];
-  let svg = stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { rgb: e.rgb, alpha: e.bandAlpha, width: e.bandWidth, fill: tint(m, e.rgb, e.bandFill), join: true, under: e.bandUnder });
+  const band = { rgb: e.rgb, alpha: e.bandAlpha, width: e.bandWidth, join: true, under: e.bandUnder };
+  const isHid = (k: number) => picks && !!g.covered?.[k] && !!g.covered[k + 1];
+  let svg = g.path.some((_, k) => isHid(k)) ? coveredBand(m, g.id, g.path.map((_, k) => out(k, quarter)), g.path.map((_, k) => out(k, -quarter)), edge, isHid, band, tint(m, e.rgb, e.bandFill))
+    : stroke(m, `path d="M${edge.map(f).join('L')}Z"`, { ...band, fill: tint(m, e.rgb, e.bandFill) });
   // The chevrons: along the route ahead on the screen, a spacing apart, each pointing the way the route runs there;
   // they march a spacing in 1 / `march` s, fading in at the lead and out at the far end.
   const route = g.ahead.map(ground).filter(p => p.isVisible), lengths = route.map((p, k) => (k ? Math.hypot(p.x - route[k - 1]!.x, p.y - route[k - 1]!.y) : 0));
-  const total = lengths.reduce((s, l) => s + l, 0), n = inWorld ? 0 : Math.min(GROUP.chevrons, Math.floor(total / GROUP.spacing));
+  const total = lengths.reduce((s, l) => s + l, 0), n = Math.min(GROUP.chevrons, Math.floor(total / GROUP.spacing));
   const phase = e.march > 0 && !isLowGfx() ? ((now / 1000) * e.march) % 1 : 0.5;
   for (let k = 0; k < n; k++) {
     let s = (k + phase) * GROUP.spacing, j = 1;
@@ -201,7 +241,6 @@ function groupSvg(m: MarkStyle, c: ThreatContext, g: EnemyGroup, now: number, in
     svg += stroke(m, `path d="M${(x - ux * r - uy * r).toFixed(1)},${(y - uy * r + ux * r).toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}L${(x - ux * r + uy * r).toFixed(1)},${(y - uy * r - ux * r).toFixed(1)}"`, { rgb: e.rgb, alpha: Math.min(1, (k + phase) * 1.5, n - k - phase), width: 2.2 });
   }
   // The diamond: over the band at the group's middle, dropping onto its line as it appears.
-  if (inWorld?.isDrawing) return `<g opacity="${a.toFixed(2)}">${svg}</g>`;
   const x = q.x, y = q.y - half / mpp - GROUP.lift - 10 * (1 - a), h = GROUP.half;
   svg += line(m, q, { x, y }, { rgb: e.rgb, width: 1.6, dash: '5 4' })
     + stroke(m, `path d="M${x.toFixed(1)},${(y - 2 * h).toFixed(1)}l${h},${h}l${-h},${h}l${-h},${-h}z"`, { rgb: e.rgb, width: 2.8, fill: ink('46,0,0', 0.72) })

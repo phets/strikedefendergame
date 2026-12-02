@@ -1,0 +1,38 @@
+{
+ "f": {
+  "pieces": 228,
+  "bones": 228,
+  "triangles": 13996,
+  "bytes": 2619700,
+  "cutSeconds": 0.2,
+  "bakeSeconds": 1.8,
+  "keys": 151
+ },
+ "b": {
+  "pieces": 228,
+  "bones": 228,
+  "triangles": 13996,
+  "bytes": 2621224,
+  "cutSeconds": 0.3,
+  "bakeSeconds": 1.9,
+  "keys": 151
+ },
+ "l": {
+  "pieces": 228,
+  "bones": 228,
+  "triangles": 13996,
+  "bytes": 2620812,
+  "cutSeconds": 0.3,
+  "bakeSeconds": 2.4,
+  "keys": 151
+ },
+ "r": {
+  "pieces": 228,
+  "bones": 228,
+  "triangles": 13996,
+  "bytes": 2620528,
+  "cutSeconds": 0.2,
+  "bakeSeconds": 1.8,
+  "keys": 151
+ }
+}

@@ -1,17 +1,44 @@
 {
  "about": "What the strike game's AH-1F Cobra (a video game asset) is made from.",
- "reference": {
-  "what": "Bell AH-1F SuperCobra 3-view line drawing",
-  "url": "https://commons.wikimedia.org/wiki/File:Bell_AH-1F_SuperCobra_3-view_line_drawing.png",
-  "licence": "public domain",
-  "use": "measured only (tools/ah1_profile.json: the side view's top and bottom and the top view's half-width per station) and used for the silhouette check; never traced, shipped or kept in the repo"
+ "model": {
+  "title": "Ah-1s",
+  "by": "\"Ah-1s\" by andrej.zapasnik (Gorgytz)",
+  "licence": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/ah-1s-ad49c4e81546469d9d36d8e58f72fd33",
+  "file": "source/ah1_gorgytz.glb",
+  "kept": "the download's faces regrouped into the game's nodes by tools/prep_source.py (untouched; scaled 35 to 1 from the 1/35 print, turned nose to +Y, the main rotor turned a quarter about its mast, the two spare launchers left out, the canopy's panels given the glass material); the download itself is not in the repo",
+  "changes": "the packed copy makes three levels and carries a new paint in the Army's dark green with the ARMY markings"
  },
  "measures": [
-  {"what": "fuselage length 13.59 m (the drawing's scale), rotor diameter 13.41 m, tail rotor 2.59 m, stub wing span 3.28 m, skid track 2.13 m, height 4.09 m", "from": "the AH-1F's published figures"},
-  {"what": "the TOW launcher: four tubes, 1.9 m by 0.22 m, under each wing tip", "from": "the M65 system's published figures and the drawing's top view"}
+  {
+   "what": "the print's 1/35 scale: fuselage with gun 14.3 m nose to the tail rotor's blade tip, rotor diameter 13.5 m",
+   "from": "the model's own scale, checked against the AH-1's published figures (rotor 13.41 m, fuselage 13.59 m)"
+  },
+  {
+   "what": "the TOW launcher: four tubes under each wing tip",
+   "from": "the model"
+  }
  ],
- "scheme": {"what": "the Army's dark green of the period, black markings", "from": "the period's published US Army helicopter scheme"},
+ "scheme": {
+  "what": "the Army's dark green of the period, black markings",
+  "from": "the period's published US Army helicopter scheme"
+ },
  "textures": [
-  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/a/PaintedMetal005", "use": "the paint's grain, roughness and normal"}
- ]
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/a/PaintedMetal005",
+   "use": "the paint's grain, roughness and normal"
+  }
+ ],
+ "formerly": {
+  "what": "the build's own shape lofted from a public-domain AH-1F three-view (tools/gen_ah1.py and its profile and silhouette tools), replaced by the downloaded model and removed (in the history)",
+  "reference": {
+   "what": "Bell AH-1F SuperCobra 3-view line drawing",
+   "url": "https://commons.wikimedia.org/wiki/File:Bell_AH-1F_SuperCobra_3-view_line_drawing.png",
+   "licence": "public domain",
+   "use": "measured only (tools/ah1_profile.json: the side view's top and bottom and the top view's half-width per station) and used for the silhouette check; never traced, shipped or kept in the repo"
+  }
+ }
 }
