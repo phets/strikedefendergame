@@ -4,7 +4,7 @@ runs along +X and tagged as tools/collapse.py reads a building (kind, size, eave
 
     blender -b --factory-startup -P prep_church.py -- <church.glb> <out .glb>
 
-Then: TURN=12.24 blender -b --factory-startup -P collapse.py -- <out .glb> <bake dir> 0 abc (TURN turns the baked
+Then: TURN=-12.24 blender -b --factory-startup -P collapse.py -- <out .glb> <bake dir> 0 abc (TURN turns the baked
 rig back to the church's bearing).
 
 @module

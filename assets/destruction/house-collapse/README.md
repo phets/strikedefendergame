@@ -110,12 +110,14 @@ that move together, drops inner faces and simplifies (a quarter to a third of th
 - **Prepared** by `tools/prep_*.py`: a landmark's node, its world placement applied, in the bake's frame (Blender's x
   east, y north, z up). The origin is where the game stands the node.
 - **Tagged** with the measures `collapse.py` reads: kind, eave, roof, pitch, ridge and outline.
+- **Textures a straight swap:** each bake keeps its model's own UVs on the landmark's own atlas, checked frame 1 against
+  the standing model with that atlas on both.
 - **Baked alone:** the Brocken's buildings stand alone on the summit, so their bake has no neighbours
   (`NEIGHBOURS=0`).
 
 | Name | What | Pieces | Triangles | File | Far | How |
 |---|---|---|---|---|---|---|
-| `andreasberg-church` | the Martini-Kirche, Sankt Andreasberg | 270 | 11,860 | 579–589 KB | 267–301 KB | its church node, turned to run along +X (`prep_church.py`), the rig turned back (`TURN=12.24`) |
+| `andreasberg-church` | the Martini-Kirche, Sankt Andreasberg (baked from its model with the village's tiles, #395 and #402) | 271 | 18,772 | 710–717 KB | 355–368 KB | its church node, turned to run along +X (`prep_church.py`), the rig turned back to its bearing of 102.2 (`TURN=-12.24`) |
 | `geisa-church` | Geisa's parish church | 228 | 13,996 | 627–632 KB | 298–318 KB | its middle level (`prep_geisa.py`): the near one cut into 38–64k triangles; the hall with its east end as the outline, the tower broken by its cells |
 | `brocken-station` | the Brocken station (1924) | 255 | 7,924 | 540–542 KB | 340–348 KB | `prep_landmark.py`, eave 4.5 m, hipped |
 | `brocken-post` | the Deutsche Post building | 176 | 9,633 | 431–439 KB | 231–237 KB | eave 8 m, flat |

@@ -524,7 +524,7 @@ def export(chunks, variant, frames):
     chunks = [body]
     root = arm
     if os.environ.get("TURN"):                                        # a building baked lying along +X turned back to
-        arm.rotation_euler = (0, 0, math.radians(float(os.environ["TURN"])))   # its own bearing (the church: 12.2 degrees)
+        arm.rotation_euler = (0, 0, math.radians(float(os.environ["TURN"])))   # its own bearing (the church: -12.24: back clockwise to its bearing of 102.2)
     root["about"] = ("The strike game's building-collapse prototype, variant %s: a 12 x 10 m two-storey gabled house in "
                      "%d pieces as one skinned mesh, a bone per piece, baked from Bullet; one animation, %d fps, %d s; "
                      "the last frame is the rubble pile. The house's faces carry the trim sheet's uvs (material "
