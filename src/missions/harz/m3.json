@@ -22,17 +22,17 @@
       -4626
     ],
     "silberhuette": [
-      -6358,
-      -10381
+      -5525,
+      -9294
     ],
     "oderhaus": [
-      -1660,
-      -9388
+      -1935,
+      -9298
     ]
   },
   "waves": {
     "first": 20,
-    "every": 30,
+    "every": 50,
     "list": [
       {
         "entry": "sonnenberg",
@@ -90,7 +90,8 @@
           "t72",
           "t72",
           "t72"
-        ]
+        ],
+        "before": 110
       },
       {
         "entry": "silberhuette",
@@ -139,7 +140,8 @@
           "t72",
           "t72",
           "t72"
-        ]
+        ],
+        "before": 110
       },
       {
         "entry": "silberhuette",
@@ -183,11 +185,11 @@
       "n": 0
     },
     {
-      "is": "tempo",
-      "n": 3
+      "is": "early",
+      "n": 2
     }
   ],
-  "thirdStarNeeds": "c130-hard",
+  "thirdStarNeeds": "light-rearm",
   "pay": {
     "win": 200,
     "star": 70

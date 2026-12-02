@@ -99,8 +99,19 @@ export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glid
   else (s.chutes ??= []).push({ x: p.x, y: p.y, t: s.time });
 }
 
+/** Each spots list's spots by id, made once a list (the rules look a spot up many times a step). */
+const spotMaps = new WeakMap<readonly Spot[], Map<string, Spot>>();
+
+/** Spot `id` of `spots`, or undefined. */
+export function spotOf(spots: readonly Spot[] | undefined, id: string): Spot | undefined {
+  if (!spots) return undefined;
+  let m = spotMaps.get(spots);
+  if (!m) spotMaps.set(spots, (m = new Map(spots.map(q => [q.id, q]))));
+  return m.get(id);
+}
+
 /** A unit's place (its spot's middle). */
-export const unitPlace = (b: Balance, u: Unit): XY => { const p = b.spots!.find(q => q.id === u.spot)!; return { x: p.x, y: p.y }; };
+export const unitPlace = (b: Balance, u: Unit): XY => { const p = spotOf(b.spots, u.spot)!; return { x: p.x, y: p.y }; };
 
 /** Whether a unit is in place and standing (it fights and can be hit). */
 export const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
@@ -112,7 +123,7 @@ export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.s
 /** Whether spot `id`'s building still stands (src/rules/buildings.ts): a destroyed building is no one's place. A spot
  * without a known building always stands. */
 export function isSpotStanding(s: Battle, id: string): boolean {
-  const sp = s.cfg.spots?.find(q => q.id === id);
+  const sp = spotOf(s.cfg.spots, id);
   return sp?.building === undefined || isStanding(s.cfg.structures, s.wrecks, sp.building);
 }
 
@@ -190,7 +201,7 @@ export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, kno
     v.reloadAt = s.time + g.reload;
     u.hp = Math.max(0, u.hp - g.damage);
     // The house it holds wears down under the fire (src/rules/buildings.ts), and its fall takes the team with it.
-    const house = b.spots?.find(q => q.id === u.spot)?.building;
+    const house = spotOf(b.spots, u.spot)?.building;
     if (house !== undefined && s.cfg.buildings && wearBuilding(s.cfg.structures, s.wrecks, s.fallen, s.time, house, g.damage * s.cfg.buildings.fireShare, stageBookOf(s))) collapseHouses(s, b, [house], v.id, () => {});
   }
 }
