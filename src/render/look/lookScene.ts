@@ -56,7 +56,7 @@ const HAZE = 0xb4c6d6;
 
 /** The play area for the full-area measure: 16 × 12 km round the patch's middle `mid` (the area's frame, m). */
 const playBox = (mid: { x: number; y: number }): Box => ({ x0: mid.x - 8000, y0: mid.y - 6000, w: 16000, h: 12000 });
-/** How long the scene's build waits for the collapses' pipelines, ms (their bakes' load and one compile). */
+/** How long the scene's build waits for the collapses' bakes and warm-up, ms (about 1.3 s on the 5080). */
 const COLLAPSE_WAIT_MS = 8000;
 /** The houses' baked collapses, seven archetypes in three variants each (assets/destruction/house-collapse, packed by
  * tools/bake/pack.ts). */
@@ -427,10 +427,11 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
     // behind the start; the houses stand, with a warning, if they do not load).
     const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
-    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim), k => byIndex.get(k) ?? null, v.hide, bilinear, o => renderer.compileAsync(o, camera, scene));
+    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim), k => byIndex.get(k) ?? null, v.hide, bilinear);
     scene.add(collapses.group);
-    // (Their pipelines built here, behind the table, not in the battle's first seconds: at most COLLAPSE_WAIT_MS.)
-    await Promise.race([collapses.compiled, new Promise(done => setTimeout(done, COLLAPSE_WAIT_MS))]);
+    // (The bakes loaded and their warm-up stood in the scene before the build ends, so the view's warm-up behind the table
+    // builds their pipelines with the world's: at most COLLAPSE_WAIT_MS.)
+    await Promise.race([collapses.ready, new Promise(done => setTimeout(done, COLLAPSE_WAIT_MS))]);
     // (`?hideHouses=12,40`: those buildings left out from the start, the check of the hide.)
     for (const k of (new URLSearchParams(globalThis.location?.search ?? '').get('hideHouses') ?? '').split(',').filter(Boolean)) hideHouse(Number(k), true);
     await s.stage?.('houses', scene, camera, follow);

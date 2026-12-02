@@ -84,9 +84,11 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
-  // (The warm-up: a hidden fall of every archetype for a few frames, gone after.)
+  // (The ready clones made in idle time, as a battle's opening gives them.)
+  await new Promise(done => setTimeout(done, 300));
+  // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after.)
   const before = c.group.children.length;
-  for (let k = 0; k < 6; k++) c.sync([], 0);
+  for (let k = 0; k < 30; k++) c.sync([], 0);
   expect(before).toBe(1);
   expect(c.group.children).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];

@@ -23,14 +23,14 @@ import { ARCHETYPES, collapsePlan, type Archetype, type BakeSize, type CollapseP
 import { blowApart, type Burst } from './blowApart';
 import { rubbleGround } from './rubbleGround';
 
-/** (For the measures: `?collapseOff=load,pieces,dust,cover,warm,shadow,anim` leaves those parts out, one cost told from another;
+/** (For the measures: `?collapseOff=load,pool,pieces,dust,cover,warm,shadow,anim` leaves those parts out, one cost told from another;
  * `?collapseTiming` logs each bake's preparation.) */
 const TIMING = new URLSearchParams(globalThis.location?.search ?? '').has('collapseTiming');
 const OFF = new Set((new URLSearchParams(globalThis.location?.search ?? '').get('collapseOff') ?? '').split(',').filter(Boolean));
 
-/** The dust: when it starts after the fall begins, s; how long it hangs, s; its puffs a piece; their size (m) from and
+/** The dust: when it starts after the fall begins, s; how long it hangs, s; a building's puffs at most and a piece's at least; their size (m) from and
  * to; how fast it rises (m/s); its drift with the wind (m/s, x and y); its colour (linear) and density. */
-const DUST = { after: 0.6, s: 10, puffs: 18, from: 5, to: 22, rise: 0.9, drift: [0.9, 0.45], colour: [0.5, 0.47, 0.42], density: 0.75 } as const;
+const DUST = { after: 0.6, s: 10, most: 36, least: 8, from: 5, to: 22, rise: 0.9, drift: [0.9, 0.45], colour: [0.5, 0.47, 0.42], density: 0.75 } as const;
 
 /** One piece falling: its bones' mixer and action, the clip's length, s, and where it stands (its middle, its ground,
  * its half reach, m). */
@@ -44,8 +44,8 @@ type Bakes = Record<Archetype, { variants: GLTF[]; size: BakeSize }> & { bones: 
 
 /** The fallen houses' collapses: their group (in the scene), `sync` (each frame, with the snapshot's fallen and the
  * battle's time), the dust's puffs this frame (for the smoke layer) and how many buildings stand fallen. */
-export interface HouseCollapses { group: THREE.Group; sync(fallen: readonly FallenPose[], time: number): void; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded (or failed to). */ ready: Promise<void>; /** Settled once their
- * pipelines are built (or the bakes failed): the scene's build waits for it, so they are built behind the table. */ compiled: Promise<void> }
+export interface HouseCollapses { group: THREE.Group; sync(fallen: readonly FallenPose[], time: number): void; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
+ * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void> }
 
 /** The materials the bake's two are replaced by: `house`, its faces on the trim sheet; `core`, the cut faces, timbers and
  * rubble. */
@@ -62,7 +62,7 @@ export function collapseLook(t: TrimTextures): CollapseLook {
 /** The collapses from the archetypes' bakes under `dir` (`<archetype>_<variant>.glb`), drawn in `look`; `houseOf` the
  * house of a building's index (null: not drawn here), `hide` leaves a building out of the village or puts it back,
  * `groundAt` the drawn ground (where a blown building's fragments land). */
-export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index: number) => Footprint | null, hide: (index: number, isHidden: boolean) => boolean, groundAt: (x: number, y: number) => number, compile?: (o: THREE.Object3D) => Promise<unknown>): HouseCollapses {
+export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index: number) => Footprint | null, hide: (index: number, isHidden: boolean) => boolean, groundAt: (x: number, y: number) => number): HouseCollapses {
   // (Loaded behind the battle's start: until they are, a fallen house stands; it falls, from its time, once they are.)
   let bakes: Bakes | null = null;
   const t0 = performance.now();
@@ -70,23 +70,20 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   group.name = 'collapses';
   // (For the checks: the group, read by tools/collapseShots.mjs.)
   (globalThis as unknown as { __collapses?: THREE.Group }).__collapses = group;
-  // (Once loaded: a clone of each bake made ready in idle time, and a hidden fall of every archetype played a few frames
-  // far under the ground, so the first real fall finds its pipelines built (shadows too) and its dust's buffers grown.)
-  let warm: Down | null = null, warmFrames = -1;
-  let compiledNow: () => void = () => undefined;
-  const compiled = new Promise<void>(done => { compiledNow = done; });
-  const ready = (OFF.has('load') ? new Promise<Bakes>(() => undefined) : loadBakes(dir)).then(async b => {
+  // (Once loaded: two clones of each bake made ready in idle time, and the warm-up (warmUp) stood far under the ground,
+  // so the first real fall finds its pipelines built, its geometry uploaded and its dust's buffers grown.)
+  let warm: Down | null = null, warmFrames = -1, warmNext = -1;
+  const ready = (OFF.has('load') ? new Promise<Bakes>(() => undefined) : loadBakes(dir)).then(b => {
     bakes = b;
     console.info(`collapses: the bakes loaded in ${Math.round(performance.now() - t0)} ms`);
-    fillPool(b, pool, look);
-    if (OFF.has('warm')) { compiledNow(); return; }
-    const t2 = performance.now();
+    if (!OFF.has('pool')) fillPool(b, pool, look);
+    if (OFF.has('warm')) return;
     warm = { group: new THREE.Group(), pieces: [], burst: null, t: 0, shown: -1 };
+    warmUp(warm, b, look);
     group.add(warm.group);
-    await warmUp(warm, b, look, compile, () => { console.info(`collapses: compiled in ${Math.round(performance.now() - t2)} ms`); compiledNow(); });
     warmFrames = WARM.frames;
-    console.info(`collapses: warmed in ${Math.round(performance.now() - t2)} ms`);
-  }, e => { compiledNow(); console.warn(`the houses' collapses did not load, fallen houses left standing: ${String(e)}`); });
+    warmNext = 0;
+  }, e => { console.warn(`the houses' collapses did not load, fallen houses left standing: ${String(e)}`); });
   let seen: readonly FallenPose[] | null = null;
   const reconcile = (fallen: readonly FallenPose[]) => {
     const now = new Set<number>();
@@ -102,13 +99,13 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     for (const [index, down] of downs) if (!now.has(index)) { hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
   };
   return {
-    group, dust, ready, compiled, count: () => downs.size,
+    group, dust, ready, count: () => downs.size,
     sync(fallen, time) {
       if (!bakes) return;
       if (fallen !== seen) { const t1 = performance.now(), before = downs.size; seen = fallen; reconcile(fallen); if (downs.size > before) console.info(`collapses: ${downs.size - before} building(s) placed in ${(performance.now() - t1).toFixed(1)} ms`); }
       dust.length = 0;
-      // (The warm-up's last frames: every bake drawn at once, its dust risen, then gone.)
-      if (warm && warmFrames > 0) playDown(warm, WARM.at + warmFrames-- * 0.1, dust);
+      // (The warm-up: its bakes one a frame, then its last frames, every bake drawn at once, its dust risen, then gone.)
+      if (warm && warmNext >= 0) { if (!warmRest(warm, bakes, look, ++warmNext)) warmNext = -1; } else if (warm && warmFrames > 0) playDown(warm, WARM.at + warmFrames-- * 0.1, dust);
       else if (warm && warmFrames === 0) { group.remove(warm.group); freeGround(warm); warm = null; }
       for (const down of downs.values()) playDown(down, time - down.t, dust);
     },
@@ -229,31 +226,37 @@ function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLoo
  * under the ground it stands (m), and the wait between its pieces (ms, a frame or two). */
 const WARM = { frames: 4, at: 1.2, under: 5000, gapMs: 40 } as const;
 
-/** The warm-up laid into `down` (in the scene, far under the ground): first one piece, a cover and a burst, precompiled
- * with `compile` (every bake shares their pipelines: padSkeleton), `onCompiled` told; then every other bake, every
- * archetype in each variant (each its own geometry), added a frame apart, so their uploads fall one to a frame. Never
- * culled, though far under the ground: every pass, shadows too, draws it. */
-async function warmUp(down: Down, bakes: Bakes, look: CollapseLook, compile: ((o: THREE.Object3D) => Promise<unknown>) | undefined, onCompiled: () => void): Promise<void> {
-  const z = -WARM.under, frame = () => new Promise(done => setTimeout(done, WARM.gapMs));
-  const put = (o: THREE.Object3D) => { o.traverse(q => { q.frustumCulled = false; }); down.group.add(o); return o; };
-  const piece = (k: number, name: Archetype, j: number, v: 'a' | 'b' | 'c') => {
-    const ready = prepare(bakes, name, v, look), holder = new THREE.Group();
-    holder.add(ready.root);
-    holder.position.set(k * 40, z, j * 40);
-    down.pieces.push({ mixer: ready.mixer, action: ready.action, duration: ready.duration, x: k * 40, y: -j * 40, z, r: 10 });
-    return put(holder);
-  };
+/** A warm-up piece: bake `name` of variant `v` stood in `down` (far under the ground, never culled), the `k`-th
+ * archetype's `j`-th. */
+function warmPiece(down: Down, bakes: Bakes, look: CollapseLook, k: number, j: number): void {
+  const z = -WARM.under, name = ARCHETYPES[k]!, ready = prepare(bakes, name, (['a', 'b', 'c'] as const)[j]!, look), holder = new THREE.Group();
+  holder.add(ready.root);
+  holder.position.set(k * 40, z, j * 40);
+  holder.traverse(q => { q.frustumCulled = false; });
+  down.pieces.push({ mixer: ready.mixer, action: ready.action, duration: ready.duration, x: k * 40, y: -j * 40, z, r: 10 });
+  down.group.add(holder);
+}
+
+/** The warm-up laid into `down` (in the scene, far under the ground, never culled): one piece, a cover and a burst,
+ * every material and pipeline a fall uses (every bake shares one skinned shader: padSkeleton). The view's own warm-up
+ * behind the table (lookView.ts warmBehind: the world drawn off the screen through the battle's passes, its pipelines
+ * built by the GPU's compiler in the background) builds them with the world's. (All 21 bakes there cost the table's
+ * build 20 s: the rest come one a frame in the battle's opening, warmRest.) */
+function warmUp(down: Down, bakes: Bakes, look: CollapseLook): void {
+  const z = -WARM.under, put = (o: THREE.Object3D) => { o.traverse(q => { q.frustumCulled = false; }); down.group.add(o); };
+  warmPiece(down, bakes, look, 0, 0);
+  put(rubbleGround([0, 0, 10, 0, 10, 10, 0, 10], () => z));
   down.burst = blowApart([0, 0, 3, 0, 3, 3, 0, 3], 2.5, () => z, look.core, 1);
-  const first = [piece(0, ARCHETYPES[0], 0, 'a'), put(rubbleGround([0, 0, 10, 0, 10, 10, 0, 10], () => z)), put(down.burst.mesh)];
-  await Promise.all(first.map(o => compile?.(o).catch(() => undefined)));
-  onCompiled();
-  for (const [k, name] of ARCHETYPES.entries()) {
-    for (const [j, v] of (['a', 'b', 'c'] as const).entries()) {
-      if (k === 0 && j === 0) continue;
-      piece(k, name, j, v);
-      await frame();
-    }
-  }
+  put(down.burst.mesh);
+}
+
+/** The warm-up's next bake (after the first, one a frame: each its own geometry, uploaded so, not on a fall), or false
+ * when every bake has stood. */
+function warmRest(down: Down, bakes: Bakes, look: CollapseLook, n: number): boolean {
+  const k = Math.floor(n / 3), j = n % 3;
+  if (k >= ARCHETYPES.length) return false;
+  if (k > 0 || j > 0) warmPiece(down, bakes, look, k, j);
+  return true;
 }
 
 /** `down` drawn `t` s into its fall (before it, standing whole): its pieces posed (only while the pose changes) and its
@@ -268,15 +271,18 @@ function playDown(down: Down, t: number, dust: LoosePuff[]): void {
   }
   if (down.burst && at !== down.shown) down.burst.at(t);
   down.shown = at;
-  if (!OFF.has('dust')) for (const p of down.pieces) dustOf(p, t - DUST.after, dust);
+  // (A building's dust shared among its pieces, at most DUST.most puffs: four barn pieces' 72 puffs, close to the camera,
+  // made frames of 16 to 23 ms at their thickest.)
+  const each = Math.max(DUST.least, Math.floor(DUST.most / Math.max(1, down.pieces.length)));
+  if (!OFF.has('dust')) for (const p of down.pieces) dustOf(p, t - DUST.after, dust, each);
 }
 
-/** The dust of piece `p`, `a` s after it starts: puffs from the heap, rising slowly, drifting, spreading and thinning
+/** The dust of piece `p`, `a` s after it starts: `puffs` puffs from the heap, rising slowly, drifting, spreading and thinning
  * over DUST.s. */
-function dustOf(p: Piece, a: number, dust: LoosePuff[]): void {
+function dustOf(p: Piece, a: number, dust: LoosePuff[], puffs: number): void {
   if (a < 0 || a > DUST.s) return;
   const f = a / DUST.s, spread = 0.6 + 0.8 * Math.sqrt(f), size = DUST.from + (DUST.to - DUST.from) * Math.sqrt(f), density = DUST.density * (1 - f) ** 0.7;
-  for (let k = 0; k < DUST.puffs; k++) {
+  for (let k = 0; k < puffs; k++) {
     const u = seeded(k, p.x), w = seeded(k + 101, p.y), turn = u * Math.PI * 2, reach = p.r * (0.3 + 1.4 * w) * spread;
     dust.push({ x: p.x + Math.cos(turn) * reach + DUST.drift[0] * a, y: p.y + Math.sin(turn) * reach + DUST.drift[1] * a, z: p.z + 1 + DUST.rise * a * (0.4 + w), size, f, colour: DUST.colour, density, seed: (u + w) % 1 });
   }
