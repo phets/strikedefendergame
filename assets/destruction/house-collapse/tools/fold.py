@@ -117,7 +117,11 @@ def bake(variant, ways):
         nf = out.faces.new(vs); nf.material_index = f.material_index
         for l_new, l_old in zip(nf.loops, f.loops):
             l_new[uv].uv = l_old[suv].uv if suv is not None else (0.0, 0.0)
-    bmesh.ops.remove_doubles(out, verts=out.verts, dist=1e-5)           # (welded within a part: one bone each)
+    by_part = {}                                                         # welded within each part only: one bone each
+    for v in out.verts:                                                  # (welding across parts bound a face to two
+        by_part.setdefault(max(v[dl].items(), key=lambda kv: kv[1])[0], []).append(v)   # bones and stretched it: the
+    for vs_ in by_part.values():                                         # fallen mast's lattice became a solid wedge)
+        bmesh.ops.remove_doubles(out, verts=vs_, dist=1e-5)
     body_me = bpy.data.meshes.new("collapse_%s_mesh" % variant); out.to_mesh(body_me); out.free(); bm.free()
     for m in me.materials:
         body_me.materials.append(m)
