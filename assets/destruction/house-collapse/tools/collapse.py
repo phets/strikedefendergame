@@ -90,13 +90,17 @@ def solid(h):
             for f in {f for v in g["verts"] for f in v.link_faces}:
                 f.material_index = 1
     if INTERIOR and h.data.materials[0].name == "house":
+        while len(h.data.materials) < 2:
+            h.data.materials.append(core_material())
+        h.data.materials.append(inside_material())
         interior(bm)
     bm.to_mesh(h.data); bm.free()
     return top
 
 
 # The inside as a hole in the roof shows it (the lead, 2026-12-02: the holes read as flat pale shapes): the walls' inner
-# sides and the slabs on the house's own material, on the trim sheet's dark felt; the slabs' tops on its rough boards.
+# sides, the slabs and the battens on a third material, `inside`, mapped on the trim sheet's felt (undersides and
+# walls) and rough boards (tops), so Rendering draws them charred and never as an outside strip (Rendering, round 3).
 # (The cut faces, the broken masonry, stay `core`.) INTERIOR=0 leaves them all core, as the first bakes.
 INTERIOR = os.environ.get("INTERIOR", "1") != "0"
 STRIPS_ = {s_["name"]: s_ for s_ in json.load(open(TRIM, encoding="utf-8"))["strips"]} if os.path.exists(TRIM) else {}
@@ -123,7 +127,7 @@ def interior(bm):
     for f in bm.faces:
         if f.material_index != 1:
             continue
-        f.material_index = 0
+        f.material_index = 2
         strip_uv(f, uvl, "wall_planks_rough" if f.normal.z > 0.9 else "roof_felt")
 
 
@@ -148,6 +152,15 @@ def inside_outline(outline, p):
         if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0):
             c = not c
     return c
+
+
+def inside_material():
+    """The inside's faces (the walls' inner sides, the slabs, the battens): their own material, `inside`."""
+    m = bpy.data.materials.get("inside") or bpy.data.materials.new("inside")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.12, 0.09, 0.07, 1)   # sooted felt, boards
+    m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
+    return m
 
 
 def core_material():
@@ -281,6 +294,52 @@ def place(me, name, loc, rot):
     return ob
 
 
+HOLE = None
+
+
+def hole_shape(ts):
+    """A staged bake's bomb hole in the roof (the lead, round 3: the holes read as skylights): an irregular outline in
+    plan round the hit, on the hit's slope (a gable end's straddles the ridge), 11 points at 0.6 to 1.15 of its reach.
+    Its tiles are cut along it and fall in stage 1; `in(face)` tells a roof face inside it. Kept in HOLE for staged()."""
+    global HOLE
+    HOLE = None
+    if not STAGED or variant not in "fblr":
+        return None
+    xs_ = [p[0] for p in ARCH["outline"]]; ys_ = [p[1] for p in ARCH["outline"]]
+    x0, x1, y0, y1 = min(xs_), max(xs_), min(ys_), max(ys_)
+    K = max(1.0, max(x1 - x0, y1 - y0) / 14.0)
+    rng = random.Random("fblr".index(variant) + 31)
+    gable = variant in "lr"
+    sgn = 0 if gable else (-1 if variant == "f" else 1)
+    if gable:
+        c = Vector(((x0 + 2.4 * K) if variant == "l" else (x1 - 2.4 * K), (y0 + y1) / 2))
+        ax, ay = 2.0 * K, 2.6 * K
+    else:
+        c = Vector(((x0 + x1) / 2, (y0 + y1) / 2 + sgn * (y1 - y0) / 4))
+        ax, ay = 2.6 * K, 0.95 * (y1 - y0) / 4
+    ax, ay = min(ax, 0.3 * (x1 - x0)), min(ay, 0.3 * (y1 - y0))      # (a garage's roof keeps most of itself)
+    n = 11
+    poly = []
+    for i in range(n):
+        t = 2 * math.pi * (i + 0.35 * (rng.random() - 0.5)) / n; r = 0.6 + 0.55 * rng.random()
+        poly.append(Vector((c.x + ax * r * math.cos(t), c.y + ay * r * math.sin(t))))
+    pitched = ARCH["roof"] == "gable"
+    def inside(f):
+        q = f.calc_center_median()
+        return inside_outline([(p.x, p.y) for p in poly], (q.x, q.y)) and (not pitched or not sgn or f.normal.y * sgn > 0.05)
+    HOLE = {"poly": poly, "c": c, "reach": max(ax, ay) * 1.15 + 2 * ts, "in": inside, "sgn": sgn, "K": K}
+    return HOLE
+
+
+def hole_dist(q):
+    """How far plan point q lies outside the hole's outline (negative inside), m: by its nearest edge."""
+    poly = HOLE["poly"]; best = 1e9
+    for p, r in zip(poly, poly[1:] + poly[:1]):
+        d = r - p; t = max(0.0, min(1.0, (q - p).dot(d) / max(d.length_squared, 1e-9)))
+        best = min(best, (q - (p + d * t)).length)
+    return -best if inside_outline([(p.x, p.y) for p in poly], (q.x, q.y)) else best
+
+
 def roof_tiles_of_roof():
     """The house's own roof (kept by `solid`) cut on a grid into about 80 tiles, each made 0.15 m thick upward (clear
     of the gables' tops): its top the roof's strip as the house has it, its edges the core."""
@@ -295,11 +354,28 @@ def roof_tiles_of_roof():
         bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(x, 0, 0), plane_no=(1, 0, 0))
     for y in [math.floor(min(ys) / ts) * ts + k * ts for k in range(1, int((max(ys) - min(ys)) / ts) + 2)]:
         bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, y, 0), plane_no=(0, 1, 0))
+    H = hole_shape(ts)
+    if H:                                                             # the bomb's hole cut into the tiles it crosses
+        near = lambda: [f for f in bm.faces if (f.calc_center_median().xy - H["c"]).length < H["reach"]]
+        poly = H["poly"]
+        for p, q in zip(poly, poly[1:] + poly[:1]):                   # its outline: broken, slanting tile edges
+            g = near(); e = {x for f in g for x in f.edges}; v = {x for f in g for x in f.verts}
+            bmesh.ops.bisect_plane(bm, geom=list(v) + list(e) + g, plane_co=(p.x, p.y, 0), plane_no=(q.y - p.y, p.x - q.x, 0))
+        hs = ts / 2                                                   # inside it, smaller pieces
+        for k in range(-8, 9):
+            for no, co in (((1, 0, 0), (H["c"].x + k * hs, 0, 0)), ((0, 1, 0), (0, H["c"].y + k * hs, 0))):
+                g = [f for f in near() if H["in"](f)]; e = {x for f in g for x in f.edges}; v = {x for f in g for x in f.verts}
+                if g:
+                    bmesh.ops.bisect_plane(bm, geom=list(v) + list(e) + g, plane_co=co, plane_no=no)
     cells_ = {}
     for f in bm.faces:
-        c = f.calc_center_median(); cells_.setdefault((math.floor(c.x / ts), math.floor(c.y / ts), f.normal.y > 0.1), []).append(f.index)
+        c = f.calc_center_median()
+        if H and H["in"](f):
+            cells_.setdefault(("h", math.floor(c.x / (ts / 2)), math.floor(c.y / (ts / 2)), f.normal.y > 0.1), []).append(f.index)
+        else:
+            cells_.setdefault((math.floor(c.x / ts), math.floor(c.y / ts), f.normal.y > 0.1), []).append(f.index)
     me_all = bpy.data.meshes.new("roof_cut"); bm.to_mesh(me_all); bm.free()
-    for k, idx in enumerate(cells_.values()):
+    for k, (key, idx) in enumerate(cells_.items()):
         t = bmesh.new(); t.from_mesh(me_all); t.faces.ensure_lookup_table()
         keep = set(idx)
         bmesh.ops.delete(t, geom=[f for f in t.faces if f.index not in keep], context="FACES")
@@ -315,7 +391,8 @@ def roof_tiles_of_roof():
         lift = 0.15 if (after - before).dot(nref) < 0 else 0.0        # the tile lifted clear of the gables' tops
         for v in t.verts:
             v.co += nref * lift
-        me = bpy.data.meshes.new("tile_%03d" % k); t.to_mesh(me); t.free()
+        name = ("tile_h%03d" if key[0] == "h" else "tile_%03d") % k   # (`tile_h`: in the hole, stage 1)
+        me = bpy.data.meshes.new(name); t.to_mesh(me); t.free()
         if not me.vertices:
             continue
         own = [m for m in ROOF.materials if m.name not in ("core", "timber")]
@@ -323,7 +400,7 @@ def roof_tiles_of_roof():
             me.materials.append(m)
         c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
         me.transform(Matrix.Translation(-c))
-        out.append(place(me, "tile_%03d" % k, c, (0, 0, 0)))
+        out.append(place(me, name, c, (0, 0, 0)))
     bpy.data.meshes.remove(me_all)
     return out
 
@@ -383,8 +460,7 @@ def battens():
     ridge_z = eave + D_ / 2 * math.tan(pt); slope = D_ / 2 / math.cos(pt)
     st = STRIPS_.get("wall_planks_rough")
     uv = (st["u0"], st["v0"], st["u0"] + 2.4 / st["tileWidthMetres"] * (st["u1"] - st["u0"]), st["v0"] + 0.06 / st["heightMetres"] * (st["v1"] - st["v0"])) if st else None
-    own = [m for m in bpy.data.materials if m.name == "house"]
-    me = shared_box("batten", (2.35, 0.07, 0.05), [own[0] if own else core_material(), core_material()], uv=uv)
+    me = shared_box("batten", (2.35, 0.07, 0.05), [inside_material(), core_material()], uv=uv)
     out = []
     nseg = max(1, int(round(L_ / 2.4)))
     for side in (-1, 1):
@@ -516,14 +592,27 @@ def staged(chunks, side):
     gable = side in "lr"
     K = max(1.0, max(x1 - x0, y1 - y0) / 14.0)                        # (a church's damage the size of its walls, not a house's)
     srand = random.Random("fblr".index(side) + 11)
-    st1, st2 = set(), set()
+    st1, st2, hang = set(), set(), []
     for ob in chunks:
         c = ob.location
         kind = ob.name[3:].split("_")[0]                             # (px_chunk_.., px_tile_.., px_rubble_.., px_ridge..)
         d_hit = (Vector((c.x, c.y, c.z)) - hit).length
         on_side = (c - hit).dot(out_) > -1.2                          # in the hit's wall, not across the house
+        slope_ok = HOLE is not None and (not HOLE["sgn"] or ARCH["roof"] != "gable" or (c.y - (y0 + y1) / 2) * HOLE["sgn"] > -0.3)
         if kind == "chunk" and d_hit < 2.8 * K and on_side and c.z < 4.5 * K:
             st1.add(ob)
+        elif HOLE and kind == "tile":                                 # the hole's tiles fall; a few at its rim hang
+            if ob.name.startswith("px_tile_h"):
+                st1.add(ob)
+            elif slope_ok and ARCH["eave"] > 3.5 and hole_dist(c.xy) < 0.9 and srand.random() < 0.4:   # (a garage's
+                                                                      # low roof sits in the blast: its hung tiles flipped up)
+                st1.add(ob); hang.append(ob)
+        elif HOLE and kind == "batten":                               # half the laths over it fall, the rest hang by
+            d = hole_dist(c.xy)                                       # an end, as do some at its rim
+            if slope_ok and (d < 0 or (d < 1.0 and srand.random() < 0.35)):
+                st1.add(ob)
+                if d >= 0 or srand.random() < 0.5:
+                    hang.append(ob)
         elif kind == "tile" and abs((c.x if not gable else c.y) - (hit.x if not gable else hit.y)) < 2.6 * K * (0.6 + 0.6 * srand.random()) and                 ((c.y - (y0 + y1) / 2) * out_.y > 0 if not gable else abs(c.x - hit.x) < 3.5 * K) and srand.random() < 0.8:
             st1.add(ob)                                               # (a ragged hole, not a strip: some tiles hang on)
         elif kind == "batten" and abs((c.x if not gable else c.y) - (hit.x if not gable else hit.y)) < 2.2 * K and                 ((c.y - (y0 + y1) / 2) * out_.y > 0 if not gable else abs(c.x - hit.x) < 3.0 * K) and srand.random() < 0.5:
@@ -547,7 +636,23 @@ def staged(chunks, side):
         f.field.strength = 0.0; f.keyframe_insert(data_path="field.strength", frame=max(1, fr0 - 1))
         for fr, k in ((fr0, 1.0), (fr0 + 4, 1.0), (fr0 + 5, 0.0)):     # positive: away from the field, into the house
             f.field.strength = peak * k; f.keyframe_insert(data_path="field.strength", frame=fr)
-    print("STAGES", side, "1:", len(st1), "2:", len(st2), "3:", len(chunks) - len(st1) - len(st2))
+    ground = bpy.data.objects["ground"]
+    for ob in hang:                                                   # hung by a hinge at its edge away from the hole
+        c = ob.location.copy()                                        # (or a lath's far end), let go when all falls
+        if ob.name.startswith("px_batten"):
+            end = 1.17 if abs(c.x + 1.17 - HOLE["c"].x) > abs(c.x - 1.17 - HOLE["c"].x) else -1.17
+            pivot, axis = c + Vector((end, 0, 0)), Vector((0, 1, 0))
+        else:
+            a = Vector((c.x - HOLE["c"].x, c.y - HOLE["c"].y, 0))
+            a = a.normalized() if a.length > 1e-6 else Vector((1, 0, 0))
+            pivot, axis = c + a * (0.45 * max(ob.dimensions.x, ob.dimensions.y)), Vector((-a.y, a.x, 0))
+        bpy.ops.object.empty_add(location=pivot); e = bpy.context.object; e.name = "hinge_" + ob.name
+        e.rotation_euler = axis.to_track_quat("Z", "Y").to_euler()
+        bpy.ops.rigidbody.constraint_add(); rc = e.rigid_body_constraint
+        rc.type = "HINGE"; rc.object1 = ob; rc.object2 = ground; rc.disable_collisions = True
+        rc.enabled = True; rc.keyframe_insert("enabled", frame=F2 - 1)
+        rc.enabled = False; rc.keyframe_insert("enabled", frame=F2)
+    print("STAGES", side, "1:", len(st1), "2:", len(st2), "3:", len(chunks) - len(st1) - len(st2), "hang:", len(hang))
 
 
 def to_keys(chunks, px):
@@ -571,6 +676,8 @@ def to_keys(chunks, px):
     print("FAR", far)
     moved = sorted((m[-1].translation - m[0].translation).length for m in mats.values())
     print("MOVED median %.2f max %.2f" % (moved[len(moved) // 2], moved[-1]))
+    for e in [o for o in bpy.data.objects if o.name.startswith("hinge_")]:   # (the hinges before their bodies:
+        bpy.data.objects.remove(e)                                    # Blender crashed the other way round)
     for ob in chunks:
         ob.animation_data_clear()
         bpy.data.objects.remove(px[ob])
@@ -597,8 +704,10 @@ def skin(chunks, frames, variant):
         b = arm_d.edit_bones.new(ob.name); b.head = rest[ob].translation; b.tail = rest[ob].translation + Vector((0, 0, 0.3))
     bpy.ops.object.mode_set(mode="OBJECT")
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); dl = bm.verts.layers.deform.verify()
-    own = [m for m in bpy.data.materials if m.name not in ("core", "timber", "g") and not m.name.startswith("Material")]
+    own = [m for m in bpy.data.materials if m.name not in ("core", "timber", "g", "inside") and not m.name.startswith("Material")]
     mats = [own[0] if own else core_material(), core_material()]      # the building's own material (a house's `house`)
+    if INTERIOR and "inside" in bpy.data.materials:
+        mats.append(bpy.data.materials["inside"])                     # the inside's faces, a third (a hole shows them)
     for gi, ob in enumerate(chunks):
         t = bmesh.new(); t.from_mesh(ob.data); t.transform(rest[ob])
         tuv = t.loops.layers.uv.get("UVMap")
@@ -611,7 +720,7 @@ def skin(chunks, frames, variant):
             except ValueError:
                 continue
             src = ob.data.materials[f.material_index].name if f.material_index < len(ob.data.materials) else "core"
-            nf.material_index = 0 if src not in ("core", "timber") else 1
+            nf.material_index = 2 if src == "inside" and len(mats) > 2 else 0 if src not in ("core", "timber") else 1
             for l_new, l_old in zip(nf.loops, f.loops):
                 l_new[uv].uv = l_old[tuv].uv if tuv is not None else (0.0, 0.0)
         t.free()

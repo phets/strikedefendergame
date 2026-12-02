@@ -40,6 +40,7 @@ import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
 import { groupMarks } from '../ui/groupMarks';
 import { threatSign } from '../ui/threatSign';
+import { hitVignette, loadHitVignette, tierOf } from '../ui/hitVignette';
 import { columnsOf } from './columns';
 import { paraOf } from './paraView';
 import { columnAimOf, dropViewOf, heldOf, signThreatOf, watchBox } from './aimView';
@@ -234,7 +235,7 @@ let isLookMode = false;
 function passView(f: PassForecast, w: WeaponSpec): PassView {
   const fl = f.flight, n = Math.ceil((fl.speed * (fl.endAt - fl.t0)) / PATH_STEP);
   const path = Array.from({ length: n + 1 }, (_, k) => flightAt(fl, fl.t0 + Math.min(k * PATH_STEP, fl.speed * (fl.endAt - fl.t0)) / fl.speed));
-  return { from: fl.from, to: flightEnd(fl), heading: fl.heading, path, hot: f.hot, loss: f.loss, isDown: f.isDown, impactIn: f.impactAt - f.flight.t0, ...(w.guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) };
+  return { from: fl.from, to: flightEnd(fl), heading: fl.heading, path, hot: f.hot, loss: f.loss, lossBy: f.lossBy, isDown: f.isDown, impactIn: f.impactAt - f.flight.t0, ...(w.guided ? { launch: flightAt(f.flight, f.flight.releaseAt) } : {}) };
 }
 
 /** Starts the game drawn by `makeView` (the stand-in, src/render/view.ts, or the look, src/render/look/lookView.ts),
@@ -332,11 +333,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // The stopwatch's model first, handed to the view for its overlay: the view's warm-up draws it before play
   // (src/ui/stopwatch.ts). (?nowatch: a test switch for the measures, the watch left out of the picture.)
   const watchModel = await loadStopwatch(gpu.renderer), hasWatch = !new URLSearchParams(location.search).has('nowatch');
+  // (The hit vignette's file, beside the "!": src/ui/hitVignette.ts.)
+  const vignetteFile = await loadHitVignette(gpu.renderer);
   // The unit shelf (src/ui/shelf/shelf.ts): its scene and picture made once a page, as the watch's.
   const shelfModel = await shelfOf(gpu.renderer);
   // The view its place's world built behind the table (kept by the world: never freed here), else its own.
   const isOwnView = !built;
-  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, ...(hasWatch ? { overlayParts: [watchModel.group] } : {}) });
+  const view = built ? await built : await makeView(area, canvas, { positions: positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: 1, inside: 0 })), ...(play.place ? { place: play.place } : {}), renderer: gpu.renderer, overlayParts: [...(hasWatch ? [watchModel.group] : []), vignetteFile.group] });
   // The opening camera: where the table's dive ended, else the mission's (src/game/opening.ts), else on the first
   // wave's entry toward the position.
   const camera: CameraState = from ? { ...from.camera, at: { ...from.camera.at } } : openingCamera(BALANCE, battle.routes, play.camera);
@@ -358,7 +361,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const ground = { project: (p: { x: number; y: number; z: number }) => view.project(p), heightAt: (x: number, y: number) => area.heightAt(x, y), view: () => ({ w: innerWidth, h: innerHeight }) };
   // The columns' marks and the pass's "!" drawn in the world (src/ui/columnMarks.ts, threatSign.ts), the enemy's
   // silhouettes for the ghosts put in the marks' atlas once the faces are in.
-  const columns = columnMarker(), sign = threatSign();
+  const columns = columnMarker(), sign = threatSign(), vignette = hitVignette(vignetteFile);
   /** The last order released (window.__strike.lastOrder). */
   let lastOrder: unknown = null;
   /** The drop's ground field: how far it is shown (0 to 1) and when that was last moved, ms; its fade, ms. */
@@ -442,6 +445,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // wave's strip; in the view's overlay where it has one.
   const watch = stopwatch(watchModel, status, clock, () => panel.toggle(), signal, [root]);
   if (view.overlay && hasWatch) watch.attach(view.overlay);
+  if (view.overlay) vignette.attach(view.overlay);
   if (view.overlay) list.attach(view.overlay);
   signal.addEventListener('abort', () => { list.dispose(); shelfHost.remove(); });
   signal.addEventListener('abort', () => watch.dispose());
@@ -812,7 +816,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       view.showField?.(fieldOn);
       if (drop && fieldOn > 0) view.marks.setField((BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
       heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
-      sign.draw(view.marks, context, aim ? signThreatOf(aim, battle, BALANCE) : null, inks, now);
+      const threat = aim ? signThreatOf(aim, battle, BALANCE) : null;
+      sign.draw(view.marks, context, threat, inks, now);
+      // The aircraft being hit beside the "!" (its tier from the loss over what it has left), a pale halo under it.
+      const left = battle.airHp[asset().id] ?? asset().pass?.hp ?? 1;
+      vignette.update(threat && aim?.pass ? modelOf(battle, asset().id) ?? null : null, threat && aim?.pass ? tierOf(aim.pass.loss, left) : null, sign.at(), now);
+      const v = vignette.box;
+      if (v) view.marks.screen.disc({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, v.w * 0.62, { rgb: '240,236,226', alpha: 0.7, metres: v.w * 1.24, keep: true });
       // The call's countdowns, the cursor's ring and chip last, over the rest.
       orders.over(view.marks);
     }

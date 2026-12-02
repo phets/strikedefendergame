@@ -68,10 +68,12 @@ function fakeBake() {
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(4 * n).map((_, k) => (k % 4 ? 0 : 1)), 4));
   const mat = new THREE.MeshStandardMaterial();
   mat.name = 'house';
-  const mesh = new THREE.SkinnedMesh(geo, mat);
+  const mesh = new THREE.SkinnedMesh(geo, mat), insideMat = new THREE.MeshStandardMaterial(), inside = new THREE.SkinnedMesh(geo, insideMat);
+  insideMat.name = 'inside';
   bone.name = 'piece';
-  root.add(bone, mesh);
+  root.add(bone, mesh, inside);
   mesh.bind(new THREE.Skeleton([bone]));
+  inside.bind(mesh.skeleton);
   const clip = new THREE.AnimationClip('collapse', 2, [new THREE.VectorKeyframeTrack('piece.position', [0, 2], [0, 0, 0, 0, -3, 0])]);
   return { scene: root, animations: [clip] };
 }
@@ -81,7 +83,7 @@ vi.mock('../../src/render/look/ktx2', () => ({ gltfLoader: () => ({ loadAsync: a
 test('a fallen house is hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle', async () => {
   const { houseCollapses } = await import('../../src/render/destruction/collapse');
   const hidden = new Set<number>(), houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = { 7: { ring: box(0, 0, 12, 10), base: 300, top: 309, index: 7 }, 9: { ring: box(40, 0, 3, 3), base: 300, top: 302.5, index: 9 } };
-  const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
+  const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial(), inside: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
   // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after; the ready clones made
@@ -175,7 +177,7 @@ test('every fallen building ends hidden with its pile, past the falling pieces c
   const { houseCollapses } = await import('../../src/render/destruction/collapse');
   const hidden = new Set<number>(), houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = {};
   for (let k = 0; k < 14; k++) houses[100 + k] = { ring: box(30 * k, 0, 12, 10), base: 300, top: 309, index: 100 + k };
-  const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
+  const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial(), inside: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
   c.sync([], 0);
@@ -198,4 +200,8 @@ test('every fallen building ends hidden with its pile, past the falling pieces c
     expect(m.geometry.boundingBox!.min.y).toBeCloseTo(-3, 4);
   });
   expect(piles).toBe(14);
+  // (Each bake's insides, its `inside` material, drawn charred: the look's own.)
+  let insides = 0;
+  for (const g of falls) g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.face === 'inside') { insides++; expect(m.material).toBe(look.inside); } });
+  expect(insides).toBe(14);
 }, 30_000);

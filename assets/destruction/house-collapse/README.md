@@ -117,18 +117,28 @@ in, so the pieces carry on rather than reset.
   back, `l` the −x gable end, `r` the +x one. For an L the corner is its outline's nearest real corner.
 - **How:** `tools/collapse.py` with `STAGED=1`. Each piece is held still (kinematic) until its stage lets it go, then
   joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
-- **Layout:** as the full collapses: one skinned mesh, `house` and `core` (the house's own uvs on the trim sheet),
+- **Layout:** as the full collapses: one skinned mesh, `house`, `core` and `inside` (the house's own uvs on the trim sheet),
   meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
-- **The roof's holes (round 2):** an opening shows depth, not a pale patch. With `INTERIOR=1`, the default:
-  - The roof slab's inner faces are on `house`, on the trim's dark strips: undersides on `roof_felt`, upward faces on
-    `wall_planks_rough`.
-  - An attic floor slab sits just under the eaves, its top on planks.
-  - Battens run under the tiles, 0.9 m apart in segments of about 2.4 m, their tops on planks. About half of those
-    over the hole drop with it; the rest hang broken.
+- **Ragged bomb holes (round 4):** a hole is no clean rectangle of whole tiles (it read as a skylight).
+  - `hole_shape()` draws an irregular outline in plan round the hit, 11 points at 0.6 to 1.15 of its reach, on the
+    hit's slope (a gable end's hole straddles the ridge), at most 30% of the roof's length and depth.
+  - The roof's tiles are cut along it, so the rim's tiles have slanted, broken edges; inside it they are half size
+    (`tile_h…`) and fall in the `damaged` stage.
+  - About 40% of the rim's tiles and some battens hang by a hinge at their edge away from the hole, swinging down into
+    it, and drop with everything else in `collapse`. Not on the garage or the shed (eaves under 3.5 m): their low
+    roofs sit in the wall's blast, which flipped the hung tiles up.
+- **The roof's holes (rounds 2 and 3):** an opening shows depth, not a pale patch. With `INTERIOR=1`, the default:
+  - The inside's faces are on a third material, `inside`: the walls' inner sides, the roof slab's undersides, the
+    attic floor and the battens. Their uvs are on the trim's dark strips (undersides and walls on `roof_felt`, upward
+    faces on `wall_planks_rough`), so Rendering draws them charred with that grain, never as an outside strip (felt
+    and planks are also some houses' outsides).
+  - An attic floor slab sits just under the eaves.
+  - Battens run under the tiles, 0.9 m apart in segments of about 2.4 m. About half of those over the hole drop with
+    it; the rest hang broken.
   - Only true cut faces and broken masonry stay `core`, which Rendering draws charred.
 
   The near files were re-baked this way. The far files are still the earlier bake (same clips, stages and fire
-  points): at range the hole's inside does not show, and the download stays smaller (near files 20 MB, from 15 MB).
+  points; `house` and `core` only): at range the hole's inside does not show, and the download stays smaller.
 - **Fire points:** each file has three empties under its root, in the rest frame (`tools/add_fires.mjs`). Rendering
   puts the flames and the smoke's foot there.
   - `fire_0`: the wall blown in at the hit, 2 m up (extras `stage: damaged`).
