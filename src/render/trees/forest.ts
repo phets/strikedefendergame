@@ -21,6 +21,7 @@ import { sharedGeometry } from '../disposeScene';
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { AreaTrees } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
+import { charred, kept, scorchAt } from './scorch';
 import { standInAgreement } from './standInCheck';
 import { loadTree, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
@@ -140,8 +141,10 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   // laptop's shot on the lowest rung, 2026-12-01. standInCheck.ts holds it upright.)
   const px = texture(pic.map, uv().flipY());
   // (Lit by the slope it stands on: slopeShade.ts.)
-  mat.colorNode = (BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT)).mul(slopeShadeAt(centre.x, centre.z.negate()));
-  mat.opacityNode = px.a;
+  // (Charred near a blast in the woods, thinned as its needles go: scorch.ts.)
+  const burnt = scorchAt(centre.x, centre.z.negate());
+  mat.colorNode = charred((BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT)).mul(slopeShadeAt(centre.x, centre.z.negate())), burnt);
+  mat.opacityNode = px.a.mul(kept(vec3(centre.x.add(uv().x.mul(pic.width).mul(s)), centre.y.add(uv().y.mul(pic.height).mul(s)), centre.z), burnt));
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
   mesh.count = 0;

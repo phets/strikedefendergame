@@ -25,7 +25,8 @@ import { treeStands, type TreeStands } from '../trees/treeStands';
 import { nearGround, type NearGround } from '../ground/nearGround';
 import { roadClearanceInPieces } from '../trees/roadClear';
 import { useSlopeShadeInPieces } from '../trees/slopeShade';
-import { areaTreesInPieces, type Box } from '../trees/areaForest';
+import { areaTreesInPieces, woodsLine, type Box } from '../trees/areaForest';
+import { noScorch, useScorch, type Scorch } from '../trees/scorch';
 import { BANDS, forest, type Forest } from '../trees/forest';
 import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
@@ -210,6 +211,8 @@ export interface LookScene {
   /** The houses the battle has brought down, falling and fallen in their place (src/render/destruction/collapse.ts);
    * null when the patch draws no houses or the collapses did not load. */
   collapses: HouseCollapses | null;
+  /** The woods' scorch from the battle's bursts (scorch.ts): null without the area's woods. */
+  scorch: Scorch | null;
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
@@ -316,6 +319,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     hullFrom.value = from;
   };
   await s.stage?.('ground', scene, camera, follow);
+  let scorch: Scorch | null = null;
+  noScorch();
   if (s.area) {
     const patchBox = { x0: p.box.x0, y0: p.box.y0, w: p.box.size, h: p.box.size };
     // (The roads' cut corridors through the woods: no tree within a road's half width and 4 m of it, roadClear.ts.)
@@ -323,6 +328,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const t = await paced(areaTreesInPieces(grid, PLAY, new Float32Array((await bytesOf(patchTrees)).buffer), patchBox, 1.5, await paced(roadClearanceInPieces(lanes, 4), s.step)), s.step);
     // (The woods lit by the slopes they stand on, the area's grid: slopeShade.ts.)
     await paced(useSlopeShadeInPieces(grid), s.step);
+    // (The woods and their ground scorched by the battle's bursts, the picture only: scorch.ts.)
+    scorch = useScorch(p.box, woodsLine(grid));
     woods = await forest(renderer, t, TREE_FILES, (x, y) => groundAt(x, y));
     await s.step?.();
     const hull = await paced(canopyHullInPieces(grid, PLAY, 1.5, hullFrom), s.step);
@@ -507,7 +514,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), get collapses() { return collapses; }, landmarkDust: (now: number) => falls?.update(now) ?? [], footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), get collapses() { return collapses; }, scorch, landmarkDust: (now: number) => falls?.update(now) ?? [], footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a

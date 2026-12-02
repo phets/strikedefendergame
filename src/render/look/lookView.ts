@@ -74,6 +74,9 @@ const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
 const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
 /** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
 const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
+/** `?scorchOff`: the woods' scorch never stamped (its cost measured apart from the bursts'). */
+const SCORCH_OFF = new URLSearchParams(globalThis.location?.search ?? '').has('scorchOff');
+
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
 
@@ -260,6 +263,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
   report.hit = () => { mood.hit = 1; };
+  // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
+  report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
@@ -649,6 +654,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       }
       // (No sphere of a flash: the explosions draw theirs.)
       marks.update(theirs, [], s.marks, s.clock.time, perPx);
+      // (The woods scorched by the landed bursts: the picture only, from the same record, so a replay draws the same.)
+      if (!SCORCH_OFF) look.scorch?.sync(s.marks);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);

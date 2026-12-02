@@ -17,8 +17,9 @@ import { fieldLook, type FieldTextures } from './fieldShading';
 import { waterMaskOf } from './waterLook';
 import { hardEdges, type EdgeTextures } from './hardEdges';
 import { plotLook, type PlotTextures } from '../houses/gardens';
-import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract } from 'three/tsl';
+import { float, int, mix, smoothstep, mx_noise_float, normalize, positionWorld, texture, textureBicubicLevel, transformNormalToView, vec2, vec3, normalWorldGeometry, luminance, fract, vertexStage } from 'three/tsl';
 import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
+import { CHAR, scorchAt } from '../trees/scorch';
 
 /** patch.json as the baker writes it. */
 export interface PatchFile {
@@ -158,7 +159,11 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // (The painted model (battleLook.ts): the table's relief shading, and its fields painted block by block, about 220 by 160 m.)
   const block = fract(mx_noise_float(vec3(east.div(220).floor(), north.div(160).floor(), 5)).mul(43.7)).mul(0.2).add(0.9);
   const painted = ground.mul(mix(float(1), block, weight[1]!)).mul(reliefShade(normalWorldGeometry));
-  mat.colorNode = BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground;
+  // (Blackened under a blast in the woods: scorch.ts.)
+  // (Read at the mesh's vertices, a metre or two apart against the scorch's 4 m cells: the ground's fragment stage is at
+  // its 16 textures.)
+  const burnt = mix(float(1), float(CHAR.ground), vertexStage(scorchAt(east, north)));
+  mat.colorNode = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(burnt);
   // The water's roughness its own (its glint is its own light, waterLook.ts).
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), hard.rough, hard.wet) : rough.clamp(0.7, 1);
