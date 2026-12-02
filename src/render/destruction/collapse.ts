@@ -65,7 +65,9 @@ export interface HouseCollapses { group: THREE.Group; /** Each frame: the snapsh
  * LIVE.most falling at once settle at once). */ sync(fallen: readonly FallenPose[], time: number, eye?: THREE.Vector3, staged?: readonly StagePose[]): void;
   /** The staged houses' fire points burning this frame (houseFlames.ts), made by sync. */ readonly fires: FirePoint[];
   /** A staged house's roof hole (the area's frame, m; z its height, three's y), where its smoke rises, or null. */ openingOf(index: number): { x: number; y: number; z: number } | null; readonly dust: LoosePuff[]; count(): number; /** Settled once the bakes are loaded and the warm-up stands (or they failed): the scene's build waits
- * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void> }
+ * for it, so the view's warm-up behind the table builds them with the world. */ ready: Promise<void>;
+  /** Settled once the ready clones made in idle time from the first sync on (fillPool) are all made (at once with
+   * `?collapseOff=pool`): what a check waits on, not the wall clock. */ pooled: Promise<void> }
 
 /** The materials the bake's two are replaced by: `house`, its faces on the trim sheet; `core`, the cut faces, timbers and
  * rubble. */
@@ -125,6 +127,8 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   let staged: StagedBakes | null = null;
   void ready.then(() => (bakes && !OFF.has('staged') ? loadStaged(dir) : null)).then(b => { staged = b; }, e => { console.warn(`the houses' staged falls did not load, damaged houses stand whole: ${String(e)}`); });
   const stageMap = new Map<number, StagedTimes>(), fallenAt = new Map<number, FallenPose>();
+  let poolDone: () => void = () => undefined;
+  const pooled = new Promise<void>(done => { poolDone = done; });
   let seen: readonly FallenPose[] | null = null;
   // (The work a fall brings, a queue of jobs done one a frame (each puts something new on the screen, whose first draw
   // costs: four big buildings placed at once made a frame of 31 ms, a building a frame still 18 to 26 ms): first every
@@ -174,7 +178,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   };
   const fires: FirePoint[] = [], spot = new THREE.Vector3();
   return {
-    group, dust, ready, fires, count: () => downs.size,
+    group, dust, ready, pooled, fires, count: () => downs.size,
     openingOf(index) {
       const p = downs.get(index)?.pieces.find(q => q.fires?.length);
       const hole = p?.fires?.find(o => o.name === 'fire_2') ?? p?.fires?.[0];
@@ -184,7 +188,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     },
     sync(fallen, time, eye, stagedList = []) {
       if (!bakes) return;
-      if (!isFilling && !OFF.has('pool')) { isFilling = true; fillPool(bakes, pool, look, prime); }
+      if (!isFilling) { isFilling = true; if (OFF.has('pool')) poolDone(); else fillPool(bakes, pool, look, prime, poolDone); }
       if (fallen !== seen) { seen = fallen; fallenAt.clear(); for (const f of fallen) fallenAt.set(f.index, f); reconcile(fallen); }
       if (stagedList.length || stageMap.size) reconcileStaged(stagedList, time);
       // (Clones drawn once under the ground leave it.)
@@ -467,9 +471,9 @@ function prepareFrom(bake: GLTF, bones: number, look: CollapseLook): Prepared {
 
 /** Two ready clones of every bake in `pool` (a big building takes several of one), made one a task (in idle time, not
  * all in one frame). */
-function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook, prime: (r: Prepared) => Prepared): void {
+function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook, prime: (r: Prepared) => Prepared, done: () => void = () => undefined): void {
   const keys = [1, 2].flatMap(() => ARCHETYPES.flatMap(n => (['a', 'b', 'c'] as const).map(v => [n, v] as const)));
-  const next = (k: number) => { if (k >= keys.length) return; const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prime(prepare(bakes, n, v, look))); setTimeout(() => next(k + 1), 0); };
+  const next = (k: number) => { if (k >= keys.length) return done(); const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prime(prepare(bakes, n, v, look))); setTimeout(() => next(k + 1), 0); };
   setTimeout(() => next(0), 0);
 }
 

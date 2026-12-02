@@ -84,11 +84,12 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
-  // (The ready clones made in idle time, as a battle's opening gives them.)
-  await new Promise(done => setTimeout(done, 300));
-  // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after.)
+  // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after; the ready clones made
+  // in idle time from the first sync, as a battle's opening gives them, waited for themselves, not for the clock.)
   const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool'), before = falls().length;
-  for (let k = 0; k < 30; k++) c.sync([], 0);
+  c.sync([], 0);
+  await c.pooled;
+  for (let k = 1; k < 30; k++) c.sync([], 0);
   expect(before).toBe(1);
   expect(falls()).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
@@ -111,7 +112,7 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   c.sync([], 0);
   expect(hidden.size).toBe(0);
   expect(falls()).toHaveLength(0);
-});
+}, 30_000);
 
 test("the ground's cover knows in from out: positive inside the outline, negative outside", () => {
   const sq: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
@@ -177,8 +178,9 @@ test('every fallen building ends hidden with its pile, past the falling pieces c
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial() };
   const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
-  await new Promise(done => setTimeout(done, 300));
-  for (let k = 0; k < 30; k++) c.sync([], 0);
+  c.sync([], 0);
+  await c.pooled;
+  for (let k = 1; k < 30; k++) c.sync([], 0);
   const fallen = Object.keys(houses).map(k => ({ index: Number(k), t: 10, x: null, y: null }));
   // (The camera at one end: the far ones capped straight to their piles.)
   const eye = new THREE.Vector3(0, 400, 0);
@@ -196,4 +198,4 @@ test('every fallen building ends hidden with its pile, past the falling pieces c
     expect(m.geometry.boundingBox!.min.y).toBeCloseTo(-3, 4);
   });
   expect(piles).toBe(14);
-});
+}, 30_000);
