@@ -134,7 +134,8 @@ in, so the pieces carry on rather than reset.
   - `fire_0`: the wall blown in at the hit, 2 m up (extras `stage: damaged`).
   - `fire_1`: the crumbling corner or gable at the upper floor (`burning`).
   - `fire_2`: the hole in the roof over the hit (`damaged`).
-- **Packed:** `packed/destruction/archetypes/<name>_staged_<side>.glb` and `_far`.
+- **Packed:** `packed/destruction/archetypes/<name>_staged_<side>.glb`. The far files are not packed while the game
+  loads none: every packed file rides in the one-file build.
 - **The landmarks too:** `landmarks/<name>/staged_<side>(_far).glb` for the Martini-Kirche, Geisa's church and the
   Brocken's station, Post building, weather station, Stasi building, stone hut and old tower, each from its own
   prepared model. They are packed as `packed/destruction/landmarks/<name>_staged_<side>.glb`.

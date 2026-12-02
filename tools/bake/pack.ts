@@ -136,27 +136,29 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
   // The houses' staged falls (the same archetypes; tools/collapse.py with STAGED=1): by the hit's side (f, b, l, r), each
-  // one skinned mesh with three clips, `damaged`, `burning` and `collapse`, each from the last one's end; and their far
-  // levels. Copied as they are.
-  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const s of ['f', 'b', 'l', 'r']) for (const far of ['', '_far']) {
-    const from = `assets/destruction/house-collapse/archetypes/${n}/staged_${s}${far}.glb`, out = `packed/destruction/archetypes/${n}_staged_${s}${far}.glb`;
+  // one skinned mesh with three clips, `damaged`, `burning` and `collapse`, each from the last one's end. Copied as
+  // they are. (Their far levels, staged_<side>_far.glb, stay in assets until the game loads one: every packed file rides
+  // in the one-file build, and the far levels were 11 MB gzipped of it, unseen.)
+  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const s of ['f', 'b', 'l', 'r']) {
+    const from = `assets/destruction/house-collapse/archetypes/${n}/staged_${s}.glb`, out = `packed/destruction/archetypes/${n}_staged_${s}.glb`;
     mkdirSync(dirname(out), { recursive: true });
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
-  // The landmarks' staged falls (as the houses': damaged, burning, collapse, by the hit's side), with their far levels.
+  // The landmarks' staged falls (as the houses': damaged, burning, collapse, by the hit's side); their far levels stay
+  // in assets, as the houses'.
   for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower']) {
-    for (const s of ['f', 'b', 'l', 'r']) for (const far of ['', '_far']) {
-      const from = `assets/destruction/house-collapse/landmarks/${n}/staged_${s}${far}.glb`, out = `packed/destruction/landmarks/${n}_staged_${s}${far}.glb`;
+    for (const s of ['f', 'b', 'l', 'r']) {
+      const from = `assets/destruction/house-collapse/landmarks/${n}/staged_${s}.glb`, out = `packed/destruction/landmarks/${n}_staged_${s}.glb`;
       mkdirSync(dirname(out), { recursive: true });
       copyFileSync(from, out);
       rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
     }
   }
   // The landmarks' own collapses (assets/destruction/house-collapse/landmarks: the Martini-Kirche, Geisa's church, the
-  // Brocken's buildings), baked as the houses' and each with its far level (`_far`), copied as they are.
+  // Brocken's buildings), baked as the houses', copied as they are; their far levels (`_far`) stay in assets.
   for (const n of ['andreasberg-church', 'geisa-church', 'brocken-station', 'brocken-post', 'brocken-weather', 'brocken-moschee', 'brocken-wolkenhaeuschen', 'brocken-oldtower', 'brocken-newtower', 'brocken-hvamast', 'brocken-gru']) {
-    for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
+    for (const v of ['a', 'b', 'c']) {
       const from = `assets/destruction/house-collapse/landmarks/${n}/collapse_${v}.glb`, out = `packed/destruction/landmarks/${n}_${v}.glb`;
       mkdirSync(dirname(out), { recursive: true });
       copyFileSync(from, out);
