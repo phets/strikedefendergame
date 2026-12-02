@@ -202,7 +202,7 @@ that move together, drops inner faces and simplifies (a quarter to a third of th
 | `brocken-oldtower` | the old TV tower (1936/37, cut 1948) | 213 | 33,603 | 832–838 KB | 396–400 KB | a tower kept whole to its top (`roof: none`: its flat roof as light tiles flew 115 m), 8 s (`SECONDS=8`) |
 | `brocken-newtower` | the antenna carrier of 1973-76, 123 m | 5 | 1,780 | 31–31 KB | 21–22 KB | `topple.py`: cut at 22, 53, 78 and 100 m, toppled over its legs, its tube broken as it lands; 10 s |
 | `brocken-hvamast` | the HV A lattice mast, 40 m | 4 | 1,144 | 23–23 KB | 12–12 KB | `topple.py`: cut at 12, 24 and 33 m; 7 s |
-| `brocken-gru` | the Soviet station: two radomes, two masts, the huts | 13 | 1,260 | 35–35 KB | 25–25 KB | `fold.py`: each radome peeled open in four petals that fold out and down onto the ground, the masts toppled and broken at their middles, the drums and huts standing; 6 s |
+| `brocken-gru` | the Soviet station: two radomes, two masts, the huts | 21 | 1,260 | 35–35 KB | 25–25 KB | `fold.py`: each radome (and its drum's cap) torn into eight petals, each hinged on the drum's rim and peeled out and down to the ground at its own pace and angle, splayed apart, about a third torn off and lying loose; the drums standing open; the masts toppled and broken at their middles; the huts standing; 6 s. (Four petals laid flat read as a square board plinth in the game, Rendering, #423) |
 
 **The masts and towers** topple rather than crumble: a 123 m tower that can't fall would be scenery the battle can't
 touch.

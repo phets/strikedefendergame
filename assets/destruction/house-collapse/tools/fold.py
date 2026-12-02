@@ -1,6 +1,7 @@
 """A cluster of structures falling part by part (the strike video game; the building collapses): the Brocken's Soviet
 station (`gru`), whose node holds two radomes on their drums, two lattice masts and the barracks huts. Each radome's
-shell above its drum splits into four petals that fold outward and down like a peeled fruit; each mast topples from
+shell above its drum (its cap too) splits into eight petals, each hinged on the drum's rim and peeled out and
+down at its own pace and angle like a fruit's (four laid flat read as a square plinth); each mast topples from
 its foot, breaking at its middle; the drums and huts stand. Baked into the house bakes' layout (one skinned mesh, the
 structure's own material, one clip `collapse`).
 
@@ -16,6 +17,7 @@ from mathutils import Matrix, Vector
 
 a = sys.argv[sys.argv.index("--") + 1:]; GLB, NODE, OUT, SPEC = a[0], a[1], a[2], json.loads(a[3])
 FPS, STEP = 30, 2
+PETALS = int(SPEC.get("petals", 8))                                   # (eight: a peeled fruit, not a square of four)
 SECONDS = float(SPEC.get("seconds", 7.0))
 os.makedirs(OUT, exist_ok=True)
 
@@ -36,8 +38,8 @@ def part_of(c):
     """The part a face (its centre c) belongs to: ("dome", i, quadrant), ("mast", i, upper?) or ("standing",)."""
     for i, d in enumerate(SPEC["domes"]):
         dx, dy = c.x - d["at"][0], c.y - d["at"][1]
-        if math.hypot(dx, dy) < d["r"] * 1.05 and c.z > d["base"]:
-            return ("dome", i, (0 if dx >= 0 else 1) + (0 if dy >= 0 else 2))
+        if math.hypot(dx, dy) < d["r"] * 1.05 and c.z > d["base"] - 0.4:    # (the drum's cap too: the drum stands open)
+            return ("dome", i, int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * PETALS) % PETALS)
     for i, m in enumerate(SPEC["masts"]):
         if math.hypot(c.x - m["at"][0], c.y - m["at"][1]) < m["r"]:
             return ("mast", i, c.z > m["break"])
@@ -52,16 +54,23 @@ def pose(part, t, ways):
     """A part's rigid motion at t (s): a matrix, world from rest."""
     if part[0] == "standing":
         return Matrix.Identity(4)
-    if part[0] == "dome":
-        d = SPEC["domes"][part[1]]; q = part[2]
-        sx, sy = (1 if q in (0, 2) else -1), (1 if q in (0, 1) else -1)
-        out = Vector((sx, sy, 0)).normalized()
+    if part[0] == "dome":                                             # a petal: hinged on the drum's rim, peeled out
+        d = SPEC["domes"][part[1]]; q = part[2]                       # and down, leaning from the rim to the ground
+        a_ = (q + 0.5) / PETALS * 2 * math.pi - math.pi
+        out = Vector((math.cos(a_), math.sin(a_), 0))
         hinge = Vector((d["at"][0], d["at"][1], d["base"])) + out * d["r"] * 0.95
         axis = Vector((-out.y, out.x, 0))
-        f = ease(t, 0.3 + 0.15 * q, 2.4 + 0.15 * q)
-        ang = math.radians(105) * f                                   # folded out, over and down onto the ground
-        drop = d["base"] * ease(t, 1.6, 2.8)                          # the drum's rim gives: the petals come down to the ground
-        return Matrix.Translation(Vector((0, 0, -drop))) @ Matrix.Translation(hinge) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-hinge)
+        h = ((q * 7919 + part[1] * 104729) % 97) / 97.0                # each its own: when and how far
+        f = ease(t, 0.3 + 0.12 * q, 2.2 + 0.12 * q + 0.6 * h)
+        ang = math.radians(145 + 30 * h) * f                          # (the dome stands 8 m over its rim: it takes
+                                                                      # 145-175 degrees to bring a petal down to the ground)
+        M = Matrix.Translation(hinge) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-hinge)
+        splay = math.radians(18 * (h - 0.5)) * f                        # splayed apart: the drum shows between them
+        M = Matrix.Translation(hinge) @ Matrix.Rotation(splay, 4, "Z") @ Matrix.Translation(-hinge) @ M
+        if h < 0.35:                                                  # about a third torn off: slid out, lying on the ground
+            g = ease(t, 2.0 + 0.12 * q, 3.4 + 0.12 * q)
+            M = Matrix.Translation(out * (2.5 + 4 * h) * g + Vector((0, 0, -d["base"] * 0.85 * g))) @ M
+        return M
     m = SPEC["masts"][part[1]]; way = Vector((*ways[part[1]], 0)).normalized()
     axis = Vector((-way.y, way.x, 0.0))
     u = ease(t, 0.2, 3.6)
