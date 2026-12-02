@@ -23,7 +23,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { TreeView } from '../../rules/trees';
 import { box, face, paint, pushButton, type Painted } from './tableArt';
 import { drawLens, drawRefit, drawRefitPrice, drawShutter, drawTag } from './treeArt';
-import { branchCourse, columnCourses, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
+import { branchCourse, columnCourses, isAnotherTree, isSame, lensLook, nodeAt, supportOf, tagName, TREE, treeSpots, trunkCourse, type LensId, type Pickable } from './treeLook';
 
 /** The stems: the pedestals' brass (their rods' colour, stands.glb; their thickness is TREE.stem). */
 const STEM = { color: new THREE.Color(0.46, 0.34, 0.18), roughness: 0.38, metalness: 1 } as const;
@@ -65,7 +65,16 @@ export interface TreeStand {
   update(t: number): void;
   /** How far the tree has grown, 0 (none) to 1. */
   grown(): number;
+  /** A press refused on `what` (a lens it cannot buy yet): that lens shakes, and `needed` (the lens to buy first, if
+   * any) pulses; the tree stays as it is. */
+  refuse(what: Pickable, needed: LensId | null): void;
+  /** When the last press was refused (the time `update` was last given, s; NaN: none), for the checks. */
+  refusedAt(): number;
 }
+
+/** How long a refused lens shakes and the lens needed first pulses, s; how far the shake turns it (rad) and how much
+ * the pulse grows the lens. */
+const REFUSE = { shakeS: 0.35, pulseS: 0.8, turn: 0.18, grow: 0.22 } as const;
 
 /** Smoother step, 0 to 1. */
 const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
@@ -189,6 +198,8 @@ export function buildTreeStand(steps: number): TreeStand {
 
   let pending: { next: TreeView; top: THREE.Vector3; picked: Pickable | null } | null = null;
   let view: TreeView | null = null, pickedNow: Pickable | null = null, lastT = NaN, grow = 0, growing = false, refitLift = 0;
+  /** The last refused press: when, the lens refused and the lens needed first. */
+  let refused = { at: NaN, what: null as Pickable | null, needed: null as LensId | null };
   const show: TreeStand['show'] = (next, top, picked, unit = null) => {
     pickedNow = picked;
     // (The unit's price: shown while it is not bought; bought, the tag tears off (update).)
@@ -199,12 +210,14 @@ export function buildTreeStand(steps: number): TreeStand {
     if (!next || !top) { growing = false; pending = null; return; }
     // (On another stand, with a tree up: that one drops into its model first, then this one grows (the owner: one tree
     // at a time); with none up, it grows at once.)
-    const isElsewhere = view?.asset !== next.asset || !group.position.equals(top);
+    // (The same unit's tree measured again a little off, as it flies in place, is the same tree: the owner's bug of
+    // 2026-12-02, every press dropped it and grew it again.)
+    const isElsewhere = isAnotherTree(view ? { asset: view.asset, at: group.position } : null, next.asset, top);
     if (isElsewhere && grow > 0.001) { pending = { next, top: top.clone(), picked }; growing = false; return; }
     if (isElsewhere) grow = 0;
     pending = null;
     view = next; growing = true;
-    group.position.copy(top);
+    if (isElsewhere) group.position.copy(top);
     // (Square to the table's front, leaned back toward the camera above: turned to face it, an end tree's far side went
     // deep, and the boards behind it stayed inside the focus's depth.)
     group.rotation.set(-TILT, 0, 0);
@@ -259,6 +272,12 @@ export function buildTreeStand(steps: number): TreeStand {
       l.tag.position.z = 0.004 + LIFT_M * l.lift;
       l.tag.rotation.z = (l.id.path === 'b' ? -1 : 1) * SWING * l.lift * (1 + 0.25 * Math.sin(t * 7));
       l.tag.scale.setScalar(Math.max(0.001, ease(grow * 1.6 - 0.6)));
+      // (A refused press: its lens shakes, a fast damped turn; the lens needed first swells and settles twice.)
+      const since = t - refused.at;
+      const shake = isSame(refused.what, l.id) && since < REFUSE.shakeS ? REFUSE.turn * Math.sin(since * 70) * (1 - since / REFUSE.shakeS) : 0;
+      const pulse = isSame(refused.needed, l.id) && since < REFUSE.pulseS ? REFUSE.grow * Math.sin((since / REFUSE.pulseS) * Math.PI * 2) ** 2 : 0;
+      l.group.rotation.z = shake;
+      l.group.scale.setScalar(1 + pulse);
     }
     // (The unit's price tag torn off as it is bought: it swings away and falls, shrinking, in TEAR_S.)
     if (tornAt >= 0) {
@@ -270,5 +289,6 @@ export function buildTreeStand(steps: number): TreeStand {
     refitGroup.position.z = LIFT_M * refitLift;
   };
 
-  return { group, crown, crownBox, hits, show, update, grown: () => ease(grow) };
+  const refuse: TreeStand['refuse'] = (what, needed) => { refused = { at: Number.isNaN(lastT) ? 0 : lastT, what, needed }; };
+  return { group, crown, crownBox, hits, show, update, grown: () => ease(grow), refuse, refusedAt: () => refused.at };
 }
