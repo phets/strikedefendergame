@@ -4,7 +4,7 @@ tower: way 205222951) and the photos in the notes (graphics-quality/models/andre
 
     blender -b --factory-startup -P gen_church.py -- <absolute out dir>
 
-It reads church_albedo.png and church_atlas.json (tools/paint_atlas.py, run first) and writes church.glb.
+It reads church_albedo.png, church_normal.png, church_orm.png and church_atlas.json (tools/paint_atlas.py, run first) and writes church.glb.
 
 File frame (glTF): metres, +X east, +Y up, +Z south. Each structure is its own node under the root `martinikirche`, one
 mesh, one material (`martinikirche`, on a 1024 atlas): one draw each. The origin is the church's middle on the ground;
@@ -67,9 +67,43 @@ def finish(name, at, extras=None):
     print(name, "triangles", sum(len(p.vertices) - 2 for p in me.polygons))
 
 
+def frame_of(n):
+    """A face's two directions on its region, by its normal `n`: a top's east and north; a wall's or a roof's level run
+    and up it."""
+    if abs(n.z) > 0.8:
+        return Vector((1, 0, 0)), Vector((0, 1, 0))
+    h_ = Vector((-n.y, n.x, 0.0)).normalized() if Vector((n.x, n.y, 0)).length > 1e-6 else Vector((1, 0, 0))
+    return h_, n.cross(h_).normalized()
+
+
+def cut_periods(t, mw, mh):
+    """Mesh `t`'s faces cut at every `mw` along their run and `mh` up them, where the region's picture repeats: the atlas
+    cannot wrap, and a face across a repeat was held at the region's edge and smeared (the roof's diagonal bands)."""
+    t.faces.ensure_lookup_table()
+    groups = {}
+    for f in t.faces:
+        f.normal_update(); groups.setdefault(tuple(round(c, 3) for c in f.normal), []).append(f)
+    for key, fs in groups.items():
+        a_, b_ = frame_of(Vector(key))
+        for axis, step in ((a_, mw), (b_, mh)):
+            fs = [f for f in t.faces if f.is_valid and tuple(round(c, 3) for c in f.normal) == key]
+            vs = {v for f in fs for v in f.verts}
+            if not vs:
+                continue
+            lo = min(v.co.dot(axis) for v in vs); hi = max(v.co.dot(axis) for v in vs)
+            for k in range(math.floor(lo / step) + 1, math.ceil(hi / step)):
+                fs = [f for f in t.faces if f.is_valid and tuple(round(c, 3) for c in f.normal) == key]
+                geom = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + fs
+                bmesh.ops.bisect_plane(t, geom=geom, plane_co=axis * (k * step), plane_no=axis)
+                for f in t.faces:
+                    f.normal_update()
+
+
 def add(tmp, kind):
     """Mesh `tmp` into the node, its faces on `kind`'s region: a flat cell's middle; a picture whole; a surface by
-    metres (tops by east and north, walls along their level run and up)."""
+    metres (tops by east and north, walls along their level run and up), cut where the region repeats."""
+    if kind in TEXTURED:
+        cut_periods(tmp, *ATL[kind]["metres"])
     me = bpy.data.meshes.new("t"); tmp.to_mesh(me); tmp.free()
     n0 = len(BM.faces); BM.from_mesh(me); bpy.data.meshes.remove(me); BM.faces.ensure_lookup_table()
     u0, v0, u1, v1 = ATL[kind]["uv"]; mw, mh = ATL[kind]["metres"]
@@ -88,16 +122,12 @@ def add(tmp, kind):
             for l in f.loops:
                 l[UVL].uv = ((u0 + u1) / 2, (v0 + v1) / 2)
             continue
-        n = f.normal
-        if abs(n.z) > 0.8:
-            cs = [(l.vert.co.x, l.vert.co.y) for l in f.loops]
-        else:
-            h_ = Vector((-n.y, n.x, 0.0)).normalized() if Vector((n.x, n.y, 0)).length > 1e-6 else Vector((1, 0, 0))
-            up = n.cross(h_).normalized()                             # up the face (a roof's slope runs up it)
-            cs = [(l.vert.co.dot(h_), l.vert.co.dot(up)) for l in f.loops]
-        ba = math.floor(min(c[0] for c in cs) / mw) * mw; bb = math.floor(min(c[1] for c in cs) / mh) * mh
+        h_, up = frame_of(f.normal)                                   # (a roof's slope runs up it)
+        cs = [(l.vert.co.dot(h_), l.vert.co.dot(up)) for l in f.loops]
+        mid = f.calc_center_median()                                  # the repeat the face lies in (cut_periods)
+        ba = math.floor(mid.dot(h_) / mw) * mw; bb = math.floor(mid.dot(up) / mh) * mh
         for l, (a_, b_) in zip(f.loops, cs):
-            l[UVL].uv = (u0 + min((a_ - ba) / mw, 1.0) * (u1 - u0), v0 + min((b_ - bb) / mh, 1.0) * (v1 - v0))
+            l[UVL].uv = (u0 + min(max((a_ - ba) / mw, 0.0), 1.0) * (u1 - u0), v0 + min(max((b_ - bb) / mh, 0.0), 1.0) * (v1 - v0))
 
 
 def prism(kind, outline, z0, z1, caps=True):
@@ -301,7 +331,13 @@ ROOT["about"] = ("The Martini-Kirche of Sankt Andreasberg and its bell tower (a 
                  "graphics-quality/models/andreasberg-church in the notes.")
 im = bpy.data.images.load(os.path.join(OUT, "church_albedo.png"))
 nt = MAT.node_tree; bsdf = nt.nodes["Principled BSDF"]; tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = im
-nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"]); bsdf.inputs["Roughness"].default_value = 0.9
+nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
+# the relief and roughness sampled from the trim sheet's maps (paint_atlas.py), so the tiles catch the light as the houses' do
+tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = bpy.data.images.load(os.path.join(OUT, "church_normal.png")); tn.image.colorspace_settings.name = "Non-Color"
+nm_ = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tn.outputs["Color"], nm_.inputs["Color"]); nt.links.new(nm_.outputs["Normal"], bsdf.inputs["Normal"])
+to = nt.nodes.new("ShaderNodeTexImage"); to.image = bpy.data.images.load(os.path.join(OUT, "church_orm.png")); to.image.colorspace_settings.name = "Non-Color"
+sp = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(to.outputs["Color"], sp.inputs["Color"])
+nt.links.new(sp.outputs["Green"], bsdf.inputs["Roughness"]); nt.links.new(sp.outputs["Blue"], bsdf.inputs["Metallic"])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "church.glb"), export_format="GLB", export_yup=True, export_apply=True,
                           export_extras=True, export_animations=False)
 print("wrote", os.path.join(OUT, "church.glb"), "ridge", round(ridge, 2))
