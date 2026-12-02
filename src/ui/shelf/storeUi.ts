@@ -55,6 +55,8 @@ export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Ob
       last = now;
       if (isOpen && !hasRoom) toggle(false);
       for (const s of shop) views.set(s.id, s);
+      // (A bay that can't be bought sounds the refusal when pressed, not the buy latch: the audit of 2026-12-02, row 19.)
+      buttons.forEach((el, k) => { const sound = views.get(bays[k]!.item.id)?.isAffordable ? 'buy' : 'refused'; if (el.dataset.sound !== sound) el.dataset.sound = sound; });
       const was = rise;
       rise = Math.min(1, Math.max(0, rise + (isOpen ? dt : -dt) / STORE.riseS));
       // (Larger than the shelf: sunk behind it, risen to stand on its top edge.)
