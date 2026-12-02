@@ -244,5 +244,28 @@
       "read": "Overpass API servers maps.mail.ru and overpass-api.de",
       "licence": "ODbL"
     }
-  ]
+  ],
+  "extraBuildings": [
+    {
+      "name": "brocken-gru-dome-east",
+      "at": [
+        1678.1,
+        2221.2
+      ],
+      "r": 7.2,
+      "height": 12.8,
+      "isPlace": false
+    },
+    {
+      "name": "brocken-gru-dome-west",
+      "at": [
+        1646.1,
+        2215.2
+      ],
+      "r": 7.2,
+      "height": 12.8,
+      "isPlace": false
+    }
+  ],
+  "extraBuildingsAbout": "The Brocken's GRU station's two radomes (the summit model's gru node, 14.4 m wide, 12.8 m tall, at the summit stone (1763.1, 2126.2) plus (-85, 95) and (-117, 89)): no map building stands under them, so the rules get one each (tools/bake/extraBuildings.ts; the lead, 2026-12-02)."
 }
