@@ -15,7 +15,7 @@ import * as THREE from 'three/webgpu';
 import type { LoosePuff } from '../units/smoke';
 import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
 import { isInside } from './ruinPlan';
-import { playBaked, standBaked, type BakedFall } from './landmarkBakes';
+import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
@@ -152,7 +152,7 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
         q.f.object.visible = true;
         group.remove(q.mound);
         const own = bakedFalls.get(name);
-        if (own && baked) { let mat: THREE.Material | null = null; q.f.object.traverse(o => { const m = o as THREE.Mesh; if (!mat && m.isMesh) mat = m.material as THREE.Material; }); bakedFalls.set(name, standBaked(own, group, mat, baked.core)); }
+        if (own && baked) bakedFalls.set(name, standBaked(own, group, ownOf.get(name) ?? null, baked.core));
       }
       falling.clear();
       held = null;

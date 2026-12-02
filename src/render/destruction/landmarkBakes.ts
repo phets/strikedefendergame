@@ -10,6 +10,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { float, materialColor, mix, mx_noise_float, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from '../look/ktx2';
@@ -36,8 +37,32 @@ export function fallOf(name: string): 'a' | 'b' | 'c' {
  * its bones, its length, s, and its bake (to make it again after it settles). */
 export interface BakedFall { root: THREE.Object3D; clip: BoneClip; duration: number; isSettled: boolean; gltf: GLTF }
 
+/** Each landmark's sooted own material, for standing its fall again (standBaked). */
+export const ownOf = new Map<string, THREE.Material | null>();
+
 /** How far under the ground a fall waits, m. */
 const UNDER = 5000;
+
+/** The landmark's own material for its fall: the standing model's material of the bake's name (the level the bake was
+ * cut from: Geisa's file holds three), else its first; sooted toward its middle (`at`, x, y in the area's frame) within
+ * `reach` m, as a fallen house is (collapsePaint.ts). */
+export function sootedOwn(object: THREE.Object3D, name: string, at: { x: number; y: number }, reach: number): THREE.Material | null {
+  let byName: THREE.Material | null = null, first: THREE.Material | null = null;
+  object.traverse(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mt = m.material as THREE.Material;
+    first ??= mt;
+    if (!byName && mt.name === name) byName = mt;
+  });
+  const own = (byName ?? first) as THREE.MeshStandardMaterial | null;
+  if (!own) return null;
+  const sooted = new THREE.MeshStandardNodeMaterial();
+  sooted.copy(own as unknown as THREE.MeshStandardNodeMaterial);
+  const middle = uniform(new THREE.Vector2(at.x, -at.y)), d = vec2(positionWorld.x, positionWorld.z).sub(middle).length().div(Math.max(4, reach));
+  sooted.colorNode = materialColor.mul(mix(float(0.45), float(1), smoothstep(0.1, 1, d.add(mx_noise_float(positionWorld.div(2.3)).mul(0.15)))));
+  return sooted;
+}
 
 /** `gltf`'s fall made ready in `group` in the landmark's own material `own` and `core`, waiting under the ground. */
 function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: THREE.Material): BakedFall | null {
@@ -60,13 +85,19 @@ function made(gltf: GLTF, group: THREE.Group, own: THREE.Material | null, core: 
  * as they load: a map from the landmark's name to its fall (missing while it loads, or without a bake). */
 export function landmarkBakes(patch: string, dir: string, names: readonly { name: string; object: THREE.Object3D }[], group: THREE.Group, core: THREE.Material): Map<string, BakedFall> {
   const out = new Map<string, BakedFall>(), bakes = LANDMARK_BAKES[patch] ?? {};
+  ownOf.clear();
   for (const { name, object } of names) {
     const bake = bakes[name];
     if (!bake) continue;
-    // (The landmark's own material: its standing model's, so the fall wears the same atlas.)
-    let own: THREE.Material | null = null;
-    object.traverse(o => { const m = o as THREE.Mesh; if (!own && m.isMesh) own = m.material as THREE.Material; });
-    void gltfLoader().loadAsync(`${dir}/${bake}_${fallOf(name)}.glb`).then(g => { const f = made(g, group, own, core); if (f) out.set(name, f); }, e => console.warn(`landmarks: ${bake} did not load, it sinks: ${String(e)}`));
+    void gltfLoader().loadAsync(`${dir}/${bake}_${fallOf(name)}.glb`).then(g => {
+      // (The landmark's own material, by the bake's own material's name, so the fall wears its atlas; sooted inward.)
+      const named = g.scene.getObjectsByProperty('isMesh', true).map(o => ((o as THREE.Mesh).material as THREE.Material).name).find(n => n !== 'core') ?? '';
+      object.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(object), c = box.getCenter(new THREE.Vector3()), own = sootedOwn(object, named, { x: c.x, y: -c.z }, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
+      ownOf.set(name, own);
+      const f = made(g, group, own, core);
+      if (f) out.set(name, f);
+    }, e => console.warn(`landmarks: ${bake} did not load, it sinks: ${String(e)}`));
   }
   return out;
 }
