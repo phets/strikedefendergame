@@ -80,6 +80,13 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   let bakes: Bakes | null = null;
   const t0 = performance.now();
   const group = new THREE.Group(), downs = new Map<number, Down>(), dust: LoosePuff[] = [], pool = new Map<string, Prepared[]>();
+  // (Each clone made for the pool drawn once under the ground, a frame, as it is made: its bones' buffer and bindings
+  // made then, not on the fall.)
+  const primer = new THREE.Group(), primed: THREE.Object3D[] = [];
+  primer.position.y = -WARM.under;
+  primer.name = 'primer';
+  group.add(primer);
+  const prime = (ready: Prepared) => { primer.add(ready.root); primed.push(ready.root); return ready; };
   // (Every heap's kit pieces and stubs in one pool, made once.)
   const rubble = look.kit && look.albedo ? heapPool(look.kit, look.albedo) : null;
   if (rubble) group.add(rubble.group);
@@ -92,7 +99,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   const ready = (OFF.has('load') ? new Promise<Bakes>(() => undefined) : loadBakes(dir, look.trim)).then(b => {
     bakes = b;
     console.info(`collapses: the bakes loaded in ${Math.round(performance.now() - t0)} ms`);
-    if (!OFF.has('pool')) fillPool(b, pool, look);
+    if (!OFF.has('pool')) fillPool(b, pool, look, prime);
     if (OFF.has('warm')) return;
     warm = { group: new THREE.Group(), pieces: [], burst: null, t: 0, shown: -1 };
     warmUp(warm, b, look, rubble);
@@ -133,6 +140,8 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     sync(fallen, time, eye) {
       if (!bakes) return;
       if (fallen !== seen) { seen = fallen; reconcile(fallen); }
+      // (Clones drawn once under the ground leave it.)
+      for (const r of primed.splice(0)) if (r.parent === primer) primer.remove(r);
       if (chores.length) runChores();
       dust.length = 0;
       // (The warm-up: its bakes one a frame, then its last frames, every bake drawn at once, its dust risen, then gone.)
@@ -231,7 +240,7 @@ export function sizeOf(scene: THREE.Object3D): BakeSize {
 
 /** `down`'s pieces built for `house`, fallen as `f`: each its archetype's bake of its variant, stretched to its piece
  * and its height, turned and set on the house's lowest ground; or, too small for a bake, its burst. */
-function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, later: (job: () => void) => void = job => job()): void {
+function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, later: (job: () => void) => void = job => job(), prime: (r: Prepared) => Prepared = r => r): void {
   const base = house.ground?.min ?? house.base, sizes = Object.fromEntries(ARCHETYPES.map(n => [n, bakes[n].size])) as Record<Archetype, BakeSize>;
   const plan = collapsePlan(house, f.x === null || f.y === null ? null : { x: f.x, y: f.y }, sizes);
   // (The ground it leaves: dirt and scorch over its outline, not the floor the ground's shading paints there.)
@@ -257,7 +266,7 @@ function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, lo
   down.painted = look.paint?.material;
   for (const p of OFF.has('pieces') ? [] : plan) {
     const key = `${p.archetype}_${p.variant}`, ready = pool?.get(key)?.pop(), size = bakes[p.archetype].size;
-    if (pool) later(() => (pool.get(key) ?? pool.set(key, []).get(key)!).push(prepare(bakes, p.archetype, p.variant, look)));
+    if (pool) later(() => (pool.get(key) ?? pool.set(key, []).get(key)!).push(prime(prepare(bakes, p.archetype, p.variant, look))));
     // (One the pool lacks (a big building takes several of one bake) made a frame apart after this one, not all now.)
     if (ready) stand(down, p, ready, size, base);
     else later(() => stand(down, p, prepare(bakes, p.archetype, p.variant, look), size, base));
@@ -301,7 +310,9 @@ function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: 
     if (!m.isMesh) return;
     if (m.isSkinnedMesh) padSkeleton(m, bakes.bones);
     m.userData.face = (m.material as THREE.Material).name === 'core' ? 'core' : 'house';
-    m.material = m.userData.face === 'core' ? look.core : look.house;
+    // (Its house faces in the painted material from the start (its paint set when it stands): a material changed at the
+    // fall made its drawing anew there.)
+    m.material = m.userData.face === 'core' ? look.core : look.paint?.material ?? look.house;
     m.castShadow = !OFF.has('shadow');
     m.receiveShadow = true;
     m.frustumCulled = false;
@@ -313,9 +324,9 @@ function prepare(bakes: Bakes, name: Archetype, variant: 'a' | 'b' | 'c', look: 
 
 /** Two ready clones of every bake in `pool` (a big building takes several of one), made one a task (in idle time, not
  * all in one frame). */
-function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook): void {
+function fillPool(bakes: Bakes, pool: Map<string, Prepared[]>, look: CollapseLook, prime: (r: Prepared) => Prepared): void {
   const keys = [1, 2].flatMap(() => ARCHETYPES.flatMap(n => (['a', 'b', 'c'] as const).map(v => [n, v] as const)));
-  const next = (k: number) => { if (k >= keys.length) return; const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prepare(bakes, n, v, look)); setTimeout(() => next(k + 1), 0); };
+  const next = (k: number) => { if (k >= keys.length) return; const [n, v] = keys[k]!; (pool.get(`${n}_${v}`) ?? pool.set(`${n}_${v}`, []).get(`${n}_${v}`)!).push(prime(prepare(bakes, n, v, look))); setTimeout(() => next(k + 1), 0); };
   setTimeout(() => next(0), 0);
 }
 

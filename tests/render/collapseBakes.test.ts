@@ -3,6 +3,7 @@
 // plan never cuts a building by a bake read in quantised units.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { sizeOf } from '../../src/render/destruction/collapse';
@@ -37,7 +38,6 @@ test("a bake's own strips found from its faces: house2's plaster and half-timber
 });
 
 test("the lean sampler poses a real bake as three's mixer does", async () => {
-  const THREE = await import('three/webgpu');
   const { clone } = await import('three/addons/utils/SkeletonUtils.js');
   const { boneClip, pose } = await import('../../src/render/destruction/boneClip');
   await MeshoptDecoder.ready;

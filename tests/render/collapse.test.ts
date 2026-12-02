@@ -87,10 +87,10 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   // (The ready clones made in idle time, as a battle's opening gives them.)
   await new Promise(done => setTimeout(done, 300));
   // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after.)
-  const before = c.group.children.length;
+  const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool'), before = falls().length;
   for (let k = 0; k < 30; k++) c.sync([], 0);
   expect(before).toBe(1);
-  expect(c.group.children).toHaveLength(0);
+  expect(falls()).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
   // (Buildings fallen together placed one a frame.)
   for (let k = 0; k < 3; k++) c.sync(fallen, 11);
@@ -110,7 +110,7 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   expect(c.dust).toHaveLength(0);
   c.sync([], 0);
   expect(hidden.size).toBe(0);
-  expect(c.group.children).toHaveLength(0);
+  expect(falls()).toHaveLength(0);
 });
 
 test("the ground's cover knows in from out: positive inside the outline, negative outside", () => {
