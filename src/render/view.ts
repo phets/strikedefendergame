@@ -91,8 +91,9 @@ export interface Snapshot {
    * fell (game time, s) and where the blow that brought it down landed (m; null: no one blow, it crumbled). */
   fallen?: readonly FallenPose[];
   /** The battle's crossings made for the game (a bridge's `link`, src/rules/bridges.ts): each a line bank to bank, m,
-   * drawn as a pontoon bridge (src/render/units/pontoons.ts). The same array every frame of a battle. */
-  crossings?: readonly (readonly (readonly [number, number])[])[];
+   * and a point upstream (its bridge's middle), drawn as a pontoon bridge (src/render/units/pontoons.ts). The same
+   * array every frame of a battle. */
+  crossings?: readonly { line: readonly (readonly [number, number])[]; upstream?: readonly [number, number] }[];
 }
 
 /** A building brought down, as the picture draws it (Snapshot.fallen). */

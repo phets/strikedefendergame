@@ -519,10 +519,14 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   // (The battle's crossings made for the game, its bridges' `link` lines (src/rules/bridges.ts), drawn as pontoons: the
   // same array while the mission's bridges are the same.)
-  let crossingsFrom: unknown = null, crossings: readonly (readonly (readonly [number, number])[])[] = [];
+  let crossingsFrom: unknown = null, crossings: readonly { line: readonly (readonly [number, number])[]; upstream?: readonly [number, number] }[] = [];
   const crossingsOf = () => {
-    const bridges = (BALANCE as { bridges?: readonly { link?: readonly (readonly [number, number])[] }[] }).bridges;
-    if (bridges !== crossingsFrom) { crossingsFrom = bridges; crossings = (bridges ?? []).flatMap(b => (b.link && b.link.length > 1 ? [b.link] : [])); }
+    const bridges = (BALANCE as { bridges?: readonly { from?: readonly [number, number]; to?: readonly [number, number]; link?: readonly (readonly [number, number])[] }[] }).bridges;
+    if (bridges !== crossingsFrom) {
+      crossingsFrom = bridges;
+      // (Upstream: the bridge's middle, the pontoons laid downstream of it.)
+      crossings = (bridges ?? []).flatMap(b => (b.link && b.link.length > 1 ? [{ line: b.link, ...(b.from && b.to ? { upstream: [(b.from[0] + b.to[0]) / 2, (b.from[1] + b.to[1]) / 2] as const } : {}) }] : []));
+    }
     return crossings;
   };
   /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
