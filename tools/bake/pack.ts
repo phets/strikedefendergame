@@ -123,6 +123,11 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/trees/apple.glb', ['assets/trees/apple_a.glb'], 'etc1s', tex('apple'));
   // (The church and the wall-foot kit with ETC1S normals too: seen from 100 m and more, their UASTC normals carried
   // 1.3 and 1.6 MB of the one-file build for nothing seen.)
+  // The Herrenbrücke (Lübeck's BRIDGE): the standing bridge and its falls, one material on its own atlas (the falls one
+  // skinned mesh and the clip `collapse`, as the house bakes).
+  for (const f of ['herrenbruecke', 'herrenbruecke_collapse_a', 'herrenbruecke_collapse_a_far', 'herrenbruecke_collapse_b', 'herrenbruecke_collapse_b_far']) {
+    await model(`packed/landmarks/${f}.glb`, [`assets/landmarks/herrenbruecke/${f}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/herrenbruecke/bridge_${m}.png`));
+  }
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
