@@ -1,0 +1,56 @@
+{
+ "about": "The strike game's garden kit: generated on the local SINNON asset generator (project strike-village-aaa, art_style realistic), 2026-12-02; the wire fence built in Blender.",
+ "pieces": {
+  "wheelbarrow": {
+   "sinnon": "a2seb97f"
+  },
+  "picket_fence": {
+   "sinnon": "a9jc9i2n"
+  },
+  "garden_gate": {
+   "sinnon": "a5c3ncvc"
+  },
+  "mailbox_post": {
+   "sinnon": "abac4xnd"
+  },
+  "postbox_wall": {
+   "sinnon": "asdg4c3s"
+  },
+  "washing_line": {
+   "sinnon": "ac9mwv6t"
+  },
+  "dustbins": {
+   "sinnon": "agi98s8p"
+  },
+  "bicycle": {
+   "sinnon": "aw58bvw3"
+  },
+  "garden_bench": {
+   "sinnon": "adxawkzs"
+  },
+  "rabbit_hutch": {
+   "sinnon": "aktmnymi"
+  },
+  "compost_heap": {
+   "sinnon": "ajib4kkk"
+  },
+  "flower_tubs": {
+   "sinnon": "abj58gq4"
+  },
+  "hand_cart": {
+   "sinnon": "afzjivm4"
+  },
+  "rain_barrel": {
+   "sinnon": "af4n3h6i"
+  },
+  "hedge_hornbeam": {
+   "sinnon": "a7xmrx9i"
+  },
+  "hedge_privet": {
+   "sinnon": "a879vw32"
+  },
+  "wire_fence": {
+   "built": "tools/wire_fence.py"
+  }
+ }
+}
