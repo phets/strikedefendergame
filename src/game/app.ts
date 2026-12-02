@@ -15,7 +15,8 @@ import { hurtBuildings, structuresOf } from '../rules/buildings';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, placeIn, vehicleUnder, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type WeaponSpec } from '../rules/battle';
+import { isCovered } from '../rules/cover';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, refusingVehicle, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
@@ -201,8 +202,6 @@ const GROUP_AHEAD = { from: 25, step: 12, points: 14 } as const, GROUP_ROAD = { 
 
 /** How long an aircraft shot down is seen falling, s. */
 const FALL_S = 4;
-/** How near the pointer a vehicle under forest is for its crossed ring (a guided call can't take it), m. */
-const HIDDEN_PICK_M = 40;
 /** The armoured infantry carriers among the vehicle types (drawn on the wave's board with the infantry's cross). */
 const MECH: readonly string[] = ['btr60', 'btr70', 'btr80', 'bmp1', 'bmp2'];
 /** The longest the game waits for the HUD's first paint before its first battle step, ms (prepaint). */
@@ -368,12 +367,15 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     others: () => [...positionsOf(BALANCE).map(p => ({ x: p.x, y: p.y })), ...(BALANCE.spots ?? []).filter(sp => sp.kind === 'field').map(sp => ({ x: sp.x, y: sp.y })), ...(marksNow().enemy.group ? groupsOf().map(g => g.at) : [])],
     approach: () => approachOf(asset()), order: (a, z) => {
       const ready = isReady(battle, asset(), weapon()), money = battle.money;
-      lastOrder = { ok: orderStrike(battle, asset(), weapon(), a, z), ready, money, asset: asset().id, start: a, end: z, time: battle.time };
+      const ok = orderStrike(battle, asset(), weapon(), a, z);
+      lastOrder = { ok, ready, money, asset: asset().id, start: a, end: z, time: battle.time };
+      // (Refused over a vehicle under forest: the refusal's sound, src/audio/audio.ts; its mark is the order's, hidden.)
+      if (!ok && ready && refusingVehicle(battle, a, weapon())) window.dispatchEvent(new Event('strike:refused'));
       columns.release();
     },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
-    // (The vehicle under the pointer that a guided call can't take, under forest: src/rules/cover.ts.)
-    hidden: at => { if (!weapon().guided) return null; const v = vehicleUnder(battle, at, HIDDEN_PICK_M); if (!v || isPickable(battle, v)) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
+    // (The vehicle under forest that refuses a call pressed at the pointer, one that picks a vehicle: src/rules/cover.ts.)
+    hidden: at => { const v = refusingVehicle(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
@@ -487,8 +489,11 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       const mid = vehiclePlace(battle, { ...lead, along: (lead.along + tail.along) / 2 });
       const ahead = Array.from({ length: GROUP_AHEAD.points }, (_, k) => { const p = vehiclePlace(battle, { ...lead, along: lead.along + GROUP_AHEAD.from + GROUP_AHEAD.step * k }); return { x: p.x, y: p.y }; });
       const from = tail.along - GROUP_ROAD.over, to = lead.along + GROUP_ROAD.over, n = Math.max(2, Math.ceil((to - from) / GROUP_ROAD.step) + 1);
-      const path = Array.from({ length: n }, (_, k) => { const p = vehiclePlace(battle, { ...lead, along: from + ((to - from) * k) / (n - 1) }); return { x: p.x, y: p.y }; });
-      return { id, at: { x: mid.x, y: mid.y }, along: { x: Math.sin(mid.heading), y: Math.cos(mid.heading) }, path, count: vs.length, ahead };
+      const alongs = Array.from({ length: n }, (_, k) => from + ((to - from) * k) / (n - 1));
+      const path = alongs.map(along => { const p = vehiclePlace(battle, { ...lead, along }); return { x: p.x, y: p.y }; });
+      // (Which of its points lie under forest, where a call that picks a vehicle is refused: src/rules/cover.ts.)
+      const covered = BALANCE.column.cover ? alongs.map(along => isCovered(battle.routes[lead.route]!, along)) : undefined;
+      return { id, at: { x: mid.x, y: mid.y }, along: { x: Math.sin(mid.heading), y: Math.cos(mid.heading) }, path, count: vs.length, ahead, ...(covered ? { covered } : {}) };
     });
   };
   /** The threat to the aircraft for this frame, from the rules' own state (src/ui/threat.ts). */
@@ -505,6 +510,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       time: battle.time,
       groups: marksNow().enemy.group ? groupsOf() : undefined,
       inWorld: view.marks ? { isDrawing: !!orders.aim() } : undefined,
+      picks: !!weapon().guided || weapon().pattern.shape === 'point',
       planes: battle.flights.map(f => { const p = drawnFlight(battle, f, battle.time, area.heightAt); return { x: p.x, y: p.y, z: p.z }; }),
       view: { w: innerWidth, h: innerHeight },
       outgoing: viewDrawsAir ? [] : [...trails.values()].map(t => ({ track: t.pts.map(p => ({ x: p.x, y: p.y, z: p.z, age: battle.time - p.t })), head: t.ended === null ? t.pts[t.pts.length - 1]! : null, flash: t.ended !== null ? { ...t.pts[t.pts.length - 1]!, age: battle.time - t.ended } : null })),
