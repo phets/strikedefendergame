@@ -90,13 +90,17 @@ def solid(h):
             for f in {f for v in g["verts"] for f in v.link_faces}:
                 f.material_index = 1
     if INTERIOR and h.data.materials[0].name == "house":
+        while len(h.data.materials) < 2:
+            h.data.materials.append(core_material())
+        h.data.materials.append(inside_material())
         interior(bm)
     bm.to_mesh(h.data); bm.free()
     return top
 
 
 # The inside as a hole in the roof shows it (the lead, 2026-12-02: the holes read as flat pale shapes): the walls' inner
-# sides and the slabs on the house's own material, on the trim sheet's dark felt; the slabs' tops on its rough boards.
+# sides, the slabs and the battens on a third material, `inside`, mapped on the trim sheet's felt (undersides and
+# walls) and rough boards (tops), so Rendering draws them charred and never as an outside strip (Rendering, round 3).
 # (The cut faces, the broken masonry, stay `core`.) INTERIOR=0 leaves them all core, as the first bakes.
 INTERIOR = os.environ.get("INTERIOR", "1") != "0"
 STRIPS_ = {s_["name"]: s_ for s_ in json.load(open(TRIM, encoding="utf-8"))["strips"]} if os.path.exists(TRIM) else {}
@@ -123,7 +127,7 @@ def interior(bm):
     for f in bm.faces:
         if f.material_index != 1:
             continue
-        f.material_index = 0
+        f.material_index = 2
         strip_uv(f, uvl, "wall_planks_rough" if f.normal.z > 0.9 else "roof_felt")
 
 
@@ -148,6 +152,15 @@ def inside_outline(outline, p):
         if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0):
             c = not c
     return c
+
+
+def inside_material():
+    """The inside's faces (the walls' inner sides, the slabs, the battens): their own material, `inside`."""
+    m = bpy.data.materials.get("inside") or bpy.data.materials.new("inside")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.12, 0.09, 0.07, 1)   # sooted felt, boards
+    m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
+    return m
 
 
 def core_material():
@@ -383,8 +396,7 @@ def battens():
     ridge_z = eave + D_ / 2 * math.tan(pt); slope = D_ / 2 / math.cos(pt)
     st = STRIPS_.get("wall_planks_rough")
     uv = (st["u0"], st["v0"], st["u0"] + 2.4 / st["tileWidthMetres"] * (st["u1"] - st["u0"]), st["v0"] + 0.06 / st["heightMetres"] * (st["v1"] - st["v0"])) if st else None
-    own = [m for m in bpy.data.materials if m.name == "house"]
-    me = shared_box("batten", (2.35, 0.07, 0.05), [own[0] if own else core_material(), core_material()], uv=uv)
+    me = shared_box("batten", (2.35, 0.07, 0.05), [inside_material(), core_material()], uv=uv)
     out = []
     nseg = max(1, int(round(L_ / 2.4)))
     for side in (-1, 1):
@@ -597,8 +609,10 @@ def skin(chunks, frames, variant):
         b = arm_d.edit_bones.new(ob.name); b.head = rest[ob].translation; b.tail = rest[ob].translation + Vector((0, 0, 0.3))
     bpy.ops.object.mode_set(mode="OBJECT")
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); dl = bm.verts.layers.deform.verify()
-    own = [m for m in bpy.data.materials if m.name not in ("core", "timber", "g") and not m.name.startswith("Material")]
+    own = [m for m in bpy.data.materials if m.name not in ("core", "timber", "g", "inside") and not m.name.startswith("Material")]
     mats = [own[0] if own else core_material(), core_material()]      # the building's own material (a house's `house`)
+    if INTERIOR and "inside" in bpy.data.materials:
+        mats.append(bpy.data.materials["inside"])                     # the inside's faces, a third (a hole shows them)
     for gi, ob in enumerate(chunks):
         t = bmesh.new(); t.from_mesh(ob.data); t.transform(rest[ob])
         tuv = t.loops.layers.uv.get("UVMap")
@@ -611,7 +625,7 @@ def skin(chunks, frames, variant):
             except ValueError:
                 continue
             src = ob.data.materials[f.material_index].name if f.material_index < len(ob.data.materials) else "core"
-            nf.material_index = 0 if src not in ("core", "timber") else 1
+            nf.material_index = 2 if src == "inside" and len(mats) > 2 else 0 if src not in ("core", "timber") else 1
             for l_new, l_old in zip(nf.loops, f.loops):
                 l_new[uv].uv = l_old[tuv].uv if tuv is not None else (0.0, 0.0)
         t.free()
