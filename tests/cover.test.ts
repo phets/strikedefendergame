@@ -1,7 +1,8 @@
 /**
  * Forest cover (a video game's rules; P5 of the Harz design, on with `column.cover`, as shipped): a call that picks a
- * vehicle can't pick one under trees (the nearest in the open is taken, or none and the call is refused); a pattern's
- * hits land on it as anywhere; with the table's cover unset nothing changes.
+ * vehicle can't pick one under trees: pressed nearest one, it is refused and nothing is fired, never handed to another
+ * in the open (the owner, 2026-12-02: "Refuse, fire nothing"); a pattern's hits land on it as anywhere; with the table's
+ * cover unset nothing changes.
  *
  * @module
  */
@@ -37,18 +38,24 @@ describe('forest cover', () => {
     expect(isCovered(road, 2000)).toBe(false);
   });
 
-  it('a guided call pressed on a vehicle under trees takes the nearest in the open; all under trees, it is refused', () => {
+  it('a guided call pressed on a vehicle under trees is refused, nothing fired, though others stand in the open', () => {
     const { s } = battleOf(true), r = s.routes[0]!;
     const under = s.vehicles.find(v => isCovered(r, v.along))!, open = s.vehicles.filter(v => v.along >= 0 && !isCovered(r, v.along));
     expect(under).toBeDefined();
     expect(open.length).toBeGreaterThan(0);
-    const picked = guidedTarget(s, vehiclePlace(s, under));
-    expect(picked && isCovered(r, picked.along)).toBe(false);
-    // Everything in the open knocked out: nothing to pick, the COBRA's call refused and nothing spent.
-    for (const v of open) v.hp = 0;
+    expect(guidedTarget(s, vehiclePlace(s, under))).toBeNull();
     const cobra = s.fleet.find(a => a.id === 'cobra')!, before = s.rounds.cobra!.tow!;
     expect(orderStrike(s, cobra, cobra.weapon, vehiclePlace(s, under), vehiclePlace(s, under))).toBe(false);
     expect(s.rounds.cobra!.tow).toBe(before);
+    // Pressed on one in the open, it takes that one.
+    expect(guidedTarget(s, vehiclePlace(s, open[0]!))).toBe(open[0]);
+  });
+
+  it('the VIPER’s missile pressed on a vehicle under trees is refused too', () => {
+    const { s } = battleOf(true), r = s.routes[0]!, under = s.vehicles.find(v => isCovered(r, v.along))!;
+    const viper = s.fleet.find(a => a.id === 'viper')!, before = s.rounds.viper!.agm65!;
+    expect(orderStrike(s, viper, viper.weapon, vehiclePlace(s, under), vehiclePlace(s, under))).toBe(false);
+    expect(s.rounds.viper!.agm65).toBe(before);
   });
 
   it('a pattern lands on vehicles under trees as anywhere', () => {
