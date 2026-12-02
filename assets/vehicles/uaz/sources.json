@@ -7,10 +7,21 @@
   "kept": "source/uaz469_dzikus.glb, untouched"
  },
  "measures": [
-  {"what": "4.025 m long, 1.785 m wide, 2.015 m high with the soft top up", "from": "the vehicle's published figures"}
+  {
+   "what": "4.025 m long, 1.785 m wide, 2.015 m high with the soft top up",
+   "from": "the vehicle's published figures"
+  }
  ],
- "scheme": {"what": "Soviet protective green, the T-72's", "from": "the period's paint, as on the T-72"},
+ "scheme": {
+  "what": "plain Soviet-army olive, a shade lighter than the T-72's green; a khaki-olive canvas top",
+  "from": "the period's photos: a Soviet-built UAZ-469B, Grenada 1983 (US DoD, public domain, https://commons.wikimedia.org/wiki/File:UAZ-469B_(1983).JPEG)"
+ },
  "textures": [
-  {"name": "PaintedMetal005", "source": "ambientCG", "licence": "CC0 1.0", "url": "https://ambientcg.com/view?id=PaintedMetal005"}
+  {
+   "name": "PaintedMetal005",
+   "source": "ambientCG",
+   "licence": "CC0 1.0",
+   "url": "https://ambientcg.com/view?id=PaintedMetal005"
+  }
  ]
 }

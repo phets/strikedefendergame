@@ -7,8 +7,14 @@ length) to the real car's 4.025 m.
 
 - **The source:** one car with no moving parts; the download's nose points along +X (`"nose": "+x"` in `adopt.json`),
   which `adopt_ground.py` turns to the game's −Z.
-- **Paint:** the T-72's protective green over the download's body colour; the windows glass, the interior black, the
-  tyres rubber.
+- **Paint:** a 1985 Soviet-army UAZ-469 is plain olive, never camouflaged: a shade lighter than the T-72's protective
+  green (`"green"`), little wear (`"wear": 0.35`), mud only at the wheels and sills (`"mud"`). The windows are glass,
+  the interior black, the tyres rubber.
+- **The canvas top:** it shares the body's second material in the source, so its faces above the beltline become
+  `canvas` (`"kindsAbove"`): a khaki-olive tarpaulin in its own tone, matt, with no dust. Its lining is left out: the
+  faces that face in, a few millimetres under the top, fought it and baked as blocks (`"dropLining"`).
+- **Checked against:** a photo of a Soviet-built UAZ-469B, Grenada 1983 (US DoD, public domain,
+  commons.wikimedia.org/wiki/File:UAZ-469B_(1983).JPEG), on the round sheet `docs/shots/uaz/round.webp`.
 
 ## The file
 

@@ -6,12 +6,13 @@
   "height": 2.015
  },
  "triangles": {
-  "near": 5999,
+  "near": 6000,
   "middle": 1399,
-  "far": 780
+  "far": 792
  },
  "kinds": {
   "mat_2-venek_1.jpg__rubber": "rubber",
+  "mat_4-venek_2.jpg__canvas": "canvas",
   "mat_0-okna.jpg": "glass",
   "mat_1-vnitrek_.jpg": "black",
   "mat_2-venek_1.jpg": "paint",
