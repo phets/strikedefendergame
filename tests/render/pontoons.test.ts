@@ -21,10 +21,12 @@ describe('pontoon bays', () => {
     expect(bays.at(-1)!.turn).toBeCloseTo(Math.atan2(-10, 145));
   });
 
-  it('leave a bank on each side for the ramps, and none on dry land', () => {
+  it("lay a track on each bank from the ramp's head to the line's end, and none on dry land", () => {
     const { banks } = layBays(link, isWater);
-    expect(banks![0][0]).toBeLessThan(40);
-    expect(banks![1][0]).toBeGreaterThan(250);
+    expect(banks![0][0]![0]).toBeLessThan(40);
+    expect(banks![0].at(-1)).toEqual([0, 0]);
+    expect(banks![1][0]![0]).toBeGreaterThan(250);
+    expect(banks![1].at(-1)).toEqual([290, 0]);
     expect(layBays(link, () => false)).toEqual({ bays: [], banks: null });
   });
 });

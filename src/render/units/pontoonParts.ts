@@ -63,19 +63,24 @@ export function foamGeometry(): THREE.BufferGeometry {
   return new THREE.PlaneGeometry(BAY.length, 1.6).rotateX(-Math.PI / 2).translate(0, -BAY.freeboard + 0.04, BAY.width / 2 + 0.55);
 }
 
-/** The engineers' matting laid at a ramp's head (its length along the line and its width, m): a grid draped on the
- * ground `heightAt` (x, y the area's frame) round (cx, cy), turned `turn`, its panels every 1.2 m a shade apart. */
-export function mattingGeometry(cx: number, cy: number, turn: number, heightAt: (x: number, y: number) => number, length = 12, width = 8): THREE.BufferGeometry {
-  const nx = 10, nz = 6, pos: number[] = [], col: number[] = [], idx: number[] = [], c = Math.cos(turn), s = Math.sin(turn);
-  for (let i = 0; i <= nx; i++) {
-    for (let j = 0; j <= nz; j++) {
-      const a = (i / nx - 0.5) * length, b = (j / nz - 0.5) * width, x = cx + a * c - b * s, y = cy + a * s + b * c;
+/** The engineers' matting laid along `track` (its points, m, the area's frame), RAMP's width and 3 m past its end, draped
+ * on the ground `heightAt`: its panels every 1.2 m a shade apart. */
+export function mattingGeometry(track: readonly (readonly [number, number])[], heightAt: (x: number, y: number) => number, width = 7): THREE.BufferGeometry {
+  const pts = [...track], [a, b] = [pts[pts.length - 2] ?? pts[0]!, pts[pts.length - 1]!], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  pts.push([b[0] + ((b[0] - a[0]) / len) * 3, b[1] + ((b[1] - a[1]) / len) * 3]);
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  let along = 0;
+  pts.forEach((p, k) => {
+    const q = pts[Math.min(k + 1, pts.length - 1)]!, o = pts[Math.max(k - 1, 0)]!, dx = q[0] - o[0], dy = q[1] - o[1], n = Math.hypot(dx, dy) || 1;
+    if (k) along += Math.hypot(p[0] - pts[k - 1]![0], p[1] - pts[k - 1]![1]);
+    const shade = Math.floor(along / 1.2) % 2 ? 0.8 : 1;
+    for (const side of [-1, 1]) {
+      const x = p[0] - (dy / n) * side * width / 2, y = p[1] + (dx / n) * side * width / 2;
       pos.push(x, heightAt(x, y) + 0.08, -y);
-      const panel = Math.floor((a + length / 2) / 1.2) % 2 ? 0.8 : 1;
-      col.push(panel, panel, panel);
+      col.push(shade, shade, shade);
     }
-  }
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const k = i * (nz + 1) + j; idx.push(k, k + 1, k + nz + 1, k + 1, k + nz + 2, k + nz + 1); }
+    if (k) idx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

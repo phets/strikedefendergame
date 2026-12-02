@@ -16,9 +16,8 @@ import { BAY, bayGeometry, foamGeometry, mattingGeometry } from './pontoonParts'
 export { BAY } from './pontoonParts';
 
 
-/** The ramps: their width, m, how far each runs onto the bank past the water's edge, m, and the farthest a road's end
- * on the bank may be for the ramp to run to it, m. */
-export const RAMP = { width: 7, onto: 9, most: 45 } as const;
+/** The ramps: their width and how far each runs onto the bank past the water's edge, m. */
+export const RAMP = { width: 7, onto: 9 } as const;
 
 /** A crossing's line, m (the area's frame: x east, y north), bank to bank. */
 export type Link = readonly (readonly [number, number])[];
@@ -28,13 +27,16 @@ export type Link = readonly (readonly [number, number])[];
 export interface Crossing { line: Link; upstream?: readonly [number, number] }
 
 
+/** A track over a bank, m (the area's frame): its first point the ramp's head, its last the road's end. */
+export type Track = readonly (readonly [number, number])[];
+
 /** A bay's place: its middle (x, y), its turn (rad, from east), and its seed for the rocking. */
 export interface BayPlace { x: number; y: number; turn: number; seed: number }
 
-/** The bays along `link` (one every BAY.length, their middles over water by `isWater`), and the line's last land point
- * at each end (where each ramp starts: the bank's road end, the line's own end, when it is within RAMP.most of the
- * water, or else RAMP.onto onto the bank). */
-export function layBays(link: Link, isWater: (x: number, y: number) => boolean): { bays: BayPlace[]; banks: [readonly [number, number], readonly [number, number]] | null } {
+/** The bays along `link` (one every BAY.length, their middles over water by `isWater`), and at each end the track
+ * over the bank: from the ramp's head (RAMP.onto past the water) along the line to its end, the road's end, where the
+ * rules' detour leaves it. */
+export function layBays(link: Link, isWater: (x: number, y: number) => boolean): { bays: BayPlace[]; banks: [Track, Track] | null } {
   const lengths = link.slice(1).map((p, k) => Math.hypot(p[0] - link[k]![0], p[1] - link[k]![1])), total = lengths.reduce((a, b) => a + b, 0);
   const at = (d: number): { x: number; y: number; turn: number } => {
     let k = 0;
@@ -52,11 +54,15 @@ export function layBays(link: Link, isWater: (x: number, y: number) => boolean):
     bays.push({ ...p, seed: k * 0.6180339 % 1 });
   }
   if (!bays.length) return { bays, banks: null };
-  // (The line's ends are the roads' ends on the banks: the ramps run to them, or RAMP.onto past the water if they are
-  // farther.)
-  const a = at(Math.max(0, first - BAY.length / 2 - RAMP.onto)), b = at(Math.min(total, last + BAY.length / 2 + RAMP.onto));
-  const near = (p: { x: number; y: number }, end: readonly [number, number], d: number) => (d <= RAMP.most ? end : [p.x, p.y] as const);
-  return { bays, banks: [near(a, link[0]!, first - BAY.length / 2), near(b, link[link.length - 1]!, total - last - BAY.length / 2)] };
+  // (Each track: the line's points from the ramp's head to its end, every 2 m and at its corners.)
+  const track = (from: number, to: number): Track => {
+    const pts: [number, number][] = [], step = from < to ? 2 : -2;
+    for (let d = from; step > 0 ? d < to : d > to; d += step) { const p = at(d); pts.push([p.x, p.y]); }
+    const end = at(to);
+    pts.push([end.x, end.y]);
+    return pts;
+  };
+  return { bays, banks: [track(Math.max(0, first - BAY.length / 2 - RAMP.onto), 0), track(Math.min(total, last + BAY.length / 2 + RAMP.onto), total)] };
 }
 
 /** The military grey the bays and ramps are painted, and the matting's olive brown (linear). */
@@ -78,9 +84,9 @@ function layCrossing(c: Crossing, heightAt: (x: number, y: number) => number, is
   return out;
 }
 
-/** A ramp from `bank` (the road's end) down to `bay`'s deck, and the matting at its head. */
-function landing(bank: readonly [number, number], bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }): THREE.Mesh[] {
-  const ux = Math.cos(bay.turn), uy = Math.sin(bay.turn), dir = Math.sign((bay.x - bank[0]) * ux + (bay.y - bank[1]) * uy) || 1;
+/** A ramp from the head of `track` down to `bay`'s deck, and the matting laid along the track to the road's end. */
+function landing(track: Track, bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }): THREE.Mesh[] {
+  const bank = track[0]!, ux = Math.cos(bay.turn), uy = Math.sin(bay.turn), dir = Math.sign((bay.x - bank[0]) * ux + (bay.y - bank[1]) * uy) || 1;
   const endX = bay.x - dir * ux * BAY.length / 2, endY = bay.y - dir * uy * BAY.length / 2;
   const top = new THREE.Vector3(bank[0], heightAt(bank[0], bank[1]) + 0.1, -bank[1]), foot = new THREE.Vector3(endX, bay.z + BAY.freeboard, -endY);
   const ramp = new THREE.Mesh(new THREE.BoxGeometry(top.distanceTo(foot), 0.3, RAMP.width).translate(0, -0.15, 0), paint.grey);
@@ -88,8 +94,8 @@ function landing(bank: readonly [number, number], bay: Placed, heightAt: (x: num
   ramp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), foot.clone().sub(top).normalize());
   ramp.castShadow = ramp.receiveShadow = true;
   ramp.name = 'pontoon ramp';
-  // (The matting at its head, centred on the road's end: the ramp's top and the road's end on one laid track.)
-  const mat = new THREE.Mesh(mattingGeometry(bank[0], bank[1], bay.turn, heightAt), paint.mat);
+  // (The engineers' matting from the ramp's head along the line to the road's end, where the detour leaves it.)
+  const mat = new THREE.Mesh(mattingGeometry(track, heightAt), paint.mat);
   mat.receiveShadow = true;
   mat.name = 'pontoon matting';
   return [ramp, mat];
