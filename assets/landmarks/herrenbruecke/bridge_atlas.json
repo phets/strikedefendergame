@@ -1,0 +1,132 @@
+{
+ "about": "The Herrenbr\u00fccke's atlas (a video game asset): rect [x, y, width, height] in texels from the top-left; uv [u0, v0, u1, v1] as glTF reads it; metres: what the region covers.",
+ "size": 512,
+ "regions": {
+  "concrete": {
+   "rect": [
+    0,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.0,
+    0.0,
+    0.5,
+    0.5
+   ],
+   "metres": [
+    8,
+    8
+   ]
+  },
+  "concrete_broken": {
+   "rect": [
+    256,
+    0,
+    256,
+    256
+   ],
+   "uv": [
+    0.5,
+    0.0,
+    1.0,
+    0.5
+   ],
+   "metres": [
+    8,
+    8
+   ]
+  },
+  "asphalt": {
+   "rect": [
+    0,
+    256,
+    256,
+    128
+   ],
+   "uv": [
+    0.0,
+    0.5,
+    0.5,
+    0.75
+   ],
+   "metres": [
+    8,
+    4
+   ]
+  },
+  "steel": {
+   "rect": [
+    256,
+    256,
+    128,
+    128
+   ],
+   "uv": [
+    0.5,
+    0.5,
+    0.75,
+    0.75
+   ],
+   "metres": [
+    4,
+    4
+   ]
+  },
+  "railing": {
+   "rect": [
+    384,
+    256,
+    128,
+    64
+   ],
+   "uv": [
+    0.75,
+    0.5,
+    1.0,
+    0.625
+   ],
+   "metres": [
+    4,
+    1.1
+   ]
+  },
+  "kiosk": {
+   "rect": [
+    384,
+    320,
+    128,
+    64
+   ],
+   "uv": [
+    0.75,
+    0.625,
+    1.0,
+    0.75
+   ],
+   "metres": [
+    4,
+    2
+   ]
+  },
+  "dark": {
+   "rect": [
+    384,
+    384,
+    64,
+    64
+   ],
+   "uv": [
+    0.75,
+    0.75,
+    0.875,
+    0.875
+   ],
+   "metres": [
+    1,
+    1
+   ]
+  }
+ }
+}

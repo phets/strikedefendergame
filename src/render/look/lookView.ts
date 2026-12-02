@@ -34,6 +34,9 @@ import { aaReach } from '../units/aaReach';
 import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
+import { bridgeSpans } from '../destruction/bridgeSpans';
+import { paintRoad } from '../ground/hardEdges';
+import { pontoonBridges } from '../units/pontoons';
 import { booms } from '../units/booms';
 import { setFxSun } from '../units/blast/gpuFx';
 import { blastSheets } from '../units/blast/blasts';
@@ -203,7 +206,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
-  const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
+  const groundAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  let deckAt: (x: number, y: number) => number | null = () => null;
+  const heightAt = (x: number, y: number) => deckAt(x, y) ?? groundAt(x, y);
   // The marks' ground (their faint test under trees and roofs), a slice a frame behind another screen.
   if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
   // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
@@ -279,6 +285,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
   const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
+  // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
+  // left out (hardEdges.ts).
+  const spans = bridgeSpans(scene, new URL('../../../packed/landmarks', import.meta.url).href, paintRoad);
+  // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
+  const pontoons = pontoonBridges(scene, groundAt, isWater);
+  deckAt = pontoons.deckAt;
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
@@ -637,6 +649,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
       look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position);
+      spans.sync(s.bridges, s.bridgesDown, s.clock.time);
+      pontoons.sync(s.crossings, s.clock.time);
       // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
       const fallenNow = s.fallen ?? NO_FALLEN;
       if (fallenNow.length < landmarksSeen) look.standLandmarks();
@@ -737,6 +751,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       hit?.remove();
       fx.dispose();
       boom.dispose();
+      pontoons.dispose();
       bits.dispose();
       if (isOwn) renderer.dispose();
     },
