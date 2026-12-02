@@ -315,6 +315,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const positionInWorld = viewDrawsAir && new URLSearchParams(location.search).get('ring') !== '1';
   /** The asset picked (its card glows; the cursor ring is its): the first at the start. */
   let picked = 0;
+  // (Which asset that is, by id: when another is shot down and leaves the fleet, the picked one keeps its card instead of
+  // the index silently passing to its neighbour; the audit of 2026-12-02, row 3.)
+  let pickedId: string | null = null;
   /** The cards: the fleet, then the assets on their way (not to be picked until they arrive). */
   const cardsOf = (): AssetSpec[] => [...battle.fleet, ...battle.arriving.map(r => r.asset)];
   const asset = (): AssetSpec => battle.fleet[picked] ?? battle.fleet[0] ?? BALANCE.assets[0]!;
@@ -827,7 +830,13 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     }
     overlay.innerHTML = `<svg>${marksDefs()}${boards}${marksGroup(`${positionsSvg}${threatSvg(ground, threatOf())}`)}</svg>`;
     const cards = cardsOf(), key = cards.map(a => a.id).join(' ') + ` ${battle.arriving.length}`;
-    if (key !== cardsKey) { cardsKey = key; list.rebuild(cards); if (picked >= battle.fleet.length) picked = 0; }
+    if (key !== cardsKey) {
+      cardsKey = key;
+      list.rebuild(cards);
+      const k = pickedId === null ? -1 : battle.fleet.findIndex(a => a.id === pickedId);
+      picked = k >= 0 ? k : picked < battle.fleet.length ? picked : 0;
+    }
+    pickedId = battle.fleet[picked]?.id ?? null;
     if (stagedStars) Object.assign(hud, { stars: stagedStars });
     list.update(hud.assets, { money: hud.money, stars: hud.stars, shop: hud.shop, turnarounds: cardsOf().map(a => (battle.fleet.includes(a) ? rearmOf(battle, a) : undefined)), stands: BALANCE.fleet?.stands });
     keepTrails();
