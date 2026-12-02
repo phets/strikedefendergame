@@ -133,14 +133,15 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     copyFileSync(`packed/proto/collapse_${v}.m.glb`, `packed/proto/collapse_${v}.glb`);   // (a gltf copy would decode it)
     rmSync(`packed/proto/collapse_${v}.m.glb`, { force: true });
   }
-  // The collapse archetypes (the same prototype): kept meshopt-compressed as baked, copied as they are.
-  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const v of ['a', 'b', 'c']) {
+  // The collapse archetypes (the same prototype): kept meshopt-compressed as baked, copied as they are; each with its
+  // far level of detail (`<v>_far`, tools/far_lod.mjs).
+  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
     const from = `assets/proto/house-collapse/archetypes/${n}/collapse_${v}.glb`, out = `packed/proto/archetypes/${n}_${v}.glb`;
     mkdirSync(dirname(out), { recursive: true }); copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
-  // The landmarks' own collapse bakes (the same prototype), copied as they are: the Martini-Kirche's.
-  for (const v of ['a', 'b', 'c']) {
+  // The landmarks' own collapse bakes (the same prototype), copied as they are: the Martini-Kirche's, with its far ones.
+  for (const v of ['a', 'b', 'c', 'a_far', 'b_far', 'c_far']) {
     const from = `assets/proto/house-collapse/landmarks/andreasberg-church/collapse_${v}.glb`, out = `packed/proto/landmarks/andreasberg_church_${v}.glb`;
     mkdirSync(dirname(out), { recursive: true }); copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });

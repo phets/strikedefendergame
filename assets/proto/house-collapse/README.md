@@ -115,9 +115,46 @@ from the street.
   - Its material is the church's own, `martinikirche`, which takes `church_albedo.png`.
 - **Packed:** `packed/proto/landmarks/andreasberg_church_<v>.glb`.
 
+## The far level of detail
+
+`collapse_<v>_far.glb` beside every bake, made from it by `tools/far_lod.mjs` (Rendering's request: a block-levelling
+blow drew every house's every piece at full detail). It has the same layout as the bake: one skinned mesh, the materials
+`house` and `core`, and one clip `collapse`. It also has the same pile, as it keeps the same motion.
+
+- **Rubble fewer:** only the largest quarter of the contents' pieces is kept.
+- **Cells merged:** neighbouring pieces that move together become one piece on the bigger one's bone, and the other
+  bones and their keys go. The test: each piece's corners, carried by the other's motion, stay within a tolerance of
+  their own path. The tolerance is raised in steps (0.25 to 4 m) until a quarter of the bones are left or nothing more
+  merges. The last frame, the pile, is held to half of it.
+- **Inner faces dropped:** where two merged cells' cut faces lie back to back, both go.
+- **Simplified:**
+  - the normals are dropped and the `core` faces' uvs zeroed (`core` is one plain colour), so the faces weld across
+    their edges;
+  - meshoptimizer simplifies the whole mesh, then each bone's own triangles again, across the seams, to their share of
+    the quarter, with no piece under 12 triangles and no triangle spanning two bones;
+  - the normals come back flat.
+
+Most pieces really fly apart, so the bones fall only to 45–85% of the full counts; the triangles fall to 27–36%:
+
+| Building | Bones, full → far | Triangles, full → far | Rubble kept | Size |
+|---|---|---|---|---|
+| `barn` | 255 → 118–125 | 9,464 → 2,637–2,674 (28%) | 23 | 207–218 KB |
+| `garage` | 84 → 51–61 | 3,061 → 1,006–1,104 (33–36%) | 5 | 88–101 KB |
+| `house1` | 161 → 72–91 | 4,783 → 1,383–1,508 (29–32%) | 12 | 126–157 KB |
+| `house2` | 218 → 124–136 | 8,062 → 2,472–2,516 (31%) | 18 | 220–243 KB |
+| `house3` | 267 → 168–176 | 11,961 → 3,650–3,697 (31%) | 21 | 314–333 KB |
+| `houseL` | 289 → 149–163 | 13,728 → 3,819–3,971 (28–29%) | 17 | 282–303 KB |
+| `shed` | 25 → 19–21 | 2,063 → 588–630 (29–31%) | 1 | 44–47 KB |
+| `andreasberg-church` | 270 → 139–158 | 11,860 → 3,168–3,327 (27–28%) | 23 | 267–301 KB |
+
+Packed beside the full bakes, as `packed/proto/archetypes/<name>_<v>_far.glb` and
+`packed/proto/landmarks/andreasberg_church_<v>_far.glb`.
+
 ## Making it again
 
 ```
 blender -b --factory-startup -P assets/proto/house-collapse/tools/collapse.py -- <house_12x10.glb> <out dir> 32 abc
 node assets/proto/house-collapse/tools/merge_anim.mjs <out dir>/collapse_a.glb <out dir>/collapse_b.glb <out dir>/collapse_c.glb
+node assets/proto/house-collapse/tools/far_lod.mjs <out dir>/collapse_a.glb <out dir>/collapse_b.glb <out dir>/collapse_c.glb
+npx gltf-transform meshopt <out dir>/collapse_a_far.glb <out dir>/collapse_a_far.glb --level high   (and b, c)
 ```
