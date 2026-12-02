@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { newBattle, nextRouteOf, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
 import { afterFall, LINK_SHARE, throughSlow, withDetours, type BridgeSpec } from '../src/rules/bridges';
 import { battleRoutes } from '../src/rules/mission';
 import { routeOf } from '../src/rules/road';
@@ -86,6 +86,8 @@ describe('a bridge brought down in the battle', () => {
     const heavy = s.fleet.find(a => a.id === 'heavy')!;
     orderStrike(s, heavy, heavy.weapon, { x: 1100, y: 0 }, { x: 1100, y: 0 });
     run(s, b, heavy.weapon.toImpact + 0.04);
+    // (The next wave's sign points where it will go: the same rule, rules must show #18.)
+    expect(nextRouteOf(s, b)).toBe(1);
     s.nextColumn = s.time;
     run(s, b, 0.04);
     expect(s.vehicles.at(-1)!.route).toBe(1);

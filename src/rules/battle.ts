@@ -649,6 +649,14 @@ export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: 
   return s.vehicles.filter(v => v.hp > 0 && aheadIn(s, b, v, dt) >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
 }
 
+/** The route the next wave takes (an index into `s.routes`): its entry's, by the waves sent so far over the mission's
+ * wave routes, or that route's detour once its bridge is down (src/rules/bridges.ts). The step sends it there, and the
+ * next wave's sign points at it (src/ui/waveSign.ts): one rule for both (Gameplay's audit, row 18). */
+export function nextRouteOf(s: Battle, b: Balance): number {
+  const wave = s.sent % (b.waveRoutes ?? s.routes.length);
+  return s.detoured[wave] ?? wave;
+}
+
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
  * strikes landed when due (an aircraft's only if it lived to let go) and their damage dealt. */
@@ -656,7 +664,7 @@ export function step(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
     // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts).
-    const wave = s.sent % (b.waveRoutes ?? s.routes.length), route = s.detoured[wave] ?? wave, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
+    const route = nextRouteOf(s, b), types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
     // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
     let tail = b.column.gap;
