@@ -1,7 +1,7 @@
 {
  "id": "ah1",
- "source": "source/ah1_shape.glb",
- "length": 14.08,
+ "source": "source/ah1_gorgytz.glb",
+ "length": 14.3,
  "nose": "-z",
  "axis": 0.35,
  "nodes": {
@@ -90,23 +90,33 @@
     "round": 8,
     "station": "L"
    }
+  },
+  "canopy": {
+   "source": "canopy",
+   "extras": {
+    "canopy": "glass: its own blended material ah1_glass"
+   }
   }
  },
  "kinds": {
   "skin": "paint",
   "glass": "glass",
   "black": "black",
-  "steel": "steel"
+  "cockpit_dark": "black",
+  "cockpit_seat": "seat",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor"
  },
  "levels": {
-  "near": 9000,
-  "middle": 1800,
-  "far": 300
+  "near": 16000,
+  "middle": 3000,
+  "far": 600
  },
  "minPart": {
   "near": 0.0,
-  "middle": 0.25,
-  "far": 0.8
+  "middle": 0.6,
+  "far": 1.8
  },
  "levelsOf": {
   "tow_1": [
@@ -152,23 +162,23 @@
  },
  "scheme": {
   "top": [
-   54,
-   60,
-   44
+   48,
+   52,
+   38
   ],
   "side": [
-   54,
-   60,
-   44
+   48,
+   52,
+   38
   ],
   "under": [
-   50,
-   55,
-   41
+   48,
+   52,
+   38
   ]
  },
- "grain": 0.1,
- "chips": 0.1,
+ "grain": 0.05,
+ "chips": 0.04,
  "grime": 0.0,
  "detail": [
   1.0,
@@ -178,13 +188,13 @@
  "exhaust": [
   [
    0,
-   -0.2,
-   0.8,
+   -0.7,
+   0.95,
    0.9
   ]
  ],
  "finish": {
-  "panelShade": 0.74,
+  "panelShade": 0.86,
   "panels": [
    {
     "axis": "y",
@@ -206,7 +216,7 @@
    {
     "from": 0.0,
     "to": -6.8,
-    "strength": 0.4,
+    "strength": 0.25,
     "where": {
      "ax": [
       0,
@@ -224,9 +234,9 @@
    }
   ],
   "markColour": [
-   22,
-   22,
-   20
+   24,
+   24,
+   22
   ],
   "markings": [
    {
@@ -234,7 +244,7 @@
     "face": "right",
     "text": "ARMY",
     "at": [
-     -2.9,
+     -1.9,
      -0.15
     ],
     "height": 0.35,
@@ -249,7 +259,7 @@
       0.6
      ],
      "y": [
-      -4.6,
+      -3.6,
       0.2
      ]
     }
@@ -259,7 +269,7 @@
     "face": "left",
     "text": "ARMY",
     "at": [
-     1.7,
+     0.7,
      -0.15
     ],
     "height": 0.35,
@@ -274,21 +284,72 @@
       0.6
      ],
      "y": [
-      -4.6,
+      -3.6,
       0.2
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "right",
+    "text": "79-23218",
+    "at": [
+     -4.7,
+     0.0
+    ],
+    "height": 0.13,
+    "stroke": 0.2,
+    "where": {
+     "ax": [
+      0,
+      0.4
+     ],
+     "z": [
+      -0.5,
+      0.6
+     ],
+     "y": [
+      -5.2,
+      -3.4
+     ]
+    }
+   },
+   {
+    "kind": "text",
+    "face": "left",
+    "text": "79-23218",
+    "at": [
+     3.7,
+     0.0
+    ],
+    "height": 0.13,
+    "stroke": 0.2,
+    "where": {
+     "ax": [
+      0,
+      0.4
+     ],
+     "z": [
+      -0.5,
+      0.6
+     ],
+     "y": [
+      -5.2,
+      -3.4
      ]
     }
    }
   ]
  },
- "credit": "the build's own shape (tools/gen_ah1.py), lofted from the measured profile of a public-domain AH-1F three-view on Wikimedia Commons",
- "about": "AH-1F Cobra (1985), a video game asset: the build's own shape, lofted from a public-domain three-view's measured profile, packed in the A-10's format: levels near, middle and far, the same pivots in each. rotor spins about its own +Y (up), tail_rotor about its own +X (across); their blades rest along the span and along the boom; rotor_disc and tail_rotor_disc, translucent and hidden by default, stand in for the blades when spinning. tow_1..tow_8: the TOW tubes under the stub wings (extras.weapon tow, extras.round 1 to 8 alternating right and left). One paint set in the Army's dark green; the A-10's damage mask. size: the real helicopter in metres.",
+ "credit": "\"Ah-1s\" by andrej.zapasnik (Gorgytz; sketchfab.com/andrej.zapasnik), CC BY 4.0, sketchfab.com/3d-models/ah-1s-ad49c4e81546469d9d36d8e58f72fd33; a 1/35 print model, its parts regrouped into the game's nodes, the spare launchers left out, the canopy's panels painted as glass (source/, tools/prep_source.py); repainted",
+ "about": "AH-1F Cobra (1985; the model is the AH-1S, the same airframe), a video game asset: andrej.zapasnik's AH-1S print model adopted (source/, CC BY 4.0, its faces regrouped into the game's nodes by tools/prep_source.py, scaled 35 to 1), packed in the A-10's format: levels near, middle and far, the same pivots in each. rotor spins about its own +Y (up), tail_rotor about its own +X (across); their blades rest along the span and along the boom; rotor_disc and tail_rotor_disc, translucent and hidden by default, stand in for the blades when spinning. tow_1..tow_8: the TOW tubes under the stub wings (extras.weapon tow, extras.round 1 to 8 alternating right and left). One paint set in the Army's flat helicopter drab (FS 34031), ARMY and the serial in subdued black; the A-10's damage mask. size: the real helicopter in metres.",
  "nodesAbout": {
-  "fuselage": "everything fixed: the fuselage, the flat-plate canopy, stub wings and rails, skids, turret and gun, fin, stabilizer, mast",
-  "rotor": "the main rotor (hub and two blades), spinning about its own +Y",
-  "tail_rotor": "the tail rotor on the fin's left, spinning about its own +X",
+  "fuselage": "everything fixed: the fuselage, the canopy's frames, the crew and their seats, stub wings and the launchers' frames, skids, turret and gun, fin, stabilizer",
+  "rotor": "the main rotor (mast, hub and two blades), spinning about its own +Y",
+  "tail_rotor": "the tail rotor on the fin's right, spinning about its own +X",
   "tow_1..tow_8": "TOW tubes, four under each wing tip, extras.round 1 to 8",
-  "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins"
+  "rotor_disc, tail_rotor_disc": "translucent discs (their own blended material, ah1_disc.png), children of the rotors, hidden by default (extras.hiddenByDefault): shown in place of the blades when a rotor spins",
+  "canopy": "the glazing, its own blended material ah1_glass; the crew under it (on the fuselage): the gunner in front and low, the pilot behind and higher"
  },
  "discs": [
   {
@@ -308,10 +369,59 @@
    "radius": 1.3,
    "plane": "yz",
    "offset": [
-    -0.02,
+    0.02,
     0,
     0
    ]
   }
- ]
+ ],
+ "inGameFrame": true,
+ "weld": {
+  "middle": 0.08,
+  "far": 0.2
+ },
+ "atlas": "shared",
+ "sharpAngle": 45,
+ "weightedNormals": true,
+ "bakeApart": [
+  "rotor",
+  "tail_rotor"
+ ],
+ "glass": {
+  "node": "canopy",
+  "colour": [
+   0.03,
+   0.045,
+   0.055,
+   0.2
+  ],
+  "roughness": 0.05
+ },
+ "kindColours": {
+  "seat": [
+   46,
+   47,
+   48,
+   0.75
+  ],
+  "suit": [
+   86,
+   92,
+   62,
+   0.85
+  ],
+  "helmet": [
+   196,
+   198,
+   194,
+   0.35
+  ],
+  "visor": [
+   16,
+   18,
+   22,
+   0.08
+  ]
+ },
+ "roughBase": 0.85
 }

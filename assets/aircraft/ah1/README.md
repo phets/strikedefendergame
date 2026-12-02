@@ -1,61 +1,44 @@
 # SNAKE: the AH-1F Cobra (1985)
 
-A video game asset: the strike game's attack helicopter, firing only TOW missiles. Its shape is the build's own, lofted
-from the measured profile of a public-domain AH-1F three-view on Wikimedia Commons. The drawing is measured only: never
-traced into textures, never shipped, never kept in the repo.
+A video game asset: the strike game's attack helicopter, firing only TOW missiles. It is andrej.zapasnik's (Gorgytz)
+"Ah-1s" from Sketchfab, a 1/35 print model under CC BY 4.0 (`sources.json`). The AH-1S is the same airframe as the
+AH-1F the game names. Downloaded models are adopted, not measured: no three-view, the download untouched, scaled
+evenly (here by the print's own 35 to 1).
 
 ## How it is made
 
-1. **`tools/profile_ah1.py`** measures the drawing's flood-filled silhouettes into `tools/ah1_profile.json`: per
-   0.2 m station from the nose, the side view's top and bottom and the top view's half-width, in metres. The scale is
-   the fuselage's 13.59 m, nose to the fin's trailing edge.
-2. **`tools/gen_ah1.py`** (Blender) builds the shape:
-   - the fuselage in layers, each a loft of superellipse sections that taper from bottom to top. The side view's
-     outline is the profile's. The layers are:
-     - the slab-sided body up to its deck line, with a slimmer nose;
-     - the narrow flat-plate canopy on the deck, painted as glass, framed round and between the two seats;
-     - the engine's cowling behind the cockpit, on its own smooth line, with its intakes;
-     - the slim rotor pylon up to the mast;
-   - the build's own tapered, slightly drooped stub wings with the outboard pylons and the M65 launchers' frames;
-   - the skids and cross tubes, the ball chin turret with the 20 mm gun, the TOW sight's window in the nose;
-   - the exhaust, mast, stabilizer and tail skid;
-   - the thin swept fin, tapering to its tip, with the tail rotor on its left;
-   - the main and tail rotors and the eight TOW tubes, each its own object.
+1. **`tools/prep_source.py`** (Blender) regroups the download's faces, untouched, into the game's nodes by their
+   connected parts and writes `source/ah1_gorgytz.glb`:
+   - `rotor`: the main rotor with mast and hub, turned a quarter so its blades rest across;
+   - `tail_rotor`: on the fin's right;
+   - `tow_1`..`tow_8`: the tubes of the two M65 launchers outboard, each the faces inside its circle in front view;
+     the launchers' frames stay on the fuselage;
+   - `fuselage`: everything else; the two spare launchers the print lays beside the wing tips are left out.
 
-   It writes `source/ah1_shape.glb`.
-3. **`assets/aircraft/tools/adopt_aircraft.py`** packs that shape like the other aircraft. `adopt.json` gives the nodes,
-   the levels, the paint, the markings and the damage mask.
+   The print's canopy is solid: each panel a flat face set a little into its raised frame. The flat regions inside the
+   canopy that are wide (a frame's strip is narrow) become the `canopy` node, see-through, so the frames stay painted.
+   Under it the build adds a dark floor at the sills, two seats and the crew in tandem: the gunner in front and low, the
+   pilot behind and higher, each helmet 0.1 m under the glass. The rotors take `black`. It scales to metres, turns the nose to +Y and sets the origin (adopt.json `inGameFrame`).
+2. **`assets/aircraft/tools/adopt_aircraft.py`** packs it like the other aircraft. `adopt.json` gives the nodes, the
+   levels, the paint, the markings and the damage mask. The print is made of many small closed parts, so the lower
+   levels leave out parts under 0.6 m (middle) and 1.8 m (far) and weld what touches. Its long thin triangles are shaded
+   with face-area weighted normals (`weightedNormals`, `sharpAngle` 45: the nose and cowling's shallow facets smooth,
+   the plates' edges crisp), or flat panels shade in triangular patches.
 
 ```
-python assets/aircraft/ah1/tools/profile_ah1.py <the drawing's flood-filled silhouette png> assets/aircraft/ah1/tools/ah1_profile.json
-blender -b --factory-startup -P assets/aircraft/ah1/tools/gen_ah1.py -- assets/aircraft/ah1/tools/ah1_profile.json <absolute path to assets/aircraft/ah1/source/ah1_shape.glb>
+blender -b --factory-startup -P assets/aircraft/ah1/tools/prep_source.py -- <the download's .glb> <absolute path to assets/aircraft/ah1/source/ah1_gorgytz.glb>
 blender -b --factory-startup -P assets/aircraft/tools/adopt_aircraft.py -- assets/aircraft/ah1/adopt.json <CC0 folder> <absolute path to assets/aircraft/ah1>
 ```
 
-## The silhouette check
-
-`tools/silrender_ah1.py` renders the shape's side and top at the drawing's scale (24.36 and 23.55 px a metre), and
-`tools/silcheck_ah1.py` compares them with the drawing at the best shift. Left out of both:
-- the main rotor's blades (the drawing's top view shows one diagonally across the body: its band is blanked in both);
-- in the side view, the skids' band below the belly, where the drawing's flood fill closes the gap to the skids;
-- in the top view, the skids, which the drawing does not show.
-
-| View | IoU |
-|---|---|
-| side | 0.891 |
-| top | 0.791 |
-
-Both are below the 0.95 the jets were held to. The only free drawing is 574 px wide, about 4 cm a pixel, so on the
-0.5 m tail boom one pixel at each edge is already about 15 %. A larger drawing would be needed to prove more.
-
 ## The file
 
-- **`ah1.glb`:** three levels under the root `ah1`: near 8,344, middle 1,796 and far 306 triangles; the TOW tubes and
+- **`ah1.glb`:** three levels under the root `ah1`: near 15,991, middle 3,003 and far 783 triangles (the far over its 600: the print's many small parts; the lead's
+  call, 2026-12-01); the TOW tubes and
   rotor discs at near and middle only.
 - **Axes:** glTF +Y up, forward −Z, +X the right; the origin at the middle of its overall length.
 - **Rotors:**
-  - `rotor`, the main rotor (hub and two blades), spins about its own +Y (up), `extras.spin` `+Y`;
-  - `tail_rotor`, on the fin's left, spins about its own +X, `extras.spin` `+X`.
+  - `rotor`, the main rotor (mast, hub and two blades), spins about its own +Y (up), `extras.spin` `+Y`;
+  - `tail_rotor`, on the fin's right, spins about its own +X, `extras.spin` `+X`.
 
   At rest the main blades lie across the body and the tail blades along the boom.
 - **Rotor discs:** `rotor_disc` and `tail_rotor_disc`, children of the rotors, are translucent discs with their own
@@ -64,12 +47,13 @@ Both are below the 0.95 the jets were held to. The only free drawing is 574 px w
   spins at game rate, where a spinning bar would strobe.
 - **Stores:** `tow_1`…`tow_8`, the TOW tubes, four under each stub wing's tip. Each has `extras.weapon` `tow` and
   `extras.round` 1 to 8, alternating right and left.
+- **Canopy:** `canopy`, the glazing, on its own blended material `ah1_glass`; the crew under it are on the fuselage.
 - **Material:** one, `ah1`, on a 2048 set (`ah1_albedo.png`, `ah1_normal.png`, `ah1_orm.png`).
 - **Damage:** `ah1_damage.png`, the A-10's rule.
 
 ## The look
 
-- **Paint:** the Army's dark green of the period, all over.
+- **Paint:** the Army's flat helicopter drab of the period (FS 34031), all over, matte.
 - **Panel lines and staining:** fuselage frames; soot from the exhaust streaking aft along the top and boom.
-- **Markings:** ARMY in black on both sides of the boom.
-- **Canopy:** painted dark. The rotor blades are black, the skids steel.
+- **Markings:** ARMY and the serial 79-23218 in subdued black on both sides of the boom.
+- **Canopy:** see-through glass in the painted frames, the two crew visible. The rotors are black.
