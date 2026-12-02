@@ -128,6 +128,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   for (const f of ['herrenbruecke', 'herrenbruecke_collapse_a', 'herrenbruecke_collapse_a_far', 'herrenbruecke_collapse_b', 'herrenbruecke_collapse_b_far']) {
     await model(`packed/landmarks/${f}.glb`, [`assets/landmarks/herrenbruecke/${f}.glb`], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/herrenbruecke/bridge_${m}.png`));
   }
+  // The border props (assets/props/border): the watchtower, pillars, sandbags, wire, the fence, road blocks, whole and wrecked.
+  await model('packed/props/border_kit.glb', ['assets/props/border/border_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/border/border_${m}.png`));
   await model('packed/landmarks/geisa_church.glb', ['assets/landmarks/geisa-church/geisa_church.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/landmarks/geisa-church/church_${m}.png`));
   // The houses' collapses (assets/destruction/house-collapse: seven archetypes, each broken and dropped offline in three
   // ways, each one skinned mesh and one animation, the house's faces on the trim sheet): kept meshopt-compressed as
@@ -141,6 +143,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
+  // The village props (assets/props/village): cars, the telephone box, the bus shelter, signs, a shed, each whole and wrecked.
+  await model('packed/props/village_kit.glb', ['assets/props/village/village_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/village/village_${m}.png`));
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.

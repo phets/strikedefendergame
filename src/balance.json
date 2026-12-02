@@ -110,6 +110,17 @@
         "lasts": 40
       }
     },
+    "uaz": {
+      "about": "The UAZ-469 4x4 (the owner, 2026-12-01): a scout, the fastest and most fragile vehicle of the enemy, first down the road ahead of a column, with a machine gun's short reach on our teams and no smoke. Cheap to stop, costly to ignore. Starting numbers, to be set with the bot tables.",
+      "hp": 25,
+      "reward": 20,
+      "ground": {
+        "range": 200,
+        "damage": 10,
+        "reload": 1.5
+      },
+      "speed": 1.8
+    },
     "nest": {
       "hp": 120,
       "reward": 80,
