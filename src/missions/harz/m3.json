@@ -1,97 +1,75 @@
 {
   "id": "harz-3",
-  "name": "GORGE",
+  "name": "SILVER",
   "seed": 63,
   "pin": [
-    0.16,
-    0.24
+    0.32,
+    0.78
   ],
   "look": {
     "hour": 7,
-    "weather": "mist",
+    "weather": "clear",
     "camera": "frame"
   },
-  "patch": "patch-okerdam",
+  "patch": "patch-andreasberg",
   "position": {
-    "x": -9180,
-    "y": 7944
+    "x": -4880,
+    "y": -7700
   },
   "entries": {
-    "altenau": [
-      -9701,
-      6917
+    "sonnenberg": [
+      -4606,
+      -4626
     ],
-    "forest": [
-      -8721,
-      6958
+    "silberhuette": [
+      -5525,
+      -9294
+    ],
+    "oderhaus": [
+      -1935,
+      -9298
     ]
   },
   "waves": {
-    "first": 40,
-    "every": 66,
+    "first": 20,
+    "every": 50,
     "list": [
       {
-        "entry": "altenau",
+        "entry": "sonnenberg",
         "mix": [
+          "bmp2",
           "t72",
-          "t72",
-          "zsu234",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "forest",
-        "mix": [
-          "t72",
-          "t72",
-          "t72",
-          "t72",
-          "zsu234",
-          "t72"
-        ]
-      },
-      {
-        "entry": "altenau",
-        "mix": [
-          "t72",
-          "sa9",
-          "t72",
-          "t72",
-          "t72",
-          "t72"
-        ]
-      },
-      {
-        "entry": "forest",
-        "mix": [
           "bmp2",
           "t72",
           "zsu234",
           "t72",
           "t72",
-          "sa9",
+          "t72",
           "t72"
         ]
       },
       {
-        "entry": "altenau",
+        "entry": "silberhuette",
         "mix": [
+          "bmp2",
+          "t72",
           "t72",
           "zsu234",
+          "bmp2",
           "t72",
           "t72",
           "t72",
-          "sa9",
           "t72"
         ]
       },
       {
-        "entry": "forest",
+        "entry": "oderhaus",
         "mix": [
           "bmp2",
           "t72",
           "sa9",
+          "bmp2",
+          "t72",
           "t72",
           "zsu234",
           "t72",
@@ -100,23 +78,92 @@
         ]
       },
       {
-        "entry": "altenau",
+        "entry": "sonnenberg",
         "mix": [
+          "bmp2",
           "t72",
           "zsu234",
-          "t72",
+          "bmp2",
           "t72",
           "sa9",
           "t72",
           "t72",
-          "zsu234"
+          "t72",
+          "t72"
         ],
-        "before": 30
+        "before": 110
+      },
+      {
+        "entry": "silberhuette",
+        "mix": [
+          "bmp2",
+          "t72",
+          "sa9",
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "bmp2",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "oderhaus",
+        "mix": [
+          "bmp2",
+          "t72",
+          "zsu234",
+          "bmp2",
+          "t72",
+          "sa9",
+          "bmp2",
+          "t72",
+          "t72",
+          "t72",
+          "t72"
+        ]
+      },
+      {
+        "entry": "sonnenberg",
+        "mix": [
+          "bmp2",
+          "t72",
+          "zsu234",
+          "bmp2",
+          "t72",
+          "sa9",
+          "bmp2",
+          "t72",
+          "zsu234",
+          "t72",
+          "t72",
+          "t72"
+        ],
+        "before": 110
+      },
+      {
+        "entry": "silberhuette",
+        "mix": [
+          "bmp2",
+          "t72",
+          "sa9",
+          "bmp2",
+          "zsu234",
+          "t72",
+          "bmp2",
+          "t72",
+          "sa9",
+          "t72",
+          "t72",
+          "t72"
+        ]
       }
     ]
   },
   "economy": {
-    "start": 400
+    "start": 250
   },
   "fleet": {
     "start": [
@@ -134,29 +181,30 @@
   ],
   "stars": [
     {
-      "is": "noLoss",
+      "is": "keepOut",
       "n": 0
     },
     {
-      "is": "aaQuick",
-      "t": 20
+      "is": "early",
+      "n": 2
     }
   ],
   "thirdStarNeeds": "light-rearm",
   "pay": {
-    "win": 220,
-    "star": 75
+    "win": 200,
+    "star": 70
   },
   "voice": "pending",
   "spoken": {
-    "altenau": "up the shore road from Altenau",
-    "forest": "out of the woods over the ridge"
+    "sonnenberg": "down from the Sonnenberg",
+    "silberhuette": "up from Silberhütte",
+    "oderhaus": "up the Oder valley"
   },
   "spokenAt": {
-    "main": "the dam"
+    "main": "the town"
   },
   "roofs": {
-    "least": 6,
-    "why": "The Oker dam stands in a forested gorge with only its keepers’ houses nearby: 7 roofs near its roads, enough for one C-130 drop of three teams (the lead, 2026-11-30: no invented buildings)."
+    "least": 40,
+    "why": "Sankt Andreasberg is a town on its spur (patch-andreasberg, #376): every wave's BMP-2s drop their squads into the houses they reach, and the C-130's teams can take them first."
   }
 }

@@ -58,6 +58,16 @@ describe('a building’s hit points and damage', () => {
     expect(stageAfter('mk84', 20)).toBe('destroyed');
     expect(stageAfter('mk84', 45)).toBe('burning');
     expect(stageAfter('mk84', 80)).toBe('intact');
+    // The guns' shells (the lead, 2026-12-02): a 105 mm fells a light building (a shed, 60 m² of floor) only on a direct
+    // hit and damages it a few metres off; an 8-inch fells the house on or a metre or two off, damages it to about 9 m.
+    const light = (id: string, wall: number) => {
+      const w = weapon(id), st: Structure = { index: 3, x: 0, y: 0, reach: 6, hp: hpOf(60, T) }, wrecks = {};
+      hurtBuildings([st], wrecks, {}, 1, { x: st.reach * WALL_SHARE + wall, y: 0 }, w.radius, w.damage, w.structure ?? 1, undefined, w.blast);
+      return stageOf(st, wrecks, T);
+    };
+    expect([light('m102', 0), light('m102', 3), light('m102', 6)]).toEqual(['destroyed', 'damaged', 'intact']);
+    expect(stageAfter('m102', 0)).toBe('damaged');
+    expect([stageAfter('m110', 1), stageAfter('m110', 6), stageAfter('m110', 12)]).toEqual(['destroyed', 'damaged', 'intact']);
     // The cannon: twenty rounds on it leave it standing.
     const gau = weapon('gau8'), st: Structure = { index: 2, x: 0, y: 0, reach: 8, hp: hpOf(240, T) }, wrecks = {};
     for (let k = 0; k < 20; k++) hurtBuildings([st], wrecks, {}, k, { x: 0, y: 0 }, gau.radius, gau.damage, gau.structure ?? 1, undefined, gau.blast);
@@ -111,13 +121,14 @@ describe('a destroyed building in the battle', () => {
   });
 
   it('takes the nest in it down with it, paid as a kill, and is no one’s place after', () => {
-    const b = table([['bmp2', 't72']], ['heavy']), s = newBattle([road], b, 1);
+    // (A BUFF's Mk 84s: a bomb's blast fells what lies within its first ring, src/rules/buildings.ts.)
+    const b = table([['bmp2', 't72']], ['buff']), s = newBattle([road], b, 1);
     for (let k = 0; k < 400 * 50 && !s.vehicles.some(v => v.type === 'nest'); k++) step(s, b);
     const nest = s.vehicles.find(v => v.type === 'nest' && v.spot === 'h0')!;
     expect(nest).toBeDefined();
-    const heavy = s.fleet.find(a => a.id === 'heavy')!, money = s.money, kills = s.kills;
-    expect(orderStrike(s, heavy, heavy.weapon, { x: 2000, y: 60 }, { x: 2000, y: 60 })).toBe(true);
-    run(s, b, heavy.weapon.toImpact + 1);
+    const buff = s.fleet.find(a => a.id === 'buff')!, money = s.money, kills = s.kills;
+    expect(orderStrike(s, buff, buff.weapon, { x: 1900, y: 60 }, { x: 2100, y: 60 })).toBe(true);
+    run(s, b, buff.weapon.toImpact + 1);
     expect(isStanding(b.structures, s.wrecks, 5)).toBe(false);
     expect(nest.hp).toBe(0);
     expect(s.kills).toBeGreaterThan(kills);
