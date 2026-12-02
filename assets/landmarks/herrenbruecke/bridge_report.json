@@ -1,0 +1,10 @@
+{
+ "about": "The Herrenbr\u00fccke's files (a video game asset): triangles each.",
+ "triangles": {
+  "herrenbruecke": 1600,
+  "herrenbruecke_collapse_a.glb": 1696,
+  "herrenbruecke_collapse_a_far.glb": 1284,
+  "herrenbruecke_collapse_b.glb": 1658,
+  "herrenbruecke_collapse_b_far.glb": 1282
+ }
+}
