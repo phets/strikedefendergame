@@ -96,7 +96,7 @@ export const hotPuffs = (count = 36): ParticleSpec => ({
 /** A sheet of baked frames (tools/fxBench.mjs bake, packed to KTX2), its frames 8 a side. `isFlipped`: the texture
  * flipped on upload (a PNG; a KTX2 is not). Frame `f` (0 to 1 over the sheet, blended between frames) at the quad's
  * point `q`: R emitted light E / (1 + E), G lit smoke, B temperature, A coverage. */
-const frame = (tex: THREE.Texture, q: N<'vec2'>, f: N, loop = false) => {
+export const frame = (tex: THREE.Texture, q: N<'vec2'>, f: N, loop = false) => {
   const T = 8, k = f.clamp(0, 0.9999).mul(T * T - 1), k0 = k.floor(), k1 = loop ? k0.add(1).mod(T * T) : min(k0.add(1), T * T - 1), w = k.fract();
   const at = (kk: N) => {
     const col = kk.mod(T), row = kk.div(T).floor(), down = row.add(1).sub(q.y.mul(0.47).add(0.5)).div(T);
@@ -107,7 +107,7 @@ const frame = (tex: THREE.Texture, q: N<'vec2'>, f: N, loop = false) => {
   return vec4(s.xyw.mul(edge), s.z).xywz as unknown as N<'vec4'>;
 };
 /** A baked fire-and-smoke texel's light (by its temperature) and its lit smoke, premultiplied. */
-const baked = (s: N<'vec4'>, albedo: N<'vec3'>, gain: N | number = 1) => {
+export const baked = (s: N<'vec4'>, albedo: N<'vec3'>, gain: N | number = 1) => {
   const E = s.x.div(max(0.004, float(1).sub(s.x))), T = s.z;
   return { emit: fireColour(T.mul(1.08)).mul(E).mul(gain), lit: albedo.mul(SKY.mul(0.45).mul(s.w).add(SUN.mul(s.y))) };
 };

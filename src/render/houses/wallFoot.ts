@@ -19,6 +19,7 @@ import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, floa
 import { gltfLoader } from '../look/ktx2';
 import type { WallFoot } from './houseShapes';
 import { sharedGeometry } from '../disposeScene';
+import { hideInstance } from '../hideInstance';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 
 /** The kit atlas's tiling regions (assets/wallfoot/wallfoot_atlas.json: uv u0, v0, u1, v1 as glTF reads them, and the
@@ -40,19 +41,19 @@ function seeded(seed: number): () => number {
 }
 
 /** The wall-foot layer over `feet`, on the drawn ground; `roadAt` the distance to the nearest road's edge. */
-export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number> }> {
+export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; hide(house: number, isHidden: boolean): void }> {
   const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group();
   const kitMesh = (name: string) => { const n = gltf.scene.getObjectByName(name); return ((n as THREE.Mesh)?.isMesh ? n : n?.getObjectsByProperty('isMesh', true)[0]) as THREE.Mesh | undefined; };
   const sheet = kitMesh('step_1')!.material as THREE.MeshStandardMaterial;
   group.add(await paced(apron(feet, groundAt, roadAt, sheet), step), await paced(dampBand(feet, groundAt), step));
   const placed = place(feet, groundAt);
   await step?.();
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = {}, byHouse = new Map<number, { inst: THREE.InstancedMesh; c: number }[]>();
   for (const [name, list] of Object.entries(placed)) {
     const mesh = kitMesh(name);
     if (!mesh || !list.length) continue;
     const inst = new THREE.InstancedMesh(sharedGeometry(mesh.geometry), mesh.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    list.forEach((p, k) => m.compose(new THREE.Vector3(p.x, p.z, -p.y), q.setFromAxisAngle(up, p.turn), new THREE.Vector3(p.scale, p.scale, p.scale)).toArray(inst.instanceMatrix.array as Float32Array, 16 * k));
+    list.forEach((p, k) => { m.compose(new THREE.Vector3(p.x, p.z, -p.y), q.setFromAxisAngle(up, p.turn), new THREE.Vector3(p.scale, p.scale, p.scale)).toArray(inst.instanceMatrix.array as Float32Array, 16 * k); (byHouse.get(p.house) ?? byHouse.set(p.house, []).get(p.house)!).push({ inst, c: k }); });
     inst.castShadow = !name.startsWith('weed');
     inst.receiveShadow = true;
     inst.computeBoundingSphere();
@@ -60,11 +61,13 @@ export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt:
     counts[name] = list.length;
     await step?.();
   }
-  return { group, counts };
+  // (A house's pieces folded to nothing while its collapse stands in its place; its apron and damp band stay, under the
+  // rubble.)
+  return { group, counts, hide: (house, isHidden) => { for (const { inst, c } of byHouse.get(house) ?? []) hideInstance(inst, c, isHidden); } };
 }
 
-/** A kit piece's place: the area's frame, its turn about the vertical (its +Z out from the wall) and its size. */
-interface Placed { x: number; y: number; z: number; turn: number; scale: number }
+/** A kit piece's place: the area's frame, its turn about the vertical (its +Z out from the wall), its size, its house. */
+interface Placed { x: number; y: number; z: number; turn: number; scale: number; house: number }
 
 /** The kit's pieces by rule and seed along every wall's foot (the module comment). */
 function place(feet: readonly WallFoot[], groundAt: (x: number, y: number) => number): Record<string, Placed[]> {
@@ -72,7 +75,7 @@ function place(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
   const put = (name: string, f: WallFoot, s: number, d: number, turn = 0, scale = 1) => {
     const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), ax = (f.b[0] - f.a[0]) / len, ay = (f.b[1] - f.a[1]) / len;
     const x = f.a[0] + ax * s + f.out[0] * d, y = f.a[1] + ay * s + f.out[1] * d;
-    (out[name] ??= []).push({ x, y, z: groundAt(x, y), turn: Math.atan2(f.out[0], -f.out[1]) + turn, scale });
+    (out[name] ??= []).push({ x, y, z: groundAt(x, y), turn: Math.atan2(f.out[0], -f.out[1]) + turn, scale, house: f.house });
   };
   feet.forEach((f, n) => {
     const rnd = seeded(1985 * 31 + n), len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), house = f.look === 'house';

@@ -18,7 +18,7 @@
 
 import * as THREE from 'three/webgpu';
 import { ktx2Loader } from '../look/ktx2';
-import { attribute, clamp, cross, dFdx, dFdy, dot, float, fract, inverseSqrt, max, mix, mx_noise_float, normalize, positionWorld, smoothstep, step, texture, transformNormalToView, vec2, vec3 } from 'three/tsl';
+import { attribute, clamp, cross, dFdx, dFdy, dot, float, floor, fract, inverseSqrt, max, mix, mod, mx_noise_float, normalize, positionLocal, positionWorld, smoothstep, step, texture, time, transformNormalToView, vec2, vec3, vertexStage } from 'three/tsl';
 import { BATTLE_LOOK, paintSurface } from '../look/battleLook';
 import { windowRoom } from './windowRooms';
 
@@ -54,9 +54,53 @@ const W = {
   toneStrength: 0.12,
 } as const;
 
-/** The houses' material (the module comment). */
-export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
-  const rect = attribute<'vec4'>('aRect', 'vec4'), tile = attribute<'vec2'>('aTile', 'vec2'), tint = attribute<'vec3'>('aTint', 'vec3'), info = attribute<'vec4'>('aInfo', 'vec4');
+/** The houses hidden (a house's collapse stands in its place: src/render/destruction): one texel a house, its red over a
+ * half hides it, HIDE_WIDE texels a row; its green the house's soot (its damage stages: houseStages.ts), its blue how
+ * hard it burns (its windows lit by the fire inside). */
+export const HIDE_WIDE = 1024;
+
+/** A hidden-houses texture for `count` houses, none hidden (village.ts sets its texels). */
+export function hiddenHouses(count: number): THREE.DataTexture {
+  const rows = Math.max(1, Math.ceil(count / HIDE_WIDE)), t = new THREE.DataTexture(new Uint8Array(HIDE_WIDE * rows * 4), HIDE_WIDE, rows, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** A house's texel of `hidden` (read in the vertex stage: aTint's w its house). */
+function houseTexel(hidden: THREE.DataTexture): THREE.Node<'vec4'> {
+  const id = attribute<'vec4'>('aTint', 'vec4').w, rows = float(hidden.image.height);
+  const at = vec2(mod(id, float(HIDE_WIDE)).add(0.5).div(HIDE_WIDE), floor(id.div(float(HIDE_WIDE))).add(0.5).div(rows));
+  return texture(hidden, at).level(float(0));
+}
+
+/** The position of a house's vertex, folded to a point when `hidden` hides its house (no triangle left). */
+function unlessHidden(hidden: THREE.DataTexture): THREE.Node<'vec3'> {
+  return positionLocal.mul(float(1).sub(step(float(0.5), houseTexel(hidden).r)));
+}
+
+/** A damaged house's look (houseStages.ts): its soot (black, in patches, thickest high on the walls and on the roof,
+ * where the fire's smoke rises), and its charred roof's black hole in the middle of its soot; a burning house's windows
+ * lit orange by the fire inside, flickering. */
+const BURN = { soot: [10, 9, 8], rim: [52, 34, 22], patch: 4.5, char: 0.6, glow: [255, 120, 40], bright: 7 } as const;
+
+/** `color` sooted by the house's damage, and the fire in its windows (`glassy` where they are) as an emissive. */
+function burnt(color: V, hidden: THREE.DataTexture, isRoof: F, up: F, wallTop: F, glassy: F): { color: V; glow: V } {
+  const t = vertexStage(houseTexel(hidden).gb) as THREE.Node<'vec2'>, soot = t.x, heat = t.y;
+  const patches = mx_noise_float(positionWorld.div(BURN.patch)).mul(0.5).add(0.5), high = mix(clamp(up.div(wallTop.max(1)), 0, 1), float(1), isRoof);
+  const amount = clamp(soot.mul(patches.mul(0.8).add(0.4)).mul(high.mul(0.6).add(0.5)), 0, 1);
+  // (A charred patch of roof where the fire broke through: a burnt brown rim fading in over the tiles, its middle black;
+  // its edge broken by a finer noise, so it reads as burnt, not as spilt paint.)
+  const edge = patches.add(mx_noise_float(positionWorld.div(0.9)).mul(0.06)), from = float(1).sub(soot.mul(BURN.char)), onRoof = isRoof.mul(step(float(0.3), soot));
+  const rim = smoothstep(from.sub(0.12), from, edge).mul(onRoof), core = smoothstep(from.add(0.02), from.add(0.1), edge).mul(onRoof);
+  const sooted = mix(mix(color, lin(BURN.rim), rim.mul(0.85)), lin(BURN.soot), max(amount.mul(0.92), core));
+  const flicker = mx_noise_float(vec3(positionWorld.x.div(3), positionWorld.z.div(3), time.mul(2.5))).mul(0.35).add(0.75);
+  return { color: sooted, glow: lin(BURN.glow).mul(glassy.mul(heat).mul(flicker).mul(BURN.bright)) };
+}
+
+/** The houses' material (the module comment); `hidden` the houses left out (hiddenHouses). */
+export function houseMaterial(t: TrimTextures, hidden?: THREE.DataTexture): THREE.MeshStandardNodeMaterial {
+  const rect = attribute<'vec4'>('aRect', 'vec4'), tile = attribute<'vec2'>('aTile', 'vec2'), tint = attribute<'vec4'>('aTint', 'vec4').xyz, info = attribute<'vec4'>('aInfo', 'vec4');
   // v1 (rect.w) is the strip's bottom, v0 (rect.z) its top.
   const place = (a: F, b: F) => vec2(rect.x.add(a.mul(rect.y.sub(rect.x))), rect.w.sub(b.mul(rect.w.sub(rect.z))));
   const uv = place(fract(tile.x), fract(tile.y)), uvFlat = place(tile.x, tile.y), gx = dFdx(uvFlat), gy = dFdy(uvFlat);
@@ -81,7 +125,11 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   // Behind the windows' glass (the openings' band of the sheet, its smooth parts), a room (windowRooms.ts).
   const glassy = float(1).sub(smoothstep(0.17, 0.32, orm.g)).mul(step(float(OPENINGS_FROM), rect.z)).mul(wallOnly);
   color = windowRoom(color, glassy);
+  // A damaged or burning house's soot and fire (houseStages.ts).
+  const fire = hidden ? burnt(color, hidden, isRoof, up, wallTop, glassy) : null;
+  if (fire) color = fire.color;
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
+  if (fire) mat.emissiveNode = fire.glow;
   // (The painted model (battleLook.ts): a miniature's clean walls and one roof paint a house, no sheet.)
   const isModel = BATTLE_LOOK === 'painted';
   mat.colorNode = isModel ? paintSurface(color) : color;
@@ -94,9 +142,12 @@ export function houseMaterial(t: TrimTextures): THREE.MeshStandardNodeMaterial {
   if (isModel) mat.roughnessNode = float(0.9);
   // Its plain twin (the quality ladder's low rungs): the sheet's colour and tint alone, the mesh's own normals.
   const plain = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: 0.85 });
-  plain.colorNode = isModel ? paintSurface(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a))) : px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
+  const plainFire = hidden ? burnt(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a)), hidden, isRoof, up, wallTop, glassy) : null;
+  plain.colorNode = isModel ? paintSurface(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a))) : plainFire?.color ?? px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));
+  if (plainFire) plain.emissiveNode = plainFire.glow;
   // (The mesh's normals as the full material reads them: double sided, a face seen from behind went black.)
   plain.normalNode = transformNormalToView(normalize(attribute<'vec3'>('normal', 'vec3')));
+  if (hidden) mat.positionNode = plain.positionNode = unlessHidden(hidden);
   mat.userData.plain = plain;
   return mat;
 }

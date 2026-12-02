@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a tool's plain module, without types
-import { missingPacked } from '../tools/packedNames.mjs';
+import { missingPacked, unloadedHere, unloadedPacked } from '../tools/packedNames.mjs';
 
 const files: Record<string, string[]> = { 'packed/vehicles': ['t72.glb'], 'packed/aircraft': ['a10.glb'] };
 const has = (p: string) => (files[p.replace(/\/[^/]*$/, '')] ?? []).includes(p.replace(/^.*\//, ''));
@@ -27,5 +27,40 @@ describe('the look build\'s packed files', () => {
 
   it('leaves globs outside packed/ alone', () => {
     expect(missing("import.meta.glob('../../missions/*/chapter.json', { eager: true })")).toEqual([]);
+  });
+});
+
+describe('the packed files no code loads (pack only what a loader names)', () => {
+  const unloaded = (texts: Record<string, string>, outs: string[]): string[] => unloadedPacked(texts, outs);
+
+  it('keeps a file named by its path, its end under packed/, or a glob', () => {
+    const texts = {
+      'src/ui/stopwatch.ts': "const MODEL = new URL('../../packed/props/stopwatch.glb', import.meta.url).href;",
+      'src/render/houses/summit.ts': "export const BROCKEN = { file: 'landmarks/brocken.glb' };",
+      'src/ui/shelf/scorch.ts': "import.meta.glob<string>('../../../packed/aircraft/*_damage.ktx2', { eager: true })",
+    };
+    expect(unloaded(texts, ['packed/props/stopwatch.glb', 'packed/landmarks/brocken.glb', 'packed/aircraft/a10_damage.ktx2', 'packed/props/farm_kit.glb']))
+      .toEqual(['packed/props/farm_kit.glb']);
+  });
+
+  it('keeps a file a template builds from its own file\'s names, and no other folder\'s look-alike', () => {
+    const texts = {
+      'src/render/destruction/collapse.ts': "export const ARCHETYPES = ['house1', 'barn'] as const;",
+      'src/render/destruction/stagedFalls.ts': "import { ARCHETYPES } from './collapse';\nexport const SIDES = ['f', 'b', 'l', 'r'] as const;\nload(`${dir}/${name}_staged_${s}.glb`);",
+    };
+    expect(unloaded(texts, ['packed/destruction/archetypes/house1_staged_f.glb', 'packed/destruction/archetypes/barn_staged_r.glb',
+      'packed/destruction/landmarks/geisa-church_staged_f.glb', 'packed/destruction/archetypes/house1_staged_x.glb']))
+      .toEqual(['packed/destruction/archetypes/house1_staged_x.glb', 'packed/destruction/landmarks/geisa-church_staged_f.glb']);
+  });
+
+  it('reads a template inside a template, and a list\'s words (`spruce#0`)', () => {
+    const texts = { 'src/render/look/lookScene.ts': "const TREE_FILES = ['spruce#0', 'oak#1'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });" };
+    expect(unloaded(texts, ['packed/trees/spruce.glb', 'packed/trees/oak.glb', 'packed/trees/apple.glb'])).toEqual(['packed/trees/apple.glb']);
+  });
+
+  it('reads this checkout\'s code: a file it never names is unloaded, one it loads is kept', () => {
+    // (Not this checkout's packed/ itself: one packed by an older pack.ts may hold files since dropped; pack.ts and the
+    // one-file build leave those out.)
+    expect(unloadedHere(['packed/props/stopwatch.glb', 'packed/props/never_named.glb'])).toEqual(['packed/props/never_named.glb']);
   });
 });

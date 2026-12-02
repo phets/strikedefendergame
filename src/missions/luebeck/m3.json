@@ -154,6 +154,39 @@
   "spoken": {
     "schlutup": "from Schlutup, along the south bank"
   },
+  "bridges": [
+    {
+      "id": "herrenbruecke",
+      "from": [
+        -6689,
+        -3943
+      ],
+      "to": [
+        -5978,
+        -3498
+      ],
+      "hp": 1500,
+      "link": [
+        [
+          -6632,
+          -3592
+        ],
+        [
+          -6480,
+          -3545
+        ],
+        [
+          -6370,
+          -3530
+        ],
+        [
+          -6340.9,
+          -3548.7
+        ]
+      ],
+      "linkShare": 0.2
+    }
+  ],
   "spokenAt": {
     "main": "the bridge"
   }

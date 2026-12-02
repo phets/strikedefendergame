@@ -41,8 +41,9 @@ test('a house of 14 × 9 m, 9 m tall on the map: walls facing out, a gable roof 
   // Two storeys (eaves about 306.4 over the plinth), the ridge 4.5 m × tan(pitch, 39–51°) over them, its cap above.
   expect(top).toBeGreaterThan(309.6);
   expect(top).toBeLessThan(312.5);
-  // 126 m²: one chimney.
-  expect(s.chimneys.length).toBe(5);
+  // 126 m²: one chimney (x, y, z, turn, kind, house).
+  expect(s.chimneys.length).toBe(6);
+  expect(s.chimneys[5]).toBe(0);
 });
 
 test('a building by its area: a shed, a garage, a barn; an L-shaped outline built as two wings', () => {
@@ -57,4 +58,29 @@ test('a building by its area: a shed, a garage, a barn; an L-shaped outline buil
   // A star-shaped outline no few rectangles cover keeps its outline under a flat roof.
   const star = [...Array(10).keys()].flatMap(k => { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 6 : 15; return [r * Math.cos(a), r * Math.sin(a)]; });
   expect(houseShapes([{ ring: star, base: 0, top: 6 }], TRIM).counts).toEqual({ house_outline: 1 });
+});
+
+test('a house on a steep slope stands on a concrete-block terrace below its basement storey, not on a tall blank wall (the Ecker dam, 2026-12-01)', () => {
+  const trim: Trim = { ...TRIM, strips: [...TRIM.strips.filter(t => t.name !== 'wall_concrete_block'), { ...strip('wall_concrete_block'), u0: 0.5 }] };
+  // 14 × 9 m, its ground falling 11 m across its long side; and the same house on flat ground.
+  const slope = (x: number) => 300 + 0.8 * x, ring = rect(0, 0, 14, 9, 0);
+  const steep = houseShapes([{ ring, base: 294, top: 303, ground: { min: slope(-7), max: slope(7) } }], trim, 1985, x => slope(x));
+  const flat = houseShapes([{ ring, base: 300, top: 309, ground: { min: 300, max: 300 } }], trim, 1985, () => 300);
+  // Block standing more than a plinth's band (0.8 m) over the ground beside it: the terrace (the flat house is plaster).
+  const terrace = (s: ReturnType<typeof houseShapes>, ground: (x: number) => number) => { let n = 0, top = -Infinity; for (let k = 0; k < s.position.length / 3; k++) { const x = s.position[3 * k]!, y = s.position[3 * k + 1]!; if (s.rect[4 * k] === 0.5 && y > ground(x) + 1) { n++; top = Math.max(top, y); } } return { n, top }; };
+  const st = terrace(steep, slope);
+  expect(st.n).toBeGreaterThan(0);
+  // (Its top a storey under the ground floor: the highest ground and the plinth's 0.6 m, less 3 m.)
+  expect(st.top).toBeLessThanOrEqual(slope(7) + 0.6 - 3 + 1e-3);
+  expect(terrace(flat, () => 300).n).toBe(0);
+});
+
+test("every vertex knows its house, so the village can hide one house (its collapse stands in its place)", () => {
+  const s = houseShapes([{ ring: rect(0, 0, 14, 9, 0), base: 300, top: 309 }, { ring: rect(40, 0, 12, 10, 0.4), base: 300, top: 306 }], TRIM);
+  // (The house in the tint's fourth number: the mesh's vertex buffers are all used.)
+  expect(s.tint.length).toBe((s.position.length / 3) * 4);
+  const house = (k: number) => s.tint[4 * k + 3]!, n = s.position.length / 3;
+  expect([...new Set(Array.from({ length: n }, (_, k) => house(k)))].sort()).toEqual([0, 1]);
+  // (Each house's vertices are its own: the second's lie round x = 40, the first's round 0.)
+  for (let k = 0; k < n; k++) expect(Math.abs(s.position[3 * k]! - (house(k) === 1 ? 40 : 0))).toBeLessThan(12);
 });

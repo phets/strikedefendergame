@@ -1,26 +1,169 @@
 {
  "id": "c130",
- "source": "source/lowpoly_ac-130.glb",
- "length": 30.944,
+ "source": "source/c130_ioai.glb",
+ "length": 30.22,
  "nose": "-z",
  "axis": 0.4,
- "actions": [
-  "animation landing"
- ],
- "frame": 48,
- "hide": [
-  "Object_10"
- ],
- "nodes": {},
+ "nodes": {
+  "aileron_R": {
+   "source": "Meshes1991_WingLeft1Mtl_0",
+   "pivot": [
+    16.994,
+    1.207,
+    -0.151
+   ],
+   "xAxis": [
+    0.996,
+    0.0748,
+    0.0484
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     20
+    ]
+   }
+  },
+  "aileron_L": {
+   "source": "Meshes6121_WighRight1Mtl_0",
+   "pivot": [
+    -17.003,
+    1.207,
+    -0.144
+   ],
+   "xAxis": [
+    0.9939,
+    -0.0985,
+    -0.0497
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     20
+    ]
+   }
+  },
+  "elevator_R": {
+   "source": "Meshes11131_Meshes11131Mtl_0",
+   "pivot": [
+    4.416,
+    -11.986,
+    -0.444
+   ],
+   "xAxis": [
+    1.0,
+    -0.0095,
+    -0.0002
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     15
+    ]
+   }
+  },
+  "elevator_L": {
+   "source": "Meshes12121_Meshes3141Mtl_0",
+   "pivot": [
+    -4.416,
+    -11.999,
+    -0.432
+   ],
+   "xAxis": [
+    1.0,
+    0.0094,
+    0.0012
+   ],
+   "extras": {
+    "hingeLimits": [
+     -25,
+     15
+    ]
+   }
+  },
+  "rudder": {
+   "source": "Meshes3091_Meshes3091Mtl_0",
+   "pivot": [
+    -0.001,
+    -12.419,
+    3.225
+   ],
+   "xAxis": [
+    0.004,
+    -0.0313,
+    -0.9995
+   ],
+   "extras": {
+    "hingeLimits": [
+     -35,
+     35
+    ]
+   }
+  },
+  "prop_1": {
+   "source": "prop_1",
+   "pivot": "prop_1",
+   "xAxis": [
+    0,
+    1,
+    0
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  "prop_2": {
+   "source": "prop_2",
+   "pivot": "prop_2",
+   "xAxis": [
+    0,
+    1,
+    0
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  "prop_3": {
+   "source": "prop_3",
+   "pivot": "prop_3",
+   "xAxis": [
+    0,
+    1,
+    0
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  "prop_4": {
+   "source": "prop_4",
+   "pivot": "prop_4",
+   "xAxis": [
+    0,
+    1,
+    0
+   ],
+   "extras": {
+    "spin": "+X"
+   }
+  },
+  "canopy": {
+   "source": "canopy",
+   "extras": {
+    "canopy": "glass: its own blended material c130_glass"
+   }
+  }
+ },
  "levels": {
-  "near": 7000,
-  "middle": 1800,
-  "far": 400
+  "near": 40000,
+  "middle": 3500,
+  "far": 900
  },
  "minPart": {
   "near": 0.0,
-  "middle": 0.4,
-  "far": 1.2
+  "middle": 0.5,
+  "far": 4.5
  },
  "size": {
   "length": 29.79,
@@ -30,406 +173,30 @@
  "scheme": {
   "camo": [
    [
-    47,
-    61,
-    44
-   ],
-   [
-    74,
-    86,
-    58
+    30,
+    40,
+    30
    ],
    [
     58,
-    61,
-    61
+    70,
+    44
+   ],
+   [
+    54,
+    58,
+    60
    ]
   ],
   "camoScale": 0.08
  },
- "credit": "\"Lowpoly AC-130\" by SIpriv (sketchfab.com/S1Priv), CC BY 4.0, sketchfab.com/3d-models/lowpoly-ac-130-63238efa8edd4c5ca518cf8fa7f49747; gear up by its own clip, its gunship guns left out, repainted",
- "about": "C-130H Hercules (1985), a video game asset: the paratroopers' transport. SIpriv's AC-130 adopted untouched (source/), posed by its own landing clip at its end (gear up), its gunship's side guns left out, so it reads as a C-130H; scaled evenly by its span to the real 40.41 m. Packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. prop_1..prop_4 (left outboard to right outboard) spin about their own +X (extras.spin); each has a translucent disc, prop_N_disc, hidden by default, shown in place of the blades. One paint set in the period's European One wrap-around camouflage; the A-10's damage mask. size: the real aircraft in metres.",
- "cuts": [
-  {
-   "name": "aileron_R",
-   "view": "plan",
-   "poly": [
-    [
-     12.4,
-     -0.76
-    ],
-    [
-     19.2,
-     0.24
-    ],
-    [
-     19.2,
-     1.3
-    ],
-    [
-     12.4,
-     0.30000000000000004
-    ]
-   ],
-   "range": [
-    -0.8,
-    1.2
-   ],
-   "hinge": [
-    [
-     12.4,
-     0.30000000000000004,
-     0.2
-    ],
-    [
-     19.2,
-     1.3,
-     0.2
-    ]
-   ],
-   "limits": [
-    -25,
-    20
-   ]
-  },
-  {
-   "name": "aileron_L",
-   "view": "plan",
-   "poly": [
-    [
-     -12.4,
-     -0.76
-    ],
-    [
-     -19.2,
-     0.24
-    ],
-    [
-     -19.2,
-     1.3
-    ],
-    [
-     -12.4,
-     0.30000000000000004
-    ]
-   ],
-   "range": [
-    -0.8,
-    1.2
-   ],
-   "hinge": [
-    [
-     -19.2,
-     1.3,
-     0.2
-    ],
-    [
-     -12.4,
-     0.30000000000000004,
-     0.2
-    ]
-   ],
-   "limits": [
-    -25,
-    20
-   ]
-  },
-  {
-   "name": "elevator_R",
-   "view": "plan",
-   "poly": [
-    [
-     1.0,
-     -13.72
-    ],
-    [
-     8.4,
-     -12.76
-    ],
-    [
-     8.4,
-     -11.549999999999999
-    ],
-    [
-     1.0,
-     -12.51
-    ]
-   ],
-   "range": [
-    -0.6,
-    0.5
-   ],
-   "hinge": [
-    [
-     1.0,
-     -12.51,
-     -0.1
-    ],
-    [
-     8.4,
-     -11.549999999999999,
-     -0.1
-    ]
-   ],
-   "limits": [
-    -25,
-    15
-   ]
-  },
-  {
-   "name": "elevator_L",
-   "view": "plan",
-   "poly": [
-    [
-     -1.0,
-     -13.72
-    ],
-    [
-     -8.4,
-     -12.76
-    ],
-    [
-     -8.4,
-     -11.549999999999999
-    ],
-    [
-     -1.0,
-     -12.51
-    ]
-   ],
-   "range": [
-    -0.6,
-    0.5
-   ],
-   "hinge": [
-    [
-     -8.4,
-     -11.549999999999999,
-     -0.1
-    ],
-    [
-     -1.0,
-     -12.51,
-     -0.1
-    ]
-   ],
-   "limits": [
-    -25,
-    15
-   ]
-  },
-  {
-   "name": "rudder",
-   "view": "side",
-   "poly": [
-    [
-     -15.45,
-     0.6
-    ],
-    [
-     -14.25,
-     0.6
-    ],
-    [
-     -13.75,
-     5.5
-    ],
-    [
-     -14.85,
-     5.5
-    ]
-   ],
-   "range": [
-    -0.45,
-    0.45
-   ],
-   "hinge": [
-    [
-     0,
-     -13.75,
-     5.5
-    ],
-    [
-     0,
-     -14.25,
-     0.6
-    ]
-   ],
-   "limits": [
-    -35,
-    35
-   ]
-  },
-  {
-   "name": "prop_1",
-   "view": "plan",
-   "poly": [
-    [
-     -12.72,
-     5.06
-    ],
-    [
-     -9.92,
-     5.06
-    ],
-    [
-     -9.92,
-     5.42
-    ],
-    [
-     -12.72,
-     5.42
-    ]
-   ],
-   "range": [
-    -2.2,
-    0.6
-   ],
-   "hinge": [
-    [
-     -11.32,
-     5.0,
-     -0.78
-    ],
-    [
-     -11.32,
-     5.36,
-     -0.78
-    ]
-   ],
-   "extras": {
-    "spin": "+X"
-   }
-  },
-  {
-   "name": "prop_2",
-   "view": "plan",
-   "poly": [
-    [
-     -7.51,
-     5.06
-    ],
-    [
-     -4.710000000000001,
-     5.06
-    ],
-    [
-     -4.710000000000001,
-     5.42
-    ],
-    [
-     -7.51,
-     5.42
-    ]
-   ],
-   "range": [
-    -2.2,
-    0.6
-   ],
-   "hinge": [
-    [
-     -6.11,
-     5.0,
-     -0.78
-    ],
-    [
-     -6.11,
-     5.36,
-     -0.78
-    ]
-   ],
-   "extras": {
-    "spin": "+X"
-   }
-  },
-  {
-   "name": "prop_3",
-   "view": "plan",
-   "poly": [
-    [
-     4.710000000000001,
-     5.06
-    ],
-    [
-     7.51,
-     5.06
-    ],
-    [
-     7.51,
-     5.42
-    ],
-    [
-     4.710000000000001,
-     5.42
-    ]
-   ],
-   "range": [
-    -2.2,
-    0.6
-   ],
-   "hinge": [
-    [
-     6.11,
-     5.0,
-     -0.78
-    ],
-    [
-     6.11,
-     5.36,
-     -0.78
-    ]
-   ],
-   "extras": {
-    "spin": "+X"
-   }
-  },
-  {
-   "name": "prop_4",
-   "view": "plan",
-   "poly": [
-    [
-     9.92,
-     5.06
-    ],
-    [
-     12.72,
-     5.06
-    ],
-    [
-     12.72,
-     5.42
-    ],
-    [
-     9.92,
-     5.42
-    ]
-   ],
-   "range": [
-    -2.2,
-    0.6
-   ],
-   "hinge": [
-    [
-     11.32,
-     5.0,
-     -0.78
-    ],
-    [
-     11.32,
-     5.36,
-     -0.78
-    ]
-   ],
-   "extras": {
-    "spin": "+X"
-   }
-  }
- ],
+ "credit": "\"FAB 2471 C-130 Hercules-Free\" by ioai25312 (sketchfab.com/ioai25312), CC BY 4.0, sketchfab.com/3d-models/fab-2471-c-130-hercules-free-f5fae27c4270472fac399055699facb4; the gear left out, its textures high-passed (source/, tools/prep_source.py); repainted",
+ "about": "C-130H Hercules (1985), a video game asset: the paratroopers' transport. ioai25312's C-130 adopted (source/, CC BY 4.0: its gear left out, its textures high-passed, tools/prep_source.py), its control surfaces and propellers its own separate parts; scaled evenly by its span to the real 40.41 m. Packed in the A-10's format: levels near, middle and far, the same pivots in each. Hinged nodes turn about their own +X, positive trailing edge down (the rudder: trailing edge left), within extras.hingeLimits. prop_1..prop_4 (left outboard to right outboard) spin about their own +X (extras.spin); each has a translucent disc, prop_N_disc, hidden by default, shown in place of the blades. One paint set in the period's European One wrap-around camouflage; the A-10's damage mask. size: the real aircraft in metres.",
  "discs": [
   {
    "name": "prop_1_disc",
    "node": "prop_1",
-   "radius": 1.32,
+   "radius": 2.03,
    "plane": "yz",
    "offset": [
     0.02,
@@ -440,7 +207,7 @@
   {
    "name": "prop_2_disc",
    "node": "prop_2",
-   "radius": 1.32,
+   "radius": 2.03,
    "plane": "yz",
    "offset": [
     0.02,
@@ -451,7 +218,7 @@
   {
    "name": "prop_3_disc",
    "node": "prop_3",
-   "radius": 1.32,
+   "radius": 2.03,
    "plane": "yz",
    "offset": [
     0.02,
@@ -462,7 +229,7 @@
   {
    "name": "prop_4_disc",
    "node": "prop_4",
-   "radius": 1.32,
+   "radius": 2.03,
    "plane": "yz",
    "offset": [
     0.02,
@@ -471,20 +238,86 @@
    ]
   }
  ],
- "kinds": {
-  "material_0": "glass",
-  "material_1": "paint",
-  "material_2": "paint",
-  "material_4": "paint",
-  "material_5": "paint",
-  "material_6": "black"
- },
  "nodesAbout": {
-  "fuselage": "everything fixed: fuselage, wing, nacelles, fuel tanks, fin and tailplane, gear (up)",
+  "fuselage": "everything fixed: fuselage, wing, flaps, nacelles, fuel tanks, fin and tailplane, the gear doors closed",
   "aileron_L, aileron_R": "outboard of the outer engines, about their own +X",
   "elevator_L, elevator_R": "the tailplane's trailing edge",
   "rudder": "the fin's trailing edge",
   "prop_1..prop_4": "the four-bladed propellers, spinning about their own +X (forward)",
-  "prop_N_disc": "translucent discs (c130_disc.png), children of the propellers, hidden by default (extras.hiddenByDefault)"
+  "prop_N_disc": "translucent discs (c130_disc.png), children of the propellers, hidden by default (extras.hiddenByDefault)",
+  "canopy": "the cockpit's window panes (windscreen, side and eyebrow windows), its own blended material c130_glass; the cockpit (its own, dark grey) and the two pilots added under it are on the fuselage"
+ },
+ "inGameFrame": true,
+ "kindsLike": {
+  "Glass": "glass"
+ },
+ "weld": {
+  "middle": 0.05,
+  "far": 0.35
+ },
+ "atlas": "shared",
+ "weightedNormals": true,
+ "sharpAngle": 30,
+ "bakeApart": [
+  "prop_1",
+  "prop_2",
+  "prop_3",
+  "prop_4"
+ ],
+ "glass": {
+  "node": "canopy",
+  "colour": [
+   0.04,
+   0.06,
+   0.08,
+   0.3
+  ],
+  "roughness": 0.04
+ },
+ "kinds": {
+  "Meshes3941Mtl": "cockpit",
+  "Meshes4721Mtl": "paint",
+  "Meshes4421Mtl": "paint",
+  "pilot_suit": "suit",
+  "pilot_helmet": "helmet",
+  "pilot_visor": "visor",
+  "cockpit_dark": "cockpit"
+ },
+ "kindColours": {
+  "cockpit": [
+   56,
+   58,
+   60,
+   0.8
+  ],
+  "suit": [
+   86,
+   92,
+   62,
+   0.85
+  ],
+  "helmet": [
+   196,
+   198,
+   194,
+   0.35
+  ],
+  "visor": [
+   16,
+   18,
+   22,
+   0.08
+  ]
+ },
+ "grain": 0.0,
+ "chips": 0.15,
+ "grime": 0.0,
+ "detail": [
+  0.7,
+  1.0
+ ],
+ "normalStrength": 0.05,
+ "texelBoost": {
+  "cockpit": 0.1
  }
 }

@@ -20,7 +20,9 @@ import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
 import { LAND, type Area } from '../../area/area';
-import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
+import { houseStages, type StagePose } from '../destruction/houseStages';
+import { houseFlames, type FirePoint } from '../units/houseFlames';
+import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
 import type { Place } from './patchFiles';
 import { lookScene } from './lookScene';
@@ -34,6 +36,9 @@ import { aaReach } from '../units/aaReach';
 import { unitFire } from '../units/unitFire';
 import type { FxExtra } from '../units/flightFx';
 import type { LoosePuff } from '../units/smoke';
+import { bridgeSpans } from '../destruction/bridgeSpans';
+import { paintRoad } from '../ground/hardEdges';
+import { pontoonBridges } from '../units/pontoons';
 import { booms } from '../units/booms';
 import { setFxSun } from '../units/blast/gpuFx';
 import { blastSheets } from '../units/blast/blasts';
@@ -63,6 +68,12 @@ interface RendererSettings { shadows: boolean; tone: THREE.ToneMapping; exposure
 
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
+/** No building brought down (a snapshot without its fallen). */
+const NO_FALLEN: readonly FallenPose[] = [];
+/** No building damaged (a snapshot without its stages). */
+const NO_STAGED: readonly StagePose[] = [];
+/** No house burning in its own flames. */
+const NO_FIRES: readonly FirePoint[] = [];
 /** The camera's least height over the ground under it, m (the stand-in view's). */
 const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
@@ -72,6 +83,9 @@ const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
 const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
 /** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
 const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
+/** `?scorchOff`: the woods' scorch never stamped (its cost measured apart from the bursts'). */
+const SCORCH_OFF = new URLSearchParams(globalThis.location?.search ?? '').has('scorchOff');
+
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
 
@@ -198,14 +212,17 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   for (const o of options.propParts ?? []) props.add(o);
   const inPatch = (x: number, y: number) => x >= patch.box.x0 && y >= patch.box.y0 && x <= patch.box.x0 + patch.box.size && y <= patch.box.y0 + patch.box.size;
   /** The drawn ground's height: the patch's surface on it, the area's grid round it. */
-  const heightAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  // (The drawn ground, and over a pontoon bridge its deck: what crosses rides on it, pontoons.ts.)
+  const groundAt = (x: number, y: number) => (inPatch(x, y) ? look.surfaceAt(x, y) : area.heightAt(x, y));
+  let deckAt: (x: number, y: number) => number | null = () => null;
+  const heightAt = (x: number, y: number) => deckAt(x, y) ?? groundAt(x, y);
   // The marks' ground (their faint test under trees and roofs), a slice a frame behind another screen.
   if (look.marks) await look.marks.layer.setGround(heightAt, step ?? undefined);
   // The anti-aircraft vehicles (the balance table's types with an `aa`): their highlight their own colour.
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
   // (Each file named whole, so the build finds and bundles it.)
-  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href };
+  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href, uaz: new URL('../../../packed/vehicles/uaz.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
@@ -218,6 +235,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
   // and smoke.ts.
   const fire = unitFire();
+  // The houses' damage stages short of their fall: soot, fire in the windows, smoke from the roof (houseStages.ts).
+  // (The smoke from a staged house's roof hole, and no glow of its own where its flames burn: houseFlames.ts.)
+  const opening = (k: number) => { const o = look.collapses?.openingOf(k); return o ? { x: o.x, y: o.y, roof: Math.max(0, o.z - heightAt(o.x, o.y)) } : null; };
+  const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => opening(k) ?? look.houseAt(k), hasFlames: k => !!look.collapses?.openingOf(k) });
+  const sheets = await blastSheets(renderer), flames = houseFlames(scene, sheets.flame), allFires: FirePoint[] = [];
+  /** The buildings fallen, by index (made again only when the snapshot's list changes). */
+  let fallenFor: readonly FallenPose[] | null = null;
+  const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
   // A gun pass's muzzle flash and rounds (the A-10's dive: src/game/drawnPass.ts).
   const guns = gunFire();
   const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
@@ -258,6 +283,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
   report.hit = () => { mood.hit = 1; };
+  // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
+  report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
+  /** How many of the battle's fallen buildings the landmarks have been told of. */
+  let landmarksSeen = 0;
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
@@ -269,7 +298,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (Water by the area's land classes, the rules' own grid: a blast or a piece there makes spray or sinks, never burns.)
   const isWater = (x: number, y: number) => { const c = area.classAt(x, y); return c === LAND.lake || c === LAND.sea || c === LAND.pond; };
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
-  const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
+  const boom = booms(scene, heightAt, sheets, isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
+  // The battle's destructible bridges as structures, standing or fallen (bridgeSpans.ts), the road paint under their decks
+  // left out (hardEdges.ts).
+  const spans = bridgeSpans(scene, new URL('../../../packed/landmarks', import.meta.url).href, paintRoad);
+  // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
+  const pontoons = pontoonBridges(scene, groundAt, isWater);
+  deckAt = pontoons.deckAt;
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)
@@ -626,8 +661,27 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       setMood(s, now);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
+      // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
+      look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position, s.staged ?? NO_STAGED);
+      spans.sync(s.bridges, s.bridgesDown, s.clock.time);
+      pontoons.sync(s.crossings, s.clock.time);
+      if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
+      eyeAt.x = cam.position.x; eyeAt.y = -cam.position.z;
+      houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
+      // (Their smoke with the posts': the list is made afresh each frame by updatePosts.)
+      for (const sg of houseDamage.signals) postSignals.push(sg);
+      // (The houses' fires and the strikes' ground fires, one layer of flames.)
+      allFires.length = 0;
+      for (const f of look.collapses?.fires ?? NO_FIRES) allFires.push(f);
+      for (const f of boom.fires) allFires.push(f);
+      flames.update(allFires, performance.now() / 1000, cam);
+      // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
+      const fallenNow = s.fallen ?? NO_FALLEN;
+      if (fallenNow.length < landmarksSeen) look.standLandmarks();
+      for (let k = Math.min(landmarksSeen, fallenNow.length); k < fallenNow.length; k++) look.fellLandmark(fallenNow[k]!.index, fallenNow[k]!.t);
+      landmarksSeen = fallenNow.length;
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []));
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
       // (For the checks: the smoke screens standing, and the first one's centre.)
       (report as Record<string, unknown>).screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
@@ -645,6 +699,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       }
       // (No sphere of a flash: the explosions draw theirs.)
       marks.update(theirs, [], s.marks, s.clock.time, perPx);
+      // (The woods scorched by the landed bursts: the picture only, from the same record, so a replay draws the same.)
+      if (!SCORCH_OFF) look.scorch?.sync(s.marks);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);
@@ -719,6 +775,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       hit?.remove();
       fx.dispose();
       boom.dispose();
+      pontoons.dispose();
       bits.dispose();
       if (isOwn) renderer.dispose();
     },

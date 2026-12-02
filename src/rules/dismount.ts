@@ -26,10 +26,11 @@ export function dismountSquads(s: Battle, b: Balance, place: (v: Vehicle) => XY,
     const squad = b.types[v.type]?.dismount;
     if (!squad || v.hp <= 0 || v.along < 0 || v.isEmptied || v.at) continue;
     const at = place(v);
+    // (The distance first, the free check only for the few near: a town has hundreds of places.)
     const near = b.spots
-      .filter(sp => sp.kind === 'building' && isFree(sp.id))
+      .filter(sp => sp.kind === 'building' && Math.abs(sp.x - at.x) <= squad.spread && Math.abs(sp.y - at.y) <= squad.spread)
       .map(sp => ({ sp, d: Math.hypot(sp.x - at.x, sp.y - at.y) }))
-      .filter(q => q.d <= squad.spread)
+      .filter(q => q.d <= squad.spread && isFree(q.sp.id))
       .sort((p, q) => p.d - q.d || (p.sp.id < q.sp.id ? -1 : 1))
       .slice(0, squad.count);
     if (!near.length || near[0]!.d > squad.reach) continue;

@@ -24,7 +24,11 @@
  * - `caller`: plays as `careful` and calls the next wave early whenever the call is open (src/rules/earlyCall.ts).
  *
  * Any of them may also chase a mission's stars (`chase`, before `play`): it calls early for a star that counts calls,
- * and lets the waves pile up for a star that counts waves at once.
+ * and lets the waves pile up for a star that counts waves at once. And any of them may spare the town (`play`'s
+ * `spare`, for a mission with the spare-the-town star): it never orders a strike one of whose hits could reach an empty
+ * house standing (src/rules/buildings.ts; a house is empty when neither a nest nor our team has held it), trying its
+ * other ways of laying it first and holding it when none is clear, so it kills less, as a player sparing the town
+ * does.
  *
  * Pure and seeded like the rules; used by tools/economy.ts and the tests.
  *
@@ -34,8 +38,10 @@ import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, se
 import { callEarly } from './earlyCall';
 import type { Condition } from './stars';
 import type { Tally } from './tally';
-import { isFree } from './ground';
-import { offset, sizeOf } from './pattern';
+import { isFree, isHeld } from './ground';
+import { aimsOf, layPattern, offset, sizeOf, type XY } from './pattern';
+import { isStanding } from './buildings';
+import { createRng } from './rng';
 import { placeAlong } from './road';
 
 /** A way to play. */
@@ -44,51 +50,81 @@ export type Strategy = 'idle' | 'careful' | 'greedy' | 'aaFirst' | 'defender' | 
 /** The running vehicles on the map. */
 const running = (s: Battle) => s.vehicles.filter(v => v.hp > 0 && v.along > 0);
 
+/** How a bot orders: through the rules (orderStrike), or, sparing the town, only a strike none of whose hits could
+ * reach an empty house standing. */
+type Order = (a: AssetSpec, w: WeaponSpec, start: XY, end: XY, dry?: boolean) => boolean;
+
+/** Whether `w` of `a` laid from `start` to `end` could reach an empty house standing: each hit's area (its radius, and
+ * its scatter on top) against each house's footprint (its reach). A guided weapon bursts on its vehicle, at `start`; a
+ * drop and a weapon that never hurts a building (its structure factor 0) reach none. The seeded spread a cluster or a
+ * salvo has is drawn once here, so the bot's answer is the same every time. */
+export function reachesEmptyHouse(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY): boolean {
+  const list = s.cfg.structures;
+  if (!list?.length || w.drop || (!w.blast && (w.structure ?? 1) <= 0)) return false;
+  const aims = w.guided ? [start] : aimsOf(w.pattern, layPattern(w.pattern, start, end, approachOf(a)), createRng(1));
+  // (A blast reaches as far as its last ring, src/rules/buildings.ts; but a salvo's or a cluster's real spread is the
+  // battle's own draw, not this one, so the weapon's radius stays the least it looks.)
+  const r = Math.max(w.radius, w.blast ? w.blast[w.blast.length - 1]!.m : 0) + w.scatter;
+  // (The distance first: of a patch's thousand houses only a few are near the hits.)
+  for (const st of list) {
+    if (!aims.some(p => Math.abs(p.x - st.x) < r + st.reach && Math.abs(p.y - st.y) < r + st.reach && Math.hypot(p.x - st.x, p.y - st.y) < r + st.reach)) continue;
+    if (isStanding(list, s.wrecks, st.index) && !isHeld(s, s.cfg, st.index)) return true;
+  }
+  return false;
+}
+
 /** Orders `w` of `a` drawn over where `v` will be when its hits land, along its road; a barrage centred on it (its
- * pillbox starts at the press, so the press goes half its length back along the road, as a player would lay it). */
-function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
+ * pillbox starts at the press, so the press goes half its length back along the road, as a player would lay it). Laid
+ * the other way along the road when that way is refused (sparing the town). */
+function strikeAt(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle, order: Order): boolean {
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
   const p = seenIn(s, b, v, t - 2), q = seenIn(s, b, v, t + 6);
-  if (w.pattern.shape !== 'barrage') return orderStrike(s, a, w, p, q);
+  if (w.pattern.shape !== 'barrage') return order(a, w, p, q) || (!w.guided && order(a, w, q, p));
   const at = seenIn(s, b, v, t), d = Math.hypot(q.x - p.x, q.y - p.y), heading = d > 1 ? Math.atan2(q.x - p.x, q.y - p.y) : approachOf(a);
   const from = offset(at, heading, -w.pattern.length / 2, 0);
-  return orderStrike(s, a, w, from, offset(from, heading, w.pattern.length, 0));
+  return order(a, w, from, offset(from, heading, w.pattern.length, 0));
 }
 
 /** A line weapon (a strafe, a stick, a cluster, a barrage) laid along the column behind `v`, at its least length: from where `v`
  * will be when the hits land back along its road, over the vehicles following it (the lesson of a road a column
  * cannot leave: chapter 2's SPIT). Another weapon as strikeReading. */
-function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
+function strikeAlong(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle, order: Order): boolean {
   const shape = w.pattern.shape;
-  if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster' && shape !== 'barrage')) return strikeReading(s, b, a, w, v);
+  if (w.guided || (shape !== 'strafe' && shape !== 'stick' && shape !== 'cluster' && shape !== 'barrage')) return strikeReading(s, b, a, w, v, order);
   const t = w.toImpact, back = sizeOf(w.pattern) / Math.max(1, b.column.speed);
-  return orderStrike(s, a, w, seenIn(s, b, v, t), seenIn(s, b, v, t - back));
+  return order(a, w, seenIn(s, b, v, t), seenIn(s, b, v, t - back));
 }
 
 /** Like strikeAt, but drawn the way the warning says costs the aircraft least (a player reading the hot line): a
  * missile's approach from one of eight directions, bombs along the road either way or across it. */
-function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle): boolean {
-  if (!a.pass) return strikeAt(s, b, a, w, v);
+function strikeReading(s: Battle, b: Balance, a: AssetSpec, w: WeaponSpec, v: Vehicle, order: Order): boolean {
+  if (!a.pass) return strikeAt(s, b, a, w, v, order);
   const t = w.guided ? w.guided.lead + w.guided.standOff / w.guided.speed : w.toImpact;
   const p = seenIn(s, b, v, t), q = seenIn(s, b, v, t + 6), along = Math.atan2(q.x - p.x, q.y - p.y);
   const headings = w.guided ? Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4) : [along, along + Math.PI, along + Math.PI / 2, along - Math.PI / 2];
   let best: { from: { x: number; y: number }; to: { x: number; y: number }; loss: number } | null = null;
   for (const h of headings) {
     const L = w.guided ? 100 : 160, from = w.guided ? { x: p.x, y: p.y } : { x: p.x - Math.sin(h) * L / 2, y: p.y - Math.cos(h) * L / 2 };
-    const to = { x: from.x + Math.sin(h) * L, y: from.y + Math.cos(h) * L }, f = forecastPass(s, b, a, w, from, to);
+    const to = { x: from.x + Math.sin(h) * L, y: from.y + Math.cos(h) * L };
+    // (Sparing the town: a way that would reach an empty house is no way.)
+    if (!order(a, w, from, to, true)) continue;
+    const f = forecastPass(s, b, a, w, from, to);
     // Never a pass the warning shows as a cross (shot down): a player would not fly it.
     if (f && !f.isDown && (!best || f.loss < best.loss)) best = { from, to, loss: f.loss };
   }
-  return best ? orderStrike(s, a, w, best.from, best.to) : false;
+  return best ? order(a, w, best.from, best.to) : false;
 }
 
-/** One decision, made once a second: strikes with every asset ready, then the shopping. */
-export function play(s: Battle, b: Balance, given: Strategy): void {
+/** One decision, made once a second: strikes with every asset ready, then the shopping. With `spare`, it spares the
+ * town: no strike that could reach an empty house standing (reachesEmptyHouse). */
+export function play(s: Battle, b: Balance, given: Strategy, spare = false): void {
   if (given === 'idle') return;
   if (given === 'unitsOnly') { dropTeams(s, b, 0); return; }
   if (given === 'defender') dropTeams(s, b, 200);
   if (given === 'caller') callEarly(s, b);
   const how = given === 'defender' ? 'aaFirst' : given === 'caller' ? 'careful' : given, isLiner = given === 'liner';
+  // How it orders: `dry`, only whether it may (the way a reading bot weighs its approaches).
+  const order = (a: AssetSpec, w: WeaponSpec, start: XY, end: XY, dry = false): boolean => (spare && reachesEmptyHouse(s, a, w, start, end) ? false : dry || orderStrike(s, a, w, start, end));
   const enemies = running(s);
   // The lead: the foremost driving vehicle; a nest (src/rules/dismount.ts) only once none drives.
   const aa = enemies.filter(v => typeOf(b, v).aa), lead = [...enemies].sort((p, q) => Number(!!p.at) - Number(!!q.at) || q.along - p.along)[0];
@@ -98,14 +134,14 @@ export function play(s: Battle, b: Balance, given: Strategy): void {
     if ((how === 'careful' || how === 'aaFirst' || isLiner) && aa.length) {
       // The anti-aircraft first: artillery (nothing can shoot it) or a missile (from stand-off).
       const w = has(a.weapon) && (a.weapon.guided || a.weapon.pattern.shape === 'salvo' || a.weapon.pattern.shape === 'barrage') ? a.weapon : null;
-      if (w && (how === 'aaFirst' || isLiner ? strikeReading(s, b, a, w, aa[0]!) : strikeAt(s, b, a, w, aa[0]!))) continue;
+      if (w && (how === 'aaFirst' || isLiner ? strikeReading(s, b, a, w, aa[0]!, order) : strikeAt(s, b, a, w, aa[0]!, order))) continue;
       // Careful: an aircraft with no answer to them waits rather than flies into them; aaFirst flies at once.
       if (how === 'careful' && a.pass) continue;
     }
     if (!lead) continue;
     // (A missile that takes only anti-aircraft has nothing to do on the lead.)
     const w = has(a.weapon) && a.weapon.guided?.only !== 'aa' ? a.weapon : null;
-    if (w) { if (isLiner) strikeAlong(s, b, a, w, lead); else if (how === 'aaFirst') strikeReading(s, b, a, w, lead); else strikeAt(s, b, a, w, lead); }
+    if (w) { if (isLiner) strikeAlong(s, b, a, w, lead, order); else if (how === 'aaFirst') strikeReading(s, b, a, w, lead, order); else strikeAt(s, b, a, w, lead, order); }
   }
   const shop = shopOf(b);
   if (how === 'greedy') {

@@ -44,7 +44,7 @@ function hit(s: Battle, id: string, v: Vehicle): void {
 describe('the tally: a battle watched from outside its step', () => {
   it('starts with a full hold and nothing counted', () => {
     const t = newTally(newBattle([route], T, 1));
-    expect(t).toMatchObject({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, strikes: [], open: 0 });
+    expect(t).toMatchObject({ hold: 100, entered: 0, downed: 0, aaLongest: 0, tempo: 0, spent: 0, early: 0, overlap: 0, razed: 0, strikes: [], open: 0 });
     expect(strikesOf(t, 1)).toBe(0);
   });
 

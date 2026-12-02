@@ -12,6 +12,7 @@
 import type { XY } from './pattern';
 import type { Balance, Battle, Vehicle } from './battle';
 import type { Route } from './road';
+import { isStanding, wearBuilding, stageBookOf } from './buildings';
 
 /** A shot of one of our units, for the picture: the unit, the vehicle it fired at, when (game time, s). */
 export interface UnitShot { unit: string; target: string; t: number }
@@ -98,15 +99,50 @@ export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glid
   else (s.chutes ??= []).push({ x: p.x, y: p.y, t: s.time });
 }
 
+/** Each spots list's spots by id, made once a list (the rules look a spot up many times a step). */
+const spotMaps = new WeakMap<readonly Spot[], Map<string, Spot>>();
+
+/** Spot `id` of `spots`, or undefined. */
+export function spotOf(spots: readonly Spot[] | undefined, id: string): Spot | undefined {
+  if (!spots) return undefined;
+  let m = spotMaps.get(spots);
+  if (!m) spotMaps.set(spots, (m = new Map(spots.map(q => [q.id, q]))));
+  return m.get(id);
+}
+
 /** A unit's place (its spot's middle). */
-export const unitPlace = (b: Balance, u: Unit): XY => { const p = b.spots!.find(q => q.id === u.spot)!; return { x: p.x, y: p.y }; };
+export const unitPlace = (b: Balance, u: Unit): XY => { const p = spotOf(b.spots, u.spot)!; return { x: p.x, y: p.y }; };
 
 /** Whether a unit is in place and standing (it fights and can be hit). */
 export const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
 
 /** Whether spot `id` is free: no unit of ours standing on it or on its way to it, and no enemy nest in it
  * (src/rules/dismount.ts). */
-export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.spot === id && u.hp > 0) && !s.vehicles.some(v => v.spot === id && v.hp > 0);
+export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.spot === id && u.hp > 0) && !s.vehicles.some(v => v.spot === id && v.hp > 0) && isSpotStanding(s, id);
+
+/** Whether spot `id`'s building still stands (src/rules/buildings.ts): a destroyed building is no one's place. A spot
+ * without a known building always stands. */
+export function isSpotStanding(s: Battle, id: string): boolean {
+  const sp = spotOf(s.cfg.spots, id);
+  return sp?.building === undefined || isStanding(s.cfg.structures, s.wrecks, sp.building);
+}
+
+/** Whether building `index` has held an enemy nest or our team, standing or not (a house never held is empty: the
+ * spare-the-town star counts the empty ones destroyed; a nest knocked out by the salvo that then levels its house
+ * still made it the nest's house). Both stay in the battle's lists once down. */
+export function isHeld(s: Battle, b: Balance, index: number): boolean {
+  const spots = (b.spots ?? []).filter(sp => sp.building === index).map(sp => sp.id);
+  return spots.some(id => s.units.some(u => u.spot === id) || s.vehicles.some(v => v.spot === id));
+}
+
+/** Buildings `indices` just destroyed (src/rules/buildings.ts): the enemy nest in one dies, knocked out by `by` (the
+ * battle pays it through `knockOut`), and our team in one is lost. */
+export function collapseHouses(s: Battle, b: Balance, indices: readonly number[], by: string, knockOut: (v: Vehicle) => void): void {
+  const spots = new Set((b.spots ?? []).filter(sp => sp.building !== undefined && indices.includes(sp.building)).map(sp => sp.id));
+  if (!spots.size) return;
+  for (const v of s.vehicles) if (v.spot && spots.has(v.spot) && v.hp > 0) { v.hp = 0; v.by = by; knockOut(v); }
+  for (const u of s.units) if (spots.has(u.spot)) u.hp = 0;
+}
 
 /** Places a unit of type `row` on spot `spot` if the money is there, the spot is free and fits it: it arrives after
  * its row's delay. False (and nothing done) otherwise, or once the battle is lost. */
@@ -164,6 +200,9 @@ export function groundFire(s: Battle, b: Balance, place: (v: Vehicle) => XY, kno
     if (!u) continue;
     v.reloadAt = s.time + g.reload;
     u.hp = Math.max(0, u.hp - g.damage);
+    // The house it holds wears down under the fire (src/rules/buildings.ts), and its fall takes the team with it.
+    const house = spotOf(b.spots, u.spot)?.building;
+    if (house !== undefined && s.cfg.buildings && wearBuilding(s.cfg.structures, s.wrecks, s.fallen, s.time, house, g.damage * s.cfg.buildings.fireShare, stageBookOf(s))) collapseHouses(s, b, [house], v.id, () => {});
   }
 }
 

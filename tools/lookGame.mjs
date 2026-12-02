@@ -5,12 +5,12 @@
 // script answers the page's fetches for them from there. Needs packed/ (npm run pack:assets). The first chapter's area
 // rides in the payload read at the start; every other area in a payload of its own, read only when a page plays it
 // (src/area/areaFiles.ts), so a second chapter costs Geisa's start nothing but the file's size.
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
-import { missingHere } from './packedNames.mjs';
+import { missingHere, unloadedHere } from './packedNames.mjs';
 
 const OUT = 'dist/look-game-build';
 // The packed files the code names that this checkout lacks (packed/ is not in git: a builder's may be older than the
@@ -21,6 +21,18 @@ const OUT = 'dist/look-game-build';
   if (missing.length) {
     console.error(`look game: ${missing.length} packed file(s) the game names are missing here: ${missing.join(', ')}.
 Run npm run pack:copy -- <a checkout that has them>, or npm run pack:assets (needs toktx).`);
+    process.exit(1);
+  }
+}
+// Every area a chapter plays has its sand table's baked picture (packed/relief/<area>.ktx2 and .json, from
+// assets/relief by npm run pack:assets): the code finds them by folder, not by name, so a missing one was not caught
+// above, and the table quietly fell back to the old plaster paint (the Harz's, 2026-12-01).
+{
+  const outer = JSON.parse(readFileSync('src/missions/outer.json', 'utf8')).chapters.map(c => JSON.parse(readFileSync(`src/missions/${c}/chapter.json`, 'utf8')).area);
+  const lacking = [...new Set(outer)].flatMap(a => ['ktx2', 'json'].map(e => `packed/relief/${a}.${e}`)).filter(f => !existsSync(f));
+  if (lacking.length) {
+    console.error(`look game: the sand table's baked pictures are missing here: ${lacking.join(', ')}.
+Run npm run pack:assets (needs toktx), or npm run pack:copy -- <a checkout that has them>.`);
     process.exit(1);
   }
 }
@@ -69,7 +81,10 @@ const add = (key, path) => {
 };
 // (Emitted files by their hashed names alone: the page names them beside its script, wherever it is opened.)
 for (const p of walk(join(OUT, 'assets'))) if (!p.endsWith('.js')) add(relative(join(OUT, 'assets'), p), p);
-for (const p of walk('packed')) add(relative('.', p).replaceAll('\\', '/'), p);
+// (Never a packed file no code loads: a checkout packed by an older pack.ts may still hold one; tools/packedNames.mjs.)
+const packedFiles = walk('packed').map(p => [relative('.', p).split(sep).join('/'), p]);
+const unloaded = new Set(unloadedHere(packedFiles.map(([k]) => k).filter(k => /\.(?:glb|ktx2)$/.test(k))));
+for (const [k, p] of packedFiles) if (!unloaded.has(k)) add(k, p);
 for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) add(`basis/${f}`, join('node_modules/three/examples/jsm/libs/basis', f));
 add('houses/trim.json', 'assets/houses/trim.json');
 

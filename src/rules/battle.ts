@@ -17,11 +17,13 @@ import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern'
 import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
 import { dismountSquads, type DismountSpec } from './dismount';
 import { isInSmoke, setOffSmoke, type Smoke, type SmokeSpec } from './smoke';
-import { dropTargets, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
+import { collapseHouses, dropTargets, isHeld, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
 import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
 import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
+import { afterFall, hurtBridges, throughSlow, type BridgeSpec, type Crossing } from './bridges';
+import { hurtBuildings, stageBookOf, type BlastRing, type BuildingsSpec, type Fallen, type Staged, type Structure, type Wrecks } from './buildings';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
  * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
@@ -41,7 +43,13 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   picks?: number;
   /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
    * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
-  drop?: DropSpec }
+  drop?: DropSpec;
+  /** Its share of its damage that a building takes (src/rules/buildings.ts; the owner's destruction rule of
+   * 2026-12-01): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
+  structure?: number;
+  /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing; the owner, 2026-12-02):
+   * when given, each of its hits takes these rings in place of its radius, damage and structure factor. */
+  blast?: BlastRing[] }
 
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
 export interface DropSpec { row: string; glide: number; cost: number }
@@ -170,6 +178,16 @@ export interface Balance {
    * spots move to the mission's files with the outer loop). */
   units?: UnitRow[];
   spots?: Spot[];
+  /** The buildings' numbers (src/rules/buildings.ts), and the battle's own buildings: every building of its mission's
+   * patch, set at its start (src/rules/mission.ts startMission; the page: src/game/app.ts). */
+  buildings?: BuildingsSpec;
+  structures?: Structure[];
+  /** The mission's destructible bridges, the routes that run over them with their detours (src/rules/bridges.ts;
+   * set at its start: src/rules/mission.ts withDetours), and how many of the battle's routes are its waves' (the
+   * detours come after them). */
+  bridges?: BridgeSpec[];
+  crossings?: Crossing[];
+  waveRoutes?: number;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
 }
@@ -281,6 +299,23 @@ export interface Battle {
   beaten: number[];
   /** The waves called early (src/rules/earlyCall.ts), by number. */
   called: number[];
+  /** The damage done so far to its buildings, by building index (src/rules/buildings.ts); a building whose damage
+   * reaches its hit points is destroyed. */
+  wrecks: Wrecks;
+  /** The buildings fallen, by index: when, and the burst's point (src/rules/buildings.ts Fall), for the picture. */
+  fallen: Fallen;
+  /** The buildings' stages before their fall (damaged, burning), by index: when each was crossed and the burst's point
+   * (src/rules/buildings.ts Staged), for the picture; absent in a black box written before stages were kept. */
+  staged?: Staged;
+  /** The empty houses destroyed so far: neither an enemy nest nor our team in them as they fell (the spare-the-town
+   * star, src/rules/stars.ts). */
+  razed: number;
+  /** The damage done so far to each destructible bridge (src/rules/bridges.ts), by id; those down, with when they fell
+   * and the burst's point (for the picture); and each wave route whose bridge is down, with the detour its waves take
+   * from then on. */
+  bridgeDamage: Record<string, number>;
+  bridgesDown: Record<string, { t: number; x: number; y: number }>;
+  detoured: Record<number, number>;
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -300,7 +335,7 @@ export function routesOf(g: RoadGraph, b: Balance): Route[] {
 /** A battle at its start, its columns on `routes`, seeded. */
 export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
   if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [] };
+  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {}, staged: {}, razed: 0, bridgeDamage: {}, bridgesDown: {}, detoured: {} };
   // The fleet at the start: the templates named (all of them when the table names none).
   for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
   return s;
@@ -355,9 +390,23 @@ export const isDown = (s: Battle, a: AssetSpec): boolean => !!a.pass && (s.airHp
 /** Whether an asset can be ordered now (with weapon `w`, when given: it must have rounds of it left). */
 export const isReady = (s: Battle, a: AssetSpec, w?: WeaponSpec): boolean => !isLost(s) && !isDown(s, a) && s.time >= (s.readyAt[a.id] ?? 0) && (!w || (s.rounds[a.id]?.[w.id] ?? 0) > 0);
 
-/** The running vehicle a guided weapon `w` pressed at `at` takes: the nearest it can take (never a refusal; for one
- * that takes only anti-aircraft, the nearest anti-aircraft vehicle), or null when none runs. */
-export const guidedTarget = (s: Battle, at: XY, w?: WeaponSpec): Vehicle | null => nearestVehicle(s, at, w?.guided?.only === 'aa' ? v => !!typeOf(s.cfg, v).aa : undefined);
+/** The running vehicle a guided weapon `w` pressed at `at` takes: the nearest it could take (for one that takes only
+ * anti-aircraft, the nearest anti-aircraft vehicle), or null when none runs or that one is under forest: then the press
+ * is refused and nothing is fired, never handed to another in the open (the owner, 2026-12-02: "Refuse, fire
+ * nothing"). */
+export const guidedTarget = (s: Battle, at: XY, w?: WeaponSpec): Vehicle | null => {
+  const v = nearestVehicle(s, at, w?.guided?.only === 'aa' ? q => !!typeOf(s.cfg, q).aa : undefined, true);
+  return v && isPickable(s, v) ? v : null;
+};
+
+/** The vehicle under forest that refuses weapon `w` pressed at `at` (src/rules/cover.ts): a weapon that picks one
+ * vehicle (guided, or a point weapon) takes the one nearest the press, and when that one is covered nothing is fired.
+ * Null when the press would be taken, or `w` does not pick. */
+export const refusingVehicle = (s: Battle, at: XY, w: WeaponSpec): Vehicle | null => {
+  if (!w.guided && w.pattern.shape !== 'point') return null;
+  const v = nearestVehicle(s, at, w.guided?.only === 'aa' ? q => !!typeOf(s.cfg, q).aa : undefined, true);
+  return v && !isPickable(s, v) ? v : null;
+};
 
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
 export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
@@ -443,6 +492,9 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   if (more.length && (!w.guided || 1 + more.length > picksOf(s, a, w))) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
+  // (A point weapon pressed nearest a vehicle under forest is refused, nothing fired: the owner, 2026-12-02. A guided one
+  // finds no target there, below.)
+  if (w.pattern.shape === 'point' && !w.guided && refusingVehicle(s, start, w)) return false;
   // A drop only where every team has a free roof near the press (dropHouses, what the preview showed); then it is paid
   // for, and each team is aimed at its house.
   const houses = w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : null;
@@ -494,11 +546,12 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   return true;
 }
 
-/** The running vehicle nearest `at` (of those `can` takes, when given), or null. */
-function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehicle | null {
+/** The running vehicle nearest `at` (of those `can` takes, when given; those under forest too with `isCoveredToo`), or
+ * null. */
+function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean, isCoveredToo = false): Vehicle | null {
   let best: Vehicle | null = null, bestD = Infinity;
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || !isPickable(s, v)) continue;
+    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || (!isCoveredToo && !isPickable(s, v))) continue;
     const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
     // (One in smoke can't be taken: src/rules/smoke.ts.)
     if (isInSmoke(s, p)) continue;
@@ -527,7 +580,7 @@ export function vehicleUnder(s: Battle, at: XY, reach: number): Vehicle | null {
 export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
   const r = s.routes[v.route]!;
   if (v.hp <= 0 || v.isHalted || v.at || v.along < 0 || v.along >= r.length) return 0;
-  return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1);
+  return driveSpeed(b, v) * (isAfloat(r, v.along) ? shareOf(b) : 1) * (b.column.climb && r.zs ? climbShareAt(r, v.along, b.column.climb) : 1) * (r.slow && v.along >= r.slow.from && v.along < r.slow.to ? r.slow.share : 1);
 };
 
 /** The share of its speed a vehicle keeps afloat (the table's, else src/rules/water.ts WATER_SHARE). */
@@ -538,7 +591,9 @@ const shareOf = (b: Balance): number => b.column.waterShare ?? WATER_SHARE;
 export function aheadIn(s: Battle, b: Balance, v: Vehicle, dt: number): number {
   if (v.at) return v.along;
   const r = s.routes[v.route]!, o = { speed: driveSpeed(b, v), share: shareOf(b), dt };
-  return b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
+  const next = b.column.climb && r.zs ? advanceClimbing(r, v.along, { ...o, climb: b.column.climb }) : advance(r, v.along, o);
+  // (Slowed through a crossing made for the game: src/rules/bridges.ts.)
+  return throughSlow(r, v.along, next, dt);
 }
 
 /** A vehicle's tactical number: its column's digit (1 to 9, round again) then its place in the column, from 1. */
@@ -572,7 +627,8 @@ export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: 
 export function step(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
-    const route = s.sent % s.routes.length, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
+    // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts).
+    const wave = s.sent % (b.waveRoutes ?? s.routes.length), route = s.detoured[wave] ?? wave, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
     // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
     let tail = b.column.gap;
@@ -607,7 +663,7 @@ export function step(s: Battle, b: Balance): void {
   for (const k of s.strikes.filter(q => q.at <= s.time)) {
     const w = weaponOfAsset(s, k.asset);
     // Paratroopers land (each glides to a building, or is lost); anything else bursts.
-    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id); });
+    k.impacts.forEach((p, i) => { if (w.drop) landTeam(s, b, p, w.drop, k.houses?.[i]); else burst(s, w.radius, w.damage, p, b.column.body, k.id, w.structure ?? 1, w.blast); });
   }
   s.strikes = s.strikes.filter(q => q.at > s.time);
   flyMissiles(s, b, downed);
@@ -673,7 +729,7 @@ function flyMissiles(s: Battle, b: Balance, downed: Set<string>): void {
     }
     const w = weaponOfAsset(s, m.asset), g = w.guided!, v = s.vehicles.find(q => q.id === m.target);
     const to = v ? vehiclePlace(s, v) : { x: m.at.x, y: m.at.y }, dx = to.x - m.at.x, dy = to.y - m.at.y, d = Math.hypot(dx, dy, m.at.z), stepM = g.speed * STEP;
-    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id); done.add(m.id); continue; }
+    if (d <= stepM) { burst(s, w.radius, w.damage * missileShare(s, g, v), { x: to.x, y: to.y }, b.column.body, m.id, w.structure ?? 1); done.add(m.id); continue; }
     m.at = { x: m.at.x + (dx / d) * stepM, y: m.at.y + (dy / d) * stepM, z: m.at.z - (m.at.z / d) * stepM };
   }
   s.missiles = s.missiles.filter(m => !done.has(m.id));
@@ -711,10 +767,12 @@ function fireAa(s: Battle, b: Balance): void {
 
 /** A hit bursts at `p` with its weapon's area (radius `radius`) and damage: every vehicle whose body (radius `body`) the area
  * touches loses all of the damage, the same anywhere inside (the owner, 2026-11-29: flat inside the footprint); a
- * vehicle it knocks out keeps `by`, the order it came from.
+ * vehicle it knocks out keeps `by`, the order it came from. Every building whose footprint it reaches takes the damage
+ * times the weapon's `structure` factor, and one it destroys takes down the nest or the team in it
+ * (src/rules/buildings.ts).
  * One rule for what is seen and what happens: the mark drawn for the hit is its area at its true size, so a mark that
  * touches a vehicle means that vehicle was hurt. */
-function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string): void {
+function burst(s: Battle, radius: number, damage: number, p: XY, body: number, by: string, structure: number, blast?: readonly BlastRing[]): void {
   s.bursts.push({ x: p.x, y: p.y, t: s.time, radius });
   for (const v of s.vehicles) {
     if (v.hp <= 0 || v.along < 0) continue;
@@ -727,6 +785,28 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
   setOffSmoke(s, p, v => vehiclePlace(s, v), v => typeOf(s.cfg, v));
   // Our own units are hurt alike (the owner: our bombs and shells hurt our own).
   hurtUnits(s, s.cfg, p, radius, damage, body, () => 1);
+  // The buildings it reaches (the owner, 2026-12-01: everything drawn can be destroyed).
+  const gone = hurtBuildings(s.cfg.structures, s.wrecks, s.fallen, s.time, p, radius, damage, structure, stageBookOf(s), blast);
+  if (gone.length) {
+    s.razed += gone.filter(i => !isHeld(s, s.cfg, i)).length;
+    collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
+  }
+  // The bridges it reaches; one it brings down drops what is on it and sends the rest round (src/rules/bridges.ts).
+  for (const id of hurtBridges(s.cfg.bridges, s.bridgeDamage, s.bridgesDown, p, radius, damage, structure)) dropBridge(s, id, p, by);
+}
+
+/** Bridge `id` down at `p` (the burst's point), by order `by`: what is on its span is lost with it (paid as knocked out),
+ * each vehicle behind it on a road over it takes its detour from where it stands, and every wave sent after on such a
+ * road takes the detour (src/rules/bridges.ts). */
+function dropBridge(s: Battle, id: string, p: XY, by: string): void {
+  s.bridgesDown[id] = { t: s.time, x: p.x, y: p.y };
+  const crossings = s.cfg.crossings ?? [];
+  for (const c of crossings) if (c.bridge === id) s.detoured[c.route] = c.detour;
+  for (const v of s.vehicles) {
+    if (v.hp <= 0 || v.at) continue;
+    const next = afterFall(crossings, id, v.route, v.along);
+    if (next === 'lost') { v.hp = 0; v.by = by; s.kills++; pay(s, v); } else if (next) { v.route = next.route; v.along = next.along; }
+  }
 }
 
 /** A vehicle knocked out pays its type's reward, shown rising from where it stands. */

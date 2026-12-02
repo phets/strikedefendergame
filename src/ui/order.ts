@@ -33,7 +33,7 @@ import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
 import { callMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
-import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, crossedMarks, targetMarks, warningMarks, windowMarks } from './orderMarks';
+import { chipMarks, countText, cursorRing, launchMarks, lossText, passMarks, placeWindow, pressRing, snapLine, tagMark, refusedMarks, targetMarks, warningMarks, windowMarks } from './orderMarks';
 
 /** What ordering needs of the page. */
 export interface OrderContext {
@@ -56,7 +56,7 @@ export interface OrderContext {
   order(start: XY, end: XY): void;
   /** For a guided weapon, the vehicle a press at `at` would take (where it is), else null. */
   target(at: XY): XY | null;
-  /** For a guided weapon, the vehicle under the pointer at `at` that it can't take (under forest: src/rules/cover.ts),
+  /** For a weapon that picks a vehicle (guided or point), the one under forest that refuses a press at `at` (src/rules/cover.ts),
    * where it is, else null. */
   hidden?(at: XY): XY | null;
   /** For an aircraft asset, the pass a drawing from `start` to `end` would fly and what it would cost (the rules' own
@@ -204,10 +204,10 @@ export function listenOrders(el: HTMLElement, c: OrderContext, weapon: () => Wea
     if (inS !== null) count(layer, q, inS, alpha, name, 'target', { x: 0, y: 1 }, 24);
   };
 
-  /** The vehicle under `at` a guided call can't take (under forest): a crossed ring round it. */
+  /** The vehicle under forest that refuses a call pressed at `at`: the refusal mark on it. */
   const hiddenRing = (layer: MarkLayer, at: XY) => {
     const h = c.hidden?.(at), q = h ? on(h) : null;
-    if (q?.isVisible) crossedMarks(layer, m, q);
+    if (q?.isVisible) refusedMarks(layer, m, q);
   };
 
   /** A laid call's countdown: by its start (the kit), or in its window by the lane's middle on the side with room (the

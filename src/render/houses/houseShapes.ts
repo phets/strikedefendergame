@@ -42,7 +42,7 @@ export interface Trim { strips: Strip[]; openings: Opening[]; tints: Record<stri
  * map's, on the old game's terrain); and, where the drawing has it, the drawn ground's lowest and highest under its
  * outline (the walls stand on these, not on the map's base: the patch's ground stood a metre or more above it under 797
  * of the patch's 1,236 houses, and sank them), and whether it is in the old town. */
-export interface Footprint { ring: ArrayLike<number>; base: number; top: number; ground?: { min: number; max: number }; oldTown?: boolean }
+export interface Footprint { ring: ArrayLike<number>; base: number; top: number; ground?: { min: number; max: number }; oldTown?: boolean; index?: number }
 
 /** A wall's foot: its ends (the area's frame), the drawn ground at each, its outward direction, whether it faces a
  * street (a road's edge within STREET_FOOT m), its door's place along it and its sill's height (when it has one), the
@@ -56,11 +56,18 @@ export interface Built { look: string; storeys: number; edge: number; roofOverWa
    * flat roof's top), for what stands on it (the paratroopers' kit: paraDrop.ts). */
   n: number; top: number;
   /** The roof rules that gave its roofs (roofRules.ts), and its dormers' highest ridge over the main ridge, m. */
-  forms: string[]; dormerOverRidge: number }
+  forms: string[]; dormerOverRidge: number;
+  /** Its walls' and roof's strips (trim.json names) and their tints (linear ratios): its look, for what stands in its
+   * place when it falls (src/render/destruction/collapse.ts). */
+  paint: HousePaint }
+
+/** A house's walls and roof as drawn: their strips (trim.json names) and tints (linear ratios to the strips' own). */
+export interface HousePaint { wall: string; roof: string; wallTint: number[]; roofTint: number[] }
 
 /** The merged shapes: per vertex position (three's axes), normal, tangent (along the strip), the strip's rectangle
- * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio), and info (wear, isRoof, height over the
- * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn). */
+ * (u0, u1, v0, v1), its place in tiles (across, up), the tint (linear ratio) and its house (its place in the footprints:
+ * the village hides a house by it; in the tint's fourth number, as the mesh's vertex buffers are all used), and info (wear, isRoof, height over the
+ * ground, the wall's top over the ground); indices; and the chimneys' places (x, y, z, turn, kind, house). */
 export interface Shapes {
   position: Float32Array; normal: Float32Array; tangent: Float32Array; rect: Float32Array; tile: Float32Array;
   tint: Float32Array; info: Float32Array;
@@ -171,7 +178,7 @@ class Builder {
       this.rect.push4(strip.u0, strip.u1, strip.v0, strip.v1);
       // An opening's picture fills its quad once (just inside 0..1, so the shader's wrap never folds its edge back).
       this.tile.push2(isOpening ? 0.0005 + sh[k]![0]! * 0.999 : (sh[k]![0]! + this.house.offset) / tw, isOpening ? 0.0005 + sh[k]![1]! * 0.999 : sh[k]![1]! / hm);
-      this.tint.push3(tint[0]!, tint[1]!, tint[2]!);
+      this.tint.push4(tint[0]!, tint[1]!, tint[2]!, this.house.n);
       this.info.push4(this.house.wear, isRoof ? 1 : 0, p[2]! - this.house.base, this.house.wallTop);
       if (isRoof && p[2]! > this.house.top) this.house.top = p[2]!;
       // An opening's size, m (its room behind the glass, windowRooms.ts); none for a strip.
@@ -233,14 +240,14 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
     const high = f.ground?.max ?? f.base;
     // Storeys: the old town's houses two; elsewhere two where the map's height says so (7 m and more), else one.
     const storeys = look.name === 'house' ? (f.oldTown || f.top - f.base >= 7 ? 2 : 1) : 1;
-    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
+    const ctx: Ctx = { B, look, wall: strip(wall), roof: strip(roof), plinth: strip(plinthOf(look.name, !!f.oldTown, rnd)), terrace: strip('wall_concrete_block'), opening, rnd, f, strip, high, storeys, worst: { edge: Infinity, ratio: 0, forms: [], dormerOverRidge: -Infinity }, groundAt, roadAt, others: (x, y) => inside(x, y, n) };
     const parts = rect ? [box] : wings(f.ring, box);
     ctx.parts = parts?.length ?? 0;
     // Chimneys by the house's size (fewer, and mostly brick: the lead on step 6), on its largest wing only.
     const flues = look.chimneys ? (area < 90 ? (rnd() < 0.7 ? 1 : 0) : area < 250 ? 1 : 2) : 0;
     if (parts) parts.forEach((part, k) => boxBuilding({ ...ctx, flues: k === 0 ? flues : 0 }, part, chimneys));
     else outlineBuilding(ctx);
-    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge, n, top: B.house.top });
+    built.push({ look: look.name, storeys, edge: ctx.worst.edge, roofOverWall: ctx.worst.ratio, oldTown: !!f.oldTown, forms: ctx.worst.forms, dormerOverRidge: ctx.worst.dormerOverRidge, n, top: B.house.top, paint: { wall, roof, wallTint: B.house.tints.get(wall)!, roofTint: B.house.tints.get(roof)! } });
   }
   yield;
   return {
@@ -251,7 +258,7 @@ export function* houseShapesInPieces(list: readonly Footprint[], trim: Trim, see
 
 /** What a building's parts share. */
 interface Ctx {
-  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
+  B: Builder; look: Look; wall: Strip; roof: Strip; plinth: Strip; terrace: Strip; opening: (n: string) => Opening; rnd: () => number; f: Footprint; strip: (n: string) => Strip; flues?: number;
   /** The highest ground under the outline, the storeys, and the worst roof edge and roof-over-wall so far. */
   high: number; storeys: number; worst: { edge: number; ratio: number; forms: string[]; dormerOverRidge: number };
   /** The drawn ground, where the drawing has it (the plinth steps with it); the distance to the nearest road's edge
@@ -286,11 +293,20 @@ function wallFace(c: Ctx, a: number[], b: number[], topA: number, topB: number, 
     const ledge = [P(s1, pB), P(s0, pA), Q(s0, pA - DRIP), Q(s1, pB - DRIP)], ln = Math.hypot(PROUD, DRIP), up = [out[0]! * DRIP / ln, out[1]! * DRIP / ln, PROUD / ln];
     c.B.poly(ledge, up, along, c.plinth, [[len, 0.78], [0, 0.78], [0, 0.79], [len, 0.79]], false);
   } else c.B.poly([P(0, z0), P(len, z0), P(len, pB), P(0, pA)], out, along, c.wall, [[0, z0 - zp], [len, z0 - zp], [len, pB - zp], [0, pA - zp]], false);
-  c.B.poly([P(0, pA), P(len, pB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, pA - zp], [len, pB - zp], [len, topB - zp], [0, topA - zp]], false);
+  // On a steep slope, below a storey under the ground floor the downhill wall is the house's terrace, a retaining wall
+  // of concrete block (a house on its cut pad): its plain wall ran from the lowest ground under it to the highest and
+  // its storeys over that, a blank tower on the downhill side (the Ecker dam's foot house, 2026-12-01). (Block, a wall's
+  // strip, repeats up a wall; a plinth's, a damp band at its foot, striped it.)
+  const tA = Math.max(pA, Math.min(topA, zp - TERRACE_BELOW)), tB = Math.max(pB, Math.min(topB, zp - TERRACE_BELOW));
+  if (tA > pA + 0.05 || tB > pB + 0.05) c.B.poly([P(0, pA), P(len, pB), P(len, tB), P(0, tA)], out, along, c.terrace, [[0, pA - zp], [len, pB - zp], [len, tB - zp], [0, tA - zp]], false);
+  c.B.poly([P(0, tA), P(len, tB), P(len, topB), P(0, topA)], out, along, c.wall, [[0, tA - zp], [len, tB - zp], [len, topB - zp], [0, topA - zp]], false);
   const doorZ = openings ? wallOpenings(c, P, along, out, len, zp, Math.min(topA, topB), door) : null;
   const mid = P(len / 2, 0), street = !!c.roadAt && c.roadAt(mid[0]! + out[0]!, mid[1]! + out[1]!) < STREET_FOOT;
   c.B.feet.push({ a: [a[0]!, a[1]!], b: [b[0]!, b[1]!], ground: [gA, gB], out: [out[0]!, out[1]!], street, door: doorZ === null ? null : { s: len / 2, z: doorZ }, look: c.look.name, oldTown: !!c.f.oldTown, house: c.B.house.n });
 }
+
+/** How far below the ground floor the house's own wall runs down a slope before its terrace, m (a basement storey's). */
+const TERRACE_BELOW = STOREY;
 
 /** How far the plinth stands out of the wall, and its drip ledge's fall, m; a wall faces a street within, m. */
 const PROUD = 0.035, DRIP = 0.012, STREET_FOOT = 6;
@@ -382,7 +398,7 @@ function boxBuilding(c: Ctx, given: ReturnType<typeof orientedBox>, chimneys: nu
     // Near the ridge, apart along it; brick three times in four.
     for (let k = 0; k < c.flues; k++) {
       const s = (c.flues === 1 ? (c.rnd() - 0.5) * 0.5 : k === 0 ? -0.3 : 0.3) * L, p = G(s, (c.rnd() - 0.5) * 0.8, at(0) - 0.3);
-      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1);
+      chimneys.push(p[0]!, p[1]!, p[2]!, Math.atan2(uy, ux), c.rnd() < 0.75 ? 0 : 1, c.B.house.n);
     }
   }
 }
