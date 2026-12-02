@@ -279,16 +279,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (`?slick=always`: every vehicle knocked out at the water spills a burning slick, for pictures; petrolSlick.ts.)
   const boom = booms(scene, heightAt, await blastSheets(renderer), isWater, new URLSearchParams(location.search).get('slick') === 'always' ? 1 : undefined);
   // The battle's crossings made for the game, as pontoon bridges on the water (pontoons.ts).
-  const pontoons = pontoonBridges(scene, heightAt, isWater, landings => clearLandings(landings));
-  /** The buildings standing where a pontoon ramp meets its bank left out of the village (as a landmark's set does: the
-   * lead's review of #396, nothing may stand on a landing). */
-  const clearLandings = (landings: readonly { x: number; y: number; r: number }[]) => {
-    for (let k = 0; landings.length; k++) {
-      const f = look.footprint?.(k);
-      if (!f) break;
-      for (let i = 0; i < f.ring.length; i += 2) if (landings.some(l => Math.hypot(f.ring[i]! - l.x, f.ring[i + 1]! - l.y) < l.r)) { look.hideHouse(k, true); break; }
-    }
-  };
+  const pontoons = pontoonBridges(scene, heightAt, isWater);
   // (The blasts' baked cards turned to the scene's own sun: gpuFx.ts fxSunTurn.)
   setFxSun(look.sun);
   // (The explosion bench, ?fxbench=1, dev only: src/render/units/fxlab/bench.ts; no build carries it.)

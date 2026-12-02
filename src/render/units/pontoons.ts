@@ -3,8 +3,7 @@
  * crossing", BRIDGE's pontoons on the old Herrenfähre's line, #393's `link`): grey military pontoon bays along the
  * line where it is over water (a military ribbon bridge's: pontoonParts.ts), sitting on the water and rocking gently by
  * the battle's time (still when paused, the same in a replay), foam along their upstream side, a ramp on each bank
- * from the road's end down to the first bay, and engineers' matting at its head; any building standing on a landing
- * is left out of the village (lookView.ts). There from the battle's start, so the player sees where the detour goes
+ * from the road's end down to the first bay, and engineers' matting at its head onto the road. There from the battle's start, so the player sees where the detour goes
  * before the bridge falls (the lead's review of #396, 2026-12-02: the landings, the detail, the water).
  *
  * @module
@@ -28,8 +27,6 @@ export type Link = readonly (readonly [number, number])[];
  * middle: the river flows from it to the crossing), for its foam and anchor cables. */
 export interface Crossing { line: Link; upstream?: readonly [number, number] }
 
-/** A place a ramp meets its bank (x, y, m) and its reach, m: nothing may stand there. */
-export interface Landing { x: number; y: number; r: number }
 
 /** A bay's place: its middle (x, y), its turn (rad, from east), and its seed for the rocking. */
 export interface BayPlace { x: number; y: number; turn: number; seed: number }
@@ -68,22 +65,21 @@ const GREY = new THREE.Color(0.075, 0.08, 0.072), MATTING = new THREE.Color(0.07
 /** A bay as placed: its place, the water's height there, and whether it carries bows and a cable. */
 type Placed = BayPlace & { z: number; isBowed: boolean };
 
-/** The bays of crossing `c`, turned so their +z faces upstream; its ramps' and matting's meshes; and its landings. */
+/** The bays of crossing `c`, turned so their +z faces upstream, and its ramps' and matting's meshes. */
 function layCrossing(c: Crossing, heightAt: (x: number, y: number) => number, isWater: (x: number, y: number) => boolean, paint: { grey: THREE.Material; mat: THREE.Material }) {
-  const laid = layBays(c.line, isWater), out = { bays: [] as Placed[], meshes: [] as THREE.Mesh[], landings: [] as Landing[] };
+  const laid = layBays(c.line, isWater), out = { bays: [] as Placed[], meshes: [] as THREE.Mesh[] };
   if (!laid.banks) return out;
   out.bays = laid.bays.map((b, k) => {
     // (A bay's +z is the right of its line, (sin, −cos) in the area's frame: turned half round if upstream is left.)
     const up = c.upstream, isLeft = up ? (up[0] - b.x) * Math.sin(b.turn) - (up[1] - b.y) * Math.cos(b.turn) < 0 : false;
     return { ...b, turn: b.turn + (isLeft ? Math.PI : 0), z: heightAt(b.x, b.y), isBowed: k % 2 === 0 };
   });
-  for (const [bank, bay] of [[laid.banks[0], out.bays[0]!], [laid.banks[1], out.bays[out.bays.length - 1]!]] as const) out.meshes.push(...landing(bank, bay, heightAt, paint, out.landings));
+  for (const [bank, bay] of [[laid.banks[0], out.bays[0]!], [laid.banks[1], out.bays[out.bays.length - 1]!]] as const) out.meshes.push(...landing(bank, bay, heightAt, paint));
   return out;
 }
 
-/** A ramp from `bank` (the road's end) down to `bay`'s deck, and the matting at its head; its landings added to
- * `landings`. */
-function landing(bank: readonly [number, number], bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }, landings: Landing[]): THREE.Mesh[] {
+/** A ramp from `bank` (the road's end) down to `bay`'s deck, and the matting at its head. */
+function landing(bank: readonly [number, number], bay: Placed, heightAt: (x: number, y: number) => number, paint: { grey: THREE.Material; mat: THREE.Material }): THREE.Mesh[] {
   const ux = Math.cos(bay.turn), uy = Math.sin(bay.turn), dir = Math.sign((bay.x - bank[0]) * ux + (bay.y - bank[1]) * uy) || 1;
   const endX = bay.x - dir * ux * BAY.length / 2, endY = bay.y - dir * uy * BAY.length / 2;
   const top = new THREE.Vector3(bank[0], heightAt(bank[0], bank[1]) + 0.1, -bank[1]), foot = new THREE.Vector3(endX, bay.z + BAY.freeboard, -endY);
@@ -96,7 +92,6 @@ function landing(bank: readonly [number, number], bay: Placed, heightAt: (x: num
   const mat = new THREE.Mesh(mattingGeometry(bank[0], bank[1], bay.turn, heightAt), paint.mat);
   mat.receiveShadow = true;
   mat.name = 'pontoon matting';
-  landings.push({ x: bank[0], y: bank[1], r: 8 }, { x: (bank[0] + endX) / 2, y: (bank[1] + endY) / 2, r: RAMP.width / 2 + 1 });
   return [ramp, mat];
 }
 
@@ -109,9 +104,8 @@ function foamMaterial(flow: THREE.Node<'float'>): THREE.Material {
 }
 
 /** The pontoon bridges in `scene` on the ground `heightAt` (the drawn surface: the water's, over water). `sync` each
- * frame with the battle's crossings made for the game and its time; `onLandings` is told where the ramps meet the
- * banks when they are built. */
-export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: number) => number, isWater: (x: number, y: number) => boolean, onLandings: (l: readonly Landing[]) => void = () => undefined) {
+ * frame with the battle's crossings made for the game and its time. */
+export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: number) => number, isWater: (x: number, y: number) => boolean) {
   const grey = new THREE.MeshStandardNodeMaterial({ color: GREY, roughness: 0.85, metalness: 0.1, vertexColors: true });
   const mat = new THREE.MeshStandardNodeMaterial({ color: MATTING, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   const flow = uniform(0), foam = foamMaterial(flow);
@@ -152,7 +146,6 @@ export function pontoonBridges(scene: THREE.Scene, heightAt: (x: number, y: numb
     pose(0);
     for (const { mesh } of kinds) mesh.computeBoundingSphere();
     lastT = Number.NaN;
-    onLandings(laid.flatMap(l => l.landings));
   };
   return {
     group,
