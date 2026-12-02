@@ -21,7 +21,6 @@
   "far": 0.45
  },
  "kinds": {
-  "mat_0-okna.jpg": "glass",
   "mat_1-vnitrek_.jpg": "black",
   "mat_2-venek_1.jpg": "paint",
   "mat_3-venek_1.jpg": "paint",
@@ -59,5 +58,9 @@
   104,
   80
  ],
- "paintNote": "a 1985 Soviet-army UAZ-469: plain olive (a shade lighter than the T-72's green, as in the photos), little wear, mud at the wheels only, a khaki-olive canvas top"
+ "paintNote": "a 1985 Soviet-army UAZ-469: plain olive (a shade lighter than the T-72's green, as in the photos), little wear, mud at the wheels only, a khaki-olive canvas top",
+ "hide": [
+  "Mesh_0"
+ ],
+ "hideNote": "the source's glass (Mesh_0) is partial: a few panes, half of each, read as dark shards in the openings; left out, so every opening reads open, the cab inside seen (the doors' side curtains down, as often in summer)"
 }
