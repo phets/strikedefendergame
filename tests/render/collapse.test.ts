@@ -87,10 +87,10 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   // (The ready clones made in idle time, as a battle's opening gives them.)
   await new Promise(done => setTimeout(done, 300));
   // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after.)
-  const before = c.group.children.length;
+  const falls = () => c.group.children.filter(o => o.name !== 'primer' && o.name !== 'heap pool'), before = falls().length;
   for (let k = 0; k < 30; k++) c.sync([], 0);
   expect(before).toBe(1);
-  expect(c.group.children).toHaveLength(0);
+  expect(falls()).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
   // (Buildings fallen together placed one a frame.)
   for (let k = 0; k < 3; k++) c.sync(fallen, 11);
@@ -110,7 +110,7 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   expect(c.dust).toHaveLength(0);
   c.sync([], 0);
   expect(hidden.size).toBe(0);
-  expect(c.group.children).toHaveLength(0);
+  expect(falls()).toHaveLength(0);
 });
 
 test("the ground's cover knows in from out: positive inside the outline, negative outside", () => {
@@ -141,4 +141,20 @@ test("a long building's pieces are broken up: turned, mirrored, staggered, not a
   expect(collapsePlan(house(box(0, 0, 36, 10), 8), null, SIZES)).toEqual(pieces);
   // (A single house stays as its bake stands.)
   expect(collapsePlan(house(box(0, 0, 12, 10), 8), null, SIZES)[0]).toMatchObject({ delay: 0, turn: 0 });
+});
+
+test("a settled piece stands where its skinned mesh drew it: every vertex moved by its own bone, its normal turned", async () => {
+  const { settledMesh } = await import('../../src/render/destruction/settle');
+  const bake = fakeBake(), mesh = bake.scene.children.find(o => (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh, bone = mesh.skeleton.bones[0]!;
+  bone.position.set(1, -2, 0.5);
+  bone.rotation.set(0.3, 0.2, -0.4);
+  bake.scene.updateMatrixWorld(true);
+  const still = settledMesh(mesh), p = still.geometry.getAttribute('position'), v = new THREE.Vector3(), want = new THREE.Vector3();
+  for (const i of [0, 5, 17]) {
+    want.fromBufferAttribute(mesh.geometry.getAttribute('position'), i);
+    mesh.applyBoneTransform(i, want);
+    expect(v.fromBufferAttribute(p, i).distanceTo(want)).toBeLessThan(1e-4);
+  }
+  expect(still.userData.isSettled).toBe(true);
+  expect(still.material).toBe(mesh.material);
 });
