@@ -119,6 +119,11 @@ in, so the pieces carry on rather than reset.
   joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
 - **Layout:** as the full collapses: one skinned mesh, `house` and `core` (the house's own uvs on the trim sheet),
   meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
+- **Fire points:** each file has three empties under its root, in the rest frame (`tools/add_fires.mjs`). Rendering
+  puts the flames and the smoke's foot there.
+  - `fire_0`: the wall blown in at the hit, 2 m up (extras `stage: damaged`).
+  - `fire_1`: the crumbling corner or gable at the upper floor (`burning`).
+  - `fire_2`: the hole in the roof over the hit (`damaged`).
 - **Packed:** `packed/destruction/archetypes/<name>_staged_<side>.glb` and `_far`.
 
 | Name | Pieces | Triangles | Files | Far |
@@ -137,6 +142,7 @@ STAGED=1 SECONDS=10 blender -b --factory-startup -P assets/destruction/house-col
 node assets/destruction/house-collapse/tools/merge_anim.mjs <out dir>/collapse_f.glb ... (b, l, r)
 node assets/destruction/house-collapse/tools/far_lod.mjs <out dir>/collapse_f.glb ... (b, l, r)
 node assets/destruction/house-collapse/tools/split_stages.mjs <out dir>/collapse_?.glb <out dir>/collapse_?_far.glb
+node assets/destruction/house-collapse/tools/add_fires.mjs <archetype dir>   (its staged files named staged_<side>(_far).glb, house.glb beside them)
 npx gltf-transform meshopt <each> <each> --level high
 ```
 
