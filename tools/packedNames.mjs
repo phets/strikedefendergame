@@ -45,3 +45,56 @@ export function missingHere() {
 export function leftToFetch(code) {
   return [...new Set([...code.matchAll(/new URL\(\s*["'`]([^"'`]*?\bpacked\/[^"'`]+)["'`]\s*,\s*import\.meta\.url\s*\)/g)].map(m => m[1].slice(m[1].indexOf('packed/'))))].sort();
 }
+
+/** A source file's string literals (quoted, without `/`) and their words (`'spruce#0'` gives `spruce` and `0` too): the
+ * values a placeholder of its file names may take. */
+const literalsOf = text => [...text.matchAll(/'([^'\\/\n]*)'|"([^"\\/\n]*)"/g)].flatMap(m => [m[1] ?? m[2], ...(m[1] ?? m[2]).split(/[^\w.-]+/)]);
+/** `s` as a regular expression's literal text. */
+const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A template literal's text as a test of a name: each `${…}` one of `values`. */
+const templateTest = (tpl, values) => new RegExp(`^${tpl.split(/\$\{[^}]*\}/).map(escaped).join(`(?:${values.map(escaped).join('|')})`)}$`);
+/** The last `n` folders and name of `path`. */
+const tail = (path, n) => path.split('/').slice(-n).join('/');
+/**
+ * The packed files in `outs` (packed/<path>, as tools/bake/pack.ts lists them in packed/sizes.json) that no code in
+ * `texts` (each a source file's text, keyed by its path) loads, so they would ride in the one-file build unseen. A file is
+ * loaded when the code names it:
+ * - by its path (`packed/props/stopwatch.glb`), or its end (`'landmarks/brocken.glb'`, under a packed folder);
+ * - by an `import.meta.glob` over packed/;
+ * - by a template literal that builds its path or its end (`${dir}/${name}_staged_${s}.glb`), each `${…}` one of the
+ *   string literals (or their words) of the template's file or the files it imports. So `${name}` from the archetypes'
+ *   list builds `house1_staged_f.glb`, never a landmark's, which no list there holds.
+ */
+export function unloadedPacked(texts, outs) {
+  const textOf = Object.fromEntries(Object.entries(texts).map(([f, t]) => [f.replaceAll('\\', '/'), t]));
+  const named = new Set(), ends = [], tests = [];
+  for (const [file, text] of Object.entries(textOf)) {
+    for (const m of text.matchAll(/packed\/[\w/.-]+\.(?:glb|ktx2)/g)) named.add(m[0]);
+    for (const m of text.matchAll(/'([\w/.-]+\.(?:glb|ktx2))'|"([\w/.-]+\.(?:glb|ktx2))"/g)) ends.push((m[1] ?? m[2]).replace(/^.*packed\//, ''));
+    for (const g of text.matchAll(/import\.meta\.glob(?:<[^>]*>)?\(\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
+      for (const q of g[1].matchAll(/'([^']*)'|"([^"]*)"/g)) {
+        const path = posix.normalize(posix.join(posix.dirname(file), q[1] ?? q[2]));
+        if (path.startsWith('packed/')) tests.push({ n: 0, re: nameTest(path) });
+      }
+    }
+    const near = [file, ...[...text.matchAll(/from\s+'(\.[^']+)'/g)].map(m => posix.normalize(posix.join(posix.dirname(file), m[1])))
+      .flatMap(p => [p, `${p}.ts`]).filter(p => textOf[p] !== undefined)];
+    const values = [...new Set(near.flatMap(p => literalsOf(textOf[p])))];
+    for (const t of text.matchAll(/`([^`]*\.(?:glb|ktx2))`/g)) {
+      const at = t[1].indexOf('packed/');
+      // (its path from packed/ on, or the part after its last `${…}/`, the folder a caller passes)
+      const tpl = at >= 0 ? t[1].slice(at) : t[1].replace(/^.*\$\{[^}]*\}\//, '');
+      tests.push({ n: at >= 0 ? 0 : tpl.split('/').length, re: templateTest(tpl, values) });
+    }
+  }
+  return outs.filter(out => !(named.has(out) || ends.some(e => out.endsWith(`/${e}`))
+    || tests.some(t => t.re.test(t.n ? tail(out, t.n) : out)))).sort();
+}
+
+/** The packed files among `outs` (by default those this checkout's packed/sizes.json lists; none when it has not
+ * packed) that its src/ never loads. */
+export function unloadedHere(outs) {
+  const list = outs ?? (existsSync('packed/sizes.json') ? JSON.parse(readFileSync('packed/sizes.json', 'utf8')).map(r => r.out) : []);
+  const texts = Object.fromEntries(sources('src').map(p => [p.replaceAll('\\', '/'), readFileSync(p, 'utf8')]));
+  return unloadedPacked(texts, list);
+}
