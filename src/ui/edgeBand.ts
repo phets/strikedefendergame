@@ -13,8 +13,8 @@ import type { Balance, Battle } from '../rules/battle';
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 
 /** The band's look: its colour, its width on the ground (m), its strength, how much it shows under the world, its
- * hatch, and how often its line is sampled along the road (m). */
-const BAND = { rgb: '120,124,128', metres: 14, alpha: 0.55, under: 0.6, hatch: { spacing: 7, width: 2, slant: 45 }, every: 10 } as const;
+ * hatch, its edges' dash (px), and how often its line is sampled along the road (m). */
+const BAND = { rgb: '40,42,46', metres: 18, alpha: 0.8, under: 0.75, hatch: { spacing: 7, width: 2, slant: 45 }, dash: [9, 6] as const, every: 10 } as const;
 
 /** Each entry road's stretch not yet in play (m, the area's frame): its first column.edge (else EDGE_M) metres. */
 export function edgeStretches(s: Battle, b: Balance): Pt[][] {
@@ -33,8 +33,14 @@ export function edgeStretches(s: Battle, b: Balance): Pt[][] {
 export function edgeBandMarks(layer: MarkLayer, s: Battle, b: Balance): void {
   for (const pts of edgeStretches(s, b)) {
     layer.ground.fill(stripOf(pts, BAND.metres / 2), { rgb: BAND.rgb, alpha: BAND.alpha, under: BAND.under, hatch: BAND.hatch, whole: true, keep: true });
-    layer.ground.polyline(pts, { rgb: BAND.rgb, width: 1.5, alpha: BAND.alpha * 0.6, under: BAND.under });
+    // (Its two edges, dashed: the stretch's bounds, read at the battle camera where the hatch is a tone.)
+    for (const side of [1, -1]) layer.ground.polyline(offsetOf(pts, (side * BAND.metres) / 2), { rgb: BAND.rgb, width: 2.5, dash: BAND.dash, casing: 1, alpha: BAND.alpha, under: BAND.under });
   }
+}
+
+/** `pts` moved `by` m to their left (negative: to the right), each along its local normal. */
+export function offsetOf(pts: readonly Pt[], by: number): Pt[] {
+  return pts.map((p, k) => { const a = pts[Math.max(0, k - 1)]!, c = pts[Math.min(pts.length - 1, k + 1)]!, l = Math.hypot(c.x - a.x, c.y - a.y) || 1; return { x: p.x - ((c.y - a.y) / l) * by, y: p.y + ((c.x - a.x) / l) * by }; });
 }
 
 /** The strip `half` m either side of `pts` as triangles (two a stretch). */
