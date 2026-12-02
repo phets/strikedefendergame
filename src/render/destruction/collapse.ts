@@ -109,18 +109,17 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
     warmNext = 0;
   }, e => { console.warn(`the houses' collapses did not load, fallen houses left standing: ${String(e)}`); });
   let seen: readonly FallenPose[] | null = null;
-  // (The work a fall brings, a queue of small jobs done a few a frame within CHORES.ms (at least one): each building's
-  // placing, its ground's cover, its heap and the clones made to refill the pool. Four big buildings placed at once made
-  // a frame of 31 ms, one a frame still 20 to 28 ms.)
-  const chores: (() => void)[] = [], later = (job: () => void) => { chores.push(job); };
-  const runChores = () => {
-    const t0 = performance.now();
-    do chores.shift()?.(); while (chores.length && performance.now() - t0 < CHORES.ms);
-  };
+  // (The work a fall brings, a queue of jobs done one a frame (each puts something new on the screen, whose first draw
+  // costs: four big buildings placed at once made a frame of 31 ms, a building a frame still 18 to 26 ms): first every
+  // building's first piece (the house hidden with it), so a blow's buildings start a frame apart, a ripple the flash
+  // and the dust hide; then their other pieces, their ground's cover, their heaps and the clones refilling the pool.)
+  const places: (() => void)[] = [], firsts: (() => void)[] = [], chores: (() => void)[] = [], later = (job: () => void) => { chores.push(job); }, soon = (job: () => void) => { firsts.push(job); };
+  // (The placings, which draw nothing, all at once; then one drawing job.)
+  const runChores = () => { for (const job of places.splice(0)) job(); (firsts.shift() ?? chores.shift())?.(); };
   const place = (f: FallenPose, down: Down) => () => {
     const house = houseOf(f.index);
-    if (!downs.has(f.index) || !house || !hide(f.index, true)) return;
-    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, later);
+    if (!downs.has(f.index) || !house) return;
+    placeDown(down, house, f, bakes!, look, groundAt, pool, paintOf(f.index), rubble, { later, soon, prime, hide: () => hide(f.index, true) });
     group.add(down.group);
   };
   const reconcile = (fallen: readonly FallenPose[]) => {
@@ -130,7 +129,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
       if (downs.has(f.index)) continue;
       const down: Down = { group: new THREE.Group(), pieces: [], burst: null, t: f.t, shown: -1 };
       downs.set(f.index, down);
-      later(place(f, down));
+      places.push(place(f, down));
     }
     for (const [index, down] of downs) if (!now.has(index)) { hide(index, false); group.remove(down.group); freeGround(down); downs.delete(index); }
     // (None fallen (a new battle): the pool's rooms free again.)
@@ -144,7 +143,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
       if (fallen !== seen) { seen = fallen; reconcile(fallen); }
       // (Clones drawn once under the ground leave it.)
       for (const r of primed.splice(0)) if (r.parent === primer) primer.remove(r);
-      if (chores.length) runChores();
+      if (places.length || firsts.length || chores.length) runChores();
       dust.length = 0;
       // (The warm-up: its bakes one a frame, then its last frames, every bake drawn at once, its dust risen, then gone.)
       if (warm && warmNext >= 0) { if (!warmRest(warm, bakes, look, ++warmNext)) warmNext = -1; } else if (warm && warmFrames > 0) playDown(warm, WARM.at + warmFrames-- * 0.1, dust);
@@ -170,8 +169,6 @@ function freeGround(down: Down): void {
 /** The most pieces falling (skinned, animated) at once; past them, the farthest from the camera settle straight into
  * their piles, one a frame (a Mk 84 levels a block: four big buildings at once made frames of 17 to 24 ms). */
 const LIVE = { most: 8 } as const;
-/** The fall's jobs done a frame: within this many ms, at least one. */
-const CHORES = { ms: 4 } as const;
 
 /** Past LIVE.most pieces of `downs` still falling, the one farthest from `eye` posed at its fall's end and settled. */
 function capLive(downs: Iterable<Down>, eye: THREE.Vector3): void {
@@ -242,14 +239,14 @@ export function sizeOf(scene: THREE.Object3D): BakeSize {
 
 /** `down`'s pieces built for `house`, fallen as `f`: each its archetype's bake of its variant, stretched to its piece
  * and its height, turned and set on the house's lowest ground; or, too small for a bake, its burst. */
-function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, later: (job: () => void) => void = job => job(), prime: (r: Prepared) => Prepared = r => r): void {
+function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, look: CollapseLook, groundAt: (x: number, y: number) => number, pool?: Map<string, Prepared[]>, paint: HousePaint | null = null, rubble: HeapPool | null = null, jobs: Jobs = NOW): void {
+  const { later, soon, prime } = jobs;
   const base = house.ground?.min ?? house.base, sizes = Object.fromEntries(ARCHETYPES.map(n => [n, bakes[n].size])) as Record<Archetype, BakeSize>;
   const plan = collapsePlan(house, f.x === null || f.y === null ? null : { x: f.x, y: f.y }, sizes);
   // (The ground it leaves: dirt and scorch over its outline, not the floor the ground's shading paints there.)
   if (!OFF.has('cover')) later(() => down.group.add(rubbleGround(house.ring, groundAt)));
   if (!plan.length) {
-    down.burst = blowApart(house.ring, house.top - house.base, groundAt, look.core, f.index);
-    down.group.add(down.burst.mesh);
+    soon(() => { jobs.hide(); down.burst = blowApart(house.ring, house.top - house.base, groundAt, look.core, f.index); down.group.add(down.burst.mesh); });
     return;
   }
   // (A big building's heap, rising as it falls, in its own look.)
@@ -266,14 +263,22 @@ function placeDown(down: Down, house: Footprint, f: FallenPose, bakes: Bakes, lo
   if (look.paint) for (const p of plan) if (!paints.has(p.archetype)) paints.set(p.archetype, look.paint.dataFor(bakes[p.archetype].bands, paint, mid, reach));
   down.paints = paints;
   down.painted = look.paint?.material;
-  for (const p of OFF.has('pieces') ? [] : plan) {
-    const key = `${p.archetype}_${p.variant}`, ready = pool?.get(key)?.pop(), size = bakes[p.archetype].size;
+  for (const [k, p] of (OFF.has('pieces') ? [] : plan).entries()) {
+    const key = `${p.archetype}_${p.variant}`, size = bakes[p.archetype].size;
+    // (Each piece a job of its own, its clone the pool's if it has one; the first ahead of other buildings' work, the
+    // house hidden with it.)
+    const job = () => { if (k === 0) jobs.hide(); stand(down, p, pool?.get(key)?.pop() ?? prepare(bakes, p.archetype, p.variant, look), size, base); };
+    if (k === 0) soon(job); else later(job);
     if (pool) later(() => (pool.get(key) ?? pool.set(key, []).get(key)!).push(prime(prepare(bakes, p.archetype, p.variant, look))));
-    // (One the pool lacks (a big building takes several of one bake) made a frame apart after this one, not all now.)
-    if (ready) stand(down, p, ready, size, base);
-    else later(() => stand(down, p, prepare(bakes, p.archetype, p.variant, look), size, base));
   }
 }
+
+/** Where a fall's work goes (houseCollapses' queue): `later` the queue, `soon` ahead of it (a building's first piece),
+ * `prime` a new pool clone drawn once, `hide` the house left out. */
+interface Jobs { later(job: () => void): void; soon(job: () => void): void; prime(r: Prepared): Prepared; hide(): void }
+
+/** Every job done at once (the warm-up's and the checks' own placing). */
+const NOW: Jobs = { later: job => job(), soon: job => job(), prime: r => r, hide: () => undefined };
 
 /** Piece `p` of `down` stood from `ready`, stretched, turned and set on the ground `base`. */
 function stand(down: Down, p: CollapsePiece, ready: Prepared, size: BakeSize, base: number): void {
