@@ -100,6 +100,46 @@ meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack cop
 The shed hardly breaks: its few large planks fold and the core shows. A small timber building may be better blown
 over, or simply gone, than baked.
 
+## Staged falls (damaged, burning, collapse)
+
+The owner, 2026-12-02: "We ideally need building to get damaged in stages and have parts of them crumble before they
+collapse completely." Each archetype's `staged_<side>.glb` is the same fracture as its full collapse, baked as one
+continuous fall in three stages. It is split into three clips. Each clip starts at time 0 in the pose the one before ends
+in, so the pieces carry on rather than reset.
+
+| Clip | Time | What falls |
+|---|---|---|
+| `damaged` | 2 s | the roof over the hit caves in (a ragged hole: some tiles hang on); the wall section at the hit is blown in by a pulse from outside; the rest is held |
+| `burning` | 3 s | the corner (or, hit on a gable end, that gable) nearest the hit crumbles to the ground floor, the upper floor opens, the timbers stay (the beams showing) |
+| `collapse` | 5 s | everything else, under its own weight, to the same kind of pile as the full collapse |
+
+- **Side:** the hit's side in the bake's frame (Blender: x along the ridge, y across): `f` front (−y; glTF +Z), `b`
+  back, `l` the −x gable end, `r` the +x one. For an L the corner is its outline's nearest real corner.
+- **How:** `tools/collapse.py` with `STAGED=1`. Each piece is held still (kinematic) until its stage lets it go, then
+  joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
+- **Layout:** as the full collapses: one skinned mesh, `house` and `core` (the house's own uvs on the trim sheet),
+  meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
+- **Packed:** `packed/destruction/archetypes/<name>_staged_<side>.glb` and `_far`.
+
+| Name | Pieces | Triangles | Files | Far |
+|---|---|---|---|---|
+| `house1` | 161 | 4,783 | 443–449 KB | 200–221 KB |
+| `house2` | 218 | 8,062 | 637–652 KB | 355–366 KB |
+| `house3` | 267 | 11,961 | 814–820 KB | 469–501 KB |
+| `houseL` | 289 | 13,728 | 852–881 KB | 430–456 KB |
+| `barn` | 255 | 9,464 | 694–705 KB | 316–339 KB |
+| `garage` | 84 | 3,061 | 236–246 KB | 107–122 KB |
+| `shed` | 25 | 2,063 | 101–103 KB | 50–58 KB |
+
+To make one again:
+```
+STAGED=1 SECONDS=10 blender -b --factory-startup -P assets/destruction/house-collapse/tools/collapse.py -- <house.glb> <out dir> 0 fblr
+node assets/destruction/house-collapse/tools/merge_anim.mjs <out dir>/collapse_f.glb ... (b, l, r)
+node assets/destruction/house-collapse/tools/far_lod.mjs <out dir>/collapse_f.glb ... (b, l, r)
+node assets/destruction/house-collapse/tools/split_stages.mjs <out dir>/collapse_?.glb <out dir>/collapse_?_far.glb
+npx gltf-transform meshopt <each> <each> --level high
+```
+
 ## Making it again
 
 ```

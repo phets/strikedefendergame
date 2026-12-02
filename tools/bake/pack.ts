@@ -135,6 +135,15 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
     copyFileSync(from, out);
     rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
   }
+  // The houses' staged falls (the same archetypes; tools/collapse.py with STAGED=1): by the hit's side (f, b, l, r), each
+  // one skinned mesh with three clips, `damaged`, `burning` and `collapse`, each from the last one's end; and their far
+  // levels. Copied as they are.
+  for (const n of ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed']) for (const s of ['f', 'b', 'l', 'r']) for (const far of ['', '_far']) {
+    const from = `assets/destruction/house-collapse/archetypes/${n}/staged_${s}${far}.glb`, out = `packed/destruction/archetypes/${n}_staged_${s}${far}.glb`;
+    mkdirSync(dirname(out), { recursive: true });
+    copyFileSync(from, out);
+    rows.push({ out, from: [from], before: statSync(from).size, after: statSync(out).size });
+  }
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
