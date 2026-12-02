@@ -29,6 +29,11 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { GRADE, graded as gradeOf } from './grade';
 import { BATTLE_LOOK, lampPool, lookGrade, tiltShifted } from './battleLook';
 import { glareOf, glowOutput } from './glare';
+import { laidOver, syncCamera, upsampled } from './fxComposite';
+import { FX_SCENE, useSceneDepth } from '../units/blast/halfFx';
+
+/** The explosions' pass's size, a share of the screen's (halfFx.ts). */
+const FX_SCALE = 0.5;
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
 
@@ -194,9 +199,19 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // (And how much of each pixel is water (waterLook.ts), for three's screen-space reflections over it alone.)
   const waterMask = Fn(({ material }: { material: THREE.Material }) => { const m = waterMaskOf.get(material); return m ? vec4(m, 0, 0, output.a) : vec4(0, 0, 0, output.a); });
   scenePass.setMRT(mrt({ output, normal: normal(), glow: glowOutput(), water: waterMask() }).setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending)).setBlendMode('glow', new THREE.BlendMode(THREE.MaterialBlending)));
-  const depth = scenePass.getTextureNode('depth'), water = mirrored(scenePass, camera), color = water.color;
+  // The explosions' fire and smoke drawn at half size in a pass of their own (halfFx.ts: a carpet landing close took
+  // the GPU 17 to 23 ms a frame in their fill), each of their pixels hidden by the scene's depth itself, and laid over
+  // the scene's picture by a depth-aware upsampling (fxComposite.ts), before the water's reflections, the occlusion and
+  // the glare read it, as when they were drawn in the scene's pass.
+  const fxPass = pass(FX_SCENE, camera);
+  fxPass.setResolutionScale(FX_SCALE);
+  fxPass.setMRT(mrt({ output, glow: glowOutput() }).setBlendMode('glow', new THREE.BlendMode(THREE.MaterialBlending)));
+  const fxColor = fxPass.getTextureNode('output'), fxGlow = fxPass.getTextureNode('glow');
+  const depth = scenePass.getTextureNode('depth');
+  const withFx = convertToTexture(laidOver(scenePass.getTextureNode('output'), upsampled(fxColor, depth))) as unknown as THREE.TextureNode;
+  const water = mirrored(scenePass, camera, withFx), color = water.color;
   // The explosions' glare (the full chain only): their light bloomed into the scene's, their colour given back after AgX.
-  const glare = glareOf(scenePass.getTextureNode('glow'));
+  const glare = glareOf(laidOver(scenePass.getTextureNode('glow'), upsampled(fxGlow, depth)));
   // The camera's motion at each pixel, as three's velocity (this frame's NDC less the last's, unjittered): the point
   // under the pixel (from the depth, by this frame's inverse view-projection) seen by the last frame's.
   const viewProjLast = uniform(new THREE.Matrix4()), viewProjInverse = uniform(new THREE.Matrix4());
@@ -224,7 +239,9 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const lowScale = uniform(1);
   // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
   // written, no occlusion, no TRAA.
-  const plainPass = pass(scene, camera), plain = plainPass.getTextureNode('output'), plainDepth = marks ? plainPass.getTextureNode('depth') : null;
+  const plainPass = pass(scene, camera), plainAllDepth = plainPass.getTextureNode('depth'), plainDepth = marks ? plainAllDepth : null;
+  // (The explosions laid over the plain chain's picture as over the full one's.)
+  const plain = convertToTexture(laidOver(plainPass.getTextureNode('output'), upsampled(fxColor, plainAllDepth))) as unknown as THREE.TextureNode;
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
   /** The finished picture on the screen: `world` with the overlay over it, AgX and the screen's colour space; the marks
    * (src/render/marks: the call's lane and path, the countdown, the threat signs) laid between the two after AgX, in
@@ -262,6 +279,17 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
   /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
   const made: { dispose(): void }[] = [];
+  /** Whether the full chain is in use (the explosions hidden by its depth; the plain chain's otherwise). */
+  let isFull = true;
+  const fullSize = new THREE.Vector2(), halfSize = new THREE.Vector2();
+  /** The explosions' pass given the scene's depth in use and its sizes, and the composite the camera's planes. */
+  const syncFx = () => {
+    renderer.getDrawingBufferSize(fullSize);
+    if (!isFull) fullSize.multiplyScalar(lowScale.value).floor();
+    renderer.getDrawingBufferSize(halfSize).multiplyScalar(FX_SCALE).floor();
+    useSceneDepth((isFull ? depth : plainAllDepth).value, fullSize, halfSize);
+    syncCamera(camera);
+  };
   const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb.add(glare.light)) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
@@ -274,6 +302,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     const world = lookGrade(mood(traaNode ?? (fxaaNode ? (fxaaNode as unknown as THREE.Node<'vec4'>) : graded)));
     // (The overlay (the watch) laid over the finished world, before AgX, and the marks after it: the last things drawn.)
     const full = o.ao || o.traa;
+    isFull = full;
     pipeline.outputNode = screen(world, full ? depth : plainDepth, full ? float(1) : lowScale, full) as THREE.Node;
     pipeline.needsUpdate = true;
   };
@@ -282,7 +311,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   return {
     // (For the tests: the last pass's node, and whether the pipeline tone maps it itself.)
     get output() { return { node: pipeline.outputNode, transformed: pipeline.outputColorTransform }; },
-    render: async () => { track(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
+    render: async () => { track(); syncFx(); if (marks) { renderer.getSize(size); marks.u.update(camera, size.x, size.y, renderer.getPixelRatio()); } pipeline.render(); viewProjLast.value.copy(viewProj); }, configure,
     setMood: (p, h, g = 0, k = 0) => {
       paused.value = p; hit.value = h; graded.value = g; dip.value = k;
       // (The drain undone by its own amounts, mood()'s saturation and darkening, for the wave board (app.ts).)
@@ -292,7 +321,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     setScale: scale => { lowScale.value = scale; plainPass.setResolutionScale(scale); },
     // Its passes' and nodes' render targets, and the pipeline's quad (the one-page way back frees them all).
     dispose: () => {
-      for (const n of [scenePass, plainPass, uiPass, gtao, cameraMotion, ...water.parts, ...made]) {
+      for (const n of [scenePass, plainPass, fxPass, withFx, plain, uiPass, gtao, cameraMotion, ...water.parts, ...made]) {
         const it = n as unknown as (Record<string, unknown> & { dispose?(): void; renderTarget?: { dispose(): void } }) | null;
         it?.dispose?.();
         it?.renderTarget?.dispose();
@@ -305,11 +334,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   };
 }
 
-/** The scene pass's picture with what stands on the banks mirrored in the water (waterLook.ts; the full chain's rungs
+/** The scene pass's picture (`color`: the explosions laid over it) with what stands on the banks mirrored in the water (waterLook.ts; the full chain's rungs
  * only, the plain chain has none): three's screen-space reflections at half size over the pass's water mask, laid over the water's own
  * sky by the reflections' strength. */
-function mirrored(scenePass: ReturnType<typeof pass>, camera: THREE.Camera): { color: THREE.Node<'vec4'>; parts: readonly unknown[] } {
-  const color = scenePass.getTextureNode('output'), mask = scenePass.getTextureNode('water').r;
+function mirrored(scenePass: ReturnType<typeof pass>, camera: THREE.Camera, color: THREE.TextureNode): { color: THREE.Node<'vec4'>; parts: readonly unknown[] } {
+  const mask = scenePass.getTextureNode('water').r;
   const node = ssr(color, scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal') as unknown as THREE.Node<'vec3'>, { metalnessNode: mask, roughnessNode: float(0.02), camera });
   node.resolutionScale = 0.5;
   node.maxDistance.value = 80;

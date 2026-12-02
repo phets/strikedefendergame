@@ -18,6 +18,7 @@ import { ktx2Loader } from '../../look/ktx2';
 import { blastGround, type GroundSpot } from './blastGround';
 import { BLAST_S, chunks, chunkTrails, column, core, dirtClods, dirtCloud, dirtCrown, embers, FIRES_S, fireball, groundFires, hotPuffs, sparks } from './blastLayers';
 import { fxShare, particleLayer, setFxFrame, type FxSpot } from './gpuFx';
+import { FX_SCENE } from './halfFx';
 
 export { BLAST_S };
 
@@ -57,11 +58,11 @@ export const fireLight = (age: number, time: number) => (1 - Math.min(1, Math.ma
  * burning as a wreck on land does). */
 export interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn?: boolean }
 
-/** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
+/** The explosions' VFX: their ground marks added to `scene`, their particle layers to FX_SCENE (drawn at half size, halfFx.ts); `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
 export function blasts(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sheets: BlastSheets) {
   const ground = blastGround(scene, heightAt);
   const specs = { core: core(), hot: hotPuffs(), fire: fireball(sheets.fire), sparks: sparks(), chunks: chunks(), trails: chunkTrails(), crown: dirtCrown(), clods: dirtClods(), cloud: dirtCloud(sheets.smoke), column: column(sheets.smoke), embers: embers(), fires: groundFires(sheets.flame) };
-  const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, particleLayer(scene, s)])) as Record<keyof typeof specs, ReturnType<typeof particleLayer>>;
+  const layers = Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, particleLayer(FX_SCENE, s)])) as Record<keyof typeof specs, ReturnType<typeof particleLayer>>;
   /** The layers drawn at the least level. */
   const layerList = Object.values(layers);
   const LEAST = new Set<keyof typeof specs>(['core', 'fire', 'sparks', 'crown', 'column']);
