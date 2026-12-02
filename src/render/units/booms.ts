@@ -338,7 +338,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       const h1 = hash(b.seed * 5 + k, 3.3), h2 = hash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
       const fx = b.x + (h1 - 0.5) * reach, fy = b.y + (h2 - 0.5) * reach, foot = heightAt(fx, fy) + (b.isWreck ? WRECK_FIRE.lift : 0);
       const flick = 0.75 + 0.25 * Math.sin(time * 13 + k * 2.1) * Math.sin(time * 7.3 + h1 * 9), size = (5 + 5 * h2) * flick;
-      groundFires.push({ x: fx, y: foot, z: -fy, size: size * 0.8, heat: 0.85 * fade });
+      groundFires.push({ x: fx, y: foot, z: -fy, size: size * 1.6, heat: 0.85 * fade });
     }
     if (!b.isWreck && !b.isWet && b.kind !== 'gun' && age > 0.8 && age < EMBERS.s) {
       for (let k = 0; k < EMBERS.n; k++) {

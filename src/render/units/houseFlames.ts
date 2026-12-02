@@ -36,8 +36,8 @@ export function houseFlames(scene: THREE.Scene, flame: THREE.Texture) {
   const p = positionGeometry;
   mat.positionNode = A.xyz.add(right.mul(p.x.mul(A.w))).add(vec3(0, p.y.add(0.5).mul(A.w).mul(L.z), 0));
   const q = uv().mul(2).sub(1).mul(vec2(1, -1)), isEmber = L.w.greaterThan(0.5);
-  const s = frame(flame, q, time.mul(float(0.8).add(L.x.mul(0.4))).add(L.x).fract(), true), c = baked(s, SOOT, 1.15);
-  const flameRgb = c.emit.mul(L.y).add(c.lit.mul(L.y).mul(0.35)), flameA = s.w.mul(L.y).mul(0.45);
+  const s = frame(flame, q, time.mul(float(0.8).add(L.x.mul(0.4))).add(L.x).fract(), true), c = baked(s, SOOT, 0.7);
+  const flameRgb = c.emit.mul(L.y).add(c.lit.mul(L.y).mul(0.35)), flameA = s.w.mul(L.y).mul(0.6);
   const dot = float(1).sub(q.length().smoothstep(0, 1)).pow(2), emberRgb = vec3(1, 0.42, 0.1).mul(dot).mul(L.y).mul(3);
   mat.colorNode = mix(flameRgb, emberRgb, isEmber.select(float(1), float(0)));
   mat.opacityNode = isEmber.select(float(0), flameA);

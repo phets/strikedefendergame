@@ -220,9 +220,9 @@ function freeGround(down: Down): void {
 
 /** The staged bakes' fire points: each its size, m, and whether it smoulders from damaged on (else it burns only once
  * its house burns). */
-const FIRES = [{ name: 'fire_0', size: 4, smoulders: false }, { name: 'fire_1', size: 5.5, smoulders: false }, { name: 'fire_2', size: 4.5, smoulders: true }] as const;
+const FIRES = [{ name: 'fire_0', size: 9, smoulders: false }, { name: 'fire_1', size: 12, smoulders: false }, { name: 'fire_2', size: 10, smoulders: true }] as const;
 /** A smouldering roof hole's size and strength. */
-const SMOULDER = { size: 2.2, heat: 0.35 } as const;
+const SMOULDER = { size: 4.5, heat: 0.4 } as const;
 
 /** A burning house's embers: how long they take to kindle, and to die out in its pile once it has fallen, s. */
 const EMBERS = { kindle: 2, die: 30 } as const;
