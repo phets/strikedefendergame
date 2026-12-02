@@ -138,6 +138,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   // The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit: 3D Models' collapse bake's
   // rubble, a tile, wall pieces and a rafter, taken out by tools/bake/rubbleKit.mjs); drawn in the landmark's textures.
   await model('packed/destruction/rubble_kit.glb', ['assets/destruction/rubble-kit/rubble_kit.glb'], 'none', []);
+  // The village props (assets/props/village): cars, the telephone box, the bus shelter, signs, a shed, each whole and wrecked.
+  await model('packed/props/village_kit.glb', ['assets/props/village/village_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/village/village_${m}.png`));
   // The Brocken summit of 1985 (the Harz landmark): one node a structure, one material on a 64 px palette.
   await model('packed/landmarks/brocken.glb', ['assets/landmarks/brocken-1985/brocken.glb'], 'etc1s', ['assets/landmarks/brocken-1985/brocken_albedo.png']);
   // The Martini-Kirche of Sankt Andreasberg and its bell tower (the Harz landmark for SILVER): one node a structure.
@@ -175,6 +177,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/props/hitvignette.glb', ['assets/props/hitvignette/hitvignette.glb'], 'none', []);
   // The next wave's sign (UI's #274): kit steel, its face printed by the UI; its two sets at 512.
   await model('packed/props/wavesign.glb', ['assets/props/wavesign/wavesign.glb'], 'etc1s', ['steel', 'face'].flatMap(k => [`assets/props/wavesign/wavesign_${k}_albedo.png`, `assets/props/wavesign/wavesign_${k}_orm.png`]), 512);
+  // The farm props (assets/props/farm): bales, firewood, the ZT 300, the pasture fence, each whole and wrecked.
+  await model('packed/props/farm_kit.glb', ['assets/props/farm/farm_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/props/farm/farm_${m}.png`));
   await model('packed/wallfoot/wallfoot_kit.glb', ['assets/wallfoot/wallfoot_kit.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/wallfoot/wallfoot_${m}.png`));
   // The player's placed vehicles (the M1, the M3 Bradley) and the prepared position they fill, in the tank's format
   // (3D MODELS' lines, 2026-11-26).

@@ -1,0 +1,10 @@
+{
+ "about": "What the strike game's farm kit (a video game asset) is made from.",
+ "made": "assets/props/farm/tools/paint_farm.py and build_farm.py: drawn and built here, no download",
+ "wood": {"what": "the logs' sawn ends, bark and weathered boards", "from": "the yard kit's own atlas (assets/yard: ambientCG Planks012 and Bark001, CC0 1.0)"},
+ "measures": [
+  {"what": "Fortschritt ZT 300: about 4.1 m long, 2.0 m wide, 2.75 m to the cab roof; rear tyres about 1.55 m, front about 0.95 m", "from": "the tractor's published figures"},
+  {"what": "a small square bale 0.9 x 0.45 x 0.35 m; a round bale 1.5 m across, 1.2 m long", "from": "the balers' usual sizes"},
+  {"what": "a pasture fence: a post every 3 m, three strands of barbed wire to about 1 m", "from": "the usual pasture fence"}
+ ]
+}

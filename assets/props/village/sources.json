@@ -1,0 +1,9 @@
+{
+ "about": "What the strike game's village kit (a video game asset) is made from.",
+ "made": "assets/props/village/tools/paint_village.py and build_village.py: drawn and built here, no download",
+ "concrete": {"what": "the shelter's concrete and the shed's corrugated iron and felt", "from": "the house trim sheet (assets/houses: CC0 1.0 sets)"},
+ "measures": [
+  {"what": "Trabant 601: 3.56 x 1.51 x 1.44 m; Wartburg 353: 4.22 x 1.63 x 1.50 m; Lada 2105: 4.07 x 1.61 x 1.44 m", "from": "the cars' published figures"},
+  {"what": "a telephone box about 1 x 1 x 2.3 m; a precast bus shelter about 3 x 1.4 x 2.3 m", "from": "the usual sizes of the period"}
+ ]
+}
