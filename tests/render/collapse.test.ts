@@ -33,7 +33,7 @@ test('each building gets the nearest archetype, by area, height and outline; a h
 test('no piece stretches its bake past MOST_STRETCH: a long row falls as several', () => {
   for (const [l, w] of [[12, 10], [17, 10], [40, 10], [12, 15], [9, 7]] as const) {
     const pieces = collapsePlan(house(box(0, 0, l, w), 8), null, SIZES);
-    for (const p of pieces) for (const s of [p.sx, p.sy, p.sz]) { expect(s).toBeLessThanOrEqual(MOST_STRETCH + 1e-9); expect(s).toBeGreaterThan(0.5); }
+    for (const p of pieces) for (const s of [p.sx, p.sy, p.sz].map(Math.abs)) { expect(s).toBeLessThanOrEqual(MOST_STRETCH * 1.1 + 1e-9); expect(s).toBeGreaterThan(0.5); }
   }
   expect(collapsePlan(house(box(0, 0, 36, 10), 8), null, SIZES)).toHaveLength(3);
   expect(collapsePlan(house(box(0, 0, 40, 12), 8), null, SIZES).map(p => p.archetype)).toEqual(['barn', 'barn']);
@@ -92,7 +92,8 @@ test('a fallen house is hidden, its collapse played from its fall, a hut blown a
   expect(before).toBe(1);
   expect(c.group.children).toHaveLength(0);
   const fallen = [{ index: 7, t: 10, x: null, y: null }, { index: 8, t: 10, x: null, y: null }, { index: 9, t: 10, x: 40, y: 0 }];
-  c.sync(fallen, 11);
+  // (Buildings fallen together placed one a frame.)
+  for (let k = 0; k < 3; k++) c.sync(fallen, 11);
   expect([...hidden].sort()).toEqual([7, 9]);
   expect(c.count()).toBe(3);
   // (Each fallen building's ground covered with dirt and scorch: the house's and the hut's.)
@@ -128,4 +129,16 @@ test("the fallen building's ground and a landmark's heap face up, seen from abov
     a.fromBufferAttribute(p, idx.getX(0)); b.fromBufferAttribute(p, idx.getX(1)); c.fromBufferAttribute(p, idx.getX(2));
     expect(b.sub(a).cross(c.sub(a)).y).toBeGreaterThan(0);
   }
+});
+
+test("a long building's pieces are broken up: turned, mirrored, staggered, not a grid of one", () => {
+  const pieces = collapsePlan(house(box(0, 0, 36, 10), 8), null, SIZES);
+  expect(pieces.length).toBe(3);
+  expect(new Set(pieces.map(p => p.turn.toFixed(3))).size).toBe(pieces.length);
+  expect(pieces.some(p => p.sx < 0)).toBe(true);
+  expect(pieces[0]!.delay).toBe(0);
+  for (const p of pieces.slice(1)) { expect(p.delay).toBeGreaterThanOrEqual(0.1); expect(p.delay).toBeLessThanOrEqual(0.6); }
+  expect(collapsePlan(house(box(0, 0, 36, 10), 8), null, SIZES)).toEqual(pieces);
+  // (A single house stays as its bake stands.)
+  expect(collapsePlan(house(box(0, 0, 12, 10), 8), null, SIZES)[0]).toMatchObject({ delay: 0, turn: 0 });
 });

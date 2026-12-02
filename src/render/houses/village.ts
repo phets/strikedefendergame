@@ -10,7 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
-import { houseShapesInPieces, type Footprint, type Shapes, type Trim } from './houseShapes';
+import { houseShapesInPieces, type Footprint, type HousePaint, type Shapes, type Trim } from './houseShapes';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
 import { hiddenHouses, houseMaterial, trimTextures, type TrimTextures } from './houseMaterial';
 import { wallFoot } from './wallFoot';
@@ -66,7 +66,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
  * look, the drawn roof's top at a place (roofTops.ts), and `hide` (a building of the area's, by its index in
  * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; trim: TrimTextures }> {
+export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: (x: number, y: number) => number }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
@@ -94,7 +94,9 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
     foot?.hide(n, isHidden);
     return true;
   };
-  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built), hide, trim: tex };
+  // (Each house's look by its index in the area's buildings, for its collapse.)
+  const paints = new Map(s.built.map(b => [footprints[b.n]?.index ?? -1, b.paint]));
+  return { group, counts: { ...s.counts, ...foot?.counts }, triangles: s.index.length / 3, roofTopAt: roofTops(footprints, s.built), hide, trim: tex, sheet: trim, paintOf: (index: number) => paints.get(index) ?? null };
 }
 
 /** A chimney's numbers in houseShapes' list: x, y, z, turn, kind, house. */

@@ -379,6 +379,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   let falls: LandmarkFalls | null = null;
   let hideHouse: (index: number, isHidden: boolean) => boolean = () => false;
   let collapses: HouseCollapses | null = null;
+  /** The rubble kit (ruinPlan.ts KIT), once loaded with the houses. */
+  let kit: THREE.BufferGeometry[] | undefined;
   if (s.houses) {
     // The distance to the nearest road's edge (edges.bin R − G, tenths of a metre), for the houses' street sides.
     const eb = await bytesOf(patchEdges), en = p.weights.n, es = p.weights.step;
@@ -402,14 +404,15 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     await s.step?.();
     const summitGroup = top ? top.place(bilinear) : null;
     if (summitGroup) v.group.add(summitGroup);
+    // (The rubble kit, a fallen landmark's ruin and a big house's heap heaped from; without it, mounds alone, warned.)
+    kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).then(k => (k.length === KIT.length ? k : undefined)).catch(e => { console.warn(`the rubble kit did not load, the ruins left bare: ${String(e)}`); return undefined; });
     // The landmarks' falls until each has a collapse of its own (landmarkFall.ts): the village's landmark (Geisa's church,
     // its footprint the town's ring) and each of the summit's structures (by its box). `window.__landmarks` fells one.
     const mark = v.group.getObjectByName('landmark'), ring = town.landmark?.ring.map(([dx, dy]) => [town.landmark!.x + dx, town.landmark!.y + dy] as [number, number]);
     const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o }))];
     if (fallable.length) {
-      // (The rubble kit their ruins are heaped from; a mound alone, with a warning, if it does not load.)
-      const kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).catch(e => { console.warn(`the rubble kit did not load, the landmarks' ruins left bare: ${String(e)}`); return undefined; });
-      falls = landmarkFalls(fallable, bilinear, kit?.length === KIT.length ? kit : undefined);
+      // (Their ruins heaped from the rubble kit loaded above; a mound alone if it did not load.)
+      falls = landmarkFalls(fallable, bilinear, kit);
       scene.add(falls.group);
       const f = falls;
       (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, performance.now() / 1000), at: (t: number | null) => f.at(t) };
@@ -427,7 +430,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // The houses the battle brings down: the near village's, by their index in the area's buildings (their bakes loaded
     // behind the start; the houses stand, with a warning, if they do not load).
     const byIndex = new Map(fp.filter(f => f.index !== undefined).map(f => [f.index!, f]));
-    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim), k => byIndex.get(k) ?? null, v.hide, bilinear);
+    collapses = houseCollapses(COLLAPSE_DIR, collapseLook(v.trim, v.sheet, kit), k => byIndex.get(k) ?? null, v.hide, bilinear, v.paintOf);
     scene.add(collapses.group);
     // (The bakes loaded and their warm-up stood in the scene before the build ends, so the view's warm-up behind the table
     // builds their pipelines with the world's: at most COLLAPSE_WAIT_MS.)

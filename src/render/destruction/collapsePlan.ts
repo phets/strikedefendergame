@@ -38,7 +38,22 @@ export interface Fallen { ring: ArrayLike<number>; base: number; top: number; ol
 /** One collapse standing in a fallen building's place: its archetype and variant, its middle (the area's frame, m), its
  * turn (rad, three's about the vertical: the bake's x from the area's x, counter-clockwise) and its stretch along the
  * bake's x, up and z. */
-export interface CollapsePiece { archetype: Archetype; variant: 'a' | 'b' | 'c'; cx: number; cy: number; turn: number; sx: number; sy: number; sz: number }
+export interface CollapsePiece { archetype: Archetype; variant: 'a' | 'b' | 'c'; cx: number; cy: number; turn: number; sx: number; sy: number; sz: number;
+  /** When it starts to fall after the building did, s (a long building's pieces one after another). */
+  delay: number }
+
+/** A long building's pieces broken up, so the repetition does not show (the lead, 2026-12-02: "rows of identical roof
+ * strips side by side"): each turned a little (rad) and moved a little (m) its own way, made longer so neighbours'
+ * piles overlap (a share), mirrored at random, a variant of its own where the blow did not choose it, and falling
+ * after the first by up to `delay` s. */
+const BREAK = { yaw: 0.3, shift: 1.5, overlap: 0.1, delay: [0.1, 0.6] } as const;
+/** The archetypes a long building's segments may take besides its own (each a different shape of ruin; the house's own
+ * walls and roof painted on any of them: collapsePaint.ts), and how often its own. */
+const KIN: Readonly<Partial<Record<Archetype, readonly Archetype[]>>> = { barn: ['house3', 'house2'], house1: ['house2'], house2: ['house1', 'house3'], house3: ['house2', 'barn'] };
+const OWN_SHARE = 0.5;
+
+/** A seeded number in 0 … 1. */
+const hash = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** The archetype nearest `f`, or null below SMALLEST m² (blown apart). */
 export function archetypeOf(f: Fallen): Archetype | null {
@@ -75,10 +90,25 @@ export function collapsePlan(f: Fallen, hit: { x: number; y: number } | null, si
       const s = (i + 0.5) * length - box.length / 2, q = (j + 0.5) * width - box.width / 2;
       const cx = box.cx + box.ux * s + vx * q, cy = box.cy + box.uy * s + vy * q;
       const { variant, turn } = variantOf(cx, cy, box.ux, box.uy, length, width, base, hit);
-      out.push({ archetype, variant, cx, cy, turn, sx: long ? sLong : sShort, sy, sz: long ? sShort : sLong });
+      out.push({ archetype, variant, cx, cy, turn, sx: long ? sLong : sShort, sy, sz: long ? sShort : sLong, delay: 0 });
     }
   }
-  return out;
+  return out.length > 1 ? out.map((p, k) => brokenUp(p, k, box.cx + box.cy, !!hit, long, sizes)) : out;
+}
+
+/** Piece `p` (the `k`-th of a building seeded `seed`) broken up (BREAK): turned, moved, lengthened, perhaps mirrored,
+ * given its own variant where no blow chose one (`isHit`: a blow chose them all) and perhaps a kindred archetype
+ * (KIN; its stretch kept: a near size), and delayed. Mirroring flips the
+ * bake's x (`long`: its long side), so its stretch's sign. */
+function brokenUp(p: CollapsePiece, k: number, seed: number, isHit: boolean, long: boolean, sizes: Readonly<Record<Archetype, BakeSize>>): CollapsePiece {
+  const r = (n: number) => hash(k + n * 17, seed), yaw = (r(1) - 0.5) * 2 * BREAK.yaw, mirror = r(2) < 0.5 ? -1 : 1;
+  const variant = isHit && p.variant !== 'a' ? p.variant : (['a', 'b', 'a'] as const)[Math.floor(r(3) * 3)]!, kindred = KIN[p.archetype] ?? [];
+  const archetype = k === 0 || !kindred.length || r(7) < OWN_SHARE ? p.archetype : kindred[Math.floor(r(8) * kindred.length)]!;
+  // (A kindred archetype stretched to the same piece: its own size's ratio to the building's, within MOST_STRETCH.)
+  const own = sizes[p.archetype], kin = sizes[archetype], fit = (v: number) => Math.min(MOST_STRETCH, Math.max(1 / MOST_STRETCH, v));
+  const bx = fit((p.sx * own.length) / kin.length), bz = fit((p.sz * own.depth) / kin.depth), by = fit((p.sy * own.height) / kin.height);
+  const grow = 1 + BREAK.overlap, sx = bx * mirror * (long ? grow : 1), sz = bz * (long ? 1 : grow);
+  return { ...p, archetype, variant, sy: by, turn: p.turn + yaw, cx: p.cx + (r(4) - 0.5) * 2 * BREAK.shift, cy: p.cy + (r(5) - 0.5) * 2 * BREAK.shift, sx, sz, delay: k === 0 ? 0 : BREAK.delay[0] + (BREAK.delay[1] - BREAK.delay[0]) * r(6) };
 }
 
 /** The variant and turn of the piece at (`cx`, `cy`), its long side along (`ux`, `uy`), turned `turn`, for the blow at

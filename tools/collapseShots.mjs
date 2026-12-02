@@ -57,6 +57,12 @@ try {
   report.struck.push({ blast: await page.evaluate(b => window.__strike.bringDown(b.x, b.y, 1), first), at: first });
   report.struck.push({ street: await page.evaluate(([b, d]) => window.__strike.bringDown(b.x, b.y - d, 4.5), [second, off]), at: second });
   if (process.env.TRACE) { await page.waitForTimeout(1500); await browser.stopTracing(); }
+  // (SECOND=1: 3 s on, a second big building brought down, its frames timed apart: whether its first draw costs again.)
+  if (process.env.SECOND) {
+    const big = (await page.evaluate(([x, y]) => window.__strike.buildingsNear(x, y, 40), [first.x, first.y])).find(b => b.reach > 12 && Math.hypot(b.x - first.x, b.y - first.y) > 40);
+    report.frames.firstFall = await paces(3000);
+    report.struck.push({ second: await page.evaluate(b => window.__strike.bringDown(b.x, b.y, 1), big), at: big });
+  }
   // (From the blows on, as long as standing was measured: the fall, its dust, its first use of everything.)
   if (process.env.MEASURE) report.frames.falling = await paces(Number(process.env.MEASURE_MS ?? 12000));
   // (PROBE=1: what the collapses' group holds two seconds after the blows.)

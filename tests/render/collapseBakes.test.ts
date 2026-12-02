@@ -22,3 +22,16 @@ test.each(Object.entries(TABLE))('%s stands at its own size', async (name, [leng
   expect(size.depth).toBeLessThan(depth + 2.5);
   expect(size.height).toBeGreaterThan(2);
 });
+
+test("a bake's own strips found from its faces: house2's plaster and half-timber walls under a clay roof, the barn's boards", async () => {
+  const { houseUvs } = await import('../../src/render/destruction/collapse');
+  const { bandsOf } = await import('../../src/render/destruction/collapsePaint');
+  const trim = JSON.parse(readFileSync('assets/houses/trim.json', 'utf8')) as { strips: { name: string; v0: number; v1: number }[] };
+  const band = (name: string) => { const s = trim.strips.find(q => q.name === name)!; return [s.v0, s.v1]; };
+  await MeshoptDecoder.ready;
+  const read = async (name: string) => { const b = readFileSync(`assets/destruction/house-collapse/archetypes/${name}/collapse_a.glb`); return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')).scene; };
+  const house2 = bandsOf(trim as never, houseUvs(await read('house2'))), barn = bandsOf(trim as never, houseUvs(await read('barn')));
+  expect([house2.wallA, house2.wallB].map(String).sort()).toEqual([band('wall_halftimber'), band('wall_plaster')].map(String).sort());
+  expect(house2.roof).toEqual(band('roof_clay'));
+  expect(barn.wallA).toEqual(band('wall_barn_boards'));
+});
