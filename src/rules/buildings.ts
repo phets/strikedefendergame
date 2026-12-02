@@ -96,18 +96,34 @@ export function stageOf(st: Structure, wrecks: Wrecks | undefined, t: BuildingsS
   return left <= 0 ? 'destroyed' : left < t.burning ? 'burning' : left < t.damaged ? 'damaged' : 'intact';
 }
 
-/** A burst at `p` at time `t` (radius `radius`, `damage`, the weapon's `structure` factor) on the buildings `list`:
- * each one whose footprint the area reaches takes the damage times the factor; each it destroys is recorded in
- * `fallen` with the time and the burst's point, and each stage it crosses in `book` (if given). Returns the indices of
- * those it destroyed. */
-export function hurtBuildings(list: readonly Structure[] | undefined, wrecks: Wrecks, fallen: Fallen, t: number, p: XY, radius: number, damage: number, structure: number, book?: StageBook): number[] {
-  if (!list || structure <= 0) return [];
-  const out: number[] = [], hit = damage * structure;
+/** A bomb's blast on buildings, by distance (the owner, 2026-12-02: "a single mk82 can only knock down a house if it
+ * enters through the roof and explodes inside, or if it explodes within a few feet of the house"; a Mk 84 obliterates
+ * the house it hits and leaves its neighbours rubble): rings out from the burst, each the damage a building whose walls
+ * lie within `m` metres takes (the first ring that reaches them), nothing beyond the last. */
+export interface BlastRing { m: number; damage: number }
+
+/** A building's walls from its middle, as a share of its reach (its farthest corner): a rectangle's walls lie nearer
+ * than its corners. */
+export const WALL_SHARE = 0.7;
+
+/** How far the walls of `st` are from `p`, m (0 on its footprint). */
+export const wallsFrom = (st: Structure, p: XY): number => Math.max(0, Math.hypot(st.x - p.x, st.y - p.y) - st.reach * WALL_SHARE);
+
+/** The damage blast `rings` does to a building whose walls are `m` metres off (0 beyond the last ring). */
+export const blastAt = (rings: readonly BlastRing[], m: number): number => rings.find(r => m <= r.m)?.damage ?? 0;
+
+/** A burst at `p` at time `t` on the buildings `list`: with a `blast` (a bomb's, by distance), each building takes the
+ * ring its walls lie in; else each whose footprint the area (radius `radius`) reaches takes `damage` times the weapon's
+ * `structure` factor (the cannon's rounds, a missile, a shell). Each it destroys is recorded in `fallen` with the time
+ * and the burst's point, and each stage it crosses in `book` (if given). Returns the indices of those it destroyed. */
+export function hurtBuildings(list: readonly Structure[] | undefined, wrecks: Wrecks, fallen: Fallen, t: number, p: XY, radius: number, damage: number, structure: number, book?: StageBook, blast?: readonly BlastRing[]): number[] {
+  if (!list || (!blast && structure <= 0)) return [];
+  const out: number[] = [], reach = blast ? blast[blast.length - 1]!.m : radius;
   for (const st of list) {
-    const dx = st.x - p.x, dy = st.y - p.y, far = radius + st.reach;
+    const dx = st.x - p.x, dy = st.y - p.y, far = reach + st.reach;
     if (Math.abs(dx) >= far || Math.abs(dy) >= far || Math.hypot(dx, dy) >= far) continue;
-    const before = wrecks[st.index] ?? 0;
-    if (before >= st.hp) continue;
+    const hit = blast ? blastAt(blast, wallsFrom(st, p)) : damage * structure, before = wrecks[st.index] ?? 0;
+    if (hit <= 0 || before >= st.hp) continue;
     wrecks[st.index] = Math.min(st.hp, before + hit);
     markStages(book, st, before, wrecks[st.index]!, { t, x: p.x, y: p.y });
     if (wrecks[st.index]! >= st.hp) { out.push(st.index); fallen[st.index] = { t, x: p.x, y: p.y }; }

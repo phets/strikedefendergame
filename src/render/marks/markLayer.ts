@@ -43,8 +43,15 @@ export const FIELD = 256;
  * (markUniforms). A filled shape has no width; a text's `casing` is its dark outline, px, and a glyph `hollow` is only
  * a band that wide inside its edge (a ghost outside the pattern). A polyline's strength runs from `alpha` at its start
  * to `fadeTo` at its end where that is given (the time strip, faint at the vehicle, strong at its ghost). A mark to
- * `keep` keeps its colours through the pause's drain (the plan is made paused: markUniforms's `undrain…`). */
-export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; id?: string }
+ * `keep` keeps its colours through the pause's drain (the plan is made paused: markUniforms's `undrain…`). A ground
+ * fill may be `hatch`ed: only lines across the screen inside it, `spacing` px apart, `width` px wide, slanted `slant`
+ * degrees from upright toward the right, as an SVG pattern's (its lines on the screen's own grid, still as the view
+ * moves). A mark drawn `whole` is drawn at its full strength over whatever hides it (a group's band: the forest it
+ * drives under is what its hatch says). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; id?: string }
+
+/** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
+export interface Hatch { spacing: number; width: number; slant: number }
 
 /** A point, m (the ground) or px (the screen). */
 export interface Pt { x: number; y: number }
@@ -61,6 +68,9 @@ export interface MarkLayer {
    * curve from `a` to `b` pulled toward `via`, a polyline. */
   ground: {
     segment(a: Pt, b: Pt, ink: Ink): void; arc(c: Pt, r: number, from: number, to: number, ink: Ink): void; disc(c: Pt, r: number, ink: Ink): void; quad(a: Pt, via: Pt, b: Pt, ink: Ink): void; polyline(points: readonly Pt[], ink: Ink): void;
+    /** Triangles filled, every three points one, laid as one (no seams where they meet, and any shape they make: a band
+     * along a road); a triangle with no area is left out. */
+    fill(triangles: readonly Pt[], ink: Ink): void;
     /** A building's roof faces tinted (its outline, x and y pairs, m, and its height, m: what is seen inside its
      * smallest box and over half its height), or only their edge, `ink.width` px wide, inside it. */
     roof(ring: ArrayLike<number>, high: number, ink: Ink): void;
@@ -189,6 +199,18 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       along += Math.hypot(b.x - a.x, b.y - a.y);
     }
   };
+  // (Triangles laid as one run, as a polyline's segments.)
+  const fill = (space: 0 | 1, t: readonly Pt[], ink: Ink) => {
+    let last = -1;
+    for (let k = 0; k + 2 < t.length; k += 3) {
+      const a = t[k]!, b = t[k + 1]!, c = t[k + 2]!;
+      if (Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) < 1e-6) continue;
+      if (last >= 0 && shapes[last]) shapes[last]!.goesOn = true;
+      const before = shapes.length;
+      add(space, KIND.triangle, [a.x, a.y, b.x, b.y, c.x, c.y], ink);
+      last = shapes.length > before ? shapes.length - 1 : -1;
+    }
+  };
   const text = (at: Pt, str: string, set: TextSet & { ink: Ink }, anchor?: number) => {
     for (const g of layoutText(atlas, str, set)) {
       add(1, KIND.glyph, [at.x + g.x0, at.y + g.y0, at.x + g.x1, at.y + g.y1, g.cell.u0, g.cell.v0, g.cell.u1, g.cell.v1], set.ink, anchor);
@@ -207,6 +229,7 @@ export function markLayer(box: { x0: number; y0: number; size: number }, atlas: 
       disc: (c, r, ink) => add(0, KIND.disc, [c.x, c.y, r, 0, 0, 0], ink),
       quad: (a, via, b, ink) => add(0, KIND.quad, curve(a, via, b), ink),
       polyline: (points, ink) => polyline(0, points, ink),
+      fill: (triangles, ink) => fill(0, triangles, ink),
       // (Its height carried as the ink's metres: half of it is the shader's eaves.)
       roof: (ring, high, ink) => add(0, KIND.roof, boxOf(ring), { ...ink, metres: high }),
     },
@@ -301,13 +324,15 @@ function writeShape(data: Float32Array, k: number, s: Shape): void {
   const at = ((Math.floor(k / SHAPE_ROW) * SHAPE_ROW * TEXELS) + (k % SHAPE_ROW) * TEXELS) * 4, i = s.ink, rgb = rgbOf(i.rgb), p = s.p;
   const kind = s.kind === KIND.rect && i.width !== undefined ? KIND.outline : s.kind, glyph = s.kind === KIND.glyph;
   // (Written in place: an array of twenty a shape, every frame, was a gigabyte of a busy minute's garbage.)
-  data[at] = kind; data[at + 1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0);
+  data[at] = kind; data[at + 1] = s.space + (i.vital ? 2 : 0) + (i.pulse ? 4 : 0) + (s.goesOn ? 8 : 0) + (i.keep ? 16 : 0) + (i.whole ? 32 : 0);
   data[at + 2] = p[0]!; data[at + 3] = p[1]!; data[at + 4] = p[2]!; data[at + 5] = p[3]!; data[at + 6] = p[4]!; data[at + 7] = p[5]!;
   data[at + 8] = glyph ? p[6]! : (i.width ?? 0) / 2; data[at + 9] = glyph ? p[7]! : (i.metres ?? 0) / 2;
   data[at + 10] = s.anchor; data[at + 11] = i.glow ?? 0;
   data[at + 12] = rgb[0]; data[at + 13] = rgb[1]; data[at + 14] = rgb[2]; data[at + 15] = i.alpha ?? 1;
   data[at + 16] = glyph ? s.bold ?? 0 : i.dash?.[0] ?? 0; data[at + 17] = i.dash?.[1] ?? 0;
   data[at + 18] = glyph && i.hollow ? -i.hollow : i.casing ?? 0; data[at + 19] = i.under ?? 0;
+  // (A hatched triangle: its dashes' and casing's texels, which a fill does not read, carry the hatch.)
+  if (i.hatch && s.kind === KIND.triangle) { data[at + 16] = i.hatch.spacing; data[at + 17] = i.hatch.width; data[at + 18] = (i.hatch.slant * Math.PI) / 180; }
 }
 
 /** The tiles' lists, emptied and filled again each frame (made afresh, 8192 arrays a frame). */
