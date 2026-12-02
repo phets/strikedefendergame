@@ -37,12 +37,12 @@ export function columnAimOf(aim: Aim): ColumnAim {
   return { inside, centre: aim.target ?? centre, length: aim.laid.length, inS: aim.inS };
 }
 
-/** The threat to the call's pass: its shooters counted by kind (each one that reaches the pass once; the rules'
- * forecast gives the loss as a whole, so the shares are by shooters), and whether the aircraft would be lost; null when
- * it would lose nothing. */
+/** The threat to the call's pass: the loss by kind of shooter (the rules' forecast, `lossBy`; where a forecast has none,
+ * its shooters counted by kind), and whether the aircraft would be lost; null when it would lose nothing. */
 export function signThreatOf(aim: Aim, s: Battle, b: Balance): SignThreat | null {
   const pass = aim.pass;
   if (!pass || pass.loss <= 0) return null;
+  if (pass.lossBy && pass.lossBy.gun + pass.lossBy.missile > 0) return { centre: columnAimOf(aim).centre, guns: pass.lossBy.gun, missiles: pass.lossBy.missile, isLost: pass.isDown };
   const ids = new Set(pass.hot.flatMap(h => h.by.map(v => v.id)));
   let guns = 0, missiles = 0;
   for (const id of ids) { const v = s.vehicles.find(w => w.id === id), aa = v ? typeOf(b, v).aa : undefined; if (aa?.kind === 'gun') guns++; else if (aa) missiles++; }
