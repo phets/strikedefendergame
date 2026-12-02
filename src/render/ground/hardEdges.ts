@@ -48,7 +48,7 @@ export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
 export type RoadSeg = readonly [number, number, number, number, number];
 
 /** The most stretches cut and added (each a uniform; a loop over them where the ground is inside their box). */
-const CUTS = 24, ADDS = 8;
+const CUTS = 24, ADDS = 16;
 const far = () => new THREE.Vector4(1e7, 1e7, 1e7, 1e7);
 const cuts = uniformArray(Array.from({ length: CUTS }, far), 'vec4'), cutHalves = uniformArray(new Array<number>(CUTS).fill(0), 'float');
 const adds = uniformArray(Array.from({ length: ADDS }, far), 'vec4'), addHalves = uniformArray(new Array<number>(ADDS).fill(0), 'float');
