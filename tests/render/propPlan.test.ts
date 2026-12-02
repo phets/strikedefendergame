@@ -21,7 +21,7 @@ function site(): PropSite {
   const houseAt = (x: number, y: number) => Math.min(...houses.map((h, k) => { const s = shapes[k]!, half = h.isBarn ? 10 : 5; return Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) - half; }));
   return {
     houses, fields: { x0, y0, step, n, cells, list: [[6, 0, 0, 0]], edgeUnit: 0.125 },
-    roadAt: (x, y) => Math.abs(y) - 4, houseAt, plotAt: (x, y) => (y > 0 && y < 60 ? 2 : 0),
+    roadAt: (_x, y) => Math.abs(y) - 4, houseAt, plotAt: (_x, y) => (y > 0 && y < 60 ? 2 : 0),
     roads: [{ pts: [[-300, 0], [700, 0]], width: 8 }],
   };
 }
