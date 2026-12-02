@@ -62,6 +62,21 @@ async function readyModels(kinds: readonly AssetSpec[], renderer: THREE.WebGPURe
   return ready;
 }
 
+/** How far the shelf's place may change its size, as a share either way, before its picture is made again. */
+const PICTURE_KEEP = 0.4;
+
+/** Whether `picture` must be made again for a place of `w` × `h` px: only past PICTURE_KEEP of its size either way. */
+export function isResized(picture: { width: number; height: number }, w: number, h: number): boolean {
+  const f = h / Math.max(1, picture.height);
+  return f > 1 + PICTURE_KEEP || f < 1 / (1 + PICTURE_KEEP) || Math.abs(w / Math.max(1, picture.width) - f) > 0.05;
+}
+
+/** The shelf's picture's size in the screen's pixels now, as the battle places it (unitShelf's place). */
+function pictureSize(): { w: number; h: number } {
+  const dpr = devicePixelRatio || 1, h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
+  return { w: Math.max(1, Math.round(w * dpr)), h: Math.max(1, Math.round(h * dpr)) };
+}
+
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it; `kinds`, the
  * game's assets, each made ready for a stand behind the table (readyModels). */
 export async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []) {
@@ -74,7 +89,10 @@ export async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly 
   const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
-  const picture = new THREE.RenderTarget(64, 64, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
+  // (Its picture at the size the battle gives it (unitShelf's place, pictureSize): a picture sized again in the battle drew
+  // the shelf's every material into a new target, each built once more in the dive, Rendering measured, 2026-12-02.)
+  const size = pictureSize();
+  const picture = new THREE.RenderTarget(size.w, size.h, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
   const plane = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
   const uvs = plane.getAttribute('uv') as THREE.BufferAttribute;
   // (A WebGPU target's rows run from its top: the card reads it upside down unless its v is turned over.)
@@ -86,6 +104,8 @@ export async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly 
   cardMat.opacityNode = shot.a;
   const card = new THREE.Mesh(plane, cardMat);
   card.renderOrder = 9;
+  // (In front of the overlay's camera until it is placed: the view's warm-up draws it there, so it must not be culled.)
+  card.position.set(-0.15, -0.15, -1); card.scale.setScalar(0.3);
   const group = new THREE.Group(); group.add(card);
   const model = { scene, stands, ends, files: { shelf, standsFile, env: scene.environment! }, camera, picture, card, group, renderer, ready };
   // Its pipelines built here, behind the table, not on the battle's first frame: the puffs' and the engines' glow's
@@ -100,6 +120,38 @@ export async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly 
   for (const r of ready.values()) { r.g.removeFromParent(); r.g.position.set(0, 0, 0); }
   drawShelf(model);
   return model;
+}
+
+/** The unit shelf's model on each renderer, made once a page. */
+const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
+/** The unit shelf's model on `renderer` with `kinds` made ready (loadShelf), made once a page: loaded behind the table
+ * with the world (src/render/look/lookWorld.ts), so its pipelines are built there, not in the dive (its materials and
+ * their shadows compiled after the Start press: the battle's start gate's 60 to 150 ms frames, Rendering measured,
+ * 2026-11-29). */
+export function sharedShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []): Promise<ShelfModel> {
+  let m = SHELVES.get(renderer);
+  if (!m) { m = loadShelf(renderer, kinds); SHELVES.set(renderer, m); m.catch(() => SHELVES.delete(renderer)); }
+  return m;
+}
+
+/** The shelves warmShelfDraw has drawn. */
+const WARMED = new WeakSet<object>();
+
+/** The shelf `m` drawn once into its picture with all it may show in a battle shown (every stand's parts, its ready
+ * models on the stands), then put back: the world's warm-up calls it with the battle's renderer settings on
+ * (lookView's warmDraws), so the dive builds none of the shelf's materials. */
+export function warmShelfDraw(m: ShelfModel): void {
+  // (Once a shelf: a later world, made ready behind the result while a battle's shelf has its models out, leaves it be.)
+  if (WARMED.has(m)) return;
+  WARMED.add(m);
+  const hidden: THREE.Object3D[] = [], models = [...m.ready.values()].map(r => r.g);
+  m.scene.traverse(o => { if (!(o as THREE.Light).isLight && !o.visible) { o.visible = true; hidden.push(o); } });
+  models.forEach((g, k) => { g.position.set(standX(k % SHELF.stands), SEAT.air, -0.02); m.scene.add(g); });
+  try { drawShelf(m); } finally {
+    for (const o of hidden) o.visible = false;
+    for (const g of models) { g.removeFromParent(); g.position.set(0, 0, 0); }
+  }
+  drawShelf(m);
 }
 
 /** The shelf drawn into its picture by its own camera. */
@@ -283,10 +335,13 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   /** The shelf placed: its picture sized to its box in the screen's pixels, its card at the bottom left, the presses. */
   const place = () => {
     if (!camera) return;
-    const dpr = devicePixelRatio || 1, h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
+    const h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
     Object.assign(rect, { left: PLACE.left, top: innerHeight - PLACE.bottom - h, w, h });
-    const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
-    if (picture.width !== pw || picture.height !== ph) { picture.setSize(pw, ph); isStale = true; }
+    const { w: pw, h: ph } = pictureSize();
+    // (Kept at its size through a small change, the card scaling it: a target sized again is disposed (three's setSize)
+    // and the shelf's every material built once more, the owner's window made fullscreen in the dive, Rendering
+    // measured, 2026-12-02. Made again only past PICTURE_KEEP of its size either way.)
+    if (isResized(picture, pw, ph)) { picture.setSize(pw, ph); isStale = true; }
     Object.assign(block.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${w}px`, height: `${h}px` });
     stands.forEach((_, k) => {
       v.set(standX(k), SEAT.air, -0.02).project(own);

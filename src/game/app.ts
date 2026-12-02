@@ -19,7 +19,7 @@ import { callEarly } from '../rules/earlyCall';
 import { isCovered } from '../rules/cover';
 import { nextRouteOf, approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
-import { loadShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
+import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
@@ -38,6 +38,7 @@ import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
 import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
+import type { RefusedWhy } from '../ui/orderMarks';
 import { groupMarks } from '../ui/groupMarks';
 import { threatSign } from '../ui/threatSign';
 import { hitVignette, loadHitVignette, tierOf } from '../ui/hitVignette';
@@ -162,6 +163,8 @@ declare global {
       dropSpot(): { a: { x: number; y: number }; b: { x: number; y: number } } | null;
       /** Lays a lost team's chute on the ground at the screen point (px), for a picture of one (a miss is rare). */
       stageChute(px: number, py: number): boolean;
+      /** Lays a smoke cloud (src/rules/smoke.ts) of `radius` m for `s` s at the area's (x, y), for a picture of it (the refusal's in-smoke glyph). */
+      stageSmoke(x: number, y: number, radius: number, s: number): void;
       /** The paratroopers handed to the picture this frame (the drop's checks). */
       paraNow(): unknown;
       /** The world's marks last sent: how many of each kind (the marks' checks). */
@@ -275,14 +278,9 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   await runBattle(kit, play);
 }
 
-/** The unit shelf's model on each renderer, made once a page (src/ui/shelf/shelf.ts). */
-const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
-/** The unit shelf's model on `renderer`, made once a page. */
-function shelfOf(renderer: Parameters<typeof loadShelf>[0]): Promise<ShelfModel> {
-  let m = SHELVES.get(renderer);
-  if (!m) { m = loadShelf(renderer, BALANCE.assets); SHELVES.set(renderer, m); }
-  return m;
-}
+/** The unit shelf's model on `renderer`, made once a page, its kinds the game's assets (src/ui/shelf/shelf.ts sharedShelf:
+ * the world's warm-up behind the table loads it first). */
+const shelfOf = (renderer: Parameters<typeof sharedShelf>[0]): Promise<ShelfModel> => sharedShelf(renderer, BALANCE.assets);
 
 /** Runs one battle of `play` on the page, laid over BALANCE as it is now: from the dive's hand-over `from` when the
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
@@ -395,7 +393,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     },
     crowdPx: () => { const p = sign.at(); return p ? [p] : []; },
     // (The vehicle under forest that refuses a call pressed at the pointer, one that picks a vehicle: src/rules/cover.ts.)
-    hidden: at => { const r = refusalOf(battle, asset(), weapon(), at); return r && SHOWN_REFUSALS.includes(r.why) ? r.at ?? at : null; },
+    hidden: at => {
+      const r = refusalOf(battle, asset(), weapon(), at), w = weapon();
+      if (!r || !SHOWN_REFUSALS.includes(r.why)) return null;
+      // (None of its class: the missing class's picture, the SA-9 for a weapon that takes only anti-aircraft.)
+      return { at: r.at ?? at, why: r.why as RefusedWhy, ...(r.why === 'noTarget' ? { of: w.guided?.only === 'aa' ? 'sa9' : 't72' } : {}) };
+    },
     target: at => { if (!weapon().guided) return null; const v = guidedTarget(battle, at, weapon()); if (!v) return null; const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; },
     forecast: (a, z) => {
       // The rules' own forecast (about a millisecond), for the exact drawing at the exact moment: a few metres can decide
@@ -670,6 +673,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     lastOrder: () => lastOrder,
     paraNow: () => { const p = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
+    stageSmoke(x, y, radius, s) { (battle.smokes ??= []).push({ x, y, radius, t: battle.time, until: battle.time + s }); },
     stageChute(px, py) { const g = view.groundAt(px, py); if (!g) return false; (battle.chutes ??= []).push({ x: g.x, y: g.y, t: battle.time }); return true; },
     dropSpot() {
       const w = weapon(), mid = view.groundAt(innerWidth / 2, innerHeight / 2);
