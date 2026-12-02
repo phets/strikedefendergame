@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { guidedTarget, newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { guidedTarget, refusingVehicle, newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
 import { coveredShare, isCovered, withCover } from '../src/rules/cover';
 import { routeOf } from '../src/rules/road';
 
@@ -65,6 +65,16 @@ describe('forest cover', () => {
     const hp = s.vehicles.filter(v => isCovered(r, v.along)).reduce((n, v) => n + v.hp, 0);
     run(s, b, heavy.weapon.toImpact + 1);
     expect(s.vehicles.filter(v => isCovered(r, v.along) || v.hp < 100).reduce((n, v) => n + v.hp, 0)).toBeLessThan(hp);
+  });
+
+  it('names the vehicle under trees that refuses a call that picks one (its mark and sound), and none for a pattern', () => {
+    const { s } = battleOf(true), r = s.routes[0]!, under = s.vehicles.find(v => isCovered(r, v.along))!, at = vehiclePlace(s, under);
+    const open = s.vehicles.find(v => v.along >= 0 && !isCovered(r, v.along))!;
+    const weaponOf = (id: string) => s.fleet.find(a => a.id === id)!.weapon;
+    expect(refusingVehicle(s, at, weaponOf('cobra'))).toBe(under);
+    expect(refusingVehicle(s, at, weaponOf('viper'))).toBe(under);
+    expect(refusingVehicle(s, at, weaponOf('heavy'))).toBeNull();
+    expect(refusingVehicle(s, vehiclePlace(s, open), weaponOf('viper'))).toBeNull();
   });
 
   it('with the table’s cover unset, a vehicle under trees is picked as before', () => {

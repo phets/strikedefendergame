@@ -393,6 +393,15 @@ export const guidedTarget = (s: Battle, at: XY, w?: WeaponSpec): Vehicle | null 
   return v && isPickable(s, v) ? v : null;
 };
 
+/** The vehicle under forest that refuses weapon `w` pressed at `at` (src/rules/cover.ts): a weapon that picks one
+ * vehicle (guided, or a point weapon) takes the one nearest the press, and when that one is covered nothing is fired.
+ * Null when the press would be taken, or `w` does not pick. */
+export const refusingVehicle = (s: Battle, at: XY, w: WeaponSpec): Vehicle | null => {
+  if (!w.guided && w.pattern.shape !== 'point') return null;
+  const v = nearestVehicle(s, at, w.guided?.only === 'aa' ? q => !!typeOf(s.cfg, q).aa : undefined, true);
+  return v && !isPickable(s, v) ? v : null;
+};
+
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
 export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
 
@@ -479,7 +488,7 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   const laid = layPattern(w.pattern, start, end, approachOf(a));
   // (A point weapon pressed nearest a vehicle under forest is refused, nothing fired: the owner, 2026-12-02. A guided one
   // finds no target there, below.)
-  if (w.pattern.shape === 'point' && !w.guided) { const near = nearestVehicle(s, start, undefined, true); if (near && !isPickable(s, near)) return false; }
+  if (w.pattern.shape === 'point' && !w.guided && refusingVehicle(s, start, w)) return false;
   // A drop only where every team has a free roof near the press (dropHouses, what the preview showed); then it is paid
   // for, and each team is aimed at its house.
   const houses = w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : null;
