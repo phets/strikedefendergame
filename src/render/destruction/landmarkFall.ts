@@ -1,10 +1,12 @@
 /**
- * A landmark's fall, until it has a collapse of its own (a video game; the owner, 2026-12-01: the landmarks are
+ * A landmark's fall (a video game; the owner, 2026-12-01: the landmarks are
  * destructible, "no cheating scenery"; the lead: "No landmark should stand when the rules say it fell"): Geisa's church,
  * the Brocken summit's buildings and any landmark without a baked collapse sinks into the ground over FALL.s s, shaking,
  * under a burst of dust that hangs DUST.s s, and leaves a rubble mound on its footprint, FALL.mound of its height (at
  * least FALL.least m), built as it sinks: with the rubble kit, the mound in the landmark's own colours and heaped with
- * its broken pieces, wall stubs at its corners and its tower's broken base (landmarkRuin.ts).
+ * its broken pieces, wall stubs at its corners and its tower's broken base (landmarkRuin.ts). A landmark with a collapse
+ * of its own (landmarkBakes.ts: 3D Models' bakes) plays that instead, under the same dust. Each falls at the battle's
+ * time the rules give (lookView.ts), so a replay draws the same; a new battle stands them again.
  *
  * @module
  */
@@ -13,6 +15,7 @@ import * as THREE from 'three/webgpu';
 import type { LoosePuff } from '../units/smoke';
 import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
 import { isInside } from './ruinPlan';
+import { playBaked, standBaked, type BakedFall } from './landmarkBakes';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
@@ -60,14 +63,16 @@ export function rubbleMound(ring: readonly (readonly [number, number])[], height
  * its box's when none. */
 export interface Fallable { name: string; object: THREE.Object3D; ring?: readonly (readonly [number, number])[] }
 
-/** The landmarks' falls: `fall(name, now)` starts one (true if it is known), `at(t)` holds every fallen one at t s after
- * its fall, `update(now)` (the battle's wall clock, s) moves them and gives their dust, `group` their mounds. */
-export interface LandmarkFalls { group: THREE.Group; fall(name: string, now: number): boolean; at(t: number | null): void; update(now: number): LoosePuff[]; names: string[] }
+/** The landmarks' falls: `fall(name, t)` starts one at the battle's time t, s (true if it is known), `at(t)` holds every
+ * fallen one at t s after its fall, `update(now)` (the battle's time, s) moves them and gives their dust, `stand()` puts
+ * every one back (a new battle), `group` their mounds and baked falls. */
+export interface LandmarkFalls { group: THREE.Group; fall(name: string, t: number): boolean; at(t: number | null): void; update(now: number): LoosePuff[]; stand(): void; names: string[] }
 
 /** The falls of `list` on the drawn ground `groundAt`; with the rubble kit `kit` (landmarkRuin.ts, KIT's order), each
- * mound heaped with its landmark's broken pieces, stubs and tower base. */
-export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number, kit?: readonly THREE.BufferGeometry[]): LandmarkFalls {
-  const group = new THREE.Group(), rubble = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
+ * mound heaped with its landmark's broken pieces, stubs and tower base; `baked(group)` its baked falls (landmarkBakes.ts),
+ * made ready in the group, with the core material to stand them again. */
+export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number, kit?: readonly THREE.BufferGeometry[], baked?: { make(group: THREE.Group): Map<string, BakedFall>; core: THREE.Material }): LandmarkFalls {
+  const group = new THREE.Group(), bakedFalls = baked?.make(group) ?? new Map<string, BakedFall>(), rubble = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
   group.name = 'landmark falls';
   const box = new THREE.Box3(), falling = new Map<string, { f: Fallable; began: number; x0: number; y0: number; tall: number; rise: number; mound: THREE.Object3D; at: { x: number; y: number; z: number; r: number } }>(), dust: LoosePuff[] = [];
   let held: number | null = null;
@@ -77,6 +82,8 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
       const f = list.find(q => q.name === name);
       if (!f || falling.has(name)) return !!f;
       f.object.updateMatrixWorld(true);
+      // (With a bake of its own: no mound, the bake plays in its place, under the dust.)
+      if (bakedFalls.has(name)) { box.setFromObject(f.object); const c = box.getCenter(new THREE.Vector3()), r = Math.max(4, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2); falling.set(name, { f, began: now, x0: f.object.position.x, y0: f.object.position.y, tall: 1, rise: 0, mound: new THREE.Group(), at: { x: c.x, y: -c.z, z: groundAt(c.x, -c.z), r } }); return true; }
       box.setFromObject(f.object);
       const ring = f.ring ?? [[box.min.x, -box.max.z], [box.max.x, -box.max.z], [box.max.x, -box.min.z], [box.min.x, -box.min.z]];
       const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length, r = Math.max(...ring.map(p => Math.hypot(p[0] - cx, p[1] - cy)));
@@ -95,12 +102,18 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
     update(now) {
       dust.length = 0;
       for (const [name, q] of falling) {
-        const t = held ?? now - q.began, u = Math.min(1, Math.max(0, t / FALL.s)), drop = u * u * (3 - 2 * u);
-        // The landmark sinks, shaking, eased in, and is gone once under; the mound rises out of the ground as it sinks.
-        q.f.object.position.y = q.y0 - drop * q.tall * 1.05;
-        q.f.object.position.x = q.x0 + (hash(t * 40, 1) - 0.5) * 2 * FALL.shake * (1 - u);
-        q.f.object.visible = u < 1;
-        q.mound.position.y = -(1 - drop) * q.rise;
+        const t = held ?? now - q.began, u = Math.min(1, Math.max(0, t / FALL.s)), drop = u * u * (3 - 2 * u), own = bakedFalls.get(name);
+        if (own) {
+          // (Its own collapse: the standing model gone at once, the bake falling in its place.)
+          q.f.object.visible = t < 0;
+          if (t >= 0) playBaked(own, q.f.object, t);
+        } else {
+          // The landmark sinks, shaking, eased in, and is gone once under; the mound rises out of the ground as it sinks.
+          q.f.object.position.y = q.y0 - drop * q.tall * 1.05;
+          q.f.object.position.x = q.x0 + (hash(t * 40, 1) - 0.5) * 2 * FALL.shake * (1 - u);
+          q.f.object.visible = u < 1;
+          q.mound.position.y = -(1 - drop) * q.rise;
+        }
         if (t < 0.2 || t > DUST.s + 0.2) continue;
         const f = (t - 0.2) / DUST.s;
         for (let k = 0; k < DUST.puffs; k++) {
@@ -109,6 +122,18 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
         }
       }
       return dust;
+    },
+    stand() {
+      for (const [name, q] of falling) {
+        q.f.object.position.x = q.x0;
+        q.f.object.position.y = q.y0;
+        q.f.object.visible = true;
+        group.remove(q.mound);
+        const own = bakedFalls.get(name);
+        if (own && baked) { let mat: THREE.Material | null = null; q.f.object.traverse(o => { const m = o as THREE.Mesh; if (!mat && m.isMesh) mat = m.material as THREE.Material; }); bakedFalls.set(name, standBaked(own, group, mat, baked.core)); }
+      }
+      falling.clear();
+      held = null;
     },
   };
 }
