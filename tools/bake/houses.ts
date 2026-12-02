@@ -43,13 +43,15 @@ export function nearRoads<T extends readonly [number, number, ...number[]]>(midd
 }
 
 for (const area of process.argv.slice(2)) {
-  const json = JSON.parse(readFileSync(`areas/${area}/buildings.json`, 'utf8')) as { offsets: number[] };
+  const json = JSON.parse(readFileSync(`areas/${area}/buildings.json`, 'utf8')) as { offsets: number[]; notPlaces?: number[] };
   const raw = readFileSync(`areas/${area}/buildings.bin`), bin = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
   const roads = (JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')) as { roads: { kind: string; pts: [number, number][] }[] }).roads.filter(r => r.kind !== 'track');
   const boxes = readdirSync(`areas/${area}`).filter(d => d.startsWith('patch-')).map(d => (JSON.parse(readFileSync(`areas/${area}/${d}/patch.json`, 'utf8')) as { box: { x0: number; y0: number; size: number } }).box);
   const inPatch = ([x, y]: readonly [number, number, number]) => boxes.some(b => x >= b.x0 && y >= b.y0 && x < b.x0 + b.size && y < b.y0 + b.size);
   // Each house: its middle (m, rounded) and its index in the area's buildings.
-  const places = nearRoads(middlesOf(bin, json.offsets).filter(inPatch), roads, NEAR).map(([x, y, k]) => [Math.round(x), Math.round(y), k]);
+  // (A building that is no place for paratroopers, a radome: tools/bake/extraBuildings.ts.)
+  const notPlaces = new Set(json.notPlaces ?? []);
+  const places = nearRoads(middlesOf(bin, json.offsets).filter(m => inPatch(m) && !notPlaces.has(m[2])), roads, NEAR).map(([x, y, k]) => [Math.round(x), Math.round(y), k]);
   writeFileSync(`areas/${area}/houses.json`, `${JSON.stringify({ version: HOUSES_VERSION, near: NEAR, places })}\n`);
   console.log(`places: ${area}, ${places.length} of ${json.offsets.length - 1} buildings in its patches within about ${NEAR} m of a road`);
 }
