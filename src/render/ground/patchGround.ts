@@ -22,6 +22,9 @@ import { BATTLE_LOOK, PAINT, reliefShade } from '../look/battleLook';
 import { CHAR, scorchAt } from '../trees/scorch';
 
 /** patch.json as the baker writes it. */
+/** The houses' contact band on the ground: how dark at the wall, and how wide, m. */
+const CONTACT = { dark: 0.45, width: 3 } as const;
+
 export interface PatchFile {
   box: { x0: number; y0: number; size: number };
   heights: { step: number; n: number };
@@ -163,7 +166,10 @@ export function groundMaterial(p: PatchFile, w: [THREE.DataTexture, THREE.DataTe
   // (Read at the mesh's vertices, a metre or two apart against the scorch's 4 m cells: the ground's fragment stage is at
   // its 16 textures.)
   const burnt = mix(float(1), float(CHAR.ground), vertexStage(scorchAt(east, north)));
-  mat.colorNode = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(burnt);
+  // (The ground darkened at the houses' walls, a soft contact band CONTACT.width m wide down to CONTACT.dark: the village
+  // study's C, the owner's pick of 2026-12-02.)
+  const contact = mix(float(CONTACT.dark), float(1), smoothstep(float(0), float(CONTACT.width), houseDist));
+  mat.colorNode = (BATTLE_LOOK === 'painted' ? painted : cloudShadows ? ground.mul(mix(float(1), float(0.58), cloud)) : ground).mul(burnt).mul(contact);
   // The water's roughness its own (its glint is its own light, waterLook.ts).
   // (No smoother than 0.7 elsewhere: at 0.35 the meadows mirrored the sun as a white glare looking toward it.)
   mat.roughnessNode = hard ? mix(rough.clamp(0.7, 1), hard.rough, hard.wet) : rough.clamp(0.7, 1);
