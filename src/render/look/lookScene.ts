@@ -439,9 +439,8 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o })), ...(setPlaced?.placed ?? []).map(q => { const r = replaced.get(q.name); return { name: q.name, object: q.object, ...(r ? { ring: ringOf(r.ring) } : {}) }; })];
     if (fallable.length) {
       // (Their ruins heaped from the rubble kit loaded above; a mound alone if it did not load.)
-      // (Their own collapses drawn as the houses' are: the trim sheet's painter, collapsePaint.ts.)
-      const fallLook = collapseLook(v.trim, v.sheet, kit);
-      falls = landmarkFalls(fallable, bilinear, kit, { make: g => landmarkBakes(at.patch, LANDMARK_DIR, fallable, g, fallLook), look: fallLook });
+      const core = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
+      falls = landmarkFalls(fallable, bilinear, kit, { make: g => landmarkBakes(at.patch, LANDMARK_DIR, fallable, g, core), core });
       scene.add(falls.group);
       const f = falls;
       (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, lastTime), at: (t: number | null) => f.at(t), over: () => [...landmarkOf] };

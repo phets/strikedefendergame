@@ -15,8 +15,7 @@ import * as THREE from 'three/webgpu';
 import type { LoosePuff } from '../units/smoke';
 import { landmarkLook, landmarkRuin, moundMaterial } from './landmarkRuin';
 import { isInside } from './ruinPlan';
-import { playBaked, standBaked, type BakedFall } from './landmarkBakes';
-import type { CollapseLook } from './collapse';
+import { ownOf, playBaked, standBaked, type BakedFall } from './landmarkBakes';
 
 /** The fall: how long it sinks, s; how far it shakes, m; the mound's height over the landmark's, at least, at most, m. */
 export const FALL = { s: 3.2, shake: 0.35, mound: 0.22, least: 1.5, most: 7 } as const;
@@ -93,8 +92,8 @@ export interface LandmarkFalls { group: THREE.Group; fall(name: string, t: numbe
 
 /** The falls of `list` on the drawn ground `groundAt`; with the rubble kit `kit` (landmarkRuin.ts, KIT's order), each
  * mound heaped with its landmark's broken pieces, stubs and tower base; `baked(group)` its baked falls (landmarkBakes.ts),
- * made ready in the group, in the house collapses' look (to stand them again). */
-export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number, kit?: readonly THREE.BufferGeometry[], baked?: { make(group: THREE.Group): Map<string, BakedFall>; look: CollapseLook }): LandmarkFalls {
+ * made ready in the group, with the core material to stand them again. */
+export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y: number) => number, kit?: readonly THREE.BufferGeometry[], baked?: { make(group: THREE.Group): Map<string, BakedFall>; core: THREE.Material }): LandmarkFalls {
   const group = new THREE.Group(), bakedFalls = baked?.make(group) ?? new Map<string, BakedFall>(), rubble = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
   group.name = 'landmark falls';
   const box = new THREE.Box3(), falling = new Map<string, { f: Fallable; began: number; x0: number; y0: number; tall: number; rise: number; mound: THREE.Object3D; at: { x: number; y: number; z: number; r: number } }>(), dust: LoosePuff[] = [];
@@ -153,7 +152,7 @@ export function landmarkFalls(list: readonly Fallable[], groundAt: (x: number, y
         q.f.object.visible = true;
         group.remove(q.mound);
         const own = bakedFalls.get(name);
-        if (own && baked) bakedFalls.set(name, standBaked(own, group, baked.look));
+        if (own && baked) bakedFalls.set(name, standBaked(own, group, ownOf.get(name) ?? null, baked.core));
       }
       falling.clear();
       held = null;
