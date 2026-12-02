@@ -33,7 +33,8 @@ import { footprintsAround, footprintsIn, townOf, village } from '../houses/villa
 import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { SUMMITS, summit } from '../houses/summit';
 import { LANDMARK_SETS, isReplaced, landmarkSet } from '../houses/landmarkSet';
-import { landmarkFalls, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
+import { landmarkFalls, landmarksOver, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
+import { landmarkBakes } from '../destruction/landmarkBakes';
 import { KIT } from '../destruction/ruinPlan';
 import { gltfLoader } from './ktx2';
 import type { LoosePuff } from '../units/smoke';
@@ -65,6 +66,8 @@ const COLLAPSE_WAIT_MS = 8000;
 const COLLAPSE_DIR = new URL('../../../packed/destruction/archetypes', import.meta.url).href;
 /** The rubble kit a fallen landmark's ruin is heaped from (assets/destruction/rubble-kit, packed by tools/bake/pack.ts). */
 const RUBBLE_KIT = new URL('../../../packed/destruction/rubble_kit.glb', import.meta.url).href;
+/** The landmarks' own collapses (landmarkBakes.ts). */
+const LANDMARK_DIR = new URL('../../../packed/destruction/landmarks', import.meta.url).href;
 /** The tree files (3D MODELS' assets/trees, packed by tools/bake/pack.ts: a species' shapes as its file's scenes), in
  * trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
 const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
@@ -206,6 +209,10 @@ export interface LookScene {
   reach: number;
   /** The landmarks' falls moved to `now` (the battle's wall clock, s): their dust's puffs (landmarkFall.ts). */
   landmarkDust(now: number): LoosePuff[];
+  /** The landmark standing in place of building `index` of the area felled at the battle's time `t`, s (false if none). */
+  fellLandmark(index: number, t: number): boolean;
+  /** Every landmark standing again (a new battle). */
+  standLandmarks(): void;
   /** A building of the area's (its index in buildings.json) left out of the picture or put back (its collapse stands in
    * its place); false when the patch does not draw it. */
   hideHouse(index: number, isHidden: boolean): boolean;
@@ -389,7 +396,9 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   // (The drawn roofs' tops: none until the houses are built.)
   let roofTopAt: (x: number, y: number) => number | null = () => null;
   /** The landmarks' falls (landmarkFall.ts), when the patch has a landmark. */
-  let falls: LandmarkFalls | null = null;
+  let falls: LandmarkFalls | null = null, lastTime = 0;
+  /** The landmark standing in place of each building of the area the village leaves out, by the building's index. */
+  const landmarkOf = new Map<number, string>();
   let hideHouse: (index: number, isHidden: boolean) => boolean = () => false;
   let damageHouse: (index: number, soot: number, heat: number) => boolean = () => false;
   let houseAt: (index: number) => { x: number; y: number; roof: number } | null = () => null;
@@ -430,16 +439,22 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     const ringOf = (r: ArrayLike<number>) => Array.from({ length: r.length / 2 }, (_, k) => [r[2 * k]!, r[2 * k + 1]!] as [number, number]);
     // (The rubble kit, a fallen landmark's ruin and a big house's heap heaped from; without it, mounds alone, warned.)
     kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).then(k => (k.length === KIT.length ? k : undefined)).catch(e => { console.warn(`the rubble kit did not load, the ruins left bare: ${String(e)}`); return undefined; });
-    // The landmarks' falls until each has a collapse of its own (landmarkFall.ts): the village's landmark (Geisa's church,
-    // its footprint the town's ring) and each of the summit's structures (by its box). `window.__landmarks` fells one.
+    // The landmarks' falls (landmarkFall.ts; their own collapses where 3D Models baked one, landmarkBakes.ts): the
+    // village's landmark (Geisa's church, its footprint the town's ring), each of the summit's structures (by its box) and
+    // a patch's set (Sankt Andreasberg's). The battle fells them (lookView.ts); `window.__landmarks` fells one too.
     const mark = v.group.getObjectByName('landmark'), ring = town.landmark?.ring.map(([dx, dy]) => [town.landmark!.x + dx, town.landmark!.y + dy] as [number, number]);
     const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o })), ...(setPlaced?.placed ?? []).map(q => { const r = replaced.get(q.name); return { name: q.name, object: q.object, ...(r ? { ring: ringOf(r.ring) } : {}) }; })];
     if (fallable.length) {
       // (Their ruins heaped from the rubble kit loaded above; a mound alone if it did not load.)
-      falls = landmarkFalls(fallable, bilinear, kit);
+      const core = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.33, 0.3), roughness: 0.95, metalness: 0 });
+      falls = landmarkFalls(fallable, bilinear, kit, { make: g => landmarkBakes(at.patch, LANDMARK_DIR, fallable, g, core), core });
       scene.add(falls.group);
       const f = falls;
-      (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, performance.now() / 1000), at: (t: number | null) => f.at(t) };
+      (globalThis as unknown as { __landmarks: unknown }).__landmarks = { names: f.names, fall: (name: string) => f.fall(name, lastTime), at: (t: number | null) => f.at(t), over: () => [...landmarkOf] };
+      // (Each building of the area the village leaves out, a landmark standing in its place, is that landmark's: the
+      // nearest of them, within 80 m. The rules' fallen name buildings by their index.)
+      const kept = new Set(fp.flatMap(f2 => (f2.index === undefined ? [] : [f2.index]))), spots = fallable.map(q => { const w = new THREE.Vector3(); q.object.updateMatrixWorld(true); q.object.getWorldPosition(w); return { name: q.name, x: w.x, y: -w.z }; });
+      for (const [k, n] of landmarksOver(buildings.json.offsets, buildings.bin, kept, spots, p.box)) landmarkOf.set(k, n);
     }
     scene.add(v.group, hg);
     parts.houses = [v.group];
@@ -549,7 +564,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     if (!buildings || !o || k < 0 || k + 1 >= o.length) return null;
     return { ring: buildings.bin.subarray(2 * o[k]!, 2 * o[k + 1]!), height: buildings.json.top[k]! - buildings.json.base[k]! };
   };
-  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), damageHouse: (index: number, soot: number, heat: number) => damageHouse(index, soot, heat), houseAt: (index: number) => houseAt(index), get collapses() { return collapses; }, scorch, landmarkDust: (now: number) => falls?.update(now) ?? [], footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
+  return { hideHouse: (index: number, isHidden: boolean) => hideHouse(index, isHidden), damageHouse: (index: number, soot: number, heat: number) => damageHouse(index, soot, heat), houseAt: (index: number) => houseAt(index), get collapses() { return collapses; }, scorch, landmarkDust: (now: number) => { lastTime = now; return falls?.update(now) ?? []; }, fellLandmark: (index: number, t: number) => { const n = landmarkOf.get(index); return n ? (falls?.fall(n, t) ?? false) : false; }, standLandmarks: () => falls?.stand(), footprint, reach: s.far ? reach : 0, marks, scene, camera, sun, ground, patch: p, setGroundLite, prepareGroundLite, prepareFor, groundAt, surfaceAt: bilinear, roofTopAt: (x: number, y: number) => roofTopAt(x, y), render: draw.render, renderAsIs: () => drawn.render(), woods, info, inset, overlay, near, parts, dispose, post: 'setMood' in drawn ? (drawn as unknown as NonNullable<LookScene['post']>) : undefined };
 }
 
 /** The plain ground's bake, to be drawn (drawBake): the ground's colour from above into a texture (GROUND_BAKE texels a
