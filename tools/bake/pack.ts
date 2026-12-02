@@ -150,6 +150,8 @@ export async function packAll(): Promise<{ out: string; from: string[]; before: 
   await model('packed/vehicles/pt76.glb', ['assets/vehicles/pt76/pt76.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/pt76/pt76_${m}.png`), VEHICLE_TEXELS);
   await model('packed/vehicles/btr60.glb', ['assets/vehicles/btr60/btr60.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/btr60/btr60_${m}.png`), VEHICLE_TEXELS);
   await model('packed/vehicles/btr80.glb', ['assets/vehicles/btr80/btr80.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/btr80/btr80_${m}.png`), VEHICLE_TEXELS);
+  // The UAZ-469 (the scout, Dzikus's model adopted), in the tank's format.
+  await model('packed/vehicles/uaz.glb', ['assets/vehicles/uaz/uaz.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/uaz/uaz_${m}.png`), VEHICLE_TEXELS);
   // The infantry fighting vehicle ahead of the tanks (the BMP-2, P3 of the Harz design), in the tank's format.
   await model('packed/vehicles/bmp2.glb', ['assets/vehicles/bmp2/bmp2.glb'], 'etc1s', ['albedo', 'normal', 'orm'].map(m => `assets/vehicles/bmp2/bmp2_${m}.png`), VEHICLE_TEXELS);
   await model('packed/houses/chimneys.glb', ['assets/houses/chimneys.glb'], 'none', []);
