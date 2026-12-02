@@ -136,13 +136,15 @@ interface Ghost { vehicles: ColumnVehicle[]; at: XY & { heading: number }; px: P
 function ghosts(layer: MarkLayer, c: ColumnContext, col: Column, aim: ColumnAim, inks: ColumnInks, m: Motion): void {
   const { h } = c.view(), px = Math.max(GHOST.least, (GHOST.px * h) / 1080), merged: Ghost[] = [];
   for (const v of col.vehicles) {
+    // (A vehicle in smoke has no ghost: its forecast is hidden, src/game/columns.ts.)
+    if (v.isHidden) continue;
     const at = col.at(v.thenAlong), q = c.project(lift(c, at));
     if (!q.isVisible) continue;
     const g = merged[merged.length - 1];
     if (g && Math.hypot(q.x - g.px.x, q.y - g.px.y) < GHOST.merge * px) { g.vehicles.push(v); g.under += aim.inside(at) ? 1 : 0; continue; }
     merged.push({ vehicles: [v], at, px: q, under: aim.inside(at) ? 1 : 0 });
   }
-  merged.forEach((g, k) => ghost(layer, c, g, px, inks, m, k === 0 ? col.vehicles.length : 0));
+  merged.forEach((g, k) => ghost(layer, c, g, px, inks, m, k === 0 ? col.vehicles.filter(v => !v.isHidden).length : 0));
   const end = col.vehicles[0]!;
   if (end.isAtEnd) {
     const p = col.at(col.length), f = ahead(p.heading), mpp = c.metresPerPx(lift(c, p)), r = 8 * mpp;

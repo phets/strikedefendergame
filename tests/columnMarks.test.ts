@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step, type Balance } from '../src/rules/battle';
+import { newBattle, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf, isInside, signThreatOf, watchBox } from '../src/game/aimView';
@@ -33,6 +33,14 @@ describe('the columns', () => {
     const far = columnsOf(s, B, 10000)[0]!;
     expect(far.vehicles[0]!.isAtEnd).toBe(true);
     expect(far.vehicles[0]!.thenAlong).toBeCloseTo(route.length, 3);
+  });
+  it('gives a vehicle in smoke no forecast: it stays where it is, hidden, as the rules hide it (src/rules/catch.ts)', () => {
+    const s = battle(), v = s.vehicles.find(q => q.hp > 0 && q.along >= 0)!, p = vehiclePlace(s, v);
+    s.smokes = [{ x: p.x, y: p.y, radius: 40, t: s.time, until: s.time + 30 }];
+    const cv = columnsOf(s, B, 10).flatMap(c => c.vehicles).find(q => q.id === v.id)!;
+    expect(cv.isHidden).toBe(true);
+    expect(cv.thenAlong).toBe(v.along);
+    expect(cv.isAtEnd).toBe(false);
   });
 });
 
