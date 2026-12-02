@@ -25,6 +25,7 @@ import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
 import { rearmOf } from '../rules/rearm';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
+import { hoverReachMarks } from '../ui/hoverReach';
 import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { pausePanel } from '../ui/pausePanel';
 import { pauseActionsOf } from './pauseMenu';
@@ -824,6 +825,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       view.showField?.(fieldOn);
       if (drop && fieldOn > 0) view.marks.setField((BALANCE.spots ?? []).filter(sp => sp.kind === 'building' && isFree(battle, sp.id)), Math.max(0, drop.glide - weapon().scatter));
       heldMarks(view.marks, context, heldOf(battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
+      // A hovering aircraft's reach for its next call without a new pass (src/ui/hoverReach.ts).
+      hoverReachMarks(view.marks, battle, asset(), weapon(), marksNow().chip.arc);
       const threat = aim ? signThreatOf(aim, battle, BALANCE) : null;
       sign.draw(view.marks, context, threat, inks, now);
       // The aircraft being hit beside the "!" (its tier from the loss over what it has left), a pale halo under it.
