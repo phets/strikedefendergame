@@ -13,6 +13,7 @@ import { attribute, cameraPosition, float, fract, mx_noise_float, positionWorld,
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { Box, LandGrid } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
+import { charred, scorchAt } from './scorch';
 
 /** The canopy's height over the ground, m, and the forest class (area.ts LAND). */
 const CANOPY = 22, FOREST = 2;
@@ -50,7 +51,8 @@ export function* canopyHullInPieces(g: LandGrid, box: Box, sink: number, from: T
   const crowns = mx_noise_float(vec3(east.div(7), north.div(7), 3)).mul(0.25).add(1);
   const stands = mx_noise_float(vec3(east.div(260), north.div(260), 1)).mul(0.5).add(0.5);
   // (Lit by the slope it stands on: slopeShade.ts.)
-  mat.colorNode = (BATTLE_LOOK === 'painted' ? paintTree(vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75))) : vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75))).mul(slopeShadeAt(east, north));
+  // (Charred near a blast in the woods: scorch.ts.)
+  mat.colorNode = charred((BATTLE_LOOK === 'painted' ? paintTree(vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75))) : vec3(0.035, 0.07, 0.028).mul(crowns).mul(stands.mul(0.5).add(0.75))).mul(slopeShadeAt(east, north)), scorchAt(east, north));
   // Faded in past `from` (dithered), and only where the cell is wood.
   const d = cameraPosition.sub(positionWorld).length();
   const dither = fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5453));

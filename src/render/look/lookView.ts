@@ -20,7 +20,7 @@ import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
 import { LAND, type Area } from '../../area/area';
-import type { CameraState, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
+import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
 import type { Place } from './patchFiles';
 import { lookScene } from './lookScene';
@@ -63,6 +63,8 @@ interface RendererSettings { shadows: boolean; tone: THREE.ToneMapping; exposure
 
 /** How far the picking ray is marched, m, its first step, m, and how finely the hit is refined, m. */
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
+/** No building brought down (a snapshot without its fallen). */
+const NO_FALLEN: readonly FallenPose[] = [];
 /** The camera's least height over the ground under it, m (the stand-in view's). */
 const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
@@ -72,6 +74,9 @@ const SHOW_POST = new URLSearchParams(location.search).get('post') !== '0';
 const MOOD = { ease: 0.25, hit: 0.45, beat: 1.2 } as const;
 /** Whether the anti-aircraft's reach is shown by its fire (`?reach=0` leaves it out: its cost measured against none). */
 const SHOW_REACH = new URLSearchParams(location.search).get('reach') !== '0';
+/** `?scorchOff`: the woods' scorch never stamped (its cost measured apart from the bursts'). */
+const SCORCH_OFF = new URLSearchParams(globalThis.location?.search ?? '').has('scorchOff');
+
 /** A frame slower than this, ms, after the first, is logged (window.__look.slow). */
 const SLOW = 50;
 
@@ -205,7 +210,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const antiAir = new Set(Object.entries((balance as unknown as { types: Record<string, { aa?: unknown }> }).types).filter(([, t]) => t.aa).map(([k]) => k));
   const isAntiAir = (type: string) => antiAir.has(type);
   // (Each file named whole, so the build finds and bundles it.)
-  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href };
+  const vehicleUrls: Record<string, string> = { t72: new URL('../../../packed/vehicles/t72.glb', import.meta.url).href, zsu23_4: new URL('../../../packed/vehicles/zsu23_4.glb', import.meta.url).href, sa9: new URL('../../../packed/vehicles/sa9.glb', import.meta.url).href, pt76: new URL('../../../packed/vehicles/pt76.glb', import.meta.url).href, btr60: new URL('../../../packed/vehicles/btr60.glb', import.meta.url).href, btr80: new URL('../../../packed/vehicles/btr80.glb', import.meta.url).href, bmp2: new URL('../../../packed/vehicles/bmp2.glb', import.meta.url).href, m1: new URL('../../../packed/vehicles/m1.glb', import.meta.url).href, m3: new URL('../../../packed/vehicles/m3.glb', import.meta.url).href, uaz: new URL('../../../packed/vehicles/uaz.glb', import.meta.url).href };
   const units = await lookUnits(scene, f => vehicleUrls[f], heightAt, isAntiAir);
   stages.units = Math.round(performance.now() - t0);
   signal?.throwIfAborted();
@@ -258,6 +263,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   };
   // (A hit for the pictures: window.__look.hit() as if the position had just taken damage.)
   report.hit = () => { mood.hit = 1; };
+  // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
+  report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
@@ -626,8 +633,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       setMood(s, now);
       reach.update(SHOW_REACH ? s.aa ?? [] : [], s.clock.time, perPx);
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
+      // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
+      look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position);
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []));
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(performance.now() / 1000));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
       // (For the checks: the smoke screens standing, and the first one's centre.)
       (report as Record<string, unknown>).screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
@@ -645,6 +654,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       }
       // (No sphere of a flash: the explosions draw theirs.)
       marks.update(theirs, [], s.marks, s.clock.time, perPx);
+      // (The woods scorched by the landed bursts: the picture only, from the same record, so a replay draws the same.)
+      if (!SCORCH_OFF) look.scorch?.sync(s.marks);
       // (The layers' JavaScript this frame, ms, for the measure.)
       report.cpuMs = +(performance.now() - now).toFixed(2);
       stages.firstCpu ??= Math.round(performance.now() - now);

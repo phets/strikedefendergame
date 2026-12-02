@@ -87,7 +87,13 @@ export interface Snapshot {
   /** The smoke screens standing (src/rules/smoke.ts: a BTR-80's, fired the first time a hit lands near it): each its
    * centre (m), radius, m, and when it was fired and until when it stands (game time, s). */
   smokes?: readonly { x: number; y: number; radius: number; t: number; until: number }[];
+  /** The buildings brought down (src/rules/buildings.ts, Battle.fallen): each its index in the area's buildings, when it
+   * fell (game time, s) and where the blow that brought it down landed (m; null: no one blow, it crumbled). */
+  fallen?: readonly FallenPose[];
 }
+
+/** A building brought down, as the picture draws it (Snapshot.fallen). */
+export interface FallenPose { index: number; t: number; x: number | null; y: number | null }
 
 /** What the player picks in the picture (the look view's aircraft window): an asset, by its index in the fleet. */
 export interface PickHandlers { pickAsset(k: number): void }

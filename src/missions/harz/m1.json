@@ -116,15 +116,14 @@
   "stars": [
     {
       "is": "multiKill",
-      "n": 3,
+      "n": 4,
       "k": 3
     },
     {
-      "is": "noLoss",
-      "n": 0
+      "is": "spareTown"
     }
   ],
-  "thirdStarNeeds": "heavy-barrage",
+  "thirdStarNeeds": "light-rearm",
   "pay": {
     "win": 200,
     "star": 70

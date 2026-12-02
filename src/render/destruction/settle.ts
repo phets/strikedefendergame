@@ -1,0 +1,65 @@
+/**
+ * A collapse settled into a still mesh (in the strike video game; the lead, 2026-12-02: a Mk 84 levels a block, and
+ * four big buildings felled by one blow beside three fallen made 30 frames of 17 to 24 ms). Once a piece's fall is
+ * over, its skinned meshes are drawn as plain ones at their last pose: every vertex moved once by its own bone (each
+ * vertex wholly its piece's bone: the bake), its normal turned with it. The GPU then skins only what is falling, not
+ * every rubble pile in every pass of every frame.
+ *
+ * @module
+ */
+
+import * as THREE from 'three/webgpu';
+
+/** `m` (a skinned mesh posed: its skeleton's bones where they stand) as a plain mesh at that pose, in the same place,
+ * material and look (its userData). */
+export function settledMesh(m: THREE.SkinnedMesh): THREE.Mesh {
+  m.updateMatrixWorld(true);
+  m.skeleton.update();
+  const geo = m.geometry, pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), bone = geo.getAttribute('skinIndex');
+  const out = new Float32Array(3 * pos.count), normals = nor ? new Float32Array(3 * pos.count) : null, v = new THREE.Vector3(), n = new THREE.Vector3();
+  // (Each bone's whole move, in the mesh's own frame: unbound, posed, bound again; and its turn for the normals.)
+  const moves = new Map<number, { at: THREE.Matrix4; turn: THREE.Matrix3 }>(), posed = new THREE.Matrix4();
+  const moveOf = (b: number) => {
+    let mv = moves.get(b);
+    if (!mv) {
+      posed.fromArray(m.skeleton.boneMatrices!, 16 * b);
+      const at = new THREE.Matrix4().multiplyMatrices(m.bindMatrixInverse, posed).multiply(m.bindMatrix);
+      mv = { at, turn: new THREE.Matrix3().getNormalMatrix(at) };
+      moves.set(b, mv);
+    }
+    return mv;
+  };
+  for (let i = 0; i < pos.count; i++) {
+    const mv = moveOf(bone.getX(i));
+    v.fromBufferAttribute(pos, i).applyMatrix4(mv.at).toArray(out, 3 * i);
+    if (nor && normals) n.fromBufferAttribute(nor, i).applyMatrix3(mv.turn).normalize().toArray(normals, 3 * i);
+  }
+  const still = new THREE.BufferGeometry();
+  still.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  if (normals) still.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  const uv = geo.getAttribute('uv');
+  if (uv) still.setAttribute('uv', uv);
+  if (geo.index) still.setIndex(geo.index);
+  still.computeBoundingSphere();
+  const mesh = new THREE.Mesh(still, m.material);
+  mesh.position.copy(m.position);
+  mesh.quaternion.copy(m.quaternion);
+  mesh.scale.copy(m.scale);
+  mesh.userData = { ...m.userData, isSettled: true };
+  mesh.castShadow = m.castShadow;
+  mesh.receiveShadow = m.receiveShadow;
+  mesh.name = m.name;
+  return mesh;
+}
+
+/** Every skinned mesh under `root` swapped for its settled mesh (settledMesh), in place. */
+export function settle(root: THREE.Object3D): void {
+  const skinned: THREE.SkinnedMesh[] = [];
+  root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
+  for (const m of skinned) {
+    const parent = m.parent;
+    if (!parent) continue;
+    parent.add(settledMesh(m));
+    parent.remove(m);
+  }
+}
