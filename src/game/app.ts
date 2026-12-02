@@ -37,6 +37,7 @@ import { positionSvg } from '../ui/position';
 import { positionMarks } from '../ui/positionMarks';
 import { marksSample, wantsMarksSample } from '../ui/marksSample';
 import { columnMarker } from '../ui/columnMarks';
+import { groupMarks } from '../ui/groupMarks';
 import { threatSign } from '../ui/threatSign';
 import { columnsOf } from './columns';
 import { paraOf } from './paraView';
@@ -745,7 +746,9 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
       const context = { ...ground, metresPerPx: (q: { x: number; y: number; z: number }) => view.metresPerPx(q), watch: () => watchBox(watch.partsOnScreen()) };
       // (A drop hits no vehicle: its call lights houses, not the columns' strips.)
       const drop = weapon().drop;
-      // The calls' patterns first: the columns' ghosts added after them lie over them, both whole.
+      // The enemy's groups' bands under the rest (src/ui/groupMarks.ts), then the calls' patterns: the columns' ghosts
+      // added after them lie over them, both whole.
+      groupMarks(view.marks, context, groupsOf(), marksNow(), !!weapon().guided || weapon().pattern.shape === 'point', !!aim, now);
       orders.world(view.marks);
       columns.draw(view.marks, context, columnsOf(battle, BALANCE, aim?.inS ?? columns.inS()), aim && !drop ? columnAimOf(aim) : null, inks, now);
       if (aim && drop) dropMarks(view.marks, context, dropViewOf(aim, weapon(), battle, BALANCE, (k: number) => view.footprint?.(k) ?? null, area.heightAt));
