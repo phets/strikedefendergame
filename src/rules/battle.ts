@@ -384,9 +384,23 @@ export const isDown = (s: Battle, a: AssetSpec): boolean => !!a.pass && (s.airHp
 /** Whether an asset can be ordered now (with weapon `w`, when given: it must have rounds of it left). */
 export const isReady = (s: Battle, a: AssetSpec, w?: WeaponSpec): boolean => !isLost(s) && !isDown(s, a) && s.time >= (s.readyAt[a.id] ?? 0) && (!w || (s.rounds[a.id]?.[w.id] ?? 0) > 0);
 
-/** The running vehicle a guided weapon `w` pressed at `at` takes: the nearest it can take (never a refusal; for one
- * that takes only anti-aircraft, the nearest anti-aircraft vehicle), or null when none runs. */
-export const guidedTarget = (s: Battle, at: XY, w?: WeaponSpec): Vehicle | null => nearestVehicle(s, at, w?.guided?.only === 'aa' ? v => !!typeOf(s.cfg, v).aa : undefined);
+/** The running vehicle a guided weapon `w` pressed at `at` takes: the nearest it could take (for one that takes only
+ * anti-aircraft, the nearest anti-aircraft vehicle), or null when none runs or that one is under forest: then the press
+ * is refused and nothing is fired, never handed to another in the open (the owner, 2026-12-02: "Refuse, fire
+ * nothing"). */
+export const guidedTarget = (s: Battle, at: XY, w?: WeaponSpec): Vehicle | null => {
+  const v = nearestVehicle(s, at, w?.guided?.only === 'aa' ? q => !!typeOf(s.cfg, q).aa : undefined, true);
+  return v && isPickable(s, v) ? v : null;
+};
+
+/** The vehicle under forest that refuses weapon `w` pressed at `at` (src/rules/cover.ts): a weapon that picks one
+ * vehicle (guided, or a point weapon) takes the one nearest the press, and when that one is covered nothing is fired.
+ * Null when the press would be taken, or `w` does not pick. */
+export const refusingVehicle = (s: Battle, at: XY, w: WeaponSpec): Vehicle | null => {
+  if (!w.guided && w.pattern.shape !== 'point') return null;
+  const v = nearestVehicle(s, at, w.guided?.only === 'aa' ? q => !!typeOf(s.cfg, q).aa : undefined, true);
+  return v && !isPickable(s, v) ? v : null;
+};
 
 /** An asset's approach for a click, rad (`approach`, degrees clockwise from north). */
 export const approachOf = (a: AssetSpec): number => (a.approach * Math.PI) / 180;
@@ -472,6 +486,9 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   if (!isReady(s, a, w) || (w.drop && s.money < w.drop.cost)) return false;
   if (more.length && (!w.guided || 1 + more.length > picksOf(s, a, w))) return false;
   const laid = layPattern(w.pattern, start, end, approachOf(a));
+  // (A point weapon pressed nearest a vehicle under forest is refused, nothing fired: the owner, 2026-12-02. A guided one
+  // finds no target there, below.)
+  if (w.pattern.shape === 'point' && !w.guided && refusingVehicle(s, start, w)) return false;
   // A drop only where every team has a free roof near the press (dropHouses, what the preview showed); then it is paid
   // for, and each team is aimed at its house.
   const houses = w.drop ? dropHouses(s, { ...w, drop: w.drop }, start) : null;
@@ -523,11 +540,12 @@ export function orderStrike(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, e
   return true;
 }
 
-/** The running vehicle nearest `at` (of those `can` takes, when given), or null. */
-function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean): Vehicle | null {
+/** The running vehicle nearest `at` (of those `can` takes, when given; those under forest too with `isCoveredToo`), or
+ * null. */
+function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean, isCoveredToo = false): Vehicle | null {
   let best: Vehicle | null = null, bestD = Infinity;
   for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || !isPickable(s, v)) continue;
+    if (v.hp <= 0 || v.along < 0 || (can && !can(v)) || (!isCoveredToo && !isPickable(s, v))) continue;
     const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
     // (One in smoke can't be taken: src/rules/smoke.ts.)
     if (isInSmoke(s, p)) continue;
