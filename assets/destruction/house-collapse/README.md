@@ -100,6 +100,71 @@ meshopt-compressed as baked (`archetypes/<name>/collapse_<v>.glb`). The pack cop
 The shed hardly breaks: its few large planks fold and the core shows. A small timber building may be better blown
 over, or simply gone, than baked.
 
+## Staged falls (damaged, burning, collapse)
+
+The owner, 2026-12-02: "We ideally need building to get damaged in stages and have parts of them crumble before they
+collapse completely." Each archetype's `staged_<side>.glb` is the same fracture as its full collapse, baked as one
+continuous fall in three stages. It is split into three clips. Each clip starts at time 0 in the pose the one before ends
+in, so the pieces carry on rather than reset.
+
+| Clip | Time | What falls |
+|---|---|---|
+| `damaged` | 2 s | the roof over the hit caves in (a ragged hole: some tiles hang on); the wall section at the hit is blown in by a pulse from outside; the rest is held |
+| `burning` | 3 s | the corner (or, hit on a gable end, that gable) nearest the hit crumbles to the ground floor, the upper floor opens, the timbers stay (the beams showing) |
+| `collapse` | 5 s | everything else, under its own weight, to the same kind of pile as the full collapse |
+
+- **Side:** the hit's side in the bake's frame (Blender: x along the ridge, y across): `f` front (−y; glTF +Z), `b`
+  back, `l` the −x gable end, `r` the +x one. For an L the corner is its outline's nearest real corner.
+- **How:** `tools/collapse.py` with `STAGED=1`. Each piece is held still (kinematic) until its stage lets it go, then
+  joins the same Bullet bake. `tools/split_stages.mjs` then cuts the one clip at 2 s and 5 s.
+- **Layout:** as the full collapses: one skinned mesh, `house` and `core` (the house's own uvs on the trim sheet),
+  meshopt. Each has a far level, `staged_<side>_far.glb`, made from the whole clip before the split.
+- **The roof's holes (round 2):** an opening shows depth, not a pale patch. With `INTERIOR=1`, the default:
+  - The roof slab's inner faces are on `house`, on the trim's dark strips: undersides on `roof_felt`, upward faces on
+    `wall_planks_rough`.
+  - An attic floor slab sits just under the eaves, its top on planks.
+  - Battens run under the tiles, 0.9 m apart in segments of about 2.4 m, their tops on planks. About half of those
+    over the hole drop with it; the rest hang broken.
+  - Only true cut faces and broken masonry stay `core`, which Rendering draws charred.
+
+  The near files were re-baked this way. The far files are still the earlier bake (same clips, stages and fire
+  points): at range the hole's inside does not show, and the download stays smaller (near files 20 MB, from 15 MB).
+- **Fire points:** each file has three empties under its root, in the rest frame (`tools/add_fires.mjs`). Rendering
+  puts the flames and the smoke's foot there.
+  - `fire_0`: the wall blown in at the hit, 2 m up (extras `stage: damaged`).
+  - `fire_1`: the crumbling corner or gable at the upper floor (`burning`).
+  - `fire_2`: the hole in the roof over the hit (`damaged`).
+- **Packed:** `packed/destruction/archetypes/<name>_staged_<side>.glb`, once code loads it (#410). `pack.ts` packs only
+  what a loader names (`tools/packedNames.mjs`, tested): every packed file rides in the one-file build. The far files
+  stay in assets.
+- **The landmarks too:** `landmarks/<name>/staged_<side>(_far).glb` for the Martini-Kirche, Geisa's church and the
+  Brocken's station, Post building, weather station, Stasi building, stone hut and old tower, each from its own
+  prepared model. They are packed as `packed/destruction/landmarks/<name>_staged_<side>.glb`.
+  - **Scaled damage:** the stages' reach (the hit's hole, the corner that crumbles, the pulses) scales with the
+    building's length over 14 m (`K`), so a 34 m church loses a church-sized piece. The archetypes' near files are baked
+    with it too (round 2).
+  - **The masts and domes** (topple, fold) have no stages: they stand or fall.
+
+| Name | Pieces | Triangles | Files | Far |
+|---|---|---|---|---|
+| `house1` | 214 | 5,733 | 582–599 KB | 200–221 KB |
+| `house2` | 304 | 8,834 | 847–856 KB | 355–366 KB |
+| `house3` | 367 | 12,376 | 1,059–1,086 KB | 469–501 KB |
+| `houseL` | 285 | 12,825 | 844–881 KB | 430–456 KB |
+| `barn` | 448 | 11,240 | 1,179–1,207 KB | 316–339 KB |
+| `garage` | 119 | 3,689 | 322–334 KB | 107–122 KB |
+| `shed` | 26 | 2,328 | 109–113 KB | 50–58 KB |
+
+To make one again:
+```
+STAGED=1 SECONDS=10 blender -b --factory-startup -P assets/destruction/house-collapse/tools/collapse.py -- <house.glb> <out dir> 0 fblr
+node assets/destruction/house-collapse/tools/merge_anim.mjs <out dir>/collapse_f.glb ... (b, l, r)
+node assets/destruction/house-collapse/tools/far_lod.mjs <out dir>/collapse_f.glb ... (b, l, r)
+node assets/destruction/house-collapse/tools/split_stages.mjs <out dir>/collapse_?.glb <out dir>/collapse_?_far.glb
+node assets/destruction/house-collapse/tools/add_fires.mjs <archetype dir>   (its staged files named staged_<side>(_far).glb, house.glb beside them)
+npx gltf-transform meshopt <each> <each> --level high
+```
+
 ## The landmarks
 
 `landmarks/<name>/collapse_<v>.glb` and `collapse_<v>_far.glb`: each landmark's own collapse, in place of the ruin heaped
