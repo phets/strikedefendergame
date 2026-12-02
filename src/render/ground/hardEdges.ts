@@ -62,7 +62,7 @@ export function paintRoad(cut: readonly RoadSeg[] = [], add: readonly RoadSeg[] 
   const box = paintBox.value.set(1e7, 1e7, -1e7, -1e7), all = [...cut.map(q => [q, 0] as const), ...add.map(q => [q, 1] as const)];
   if (all.length > SEGS) console.warn(`roads: ${all.length} stretches changed, past ${SEGS}`);
   for (let k = 0; k < SEGS; k++) {
-    const e = (segs.value as THREE.Vector4[])[2 * k]!, w = (segs.value as THREE.Vector4[])[2 * k + 1]!, it = all[k];
+    const e = (segs.array as THREE.Vector4[])[2 * k]!, w = (segs.array as THREE.Vector4[])[2 * k + 1]!, it = all[k];
     if (!it) { e.set(1e7, 1e7, 1e7, 1e7); w.set(0, 0, 0, 0); continue; }
     const [q, isAdd] = it;
     e.set(q[0], q[1], q[2], q[3]);
