@@ -11,7 +11,8 @@ import type { Object3D } from 'three/webgpu';
 import { frameSteps, newClock, SPEEDS } from '../rules/clock';
 import * as THREE from 'three/webgpu';
 import { isFree, placesNear, PLACE_REACH, rowOf, unitPlace } from '../rules/ground';
-import { hurtBuildings, structuresOf } from '../rules/buildings';
+import { hurtBuildings, stageOf, structureAt, structuresOf, type Fall } from '../rules/buildings';
+import type { StagePose } from '../render/destruction/houseStages';
 import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
@@ -84,6 +85,9 @@ declare global {
        * reaches (the rules' own hurtBuildings); the indices brought down. */
       buildingsNear(x: number, y: number, n: number): { index: number; x: number; y: number; reach: number }[];
       bringDown(x: number, y: number, radius: number): number[];
+      /** For the damage stages' pictures (houseStages.ts): a blow at (x, y) that leaves every building within `radius` m
+       * at `left` of its hit points (0.5 damaged, 0.15 burning), through the rules' own hurtBuildings; their indices. */
+      damageAround(x: number, y: number, radius: number, left: number): number[];
       /** For the scorch's pictures (tools/scorchShots.mjs): a burst of `radius` m landed at (x, y) now, as the battle's
        * record keeps one (its smoke and marks follow from it; no harm done by it). */
       landBurst(x: number, y: number, radius: number): void;
@@ -526,6 +530,25 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** The feedback's motions: the last frame's model, the assets seen ready in this mission, whether the mission has
    * ended; a sum's chit starts where the newest money was made, if that is in view. */
   let lastHud: HudModel | null = null, isEnded = false;
+  /** The buildings damaged or burning and not down, as the picture draws them (houseStages.ts): each its stage, from
+   * the rules' record of when and where it was reached (Battle.staged, when the rules keep it), else as the damage done
+   * stands (no time: drawn whole at once). The list is reused frame to frame. */
+  const staged: StagePose[] = [];
+  const stagedOf = (): readonly StagePose[] => {
+    const spec = BALANCE.buildings, rec = (battle as { staged?: Record<number, { damaged?: Fall; burning?: Fall }> }).staged;
+    let n = 0;
+    if (spec) for (const k in battle.wrecks) {
+      const index = Number(k), st = structureAt(BALANCE.structures, index);
+      if (!st || battle.fallen[index]) continue;
+      const stage = stageOf(st, battle.wrecks, spec);
+      if (stage !== 'damaged' && stage !== 'burning') continue;
+      const when = rec?.[index]?.[stage], p = (staged[n] ??= { index, stage, t: 0, x: null, y: null });
+      p.index = index; p.stage = stage; p.t = when?.t ?? -1e9; p.x = when?.x ?? null; p.y = when?.y ?? null;
+      n++;
+    }
+    staged.length = n;
+    return staged;
+  };
   /** Stars shown in the objectives in the model's place (the HUD's pictures, window.__strike.stageStars). */
   let stagedStars: StarView[] | null = null;
   const met = new Set<string>();
@@ -543,6 +566,10 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     shootDown: k => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = 0; },
     buildingsNear: (x, y, n) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index]).map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, d: Math.hypot(st.x - x, st.y - y) })).sort((p, q) => p.d - q.d).slice(0, n).map(({ index, x: sx, y: sy, reach }) => ({ index, x: sx, y: sy, reach })),
     bringDown: (x, y, radius) => hurtBuildings(BALANCE.structures, battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Number.MAX_SAFE_INTEGER, 1),
+    damageAround: (x, y, radius, left) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index] && Math.hypot(st.x - x, st.y - y) < radius + st.reach).map(st => {
+      hurtBuildings([st], battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Math.max(0, st.hp * (1 - left) - (battle.wrecks[st.index] ?? 0)), 1);
+      return st.index;
+    }),
     fallen: () => fallenOf(),
     landBurst: (x, y, radius) => { battle.bursts.push({ x, y, t: battle.time, radius }); },
     hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(BALANCE, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
@@ -717,7 +744,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), hud, para };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), staged: stagedOf(), hud, para };
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();

@@ -20,6 +20,7 @@ import * as THREE from 'three/webgpu';
 import { texture, uniform } from 'three/tsl';
 import type { TableWorld } from './tableWorld';
 import { LAND, type Area } from '../../area/area';
+import { houseStages, type StagePose } from '../destruction/houseStages';
 import type { CameraState, FallenPose, PickHandlers, PositionPose, Snapshot, UnitPose, View, Xyz } from '../view';
 import { ktx2Loader } from './ktx2';
 import type { Place } from './patchFiles';
@@ -65,6 +66,8 @@ interface RendererSettings { shadows: boolean; tone: THREE.ToneMapping; exposure
 const PICK: { far: number; step: number; fine: number } = { far: 12000, step: 2, fine: 0.05 };
 /** No building brought down (a snapshot without its fallen). */
 const NO_FALLEN: readonly FallenPose[] = [];
+/** No building damaged (a snapshot without its stages). */
+const NO_STAGED: readonly StagePose[] = [];
 /** The camera's least height over the ground under it, m (the stand-in view's). */
 const CLEARANCE = 20;
 /** Whether the player's position is drawn in the world (`?post=0` leaves it out: its cost measured against none). */
@@ -223,6 +226,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // Our ground units' fire (TOW streaks, the tank's flash and tracer), and the effects of both gathered for flightFx.ts
   // and smoke.ts.
   const fire = unitFire();
+  // The houses' damage stages short of their fall: soot, fire in the windows, smoke from the roof (houseStages.ts).
+  const houseDamage = houseStages({ damage: (k, soot, heat) => look.damageHouse(k, soot, heat), houseAt: k => look.houseAt(k) });
+  /** The buildings fallen, by index (made again only when the snapshot's list changes). */
+  let fallenFor: readonly FallenPose[] | null = null;
+  const fallenSet = new Set<number>(), eyeAt = { x: 0, y: 0 };
   // A gun pass's muzzle flash and rounds (the A-10's dive: src/game/drawnPass.ts).
   const guns = gunFire();
   const extra = { rounds: [] as FxExtra['rounds'][number][], sparks: [] as FxExtra['sparks'][number][], trails: [] as FxExtra['trails'][number][], flashes: [] as FxExtra['flashes'][number][] }, loose: LoosePuff[] = [];
@@ -635,6 +643,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       for (const k of ['rounds', 'sparks', 'trails', 'flashes'] as const) { (extra[k] as unknown[]).length = 0; (extra[k] as unknown[]).push(...reach.extra[k], ...fire.extra[k], ...boom.extra[k], ...guns.extra[k]); }
       // The houses brought down: hidden, their collapses played from their fall, their dust with the smoke.
       look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position);
+      if (s.fallen !== fallenFor) { fallenFor = s.fallen ?? null; fallenSet.clear(); for (const f of s.fallen ?? NO_FALLEN) fallenSet.add(f.index); }
+      eyeAt.x = cam.position.x; eyeAt.y = -cam.position.z;
+      houseDamage.sync(s.staged ?? NO_STAGED, fallenSet, s.clock.time, eyeAt);
+      // (Their smoke with the posts': the list is made afresh each frame by updatePosts.)
+      for (const sg of houseDamage.signals) postSignals.push(sg);
       loose.length = 0;
       loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(performance.now() / 1000));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);

@@ -8,6 +8,7 @@
  */
 import type { ClothPose, DropPose, HeldPose, NestPose } from './units/paraDrop';
 import type { MarkLayer } from './marks/markLayer';
+import type { StagePose } from './destruction/houseStages';
 import * as THREE from 'three/webgpu';
 import type { Area } from '../area/area';
 import { groundMesh } from './standin/ground';
@@ -90,6 +91,9 @@ export interface Snapshot {
   /** The buildings brought down (src/rules/buildings.ts, Battle.fallen): each its index in the area's buildings, when it
    * fell (game time, s) and where the blow that brought it down landed (m; null: no one blow, it crumbled). */
   fallen?: readonly FallenPose[];
+  /** The buildings damaged or burning, not yet down (src/rules/buildings.ts stageOf): each its stage, when it was
+   * reached and where the blow that did it landed (src/render/destruction/houseStages.ts). */
+  staged?: readonly StagePose[];
 }
 
 /** A building brought down, as the picture draws it (Snapshot.fallen). */
