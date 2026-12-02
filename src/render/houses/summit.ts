@@ -14,6 +14,7 @@ import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/tsl';
 import { gltfLoader } from '../look/ktx2';
 import { SUN } from '../look/daylight';
+import { FAR_FORCED, showFarLevels } from '../farForced';
 
 /** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
  * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
@@ -69,6 +70,14 @@ export function wallPlaces(course: readonly (readonly [number, number])[], width
 /** A summit structure's ground plan: its node's name and its model's box, m, in the area's frame. */
 export interface Plan { name: string; x0: number; x1: number; y0: number; y1: number }
 
+/** Hides the far levels under `o` (a landmark structure's `<structure>_far` child, the LOD plan's far level, made by
+ * assets/landmarks/far_levels.py): drawn only when the renderer switches to it, never with the structure. */
+export function hideFarLevels(o: THREE.Object3D): void {
+  o.traverse(q => { if (q.name.endsWith('_far')) q.visible = false; });
+  // (Or drawn in its structure's place, when the page asks for the far levels: farForced.ts.)
+  if (FAR_FORCED.has('landmarks')) showFarLevels(o);
+}
+
 /** The ground plans of the structures under `root` (each node placed at `userData.at`, east and north from `stone`; the
  * wall's element and the gate left out): each its model's box, east its X, north its −Z. */
 export function plansOf(root: THREE.Object3D, stone: { x: number; y: number }): Plan[] {
@@ -111,6 +120,7 @@ export async function summit(url: string, s: Summit): Promise<{ inside(x: number
         if (!p || o === element) continue;
         const x = s.stone.x + p[0], y = s.stone.y + p[1];
         o.position.set(x, groundAt(x, y), -y);
+        hideFarLevels(o);
         group.add(o);
       }
       // The gate turned to the wall's course where it stands.

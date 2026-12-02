@@ -12,6 +12,15 @@ other prop kits' (`assets/props`).
   +Y up, in metres.
 - **Wrecked state:** `<piece>_wrecked`, on the same footprint. Node extras: `wrecked` on a piece and `of` on its wreck,
   plus `footprint`, `height`, `triangles`, `what` and, for the rail, `length`.
+- **Far level (the LOD plan):** `<piece>_card` for every piece and wreck (extras `of`, `lod: 2`): two crossed upright
+  quads and a flat one at half the piece's height, carrying its own render from the front, the side and above, on
+  `forest_cards.png` (8 × 8 tiles of 128, alpha-tested), material `forest_card`. Made by `../tools/cards.py` and added to the
+  kit by `../tools/add_cards.mjs` (the kit's own nodes untouched):
+
+  ```
+  blender -b --factory-startup -P assets/props/tools/cards.py -- <abs path>/forest_kit.glb <abs out dir>
+  node assets/props/tools/add_cards.mjs assets/props/forest/forest_kit.glb <out dir>/cards.glb assets/props/forest/forest_kit.glb
+  ```
 
 | Node | Footprint | Height | Triangles, whole / wrecked | What |
 |---|---|---|---|---|

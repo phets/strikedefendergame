@@ -34,6 +34,18 @@ is downloaded.
   - **The turret:** its place over the western part of the ridge, from the photos.
 - **Packed:** `npm run pack:assets` writes `packed/landmarks/andreasberg_church.glb`, its atlas as ETC1S.
 
+- **Far levels (the LOD plan):** `church` and `bell_tower` each carry a child `<structure>_far` (extras `of`, `lod: 2`), the structure
+  welded and decimated to the lowest of 30, 40, 50 or 65% of its triangles whose silhouette still agrees with the near
+  level's by 0.95 from the game's camera and 0.92 from the side and front (0.90 from above); the rest (under 100
+  triangles, or a lattice no ratio keeps) have one level. The loaders hide the `_far` children
+  (`summit.ts` `hideFarLevels`) until the renderer switches levels by size on the screen. Made by
+  `../far_levels.py` (Blender, with its silhouette sheet) and hung in the model by `../far_levels.mjs`:
+
+  ```
+  blender -b --factory-startup -P assets/landmarks/far_levels.py -- <abs model.glb> <abs far.glb> <abs sheet.png> wall_element
+  node assets/landmarks/far_levels.mjs <model.glb> <far.glb> <model.glb>
+  ```
+
 ## Making it again
 
 ```
