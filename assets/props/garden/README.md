@@ -65,12 +65,12 @@ Per house, against its nearest road (in the game: the drive's line, drives.ts):
   texture. **`tools/kit.py`** (Blender): each piece's meshes joined (a hedge's soil plate dropped), decimated to its
   budget, scaled evenly to its real largest size, its origin on the ground; its materials into the shared atlas, its
   `_lod1` and `_wrecked`. **`tools/post.mjs`**: the materials finished (occlusion from the ORM, alpha-tested,
-  double-sided, the burnt one darkened). **`tools/cards.py`** (Blender): each piece's card, rendered orthographic from
+  double-sided, the burnt one darkened). **`../tools/cards.py`** (Blender, shared by the kits): each piece's card, rendered orthographic from
   three sides into `garden_cards.png`, and the kit written again with its cards.
 
 ```
 bash assets/props/garden/tools/dl.sh            (into a models/ folder beside the tools)
 blender -b --factory-startup -P assets/props/garden/tools/kit.py -- <models dir> assets/props/garden/garden_kit.glb <tiles/s.png>
-blender -b --factory-startup -P assets/props/garden/tools/cards.py -- assets/props/garden/garden_kit.glb <out dir>
+blender -b --factory-startup -P assets/props/tools/cards.py -- assets/props/garden/garden_kit.glb <out dir>
 node assets/props/garden/tools/post.mjs <out dir>/garden_kit.glb      (then copied over assets/props/garden/)
 ```

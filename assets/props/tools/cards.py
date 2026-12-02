@@ -1,8 +1,8 @@
-"""The strike video game's garden kit, its far level (the LOD plan: ~300-600 m, 8-30 px on screen): each piece's
+"""The strike video game's prop kits (garden, farm, village, border, forest), their far level (the LOD plan: ~300-600 m, 8-30 px on screen): each piece's
 `<piece>_card`, two crossed upright quads (one along X, one along Z) and a flat one at half its height, carrying the
-piece's own render from the front, the side and above (the game's cameras look 35-52 degrees down), on a card atlas of its own (`garden_cards.png`, alpha-tested). Blender, headless:
+piece's own render from the front, the side and above (the game's cameras look 35-52 degrees down), on a card atlas of its own (`<kit>_cards.png`, alpha-tested); a wreck gets its own card. Blender, headless:
 
-    blender -b --factory-startup -P cards.py -- <garden_kit.glb> <out dir>      (writes garden_cards.png, cards.glb, and garden_kit.glb:
+    blender -b --factory-startup -P cards.py -- <kit>_kit.glb <out dir>      (writes <kit>_cards.png, cards.glb, and <kit>_kit.glb:
                                                                          the kit with its cards)
 
 Each view is rendered orthographic and flat-lit from the side the card faces, the piece filling its tile; the tile's
@@ -14,12 +14,13 @@ from mathutils import Vector
 
 a = sys.argv[sys.argv.index("--") + 1:]
 KIT, OUT = a[0], a[1]
+NAME = os.path.basename(KIT).replace("_kit.glb", "")                    # garden, farm, village, border, forest
 os.makedirs(OUT, exist_ok=True)
 TILE, GRID = 128, 8                                                    # 8 x 8 tiles of 128 = a 1024 atlas (3 a piece)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=KIT)
 sc = bpy.context.scene
-pieces = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith(("_lod1", "_wrecked", "_card"))]
+pieces = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith(("_lod1", "_card"))]
 for o in bpy.data.objects:
     o.hide_render = True
 for m in bpy.data.materials:                                          # (the trim sheet's alpha: the cut-out leaves)
@@ -34,6 +35,7 @@ sc.render.engine = "BLENDER_EEVEE"; sc.render.resolution_x = sc.render.resolutio
 sc.render.film_transparent = True; sc.render.image_settings.color_mode = "RGBA"; sc.view_settings.view_transform = "Standard"
 atlas = np.zeros((GRID * TILE, GRID * TILE, 4), np.float32)
 tiles, k = {}, 0
+assert 3 * len(pieces) <= GRID * GRID, f"{len(pieces)} pieces: more cards than the {GRID} x {GRID} atlas holds"
 for ob in pieces:
     ob.hide_render = False
     bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
@@ -57,9 +59,9 @@ for ob in pieces:
         tiles[(ob.name, view)] = (u0, v0, u1, v1, w, h, lo, hi)
         k += 1
     ob.hide_render = True
-img = bpy.data.images.new("garden_cards", GRID * TILE, GRID * TILE, alpha=True)
-img.pixels[:] = atlas.ravel(); img.filepath_raw = os.path.join(OUT, "garden_cards.png"); img.file_format = "PNG"; img.save()
-mat = bpy.data.materials.new("garden_card"); mat.use_nodes = True; nt = mat.node_tree; b = nt.nodes["Principled BSDF"]
+img = bpy.data.images.new(NAME + "_cards", GRID * TILE, GRID * TILE, alpha=True)
+img.pixels[:] = atlas.ravel(); img.filepath_raw = os.path.join(OUT, NAME + "_cards.png"); img.file_format = "PNG"; img.save()
+mat = bpy.data.materials.new(NAME + "_card"); mat.use_nodes = True; nt = mat.node_tree; b = nt.nodes["Principled BSDF"]
 t = nt.nodes.new("ShaderNodeTexImage"); t.image = img
 nt.links.new(t.outputs["Color"], b.inputs["Base Color"]); nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
 b.inputs["Roughness"].default_value = 0.9
@@ -86,7 +88,7 @@ for o in bpy.data.objects:
     o.select_set(o in cards)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "cards.glb"), export_format="GLB", use_selection=True, export_extras=True)
 for o in bpy.data.objects:                                             # and the whole kit with its cards: every level
-    o.hide_render = False                                              # in one file (garden_kit.glb; post.mjs after)
+    o.hide_render = False                                              # in one file (<kit>_kit.glb)
     o.select_set(o.type == "MESH")
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "garden_kit.glb"), export_format="GLB", use_selection=True, export_extras=True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, NAME + "_kit.glb"), export_format="GLB", use_selection=True, export_extras=True)
 print("CARDS", len(cards), "tiles", k)

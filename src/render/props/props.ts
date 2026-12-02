@@ -10,6 +10,7 @@ import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 import type { BurstPose } from '../standin/units';
 import type { PropPlace } from './propPlan';
+import { FAR_FORCED } from '../farForced';
 
 /** A burst's reach for a prop: its radius times this, and this much more for the prop's own size, m. */
 const REACH = { share: 1.1, more: 1.5 } as const;
@@ -34,7 +35,9 @@ export function props(places: readonly PropPlace[], dir: string, groundAt: (x: n
       const g = await gltfLoader().loadAsync(`${dir}/${kit}_kit.glb`);
       for (const name of new Set(mine.map(p => p.piece))) {
         // (A piece's `_lod1` where its kit has one, the garden kit's: from the closest zoom, 150 m, it is all that reads.)
-        const whole = g.scene.getObjectByName(`${name}_lod1`) ?? g.scene.getObjectByName(name), wreck = g.scene.getObjectByName(`${name}_wrecked`);
+        // (Its card, the far level, when the page asks for the far levels: farForced.ts.)
+        const card = FAR_FORCED.has('props') ? g.scene.getObjectByName(`${name}_card`) : undefined;
+        const whole = card ?? g.scene.getObjectByName(`${name}_lod1`) ?? g.scene.getObjectByName(name), wreck = (FAR_FORCED.has('props') ? g.scene.getObjectByName(`${name}_wrecked_card`) : undefined) ?? g.scene.getObjectByName(`${name}_wrecked`);
         if (!whole) { console.warn(`props: ${kit}_kit has no ${name}`); continue; }
         const at = mine.filter(p => p.piece === name), matrices = at.map(p => placeOf(p, groundAt));
         const piece: Piece = { whole: drawsOf(whole, matrices), wrecked: wreck ? drawsOf(wreck, matrices) : [], places: at, matrices };
