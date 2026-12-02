@@ -32,6 +32,7 @@ import { canopyHullInPieces } from '../trees/canopyHull';
 import { footprintsAround, footprintsIn, townOf, village } from '../houses/village';
 import { collapseLook, houseCollapses, type HouseCollapses } from '../destruction/collapse';
 import { SUMMITS, summit } from '../houses/summit';
+import { LANDMARK_SETS, isReplaced, landmarkSet } from '../houses/landmarkSet';
 import { landmarkFalls, type Fallable, type LandmarkFalls } from '../destruction/landmarkFall';
 import { KIT } from '../destruction/ruinPlan';
 import { gltfLoader } from './ktx2';
@@ -399,8 +400,14 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     // A patch's summit (the Brocken's station of 1985, summit.ts): the map's buildings inside its wall left out, its own
     // structures drawn in their place. (Left out with a warning if its model does not load: the map's houses stand.)
     const top = SUMMITS[at.patch] ? await summit(new URL(`../../../packed/${SUMMITS[at.patch]!.file}`, import.meta.url).href, SUMMITS[at.patch]!).catch(e => { console.warn(`the summit did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
+    // A patch's landmarks from one model (Sankt Andreasberg's church and bell tower, landmarkSet.ts): the map's buildings
+    // they stand on left out. (Left out with a warning if the model does not load: the map's houses stand.)
+    const set = LANDMARK_SETS[at.patch] ? await landmarkSet(new URL(`../../../packed/${LANDMARK_SETS[at.patch]!.file}`, import.meta.url).href, LANDMARK_SETS[at.patch]!).catch(e => { console.warn(`the patch's landmarks did not load, the map's houses drawn: ${String(e)}`); return null; }) : null;
     const middleOf = (r: ArrayLike<number>) => { let x = 0, y = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]!; y += r[k + 1]!; } return { x: (2 * x) / r.length, y: (2 * y) / r.length }; };
-    const fp = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
+    const fpAll = footprintsIn(new Float32Array((await bytesOf(buildingsBin)).buffer), (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] }, p.box, bilinear, town).filter(f => { if (!top) return true; const c = middleOf(f.ring); return !top.inside(c.x, c.y); });
+    // (Each landmark's footprint: the map's building it stands in place of, its ruin's outline when it falls.)
+    const replaced = new Map((set?.marks ?? []).map(m => [m.name, fpAll.find(f => isReplaced(f.ring, [m]))]));
+    const fp = fpAll.filter(f => !set || !isReplaced(f.ring, set.marks));
     // With the far ground, the villages round the patch too (on its heights).
     const farAt = farHeight(grid, p, bilinear), json = (await (await fetch(buildingsJson)).json()) as { offsets: number[]; base: number[]; top: number[] };
     buildings = { bin: new Float32Array((await bytesOf(buildingsBin)).buffer), json };
@@ -411,12 +418,15 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     await s.step?.();
     const summitGroup = top ? top.place(bilinear) : null;
     if (summitGroup) v.group.add(summitGroup);
+    const setPlaced = set ? set.place(bilinear) : null;
+    if (setPlaced) v.group.add(setPlaced.group);
+    const ringOf = (r: ArrayLike<number>) => Array.from({ length: r.length / 2 }, (_, k) => [r[2 * k]!, r[2 * k + 1]!] as [number, number]);
     // (The rubble kit, a fallen landmark's ruin and a big house's heap heaped from; without it, mounds alone, warned.)
     kit = await gltfLoader().loadAsync(RUBBLE_KIT).then(g => KIT.map(name => (g.scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry ?? (g.scene.getObjectByName(name)?.getObjectsByProperty('isMesh', true)[0] as THREE.Mesh | undefined)?.geometry).filter((q): q is THREE.BufferGeometry => !!q)).then(k => (k.length === KIT.length ? k : undefined)).catch(e => { console.warn(`the rubble kit did not load, the ruins left bare: ${String(e)}`); return undefined; });
     // The landmarks' falls until each has a collapse of its own (landmarkFall.ts): the village's landmark (Geisa's church,
     // its footprint the town's ring) and each of the summit's structures (by its box). `window.__landmarks` fells one.
     const mark = v.group.getObjectByName('landmark'), ring = town.landmark?.ring.map(([dx, dy]) => [town.landmark!.x + dx, town.landmark!.y + dy] as [number, number]);
-    const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o }))];
+    const fallable: Fallable[] = [...(mark ? [{ name: 'church', object: mark, ...(ring ? { ring } : {}) }] : []), ...(summitGroup?.children ?? []).filter(o => o.name && o.name !== 'wall' && !(o as THREE.InstancedMesh).isInstancedMesh).map(o => ({ name: `summit:${o.name}`, object: o })), ...(setPlaced?.placed ?? []).map(q => { const r = replaced.get(q.name); return { name: q.name, object: q.object, ...(r ? { ring: ringOf(r.ring) } : {}) }; })];
     if (fallable.length) {
       // (Their ruins heaped from the rubble kit loaded above; a mound alone if it did not load.)
       falls = landmarkFalls(fallable, bilinear, kit);
