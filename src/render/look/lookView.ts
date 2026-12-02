@@ -271,6 +271,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   report.hit = () => { mood.hit = 1; };
   // (Whether a place is in the woods, for the scorch's pictures: window.__look.isWoods(x, y).)
   report.isWoods = (x: number, y: number) => look.scorch?.isWoods(x, y) ?? false;
+  /** How many of the battle's fallen buildings the landmarks have been told of. */
+  let landmarksSeen = 0;
   // The aircraft: the stand-in's arrowhead, drop line and shadow, on the drawn ground, until 3D MODELS' A-10 (on layer
   // 1: the main camera's only, so the aircraft's window shows the model, not the arrowhead).
   const planes = aircraftLayer(scene, 1, true), fx = flightFx(scene, heightAt, 1);
@@ -649,8 +651,13 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.collapses?.sync(s.fallen ?? NO_FALLEN, s.clock.time, cam.position);
       spans.sync(s.bridges, s.bridgesDown, s.clock.time);
       pontoons.sync(s.crossings, s.clock.time);
+      // (The landmarks the rules have felled, at their time; all standing again for a new battle.)
+      const fallenNow = s.fallen ?? NO_FALLEN;
+      if (fallenNow.length < landmarksSeen) look.standLandmarks();
+      for (let k = Math.min(landmarksSeen, fallenNow.length); k < fallenNow.length; k++) look.fellLandmark(fallenNow[k]!.index, fallenNow[k]!.t);
+      landmarksSeen = fallenNow.length;
       loose.length = 0;
-      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(performance.now() / 1000));
+      loose.push(...reach.puffs, ...fire.puffs, ...boom.puffs, ...bits.puffs, ...(para?.dust ?? []), ...(look.collapses?.dust ?? []), ...look.landmarkDust(s.clock.time));
       smokes.update(s.marks, s.clock.time, cam, s.units, postSignals, loose, s.smokes ?? []);
       // (For the checks: the smoke screens standing, and the first one's centre.)
       (report as Record<string, unknown>).screens = s.smokes?.length ? [s.smokes.length, Math.round(s.smokes[0]!.x), Math.round(s.smokes[0]!.y), s.smokes[0]!.t] : 0;
