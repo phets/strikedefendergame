@@ -83,6 +83,9 @@ declare global {
        * reaches (the rules' own hurtBuildings); the indices brought down. */
       buildingsNear(x: number, y: number, n: number): { index: number; x: number; y: number; reach: number }[];
       bringDown(x: number, y: number, radius: number): number[];
+      /** For the scorch's pictures (tools/scorchShots.mjs): a burst of `radius` m landed at (x, y) now, as the battle's
+       * record keeps one (its smoke and marks follow from it; no harm done by it). */
+      landBurst(x: number, y: number, radius: number): void;
       /** The buildings brought down so far (Battle.fallen, as the picture is given them). */
       fallen(): readonly FallenPose[];
       stageForecast(loss: number | null): void;
@@ -535,6 +538,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     buildingsNear: (x, y, n) => (BALANCE.structures ?? []).filter(st => !battle.fallen[st.index]).map(st => ({ index: st.index, x: st.x, y: st.y, reach: st.reach, d: Math.hypot(st.x - x, st.y - y) })).sort((p, q) => p.d - q.d).slice(0, n).map(({ index, x: sx, y: sy, reach }) => ({ index, x: sx, y: sy, reach })),
     bringDown: (x, y, radius) => hurtBuildings(BALANCE.structures, battle.wrecks, battle.fallen, battle.time, { x, y }, radius, Number.MAX_SAFE_INTEGER, 1),
     fallen: () => fallenOf(),
+    landBurst: (x, y, radius) => { battle.bursts.push({ x, y, t: battle.time, radius }); },
     hurtVehicles: shares => battle.vehicles.filter(v => v.hp > 0 && v.along > 0).slice(0, shares.length).map((v, k) => { v.hp = Math.round(typeOf(BALANCE, v).hp * shares[k]!); const p = vehiclePlace(battle, v); return { x: p.x, y: p.y }; }),
     hurt: (k, share) => { const a = battle.fleet[k]; if (a?.pass) battle.airHp[a.id] = Math.max(1, Math.round(a.pass.hp * share)); },
     stageForecast: loss => { stagedLoss = loss; },
