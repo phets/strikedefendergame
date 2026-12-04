@@ -30,7 +30,7 @@ export const glowOutput = Fn(({ material }: { material: THREE.Material }) => glo
 
 /** The glare of the scene pass's glow attachment `glow`: its light to add before the grade, and the colour given back
  * to fire after AgX (`recolour`, by `keep`, the share of the pixel the overlay leaves). */
-export function glareOf(glow: THREE.TextureNode) {
+export function glareOf(glow: THREE.Node<'vec4'>) {
   const blur = bloom(glow, GLARE.strength, GLARE.radius, GLARE.threshold);
   const fire = smoothstep(0.02, GLARE.full, luminance(glow.rgb));
   return {
