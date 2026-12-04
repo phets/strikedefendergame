@@ -44,11 +44,13 @@ const STAND_PER_ALT = band('standPerAlt', 5);
 /** The middle bands by a tree's size on the screen (in the strike video game; the owner's go for G1, 2026-12-04): a tree
  * stays in three dimensions, casting, while it stands at least SHADOW_PX tall, CSS px (about 86 px is a tree at the
  * middle band's 400 m in the battle's 35° view, 1,080 px high), and in three dimensions without its shadow while at
- * least SOLID_PX tall; smaller, it is a stand-in, whose 256 px picture still holds more than it shows. (They grew with
+ * least SOLID_PX tall; smaller, it is a stand-in, whose 256 px picture still holds more than it shows. SOLID_PX is
+ * SHADOW_PX: three-dimensional trees without their shadow stood lighter than the casting stand-ins round them, in
+ * square patches along the chunks' edges (the owner's shot of the DAM wave, 2026-12-04). (They grew with
  * the camera's height before, 2.5 and 3.5 times it: from the battle camera, 1,250 m up, every tree in view, 1.2 to 3 km
  * away and 12 to 28 px tall, was drawn whole and cast into every cascade, 4.9 ms of the GPU's 16 at 4K, Rendering
  * measured.) TREE_HEIGHT is a grown tree's, m. */
-const SHADOW_PX = band('treeShadowPx', 80), SOLID_PX = band('treeSolidPx', 20), TREE_HEIGHT = 20;
+const SHADOW_PX = band('treeShadowPx', 80), SOLID_PX = band('treeSolidPx', 80), TREE_HEIGHT = 20;
 /** The distance, m, at which a grown tree stands `px` CSS px tall in a view `fovDeg` degrees high and `viewH` CSS px
  * high. */
 export function treeDistanceFor(px: number, fovDeg: number, viewH: number): number {
