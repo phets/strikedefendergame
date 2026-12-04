@@ -48,7 +48,9 @@ import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
 import { boundInSlices, uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
-import { RUNGS } from '../../render/look/quality';
+import { RUNGS, type Rung } from '../../render/look/quality';
+import { loadGraphics } from '../../render/look/graphicsSettings';
+import { tableGraphics } from './tableGraphics';
 import type { Balance } from '../../rules/battle';
 import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
@@ -229,13 +231,18 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   root.style.cssText = 'position:fixed;inset:0;overflow:hidden;z-index:1';
   if (!canvas.style.position) canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
   const query = new URLSearchParams(location.search), timing = query.has('timing');
-  const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
-  const rungAt = query.has('rung') ? Math.min(RUNGS.length - 1, Math.max(0, Number(query.get('rung')) || 0)) : info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0, rung = RUNGS[rungAt]!;
-  hook.rung = rungAt;
-  /** The renderer set for the table (each screen sets its own when it starts drawing: src/game/gpu.ts). */
-  const takeRenderer = () => {
+  // The settings the player chose in the graphics panel (graphicsSettings.ts, kept in this browser), or the checks' ?rung.
+  const heldAt = query.has('rung') ? Math.min(RUNGS.length - 1, Math.max(0, Number(query.get('rung')) || 0)) : null, heldRung = heldAt === null ? null : RUNGS[heldAt]!;
+  let rung: Rung = heldRung ?? loadGraphics().rung;
+  hook.rung = heldAt ?? 0;
+  /** The picture's size as the settings have it. */
+  const takeSize = () => {
     renderer.setPixelRatio(rung.scale * (rung.hiDpi ? devicePixelRatio : 1));
     renderer.setSize(innerWidth, innerHeight, false);
+  };
+  /** The renderer set for the table (each screen sets its own when it starts drawing: src/game/gpu.ts). */
+  const takeRenderer = () => {
+    takeSize();
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = GRADE.exposure;
     renderer.shadowMap.enabled = rung.shadows || rung.staticShadows;
@@ -765,6 +772,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     if (!s || !f?.camera || !t || busy) { done(null); return; }
     const scene = s;
     busy = true; picked = id; kept = null;
+    // (The battle's own panel from here: src/game/app.ts.)
+    gfx.off();
     scene.show(modelAt(), id, now);
     moveTo(onTable(scene, f.camera, 1), DIVE_S, u => {
       scene.flatten(EXAGGERATION + (1 - EXAGGERATION) * ease((u - FLATTEN_FROM) / (1 - FLATTEN_FROM)), 1 - ease(u / FADE_TO));
@@ -788,7 +797,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     });
   });
   /** Hands the table over to the battle: its frames stopped, its presses hidden. */
-  const leave = () => { isDrawing = false; root.style.display = 'none'; hideWorld(); };
+  const leave = () => { gfx.off(); isDrawing = false; root.style.display = 'none'; hideWorld(); };
   const play = async (id: string) => {
     const h = await dive(id);
     if (!h) return;
@@ -908,16 +917,29 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** Each frame's time from the last drawn one, ms (the pictures' measure: the page's own pace, nothing waited for). */
   const paces: number[] = [];
   let lastAt = 0;
+  // The graphics panel (G) and the stats overlay at the table (tableGraphics.ts): the picture's size put in at once;
+  // the shadows and the occlusion, built with the room, kept for its next build; every setting handed to the battle's
+  // view built behind the table.
+  const gfx = tableGraphics({
+    canvas,
+    apply: r => { if (heldRung) return; rung = { ...rung, scale: r.scale, hiDpi: r.hiDpi }; takeSize(); resize(); },
+    world: r => controls.graphics?.(r),
+    paceMs: () => { const last = paces.slice(-30); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0; },
+    counts: () => ({ draws: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles }),
+  });
   const loop = () => {
     if (!isDrawing) return;
     const n = performance.now();
     if (lastAt) { paces.push(n - lastAt); if (paces.length > 4000) paces.shift(); }
     lastAt = n;
-    void frame().then(() => requestAnimationFrame(loop));
+    gfx.begin();
+    void frame().then(() => { gfx.end(); requestAnimationFrame(loop); });
   };
   /** Draws again from its first frame: the renderer set for the table, the screen shown, the frames running; the far
    * tables built behind it. */
   const draw = async () => {
+    const chosen = gfx.on();
+    rung = heldRung ?? chosen;
     takeRenderer(); resize();
     root.style.display = '';
     isDrawing = true;
@@ -1107,6 +1129,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       if (held === null) movedAt = (performance.now() - t0) / 1000;
     },
     dispose() {
+      gfx.off();
       isDrawing = false;
       root.style.display = 'none';
       layer.replaceChildren(); hits = [];

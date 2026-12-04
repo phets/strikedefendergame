@@ -14,6 +14,7 @@ import { CHAPTERS, MISSIONS, OUTER, TREES } from '../missions';
 import { positionsOf, type Balance, type Battle } from '../rules/battle';
 import type { PositionPose } from '../render/view';
 import type { Chapter } from '../rules/chapter';
+import type { Rung } from '../render/look/quality';
 import { missionBalance, outcomeOf, type Mission } from '../rules/mission';
 import { chapterAt, buyOffer, recordPlay, type Progress } from '../rules/progress';
 import { buyNode, refit, withTrees } from '../rules/trees';
@@ -156,6 +157,7 @@ function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): 
     whenReady: (id: string) => worldFor(id).ready,
     progress: (id: string) => worldFor(id).progress(),
     play: (id: string, from: Handover) => void playHere(id, from).catch(e => console.error(e)),
+    graphics: (r: Rung) => void world?.view?.then(v => v.graphics?.set(r)),
     buy, buyTree,
   } : { pick: () => {}, isReady: () => true, whenReady: () => Promise.resolve(), progress: () => 1, play: (id: string) => go(id), buy, buyTree };
   // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the
