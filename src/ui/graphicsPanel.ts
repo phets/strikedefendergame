@@ -31,7 +31,7 @@ export interface GraphicsActions {
   set(r: Rung): Promise<void> | void;
   stats(): boolean;
   setStats(on: boolean): void;
-  /** The last frame's GPU time (null without timestamps), the frames' average time, ms, and the picture's size, px. */
+  /** The last frame's GPU time (null without timestamps: its line left out), the frames' average time, ms, and the picture's size, px. */
   live(): { gpuMs: number | null; cpuMs: number; w: number; h: number };
   hold(): void;
   release(): void;
@@ -53,7 +53,7 @@ function markup(): string {
   const group = (g: Group) => `<div class="section">${SETTINGS.filter(s => s.group === g && s.kind === 'lever').map(control).join('')}<div class="caps">${SETTINGS.filter(s => s.group === g && s.kind === 'cap').map(control).join('')}</div></div>`;
   const preset = (p: (typeof PRESETS)[number]) => cap(`preset${p.k}`, `<span class="num">${p.label}</span>${p.bars ? `<span class="bars">${'<s></s>'.repeat(p.bars)}</span>` : ''}`, '');
   return '<div class="panel kit-solid">'
-    + `<div class="presets"><div class="sign">${pictureGlyph}</div>${PRESETS.map(preset).join('')}${cap('stats', GRAPHICS_GLYPHS.stats ?? '', 'STATS')}<div class="live"><div><small>GPU</small><span data-live="gpu">–</span></div><div><small>MS</small><span data-live="cpu">–</span></div><div data-live="size"></div></div></div>`
+    + `<div class="presets"><div class="sign">${pictureGlyph}</div>${PRESETS.map(preset).join('')}${cap('stats', GRAPHICS_GLYPHS.stats ?? '', 'STATS')}<div class="live"><div data-live-row="gpu" hidden><small>GPU</small><span data-live="gpu"></span></div><div><small>MS</small><span data-live="cpu">–</span></div><div data-live="size"></div></div></div>`
     + `<div class="sections">${group('picture')}${group('light')}${group('world')}</div></div>`;
 }
 
@@ -80,7 +80,10 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
   /** The live numbers, four times a second while open. */
   const live = () => {
     const l = actions.live();
-    q('[data-live="gpu"]')!.textContent = l.gpuMs === null ? '–' : l.gpuMs.toFixed(1);
+    // (The GPU's time where its timestamps are measured (the stats overlay kept on when the page loaded: src/game/gpu.ts);
+    // its line left out where they are not, the table's included.)
+    q('[data-live-row="gpu"]')!.hidden = l.gpuMs === null;
+    if (l.gpuMs !== null) q('[data-live="gpu"]')!.textContent = l.gpuMs.toFixed(1);
     q('[data-live="cpu"]')!.textContent = l.cpuMs.toFixed(1);
     q('[data-live="size"]')!.textContent = `${l.w}×${l.h}`;
   };
