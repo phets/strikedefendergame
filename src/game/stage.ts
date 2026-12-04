@@ -22,6 +22,7 @@ import type { Place } from '../render/look/patchFiles';
 import type { CameraState, PositionPose, View } from '../render/view';
 import type { ChapterModel } from './outerModel';
 import type { Gpu } from './gpu';
+import type { Rung } from '../render/look/quality';
 
 export type { Place };
 
@@ -84,6 +85,9 @@ export interface TableControls {
   world?(id: string): Promise<unknown> | null;
   /** The dive ended: the battle starts on this page from it. */
   play(id: string, from: Handover): void;
+  /** Settings `r` chosen in the graphics panel at the table: put into the battle's view built behind it, where there is
+   * one (src/ui/table/tableGraphics.ts). */
+  graphics?(r: Rung): void;
   /** Buys offer `id` of chapter `chapter` (the map room's table it is on): that chapter's model after it, or null when
    * it cannot be bought. */
   buy(id: string, chapter: string): ChapterModel | null;
