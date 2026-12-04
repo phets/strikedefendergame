@@ -52,6 +52,7 @@ import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { qualityHolder, RUNGS, type Rung } from './quality';
 import { loadGraphics } from './graphicsSettings';
+import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
@@ -501,7 +502,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       measure();
     }
     if (!isWarm) setPost(r);
-    look.sun.castShadow = r.shadows;
+    // (The sun keeps casting; its shadows shown or not without a shader built again: daylight.ts setSunShadows.)
+    look.sun.castShadow = true;
+    setSunShadows(look.sun, r.shadows);
     // (What moves out of the map drawn once, before it is drawn.)
     units.setCastShadow(!r.staticShadows);
     aircraft3d.setCastShadow(!r.staticShadows);
@@ -522,6 +525,40 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
   if (rungOf(firstRung).liteGround) await look.prepareGroundLite();
   const settings = qualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
+  /** The latest settings asked for while others are being warmed (only the last is put in). */
+  let wanted: Rung | null = null, isWarming = false;
+  /** Settings `r` put into the picture live (the graphics panel), their pipelines built first: drawn once off the screen
+   * with them on, each pipeline made by the GPU's compiler in the background (createRenderPipelineAsync, as warmMore
+   * does), the picture drawn meanwhile with the settings it had; then put in. (Put in at once, a new post chain's
+   * pipelines were compiled in the draw: the GPU's process held the page's frames 15 s and more, Rendering measured.)
+   * The plain ground baked first where it is asked for. */
+  const setWarmed = async (r: Rung) => {
+    wanted = r;
+    if (isWarming) return;
+    isWarming = true;
+    try {
+      while (wanted) {
+        const next: Rung = wanted;
+        wanted = null;
+        if (next.liteGround) await look.prepareGroundLite();
+        const cur = applied, size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+        const pipes = (renderer as unknown as { _pipelines: { updateForRender(o: unknown): void; getForRender(o: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
+        const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender;
+        setPost(next);
+        applyRung(next, next.scale, -1, true);
+        renderer.setRenderTarget(target);
+        pipes.updateForRender = o => pipes.getForRender(o, promises);
+        try { void look.renderAsIs(); } finally {
+          pipes.updateForRender = ownPipes;
+          renderer.setRenderTarget(was);
+          if (cur) { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); }
+        }
+        await Promise.all(promises).catch(() => undefined);
+        target.dispose();
+        settings.set(next);
+      }
+    } finally { isWarming = false; }
+  };
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
@@ -605,8 +642,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     graphics: {
-      // (The plain ground baked first where it is asked for: prepareGroundLite returns at once once baked.)
-      set: r => { if (r.liteGround) void look.prepareGroundLite().then(() => settings.set(r)); else settings.set(r); },
+      set: r => { void setWarmed(r); },
       get: () => settings.state().settings,
       frameStats: () => ({ draws: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, gpuMs: lastGpu, cpuMs: settings.state().ms }),
     },
@@ -641,6 +677,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
       // owner at 3 fps: "the symbology lags the 3d view").
       if (inFlight) return;
+      // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
+      setSunShadows(look.sun, settings.state().settings.shadows);
       measure();
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);

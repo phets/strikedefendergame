@@ -111,6 +111,21 @@ export function depthHaze(scene: THREE.Scene): void {
  * most; and the sky's colour near the horizon (the day's sky shader at the horizon, measured off its pictures). */
 const DEPTH_HAZE = { halfAt: 7000, most: 0.96 } as const, HORIZON = new THREE.Color(0xd4e0ea);
 
+/** The sun's shadows on or off without its shadow node made again (the graphics panel turns them live): the light keeps
+ * casting, so every material keeps the pipeline it has, and off, its shadow and each cascade's (cascadeShadows) show
+ * nothing and draw no map (autoUpdate off). (Turning `castShadow` off disposed three's shadow node, whose next update
+ * read its freed map, "reading 'depthTexture'", and every shadowed material compiled again: the page held 20 s and
+ * more, Rendering measured, 2026-12-04.) */
+export function setSunShadows(sun: THREE.DirectionalLight, on: boolean): void {
+  const cascades = ((sun.shadow as unknown as { shadowNode?: { lights?: THREE.DirectionalLight[] } }).shadowNode?.lights ?? []).map(l => l.shadow);
+  for (const sh of [sun.shadow, ...cascades]) {
+    if (sh.intensity === (on ? 1 : 0) && sh.autoUpdate === on) continue;
+    sh.intensity = on ? 1 : 0;
+    sh.autoUpdate = on;
+    if (on) sh.needsUpdate = true;
+  }
+}
+
 /** The battle's fill (cascadeShadows): the sky's colour, the ground's bounce and their strength (the aircraft's close-up
  * page lights its model with the same, look/aircraft.html). */
 export const FILL = { sky: 0xb4cce6, ground: 0xa58458, strength: 1.15 } as const;
@@ -268,7 +283,12 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const sharp = at(0, 0).mul(2).sub(at(1, 0).add(at(-1, 0)).add(at(0, 1)).add(at(0, -1)).mul(0.25)).max(0);
   /** The nodes with targets of their own made for the configurations used (each TRAA's history), freed with the chain. */
   const made: { dispose(): void }[] = [];
+  /** Each configuration's output, made once (the graphics panel switches them live: a TRAA made again at every switch
+   * kept its predecessors, each with its history, and one copied a depth no longer drawn: "reading 'depthTexture'"). */
+  const outputs = new Map<string, THREE.Node>();
   const configure = (o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }) => {
+    const key = `${o.ao} ${o.traa} ${!!o.sharpen} ${!!o.fxaa}`, known = outputs.get(key);
+    if (known) { pipeline.outputNode = known; pipeline.needsUpdate = true; return; }
     const graded = o.ao ? withAo : o.traa ? grade(color.rgb.add(glare.light)) : grade(o.sharpen ? sharp : plain.rgb);
     // (FXAA where there is no TRAA, if asked: a pass over the graded picture, before the overlay, which stays crisp. TRAA
     // jitters the picture each frame and settles over many: at a few frames a second its jitter showed as wobbling trees.)
@@ -281,6 +301,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     // (The overlay (the watch) laid over the finished world, before AgX, and the marks after it: the last things drawn.)
     const full = o.ao || o.traa;
     pipeline.outputNode = screen(world, full ? depth : plainDepth, full ? float(1) : lowScale, full) as THREE.Node;
+    outputs.set(key, pipeline.outputNode);
     pipeline.needsUpdate = true;
   };
   // ?noao, ?notraa: test switches for the look pages.
