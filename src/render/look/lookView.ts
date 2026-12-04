@@ -372,6 +372,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const shown = cam.clone(), drawing = cam.clone();
   const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / viewH;
   let inFlight = false, lastGpu: number | null = null;
+  /** The GPU's time for the frames drawn, read back without holding the next frame: the read-back waits for the GPU to
+   * finish and for its result to map, which landed after the next display refresh, so a frame that waited for it
+   * skipped one (24 ms a frame where the picture took 8, while the stats overlay's timestamps were on; Rendering,
+   * 2026-12-04). One read-back at a time (three's pool hands a second caller the pending one); the queries of the frames
+   * drawn meanwhile wait for the next, which gives the latest frame's time. */
+  const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }); };
   /** The cross-fade from the sand table (the one-page seam): its last frame over the battle's, fading over `seconds`, from
    * the first frame drawn after it is asked for. Laid over the finished picture, untouched by the tone mapping: the
    * table's frame is finished already. */
@@ -770,7 +776,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       look.marks?.layer.end(cam, rect.width, rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
-      void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).finally(() => { inFlight = false; readGpu(); });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
