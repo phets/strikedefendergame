@@ -8,6 +8,7 @@
  */
 import { drain, type Pieces } from '../look/paced';
 import { mxNoise3 } from './mxNoise';
+import { blendStands } from './stands';
 
 /** How far the woods' line wanders from the grid's, in forest share (mx_noise_float's ±1 times this), and the noise's
  * cell, m, and seed: the shaders' (the far ground's wood paint, farGround.ts; the canopy hull's cut, canopyHull.ts). */
@@ -92,9 +93,17 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
     if (isEdge && rnd() < 0.3) continue;
     const isSpruce = patchNoise(px, py, 260, 1) < SPRUCE_SHARE && (!isEdge || rnd() < 0.35);
     const variant = isSpruce ? (rnd() < 0.5 ? 0 : 1) : rnd() < 0.75 ? 2 + (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1);
-    list.push(px, py, heightAt(px, py), isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3, rnd() * Math.PI * 2, variant);
+    // (The stands' borders blended: stands.ts.)
+    list.push(px, py, heightAt(px, py), isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3, rnd() * Math.PI * 2, isEdge ? variant : blendStands(px, py, variant));
   }
-  for (let k = 0; k < patch.length; k += 6) { for (let j = 0; j < 6; j++) list.push(patch[k + j]!); if (k % (6 * SORT_PIECE) === 6 * SORT_PIECE - 6) yield; }
+  // (The patch's trees with their stands' borders blended too: an inner tree of a wood, as the bake makes them, at least
+  // 0.9 of a grown tree; the edges and the lines along the ways as baked.)
+  for (let k = 0; k < patch.length; k += 6) {
+    for (let j = 0; j < 5; j++) list.push(patch[k + j]!);
+    const x = patch[k]!, y = patch[k + 1]!, variant = patch[k + 5]!;
+    list.push(patch[k + 3]! >= 0.9 && isWood(x, y) ? blendStands(x, y, variant) : variant);
+    if (k % (6 * SORT_PIECE) === 6 * SORT_PIECE - 6) yield;
+  }
   // (Copied a stretch at a time: the whole area's millions of numbers in one go held a frame for about 30 ms.)
   const all = new Float32Array(list.length);
   for (let k = 0; k < list.length; k += 6 * SORT_PIECE) { const end = Math.min(list.length, k + 6 * SORT_PIECE); for (let j = k; j < end; j++) all[j] = list[j]!; yield; }
