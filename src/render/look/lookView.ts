@@ -51,7 +51,7 @@ import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { qualityHolder, RUNGS, type Rung } from './quality';
-import { loadGraphics } from './graphicsSettings';
+import { loadGraphics, postKey, postVariants } from './graphicsSettings';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
@@ -532,9 +532,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * does), the picture drawn meanwhile with the settings it had; then put in. (Put in at once, a new post chain's
    * pipelines were compiled in the draw: the GPU's process held the page's frames 15 s and more, Rendering measured.)
    * The plain ground baked first where it is asked for. */
-  const setWarmed = async (r: Rung) => {
+  const setWarmed = async (r: Rung): Promise<void> => {
     wanted = r;
-    if (isWarming) return;
+    if (isWarming) { await waitWarmed(); return; }
     isWarming = true;
     try {
       while (wanted) {
@@ -557,8 +557,11 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
         target.dispose();
         settings.set(next);
       }
-    } finally { isWarming = false; }
+    } finally { isWarming = false; for (const done of warmedWaiters.splice(0)) done(); }
   };
+  /** Those waiting for the settings asked for to be in. */
+  const warmedWaiters: (() => void)[] = [];
+  const waitWarmed = () => new Promise<void>(done => warmedWaiters.push(done));
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
@@ -642,7 +645,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     graphics: {
-      set: r => { void setWarmed(r); },
+      set: r => setWarmed(r),
       get: () => settings.state().settings,
       frameStats: () => ({ draws: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, gpuMs: lastGpu, cpuMs: settings.state().ms }),
     },
@@ -842,13 +845,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
   const warmedRungs = new Set<number>();
+  /** The post chains warmed behind the table (graphicsSettings.ts postKey), each once. */
+  const warmedPost = new Set<string>();
   /** The likely rungs not yet warmed, built behind the table while it shows the world laid in (its lamp lit), a slice
    * a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the table, the
    * rung put on, drawn off the screen through the battle's chain, and all put back in the same task (warmUp.ts
    * warmShown), so the table never draws it so; the post chain set for the rung meanwhile (the table never draws it),
    * its own put back at the end or at once on `signal`. A rung set before it is warmed builds then. */
   async function warmMore(signal: AbortSignal): Promise<void> {
-    const rest = [warmFrom].filter(k => !warmedRungs.has(k)), cur = applied, mine = viewSettings ?? own;
+    // (The settings' own rung if not yet warmed, then the post chains one press of the panel away, each once.)
+    const rest = [...(warmedRungs.has(warmFrom) ? [] : [rungOf(warmFrom)]), ...postVariants(rungOf(warmFrom)).filter(r => !warmedPost.has(postKey(r)))], cur = applied, mine = viewSettings ?? own;
     if (!rest.length || !cur || !mine || onTableCut === null) return;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
@@ -865,15 +871,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     const putPost = () => setPost(cur.r);
     signal.addEventListener('abort', putPost, { once: true });
     try {
-      for (const k of rest) {
-        const r = rungOf(k);
+      for (const r of rest) {
+        const key = postKey(r);
         setPost(r);
-        report[`warmMore${k}`] = await warmShown(scene, offScreenNow, signal, {
-          enter: () => { table.setOnTable(false); applyRung(r, r.scale, k, true); },
+        report[`warmMore ${key}`] = await warmShown(scene, offScreenNow, signal, {
+          enter: () => { table.setOnTable(false); applyRung(r, r.scale, -1, true); },
           leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
         });
-        stages[`warmMore${k}`] = Math.round(performance.now() - t0);
-        warmedRungs.add(k);
+        stages[`warmMore ${key}`] = Math.round(performance.now() - t0);
+        warmedPost.add(key);
+        if (r === rungOf(warmFrom)) warmedRungs.add(warmFrom);
       }
     } finally {
       signal.removeEventListener('abort', putPost);

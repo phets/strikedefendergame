@@ -5,7 +5,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { graphicsOf, loadGraphics, presetMatching, presetOf, saveGraphics, SETTINGS, withSetting } from '../../src/render/look/graphicsSettings';
+import { graphicsOf, loadGraphics, postKey, postVariants, presetMatching, presetOf, saveGraphics, SETTINGS, withSetting } from '../../src/render/look/graphicsSettings';
 import { RUNGS } from '../../src/render/look/quality';
 
 /** A store in memory. */
@@ -39,5 +39,12 @@ describe('the picture\'s settings', () => {
     const partial = graphicsOf(JSON.stringify({ rung: { shadows: false, trees: 'many' } }));
     expect(partial.rung.shadows).toBe(false);
     expect(partial.rung.trees).toBe(presetOf(0).trees);
+  });
+  it('names the post chains one press away for the table to warm: each once, never the settings own, all else unchanged', () => {
+    const full = presetOf(0), vs = postVariants(full), keys = vs.map(postKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).not.toContain(postKey(full));
+    expect(keys).toEqual(expect.arrayContaining([postKey({ ...full, ao: false }), postKey({ ...full, traa: false }), postKey({ ...full, traa: false, fxaa: true }), postKey({ ...full, ao: false, traa: false })]));
+    for (const v of vs) expect({ ...v, ao: full.ao, traa: full.traa, fxaa: full.fxaa, sharpen: full.sharpen }).toEqual(full);
   });
 });
