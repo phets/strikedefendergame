@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { qualityHolder, RUNGS } from '../../src/render/look/quality';
 
 /** A holder and the rungs and scales it put into the picture. */
-function holder(start?: number) {
+function holder(start?: number | import('../../src/render/look/quality').Rung) {
   const put: { k: number; scale: number }[] = [];
   return { h: qualityHolder((_r, scale, k) => { put.push({ k, scale }); }, start), put };
 }
@@ -33,5 +33,16 @@ describe('the picture\'s settings held', () => {
     h.reapply();
     expect(put.slice(1)).toEqual([{ k: 3, scale: RUNGS[3]!.scale }, { k: 3, scale: RUNGS[3]!.scale }]);
     expect(h.state().rung).toBe(3);
+  });
+});
+
+describe('the player\'s own settings held', () => {
+  it('starts from them, at their own scale, as no preset (-1)', () => {
+    const own = { ...RUNGS[0]!, scale: 0.7, ao: false };
+    const { h, put } = holder(own as never);
+    expect(put).toEqual([{ k: -1, scale: 0.7 }]);
+    expect(h.state()).toMatchObject({ rung: -1, scale: 0.7 });
+    h.set(2);
+    expect(h.state().rung).toBe(2);
   });
 });

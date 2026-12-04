@@ -27,6 +27,9 @@ import { rearmOf } from '../rules/rearm';
 import { loadStopwatch, stopwatch } from '../ui/stopwatch';
 import { feedback, hudArrive, hudAway } from '../ui/feedback';
 import { pausePanel } from '../ui/pausePanel';
+import { graphicsPanel } from '../ui/graphicsPanel';
+import { statsOverlay } from '../ui/statsOverlay';
+import { loadGraphics, saveGraphics } from '../render/look/graphicsSettings';
 import { pauseActionsOf } from './pauseMenu';
 import { threatSvg, TRAIL_S, type EnemyGroup } from '../ui/threat';
 import { marksDefs, marksGroup, marksNow, syncGfx } from '../ui/marks';
@@ -450,6 +453,22 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   // apart from the watch, the owner's brief of 2026-11-28. The kit's counter and objectives card are no longer shown.)
   // The pause panel (sound, picture, leave or go on): opened by the clock's menu cap or Escape, never by a plain pause.
   // Set up after the orders: both take Escape in the capture phase, and a drag's Escape must cancel the drag first.
+  // The graphics panel (G, src/ui/graphicsPanel.ts) and the stats overlay it turns on (src/ui/statsOverlay.ts): the
+  // player's settings put into the picture at once and kept in this browser; set up before the pause panel, so its
+  // Escape closes the graphics panel only.
+  const kept = loadGraphics(), stats = statsOverlay(root);
+  stats.show(kept.stats);
+  let pausedBefore = false;
+  const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
+  graphicsPanel({
+    get: () => view.graphics?.get() ?? kept.rung,
+    set: r => { view.graphics?.set(r); keep(); },
+    stats: () => stats.isShown,
+    setStats: on => { stats.show(on); keep(); },
+    live: () => { const f = view.graphics?.frameStats(); return { gpuMs: f?.gpuMs ?? null, cpuMs: f?.cpuMs ?? 0, w: canvas.width, h: canvas.height }; },
+    hold: () => { pausedBefore = clock.isPaused; clock.isPaused = true; },
+    release: () => { clock.isPaused = pausedBefore; },
+  }, root, signal);
   const panel = pausePanel(pauseActionsOf(audio, clock, play.leave), root, signal);
   // The time-keeping: the stopwatch in the view's top-right corner (src/ui/stopwatch.ts), for the clock plate and the
   // wave's strip; in the view's overlay where it has one.
@@ -755,6 +774,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const testFast = Number(new URLSearchParams(location.search).get('testSpeed')) || 0;
   const frame = (now: number) => {
     if (isOver) return;
+    // (The stats overlay round the whole frame: the rules' steps, the picture, the HUD.)
+    stats.begin();
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     // The battle stops where it is lost: the position fallen, the clock held.
@@ -862,8 +883,12 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
         // The HUD painted once: it arrives once the dive has landed.
         void landed.then(() => { if (!isOver) hudArrive(); });
       });
+      stats.end();
       return;
     }
+    const counts = view.graphics?.frameStats();
+    if (counts) stats.sample(counts);
+    stats.end();
     frameId = requestAnimationFrame(frame);
   };
   // (The view's timing and its quality choice started afresh before the first frame: on the one-page game's "again" the

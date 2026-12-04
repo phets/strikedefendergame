@@ -1,0 +1,47 @@
+/* The graphics panel (src/ui/graphicsPanel.ts), of the field kit (src/ui/kit.css: lengths in em, a hundredth of the
+   screen's height). One metal panel at the centre, tilted back as the pause panel is; the presets' row on top, three
+   sections below, divided by engraved lines; nothing scrolls. */
+/* (Left of the centre, so its right edge clears the stopwatch, drawn in front of everything at the top right.) */
+.graphics { position: fixed; left: 44%; top: 50%; z-index: 5; width: 148em; height: 66em; margin: -33em 0 0 -74em; visibility: hidden; pointer-events: none; transition: visibility 0s var(--kit-t); }
+.graphics.open { visibility: visible; pointer-events: auto; transition: none; }
+.graphics .panel { position: absolute; inset: 0; display: grid; grid-template-rows: 19em 1fr; border-image-width: 2.6em; border-radius: .6em; transform-origin: 50% 100%; transform: var(--kit-pose-panel-shut); opacity: 0; transition: transform var(--kit-t-in) var(--kit-ease-soft), opacity var(--kit-t-quick); box-shadow: var(--kit-thickness-panel); }
+.graphics.open .panel { transform: var(--kit-pose-panel); opacity: 1; }
+.graphics .presets { display: flex; align-items: center; gap: 1.9em; padding: 0 3.4em; box-shadow: inset 0 -.16em 0 rgba(var(--kit-shadow-rgb), .45), inset 0 -.32em 0 rgba(var(--kit-lit-rgb), .16); }
+.graphics .sections { display: grid; grid-template-columns: 40em 42em 1fr; }
+.graphics .section { display: flex; flex-direction: column; gap: 2.6em; padding: 3.2em 2.6em 1.6em; }
+.graphics .section + .section { box-shadow: inset .16em 0 0 rgba(var(--kit-shadow-rgb), .45), inset .32em 0 0 rgba(var(--kit-lit-rgb), .16); }
+.graphics .caps { display: flex; flex-wrap: wrap; gap: 2.2em 1.6em; }
+.graphics .sign { flex: none; width: 5em; height: 5em; color: var(--kit-soft); }
+.graphics svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* A control: its cap or lever, its name under it (one or two words, the owner's exception for this panel). */
+.graphics .ctl { display: flex; flex-direction: column; align-items: center; gap: .9em; }
+.graphics .ctl > b { font-weight: 400; font-size: 1.5em; letter-spacing: .06em; color: var(--kit-soft); white-space: nowrap; }
+.graphics .ctl.wide { align-items: stretch; }
+.graphics .ctl.wide > b { padding-left: 6em; }
+
+/* The caps: square rubber, pressed = on, a lamp above that lights green. */
+.graphics .cap { position: relative; flex: none; width: 8.6em; height: 8.6em; padding: 2.2em; border: 0; font: inherit; cursor: pointer; color: var(--kit-cap-ink); background: var(--kit-key-up-bg); filter: drop-shadow(0 .6em .5em rgba(var(--kit-shadow-rgb), .65)); transition: transform var(--kit-t-snap), filter var(--kit-t-snap); }
+.graphics .cap.on, .graphics .cap:active { background-image: var(--kit-plate-key-down); transform: translateY(.3em) scale(.97); filter: drop-shadow(0 .15em .2em rgba(var(--kit-shadow-rgb), .8)); }
+.graphics .cap i { position: absolute; left: 50%; top: -2.5em; width: 1.6em; height: 1.6em; margin-left: -.8em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a5046, #171b14); box-shadow: inset 0 0 0 .14em var(--kit-pit); transition: background-color var(--kit-t-quick), box-shadow var(--kit-t-quick); }
+.graphics .cap.on i { background: radial-gradient(circle at 38% 32%, #f0fff0, var(--kit-cash) 55%, #1f9c2a); box-shadow: inset 0 0 0 .14em #0a3d10, 0 0 1em var(--kit-cash); }
+/* A preset's number and the old low, medium, high bars. */
+.graphics .num { position: absolute; right: .5em; bottom: .3em; font-size: 2.2em; color: var(--kit-soft); }
+.graphics .bars { position: absolute; left: .9em; bottom: .9em; display: flex; align-items: flex-end; gap: .3em; }
+.graphics .bars s { display: block; width: .8em; height: 1em; border-radius: .15em; background: var(--kit-soft); }
+.graphics .bars s:nth-child(2) { height: 1.6em; }
+.graphics .bars s:nth-child(3) { height: 2.2em; }
+
+/* A lever: its glyph, a slot with ticks, the ridged rubber knob, its value beside it. */
+.graphics .lever { position: relative; height: 9em; margin: 0 8em 0 6em; cursor: pointer; touch-action: none; }
+.graphics .lever .sign { position: absolute; left: -6em; top: 1.6em; width: 4.4em; height: 4.4em; }
+.graphics .lever .ticks { position: absolute; left: -.12em; right: -.12em; top: .3em; height: 1.4em; background: repeating-linear-gradient(90deg, var(--kit-soft) 0 .24em, transparent .24em calc(100% / var(--ticks))); opacity: .8; }
+.graphics .lever .slot { position: absolute; left: -1em; right: -1em; top: 3.6em; height: 2.1em; border-radius: 1.05em; background: var(--kit-slot-bg); box-shadow: inset 0 .3em .4em var(--kit-black), 0 .14em 0 rgba(var(--kit-lit-rgb), .3); }
+.graphics .lever .knob { position: absolute; top: .5em; width: 5em; height: 8.2em; margin-left: -2.5em; background: var(--kit-lever-bg); filter: drop-shadow(0 .5em .4em rgba(var(--kit-shadow-rgb), .7)); pointer-events: none; }
+.graphics .lever .val { position: absolute; right: -2.9em; top: 1.5em; width: 2.2em; text-align: left; font-size: 2.4em; line-height: 1; color: var(--kit-pencil); font-variant-numeric: tabular-nums; }
+
+/* The live numbers: GPU and frame time, ms, and the picture's size. */
+.graphics .live { margin-left: auto; text-align: right; color: var(--kit-cash); font-variant-numeric: tabular-nums; }
+.graphics .live div { font-size: 3em; line-height: 1.15; }
+.graphics .live small { margin-right: .4em; font-size: .55em; color: var(--kit-soft); }
+.graphics .live [data-live="size"] { font-size: 2em; color: var(--kit-soft); }

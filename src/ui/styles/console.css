@@ -193,8 +193,6 @@
 :root[data-style="console"] .pause .ticks::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; left: calc(var(--volume, 0) * (100% - 3.2em) + 1.2em); background: rgba(5, 6, 6, .82); }
 :root[data-style="console"] .pause .slot { box-shadow: inset 0 .3em .4em #000, 0 .12em 0 rgba(255, 255, 255, .12); }
 :root[data-style="console"] .pause .knob { filter: none; }
-:root[data-style="console"] .pause .level.on i { background: radial-gradient(circle at 36% 30%, #fff 0, var(--con-g-core) 24%, var(--con-g) 62%); box-shadow: 0 0 .9em var(--con-g); }
-:root[data-style="console"] .pause .level i { background: #171a18; box-shadow: inset 0 0 0 .14em #050606; }
 
 /* ---- The feedback's motions (src/ui/feedback.css) in this style's language. ---- */
 /* Ready: the screen flashes on, as a relay closes (no hop). The first time: it flickers on. */

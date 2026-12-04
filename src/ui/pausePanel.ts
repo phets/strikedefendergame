@@ -1,16 +1,16 @@
 /**
  * The pause panel (a video game's menu in play, of the field kit, src/ui/kit.ts): one metal panel at the centre,
- * tilted back, with three rows and no word (docs/HOUSE-RULES.md 0b):
+ * tilted back, with two rows and no word (docs/HOUSE-RULES.md 0b); the picture's settings are the graphics panel's (G,
+ * src/ui/graphicsPanel.ts: the owner, 2026-12-04):
  *
  * - sound: a lever in a slot with eleven ticks (the volume, 0 to 10) and a round mute cap;
- * - picture: three square caps, one to three bars (low, medium, high), the chosen one's lamp green;
  * - leave or go on: back to the chapter, the mission again (square caps), and go on (a larger round cap ringed in
  *   cerise: the default).
  *
  * It opens with the clock's menu cap or Escape, holding the game, and never on a plain pause: the player pauses with
  * Space, P or the pause cap to aim and order on the map, which the panel would cover. Go on, Escape, Space or P close
  * it and let the game run. The arrow keys move between the controls (the one in focus is ringed), Enter presses it.
- * A cap that throws the mission away (the chapter, again, and a picture level, which loads the page again) acts on
+ * A cap that throws the mission away (the chapter, again) acts on
  * release after a 600 ms hold, a cerise arc closing round it meanwhile, so no confirming sentence is needed.
  *
  * Drawing and input only: what each control does is the caller's (`PauseActions`).
@@ -19,11 +19,7 @@
  */
 import againGlyph from './glyphs/again.svg?raw';
 import chapterGlyph from './glyphs/chapter.svg?raw';
-import level1Glyph from './glyphs/level-1.svg?raw';
-import level2Glyph from './glyphs/level-2.svg?raw';
-import level3Glyph from './glyphs/level-3.svg?raw';
 import muteGlyph from './glyphs/mute.svg?raw';
-import pictureGlyph from './glyphs/picture.svg?raw';
 import playGlyph from './glyphs/play.svg?raw';
 import soundGlyph from './glyphs/sound.svg?raw';
 import { useKit } from './kit';
@@ -36,9 +32,6 @@ export interface PauseActions {
   setVolume(v: number): void;
   isMuted(): boolean;
   setMuted(isMuted: boolean): void;
-  /** The picture's level chosen (0 low, 1 medium, 2 high). */
-  level(): number;
-  setLevel(level: number): void;
   /** Holds the game (the panel opening) and lets it run (go on). */
   hold(): void;
   resume(): void;
@@ -66,15 +59,13 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
   useKit(host, { id: 'kit-pause-sheet', sheet });
   const cap = (name: string, glyph: string, more = '') => `<button class="cap ${name}" data-do="${name}" data-sound="tile" tabindex="-1">${glyph}${more}</button>`;
-  const level = (k: number, glyph: string) => `<div class="level" data-level="${k}"><i></i>${cap(`level${k}`, glyph, ARC)}</div>`;
   host.innerHTML = '<div class="panel kit-solid">'
     + `<div class="line"><div class="sign">${soundGlyph}</div><div class="lever" data-do="lever"><div class="ticks"></div><div class="slot"></div><div class="knob"></div></div>${cap('mute round', muteGlyph)}</div>`
-    + `<div class="line"><div class="sign">${pictureGlyph}</div><div class="levels">${level(0, level1Glyph)}${level(1, level2Glyph)}${level(2, level3Glyph)}</div></div>`
     + `<div class="line">${cap('chapter', chapterGlyph, ARC)}${cap('again', againGlyph, ARC)}${cap('resume round', playGlyph)}</div></div>`;
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
-  const lever = q('.lever'), knob = q('.knob'), mute = q('.mute'), levels = [...host.querySelectorAll<HTMLElement>('.level')];
+  const lever = q('.lever'), knob = q('.knob'), mute = q('.mute');
   /** The controls in the arrow keys' order, the default (go on) last. */
-  const controls = [lever, mute, ...levels.map(l => l.querySelector<HTMLElement>('.cap')!), q('.chapter'), q('.again'), q('.resume')];
+  const controls = [lever, mute, q('.chapter'), q('.again'), q('.resume')];
   let focus = controls.length - 1, shown = '';
   const isOpen = () => host.classList.contains('open');
   const open = (willOpen: boolean) => {
@@ -89,7 +80,6 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
     if (what === 'resume') open(false);
     if (what === 'chapter') actions.chapter();
     if (what === 'again') actions.again();
-    if (what.startsWith('level')) actions.setLevel(Number(what.slice(5)));
   };
   /** The cap being held (one that throws the mission away), and when its hold began. */
   let held: { el: HTMLElement; at: number } | null = null;
@@ -141,14 +131,13 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
     update(isPaused: boolean) {
       if (!isOpen()) return;
       if (!isPaused) { host.classList.remove('open'); return; }
-      const step = Math.round(actions.volume() * VOLUME_STEPS), key = `${step} ${actions.isMuted()} ${actions.level()} ${focus}`;
+      const step = Math.round(actions.volume() * VOLUME_STEPS), key = `${step} ${actions.isMuted()} ${focus}`;
       if (key === shown) return;
       shown = key;
       knob.style.left = `${(100 * step) / VOLUME_STEPS}%`;
       // (The volume as a share, for a style whose ticks light up to it.)
       lever.style.setProperty('--volume', `${step / VOLUME_STEPS}`);
       mute.classList.toggle('on', actions.isMuted());
-      levels.forEach((l, k) => { l.classList.toggle('on', actions.level() === k); l.querySelector('.cap')!.classList.toggle('on', actions.level() === k); });
       controls.forEach((c, k) => c.classList.toggle('focus', k === focus));
     },
   };

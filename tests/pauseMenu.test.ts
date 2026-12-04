@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addressWith, LEVEL_RUNGS, levelOf, pauseActionsOf } from '../src/game/pauseMenu';
+import { addressWith, pauseActionsOf } from '../src/game/pauseMenu';
 import { newClock } from '../src/rules/clock';
 import { stepAt, VOLUME_STEPS } from '../src/ui/pausePanel';
 
@@ -11,12 +11,6 @@ describe('the pause panel', () => {
     expect(stepAt(320, 320)).toBe(VOLUME_STEPS);
     expect(stepAt(-40, 320)).toBe(0);
     expect(stepAt(900, 320)).toBe(VOLUME_STEPS);
-  });
-  it('lights the full look while the address holds no level, else the one it holds', () => {
-    expect(levelOf('?mission=free')).toBe(2);
-    LEVEL_RUNGS.forEach((rung, k) => expect(levelOf(`?mission=free&rung=${rung}`)).toBe(k));
-    expect(levelOf('?rung=4')).toBe(0);
-    expect(levelOf('?rung=1')).toBe(2);
   });
   it('changes one parameter of the address and keeps the others', () => {
     expect(addressWith('file:///game.html?mission=free&cash=5000', 'rung', '3')).toBe('file:///game.html?mission=free&cash=5000&rung=3');

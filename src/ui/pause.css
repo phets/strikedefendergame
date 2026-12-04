@@ -1,7 +1,7 @@
 /* The pause panel (src/ui/pausePanel.ts), of the field kit (src/ui/kit.css: lengths in em, a hundredth of the
-   screen's height). One metal panel at the centre, tilted back, with its side edge and its shadow; three rows divided
+   screen's height). One metal panel at the centre, tilted back, with its side edge and its shadow; two rows divided
    by engraved lines. */
-.pause { position: fixed; left: 50%; top: 47%; z-index: 4; width: 62em; height: 50em; margin: -25em 0 0 -31em; visibility: hidden; pointer-events: none; transition: visibility 0s var(--kit-t); }
+.pause { position: fixed; left: 50%; top: 47%; z-index: 4; width: 62em; height: 34em; margin: -17em 0 0 -31em; visibility: hidden; pointer-events: none; transition: visibility 0s var(--kit-t); }
 .pause.open { visibility: visible; pointer-events: auto; transition: none; }
 .pause .panel { position: absolute; inset: 0; display: flex; flex-direction: column; border-image-width: 2.6em; border-radius: .6em; transform-origin: 50% 100%; transform: var(--kit-pose-panel-shut); opacity: 0; transition: transform var(--kit-t-in) var(--kit-ease-soft), opacity var(--kit-t-quick); box-shadow: var(--kit-thickness-panel); }
 .pause.open .panel { transform: var(--kit-pose-panel); opacity: 1; }
@@ -19,18 +19,13 @@
 .pause .slot { position: absolute; left: -1em; right: -1em; top: 4em; height: 2.2em; border-radius: 1.1em; background: var(--kit-slot-bg); box-shadow: inset 0 .3em .4em var(--kit-black), 0 .14em 0 rgba(var(--kit-lit-rgb), .3); }
 .pause .knob { position: absolute; top: .6em; left: 0; width: 5.6em; height: 8.7em; margin-left: -2.8em; background: var(--kit-lever-bg); filter: drop-shadow(0 .5em .4em rgba(var(--kit-shadow-rgb), .7)); transition: left var(--kit-t-snap) var(--kit-ease-hard); pointer-events: none; }
 
-/* The caps: round rubber (mute, resume) and square rubber (picture, chapter, again); pressed = on, or held. */
+/* The caps: round rubber (mute, resume) and square rubber (chapter, again); pressed = on, or held. */
 .pause .cap { position: relative; flex: none; width: 10.5em; height: 10.5em; padding: 2.9em; border: 0; font: inherit; cursor: pointer; color: var(--kit-cap-ink); background: var(--kit-key-up-bg); filter: drop-shadow(0 .6em .5em rgba(var(--kit-shadow-rgb), .65)); transition: transform var(--kit-t-snap), filter var(--kit-t-snap), color var(--kit-t-quick); }
 .pause .cap.round { background-image: var(--kit-plate-cap-up); }
 .pause .cap.on, .pause .cap:active, .pause .cap.holding { background-image: var(--kit-plate-key-down); transform: translateY(.3em) scale(.97); filter: drop-shadow(0 .15em .2em rgba(var(--kit-shadow-rgb), .8)); }
 .pause .cap.round.on, .pause .cap.round:active { background-image: var(--kit-plate-cap-down); }
 .pause .cap.mute { margin-left: auto; }
 .pause .cap.mute.on { color: var(--kit-theirs); }
-/* The picture's three levels, each with its lamp: green when it is the one chosen. */
-.pause .level { position: relative; }
-.pause .level i { position: absolute; left: 50%; top: -2.9em; width: 1.7em; height: 1.7em; margin-left: -.85em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4a5046, #171b14); box-shadow: inset 0 0 0 .14em var(--kit-pit); transition: background-color var(--kit-t-quick), box-shadow var(--kit-t-quick); }
-.pause .level.on i { background: radial-gradient(circle at 38% 32%, #f0fff0, var(--kit-cash) 55%, #1f9c2a); box-shadow: inset 0 0 0 .14em #0a3d10, 0 0 1em var(--kit-cash); }
-.pause .levels { display: flex; gap: 3.4em; margin-top: 2em; }
 /* A cap that throws the mission away acts only after a hold: a cerise arc closes round it meanwhile. */
 .pause .arc { position: absolute; inset: -1.1em; width: auto; height: auto; pointer-events: none; transform: rotate(-90deg); }
 .pause .cap .arc circle { fill: none; stroke: var(--kit-cerise); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; transition: stroke-dashoffset var(--kit-t-snap); }
