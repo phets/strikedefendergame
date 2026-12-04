@@ -462,7 +462,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const keep = () => saveGraphics({ rung: view.graphics?.get() ?? kept.rung, stats: stats.isShown });
   graphicsPanel({
     get: () => view.graphics?.get() ?? kept.rung,
-    set: r => { view.graphics?.set(r); keep(); },
+    // (What is asked for kept at once: the view holds its old settings until the new ones' pipelines are built.)
+    set: r => { const done = view.graphics?.set(r); saveGraphics({ rung: r, stats: stats.isShown }); return done; },
     stats: () => stats.isShown,
     setStats: on => { stats.show(on); keep(); },
     live: () => { const f = view.graphics?.frameStats(); return { gpuMs: f?.gpuMs ?? null, cpuMs: f?.cpuMs ?? 0, w: canvas.width, h: canvas.height }; },
