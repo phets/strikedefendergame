@@ -3,10 +3,13 @@
  * each chunk (areaForest.ts) culled against the view:
  *
  * - near (within NEAR m): the trees' near level, casting shadows;
- * - middle (to MIDDLE m): the middle level, casting shadows; then to MIDDLE_FAR without (their shadows are below a
- *   pixel there, and every cascade would draw them again);
- * - stand-ins (to STAND_IN m): one quad per tree turned to the camera about its upright, drawn with a picture of the
- *   tree's near level rendered once at the start (an impostor), lit from above as a crown is;
+ * - middle (to MIDDLE m, or farther while a tree stands at least SHADOW_PX tall on the screen): the middle level,
+ *   casting shadows; then (to MIDDLE_FAR m, or while a tree stands at least SOLID_PX tall) without (their shadows are
+ *   below a pixel there, and every cascade would draw them again);
+ * - stand-ins (to STAND_IN m): one quad per tree turned full to the camera about its crown's middle, drawn with a
+ *   picture of the tree's near level's colours rendered once at the start (an impostor), lit as the trees are (the sun,
+ *   the sky, the shadows it falls in, the light through the leaves) with its tree's own normals, and casting its
+ *   tree's outline turned to the sun;
  * - beyond: the canopy hull (canopyHull.ts), not trees at all.
  *
  * The lists are rebuilt when the camera has moved RECHOOSE m or turned. The materials are the patch's trees' (wind,
@@ -16,14 +19,15 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { cameraPosition, float, instancedBufferAttribute, normalize, positionLocal, texture, uv, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cameraViewMatrix, cross, float, instancedBufferAttribute, max, mix, normalGeometry, normalize, positionLocal, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl';
 import { sharedGeometry } from '../disposeScene';
 import { BATTLE_LOOK, paintTree } from '../look/battleLook';
 import type { AreaTrees } from './areaForest';
 import { slopeShadeAt } from './slopeShade';
+import { SUN } from '../look/daylight';
 import { charred, kept, scorchAt } from './scorch';
 import { standInAgreement } from './standInCheck';
-import { loadTree, type TreeFile } from './treeStands';
+import { loadTree, THROUGH, type TreeFile } from './treeStands';
 import { set4, uploadUsed } from '../uploadUsed';
 
 /** The bands' outer distances, m. */
@@ -35,16 +39,34 @@ function band(name: string, fallback: number): number {
   const v = Number(new URLSearchParams(globalThis.location?.search ?? '').get(name));
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
-/** How far the bands reach for each metre of the camera's height over the ground (middle with shadows, middle
- * without, stand-ins). */
-const MIDDLE_PER_ALT = band('middlePerAlt', 2.5), FAR_PER_ALT = band('farPerAlt', 3.5), STAND_PER_ALT = band('standPerAlt', 5);
+/** How far the stand-ins reach for each metre of the camera's height over the ground. */
+const STAND_PER_ALT = band('standPerAlt', 5);
+/** The middle bands by a tree's size on the screen (in the strike video game; the owner's go for G1, 2026-12-04): a tree
+ * stays in three dimensions, casting, while it stands at least SHADOW_PX tall, CSS px (about 86 px is a tree at the
+ * middle band's 400 m in the battle's 35° view, 1,080 px high), and in three dimensions without its shadow while at
+ * least SOLID_PX tall; smaller, it is a stand-in, whose 256 px picture still holds more than it shows. SOLID_PX is
+ * SHADOW_PX: three-dimensional trees without their shadow stood lighter than the casting stand-ins round them, in
+ * square patches along the chunks' edges (the owner's shot of the DAM wave, 2026-12-04). (They grew with
+ * the camera's height before, 2.5 and 3.5 times it: from the battle camera, 1,250 m up, every tree in view, 1.2 to 3 km
+ * away and 12 to 28 px tall, was drawn whole and cast into every cascade, 4.9 ms of the GPU's 16 at 4K, Rendering
+ * measured.) TREE_HEIGHT is a grown tree's, m. */
+const SHADOW_PX = band('treeShadowPx', 80), SOLID_PX = band('treeSolidPx', 80), TREE_HEIGHT = 20;
+/** The distance, m, at which a grown tree stands `px` CSS px tall in a view `fovDeg` degrees high and `viewH` CSS px
+ * high. */
+export function treeDistanceFor(px: number, fovDeg: number, viewH: number): number {
+  return (TREE_HEIGHT * viewH) / (2 * Math.tan((fovDeg * Math.PI) / 360) * px);
+}
 /** The most trees a band draws in one view: what the full-area measure's worst views cost within about 7 ms. */
 const BUDGET = { near: 4000, middle: band('middleBudget', 5000), middleFar: band('farBudget', 8000), standIn: band('standInBudget', 100000) };
 /** How far the camera moves, or how far its view turns (radians), before the lists are rebuilt. */
 const RECHOOSE = 8, RETURN = 0.05;
-/** The stand-in's picture, px, and the light it is drawn with (the day's on a middle tree, on average). */
+/** Whether the stand-ins cast their trees' shadows. */
 const SHADOWED_STAND_INS = band('standInShadows', 1) > 0.5;
-const PICTURE = 256, STAND_IN_LIGHT = band('standInLight', 1), CROWN = 0.045;
+/** The stand-in's picture, px, and its colours' scale: the trees' own ×1.3, matched to the 3D trees' tone in the DAM
+ * wave at the same tick (a quad shows less of its crown's sunlit side, and none of the light through it). */
+const PICTURE = 256, STAND_IN_LIGHT = band('standInLight', 1.3);
+/** The height, as a share of the tree's, below which a stand-in reads its shadows as at that height. */
+const CROWN_LIFT = band('crownLift', 0.9);
 
 /** How many trees each band drew at the last rebuild, and in all. */
 export interface ForestStats { near: number; middle: number; middleFar: number; standIn: number; total: number; chunks: number }
@@ -88,54 +110,83 @@ class BandMeshes {
   }
 }
 
-/** A picture of a tree's near level from the side (colour and alpha), rendered once: the stand-ins' texture, and the
- * tree's height and width, m. */
-async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<{ map: THREE.Texture; height: number; width: number; gain: number }> {
-  const scene = new THREE.Scene(), box = new THREE.Box3();
-  for (const p of f.near) { const m = new THREE.Mesh(p.geometry, p.material); scene.add(m); box.expandByObject(m); }
+/** A stand-in's pictures (its tree's colours and normals, seen from the side) and its tree's height and width, m. */
+interface StandInPicture { map: THREE.Texture; normals: THREE.Texture; height: number; width: number }
+
+/** A part of a tree's near level as its colours alone, unlit (the leaves' and the bark's as treeStands.ts colours
+ * them, without the slope's light or a blast's char, which the stand-in adds where it stands). */
+function coloursOf(m: THREE.Material): THREE.MeshBasicNodeMaterial {
+  const src = m as THREE.MeshStandardMaterial, out = new THREE.MeshBasicNodeMaterial({ alphaTest: src.alphaTest, side: src.side });
+  if (!src.map) { out.color.copy(src.color); return out; }
+  const px = texture(src.map, uv());
+  if (src.alphaTest > 0) {
+    const depth = attribute<'vec4'>('_crown', 'vec4').w;
+    out.colorNode = BATTLE_LOOK === 'painted' ? paintTree(px.rgb).mul(mix(float(1), float(0.7), depth)) : px.rgb.mul(mix(float(1), float(0.55), depth));
+    out.opacityNode = px.a;
+  } else out.colorNode = px.rgb.mul(vec3(src.color.r, src.color.g, src.color.b));
+  return out;
+}
+
+/** A part of a tree's near level as its normals (its own axes, 0 to 1), in its outline: the crown's ellipsoid's on the
+ * leaves (treeStands.ts), so a stand-in's crown takes the light as the tree's does. */
+function normalsOf(m: THREE.Material): THREE.MeshBasicNodeMaterial {
+  const src = m as THREE.MeshStandardMaterial, out = new THREE.MeshBasicNodeMaterial({ alphaTest: src.alphaTest, side: src.side });
+  out.colorNode = normalGeometry.mul(0.5).add(0.5);
+  if (src.map && src.alphaTest > 0) out.opacityNode = texture(src.map, uv()).a;
+  return out;
+}
+
+/** A picture of a tree's near level from the side, its colours and outline (unlit: the stand-in is lit where it
+ * stands), rendered once: the stand-ins' texture, and the tree's height and width, m. */
+async function picture(renderer: THREE.WebGPURenderer, f: TreeFile): Promise<StandInPicture> {
+  const scene = new THREE.Scene(), box = new THREE.Box3(), made: THREE.Material[] = [], meshes: THREE.Mesh[] = [];
+  for (const p of f.near) { const mat = coloursOf(p.material), m = new THREE.Mesh(p.geometry, mat); made.push(mat); meshes.push(m); scene.add(m); box.expandByObject(m); }
   const height = box.max.y, width = 2 * Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z);
-  scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x5a5a40, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff0dc, 2.2);
-  sun.position.set(0.4, 1, 0.8);
-  scene.add(sun);
   const cam = new THREE.OrthographicCamera(-width / 2, width / 2, height, 0, -100, 100);
   cam.position.set(0, 0, 50);
   // (Mipmapped: unfiltered, a far stand-in's few pixels each picked one texel of the picture, its sunlit tops
   // sparkling as pale wisps in the haze.)
-  const rt = new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const target = () => new THREE.RenderTarget(PICTURE, PICTURE, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const rt = target(), rtNormals = target();
   // (The renderer put back as it was found: it is the page's, and another screen may be drawing with it.)
   const tone = renderer.toneMapping, was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setRenderTarget(rt);
   renderer.setClearColor(0x000000, 0);
   await renderer.renderAsync(scene, cam);
+  // (Its normals the same way, from the same camera.)
+  meshes.forEach((m, k) => { const mat = normalsOf(f.near[k]!.material); made.push(mat); m.material = mat; });
+  renderer.setRenderTarget(rtNormals);
+  await renderer.renderAsync(scene, cam);
   renderer.setRenderTarget(was);
   renderer.setClearColor(clear, alpha);
   renderer.toneMapping = tone;
-  // Each picture scaled to the same mean brightness (CROWN, linear), so a beech's stand-in and a spruce's sit beside
-  // the middle trees as they do (the first pictures, lit as rendered, came out pale).
-  const px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, PICTURE, PICTURE)) as Uint16Array;
-  let sum = 0, n = 0;
-  for (let k = 0; k < px.length; k += 4) {
-    if (THREE.DataUtils.fromHalfFloat(px[k + 3]!) < 0.5) continue;
-    sum += 0.2126 * THREE.DataUtils.fromHalfFloat(px[k]!) + 0.7152 * THREE.DataUtils.fromHalfFloat(px[k + 1]!) + 0.0722 * THREE.DataUtils.fromHalfFloat(px[k + 2]!);
-    n++;
-  }
-  return { map: rt.texture, height, width, gain: n ? CROWN / (sum / n) : 1 };
+  for (const m of made) m.dispose();
+  return { map: rt.texture, normals: rtNormals.texture, height, width };
+}
+
+/** The direction toward the sun, three's axes (as slopeShade.ts takes it). */
+function sunDirection(): THREE.Vector3 {
+  const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;
+  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
 
 /** The stand-ins of one variant: a quad per tree (its foot and scale an instance attribute), turned to the camera. */
-function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number; width: number; gain: number }, capacity: number): { mesh: THREE.InstancedMesh; foot: THREE.InstancedBufferAttribute } {
+function standIns(group: THREE.Group, pic: StandInPicture, capacity: number): { mesh: THREE.InstancedMesh; foot: THREE.InstancedBufferAttribute } {
   const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const foot = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   foot.setUsage(THREE.DynamicDrawUsage);
   const at = instancedBufferAttribute(foot) as unknown as THREE.Node<'vec4'>, centre = at.xyz, s = at.w;
-  const toCam = cameraPosition.sub(centre), right = normalize(vec3(toCam.z, float(0), toCam.x.negate()));
-  // Unlit: the picture holds its own light (a crown lit from above and the sun's side), dimmed to a middle tree's
-  // average under the day's light.
-  const mat = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 });
+  // Turned full to the camera, about the crown's middle (in the strike video game, G1: turned only about its upright,
+  // a stand-in seen from the battle camera's 50° stood foreshortened to two thirds, and the woods drawn with them
+  // thinned to show the ground between the trees). Level, it stands as it did.
+  const mid = centre.add(vec3(0, s.mul(pic.height * 0.5), 0)), toCam = cameraPosition.sub(mid);
+  const right = normalize(vec3(toCam.z, float(0), toCam.x.negate())), upward = cross(normalize(toCam), right);
+  // Lit as the trees are (in the strike video game, G1: unlit, the far woods stood paler and flatter than the trees
+  // beside them, without the shadows they fall in): the picture holds the colours, the day lights them.
+  const mat = new THREE.MeshStandardNodeMaterial({ alphaTest: 0.5, roughness: 1, metalness: 0 });
   const local = positionLocal;
-  mat.positionNode = centre.add(right.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
+  mat.positionNode = mid.add(right.mul(local.x.mul(pic.width).mul(s))).add(upward.mul(local.y.sub(0.5).mul(pic.height).mul(s)));
   // (The picture is a render target, whose first row is its top; the quad's v runs up from its foot: sampled at v as
   // it stood, every stand-in was drawn upside down, its trunk in the air and its crown on the ground, the owner's
   // laptop's shot on the lowest rung, 2026-12-01. standInCheck.ts holds it upright.)
@@ -143,8 +194,31 @@ function standIns(group: THREE.Group, pic: { map: THREE.Texture; height: number;
   // (Lit by the slope it stands on: slopeShade.ts.)
   // (Charred near a blast in the woods, thinned as its needles go: scorch.ts.)
   const burnt = scorchAt(centre.x, centre.z.negate());
-  mat.colorNode = charred((BATTLE_LOOK === 'painted' ? paintTree(px.rgb.mul(pic.gain * STAND_IN_LIGHT)) : px.rgb.mul(pic.gain * STAND_IN_LIGHT)).mul(slopeShadeAt(centre.x, centre.z.negate())), burnt);
-  mat.opacityNode = px.a.mul(kept(vec3(centre.x.add(uv().x.mul(pic.width).mul(s)), centre.y.add(uv().y.mul(pic.height).mul(s)), centre.z), burnt));
+  const colours = px.rgb.mul(STAND_IN_LIGHT);
+  // (A colour with its alpha: three's shadow pass reads the colour's alpha.)
+  mat.colorNode = vec4(charred(colours.mul(slopeShadeAt(centre.x, centre.z.negate())), burnt), 1);
+  // Its tree's own normals, from the picture of them (the crowns' ellipsoids, treeStands.ts): the picture's across, up
+  // and toward its camera are the quad's right, up and toward this camera.
+  const n = texture(pic.normals, uv().flipY()).xyz.mul(2).sub(1);
+  mat.normalNode = normalize(cameraViewMatrix.mul(vec4(right.mul(n.x).add(upward.mul(n.y)).add(normalize(toCam).mul(n.z)), 0)).xyz);
+  // (The light through the leaves, none in the painted look nor through a charred crown: treeStands.ts.)
+  mat.emissiveNode = BATTLE_LOOK === 'painted' ? vec3(0) : colours.mul(THROUGH).mul(float(1).sub(burnt));
+  const left = px.a.mul(kept(vec3(centre.x.add(uv().x.mul(pic.width).mul(s)), centre.y.add(uv().y.mul(pic.height).mul(s)), centre.z), burnt));
+  mat.opacityNode = left;
+  // Its shadow (in the strike video game, G1: the stand-ins cast nothing that showed, and the far woods lost the shadows
+  // their trees throw down a slope): in the shadow's pass three reads neither the opacity nor, dependably, the camera
+  // the quad turns to, so the quad stands upright turned to the sun, and the tree's outline cuts it.
+  const sun = sunDirection();
+  const sunSide = normalize(vec3(float(sun.z), float(0), float(-sun.x)));
+  mat.castShadowPositionNode = centre.add(sunSide.mul(local.x.mul(pic.width).mul(s))).add(vec3(0, local.y.mul(pic.height).mul(s), 0));
+  mat.maskShadowNode = left.greaterThan(0.5);
+  // (Both its faces: three draws a one-sided material's other face into the shadow's map, and the quad, turned to the
+  // sun, showed it only its front: no stand-in ever cast.)
+  mat.shadowSide = THREE.DoubleSide;
+  // The shadows it falls in read at its crown's height at least (seen from above, a quad of the tree's side shows its
+  // lower half too, down among its neighbours' shadows, where a tree in three dimensions shows its crown's top).
+  const crownFoot = centre.y.add(s.mul(pic.height * CROWN_LIFT));
+  mat.receivedShadowPositionNode = vec3(positionWorld.x, max(positionWorld.y, crownFoot), positionWorld.z);
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.frustumCulled = false;
   mesh.count = 0;
@@ -165,7 +239,7 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
   // costs; at 16,384 trees a mesh the dive's choices queued a megabyte a mesh.)
   const middle = files.map(f => new BandMeshes(group, f.middle, true, 4096));
   const middleFar = files.map(f => new BandMeshes(group, f.middle, false, 4096));
-  const pics: { map: THREE.Texture; height: number; width: number; gain: number }[] = [];
+  const pics: StandInPicture[] = [];
   for (const f of files) pics.push(await picture(renderer, f));
   let standCap = 65536;
   let stand = pics.map(p => standIns(group, p, standCap));
@@ -179,8 +253,9 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
   const seen: { c: number; d: number }[] = [];
   const frustum = new THREE.Frustum(), sphere = new THREE.Sphere(), last = new THREE.Vector3(Infinity, 0, 0), lastDir = new THREE.Vector3(), dir = new THREE.Vector3();
-  // The bands this frame: the measure's, widened with the camera's height over the ground (the play camera, 300 to
-  // 1,500 m up, sees trees as large as a low camera does at the same distance: they keep their level and their shadows).
+  let lastFov = 0;
+  // The bands this frame: the measure's, widened while the trees there still stand large on the screen (a narrower view
+  // sees them larger: they keep their level and their shadows), the stand-ins with the camera's height.
   const b = { near: 0, middle: 0, middleFar: 0, standIn: 0 };
   let budgetShare = 1, standInsOnly = false;
   const update = (camera: THREE.PerspectiveCamera) => {
@@ -188,11 +263,13 @@ export async function forest(renderer: THREE.WebGPURenderer, t: AreaTrees, urls:
     // (The move and the turn that choose again grow with the camera's height: its bands are as wide, and from the
     // table's or the dive's kilometres up a few metres moved every frame chose all the woods again each frame, 20 ms.)
     const high = Math.max(1, (camera.position.y - groundAt(camera.position.x, -camera.position.z)) / 250);
-    if (camera.position.distanceTo(last) < RECHOOSE * high && dir.angleTo(lastDir) < RETURN * Math.min(high, 4)) return;
+    if (camera.position.distanceTo(last) < RECHOOSE * high && dir.angleTo(lastDir) < RETURN * Math.min(high, 4) && camera.fov === lastFov) return;
     last.copy(camera.position);
     lastDir.copy(dir);
+    lastFov = camera.fov;
     const alt = Math.max(0, camera.position.y - groundAt(camera.position.x, -camera.position.z));
-    Object.assign(b, { near: BANDS.near, middle: Math.max(BANDS.middle, alt * MIDDLE_PER_ALT), middleFar: Math.max(BANDS.middleFar, alt * FAR_PER_ALT), standIn: Math.max(BANDS.standIn, alt * STAND_PER_ALT) });
+    const viewH = renderer.domElement.clientHeight || globalThis.innerHeight || 1080;
+    Object.assign(b, { near: BANDS.near, middle: Math.max(BANDS.middle, treeDistanceFor(SHADOW_PX, camera.fov, viewH)), middleFar: Math.max(BANDS.middleFar, treeDistanceFor(SOLID_PX, camera.fov, viewH)), standIn: Math.max(BANDS.standIn, alt * STAND_PER_ALT) });
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const c of Object.values(counts)) c.fill(0);

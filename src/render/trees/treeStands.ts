@@ -34,7 +34,7 @@ const RECHOOSE = 4;
 const LEAN = 0.18, FLUTTER = 0.05;
 /** The light a leaf passes on (the sky's and the sun's through and around the crown), as a share of its own colour:
  * without it a crown's shade side was black (the lead's finding on step 5); a wood in shade is dark green. */
-const THROUGH = vec3(0.3, 0.34, 0.27);
+export const THROUGH = vec3(0.3, 0.34, 0.27);
 
 /** One level of one tree: its meshes (bark, leaves), each with its geometry and material. */
 type Level = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
