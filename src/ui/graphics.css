@@ -45,3 +45,7 @@
 .graphics .live div { font-size: 3em; line-height: 1.15; }
 .graphics .live small { margin-right: .4em; font-size: .55em; color: var(--kit-soft); }
 .graphics .live [data-live="size"] { font-size: 2em; color: var(--kit-soft); }
+
+/* A change being put in (its pipelines built by the GPU's compiler): the pressed control's lamp blinks till it is. */
+.graphics .applying i, .graphics .lever.applying .knob { animation: graphics-applying .35s ease-in-out infinite alternate; }
+@keyframes graphics-applying { from { opacity: .25; } to { opacity: 1; } }

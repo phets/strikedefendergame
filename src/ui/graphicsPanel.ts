@@ -27,7 +27,8 @@ import { GRAPHICS_GLYPHS } from './graphicsGlyphs';
  * holding the game while the panel is open. */
 export interface GraphicsActions {
   get(): Rung;
-  set(r: Rung): void;
+  /** Puts `r` in; resolves once it is (its pipelines built: the pressed control's lamp blinks till then). */
+  set(r: Rung): Promise<void> | void;
   stats(): boolean;
   setStats(on: boolean): void;
   /** The last frame's GPU time (null without timestamps), the frames' average time, ms, and the picture's size, px. */
@@ -89,11 +90,20 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
     clearInterval(liveTimer);
     if (willOpen) { actions.hold(); show(); live(); liveTimer = window.setInterval(live, 250); } else actions.release();
   };
+  /** `r` put in from control `el`: its lamp blinks until it is (a change whose pipelines are still being built takes a
+   * moment; never a still panel that looks hung). */
+  const apply = (el: Element | null, r: Rung) => {
+    const done = actions.set(r);
+    if (!done) return;
+    el?.classList.add('applying');
+    void Promise.resolve(done).finally(() => { el?.classList.remove('applying'); show(); });
+  };
   /** What a press on control `what` does. */
   const press = (what: string) => {
+    const el = q(`[data-do="${what}"]`);
     if (what === 'stats') actions.setStats(!actions.stats());
-    else if (what.startsWith('preset')) actions.set(presetOf(Number(what.slice(6))));
-    else { const s = SETTINGS.find(x => x.key === what); if (s?.kind === 'cap') actions.set(withSetting(actions.get(), s, !actions.get()[s.key])); }
+    else if (what.startsWith('preset')) apply(el, presetOf(Number(what.slice(6))));
+    else { const s = SETTINGS.find(x => x.key === what); if (s?.kind === 'cap') apply(el, withSetting(actions.get(), s, !actions.get()[s.key])); }
     show();
   };
   /** Lever `el` set from a press `x` px across the page. */
@@ -101,7 +111,7 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
     const s = SETTINGS.find(v => v.key === el.dataset.do)!, r = el.querySelector('.slot')!.getBoundingClientRect();
     if (s.kind !== 'lever') return;
     const value = s.min + Math.max(0, Math.min(1, (x - r.left) / Math.max(1, r.width))) * (s.max - s.min), next = withSetting(actions.get(), s, value);
-    if (next[s.key] !== actions.get()[s.key]) actions.set(next);
+    if (next[s.key] !== actions.get()[s.key]) apply(el, next);
     show();
   };
   // Every press on the panel is the panel's (none reaches the map).

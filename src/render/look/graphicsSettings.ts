@@ -92,3 +92,18 @@ export function loadGraphics(store: Pick<Storage, 'getItem'> | null = globalThis
 export function saveGraphics(g: Graphics, store: Pick<Storage, 'setItem'> | null = globalThis.localStorage ?? null): void {
   try { store?.setItem(GRAPHICS_KEY, JSON.stringify(g)); } catch { /* A private window: the choice lasts the page. */ }
 }
+
+/** A setting's post chain, as the picture's chain is keyed by it (daylight.ts configure): occlusion, TRAA, sharpen, FXAA. */
+export const postKey = (r: Rung): string => `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
+
+/** The post chains one press of the panel away from `r` (occlusion turned, TRAA off, FXAA on without TRAA, both off,
+ * sharpened), each as `r` with only that changed, none twice nor `r`'s own: what the table warms behind it, so a press
+ * in the battle finds its pipelines built. */
+export function postVariants(r: Rung): Rung[] {
+  const seen = new Set([postKey(r)]), out: Rung[] = [];
+  for (const v of [{ ao: !r.ao }, { traa: false }, { traa: false, fxaa: true }, { ao: false, traa: false }, { ao: false, traa: false, sharpen: true }, { traa: !r.traa, fxaa: false }]) {
+    const next = { ...r, ...v }, key = postKey(next);
+    if (!seen.has(key)) { seen.add(key); out.push(next); }
+  }
+  return out;
+}

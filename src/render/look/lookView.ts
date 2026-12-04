@@ -51,7 +51,8 @@ import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { qualityHolder, RUNGS, type Rung } from './quality';
-import { loadGraphics } from './graphicsSettings';
+import { loadGraphics, postKey, postVariants } from './graphicsSettings';
+import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
@@ -501,7 +502,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       measure();
     }
     if (!isWarm) setPost(r);
-    look.sun.castShadow = r.shadows;
+    // (The sun keeps casting; its shadows shown or not without a shader built again: daylight.ts setSunShadows.)
+    look.sun.castShadow = true;
+    setSunShadows(look.sun, r.shadows);
     // (What moves out of the map drawn once, before it is drawn.)
     units.setCastShadow(!r.staticShadows);
     aircraft3d.setCastShadow(!r.staticShadows);
@@ -522,6 +525,43 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
   if (rungOf(firstRung).liteGround) await look.prepareGroundLite();
   const settings = qualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
+  /** The latest settings asked for while others are being warmed (only the last is put in). */
+  let wanted: Rung | null = null, isWarming = false;
+  /** Settings `r` put into the picture live (the graphics panel), their pipelines built first: drawn once off the screen
+   * with them on, each pipeline made by the GPU's compiler in the background (createRenderPipelineAsync, as warmMore
+   * does), the picture drawn meanwhile with the settings it had; then put in. (Put in at once, a new post chain's
+   * pipelines were compiled in the draw: the GPU's process held the page's frames 15 s and more, Rendering measured.)
+   * The plain ground baked first where it is asked for. */
+  const setWarmed = async (r: Rung): Promise<void> => {
+    wanted = r;
+    if (isWarming) { await waitWarmed(); return; }
+    isWarming = true;
+    try {
+      while (wanted) {
+        const next: Rung = wanted;
+        wanted = null;
+        if (next.liteGround) await look.prepareGroundLite();
+        const cur = applied, size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
+        const pipes = (renderer as unknown as { _pipelines: { updateForRender(o: unknown): void; getForRender(o: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
+        const promises: Promise<unknown>[] = [], was = renderer.getRenderTarget(), ownPipes = pipes.updateForRender;
+        setPost(next);
+        applyRung(next, next.scale, -1, true);
+        renderer.setRenderTarget(target);
+        pipes.updateForRender = o => pipes.getForRender(o, promises);
+        try { void look.renderAsIs(); } finally {
+          pipes.updateForRender = ownPipes;
+          renderer.setRenderTarget(was);
+          if (cur) { setPost(cur.r); applyRung(cur.r, cur.scale, cur.index, true); }
+        }
+        await Promise.all(promises).catch(() => undefined);
+        target.dispose();
+        settings.set(next);
+      }
+    } finally { isWarming = false; for (const done of warmedWaiters.splice(0)) done(); }
+  };
+  /** Those waiting for the settings asked for to be in. */
+  const warmedWaiters: (() => void)[] = [];
+  const waitWarmed = () => new Promise<void>(done => warmedWaiters.push(done));
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
@@ -605,8 +645,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
     graphics: {
-      // (The plain ground baked first where it is asked for: prepareGroundLite returns at once once baked.)
-      set: r => { if (r.liteGround) void look.prepareGroundLite().then(() => settings.set(r)); else settings.set(r); },
+      set: r => setWarmed(r),
       get: () => settings.state().settings,
       frameStats: () => ({ draws: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, gpuMs: lastGpu, cpuMs: settings.state().ms }),
     },
@@ -641,6 +680,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // neither the camera nor any layer, so a frame is drawn wholly with the camera and the snapshot it began with (the
       // owner at 3 fps: "the symbology lags the 3d view").
       if (inFlight) return;
+      // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
+      setSunShadows(look.sun, settings.state().settings.shadows);
       measure();
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);
@@ -804,13 +845,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * of the canvas's size (the post chain's last quad draws into the renderer's target: the canvas is left alone). */
   /** The rungs whose shaders are built (warmBehind's start rung, then warmMore's). */
   const warmedRungs = new Set<number>();
+  /** The post chains warmed behind the table (graphicsSettings.ts postKey), each once. */
+  const warmedPost = new Set<string>();
   /** The likely rungs not yet warmed, built behind the table while it shows the world laid in (its lamp lit), a slice
    * a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the table, the
    * rung put on, drawn off the screen through the battle's chain, and all put back in the same task (warmUp.ts
    * warmShown), so the table never draws it so; the post chain set for the rung meanwhile (the table never draws it),
    * its own put back at the end or at once on `signal`. A rung set before it is warmed builds then. */
   async function warmMore(signal: AbortSignal): Promise<void> {
-    const rest = [warmFrom].filter(k => !warmedRungs.has(k)), cur = applied, mine = viewSettings ?? own;
+    // (The settings' own rung if not yet warmed, then the post chains one press of the panel away, each once.)
+    const rest = [...(warmedRungs.has(warmFrom) ? [] : [rungOf(warmFrom)]), ...postVariants(rungOf(warmFrom)).filter(r => !warmedPost.has(postKey(r)))], cur = applied, mine = viewSettings ?? own;
     if (!rest.length || !cur || !mine || onTableCut === null) return;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
@@ -827,15 +871,16 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     const putPost = () => setPost(cur.r);
     signal.addEventListener('abort', putPost, { once: true });
     try {
-      for (const k of rest) {
-        const r = rungOf(k);
+      for (const r of rest) {
+        const key = postKey(r);
         setPost(r);
-        report[`warmMore${k}`] = await warmShown(scene, offScreenNow, signal, {
-          enter: () => { table.setOnTable(false); applyRung(r, r.scale, k, true); },
+        report[`warmMore ${key}`] = await warmShown(scene, offScreenNow, signal, {
+          enter: () => { table.setOnTable(false); applyRung(r, r.scale, -1, true); },
           leave: () => { applyRung(cur.r, cur.scale, cur.index, true); table.setOnTable(true, tableCut); },
         });
-        stages[`warmMore${k}`] = Math.round(performance.now() - t0);
-        warmedRungs.add(k);
+        stages[`warmMore ${key}`] = Math.round(performance.now() - t0);
+        warmedPost.add(key);
+        if (r === rungOf(warmFrom)) warmedRungs.add(warmFrom);
       }
     } finally {
       signal.removeEventListener('abort', putPost);
