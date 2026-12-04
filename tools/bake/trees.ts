@@ -53,6 +53,32 @@ function patchNoise(x: number, y: number, cell: number, salt: number): number {
   return (h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv;
 }
 
+/** How far either side of a stand's border its spruce and beech mix, in the stand noise's units (about 60 m). */
+const BLEND = 0.12;
+
+/** A position's own value from 0 to 1, the same every time (no draw from the seeded stream, so no other tree moves). */
+function hashAt(x: number, y: number, salt: number): number {
+  const s = Math.sin(x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/**
+ * A wood's inner tree's variant with its stand's border blended (in the strike video game; the owner, 2026-12-04: spruce
+ * and beech met on a sharp line, the stands' outlines drawn round in the woods): within BLEND of the border, wobbled by
+ * a finer noise, a spruce or a beech by a chance that runs from one stand's to the other's. Only spruce (0, 1) and
+ * beech (2, 3) trade places; the oaks, and every tree's place, size and turn, stay. The area's woods do the same as a
+ * world builds (src/render/trees/stands.ts, the same rule: tests/render/trees.test.ts holds them together), and
+ * tools/bake/blendStands.ts applies it to baked patches.
+ */
+export function blendStands(x: number, y: number, variant: number): number {
+  if (variant > 3) return variant;
+  const d = patchNoise(x, y, 260, 1) - SPRUCE_SHARE + (patchNoise(x, y, 70, 9) - 0.5) * BLEND;
+  if (Math.abs(d) >= BLEND) return variant;
+  const isSpruce = hashAt(x, y, 1) < 0.5 - d / (2 * BLEND), pair = hashAt(x, y, 2) < 0.5 ? 0 : 1;
+  if (isSpruce === variant < 2) return variant;
+  return isSpruce ? pair : 2 + pair;
+}
+
 /** The patch's trees (the module comment). */
 export function placeTrees(t: TreeInputs, rnd: () => number): Tree[] {
   const out: Tree[] = [];
@@ -83,7 +109,7 @@ function fillWoods(t: TreeInputs, rnd: () => number, add: (x: number, y: number,
     const isSpruce = patchNoise(px, py, 260, 1) < SPRUCE_SHARE && (!isEdge || rnd() < 0.35);
     if (isEdge && rnd() < 0.3) continue;
     const variant = isSpruce ? (rnd() < 0.5 ? 0 : 1) : rnd() < 0.75 ? 2 + (rnd() < 0.5 ? 0 : 1) : 4 + (rnd() < 0.5 ? 0 : 1);
-    add(px, py, variant, isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3);
+    add(px, py, isEdge ? variant : blendStands(px, py, variant), isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3);
   }
 }
 
