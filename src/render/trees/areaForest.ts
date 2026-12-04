@@ -96,7 +96,14 @@ export function* areaTreesInPieces(g: LandGrid, box: Box, patch: Float32Array, p
     // (The stands' borders blended: stands.ts.)
     list.push(px, py, heightAt(px, py), isEdge ? 0.6 + rnd() * 0.3 : 0.85 + rnd() * 0.3, rnd() * Math.PI * 2, isEdge ? variant : blendStands(px, py, variant));
   }
-  for (let k = 0; k < patch.length; k += 6) { for (let j = 0; j < 6; j++) list.push(patch[k + j]!); if (k % (6 * SORT_PIECE) === 6 * SORT_PIECE - 6) yield; }
+  // (The patch's trees with their stands' borders blended too: an inner tree of a wood, as the bake makes them, at least
+  // 0.9 of a grown tree; the edges and the lines along the ways as baked.)
+  for (let k = 0; k < patch.length; k += 6) {
+    for (let j = 0; j < 5; j++) list.push(patch[k + j]!);
+    const x = patch[k]!, y = patch[k + 1]!, variant = patch[k + 5]!;
+    list.push(patch[k + 3]! >= 0.9 && isWood(x, y) ? blendStands(x, y, variant) : variant);
+    if (k % (6 * SORT_PIECE) === 6 * SORT_PIECE - 6) yield;
+  }
   // (Copied a stretch at a time: the whole area's millions of numbers in one go held a frame for about 30 ms.)
   const all = new Float32Array(list.length);
   for (let k = 0; k < list.length; k += 6 * SORT_PIECE) { const end = Math.min(list.length, k + 6 * SORT_PIECE); for (let j = k; j < end; j++) all[j] = list[j]!; yield; }

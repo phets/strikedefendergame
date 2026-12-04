@@ -1,16 +1,20 @@
 /**
  * In the strike video game: the woods' spruce and beech stands with their borders blended (the owner, 2026-12-04:
- * spruce and beech met on a sharp line, the stands' outlines drawn round in the woods). Shared by the bake's patches
- * (tools/bake/trees.ts keeps the same rule, as a tool can't import from here; tests/render/trees.test.ts holds them
- * together) and the area's woods placed as a world builds (areaForest.ts). Pure.
+ * spruce and beech met on a sharp line, the stands' outlines drawn round in the woods). Applied as a world builds
+ * (areaForest.ts) to the area's woods and to the baked patches' trees alike, so the bake's files stay as baked. Pure.
  *
  * @module
  */
 
 /** The share of a wood's inside in spruce stands (the stand noise below it), as both placers draw them. */
 const SPRUCE_SHARE = 0.6;
-/** How far either side of a stand's border its spruce and beech mix, in the stand noise's units (about 60 m). */
-const BLEND = 0.12;
+/**
+ * How far either side of a stand's border its spruce and beech mix, m (roughly: the stand noise runs about 0.002 a
+ * metre). The one knob: 0 is a sharp border; past about 150 the stands themselves wash out.
+ */
+const BORDER_M = 110;
+/** BORDER_M in the stand noise's units. */
+const BLEND = BORDER_M * 0.002;
 
 /** A smooth value from 0 to 1 at (x, y) on a lattice of `cell` m (the placers' own). */
 function patchNoise(x: number, y: number, cell: number, salt: number): number {

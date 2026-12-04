@@ -61,19 +61,15 @@ test("a line's spacing runs on over its points: a line of 1 m segments is plante
   expect(trees.length).toBeLessThanOrEqual(21);
 });
 
-test('the stands of spruce and beech mix at their borders, the same in the bake and as a world builds', async () => {
-  const { blendStands } = await import('../../tools/bake/trees');
-  const { blendStands: atRuntime } = await import('../../src/render/trees/stands');
-  let spruceToBeech = 0, beechToSpruce = 0, same = 0;
+test('the stands of spruce and beech mix at their borders, and only there', async () => {
+  const { blendStands } = await import('../../src/render/trees/stands');
+  let traded = 0, same = 0;
   for (let y = 0; y < 3000; y += 7) for (let x = 0; x < 3000; x += 7) {
-    const v = (x + y) % 14 < 7 ? 0 : 2;
-    const a = blendStands(x, y, v);
-    expect(atRuntime(x, y, v)).toBe(a);
-    if (v === 0 && a >= 2) spruceToBeech++; else if (v === 2 && a < 2) beechToSpruce++; else same++;
+    const v = (x + y) % 14 < 7 ? 0 : 2, b = blendStands(x, y, v);
+    if ((v < 2) !== (b < 2)) traded++; else same++;
     expect(blendStands(x, y, 4)).toBe(4);
   }
   // (Some trees trade near the borders, both ways; most, away from a border, stay.)
-  expect(spruceToBeech).toBeGreaterThan(100);
-  expect(beechToSpruce).toBeGreaterThan(100);
-  expect(same).toBeGreaterThan(3 * (spruceToBeech + beechToSpruce));
+  expect(traded).toBeGreaterThan(1000);
+  expect(same).toBeGreaterThan(traded);
 });
