@@ -36,22 +36,25 @@ export const RUNGS: readonly Rung[] = [
   { name: 'L70', scale: 0.7, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
   { name: 'L100', scale: 1, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: true, grass: false, trees: 0.4, standInShadows: true, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: true },
 ];
-/** The picture's settings held: `apply` puts a rung (with its resolution scale and its index) into the picture; it
- * starts at `start` and stays there until `set`. The frame times are averaged for the reports (`state().ms`) and change
- * nothing. */
-export function qualityHolder(apply: (rung: Rung, scale: number, index: number) => void, start = 0) {
-  let rung = Math.max(0, Math.min(RUNGS.length - 1, start)), ema = 16;
-  apply(RUNGS[rung]!, RUNGS[rung]!.scale, rung);
+/** The picture's settings held: `apply` puts a rung (with its resolution scale, and its preset's index, -1 for settings
+ * of the player's own) into the picture; it starts at `start` (a preset's index or the settings themselves) and stays
+ * there until `set`. The frame times are averaged for the reports (`state().ms`) and change nothing. */
+export function qualityHolder(apply: (rung: Rung, scale: number, index: number) => void, start: number | Rung = 0) {
+  const presetAt = (k: number) => RUNGS[Math.max(0, Math.min(RUNGS.length - 1, k))]!;
+  let rung: Rung = typeof start === 'number' ? presetAt(start) : start, index = typeof start === 'number' ? RUNGS.indexOf(rung) : -1, ema = 16;
+  const put = () => apply(rung, rung.scale, index);
+  put();
   return {
     /** A frame drawn `dtMs` after the last: its time averaged for the reports. */
     frame(dtMs: number) { if (dtMs > 0 && dtMs < 10000) ema += (dtMs - ema) * 0.08; },
     /** A battle starting afresh: the average begun again. */
     restart() { ema = 16; },
-    /** Rung `k` held and put into the picture. */
-    set(k: number) { rung = Math.max(0, Math.min(RUNGS.length - 1, k)); apply(RUNGS[rung]!, RUNGS[rung]!.scale, rung); },
-    /** The rung held put into the picture again (after the loading's warm-up). */
-    reapply() { apply(RUNGS[rung]!, RUNGS[rung]!.scale, rung); },
-    /** The rung held, its resolution scale, and the frames' average time, ms. */
-    state: () => ({ rung, scale: RUNGS[rung]!.scale, ms: ema }),
+    /** Preset `k`, or settings of the player's own, held and put into the picture. */
+    set(k: number | Rung) { if (typeof k === 'number') { rung = presetAt(k); index = RUNGS.indexOf(rung); } else { rung = k; index = -1; } put(); },
+    /** The settings held put into the picture again (after the loading's warm-up). */
+    reapply: put,
+    /** The preset held (-1 for the player's own settings), the settings, their resolution scale and the frames'
+     * average time, ms. */
+    state: () => ({ rung: index, settings: rung, scale: rung.scale, ms: ema }),
   };
 }

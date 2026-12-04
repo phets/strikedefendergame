@@ -7,6 +7,7 @@
  *
  * @module
  */
+import { loadGraphics } from '../render/look/graphicsSettings';
 import * as THREE from 'three/webgpu';
 
 /** The page's canvas (on the page, behind every screen's panels) and its renderer, initialised. */
@@ -27,7 +28,9 @@ let made: Promise<Gpu> | null = null;
 export function pageGpu(options: { timestamps?: boolean } = {}): Promise<Gpu> {
   made ??= (async () => {
     const canvas = document.body.appendChild(document.createElement('canvas'));
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps, powerPreference: 'high-performance' });
+    // (GPU timestamps where the measures ask, or where the player keeps the stats overlay on: its GPU panel reads them;
+    // turned on in the panel, they start with the next load.)
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !!options.timestamps || loadGraphics().stats, powerPreference: 'high-performance' });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
     await renderer.init();

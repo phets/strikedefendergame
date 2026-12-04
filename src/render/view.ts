@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { Rung } from './look/quality';
 import type { ClothPose, DropPose, HeldPose, NestPose } from './units/paraDrop';
 import type { MarkLayer } from './marks/markLayer';
 import type { StagePose } from './destruction/houseStages';
@@ -128,6 +129,9 @@ export interface View {
    * src/game/app.ts prepaint) is not counted as a slow frame; called as each battle starts, it also lets the quality
    * choice settle afresh (a battle after another on the same view is judged as the first was). */
   restartTiming?(): void;
+  /** The picture's settings (src/render/look/graphicsSettings.ts, the G panel): put into the picture now, the ones held,
+   * and the last frame's draw calls, triangles, GPU time (ms, null without timestamps) and average frame time, ms. */
+  graphics?: { set(r: Rung): void; get(): Rung; frameStats(): { draws: number; triangles: number; gpuMs: number | null; cpuMs: number } };
   resize(w: number, h: number): void;
   /** The ground under a screen point (CSS px), the rules' frame, or null. */
   groundAt(px: number, py: number): { x: number; y: number; z: number } | null;

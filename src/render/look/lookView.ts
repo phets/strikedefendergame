@@ -51,6 +51,7 @@ import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { qualityHolder, RUNGS, type Rung } from './quality';
+import { loadGraphics } from './graphicsSettings';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
@@ -469,7 +470,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // The adapter, reported (the start is the full look on every machine: the owner, 2026-12-04).
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
-  const startRung = 0;
+  // The settings the player chose (graphicsSettings.ts: kept in this browser, the full look on a fresh install), or the
+  // preset ?rung=N holds for the checks; `rungOf(-1)` is them, `rungOf(k)` preset k.
+  const heldRung = new URLSearchParams(location.search).get('rung'), startSettings: Rung = heldRung !== null ? RUNGS[Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0))]! : loadGraphics().rung;
+  const rungOf = (k: number): Rung => (k < 0 ? startSettings : RUNGS[k]!);
   // The picture's settings (quality.ts): the rung held put into the picture; ?rung=N holds rung N.
   let lastConfig = '';
   /** The post chain set for rung `r` (made again only when it changes). */
@@ -514,10 +518,10 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     look.setGroundLite(r.liteGround, r.liteHouses);
     if (!isWarm) report.rung = index;
   };
-  const firstRung = new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung;
+  const firstRung = heldRung !== null ? Math.max(0, Math.min(RUNGS.length - 1, Number(heldRung) || 0)) : -1;
   // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
-  if (RUNGS[firstRung]?.liteGround) await look.prepareGroundLite();
-  const settings = qualityHolder(applyRung, firstRung);
+  if (rungOf(firstRung).liteGround) await look.prepareGroundLite();
+  const settings = qualityHolder(applyRung, firstRung < 0 ? startSettings : firstRung);
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
@@ -600,6 +604,12 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
+    graphics: {
+      // (The plain ground baked first where it is asked for: prepareGroundLite returns at once once baked.)
+      set: r => { if (r.liteGround) void look.prepareGroundLite().then(() => settings.set(r)); else settings.set(r); },
+      get: () => settings.state().settings,
+      frameStats: () => ({ draws: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, gpuMs: lastGpu, cpuMs: settings.state().ms }),
+    },
     /** Each tree variant's stand-in against its tree (forest.ts standInsUpright: the check's). */
     standInsUpright: () => look.woods?.standInsUpright() ?? Promise.resolve([]),
     backend: 'webgpu',
@@ -818,7 +828,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     signal.addEventListener('abort', putPost, { once: true });
     try {
       for (const k of rest) {
-        const r = RUNGS[k]!;
+        const r = rungOf(k);
         setPost(r);
         report[`warmMore${k}`] = await warmShown(scene, offScreenNow, signal, {
           enter: () => { table.setOnTable(false); applyRung(r, r.scale, k, true); },
@@ -866,7 +876,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // likely rungs warmed first). The rest warmed behind the table after (warmMore), for as long as it is shown.)
       const rungs = [warmFrom];
       for (const [n, k] of rungs.entries()) {
-        applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
+        applyRung(rungOf(k), rungOf(k).scale, k);
         const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
         stages[`warmRung${k}`] = Math.round(performance.now() - t0);
         report[`warmRung${k}`] = r;
@@ -890,7 +900,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
   // (?rung=N holds rung N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
   // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
-  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? new URLSearchParams(location.search).get('rung') ?? startRung);
+  const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? (heldRung !== null ? firstRung : -1));
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
   updatePosts(options.positions ?? [], [], 0);
   // (Before the shaders are built, so the warm-up builds them with the test.)
@@ -898,7 +908,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
   report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
-  if (behind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
+  if (behind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(rungOf(k), rungOf(k).scale, k); await warmUp(scene, () => look.render()); }
   settings.reapply();
   if (behind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
