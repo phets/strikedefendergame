@@ -3,16 +3,13 @@
 // page served by vite (closed at the end), headless on the GPU, a save with Lübeck's first mission open; Lübeck 1 played
 // from a fresh load, its first settled frame pictured from a fixed camera, then played to its result at the top speed
 // and "again" pressed AGAINS times, each battle's first settled frame pictured from the same camera and compared with
-// the fresh one (the quality rung each was drawn at printed: a battle the automatic ladder stepped down is not a fault): a mean difference over FRAME_DIFF of 255 (the sky band's, or the whole picture's) fails. Every WebGPU
+// the fresh one (the quality rung each was drawn at printed): a mean difference over FRAME_DIFF of 255 (the sky band's, or the whole picture's) fails. Every WebGPU
 // error the page's device raises and its loss fail too. The time from the press of "again" to the battle's first frame
 // (the table's pull-out, its wait and its dive) is printed with the device's live texture and buffer bytes.
 //
-// `G` presses of the quality key in the first battle put it on another rung than the table's (the laptop: its table on
-// rung 4, the adapter's, its battle stepped by the ladder to another), the rung kept for every "again".
-//
 // AGAIN_ROUTE=pause: each again by the owner's steps of 2026-11-28 (a strike flown, then the pause menu's "again").
 //
-//   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [G, 0] [mission, luebeck-1]
+//   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [mission, luebeck-1]
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -24,7 +21,7 @@ import { createServer } from 'vite';
 const FRAME_DIFF = 1;
 /** The sky's band at 1280 x 720 once the camera is tilted to the horizon, px. */
 const SKY = { left: 0, top: 0, width: 1280, height: 140 };
-const out = process.argv[2], query = process.argv[3] ?? 'rung=4', agains = Number(process.argv[4] ?? 3), presses = Number(process.argv[5] ?? 0), mission = process.argv[6] ?? 'luebeck-1';
+const out = process.argv[2], query = process.argv[3] ?? 'rung=4', agains = Number(process.argv[4] ?? 3), mission = process.argv[5] ?? 'luebeck-1';
 if (!out) throw new Error('againCheck: node tools/againCheck.mjs <out folder> [query] [agains]');
 mkdirSync(out, { recursive: true });
 const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
@@ -99,7 +96,6 @@ try {
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
   await page.evaluate(m => window.__table.start(m), mission);
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 300000 });
-  for (let k = 0; k < presses; k++) { await page.keyboard.press('g'); await page.waitForTimeout(300); }
   const fresh = await settle('fresh');
   console.log(`againCheck: fresh battle ${JSON.stringify(await mb())}`);
   /** The owner's route (AGAIN_ROUTE=pause): the A-10 strikes the column's lead and its pass is let land, then the

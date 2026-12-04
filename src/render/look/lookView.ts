@@ -50,7 +50,7 @@ import { preparedPositions } from '../units/preparedPositions';
 import type { Signal } from '../units/smoke';
 import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
-import { likelyRungs, qualityLadder, RUNGS, type Rung } from './quality';
+import { qualityHolder, RUNGS, type Rung } from './quality';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
 import { blobShadows } from '../units/blobShadows';
@@ -466,19 +466,18 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     return { x: p.x, y: p.y, z: heightAt(p.x, p.y) };
   };
 
-  // The adapter: an integrated chip (Intel's) or the browser's fallback starts low on the ladder, rather than spend its
-  // first seconds at the full look; the automatic choice moves on from there.
+  // The adapter, reported (the start is the full look on every machine: the owner, 2026-12-04).
   const info = (renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string; isFallbackAdapter?: boolean } } }).device?.adapterInfo;
   report.adapter = info ? `${info.vendor ?? ''} ${info.architecture ?? ''} ${info.description ?? ''}`.trim() : null;
-  const startRung = info?.isFallbackAdapter || /intel/i.test(info?.vendor ?? '') ? 4 : 0;
-  // The quality ladder (quality.ts): each rung put into the picture; ?rung=N holds it at rung N (no automatic choice).
+  const startRung = 0;
+  // The picture's settings (quality.ts): the rung held put into the picture; ?rung=N holds rung N.
   let lastConfig = '';
   /** The post chain set for rung `r` (made again only when it changes). */
   const setPost = (r: Rung) => {
     const config = `${r.ao} ${r.traa} ${r.sharpen} ${r.fxaa}`;
     if (config !== lastConfig) { lastConfig = config; look.post?.configure({ ao: r.ao, traa: r.traa, sharpen: r.sharpen, fxaa: r.fxaa }); }
   };
-  /** The rung last put into the picture by the ladder (warmMore puts it back after each of its slices). */
+  /** The rung last put into the picture (warmMore puts it back after each of its slices). */
   let applied: { r: Rung; scale: number; index: number } | null = null;
   // (`isWarm`: a rung put on for a warm-up slice and taken off again in the same task (warmMore): the canvas's size,
   // the post chain (set once a rung) and the woods' bands (chosen for the table's camera) left as they are.)
@@ -518,7 +517,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   const firstRung = new URLSearchParams(location.search).has('rung') ? Number(new URLSearchParams(location.search).get('rung')) || 0 : startRung;
   // (The plain ground baked before the first rung puts it on: its pipeline built in the background, not in a frame.)
   if (RUNGS[firstRung]?.liteGround) await look.prepareGroundLite();
-  const ladder = qualityLadder(applyRung, firstRung, !new URLSearchParams(location.search).has('rung'), new URLSearchParams(location.search).get('probe') ?? '');
+  const settings = qualityHolder(applyRung, firstRung);
   let lastFrameAt = 0, drawnAt = 0;
   /** The canvas's size (CSS px) and the device's pixel ratio the picture was last fitted to (draw: -1 to fit again). */
   const fitted = { w: -1, h: -1, ratio: 0 };
@@ -608,7 +607,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     props,
     ...(look.marks ? { undrain: { sat: look.marks.u.undrainSat, gain: look.marks.u.undrainGain } } : {}),
     listen(on) { picks = on; },
-    restartTiming() { lastFrameAt = 0; ladder.restart(); restartLayers(); },
+    restartTiming() { lastFrameAt = 0; settings.restart(); restartLayers(); },
     draw(s0: Snapshot) {
       const s = bench ? bench.snapshot(s0) : s0;
       // (A view built behind another screen takes the canvas on its first frame: its size and pixel ratio, its rung's.)
@@ -623,7 +622,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // size, its picture stretched to the new window (the owner's fullscreen mid-dive: the watch's hit areas 70 to 110 px
       // off the watch drawn).)
       const fitW = canvas.clientWidth || innerWidth, fitH = canvas.clientHeight || innerHeight;
-      if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); ladder.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: cam.aspect }; }
+      if (fitW !== fitted.w || fitH !== fitted.h || devicePixelRatio !== fitted.ratio) { Object.assign(fitted, { w: fitW, h: fitH, ratio: devicePixelRatio }); settings.reapply(); view.resize(fitW, fitH); report.fit = { w: fitW, h: fitH, aspect: cam.aspect }; }
       stages.firstDraw ??= Math.round(performance.now() - t0);
       // (Its clock gone back, whatever the route to it (the pause menu's restart, the result's "again", the table): the
       // layers started again too.)
@@ -713,14 +712,14 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       renderer.info.autoReset = false;
       renderer.info.reset();
       const submit = performance.now();
-      // (The ladder times finished frames, one to the next: a frame asked for while one is drawn is skipped, so the
+      // (The frames are timed finished, one to the next: a frame asked for while one is drawn is skipped, so the
       // draws' own pace is the screen's, not the picture's.)
       renderer.setRenderTarget(battleTarget());
       // (The page's marks for this frame sent with the camera it is drawn with.)
       look.marks?.layer.end(cam, rect.width, rect.height);
       const rendered = look.render();
       renderer.setRenderTarget(null);
-      void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { ladder.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +ladder.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
+      void rendered.then(() => { copyToCanvas(true); fadeOver(); land(); shown.copy(drawing); const done = performance.now(); report.submitMs = +(done - submit).toFixed(2); report.draws = renderer.info.render.drawCalls; stages.firstSubmit ??= Math.round(done - submit); if (lastFrameAt) { settings.frame(done - lastFrameAt); frameLog()?.push(done - lastFrameAt, drawnAt, done); if (done - lastFrameAt > SLOW && slow.length < 200) slow.push({ ms: Math.round(done - lastFrameAt), at: +drawnAt.toFixed(2) }); } lastFrameAt = done; report.frameMs = +settings.state().ms.toFixed(1); }).then(() => { stages.firstFrame ??= Math.round(performance.now() - t0); }).then(() => win?.renderPicture()).then(() => renderer.resolveTimestampsAsync('render')).then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }).finally(() => { inFlight = false; });
     },
     resize(width, height) {
       if (isSizing) renderer.setSize(width, height, false);
@@ -799,9 +798,9 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * a frame, until `signal` (the table's Start, or the world handed back): each slice the world taken off the table, the
    * rung put on, drawn off the screen through the battle's chain, and all put back in the same task (warmUp.ts
    * warmShown), so the table never draws it so; the post chain set for the rung meanwhile (the table never draws it),
-   * its own put back at the end or at once on `signal`. A rung the ladder steps to before it is warmed builds then. */
+   * its own put back at the end or at once on `signal`. A rung set before it is warmed builds then. */
   async function warmMore(signal: AbortSignal): Promise<void> {
-    const rest = likelyRungs(warmFrom).filter(k => !warmedRungs.has(k)), cur = applied, mine = viewSettings ?? own;
+    const rest = [warmFrom].filter(k => !warmedRungs.has(k)), cur = applied, mine = viewSettings ?? own;
     if (!rest.length || !cur || !mine || onTableCut === null) return;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     const pipes = (renderer as unknown as { _pipelines: { updateForRender(r: unknown): void; getForRender(r: unknown, p: Promise<unknown>[] | null): void } })._pipelines;
@@ -865,7 +864,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       stages.uploaded = Math.round(performance.now() - t0);
       // (The start rung only, before the table's lamp is lit (the owner on his laptop: "the game never starts": the five
       // likely rungs warmed first). The rest warmed behind the table after (warmMore), for as long as it is shown.)
-      const rungs = likelyRungs(warmFrom).slice(0, 1);
+      const rungs = [warmFrom];
       for (const [n, k] of rungs.entries()) {
         applyRung(RUNGS[k]!, RUNGS[k]!.scale, k);
         const r = await warmInSlices(scene, offScreen, signal, f => progress(BUILT_SHARE + (1 - BUILT_SHARE) * ((n + f) / rungs.length)));
@@ -889,7 +888,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     } finally { target.dispose(); }
   }
   // (?warmFrom=N: as if the machine started at rung N: a measure of the laptop's loading on a fast card.)
-  // (?rung=N holds the ladder at N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
+  // (?rung=N holds rung N, so the warm-up starts there too: from the adapter's rung, a fast card's 0, the
   // battle at ?rung=5 built some 240 of the world's pipelines on its first frames.)
   const warmFrom = Number(new URLSearchParams(location.search).get('warmFrom') ?? new URLSearchParams(location.search).get('rung') ?? startRung);
   // The position's things built before the shaders are (their first draw after the warm-up built them again: 245 ms).
@@ -899,8 +898,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // (The small instanced meshes' matrices in storage buffers, before their shaders are built: storageInstances.ts.)
   report.storageInstances = storageInstances(scene) + storageInstances(look.overlay.scene);
   steadyShadowKeys(scene, keyed);
-  if (behind) await warmBehind(); else for (const k of likelyRungs(warmFrom)) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
-  ladder.reapply();
+  if (behind) await warmBehind(); else for (const k of [warmFrom]) { applyRung(RUNGS[k]!, RUNGS[k]!.scale, k); await warmUp(scene, () => look.render()); }
+  settings.reapply();
   if (behind) { stages.warm = Math.round(performance.now() - t0); return view; }
   // The start rung drawn once more and the GPU let finish all it was given: the warm-up's shaders are compiled on the
   // GPU's side after the draws are sent, and the first frames of play waited seconds for them.

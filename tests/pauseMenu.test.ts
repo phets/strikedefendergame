@@ -12,8 +12,8 @@ describe('the pause panel', () => {
     expect(stepAt(-40, 320)).toBe(0);
     expect(stepAt(900, 320)).toBe(VOLUME_STEPS);
   });
-  it('lights no picture level while the game chooses by itself, else the one the address holds', () => {
-    expect(levelOf('?mission=free')).toBeNull();
+  it('lights the full look while the address holds no level, else the one it holds', () => {
+    expect(levelOf('?mission=free')).toBe(2);
     LEVEL_RUNGS.forEach((rung, k) => expect(levelOf(`?mission=free&rung=${rung}`)).toBe(k));
     expect(levelOf('?rung=4')).toBe(0);
     expect(levelOf('?rung=1')).toBe(2);

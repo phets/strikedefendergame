@@ -141,7 +141,7 @@ export function houseMaterial(t: TrimTextures, hidden?: THREE.DataTexture): THRE
   mat.aoNode = orm.r.mul(mix(float(1), contact, wallOnly));
   mat.normalNode = transformNormalToView(sheetNormal(sample(t.normal).rgb, uvFlat));
   if (isModel) mat.roughnessNode = float(0.9);
-  // Its plain twin (the quality ladder's low rungs): the sheet's colour and tint alone, the mesh's own normals.
+  // Its plain twin (the picture settings' low rungs): the sheet's colour and tint alone, the mesh's own normals.
   const plain = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0, roughness: 0.85 });
   const plainFire = hidden ? burnt(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a)), hidden, isRoof, up, wallTop, glassy) : null;
   plain.colorNode = isModel ? paintSurface(px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a))) : plainFire?.color ?? px.rgb.mul(mix(vec3(1, 1, 1), tint, px.a));

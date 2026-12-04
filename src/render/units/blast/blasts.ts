@@ -5,7 +5,7 @@
  * and the ground's marks and flash (blastGround.ts: scorch, light splat, flash). The fire's light goes to the glare
  * (daylight.ts's `glow` attachment).
  *
- * Levels (the quality ladder): `full` everything; `lite` (the laptop's rungs) the thinning layers at LITE_SHARE of their
+ * Levels (the picture's settings): `full` everything; `lite` (the laptop's rungs) the thinning layers at LITE_SHARE of their
  * particles; `least` (the lowest rung) the core, the fireball, the sparks and the crown thinned, the column and the
  * ground's marks, the rest off. The sheets are packed KTX2 (tools/bake/pack.ts: packed/fx), loaded before the view's
  * warm-up builds the layers' pipelines.
@@ -70,7 +70,7 @@ export function blasts(scene: THREE.Scene, heightAt: (x: number, y: number) => n
   return {
     /** Every mesh drawn (for the tests and the warm-up's count). */
     meshes: [...ground.meshes, ...layerList.map(L => L.mesh)],
-    /** The detail drawn (the quality ladder's). */
+    /** The detail drawn (the picture settings'). */
     setLevel(level: BlastLevel) {
       fxShare.value = level === 'full' ? 1 : level === 'lite' ? LITE_SHARE : LEAST_SHARE;
       for (const [k, L] of Object.entries(layers)) L.mesh.visible = level !== 'least' || LEAST.has(k as keyof typeof specs);

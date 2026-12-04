@@ -51,7 +51,7 @@ export interface ForestStats { near: number; middle: number; middleFar: number; 
 
 /** The forest: what to add to the scene, `update` (the lists for the camera), and the counts. */
 export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number };
-  /** The quality ladder's settings (src/render/look/quality.ts): the share of each band's budget drawn as trees (the rest
+  /** The picture's settings (src/render/look/quality.ts): the share of each band's budget drawn as trees (the rest
    * left to the next band and the hull), and whether the stand-ins cast shadows. */
   setQuality(q: { budget: number; standInShadows: boolean; standInsOnly?: boolean }): void;
   /** Each variant's stand-in against its tree, as drawn and turned over (standInCheck.ts: the check's). */

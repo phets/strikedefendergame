@@ -13,7 +13,7 @@
  *   before it could touch the near plane. Its time is announced (src/render/nearMiss.ts) for the sound's whoosh.
  *
  * The pieces are drawn DEBRIS.scale times larger than life, as the vehicles are, so they read from the game camera.
- * Instanced and pooled: no allocations per frame. The count is scaled by the quality ladder's level.
+ * Instanced and pooled: no allocations per frame. The count is scaled by the picture settings' level.
  *
  * @module
  */
@@ -51,7 +51,7 @@ const SPEED = { kill: [30, 40], blast: [28, 34] } as const;
 /** A big blast, m: the heaviest shell's radius or more (the 203 mm and the heaviest bombs) throws pieces at the camera
  * (src/rules/battle.ts heaviestShellM: it follows the balance table). */
 const BIG_M = heaviestShellM(balance as unknown as Balance);
-/** The quality ladder's levels: the share of the pieces thrown. */
+/** The picture settings' levels: the share of the pieces thrown. */
 const SHARE = { full: 1, lite: 0.5, least: 0.25 } as const;
 /** The pieces' colours: metal (dark olive steel, burnt), wheel rubber, earth; and their smoke's. */
 const COLOUR = { metal: [0.11, 0.115, 0.09], burnt: [0.05, 0.045, 0.04], rubber: [0.03, 0.03, 0.03], earth: [0.2, 0.15, 0.1], smoke: [0.07, 0.065, 0.06] } as const;
@@ -246,7 +246,7 @@ export function debris(scene: THREE.Scene, heightAt: (x: number, y: number) => n
     ready,
     /** The pieces' smoke this frame (smoke.ts's loose puffs). */
     puffs: puffs as readonly LoosePuff[],
-    /** The detail drawn (the quality ladder's). */
+    /** The detail drawn (the picture settings'). */
     setLevel(l: keyof typeof SHARE) { share = SHARE[l]; },
     /** The debris of the hits `landed` and of the vehicles knocked out in `units`, at game time `time`, seen from
      * `camera`; `isPaused`: no near miss is thrown. */

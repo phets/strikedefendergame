@@ -1,0 +1,37 @@
+/**
+ * The picture's settings held (a video game; src/render/look/quality.ts; the owner, 2026-12-04: nothing changes the
+ * graphics by itself, a fresh install starts at the full look): the rung held stays through any frame times, its
+ * scale with it, until it is set.
+ *
+ * @module
+ */
+import { describe, expect, it } from 'vitest';
+import { qualityHolder, RUNGS } from '../../src/render/look/quality';
+
+/** A holder and the rungs and scales it put into the picture. */
+function holder(start?: number) {
+  const put: { k: number; scale: number }[] = [];
+  return { h: qualityHolder((_r, scale, k) => { put.push({ k, scale }); }, start), put };
+}
+
+describe('the picture\'s settings held', () => {
+  it('starts at the full look and puts it into the picture at once', () => {
+    const { h, put } = holder();
+    expect(h.state().rung).toBe(0);
+    expect(put).toEqual([{ k: 0, scale: RUNGS[0]!.scale }]);
+  });
+  it('never moves by itself: far too slow frames and fast ones change neither the rung nor its scale', () => {
+    const { h, put } = holder();
+    for (let k = 0; k < 600; k++) h.frame(k % 50 === 0 ? 1400 : 80);
+    for (let k = 0; k < 600; k++) h.frame(5);
+    expect(h.state()).toMatchObject({ rung: 0, scale: RUNGS[0]!.scale });
+    expect(put).toHaveLength(1);
+  });
+  it('moves only when set, and puts the same back on reapply', () => {
+    const { h, put } = holder();
+    h.set(3);
+    h.reapply();
+    expect(put.slice(1)).toEqual([{ k: 3, scale: RUNGS[3]!.scale }, { k: 3, scale: RUNGS[3]!.scale }]);
+    expect(h.state().rung).toBe(3);
+  });
+});

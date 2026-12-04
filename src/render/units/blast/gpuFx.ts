@@ -54,7 +54,7 @@ export interface ParticleSpec {
 export const MAX_FX = 128;
 
 /** The shared uniforms: the game time, s; metres per pixel at 1 m from the camera; the share of a thinning layer's
- * particles drawn (the quality ladder's). */
+ * particles drawn (the picture settings'). */
 export const fxTime = uniform(0), fxPerPx = uniform(0.001), fxShare = uniform(1);
 /** The turn on the screen, rad, that brings a baked sheet's light (tools/fxBench.mjs bake: lit from the card's upper left,
  * (-0.55, 0.75)) round to where the scene's sun is on the screen this frame. A card turned by it (and a small jitter of

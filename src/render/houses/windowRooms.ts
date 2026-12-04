@@ -23,7 +23,7 @@ type V = THREE.Node<'vec3'>;
 // (Dim: a room seen from the sunny street is far darker than the street.)
 const ROOM = { depth: 3.2, back: [0.1, 0.085, 0.065], side: [0.065, 0.055, 0.045], floor: [0.035, 0.026, 0.018], ceiling: [0.13, 0.12, 0.105], curtain: 0.55 } as const;
 
-/** Whether the rooms are drawn (the quality ladder's low rungs leave the pane's own picture: src/render/look/quality.ts). */
+/** Whether the rooms are drawn (the picture settings' low rungs leave the pane's own picture: src/render/look/quality.ts). */
 export const ROOMS_ON = uniform(1);
 
 /** The colour seen through a window's glass, as much as `glassy` (0..1, soft at the glass's edge), over `pane` (the
