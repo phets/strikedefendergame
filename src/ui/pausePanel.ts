@@ -36,8 +36,8 @@ export interface PauseActions {
   setVolume(v: number): void;
   isMuted(): boolean;
   setMuted(isMuted: boolean): void;
-  /** The picture's level chosen (0 low, 1 medium, 2 high), or null while the game chooses by itself. */
-  level(): number | null;
+  /** The picture's level chosen (0 low, 1 medium, 2 high). */
+  level(): number;
   setLevel(level: number): void;
   /** Holds the game (the panel opening) and lets it run (go on). */
   hold(): void;

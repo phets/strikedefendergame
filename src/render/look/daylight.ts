@@ -228,7 +228,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(AO.share).add(1 - AO.share)).add(glare.light));
   // (The plain chain's picture, and its depth, may be drawn below the canvas's size: `lowScale` of it.)
   const lowScale = uniform(1);
-  // The plain chain (the quality ladder's low rungs, quality.ts): the scene alone, graded; no normals or motion
+  // The plain chain (the picture settings' low rungs, quality.ts): the scene alone, graded; no normals or motion
   // written, no occlusion, no TRAA.
   const plainPass = pass(scene, camera), plain = plainPass.getTextureNode('output'), plainDepth = marks ? plainPass.getTextureNode('depth') : null;
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);

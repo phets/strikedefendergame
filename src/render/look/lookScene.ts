@@ -245,11 +245,11 @@ export interface LookScene {
   /** The marks in the world (the day's chain only): their layer and the last pass's numbers. */
   marks?: { layer: MarkLayer; u: MarkUniforms };
   /** The near ground (grass and stalks round the camera), if drawn; the day's post chain, if any (its occlusion and TRAA
-   * switched by the quality ladder). */
+   * switched by the picture settings). */
   near?: NearGround;
   /** The scene's parts by name: ground, trees, hull, far, houses, hedges, near. */
   parts: Record<string, THREE.Object3D[]>;
-  /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the quality ladder's low rungs. */
+  /** The ground drawn plain (baked from above) or in full, and the houses plain or in full (`houses`, the ground's by default): the picture settings' low rungs. */
   setGroundLite(on: boolean, houses?: boolean): void;
   /** The plain ground baked ahead, its shader built by the GPU's compiler in the background (else baked at the first
    * setGroundLite, in one frame: 1.4 s at a laptop rung on the 5080, its pipeline made at once). */
@@ -320,7 +320,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
   const hullFrom = uniform(BANDS.standIn);
   const grid = { ...area.grid, ...decodeGrid(area.grid, gridRaw) };
   await s.step?.();
-  /** The scene's parts by name (the quality ladder's measure hides them one by one: ?hide=). */
+  /** The scene's parts by name (the picture settings' measure hides them one by one: ?hide=). */
   const parts: Record<string, THREE.Object3D[]> = { ground: [ground] };
   const houseMats: { mesh: THREE.Mesh; full: THREE.Material; plain: THREE.Material }[] = [];
   const overlay = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50) };
@@ -489,7 +489,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     parts.houses = [v.group];
     // The pieces the lowest rung leaves out (quality.ts): the wall-foot kit and the chimneys.
     parts.wallfoot = v.group.children.filter(o => o.name === 'wallfoot' || o.name === 'chimneys');
-    // Each house mesh's material and its plain twin (houseMaterial.ts), for the quality ladder.
+    // Each house mesh's material and its plain twin (houseMaterial.ts), for the picture settings.
     v.group.traverse(o => { const m = o as THREE.Mesh, mt = m.material as THREE.Material | undefined; if (m.isMesh && mt?.userData.plain) houseMats.push({ mesh: m, full: mt, plain: mt.userData.plain as THREE.Material }); });
     parts.hedges = [hg];
     Object.assign(info, { houses: v.counts, houseTriangles: v.triangles });
@@ -579,7 +579,7 @@ export async function lookScene(renderer: THREE.WebGPURenderer, s: PatchStep): P
     renderer.setRenderTarget(was);
     renderer.shadowMap.enabled = shadows;
   };
-  /** The ground drawn plain (the quality ladder's low rungs): its colour baked once from above into a texture, then a
+  /** The ground drawn plain (the picture settings' low rungs): its colour baked once from above into a texture, then a
    * plain lit material reading it (on a weak device the full ground's eight layers, fields and edges were its largest
    * cost); `false` puts the full material back. */
   let full: THREE.Material | null = null, lite: THREE.MeshStandardNodeMaterial | null = null;

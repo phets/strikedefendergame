@@ -251,7 +251,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       }
       fires.sort((a, b) => a.dist - b.dist);
       // (A light without a fire is dark, not hidden: the scene's set of lights never changes in play, since a change
-      // rebuilds every lit material's shader, a freeze of seconds; only the quality ladder's rung sets how many there are.)
+      // rebuilds every lit material's shader, a freeze of seconds; only the picture settings' rung sets how many there are.)
       lights.forEach((l, k) => { const f = k < lightCount ? fires[k] : undefined; l.intensity = f ? FIRE.strength * f.heat : 0; if (f) l.position.set(f.x, f.z, -f.y); });
       mesh.count = shadows.count = n;
       glows.count = g;
@@ -262,7 +262,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       uploadUsed(flat.getAttribute('aShade') as THREE.InstancedBufferAttribute, n);
       uploadUsed(glowGeo.getAttribute('aGlow') as THREE.InstancedBufferAttribute, g);
     },
-    /** The quality ladder's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
+    /** The picture's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
      * the puffs cast shadows on the ground. */
     setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach((l, k) => { l.visible = k < lightCount; }); shadows.visible = q.shadows; },
     dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geo, flat, glowGeo]) o.dispose(); for (const o of [mat, shadowMat, glowMat]) o.dispose(); },

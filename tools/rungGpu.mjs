@@ -4,7 +4,7 @@
 // for each query given.
 //
 //   node tools/rungGpu.mjs <out json> [WxH, 1920x1080] [mission, geisa-1] <query> [query ...]
-//   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-1 rung=5 rung=5&probe=X
+//   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-1 rung=5 rung=6
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

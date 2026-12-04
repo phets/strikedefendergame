@@ -24,7 +24,7 @@
  * 6. **the camera**: a shake by size and distance (`shake`) and a zoom punch (`punch`), none while paused.
  *
  * A gun's hits keep their own sprites here (a fountain, a spark burst, a small fireball, ricochets, a low dust plume).
- * Levels (the quality ladder, lookView.ts): `full` everything; `lite` (the laptop's rungs: no glare, the plain chain)
+ * Levels (the picture's settings, lookView.ts): `full` everything; `lite` (the laptop's rungs: no glare, the plain chain)
  * the blasts' thinning layers at half their particles, no debris streaks, no embers or ground fires of a gun's or a
  * wreck's, half the smoke; `least` (the lowest rung) the blasts' core, fireball, sparks, crown and column only, a
  * gun's flash, core, halo and few layers, the dip and the camera. Everything pooled; the blasts' particles worked out
@@ -363,7 +363,7 @@ export function booms(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     punch: () => punch,
     /** How deep the picture dips darker for the flashes this frame, 0 to 1. */
     dip: () => dip,
-    /** The detail drawn (the quality ladder's). */
+    /** The detail drawn (the picture settings'). */
     setLevel(l: BoomLevel) { level = l; fx.setLevel(l); },
     /** The blasts of the hits `landed` and of the vehicles knocked out in `units`, at game time `time`, seen from
      * `camera` (`isPaused`: no shake nor punch); `gunStarts` where the gun lines being fired start (gunFire.ts). */
