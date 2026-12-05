@@ -17,7 +17,7 @@ import type { UnitPose } from '../standin/units';
 export interface HurtCuts { smokeBelow: number; burnBelow: number }
 
 /** What a hurt vehicle shows. */
-export type HurtStage = 'none' | 'smoking' | 'burning';
+type HurtStage = 'none' | 'smoking' | 'burning';
 
 /** The cut points when the balance has none. */
 export const HURT_CUTS: HurtCuts = { smokeBelow: 0.99, burnBelow: 0.35 };

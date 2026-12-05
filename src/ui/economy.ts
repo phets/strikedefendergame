@@ -13,7 +13,7 @@ import { catchBox } from './pane';
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** What drawing the money loop needs of the page. */
-export interface EconomyContext {
+interface EconomyContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   view(): { w: number; h: number };

@@ -34,7 +34,7 @@ export interface Strip { name: string; u0: number; u1: number; v0: number; v1: n
 /** An opening of the trim sheet (trim.json `openings`). */
 export interface Opening { name: string; u0: number; u1: number; v0: number; v1: number; widthMetres: number; heightMetres: number }
 /** A strip's tints (trim.json `tints`). */
-export interface Tints { baseMean: number[]; palette: number[][] | string; weights?: number[] }
+interface Tints { baseMean: number[]; palette: number[][] | string; weights?: number[] }
 /** What the shapes read of trim.json. */
 export interface Trim { strips: Strip[]; openings: Opening[]; tints: Record<string, Tints | string> }
 
@@ -211,10 +211,10 @@ function tintOf(trim: Trim, name: string, rnd: () => number): number[] {
 }
 
 /** The houses' levels: `near`, every detail; `far` (the LOD plan's far level, about a quarter of the triangles, for a
- * house under FAR_LEVEL_PX.houses on the screen, src/render/farForced.ts), the same walls, roofs, overhangs and fascias, built from the same
+ * house small on the screen, src/render/farForced.ts), the same walls, roofs, overhangs and fascias, built from the same
  * seeded draws so nothing moves between the two, without the openings, the plinth's bands, the verges, the ridge caps,
  * the dormers and roof windows; each wall one quad from the skirt to the eaves. */
-export type HouseLevel = 'near' | 'far';
+type HouseLevel = 'near' | 'far';
 
 /** The shapes of every footprint in `list` (the module comment). */
 export function houseShapes(list: readonly Footprint[], trim: Trim, seed = 1985, groundAt?: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, level: HouseLevel = 'near'): Shapes {
@@ -501,7 +501,7 @@ const CELL = 0.5, WING_MIN = 12, WING_COVER = 0.88;
  * with its own roof (their roofs meet as real wings' do): the outline rasterised in its oriented box's frame, the
  * largest rectangle of inside cells taken, then the next, while they add WING_MIN m²; null if they cover less than
  * WING_COVER of it (then it keeps its outline under a flat roof). */
-export function wings(r: ArrayLike<number>, box: ReturnType<typeof orientedBox>): ReturnType<typeof orientedBox>[] | null {
+function wings(r: ArrayLike<number>, box: ReturnType<typeof orientedBox>): ReturnType<typeof orientedBox>[] | null {
   const { cx, cy, ux, uy } = box, nx = Math.max(1, Math.round(box.length / CELL)), ny = Math.max(1, Math.round(box.width / CELL));
   if (nx * ny > 40000) return null;
   const sx = box.length / nx, sy = box.width / ny, m = r.length / 2, inside = new Uint8Array(nx * ny);

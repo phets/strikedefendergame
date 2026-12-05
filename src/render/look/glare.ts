@@ -22,7 +22,7 @@ import { glowOf } from '../units/blast/gpuFx';
 
 /** The bloom's strength, its radius (0 to 1), the light below which nothing blooms (linear luminance); how much
  * saturation fire gets back after AgX; the glow at which it is all given back. */
-export const GLARE = { strength: 0.55, radius: 0.2, threshold: 0.5, resaturate: 1, full: 0.45 } as const;
+const GLARE = { strength: 0.55, radius: 0.2, threshold: 0.5, resaturate: 1, full: 0.45 } as const;
 
 /** What the scene pass writes to its `glow` attachment for each material: an effect's light, or nothing that covers
  * by the material's alpha. */

@@ -14,7 +14,7 @@
 import { playClip } from './clips';
 
 /** The beat's moments, s from the event (the UI's `detail.beat`; room.ts UNLOCK). */
-export interface UnlockBeat { lock: readonly [number, number]; lamp: readonly [number, number]; sheet: readonly [number, number]; board: number }
+interface UnlockBeat { lock: readonly [number, number]; lamp: readonly [number, number]; sheet: readonly [number, number]; board: number }
 
 /** The beat as room.ts UNLOCK has it, when the event carries none. */
 export const UNLOCK_BEAT: UnlockBeat = { lock: [0.15, 0.8], lamp: [0.35, 1.45], sheet: [0.9, 1.9], board: 3.2 };

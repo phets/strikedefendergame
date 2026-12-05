@@ -14,19 +14,19 @@ import { gltfLoader } from '../look/ktx2';
 import { hideFarLevels, isInsideRing } from './summit';
 
 /** A model of landmarks: its file in packed/, its root node's name, and the root's place in the area's frame, m. */
-export interface LandmarkSet { file: string; root: string; origin: { x: number; y: number } }
+interface LandmarkSet { file: string; root: string; origin: { x: number; y: number } }
 /** The Martini-Kirche of Sankt Andreasberg and its bell tower (3D Models' #384: 51.7094996 N, 10.5192144 E, by the
  * harz-1985 frame round 51.78 N, 10.59 E). */
-export const ANDREASBERG: LandmarkSet = { file: 'landmarks/andreasberg_church.glb', root: 'martinikirche', origin: { x: -4875.11, y: -7848.07 } };
+const ANDREASBERG: LandmarkSet = { file: 'landmarks/andreasberg_church.glb', root: 'martinikirche', origin: { x: -4875.11, y: -7848.07 } };
 /** The patches that have such landmarks, by name. */
 export const LANDMARK_SETS: Readonly<Record<string, LandmarkSet>> = { 'patch-andreasberg': ANDREASBERG };
 
 /** One landmark placed: its name, its middle in the area's frame (m) and the object standing. */
-export interface PlacedLandmark { name: string; x: number; y: number; object: THREE.Object3D }
+interface PlacedLandmark { name: string; x: number; y: number; object: THREE.Object3D }
 
 /** A landmark's mark: its name, its middle and its outline (the convex hull of its model seen from above), the area's
  * frame, m. */
-export interface LandmarkMark { name: string; x: number; y: number; hull: [number, number][] }
+interface LandmarkMark { name: string; x: number; y: number; hull: [number, number][] }
 
 /** Whether the map building of outline `ring` (x, y pairs, m) is one a landmark stands in place of: it holds the
  * landmark's middle, or it overlaps the landmark's outline (a corner of either inside the other: a house drawn into the
@@ -40,7 +40,7 @@ export function isReplaced(ring: ArrayLike<number>, marks: readonly LandmarkMark
 }
 
 /** The convex hull of `points` ([x, y]), counter-clockwise (Andrew's monotone chain). */
-export function convexHull(points: readonly (readonly [number, number])[]): [number, number][] {
+function convexHull(points: readonly (readonly [number, number])[]): [number, number][] {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cross = (o: readonly number[], a: readonly number[], b: readonly number[]) => (a[0]! - o[0]!) * (b[1]! - o[1]!) - (a[1]! - o[1]!) * (b[0]! - o[0]!);
   const half = (list: typeof p) => { const h: (readonly [number, number])[] = []; for (const q of list) { while (h.length >= 2 && cross(h[h.length - 2]!, h[h.length - 1]!, q) <= 0) h.pop(); h.push(q); } h.pop(); return h; };
   return p.length < 3 ? p.map(q => [q[0], q[1]]) : [...half(p), ...half([...p].reverse())].map(q => [q[0], q[1]]);

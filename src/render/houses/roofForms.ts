@@ -22,7 +22,7 @@ import type { Opening, Strip } from './houseShapes';
 
 /** What the forms draw with: a planar polygon (points in the area's frame, z up) on a strip, its normal, its direction
  * along the strip and each point's metres along and up it. */
-export interface Drawer {
+interface Drawer {
   poly(points: number[][], normal: number[], along: number[], strip: Strip | Opening, sh: number[][], isRoof: boolean, isOpening?: boolean): void;
 }
 
@@ -34,7 +34,7 @@ const unit = (a: number[]) => { const l = Math.hypot(a[0]!, a[1]!, a[2]!) || 1; 
 
 /** A planar polygon drawn on `strip`: a roof facing up, a wall facing `outward`; its strip level along the plane and
  * running up it (each point's place: metres along, metres up from the plane's lowest point, plus `up0`). */
-export function plane(d: Drawer, pts: number[][], strip: Strip, isRoof: boolean, outward?: number[], up0 = 0): void {
+function plane(d: Drawer, pts: number[][], strip: Strip, isRoof: boolean, outward?: number[], up0 = 0): void {
   let n = unit(cross(sub(pts[1]!, pts[0]!), sub(pts[2]!, pts[0]!)));
   if ((isRoof && n[2]! < 0) || (!isRoof && outward && dot(n, outward) < 0)) n = n.map(v => -v);
   // Level along the plane (horizontal), and up it.
@@ -49,7 +49,7 @@ export function plane(d: Drawer, pts: number[][], strip: Strip, isRoof: boolean,
 }
 
 /** The box's frame: a point at `s` along its length, `t` across, height `z`. */
-export type Frame = (s: number, t: number, z?: number) => number[];
+type Frame = (s: number, t: number, z?: number) => number[];
 
 /** A roof over a box with hipped or half-hipped ends (instead of roofOf's gable): eaves at `eaves` over the box's
  * length `L` and width `W`, ridge `rise` over them, overhanging `out` m; `half` the share of the rise the gable keeps
@@ -118,7 +118,7 @@ export function dormer(d: Drawer, wall: Strip, roof: Strip, G: Frame, o: { s: nu
 
 /** An opening's picture as a pane `w` × `h` m centred at the foot `c` (its bottom edge's middle), facing `n`: upright on a
  * wall, along the slope on a roof. */
-export function pane(d: Drawer, picture: Opening, c: number[], n: number[], w: number, h: number): void {
+function pane(d: Drawer, picture: Opening, c: number[], n: number[], w: number, h: number): void {
   let along = unit(cross([0, 0, 1], n));
   if (Math.hypot(along[0]!, along[1]!) < 1e-6) along = [1, 0, 0];
   const up = cross(n, along), P = (a: number, b: number) => c.map((v, k) => v + along[k]! * a + up[k]! * b);

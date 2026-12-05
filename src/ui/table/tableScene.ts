@@ -43,7 +43,7 @@ import type { TreeView } from '../../rules/trees';
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
 /** The start key's size and place (x, z) on the table, m. */
-export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
+const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 /** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
  * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
 const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;

@@ -40,20 +40,20 @@ export type Wrecks = Record<number, number>;
 
 /** When a building fell (game time, s) and the point of the burst that brought it down, m; x and y are null when the
  * enemy's fire wore it down (no burst to throw it from). */
-export interface Fall { t: number; x: number | null; y: number | null }
+interface Fall { t: number; x: number | null; y: number | null }
 
 /** The buildings fallen so far, by index (a battle's `fallen`). */
 export type Fallen = Record<number, Fall>;
 
 /** When a building crossed each stage before its fall (its hit points left below `damaged`, then below `burning`, of
  * BuildingsSpec), and the burst that did it, as a Fall; a burst that crosses both records both at its time. */
-export interface Stages { damaged?: Fall; burning?: Fall }
+interface Stages { damaged?: Fall; burning?: Fall }
 
 /** The buildings' stages so far, by index (a battle's `staged`). */
 export type Staged = Record<number, Stages>;
 
 /** Where a battle keeps its buildings' stages, and the thresholds that set them (src/balance.json `buildings`). */
-export interface StageBook { staged: Staged; spec: BuildingsSpec }
+interface StageBook { staged: Staged; spec: BuildingsSpec }
 
 /** Where a battle records its buildings' stages, and its table's thresholds (none when the table has no buildings). */
 export const stageBookOf = (s: { staged?: Staged; cfg: { buildings?: BuildingsSpec } }): StageBook | undefined =>
@@ -73,7 +73,7 @@ function markStages(book: StageBook | undefined, st: Structure, before: number, 
 const maps = new WeakMap<readonly Structure[], Map<number, Structure>>();
 
 /** The buildings of `list` by index. */
-export function structureMap(list: readonly Structure[]): ReadonlyMap<number, Structure> {
+function structureMap(list: readonly Structure[]): ReadonlyMap<number, Structure> {
   let m = maps.get(list);
   if (!m) maps.set(list, (m = new Map(list.map(st => [st.index, st]))));
   return m;
@@ -107,10 +107,10 @@ export interface BlastRing { m: number; damage: number }
 export const WALL_SHARE = 0.7;
 
 /** How far the walls of `st` are from `p`, m (0 on its footprint). */
-export const wallsFrom = (st: Structure, p: XY): number => Math.max(0, Math.hypot(st.x - p.x, st.y - p.y) - st.reach * WALL_SHARE);
+const wallsFrom = (st: Structure, p: XY): number => Math.max(0, Math.hypot(st.x - p.x, st.y - p.y) - st.reach * WALL_SHARE);
 
 /** The damage blast `rings` does to a building whose walls are `m` metres off (0 beyond the last ring). */
-export const blastAt = (rings: readonly BlastRing[], m: number): number => rings.find(r => m <= r.m)?.damage ?? 0;
+const blastAt = (rings: readonly BlastRing[], m: number): number => rings.find(r => m <= r.m)?.damage ?? 0;
 
 /** A burst at `p` at time `t` on the buildings `list`: with a `blast` (a bomb's, by distance), each building takes the
  * ring its walls lie in; else each whose footprint the area (radius `radius`) reaches takes `damage` times the weapon's

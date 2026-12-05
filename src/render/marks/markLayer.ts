@@ -24,15 +24,17 @@ import { uploadRows, wholeData } from '../uploadUsed';
 /** The shapes' kinds (markNode.ts draws each). */
 export const KIND = { segment: 0, arc: 1, disc: 2, triangle: 3, rect: 4, outline: 5, glyph: 6, quad: 7, roof: 8, dome: 9 } as const;
 /** Texels a shape takes in the shapes' texture, and the texture's size (SHAPE_ROW shapes a row). */
-export const TEXELS = 5, SHAPE_ROW = 64, SHAPE_ROWS = 32;
+export const TEXELS = 5, SHAPE_ROW = 64;
+const SHAPE_ROWS = 32;
 /** The ground's tiles a side, and the screen's tile, px (TILES a side at most). */
 export const TILES = 64, TILE_PX = 32;
 /** The tiles' list of shapes: entries a row and rows. */
-export const LIST_ROW = 1024, LIST_ROWS = 64;
+export const LIST_ROW = 1024;
+const LIST_ROWS = 64;
 /** The most anchors a frame. */
 export const ANCHORS = 64;
 /** The ground's heights a side (the faint test under trees and roofs). */
-export const HEIGHTS = 512;
+const HEIGHTS = 512;
 /** The ground's field a side (the drop's warm and cold ground: near a free roof or not). */
 export const FIELD = 256;
 
@@ -51,7 +53,7 @@ export const FIELD = 256;
 export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; id?: string }
 
 /** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
-export interface Hatch { spacing: number; width: number; slant: number }
+interface Hatch { spacing: number; width: number; slant: number }
 
 /** A point, m (the ground) or px (the screen). */
 export interface Pt { x: number; y: number }
@@ -429,7 +431,7 @@ function distanceTo(s: Shape, q: Pt): number {
 }
 
 /** How far `q` is from the quadratic curve p (a, via, b), sampled at 33 points (the presses need no more). */
-export function quadDistance(p: readonly number[], q: Pt): number {
+function quadDistance(p: readonly number[], q: Pt): number {
   let best = Infinity;
   for (let k = 0; k <= 32; k++) {
     const t = k / 32, a = (1 - t) ** 2, m = 2 * t * (1 - t), b = t * t;

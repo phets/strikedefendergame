@@ -227,7 +227,7 @@ function drawPicture(m: { own: THREE.Scene; camera: THREE.Camera; picture: THREE
 }
 
 /** The stopwatch's model as loaded (loadStopwatch). */
-export type StopwatchModel = Awaited<ReturnType<typeof buildStopwatch>>;
+type StopwatchModel = Awaited<ReturnType<typeof buildStopwatch>>;
 
 /** The stopwatch `model` in `host`, acting on `clock` (`menu` opens the pause panel), listening for its keys until
  * `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */

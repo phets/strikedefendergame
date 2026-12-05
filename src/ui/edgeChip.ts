@@ -8,7 +8,7 @@
  */
 
 /** A box on the screen, CSS px. */
-export interface Box { left: number; top: number; right: number; bottom: number }
+interface Box { left: number; top: number; right: number; bottom: number }
 
 /** The box the chips keep out of (none: nothing over the edges). */
 let keepOut: Box | null = null;

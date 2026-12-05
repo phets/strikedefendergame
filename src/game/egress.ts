@@ -15,7 +15,7 @@ import { drawnFlight, drawnLag, gunOpensOf, passLookOf } from './drawnPass';
 /** How long an aircraft is drawn leaving after its pass ends, s. */
 export const EGRESS_S = 25;
 /** How long after its release an aircraft dispenses flares, for show, s: through its break. */
-export const BREAK_FLARES_S = 7;
+const BREAK_FLARES_S = 7;
 
 /** How far out, as a share of its reach, an anti-aircraft vehicle sets an aircraft coming in dispensing flares. */
 const FLARE_REACH = 1.3;

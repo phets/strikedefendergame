@@ -9,10 +9,7 @@
  */
 
 /** The features a GPU must have. */
-export const REQUIRED_FEATURES: readonly string[] = ['texture-compression-bc'];
-/** The features used where present: our own GPU timings, and indirect draws with a first instance (the trees' GPU
- * culling; without it, the CPU culls per chunk). */
-export const OPTIONAL_FEATURES: readonly string[] = ['timestamp-query', 'indirect-first-instance'];
+const REQUIRED_FEATURES: readonly string[] = ['texture-compression-bc'];
 
 /** The least each limit must be (WebGPU's own names). */
 export const REQUIRED_LIMITS: Readonly<Record<string, number>> = {
@@ -23,7 +20,7 @@ export const REQUIRED_LIMITS: Readonly<Record<string, number>> = {
 };
 
 /** What an adapter reports, as far as this reads it. */
-export interface AdapterReport { features: Iterable<string>; limits: Record<string, number> }
+interface AdapterReport { features: Iterable<string>; limits: Record<string, number> }
 
 /** What adapter `a` falls short of: each missing feature, and each limit below what the game needs (empty: it can
  * run the game). */

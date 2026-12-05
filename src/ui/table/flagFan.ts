@@ -16,11 +16,11 @@
 export const FAN = { cloth: 0.265, clothH: 0.1, picked: 1.35, lift: 0.83, pole: 0.2, step: 0.11, levels: 5 } as const;
 
 /** A flag as stood: its pennant to the right (1) or the left (-1), its pole's height step (0 the lowest). */
-export interface Stance { side: 1 | -1; level: number }
+interface Stance { side: 1 | -1; level: number }
 
 /** A flag stood, as the camera sees it (x across; y up the screen, its depth's lift added): its pole from its foot to
  * its top, its pennant's span. */
-export interface Stood { x: number; foot: number; top: number; x0: number; x1: number; y0: number; y1: number }
+interface Stood { x: number; foot: number; top: number; x0: number; x1: number; y0: number; y1: number }
 
 /** Flag `s`'s shape as the camera sees it, standing at (x, z) with that stance: as large as it is when picked (any flag
  * may be: SPIT picked hid SURF's pennant), its pennant's foot where it is when not. */

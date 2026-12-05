@@ -86,7 +86,6 @@ const LANDMARK_DIR = new URL('../../../packed/destruction/landmarks', import.met
  * trees.bin's variant order (tools/bake/trees.ts VARIANTS). */
 const TREE_FILES = ['spruce#0', 'spruce#1', 'beech#0', 'beech#1', 'oak#0', 'oak#1', 'apple#0'].map(v => { const [f, n] = v.split('#'); return `${new URL(`../../../packed/trees/${f}.glb`, import.meta.url).href}#${n}`; });
 
-
 /** The colour of each land class on the backdrop (the area's LAND codes). */
 const BACKDROP_COLOR: Record<number, number> = { 0: 0xb2b65e, 1: 0xc8b88a, 2: 0x2f4a2a, 3: 0x8d8a80, 5: 0x3c5a6e, 6: 0x3c5a6e, 7: 0x9c968a, 16: 0x3c5a6e };
 /** Farmland beyond the patch, field by field (cells of FIELD m, each its own): ripe grain, a green crop, ploughed soil,
@@ -195,7 +194,7 @@ export interface PatchStep {
 
 /** The look's scene over the patch: the ground made, lit and dressed with what `s` has (the look pages' steps, the
  * owner's preview, the game's look view), a camera, and one call that draws a frame with the step's post chain. */
-export interface LookScene {
+interface LookScene {
   scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; ground: THREE.Mesh; patch: PatchFile;
   /** The ground's height: the patch's nearest sample (the area's grid outside it), and the drawn surface, bilinear. */
   groundAt(x: number, y: number): number;

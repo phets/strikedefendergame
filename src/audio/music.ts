@@ -24,7 +24,7 @@ const CHORDS: readonly (readonly number[])[] = [[0, 3, 7], [-2, 2, 5], [-5, -2, 
 const OSTINATO: readonly (number | null)[] = [0, 0, 12, 0, 7, 0, 12, 0, 0, 0, 10, 0, 7, 0, 3, 5];
 
 /** The mood: 0 calm to 1 the worst. */
-export interface Mood { danger: number }
+interface Mood { danger: number }
 
 /** The score, playing into `out`. */
 export class Music {

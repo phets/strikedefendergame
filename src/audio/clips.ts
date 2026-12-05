@@ -44,7 +44,7 @@ export function takesOf(ctx: BaseAudioContext, prefix: string): AudioBuffer[] {
 }
 
 /** Where take `buf`'s sound begins, s: the first 10 ms whose level reaches a tenth of its peak. */
-export function onsetOf(buf: AudioBuffer): number {
+function onsetOf(buf: AudioBuffer): number {
   const known = ONSETS.get(buf);
   if (known !== undefined) return known;
   const x = buf.getChannelData(0), w = Math.max(1, Math.round(buf.sampleRate * 0.01));

@@ -46,4 +46,4 @@ export async function deskModel(id: string, length: number): Promise<THREE.Group
   return g;
 }
 /** Each packed model's URL by its id (an aircraft's, or the guns m102 and m110). */
-export const MODELS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m102.glb', '../../../packed/vehicles/m110.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));
+const MODELS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>(['../../../packed/aircraft/*.glb', '../../../packed/vehicles/m102.glb', '../../../packed/vehicles/m110.glb'], { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.replace(/^.*\/|\.glb$/g, ''), url]));

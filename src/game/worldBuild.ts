@@ -48,10 +48,10 @@ export interface WorldPart<T, R> {
 }
 
 /** The parts of a world whose built parts are `R`, in the order they are built. */
-export type WorldParts<R> = { [K in keyof R]: WorldPart<R[K], R> };
+type WorldParts<R> = { [K in keyof R]: WorldPart<R[K], R> };
 
 /** A world being built from parts: the stage's World, with its parts once built and how far it has got. */
-export interface PartsWorld<R> extends World {
+interface PartsWorld<R> extends World {
   /** The parts built (all of them once `ready` has settled). */
   parts(): Partial<R>;
   /** The share of the build done, 0 to 1 (by the parts' weights). */

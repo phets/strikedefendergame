@@ -13,7 +13,7 @@
 import { isDown, type AssetSpec, type Battle } from './battle';
 
 /** Where a unit is in its turnaround (rearmOf). */
-export type Turnaround = 'ready' | 'away' | 'turning' | 'rearming' | 'down';
+type Turnaround = 'ready' | 'away' | 'turning' | 'rearming' | 'down';
 
 /** A unit's turnaround now: its state; its rounds now and when full; while rearming, the share of the rearm done (0 to
  * 1, else 1 when ready, 0 otherwise); when it is back on the shelf (game time, s: its pass's end while away, else now

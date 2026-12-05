@@ -16,7 +16,7 @@ import { offset, outlineOf, type Laid, type XY } from '../rules/pattern';
 import { appear, type MarkStyle } from './marks';
 
 /** What the call's marks need of the view: a ground point on the screen, the ground's height, the metres a px covers. */
-export interface CallContext {
+interface CallContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   metresPerPx(p: { x: number; y: number; z: number }): number;
@@ -24,7 +24,7 @@ export interface CallContext {
 
 /** A call to draw: as laid, where each hit is aimed, its weapon, its strength (1 drawn, the style's `pending` once
  * ordered), and its key (its appearing is kept by it: src/ui/marks.ts appear). */
-export interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string;
+interface CallMark { laid: Laid; aims: readonly XY[]; weapon: WeaponSpec; alpha: number; key: string;
   /** The preview under the pointer before any press: a sketch in the style's `call.previewRgb`, its edge half as wide again on a pale under-stroke, its fill a third. */
   isMuted?: boolean }
 
@@ -34,7 +34,7 @@ const HATCH_SHARE = 0.16;
 const BAND_PX = 11;
 
 /** The area a lane covers: the pattern's own outline, else a band `half` m either side of its line, round at its ends. */
-export function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
+function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
   const own = outlineOf(w.pattern, laid);
   if (own) return own;
   const end = offset(laid.start, laid.heading, laid.length, 0), cap = (at: XY, from: number) => Array.from({ length: 9 }, (_, j) => { const t = ((from + j * 22.5) * Math.PI) / 180; return offset(at, laid.heading, Math.cos(t) * half, Math.sin(t) * half); });

@@ -69,7 +69,7 @@ const PICTURE = 256, STAND_IN_LIGHT = band('standInLight', 1.3);
 const CROWN_LIFT = band('crownLift', 0.9);
 
 /** How many trees each band drew at the last rebuild, and in all. */
-export interface ForestStats { near: number; middle: number; middleFar: number; standIn: number; total: number; chunks: number }
+interface ForestStats { near: number; middle: number; middleFar: number; standIn: number; total: number; chunks: number }
 
 /** The forest: what to add to the scene, `update` (the lists for the camera), and the counts. */
 export interface Forest { group: THREE.Group; update(camera: THREE.PerspectiveCamera): void; stats: ForestStats; bands: { near: number; middle: number; middleFar: number; standIn: number };

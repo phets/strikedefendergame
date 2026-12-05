@@ -10,7 +10,7 @@
 /** A land class, as the old repository's shipped grid codes it (its terrain/types.ts Face). */
 export const LAND = { grass: 0, farm: 1, forest: 2, rock: 3, snow: 4, lake: 5, sea: 6, urban: 7, runway: 8, scree: 9, shrub: 10, bare: 11, wetland: 12, moss: 13, apron: 14, cut: 15, pond: 16 } as const;
 /** A land class's code (LAND). */
-export type LandCode = (typeof LAND)[keyof typeof LAND];
+type LandCode = (typeof LAND)[keyof typeof LAND];
 
 /** A road, as a line of points in the area's frame, m. Roads meeting share an end point. */
 export interface Road { id: string; kind: 'major' | 'minor' | 'track'; width: number; pts: [number, number][] }

@@ -22,7 +22,7 @@ import type { Column, ColumnVehicle } from '../game/columns';
 import type { XY } from '../rules/pattern';
 
 /** What the marks need of the view. */
-export interface ColumnContext {
+interface ColumnContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   metresPerPx(p: { x: number; y: number; z: number }): number;
@@ -34,7 +34,7 @@ export interface ColumnContext {
 export interface ColumnAim { inside(p: XY): boolean; centre: XY; length: number; inS: number }
 
 /** The colours: the enemy's, a gun's, a missile's ("r,g,b"). */
-export interface ColumnInks { enemy: string; gun: string; missile: string }
+interface ColumnInks { enemy: string; gun: string; missile: string }
 
 /** The chevrons: size, gap and start past the head (px), how many; drawing: their spacing (px) and the seconds a
  * spacing flows, the slide out and back (ms); a column shorter than `few` px keeps two, shorter than `none` none. */

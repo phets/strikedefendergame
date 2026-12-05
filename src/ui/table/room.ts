@@ -11,7 +11,7 @@
  *   stutter), the sheet is pulled off, the paint sweeps across the plaster, the board's padlock goes.
  *
  * The chapter in play is the full table (tableScene.ts), set on its seat's frame (`place`); the others are far tables,
- * relief and paint only (relief.ts `reliefOf`), built after the room's first frame (`buildFar`). Round them the bunker:
+ * relief and paint only (relief.ts), built after the room's first frame (`buildFar`). Round them the bunker:
  * a ceiling with beams, cable trays, a status board and a clock, a radio desk, filing cabinets, the situation map on
  * the end wall, a red lamp by the door (roomKit.ts). Pure picture: the screen (tableScreen.ts) owns the camera, the
  * presses and the time.
@@ -32,7 +32,7 @@ import { chapterPlaces, TABLE } from './tableScene';
 import { steadyShadowPass } from '../../render/look/steadyShadowPass';
 
 /** The tables' spacing along the room, m; the back wall's z, the ceiling's height, m. */
-export const SPACING = 4.6;
+const SPACING = 4.6;
 const WALL_Z = -3.3, CEILING = 4.8;
 /** The lamps: where the shade hangs (y), their colour (the look's sun: the battle's light), power, cone (its half angle,
  * rad), penumbra and decay, every table's the same (the shadow lamp moved over the table in focus is one of them, so

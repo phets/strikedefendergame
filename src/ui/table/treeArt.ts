@@ -10,7 +10,7 @@ import { FACE, hasGlyph, INK, type Pen } from './tableArt';
 import type { LensLook } from './treeLook';
 
 /** The paths' colours (their chips). */
-export const PATH_INK = { a: INK.gold, b: '#7fb6e6' } as const;
+const PATH_INK = { a: INK.gold, b: '#7fb6e6' } as const;
 
 /** A lens's face: its node's pictogram in the glass's ink, the lamp's glint at its top left, its badge (a tick, a
  * padlock). */

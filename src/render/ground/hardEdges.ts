@@ -41,7 +41,7 @@ export function edgeTextures(p: PatchFile, roads: Uint8Array, water: Uint8Array)
 }
 
 /** What the ground's textures give the hard features: its soil, gravel, asphalt, grass and yard colours there. */
-export interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
+interface Surfaces { soil: V; gravel: V; asphalt: V; grass: V; yard: V }
 
 /** A stretch of road paint changed by the picture (bridgeSpans.ts): its ends (x, y, m, the area's frame) and half
  * width, m. */

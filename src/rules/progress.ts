@@ -10,10 +10,10 @@ import type { Chapter, OuterRules, Roster } from './chapter';
 import type { TreeState } from './trees';
 
 /** The save's format version; a save of another is not read. */
-export const PROGRESS_VERSION = 1;
+const PROGRESS_VERSION = 1;
 
 /** A mission played: won at least once, each star got, the most kill money earned in one play. */
-export interface MissionRecord { won: boolean; stars: boolean[]; bestKills: number }
+interface MissionRecord { won: boolean; stars: boolean[]; bestKills: number }
 
 /** The progress: and, by unit type, what the player has of its upgrade tree (src/rules/trees.ts; absent in a save
  * from before the trees: nothing bought). */
@@ -27,7 +27,7 @@ export interface Played { won: boolean; stars: boolean[]; kills: number; unspent
 export const newProgress = (start: readonly string[]): Progress => ({ version: PROGRESS_VERSION, currency: 0, unlocked: [...start], missions: {} });
 
 /** What a mission pays for a win and for each star, when its file sets it (src/rules/mission.ts `Mission.pay`). */
-export interface MissionPay { win: number; star: number }
+interface MissionPay { win: number; star: number }
 
 /** What a play of a mission pays (choice 4), against its record before. `everyRun`: a win pays every time, replays
  * too, its win and each star got (the mission's own amounts, `own`, or the chapter's); `A`: a first win's pay and each

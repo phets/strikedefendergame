@@ -49,7 +49,7 @@ export function stepAt(x: number, width: number): number {
 }
 
 /** How long a cap that throws the mission away must be held, ms. */
-export const HOLD_MS = 600;
+const HOLD_MS = 600;
 
 /** The arc that closes round a held cap. */
 const ARC = '<svg class="arc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/></svg>';

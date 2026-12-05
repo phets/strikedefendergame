@@ -9,13 +9,13 @@
 import type { CameraState, Xyz } from '../render/view';
 
 /** The speed of sound, m/s. */
-export const SOUND_M_PER_S = 343;
+const SOUND_M_PER_S = 343;
 
 /** The listener: the eye (the rules' frame, z up), the view's right on the ground (unit), and the point looked at. */
 export interface Ear { eye: Xyz; right: { x: number; y: number }; at: Xyz }
 
 /** How a point is heard: its distance, m; level 0 to 1; pan -1 to 1; the air's cutoff, Hz. */
-export interface Heard { distM: number; gain: number; pan: number; lowHz: number }
+interface Heard { distM: number; gain: number; pan: number; lowHz: number }
 
 /** The ear of camera `c`, the ground under it at `heightAt`. */
 export function earOf(c: CameraState, heightAt: (x: number, y: number) => number): Ear {
@@ -26,7 +26,7 @@ export function earOf(c: CameraState, heightAt: (x: number, y: number) => number
 }
 
 /** The air's cutoff at `distM`: open close by, a dull boom far off. */
-export const airLowHz = (distM: number): number => Math.max(300, 18000 * Math.exp(-distM / 2500));
+const airLowHz = (distM: number): number => Math.max(300, 18000 * Math.exp(-distM / 2500));
 
 /** How point `p` is heard by `ear`, at full level within `refM` of the eye. */
 export function heardAt(ear: Ear, p: Xyz, refM: number): Heard {

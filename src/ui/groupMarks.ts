@@ -22,7 +22,7 @@ import type { EnemyGroup } from './threat';
 import type { XY } from '../rules/pattern';
 
 /** What the marks need of the view. */
-export interface GroupContext {
+interface GroupContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   metresPerPx(p: { x: number; y: number; z: number }): number;

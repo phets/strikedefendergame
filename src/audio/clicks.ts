@@ -10,7 +10,7 @@
  */
 
 /** What a press sounds like: a card picked, a purchase pressed, refused, a tile or cap, or nothing. */
-export type Click = 'card' | 'buy' | 'refused' | 'tile' | null;
+type Click = 'card' | 'buy' | 'refused' | 'tile' | null;
 
 const SOUNDS: readonly string[] = ['card', 'buy', 'refused', 'tile'];
 

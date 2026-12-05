@@ -83,7 +83,7 @@ Three sessions were blocked this way (2026-11-26 and twice on 2026-11-29).
 | `threejs-fundamentals`, `-materials`, `-shaders`, `-animation`, `-geometry`, `-lighting`, `-textures`, `-loaders`, `-postprocessing`, `-performance`, `-interaction`, `-asset-pipeline` | Any three.js work. They target r186, the version here. **This game renders with WebGPU** (HOUSE-RULES 0), so their WebGPU and TSL sections apply. MERGE's note that they don't is MERGE's only. |
 | `merge-art-direction` | Generating images, textures or props (SINNON: its section 4; Gemini), and checking art before the owner sees it. This game's look is the painted sand table, not MERGE's cockpit kit. |
 | `merge-game-design` | Thinking through a mechanic before proposing it. This game's rule 7 still holds: no mechanic the owner didn't ask for. An idea goes to him as a question. |
-| `merge-code-style` | Its principles apply: zero allocations per frame, units in names, `@module` and `/** */` doc comments, verbs act and nouns look up. This repo's own lint (`npm run lint`) is the check. |
+| `merge-code-style` | Its principles apply: zero allocations per frame, units in names, `@module` and `/** */` doc comments, verbs act and nouns look up. This repo's own lint (`npm run lint`) is the check; it also refuses an `export` in `src/` that no other file imports (tools/unusedExports.mjs: un-export it, or delete it if nothing uses it). |
 | `anthropic-skills:built-in-browser` | Before the first use of the app's browser pane. |
 | `comfy:*` (`comfy:gen`, `comfy:comfyui-core`, ...) | ComfyUI work. |
 

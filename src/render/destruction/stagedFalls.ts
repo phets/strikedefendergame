@@ -19,9 +19,9 @@ import { ARCHETYPES, type Archetype, type BakeSize, type CollapsePiece } from '.
 import type { StagePose } from './houseStages';
 
 /** The hit's sides a bake is made for. */
-export const SIDES = ['f', 'b', 'l', 'r'] as const;
+const SIDES = ['f', 'b', 'l', 'r'] as const;
 /** A side of the hit. */
-export type Side = (typeof SIDES)[number];
+type Side = (typeof SIDES)[number];
 
 /** The staged bakes, by archetype and side. */
 export type StagedBakes = Record<Archetype, Record<Side, GLTF>>;

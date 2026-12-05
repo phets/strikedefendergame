@@ -47,7 +47,7 @@ export const SETTINGS: readonly Setting[] = [
 export interface Graphics { rung: Rung; stats: boolean }
 
 /** Where the choice is kept in this browser. */
-export const GRAPHICS_KEY = 'strike.graphics.v1';
+const GRAPHICS_KEY = 'strike.graphics.v1';
 
 /** The preset rung `k`'s settings (its name left out: the settings are the player's from then on). */
 export function presetOf(k: number): Rung {

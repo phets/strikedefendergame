@@ -54,7 +54,7 @@ const FIRE = { s: 25, fade: 15, puffs: 14, life: 8, rise: 6, from: 1.5, to: 9, d
 const smoothstepOf = (w: number) => w * w * (3 - 2 * w);
 
 /** A smoke screen as the picture is handed it (src/rules/smoke.ts Smoke): its centre, radius, when fired and until. */
-export interface Screen { x: number; y: number; radius: number; t: number; until: number }
+interface Screen { x: number; y: number; radius: number; t: number; until: number }
 /** A smoke screen's look: its puffs, their size (m, rising and full), how high the bank stands, m, how long it takes to
  * billow up and to thin away, s, a puff's roll, s, its density and its colour (linear: a white-grey, unlike the black
  * of a fire's column). */

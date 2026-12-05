@@ -20,7 +20,7 @@ import type { Ink, MarkLayer, Pt } from '../render/marks/markLayer';
 import type { XY } from '../rules/pattern';
 
 /** What the marks need of the view. */
-export interface DropContext {
+interface DropContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   metresPerPx(p: { x: number; y: number; z: number }): number;
@@ -34,10 +34,10 @@ export interface DropHouse { ring: ArrayLike<number>; centre: XY; roof: number; 
 export interface DropView { aims: XY[]; houses: (DropHouse | null)[]; isValid: boolean; reachable: DropHouse[] }
 
 /** The spec's colours. */
-export const DROP_INK = { blue: '74,138,216', rim: '120,180,255', line: '150,205,255', light: '234,244,255', canopy: '190,220,255', refused: '178,182,188', mast: '20,26,34' } as const;
+const DROP_INK = { blue: '74,138,216', rim: '120,180,255', line: '150,205,255', light: '234,244,255', canopy: '190,220,255', refused: '178,182,188', mast: '20,26,34' } as const;
 /** The lit house's own light (the lead's review of #277: lit like a house, warm, never the reachable rims' blue): its
  * spill on the ground, its roof's glow, its roof's lit edge. */
-export const LIT = { spill: '255,186,104', glow: '255,206,140', edge: '255,236,200' } as const;
+const LIT = { spill: '255,186,104', glow: '255,206,140', edge: '255,236,200' } as const;
 /** The canopy: its real span (m), its height of its width, the width under which it is drawn simplified, the least
  * width and height, px; the space over the pennant's top (px at L 1, least). */
 const DOME = { span: 9, high: 0.45, far: 40, least: { w: 30, h: 14 }, gap: 36, gapLeast: 10, pad: 3 } as const;

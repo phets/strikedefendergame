@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { boundingSphereInPieces, drain, vertexNormalsInPieces, type Pieces } from '../look/paced';
+import { boundingSphereInPieces, vertexNormalsInPieces, type Pieces } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { attribute, cos, normalize, transformNormalToView, float, floor, fract, int, luminance, mix, mx_cell_noise_float, mx_noise_float, positionWorld, select, sin, smoothstep, step, vec2, vec3, normalWorldGeometry } from 'three/tsl';
@@ -68,13 +68,8 @@ interface NetRoad { kind?: string; cls?: string; surface?: string; width?: numbe
 const ROAD_COLOR = { asphalt: [0.05, 0.05, 0.052], gravel: [0.2, 0.18, 0.15], earth: [0.16, 0.12, 0.08] } as const, ROAD_LIFT = 0.35, ROAD_EVERY = 10;
 
 /** The network's roads beyond the patch (the patch draws its own; they overlap in its outer BLEND m), as ribbons on the
- * far ground, their edges soft. */
-export function farRoads(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number): THREE.Mesh {
-  return drain(farRoadsInPieces(roads, grid, patch, surfaceAt));
-}
-
-/** `farRoads` in pieces (src/render/look/paced.ts): a yield every few dozen roads and through its bounds; out to `reach`
- * m round the patch's middle (REACH; the map room's relief bake, the whole area). */
+ * far ground, their edges soft. Built in pieces (src/render/look/paced.ts): a yield every few dozen roads and through
+ * its bounds; out to `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area). */
 export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, reach = REACH): Pieces<THREE.Mesh> {
   const height = farHeight(grid, patch, surfaceAt), outside = outsideOf(patch), b = patch.box, cx = b.x0 + b.size / 2, cy = b.y0 + b.size / 2;
   const pos: number[] = [], col: number[] = [], across: number[] = [], idx: number[] = [];
@@ -113,15 +108,11 @@ export function* farRoadsInPieces(roads: readonly NetRoad[], grid: FarGrid, patc
 }
 
 /** The area's grid as the far ground reads it. */
-export interface FarGrid { x0: number; y0: number; step: number; nx: number; ny: number; heights: Float32Array; classes: Uint8Array }
+interface FarGrid { x0: number; y0: number; step: number; nx: number; ny: number; heights: Float32Array; classes: Uint8Array }
 
 /** The far ground round `patch`, on the grid, drawn with the ground's colour textures `colors`; `surfaceAt` the patch's
- * drawn surface (bilinear; clamped to its box outside it). */
-export function farGround(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture): THREE.Mesh {
-  return drain(farGroundInPieces(grid, patch, surfaceAt, colors));
-}
-
-/** `farGround` in pieces (src/render/look/paced.ts): a yield every few rows and through its normals and bounds; out to
+ * drawn surface (bilinear; clamped to its box outside it). Built in pieces (src/render/look/paced.ts): a yield every
+ * few rows and through its normals and bounds; out to
  * `reach` m round the patch's middle (REACH; the map room's relief bake, the whole area), and over the patch too where
  * `isWhole` (the bake draws the whole area in this one paint). */
 export function* farGroundInPieces(grid: FarGrid, patch: PatchFile, surfaceAt: (x: number, y: number) => number, colors: THREE.DataArrayTexture, reach = REACH, isWhole = false): Pieces<THREE.Mesh> {

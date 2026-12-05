@@ -14,11 +14,9 @@ import { listenCamera } from '../../ui/camera';
 import type { CameraState } from '../view';
 import type { Place } from './patchFiles';
 
-export type { PatchStep };
-
 /** The three heights every step is pictured from: the camera's distance from Geisa's middle along its line of sight,
  * m, its angle above the ground, °, and its bearing from Geisa, ° from north. */
-export const VIEWS: Record<string, { dist: number; el: number; from: number; at?: { x: number; y: number } }> = {
+const VIEWS: Record<string, { dist: number; el: number; from: number; at?: { x: number; y: number } }> = {
   high: { dist: 1500, el: 35, from: 200 },
   mid: { dist: 300, el: 30, from: 210 },
   treetop: { dist: 260, el: 5, from: 225 },
@@ -46,7 +44,7 @@ export const VIEWS: Record<string, { dist: number; el: number; from: number; at?
 
 /** The views of the full-area measure: over the area's densest wood (95 % forest within 2 km), from treetop height
  * and from 500 m, and from the highest camera (about 3 km up). */
-export const AREA_VIEWS: typeof VIEWS = {
+const AREA_VIEWS: typeof VIEWS = {
   areaWood: { dist: 300, el: 12, from: 250, at: { x: 5900, y: -7876 } },
   areaHill: { dist: 1200, el: 25, from: 250, at: { x: 5900, y: -7876 } },
   areaHigh: { dist: 4000, el: 50, from: 200, at: { x: GEISA.x, y: GEISA.y } },
@@ -61,7 +59,7 @@ export const AREA_VIEWS: typeof VIEWS = {
  * check, 2026-11-30) round the Brocken's summit (the area frame's m: tools/bake/areas/harz-1985.json, named.json): the
  * play camera at 300, 800 and 1,500 m up over the summit, the summit road's hairpins down to Schierke from 300 m, the
  * Ecker valley up from below its dam, and Torfhaus's view east over the moor to the summit. */
-export const PLACE_VIEWS: Readonly<Record<string, typeof VIEWS>> = {
+const PLACE_VIEWS: Readonly<Record<string, typeof VIEWS>> = {
   'harz-1985': {
     play300: { dist: 424, el: 45, from: 200, at: { x: 1766, y: 2129 } },
     play800: { dist: 1131, el: 45, from: 200, at: { x: 1766, y: 2129 } },

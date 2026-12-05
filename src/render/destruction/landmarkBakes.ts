@@ -29,7 +29,7 @@ export const LANDMARK_BAKES: Readonly<Record<string, Readonly<Record<string, str
 /** Each bake's broken stone, its cut faces' colour (linear): the landmark's own (Geisa's red-brown sandstone, the
  * Martini-Kirche's timber and plaster, the Brocken's dark boards and grey granite and concrete), so its rubble reads as
  * it; the rest a grey-brown. */
-export const LANDMARK_CORE: Readonly<Record<string, readonly [number, number, number]>> = {
+const LANDMARK_CORE: Readonly<Record<string, readonly [number, number, number]>> = {
   'geisa-church': [0.2, 0.11, 0.08], 'andreasberg-church': [0.42, 0.36, 0.24], 'brocken-station': [0.19, 0.19, 0.2], 'brocken-post': [0.3, 0.29, 0.27],
   'brocken-weather': [0.12, 0.085, 0.065], 'brocken-moschee': [0.1, 0.09, 0.08], 'brocken-wolkenhaeuschen': [0.2, 0.2, 0.2], 'brocken-oldtower': [0.14, 0.085, 0.06],
   // (The new tower's and the station's grey concrete; the mast's steel.)
@@ -68,7 +68,7 @@ const UNDER = 5000;
 /** The landmark's own material for its fall: the standing model's material of the bake's name (the level the bake was
  * cut from: Geisa's file holds three), else its first; sooted toward its middle (`at`, x, y in the area's frame) within
  * `reach` m, as a fallen house is (collapsePaint.ts). */
-export function sootedOwn(object: THREE.Object3D, name: string, at: { x: number; y: number }, reach: number): THREE.Material | null {
+function sootedOwn(object: THREE.Object3D, name: string, at: { x: number; y: number }, reach: number): THREE.Material | null {
   let byName: THREE.Material | null = null, first: THREE.Material | null = null;
   object.traverse(o => {
     const m = o as THREE.Mesh;

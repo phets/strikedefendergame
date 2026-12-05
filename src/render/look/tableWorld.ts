@@ -30,7 +30,7 @@ export interface TableWorld {
 }
 
 /** The relief's frame as the world's: what tableCamera needs of the table's model (relief.ts). */
-export interface ReliefFrame { mesh: THREE.Object3D; w: number; d: number; scale: number; low: number; exaggeration: number; cut: { x0: number; y1: number } }
+interface ReliefFrame { mesh: THREE.Object3D; w: number; d: number; scale: number; low: number; exaggeration: number; cut: { x0: number; y1: number } }
 
 const toRelief = new THREE.Matrix4(), toRoom = new THREE.Matrix4(), turn = new THREE.Matrix4(), size = new THREE.Vector3();
 

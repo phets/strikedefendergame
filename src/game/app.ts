@@ -238,7 +238,7 @@ type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasE
 
 /** What every battle on the page is made with: the page's gpu, the picture's maker, the camera's limits, whether the
  * view draws the air itself (the look: src/render/units/flightFx.ts), the page's sound. */
-export interface BattleKit { gpu: Gpu; makeView: MakeView; limits: CameraLimits; viewDrawsAir: boolean; audio: ReturnType<typeof createAudio> }
+interface BattleKit { gpu: Gpu; makeView: MakeView; limits: CameraLimits; viewDrawsAir: boolean; audio: ReturnType<typeof createAudio> }
 
 /** Whether the page draws the look (its own figures laid over the table: src/game/pageBalance.ts). */
 let isLookMode = false;
@@ -286,7 +286,7 @@ const shelfOf = (renderer: Parameters<typeof sharedShelf>[0]): Promise<ShelfMode
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
  * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
  * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
-export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
+async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
   const { gpu, makeView, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   // (Over the whole view, letting presses through to the map: the stopwatch's outline masks it, src/ui/stopwatch.ts,

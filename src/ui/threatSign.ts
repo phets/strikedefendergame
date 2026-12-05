@@ -13,7 +13,7 @@ import type { XY } from '../rules/pattern';
 
 /** What the sign needs of the view: a ground point on the screen, the ground's height, the screen's size, and the
  * box the watch takes (px) where it is drawn. */
-export interface SignContext {
+interface SignContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   view(): { w: number; h: number };

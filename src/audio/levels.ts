@@ -8,7 +8,7 @@
  */
 
 /** A sound's target: its loudest 0.4 s within `loud` (dBFS, low and high), its peak at most `peakMax`. */
-export interface Level { loud: readonly [number, number]; peakMax: number }
+interface Level { loud: readonly [number, number]; peakMax: number }
 
 const pass: Level = { loud: [-18, -13], peakMax: -1 };
 const loudPass: Level = { loud: [-16, -11], peakMax: 0 };

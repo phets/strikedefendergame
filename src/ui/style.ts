@@ -43,7 +43,7 @@ export function nextStyle(now: string, names: readonly string[] = Object.keys(ST
 export const styleNow = (): string => document.documentElement.dataset.style ?? DEFAULT_STYLE;
 
 /** Puts style `name` in use; `isChosen` (the player asked for it) remembers it in this browser. */
-export function setStyle(name: string, isChosen = true): void {
+function setStyle(name: string, isChosen = true): void {
   document.documentElement.dataset.style = name;
   if (!isChosen) return;
   try { localStorage.setItem(KEPT, name); } catch { /* not kept in this browser */ }

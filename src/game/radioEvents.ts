@@ -26,9 +26,9 @@ import { isAfloat, WATER_SHARE } from '../rules/water';
 
 /** A fleet asset as the radio names it: its id, its template's ('hog', 'light'…) and its voice, the callsign's clip
  * key (voiceOf: 'hog11', a second A-10 'hog12'; 'light', a second battery 'light2'). */
-export type RadioAsset = { asset: string; template: string; voice: string };
+type RadioAsset = { asset: string; template: string; voice: string };
 /** Who speaks: a fleet asset or the ground controller. */
-export type RadioSpeaker = RadioAsset | 'control';
+type RadioSpeaker = RadioAsset | 'control';
 
 /** One radio event: when (s of battle time), who, how urgent (1 first … 4), and what (the module comment). */
 export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 } & (
@@ -46,14 +46,14 @@ export type RadioEvent = { t: number; by: RadioSpeaker; priority: 1 | 2 | 3 | 4 
 type RiskDetail = { at: string } | RadioAsset | Record<string, never>;
 
 /** How long after a strike's impact its knock-outs count as its own, s. */
-export const KILL_WINDOW = 3;
+const KILL_WINDOW = 3;
 /** How long before its release a flight says it is rolling in, s. */
-export const ROLL_IN_S = 5;
+const ROLL_IN_S = 5;
 /** A rolling-in this soon after the same flight's check-in is not said (the lead's ruling, 2026-11-28), s. */
 export const ROLL_IN_GAP_S = 4;
 /** A strike hitting within this of its release (the Hog's gun 2 s, the light battery's shells 3.5 s) holds its
  * weapons-away for its kill line, which then says it (the lead's ruling, 2026-11-28), s. */
-export const AT_ONCE_S = 4;
+const AT_ONCE_S = 4;
 /** Check-ins, returns and readiness of one type within this of the first speak as one group: the first callsign says
  * it with the count ("Hog flight, two in"), the others are silent (the lead's ruling, 2026-11-28), s. */
 export const GROUP_S = 3;
@@ -61,10 +61,10 @@ export const GROUP_S = 3;
 const GROUPED = new Set<RadioEvent['is']>(['checkIn', 'returning', 'ready']);
 /** A star at risk (radio-events.md): an enemy this close to a position, s; an aircraft under this share of its hit
  * points; the next wave due within this, s, with the last one still on the map. */
-export const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
+const RISK = { keepOutS: 25, noLossShare: 0.3, tempoS: 15 } as const;
 
 /** What the watcher last saw. */
-export interface RadioWatch {
+interface RadioWatch {
   templates: Record<string, string>; voices: Record<string, string>; flights: Map<string, string>; checkedAt: Map<string, number>; rolled: Set<string>; released: Set<string>;
   held: Map<string, RadioEvent>; fired: Set<string>; groups: Map<string, { e: RadioEvent; n: number; until: number }>;
   strikes: Set<string>; pending: Map<string, { asset: string; at: number; n: number }>; kills: number;

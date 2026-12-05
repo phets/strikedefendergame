@@ -18,7 +18,7 @@ import tickGlyph from './glyphs/tick.svg?raw';
 import { useKit } from './kit';
 
 /** Puts class `name` on `el` until the animation it starts has ended (at once if it starts none). */
-export function flash(el: Element | null | undefined, name: string): void {
+function flash(el: Element | null | undefined, name: string): void {
   if (!el) return;
   el.classList.remove(name);
   // (Read back, so a class put on again starts its animation again.)

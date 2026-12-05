@@ -26,7 +26,7 @@ type V = THREE.Node<'vec3'>;
 
 /** What the water gives the ground where it is: its lit colour (the water's body, foam), its own light (the sky and the
  * sun mirrored), its roughness, and its waves' slope (east, north) for the ground's normal. */
-export interface WaterSurface { color: V; light: V; rough: F; slope: V2 }
+interface WaterSurface { color: V; light: V; rough: F; slope: V2 }
 
 /** The waves: their wavelength, m, steepest slope, and heading (rad from east), the swell first. Each runs at deep
  * water's speed (ω = √(g k)). */
@@ -81,7 +81,7 @@ function skyIn(r: V): V {
 
 /** The sky in the plain ground's bake (lookScene.ts): what the battle's tilt (about 45 degrees) sees mirrored, as a
  * colour the plain material lights again (a share of it). */
-export const BAKED_SKY: readonly [number, number, number] = [0.3, 0.42, 0.66].map(v => v * 0.05) as unknown as [number, number, number];
+const BAKED_SKY: readonly [number, number, number] = [0.3, 0.42, 0.66].map(v => v * 0.05) as unknown as [number, number, number];
 
 /** The water at (`east`, `north`), `edge` m from its shore (negative in the water; the open sea beyond the patch gives a
  * large one; the patch's water areas reach only −12.8 m, so the water is deepest from 12 m out). */

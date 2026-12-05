@@ -20,7 +20,7 @@ const TOWER_FIND = { band: 0.72, share: 0.3, side: [4, 12] } as const;
 
 /** What a landmark is drawn with: its texture (null: its colour) and colour, places on it (uvs) of its walls, its roofs
  * and anything, and its tower's place and side (m) when it has one. */
-export interface LandmarkLook { map: THREE.Texture | null; colour: THREE.Color; wall: number[]; roof: number[]; any: number[]; tower: { x: number; y: number; side: number } | null }
+interface LandmarkLook { map: THREE.Texture | null; colour: THREE.Color; wall: number[]; roof: number[]; any: number[]; tower: { x: number; y: number; side: number } | null }
 
 /** Whether `o` and every parent are shown. */
 const isShown = (o: THREE.Object3D | null): boolean => { for (; o; o = o.parent) if (!o.visible) return false; return true; };

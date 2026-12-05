@@ -19,7 +19,7 @@ import type { StarView } from './starView';
  * `reloading` once it is back, from its landing to ready, a battery's whole rearm); ready, perhaps still in the world
  * (`isAway`: ready again before its last flight is back, a long run-out and a short turn);
  * on its way after a purchase (seconds left, share done); shot down; or idle (the battle is lost). */
-export type AssetState = { kind: 'ready'; isAway?: boolean } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number; phase: 'returning' | 'reloading' } | { kind: 'arriving'; inS: number; done: number } | { kind: 'down' } | { kind: 'idle' };
+type AssetState = { kind: 'ready'; isAway?: boolean } | { kind: 'inbound'; inS: number } | { kind: 'rearming'; inS: number; done: number; phase: 'returning' | 'reloading' } | { kind: 'arriving'; inS: number; done: number } | { kind: 'down' } | { kind: 'idle' };
 
 /** One asset as the player is shown it. */
 export interface AssetView {
@@ -66,7 +66,7 @@ export interface HudModel {
 
 /** The player's picks the model reads: the asset picked (an index into the fleet), whether a pass is being drawn, and
  * the hit points it would cost (the rules' forecast), if known. */
-export interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null;
+interface Picks { picked: number; isDrawing: boolean; forecastLoss: number | null;
   /** Whether the mission has ended (the outer loop's, src/game/outerLoop.ts): the battle is then over though not lost. */
   isEnded?: boolean;
   /** The prepared spot picked for a ground unit, if any: the shop's units fill it (none is picked since the spots' boards
@@ -75,7 +75,7 @@ export interface Picks { picked: number; isDrawing: boolean; forecastLoss: numbe
 
 /** The shop's ground units (after the aircraft and the artillery, in the table's order): each lit when a free spot it
  * fits is picked and the money is there. */
-export function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean; short: number }[] {
+function unitItems(s: Battle, b: Balance, spot: string | null): { id: string; price: number; isAffordable: boolean; short: number }[] {
   const sp = spot ? b.spots?.find(q => q.id === spot) : undefined;
   // (Paratroopers, the rows that fit a building, come by a C-130's drop, not from a spot's shop.)
   return (b.units ?? []).filter(r => r.fits !== 'building').map(r => ({ id: `unit-${r.id}`, price: r.price, isAffordable: !!sp && sp.kind === r.fits && isFree(s, sp.id) && s.money >= r.price && !isLost(s), short: Math.max(0, r.price - s.money) }));

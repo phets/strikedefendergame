@@ -79,7 +79,7 @@ function pictureSize(): { w: number; h: number } {
 
 /** The shelf on `renderer`: its scene and stands, its own camera, its picture and the card that shows it; `kinds`, the
  * game's assets, each made ready for a stand behind the table (readyModels). */
-export async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []) {
+async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []) {
   const { scene, stands, money, stars, shelf, standsFile } = await shelfScene(renderer);
   // (The aircraft's damage masks read and sent now, behind the table: never at the battle's start.)
   await preloadScorch(renderer);

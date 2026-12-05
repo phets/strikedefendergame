@@ -25,7 +25,7 @@ import { WatchSound } from './watch';
 
 /** What the audio has played, by name, the newest last (the last 200): read by the headless checks as
  * `window.__audio.heard`, never by the game. */
-export const HEARD: string[] = [];
+const HEARD: string[] = [];
 
 /** Notes that sound `name` was played. */
 const note = (name: string) => { HEARD.push(name); if (HEARD.length > 200) HEARD.shift(); };
@@ -34,10 +34,10 @@ const note = (name: string) => { HEARD.push(name); if (HEARD.length > 200) HEARD
 const KEPT = 'strike.audio';
 
 /** The buses a sound plays into. */
-export interface Buses { world: GainNode; music: GainNode; panel: GainNode; radio: GainNode }
+interface Buses { world: GainNode; music: GainNode; panel: GainNode; radio: GainNode }
 
 /** The audio, once made: hear each frame, and set the volume. */
-export interface GameAudio {
+interface GameAudio {
   /** Hears frame `s` (nothing before the first press). */
   hear(s: Snapshot): void;
   /** The context and buses once started, else null (for the music and the voices). */

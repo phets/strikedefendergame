@@ -12,7 +12,7 @@ import * as THREE from 'three/webgpu';
 import { convertToTexture, float, luminance, mix, saturation, screenSize, screenUV, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
 
 /** The battle's looks: the painted model, or the world as it was before it (for comparing). */
-export type BattleLook = 'painted' | 'today';
+type BattleLook = 'painted' | 'today';
 
 /** The look the page draws: the painted model, unless `?look=today`. */
 export const BATTLE_LOOK: BattleLook = new URLSearchParams(globalThis.location?.search ?? '').get('look') === 'today' ? 'today' : 'painted';
@@ -28,11 +28,6 @@ const paintOf = (c: readonly [number, number, number]) => vec3(...(c.map(v => (v
 /** The painted model's trees: the table's lumps, one dark wood green to a light one by the crown's own light. */
 export function paintTree(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
   return mix(paintOf([46, 74, 42]), paintOf([116, 146, 82]), smoothstep(0.01, 0.14, luminance(c)));
-}
-/** The painted model's houses: clean plaster walls, one roof paint a house (`pick` 0–1 chooses it), no texture. */
-export function paintHouse(isRoof: THREE.Node<'float'>, pick: THREE.Node<'float'>): THREE.Node<'vec3'> {
-  const roof = mix(mix(paintOf([186, 92, 74]), paintOf([150, 70, 62]), smoothstep(0.3, 0.35, pick)), paintOf([96, 92, 96]), smoothstep(0.75, 0.8, pick));
-  return mix(paintOf([236, 226, 204]), roof, isRoof);
 }
 /** A surface's own colour read through the paint: posterized half-way to six steps a channel (in sRGB), a little
  * richer and lighter, as a painted miniature has it (the owner, 2026-11-27: keep the roofs' variety and the walls'
@@ -56,7 +51,7 @@ const LOOK: Record<Exclude<BattleLook, 'today'>, { tint: readonly [number, numbe
 
 /** The tilt-shift's blur at this pixel, px at 720 p: none in the band in focus, growing above and below it (`tilt`, the
  * look's own when none). */
-export function tiltRadius(tilt?: THREE.Node<'float'>): THREE.Node<'float'> {
+function tiltRadius(tilt?: THREE.Node<'float'>): THREE.Node<'float'> {
   const L = LOOK.painted, off = screenUV.y.sub(0.52).abs();
   return smoothstep(float(L.focus / 2), float(L.focus / 2 + 0.25), off).mul(tilt ?? float(L.blur));
 }

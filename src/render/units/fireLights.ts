@@ -14,7 +14,7 @@ export interface LitFire { readonly x: number; readonly y: number; readonly dist
 export const HAND_OVER = { fade: 0.4, nearer: 0.8 } as const;
 
 /** One light of the pool: the fire it is on (its place, matched each frame within `SAME_M`) and its fade, 0–1. */
-export interface LightSlot { x: number; y: number; isOn: boolean; weight: number }
+interface LightSlot { x: number; y: number; isOn: boolean; weight: number }
 
 /** How far a fire may move between frames and still be the same fire, m (a burning vehicle's deck still driving). */
 const SAME_M = 6;

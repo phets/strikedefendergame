@@ -21,7 +21,7 @@ import type { RoadSeg } from '../ground/hardEdges';
  * the stretch of its span whose road paint it covers (x along the span from its middle, m: its abutments) and its
  * deck's half width, m; and which fall a drop at `s` m along the span from its middle brings. Each bake's origin is
  * the span's middle at the area's height zero, +X from the span's `from` to its `to`. */
-export interface BridgeModel {
+interface BridgeModel {
   name: string; falls: readonly string[]; deck: readonly [number, number]; half: number; fallAt(s: number): string;
   /** The baked road paint the picture corrects round it (hardEdges.ts paintRoad): stretches cut and added. */
   paint?: { cut: readonly RoadSeg[]; add: readonly RoadSeg[] };
@@ -79,7 +79,7 @@ export const BRIDGE_MODELS: Readonly<Record<string, BridgeModel>> = {
 };
 
 /** A bridge as the snapshot gives it: its id and its span's ends (x, y, m, the area's frame). */
-export interface SpanPose { id: string; from: readonly [number, number]; to: readonly [number, number] }
+interface SpanPose { id: string; from: readonly [number, number]; to: readonly [number, number] }
 
 /** Where a bridge's span stands: its middle, its direction (a unit vector along it) and its turn (rad, three's y). */
 export function spanFrame(b: SpanPose): { mx: number; my: number; ux: number; uy: number; turn: number } {

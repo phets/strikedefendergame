@@ -19,7 +19,7 @@ export const BAY = { length: 6.8, width: 8, deck: 0.35, freeboard: 0.6, seam: 0.
 interface Part { size: [number, number, number]; at: [number, number, number]; shade: number; shape?: (p: THREE.Vector3) => void }
 
 /** `parts` merged into one geometry, each one's shade its vertices' colour. */
-export function merged(parts: readonly Part[]): THREE.BufferGeometry {
+function merged(parts: readonly Part[]): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], v = new THREE.Vector3();
   for (const part of parts) {
     const g = new THREE.BoxGeometry(...part.size).toNonIndexed(), gp = g.getAttribute('position');

@@ -14,7 +14,7 @@ import { glowOf, premultiplied } from './gpuFx';
 
 /** The flash: its life, s, and size over the fireball's width; the splat's reach over the width and life, s; the
  * scorch's size over the width and its glow's life, s. */
-export const FLASH = { s: 0.12, size: 1.6 } as const, SPLAT = { reach: 2.4, s: 0.8 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
+const FLASH = { s: 0.12, size: 1.6 } as const, SPLAT = { reach: 2.4, s: 0.8 } as const, SCORCH = { size: 1.25, glowS: 3 } as const;
 
 /** A blast as the ground takes it: where (the area's frame, m), when (game time, s), its seed, its fireball's width, m. */
 export interface GroundSpot { x: number; y: number; t: number; seed: number; width: number; wet?: boolean }

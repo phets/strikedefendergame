@@ -124,7 +124,7 @@ export function lockedView(v: TreeView): TreeView {
 export const TREE = { lens: 0.05, tag: { w: 0.24, h: 0.12 }, std: 0.17, fork: 0.27, column: 0.17, row: 0.4, step: 0.21, gap: 0.012, stem: 0.0082 } as const;
 
 /** A part's place in the tree's own frame (u along the table, v up, m, from its unit's model top). */
-export interface TreeSpot { u: number; v: number }
+interface TreeSpot { u: number; v: number }
 
 /** The tree's parts for paths of `steps` nodes, straight above its unit: the standard lens on the trunk, the fork, each
  * lens's middle (path a's column on the left, b's on the right, rows upward), each tag's side (-1 left, 1 right: a's to
