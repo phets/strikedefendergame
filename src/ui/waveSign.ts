@@ -25,6 +25,7 @@ import type { MarkLayer } from '../render/marks/markLayer';
 import { edgePoint, keptOut } from './edgeChip';
 import { countsOf, printFace, rowsOf, stripBox, URGENT_S, type Kind } from './waveFace';
 import type { XY } from '../rules/pattern';
+import { smoothstep } from './easing';
 
 /** The next wave as the sign shows it: where it enters (and the way its road runs in, a unit vector), its seconds to
  * come, its vehicles' types, whether it may be called early and what that pays. */
@@ -149,7 +150,7 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
         const x = wave.at.x + across.x * (side * SIGN.beside + SIGN.clearM) - d.x * side * SIGN.behind, y = wave.at.y + across.y * (side * SIGN.beside + SIGN.clearM) - d.y * side * SIGN.behind;
         root.position.set(x, c.heightAt(x, y), -y); root.scale.setScalar(side); root.rotation.set(0, -c.az(), 0);
         // (Swung up from lying flat, eased, and leaning back.)
-        const e = up * up * (3 - 2 * up);
+        const e = smoothstep(up);
         swing.rotation.x = -SIGN.lean - (1 - e) * (Math.PI / 2 - SIGN.lean);
         root.updateMatrixWorld(true);
         // (The chevrons fold out with the plate: the columns' own chevrons take over at the head once it is on the road.)
