@@ -123,7 +123,7 @@
       "is": "spareTown"
     }
   ],
-  "thirdStarNeeds": "light-rearm",
+  "thirdStarNeeds": "c130-hard",
   "pay": {
     "win": 200,
     "star": 70
