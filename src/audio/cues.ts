@@ -2,12 +2,13 @@
  * What is heard this frame that was not last frame (a video game's audio): the snapshot (src/render/view.ts) and its
  * HUD model (src/game/hudModel.ts) compared with the last frame's, into one-shot cues: a bomb or a shell landing (by its
  * size), an anti-aircraft missile fired, an enemy vehicle knocked out, our vehicles firing, the money earned, a purchase,
- * an asset ready again, an artillery battery firing, the position hit, a pause in or out, a wave coming, and the
+ * an asset ready again, an artillery battery firing, a paratrooper's canopy opening and its landing, a held house's flag, the position hit, a pause in or out, a wave coming, and the
  * battle lost. Pure: it reads what the picture is handed, so the audio decides nothing (docs/HOUSE-RULES.md 1).
  *
  * @module
  */
 import type { Snapshot, Xyz } from '../render/view';
+import { canopyAt } from './para';
 
 /** A one-shot sound and where it is (none for the panels' own sounds). */
 export type Cue =
@@ -28,7 +29,10 @@ export type Cue =
   | { kind: 'pause'; isPaused: boolean }
   | { kind: 'countdown'; left: number }
   | { kind: 'waveBeaten' }
-  | { kind: 'lost' };
+  | { kind: 'lost' }
+  | { kind: 'canopyOpens'; at: Xyz }
+  | { kind: 'touchdown'; at: Xyz }
+  | { kind: 'flagUp'; at: Xyz };
 
 /** How long before a wave comes it is warned of, s. */
 const WAVE_WARN_S = 10;
@@ -42,7 +46,7 @@ const ALARM_S = 3;
 /** What the cues remember of the last frame. */
 interface Memory {
   bursts: number; aaT: number; shots: number; money: number; wave: number; nextIn: number; inPlay: number[]; hold: number;
-  isPaused: boolean; isLost: boolean; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>; stars: Map<string, string>;
+  isPaused: boolean; isLost: boolean; t: number; held: Map<string, Xyz>; down: Set<string>; falling: Map<string, Xyz>; missiles: Set<string>; states: string[]; artyInbound: Set<string>; stars: Map<string, string>;
 }
 
 /** The cue finder: hand it each frame's snapshot, it gives what started this frame. The first frame gives nothing. */
@@ -74,6 +78,7 @@ export class Cues {
     for (const [id, at] of was.falling) if (!now.falling.has(id)) out.push({ kind: 'crash', at });
     for (const m of s.missiles) if (!was.missiles.has(m.id)) out.push({ kind: 'ourMissile', at: m });
     this.panelCues(s, was, now, out);
+    this.paraCues(s, was, now, out);
     return out;
   }
 
@@ -92,6 +97,16 @@ export class Cues {
       this.gunsCued.add(key);
       out.push({ kind: 'gunOpens', at: { x: a.x, y: a.y, z: a.z }, inS });
     }
+  }
+
+  /** The paratroopers': each canopy opening as its time passes, each landing on its roof, each house newly held. */
+  private paraCues(s: Snapshot, was: Memory, now: Memory, out: Cue[]): void {
+    const passed = (at: number) => was.t < at && at <= now.t;
+    for (const d of s.para?.drops ?? []) {
+      if (passed(d.t0)) out.push({ kind: 'canopyOpens', at: canopyAt(d, d.t0)! });
+      if (passed(d.t1)) out.push({ kind: 'touchdown', at: d.to });
+    }
+    for (const [id, at] of now.held) if (!was.held.has(id)) out.push({ kind: 'flagUp', at });
   }
 
   /** The cues the panels and the position give. */
@@ -124,7 +139,9 @@ function memoryOf(s: Snapshot): Memory {
   return {
     bursts: newest(s.bursts), aaT: newest(s.aaMissiles), shots: newest(s.unitShots),
     money: hud?.money ?? 0, wave: hud?.wave ?? 0, nextIn: hud?.next?.inS ?? Infinity, inPlay: hud?.inPlay.map(w => w.wave) ?? [], hold: s.positions?.[0]?.hold ?? 1,
-    isPaused: s.clock.isPaused, isLost: hud?.isLost ?? false,
+    isPaused: s.clock.isPaused, isLost: hud?.isLost ?? false, t: s.clock.time,
+    // A held house's flag, on its roof's middle (its box's centre).
+    held: new Map((s.para?.held ?? []).map(h => [h.id, { x: h.box[0] ?? 0, y: h.box[1] ?? 0, z: h.roof }])),
     down: new Set(s.units.filter(u => u.health <= 0).map(u => u.id)),
     // An aircraft shot down falls (its health 0) until it hits the ground: where it was last seen falling.
     falling: new Map(s.aircraft.filter(a => a.health <= 0).map(a => [a.id, { x: a.x, y: a.y, z: a.ground }])),

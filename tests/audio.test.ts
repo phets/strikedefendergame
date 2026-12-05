@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canopyAt } from '../src/audio/para';
 import { dopplerOf, earOf, heardAt } from '../src/audio/hearing';
 import { Cues } from '../src/audio/cues';
 import { ENGINE_SOUNDS } from '../src/audio/engines';
@@ -36,9 +37,9 @@ describe('audio: heard from the camera', () => {
   });
 
   it('gives every aircraft model of the roster its own engine sound', () => {
-    for (const m of ['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1']) expect(ENGINE_SOUNDS[m]).toBeDefined();
-    const keys = new Set(['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1'].map(m => JSON.stringify(ENGINE_SOUNDS[m])));
-    expect(keys.size).toBe(6);
+    const models = ['a10', 'f16', 'f111', 'b52', 'f4g', 'ah1', 'c130'];
+    for (const m of models) expect(ENGINE_SOUNDS[m]).toBeDefined();
+    expect(new Set(models.map(m => JSON.stringify(ENGINE_SOUNDS[m]))).size).toBe(models.length);
   });
 });
 
@@ -92,6 +93,26 @@ describe('audio: what began this frame', () => {
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8 }))).toEqual(['knockedOut', 'positionHit']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound'), dead: true, hold: 0.8, paused: true }))).toEqual(['pause']);
     expect(kinds(snap(4, { hud: hud(50, 1, 'inbound', true), dead: true, hold: 0, paused: true }))).toEqual(['lost', 'positionHit']);
+  });
+});
+
+describe('audio: the paratroopers', () => {
+  const drop = { id: 'k1-0', from: { x: 0, y: 0, z: 200 }, to: { x: 100, y: 0, z: 10 }, t0: 2, t1: 12, side: 1 };
+  const para = (held: string[]) => ({ drops: [drop], cloths: [], held: held.map(id => ({ id, box: [100, 0, 5, 4, 1, 0], ground: 0, roof: 10 })) });
+  const at = (t: number, held: string[] = []) => ({ ...snap(t), para: para(held) }) as Snapshot;
+  it("hears a canopy open where it is let go, the team land on its roof, and a held house's flag go up, each once", () => {
+    const c = new Cues(), kinds = (s: Snapshot) => c.next(s).filter(q => ['canopyOpens', 'touchdown', 'flagUp'].includes(q.kind));
+    c.next(at(1));
+    expect(kinds(at(2.1))).toEqual([{ kind: 'canopyOpens', at: { x: 0, y: 0, z: 200 } }]);
+    expect(kinds(at(5))).toEqual([]);
+    expect(kinds(at(12.05))).toEqual([{ kind: 'touchdown', at: drop.to }]);
+    expect(kinds(at(12.1, ['para1']))).toEqual([{ kind: 'flagUp', at: { x: 100, y: 0, z: 10 } }]);
+    expect(kinds(at(12.2, ['para1']))).toEqual([]);
+  });
+  it('places a gliding canopy on its line, and nowhere before it opens or after it lands', () => {
+    expect(canopyAt(drop, 7)).toEqual({ x: 50, y: 0, z: 105 });
+    expect(canopyAt(drop, 1)).toBeNull();
+    expect(canopyAt(drop, 12)).toBeNull();
   });
 });
 
