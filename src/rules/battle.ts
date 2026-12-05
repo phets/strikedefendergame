@@ -23,6 +23,7 @@ import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
 import { afterFall, hurtBridges, throughSlow, type BridgeSpec, type Crossing } from './bridges';
+import { floodStep, hurtDam, isWading, type DamBalance } from './dam';
 import { hurtBuildings, stageBookOf, type BlastRing, type BuildingsSpec, type Fallen, type Staged, type Structure, type Wrecks } from './buildings';
 
 /** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
@@ -187,6 +188,8 @@ export interface Balance {
    * detours come after them). */
   bridges?: BridgeSpec[];
   crossings?: Crossing[];
+  /** The mission's dam and its flood (src/rules/dam.ts), set at its start. */
+  dam?: DamBalance;
   waveRoutes?: number;
   /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
   look?: { column?: Partial<Balance['column']> };
@@ -316,6 +319,10 @@ export interface Battle {
   bridgeDamage: Record<string, number>;
   bridgesDown: Record<string, { t: number; x: number; y: number }>;
   detoured: Record<number, number>;
+  /** The damage done so far to the mission's dam, and its breach once it gives: when, and the hit's point (for the
+   * picture's flood; src/rules/dam.ts). */
+  damDamage?: number;
+  breach?: { t: number; x: number; y: number };
 }
 
 /** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
@@ -673,11 +680,15 @@ export function step(s: Battle, b: Balance): void {
   // Convoy spacing (src/rules/ground.ts queueMoves): no vehicle passes another, each keeps the gap behind the one
   // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
   for (const v of s.vehicles) v.isHalted = false;
-  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, STEP)), v => vehiclePlace(s, v));
+  // (One waiting in floodwater too shallow to sweep it away stays where it is: src/rules/dam.ts.)
+  queueMoves(s, b, v => (s.breach && isWading(s, b, v, vehiclePlace(s, v)) ? v.along : Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, STEP))), v => vehiclePlace(s, v));
   dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);
   groundFire(s, b, v => vehiclePlace(s, v), (v, by) => { v.by = by; s.kills++; pay(s, v); });
+  // The flood once the dam is breached: what it sweeps away, drowns and brings down (src/rules/dam.ts).
+  const drowned = floodStep(s, b, STEP, v => vehiclePlace(s, v), v => { s.kills++; pay(s, v); }, (id, p) => dropBridge(s, id, p, `flood ${b.dam?.id}`));
+  if (drowned.length) { s.razed += drowned.filter(i => !isHeld(s, b, i)).length; collapseHouses(s, b, drowned, `flood ${b.dam?.id}`, v => { s.kills++; pay(s, v); }); }
   // A flight shot down is gone, and so is its load if it had not let go yet; a flight done leaves.
   const downed = new Set(s.flights.filter(f => (s.airHp[f.asset] ?? 0) <= 0).map(f => f.id));
   s.strikes = s.strikes.filter(k => !(k.flight && downed.has(k.flight) && s.time < s.flights.find(f => f.id === k.flight)!.releaseAt));
@@ -819,6 +830,8 @@ function burst(s: Battle, radius: number, damage: number, p: XY, body: number, b
     s.razed += gone.filter(i => !isHeld(s, s.cfg, i)).length;
     collapseHouses(s, s.cfg, gone, by, v => { s.kills++; pay(s, v); });
   }
+  // The dam, if it reaches its crest with a heavy enough hit (src/rules/dam.ts).
+  hurtDam(s, p, radius, damage, structure);
   // The bridges it reaches; one it brings down drops what is on it and sends the rest round (src/rules/bridges.ts).
   for (const id of hurtBridges(s.cfg.bridges, s.bridgeDamage, s.bridgesDown, p, radius, damage, structure)) dropBridge(s, id, p, by);
 }
