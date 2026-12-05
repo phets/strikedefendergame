@@ -32,7 +32,7 @@ export const SETTINGS: readonly Setting[] = [
   { key: 'ao', kind: 'cap', group: 'light', label: 'AO' },
   { key: 'standInShadows', kind: 'cap', group: 'light', label: 'TREE SHADOWS' },
   { key: 'smokeShadows', kind: 'cap', group: 'light', label: 'SMOKE SHADOWS' },
-  { key: 'fireLights', kind: 'lever', group: 'light', label: 'FIRE LIGHTS', min: 0, max: 4, step: 1 },
+  { key: 'fireLights', kind: 'lever', group: 'light', label: 'FIRE LIGHTS', min: 0, max: 2, step: 1 },
   { key: 'trees', kind: 'lever', group: 'world', label: 'TREES', min: 0, max: 1, step: 0.05 },
   { key: 'pieces', kind: 'cap', group: 'world', label: 'SMALL PIECES' },
   { key: 'standInsOnly', kind: 'cap', group: 'world', label: 'FLAT TREES' },

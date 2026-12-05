@@ -29,7 +29,8 @@ describe('the picture\'s settings', () => {
     const scale = SETTINGS.find(s => s.key === 'scale')!, fires = SETTINGS.find(s => s.key === 'fireLights')!;
     expect(withSetting(presetOf(0), scale, 0.1).scale).toBeCloseTo(0.38, 6);
     expect(withSetting(presetOf(0), scale, 0.734).scale).toBeCloseTo(0.73, 6);
-    expect(withSetting(presetOf(0), fires, 2.6).fireLights).toBe(3);
+    expect(withSetting(presetOf(0), fires, 1.6).fireLights).toBe(2);
+    expect(graphicsOf(JSON.stringify({ rung: { fireLights: 4 } })).rung.fireLights).toBe(2);
   });
   it('keeps the choice and reads it back, a broken or older store falling back to the full look setting by setting', () => {
     const store = memory(), own = withSetting(presetOf(3), SETTINGS.find(s => s.key === 'grass')!, true);

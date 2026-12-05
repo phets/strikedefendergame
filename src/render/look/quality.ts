@@ -19,7 +19,7 @@ export interface Rung { scale: number; hiDpi: boolean; sharpen: boolean; pieces:
 
 /** The rungs, best first: each every setting at once (the presets). */
 export const RUNGS: readonly Rung[] = [
-  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 4, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
+  { scale: 1, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 1, standInShadows: true, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
   { scale: 0.85, hiDpi: true, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: true, traa: true, fxaa: false, grass: true, trees: 0.8, standInShadows: false, fireLights: 2, smokeShadows: true, rooms: true, showOff: true, staticShadows: false },
   { scale: 0.75, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: false, liteHouses: false, shadows: true, ao: false, traa: true, fxaa: false, grass: false, trees: 0.6, standInShadows: false, fireLights: 1, smokeShadows: false, rooms: true, showOff: true, staticShadows: false },
   { scale: 0.62, hiDpi: false, sharpen: false, pieces: true, standInsOnly: false, liteGround: true, liteHouses: true, shadows: false, ao: false, traa: false, fxaa: false, grass: false, trees: 0.4, standInShadows: false, fireLights: 0, smokeShadows: false, rooms: false, showOff: false, staticShadows: false },

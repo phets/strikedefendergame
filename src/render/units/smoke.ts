@@ -27,6 +27,7 @@ import { facingOf, putFacing, putFlat } from '../facing';
 import { softAgainstScene } from './blast/gpuFx';
 import { set4, uploadUsed } from '../uploadUsed';
 import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
+import { handLights, newLightSlots } from './fireLights';
 
 /** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
 const MAX = 4000;
@@ -47,7 +48,10 @@ const COLUMN_LOOK = { lean: [0.55, 1.45], tall: [0.8, 1.25], turn: 0.5, billow: 
 const HOT_FOOT = 0.1, EMBER = [0.42, 0.16, 0.05] as const;
 // (Smaller, thinner and shorter than it was, 50 s and a 40 s fade, 2 to 15 m, 0.9: a town's wrecks stood as one black
 // wall over half of it and its ring, the owner's shots of 2026-11-30. It marks the burn; the play stays readable.)
-const FIRE = { s: 25, fade: 15, puffs: 14, life: 8, rise: 6, from: 1.5, to: 9, density: 0.6, colour: [0.05, 0.045, 0.04], lights: 4, light: 0xff7a2e, strength: 260, reach: 28 } as const;
+const FIRE = { s: 25, fade: 15, puffs: 14, life: 8, rise: 6, from: 1.5, to: 9, density: 0.6, colour: [0.05, 0.045, 0.04], lights: 2, light: 0xff7a2e, strength: 260, reach: 28 } as const;
+
+/** `w` (0–1) eased in and out: a light's fade. */
+const smoothstepOf = (w: number) => w * w * (3 - 2 * w);
 
 /** A smoke screen as the picture is handed it (src/rules/smoke.ts Smoke): its centre, radius, when fired and until. */
 export interface Screen { x: number; y: number; radius: number; t: number; until: number }
@@ -110,7 +114,9 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   glows.renderOrder = 6;
   const lights = Array.from({ length: FIRE.lights }, () => { const l = new THREE.PointLight(FIRE.light, 0, FIRE.reach, 2); l.castShadow = false; return l; });
   scene.add(mesh, shadows, glows, ...lights);
-  let lightCount: number = FIRE.lights;
+  let lightCount: number = FIRE.lights, lastTime = -1;
+  /** Which fire each light is on, its fade, and its fire's last heat (fireLights.ts: handed over, never popped). */
+  const slots = newLightSlots(FIRE.lights), onFire = new Int32Array(FIRE.lights), slotHeat = new Float32Array(FIRE.lights);
   /** When each wreck was first seen knocked out (its fire's start), s. */
   const burning = new Map<string, number>();
   const deck = [0, 0], m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), sunDir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -251,8 +257,17 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       }
       fires.sort((a, b) => a.dist - b.dist);
       // (A light without a fire is dark, not hidden: the scene's set of lights never changes in play, since a change
-      // rebuilds every lit material's shader, a freeze of seconds; only the picture settings' rung sets how many there are.)
-      lights.forEach((l, k) => { const f = k < lightCount ? fires[k] : undefined; l.intensity = f ? FIRE.strength * f.heat : 0; if (f) l.position.set(f.x, f.z, -f.y); });
+      // rebuilds every lit material's shader, a freeze of seconds. The lever too only darkens them, down to 1; at 0
+      // they are hidden, as the low rungs' other changes rebuild the shaders anyway.)
+      // (Faded by the wall clock, not the battle's: paused, the player still pans across the fires.)
+      const now = performance.now() / 1000;
+      handLights(slots, fires, lightCount, lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, now - lastTime)), onFire);
+      lastTime = now;
+      lights.forEach((l, k) => {
+        const f = onFire[k]! >= 0 ? fires[onFire[k]!] : undefined;
+        if (f) { slotHeat[k] = f.heat; l.position.set(f.x, f.z, -f.y); }
+        l.intensity = FIRE.strength * slotHeat[k]! * smoothstepOf(slots[k]!.weight);
+      });
       mesh.count = shadows.count = n;
       glows.count = g;
       // (Only the used puffs sent: uploadUsed.ts.)
@@ -264,7 +279,7 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
     },
     /** The picture's settings (src/render/look/quality.ts): how many fires light their surroundings, and whether
      * the puffs cast shadows on the ground. */
-    setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach((l, k) => { l.visible = k < lightCount; }); shadows.visible = q.shadows; },
+    setQuality(q: { lights: number; shadows: boolean }) { lightCount = Math.min(FIRE.lights, q.lights); lights.forEach(l => { l.visible = lightCount > 0; }); shadows.visible = q.shadows; },
     dispose() { scene.remove(mesh, shadows, glows, ...lights); for (const o of [geo, flat, glowGeo]) o.dispose(); for (const o of [mat, shadowMat, glowMat]) o.dispose(); },
   };
 }
