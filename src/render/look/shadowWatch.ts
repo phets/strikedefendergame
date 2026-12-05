@@ -8,6 +8,14 @@
  */
 import * as THREE from 'three/webgpu';
 
+/** Changes to the casters' shapes made in their shaders, not in their places (the woods' scorch map), counted. */
+let shapeChanges = 0;
+
+/** A caster's shape has changed in its shader (the woods scorched): the maps are drawn again next frame. */
+export function markShadowsChanged(): void {
+  shapeChanges++;
+}
+
 /** How often the casters are listed again (new models, removed ones), frames. */
 const RELIST_EVERY = 15;
 
@@ -26,7 +34,7 @@ function instancesKey(inst: THREE.InstancedMesh): number {
 
 /** A number that changes when anything a shadow depends on changes: the casters' places, instances, bones, visibility. */
 function castersKey(casters: readonly THREE.Mesh[]): number {
-  let key = casters.length;
+  let key = casters.length + shapeChanges * 7919;
   for (let i = 0; i < casters.length; i++) {
     const o = casters[i]!, e = o.matrixWorld.elements;
     key = key * 31 + e[12]! * 1.3 + e[13]! * 1.7 + e[14]! * 1.9 + e[0]! + e[5]! + e[10]! + (o.visible ? 1 : 0) + (o.castShadow ? 2 : 0);

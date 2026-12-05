@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { shadowWatch } from '../../src/render/look/shadowWatch';
+import { markShadowsChanged, shadowWatch } from '../../src/render/look/shadowWatch';
 import { setSunShadows } from '../../src/render/look/daylight';
 
 /** A scene with one house (a mesh) and three trees (instances), both casting, and its camera. */
@@ -66,6 +66,14 @@ describe('shadowWatch', () => {
     scene.updateMatrixWorld();
     expect(watch.isStill(changed)).toBe(false);
     expect(watch.isStill(changed)).toBe(true);
+  });
+
+  it('is not still the frame a shape changes in a shader (the woods scorched)', () => {
+    const { watch } = world();
+    watch.isStill();
+    markShadowsChanged();
+    expect(watch.isStill()).toBe(false);
+    expect(watch.isStill()).toBe(true);
   });
 
   it('is not still the frame the sun or its target moves', () => {
