@@ -35,8 +35,14 @@ test('a house of 14 × 9 m, 9 m tall on the map: walls facing out, a gable roof 
     const x = s.position[3 * k]!, y = s.position[3 * k + 1]!, z = -s.position[3 * k + 2]!, nx = s.normal[3 * k]!, ny = s.normal[3 * k + 1]!, nz = -s.normal[3 * k + 2]!;
     top = Math.max(top, y);
     if (s.info[4 * k + 1] === 1) expect(ny).toBeGreaterThan(0.1);
-    // A wall's normal points away from the house's middle.
-    else if (Math.abs(ny) < 1e-6) expect(nx * x + nz * z).toBeGreaterThan(0);
+    // A wall's normal points away from the house's middle; a face turned in is the openings' relief (a surround's
+    // reveal, beside its window), standing out of the walls by no more than 0.2 m (the box: 14 × 9 m turned 0.3; z
+    // here is the area's y).
+    else if (Math.abs(ny) < 1e-6 && nx * x + nz * z <= 0) {
+      const a = x * Math.cos(0.3) + z * Math.sin(0.3), b = -x * Math.sin(0.3) + z * Math.cos(0.3), outside = Math.max(Math.abs(a) - 7, Math.abs(b) - 4.5);
+      expect(outside).toBeGreaterThan(-0.01);
+      expect(outside).toBeLessThan(0.2);
+    }
   }
   // Two storeys (eaves about 306.4 over the plinth), the ridge 4.5 m × tan(pitch, 39–51°) over them, its cap above.
   expect(top).toBeGreaterThan(309.6);

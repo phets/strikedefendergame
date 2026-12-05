@@ -73,8 +73,9 @@ export async function village(renderer: THREE.WebGPURenderer, footprints: Footpr
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
   group.add(houses);
   // The villages beyond the patch (the look view's far ground): their houses by the same rules, on the area's grid,
-  // without chimneys or the wall foot at that distance.
-  if (beyond) { const far = await paced(houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt), step), tex), step); far.name = 'beyond'; group.add(far); }
+  // without chimneys or the wall foot at that distance, and at their far level (houseShapes.ts HouseLevel: beyond the
+  // patch's edge a window is a pixel or two; the near level's relief there cost the old town's view 3-7 ms, #439).
+  if (beyond) { const far = await paced(houseMesh(await paced(houseShapesInPieces(beyond.footprints, trim, 1986, beyond.groundAt, undefined, 'far'), step), tex), step); far.name = 'beyond'; group.add(far); }
   // (A piece whose file is missing or broken is left out with a warning: the houses stand without it.)
   const chim = await orNone('chimneys', () => chimneys(`${dir.packed}/houses/chimneys.glb`, s.chimneys, tex));
   if (chim) { chim.group.name = 'chimneys'; group.add(chim.group); }

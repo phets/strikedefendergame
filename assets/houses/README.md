@@ -78,6 +78,20 @@ tinted.
 | `window_stable` | 0.8 × 0.6 m | a small low stable window |
 | `vent_barn` | 0.6 × 0.9 m | a louvred board vent |
 
+## The relief (round 2 of the village look)
+
+At the closest zoom, 150 m (about 11 px a metre at 1080p), flat openings read as stickers. `houseShapes.ts` builds,
+on the near level only (the far level leaves it out: `FAR_LEVEL_PX`, src/render/farForced.ts):
+
+- **Window surrounds:** on a plastered house, a band 0.11 m wide standing 0.09 m proud round each window and door
+  (`wall_roughcast_grey`), its reveals and its head's top drawn, the picture back at the wall in a recess.
+- **Sills and steps:** a stone sill under every window, 0.14 m out (`plinth_stone`); a stone step 0.38 m out before a
+  house's door.
+- **Ridge and hip tiles:** half-round, 0.15 m, over every ridge and down every hip (`roof_ridge`, a slate roof's own).
+- **Gutters:** a half-round zinc gutter 0.13 m out along every eave of a pitched roof (`eaves`' gutter rows).
+
+Geisa's near level comes to about 451,000 triangles (137,000 before); the far level stays at 26,565.
+
 ## Weathering: 1985 in a border village, worn but not ruined
 
 `trim_weather.png` has four masks, each from 0 to 1, in the sheet's layout. They tile with their strips: periodic noise
@@ -131,6 +145,14 @@ were looked at for reference only and are not shipped.
   - The folder holds the sets in `sources.json`.
   - Python 3 with Pillow and numpy.
   - Each strip's scale was measured from its source's course spacing.
+- **The plaster (round 2):** `python assets/houses/tools/plaster.py assets/houses`, on the sheet `build_trim.py` made:
+  the `wall_plaster` strip unique over its 31.5 m, its tile's banding flattened, mottled, patched and with a few
+  settling cracks, its mean colour kept.
+- **The slate (#439):** `python assets/houses/tools/slate.py assets/houses`: the slate strip's colour taken 70% back
+  to its blue-grey mean, each slate's light and dark kept; its tints raised to the middle of a step of the painted
+  look's posterising (`battleLook.ts paintSurface`), so the slates' variation no longer flips between two steps.
+- **The weathering's corrections (#439):** `python assets/houses/tools/weather_tune.py assets/houses`: the walls' grime
+  streaks halved about their mean, the slate's moss cut to 10%.
 - **The chimneys:** `blender -b --factory-startup -P assets/houses/tools/chimneys.py -- assets/houses assets/houses/chimneys.glb`.
 - **The sample house:** `blender -b --factory-startup -P assets/houses/tools/sample_house.py -- assets/houses assets/houses/sample_house.glb`.
 - **The sample village renders:** `blender -b --factory-startup -P assets/houses/tools/sample_village.py -- assets/houses <out dir>`.
