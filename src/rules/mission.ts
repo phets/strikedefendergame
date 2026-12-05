@@ -26,7 +26,7 @@ import type { Condition } from './stars';
 /** One wave of a mission: the entry it comes in at (one of the mission's `entries`), its vehicles in order, and the
  * position it drives to (one of the mission's `positions` by id; the main one when absent), and the time since the
  * wave before it, s (the mission's `every` when absent). */
-export interface MissionWave { entry: string; mix: string[]; to?: string; before?: number }
+interface MissionWave { entry: string; mix: string[]; to?: string; before?: number }
 
 /** A mission's file. */
 export interface Mission {
@@ -119,7 +119,7 @@ export function missionBalance(b: Balance, m: Mission, unlocked?: readonly strin
 
 /** The area's ground as a battle reads it once at its start: its height and its land class at a point (src/area/area.ts
  * Area). */
-export interface Ground { heightAt(x: number, y: number): number; classAt(x: number, y: number): number | null }
+interface Ground { heightAt(x: number, y: number): number; classAt(x: number, y: number): number | null }
 
 /** `routes` as table `b` reads them on `ground`: with `column.climb`, each with its ground's heights (src/rules/climb.ts);
  * with `column.cover`, each with its stretches under forest (src/rules/cover.ts); as they are without a ground. */

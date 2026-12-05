@@ -45,14 +45,9 @@ export function slopeFactor(g: ShadeGrid, i: number, j: number, sun: THREE.Vecto
   return Math.min(SLOPE.most, Math.max(SLOPE.least, 1 + (lit - 1) * SLOPE.keep));
 }
 
-/** The shade of grid `g` made and put in place for every tree's material (the world's own; a later world's replaces it). */
-export function useSlopeShade(g: ShadeGrid): void {
-  const pieces = useSlopeShadeInPieces(g);
-  while (!pieces.next().done);
-}
-
-/** `useSlopeShade` in pieces (src/render/look/paced.ts): a yield every 48 rows, so the sand table's frames go on while
- * a world builds behind it (the Harz's grid is a million cells). */
+/** The shade of grid `g` made and put in place for every tree's material (the world's own; a later world's replaces
+ * it), in pieces (src/render/look/paced.ts): a yield every 48 rows, so the sand table's frames go on while a world
+ * builds behind it (the Harz's grid is a million cells). */
 export function* useSlopeShadeInPieces(g: ShadeGrid): Generator<void, void, void> {
   const el = (SUN.el * Math.PI) / 180, az = (SUN.az * Math.PI) / 180;
   const sun = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));

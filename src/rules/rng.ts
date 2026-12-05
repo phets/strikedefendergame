@@ -27,20 +27,3 @@ export function createRng(seed: number): Rng {
   };
   return r;
 }
-
-/** A string's hash (32-bit FNV-1a), to seed by a name: an entity's id, so two ids of the same length differ. */
-export function hashString(s: string): number {
-  let h = 2166136261;
-  for (let k = 0; k < s.length; k++) h = Math.imul(h ^ s.charCodeAt(k), 16777619);
-  return h >>> 0;
-}
-
-/** Derive a stable seed from a few integers (mission seed, turn number, salt). */
-export function mixSeed(...parts: number[]): number {
-  let h = 2166136261;
-  for (const p of parts) {
-    h ^= p | 0;
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}

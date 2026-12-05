@@ -20,17 +20,17 @@ import type { PrintBoard, PrintInk, SquarePt } from '../render/marks/printOn';
  * (anything else is armour). */
 export type Kind = 'gun' | 'missile' | 'mech';
 /** One type in the wave: how many, its kind (null: armour). */
-export interface Count { n: number; kind: Kind | null }
+interface Count { n: number; kind: Kind | null }
 /** One row of the board: its kind and its count. */
-export interface Row { kind: 'gun' | 'missile' | 'armour' | 'mech'; n: number }
+interface Row { kind: 'gun' | 'missile' | 'armour' | 'mech'; n: number }
 
 /** The face's places in its square (0 to 1, y down): the rows' field (top and bottom), the most rows, the symbols'
  * left and line, the counts' x; the time strip's middle, height, ends and print size; the rim's inset and width; the dark outline that
  * thickens the digits' light cut. */
-export const FACE = { field: [0.07, 0.69], rows: 4, symX: 0.12, line: 0.02, countX: 0.74, stripY: 0.83, stripH: 0.2, stripX: [0.07, 0.93], timePx: 0.15, rim: 0.035, rimW: 0.03, bold: 0.006 } as const;
+const FACE = { field: [0.07, 0.69], rows: 4, symX: 0.12, line: 0.02, countX: 0.74, stripY: 0.83, stripH: 0.2, stripX: [0.07, 0.93], timePx: 0.15, rim: 0.035, rimW: 0.03, bold: 0.006 } as const;
 /** The inks: the plate's paper, the kinds' colours (the world's marks': gun amber, missile violet, armour red), the
  * strip's dark and its gold, the dark print on gold. */
-export const INKS = { paper: '232,220,184', gun: '255,170,40', missile: '190,110,255', armour: '208,58,42', mech: '208,58,42', strip: '28,20,16', gold: '226,178,34', onGold: '24,16,8', wear: '150,146,128' } as const;
+const INKS = { paper: '232,220,184', gun: '255,170,40', missile: '190,110,255', armour: '208,58,42', mech: '208,58,42', strip: '28,20,16', gold: '226,178,34', onGold: '24,16,8', wear: '150,146,128' } as const;
 /** The seconds under which the wave is close: the rows' air defence pulses. */
 export const URGENT_S = 10;
 
@@ -86,7 +86,7 @@ export function printFace(board: PrintBoard, rows: readonly Row[], inS: number, 
 }
 
 /** A row's spacing and a symbol's height for `n` rows, in the square: the field shared, a symbol 0.2 at most. */
-export const rowSize = (n: number): { gap: number; h: number } => { const gap = (FACE.field[1] - FACE.field[0]) / Math.max(1, n); return { gap, h: Math.min(0.2, gap * 0.78) }; };
+const rowSize = (n: number): { gap: number; h: number } => { const gap = (FACE.field[1] - FACE.field[0]) / Math.max(1, n); return { gap, h: Math.min(0.2, gap * 0.78) }; };
 
 /** The steel's scuffs: short strokes along the edges and across the corners, in the square. */
 const WEAR: readonly (readonly [SquarePt, SquarePt])[] = [

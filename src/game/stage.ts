@@ -56,7 +56,7 @@ export const FADE_S = 0.4;
 export interface Handover { mission: string; camera: CameraState; fov: number; lastFrame?: THREE.RenderTarget }
 
 /** How a battle on the page ended, for the screens after it: the camera it ended on (the table pulls out from it). */
-export interface BattleEnd { camera: CameraState }
+interface BattleEnd { camera: CameraState }
 
 /** One battle on the page (src/game/app.ts runBattle). */
 export interface BattleRun {

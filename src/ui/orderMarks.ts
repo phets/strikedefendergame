@@ -22,7 +22,7 @@ import type { MarkStyle } from './marks';
 
 /** What the marks need of the view: a ground point on the screen, the ground's height, the metres a px covers, the
  * screen's size (px). */
-export interface OrderView {
+interface OrderView {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   metresPerPx(p: { x: number; y: number; z: number }): number;
@@ -31,19 +31,19 @@ export interface OrderView {
 
 /** A pass as the marks draw it: its path (a point every `step` m), its stretches under fire (m along it) with the
  * vehicles that reach them, the hit points it would lose and whether it would be shot down. */
-export interface PassMark { path: readonly XY[]; hot: readonly { from: number; to: number; by: readonly { at: XY }[] }[]; loss: number; isDown: boolean }
+interface PassMark { path: readonly XY[]; hot: readonly { from: number; to: number; by: readonly { at: XY }[] }[]; loss: number; isDown: boolean }
 
 /** What a countdown window keeps clear of at the screen's edge: the consoles along the top and the rack along the
  * bottom, px; how much more room the other side must have before a window changes sides, px. */
 export const EDGE = { top: 100, bottom: 150 } as const, SWAP_PX = 30;
 /** The space between a pass's chevrons, m. */
-export const CHEVRON_EVERY = 120;
+const CHEVRON_EVERY = 120;
 /** The cursor ring's radius on screen, px. */
 export const RING_PX = 13;
 
 /** A countdown window laid out on the screen: its strength, its leader line, its box (middle and size, px), its type's
  * size, and whether it is the full one (a drawn call's) or the smaller (an ordered call's). */
-export interface CountWindow { opacity: number; from: Pt; to: Pt; mid: Pt; w: number; h: number; size: number; isBig: boolean }
+interface CountWindow { opacity: number; from: Pt; to: Pt; mid: Pt; w: number; h: number; size: number; isBig: boolean }
 
 /** Where the countdown `text` of a call at screen point `p` stands: by its call, which runs along `dir` on the screen (a
  * unit vector), its leader `clear` px off `p`, on the side away from the nearest of `crowd` and from the screen's edge
@@ -105,7 +105,7 @@ export function countText(layer: MarkLayer, m: MarkStyle, p: Pt, text: string, a
 }
 
 /** A number `text` on a dark plate, its left edge at `x`, its middle at `y` (px), edged `edge`, written `rgb`. */
-export function plateMark(layer: MarkLayer, m: MarkStyle, at: Pt, text: string, edge: string, rgb: string): void {
+function plateMark(layer: MarkLayer, m: MarkStyle, at: Pt, text: string, edge: string, rgb: string): void {
   const w = 10 + 9.5 * text.length, mid = { x: at.x + w / 2, y: at.y };
   layer.screen.rect(mid, { x: w / 2, y: 11 }, 3, { rgb: m.plate, alpha: 0.85, keep: true });
   layer.screen.rect(mid, { x: w / 2, y: 11 }, 3, { rgb: edge, alpha: 0.9, width: 1, keep: true });
@@ -177,8 +177,8 @@ export function chipMarks(layer: MarkLayer, m: MarkStyle, at: Pt, w: WeaponSpec,
   layer.screen.text({ x: o.x + 34, y: midOf(o.y + 14, 13) }, String(rounds), { face: 'mono', px: 13, ink: { rgb, keep: true } });
 }
 
-/** A weapon's glyph (src/ui/assets.ts glyph's drawing, 24 × 14 units shown 30 × 18 px) from its top left `o`. */
-export function weaponGlyph(layer: MarkLayer, o: Pt, w: WeaponSpec, rgb: string): void {
+/** A weapon's glyph (24 × 14 units shown 30 × 18 px) from its top left `o`. */
+function weaponGlyph(layer: MarkLayer, o: Pt, w: WeaponSpec, rgb: string): void {
   const u = 1.25, at = (x: number, y: number) => ({ x: o.x + x * u, y: o.y + y * u }), line = { rgb, width: u, keep: true }, fill = { rgb, keep: true };
   const ring = (x: number, y: number, r: number) => layer.screen.arc(at(x, y), r * u, 0, 1, line);
   const dot = (x: number, y: number, r: number) => layer.screen.disc(at(x, y), r * u, fill);

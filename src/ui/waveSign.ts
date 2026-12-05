@@ -28,10 +28,10 @@ import type { XY } from '../rules/pattern';
 
 /** The next wave as the sign shows it: where it enters (and the way its road runs in, a unit vector), its seconds to
  * come, its vehicles' types, whether it may be called early and what that pays. */
-export interface WaveSignView { at: XY; along: XY; inS: number; mix: readonly string[]; canCall: boolean; callBonus: number }
+interface WaveSignView { at: XY; along: XY; inS: number; mix: readonly string[]; canCall: boolean; callBonus: number }
 /** What the sign needs of the page: the screen's point of a point (the rules' frame), the ground's height, the
  * camera's heading (rad, clockwise from north), the metres a pixel covers at a point, the screen's size. */
-export interface WaveSignContext {
+interface WaveSignContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
   az(): number;
@@ -43,7 +43,7 @@ export interface WaveSignContext {
  * rad; how far beside the road (over its side, and m) and back from the entry (over its side); its swing's seconds; the
  * chevrons' width, m a px, spacing over width, count, flow (spacings a second); the edge plate's height at 1080 px, its
  * margin, px. */
-export const SIGN = { px: 150, post: 0.55, lean: 0.45, beside: 0.7, clearM: 30, behind: 0.5, swingS: 0.6, chevronPx: 56, spacing: 1.6, chevrons: 4, flow: 0.8, edgePx: 120, margin: 30 } as const;
+const SIGN = { px: 150, post: 0.55, lean: 0.45, beside: 0.7, clearM: 30, behind: 0.5, swingS: 0.6, chevronPx: 56, spacing: 1.6, chevrons: 4, flow: 0.8, edgePx: 120, margin: 30 } as const;
 /** The plate's painted steel, where the file gives no albedo. */
 const STEEL = { plate: 0x34362e } as const;
 /** The plate's steel as the print's ground (linear). */
@@ -73,7 +73,7 @@ const FILE = new URL('../../packed/props/wavesign.glb', import.meta.url).href;
  * file's hinge), its face (`plate`) and that face's square in its own frame (`square`), and its edge plate (`edge`, its
  * arrow). The world's build puts them in its warm-up (src/render/look/lookWorld.ts), so their pipelines are made in the
  * real chain before play: the printed plate built on its first frame froze the battle's start (135 ms). */
-export interface SignParts { board: PrintBoard; root: THREE.Group; swing: THREE.Object3D; plate: THREE.Mesh; square: THREE.Box3; edge: THREE.Group; edgePlate: THREE.Mesh; arrow: THREE.Mesh }
+interface SignParts { board: PrintBoard; root: THREE.Group; swing: THREE.Object3D; plate: THREE.Mesh; square: THREE.Box3; edge: THREE.Group; edgePlate: THREE.Mesh; arrow: THREE.Mesh }
 let parts: Promise<SignParts> | undefined;
 /** The page's sign parts, loaded once. */
 export const signParts = (): Promise<SignParts> => (parts ??= makeParts());

@@ -18,7 +18,7 @@ import type { Rung } from '../../render/look/quality';
 
 /** What the table hands the panel: its canvas, its settings put into its picture, the battle's view's, and its frames'
  * pace and counts. */
-export interface TableGraphicsHost {
+interface TableGraphicsHost {
   canvas: HTMLCanvasElement;
   /** Settings `r` put into the table's picture. */
   apply(r: Rung): void;
@@ -32,7 +32,7 @@ export interface TableGraphicsHost {
 
 /** The table's panel and overlay: `on` when the table starts drawing (returns the settings kept, which it draws with),
  * `off` when it stops; `begin` and `end` round each table frame. */
-export interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
+interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
 
 /** The panel and overlay for the table described by `host`, off until `on`. */
 export function tableGraphics(host: TableGraphicsHost): TableGraphics {

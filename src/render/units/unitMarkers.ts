@@ -23,14 +23,14 @@ const GLYPH_PX = 26, PIN_PX = 56, PIN_MIN = 30, PIN_WIDTH_PX = 2;
 /** The vehicle's drawn length per metre of body radius (lookUnits.ts). */
 const LENGTH_PER_BODY = 1.75;
 /** The glyphs in the atlas, in order. */
-export const GLYPHS = ['tank', 'gun', 'launcher', 'carrier'] as const;
+const GLYPHS = ['tank', 'gun', 'launcher', 'carrier'] as const;
 
 /** The conifer in front of a covered vehicle's glyph: its fill (gray, for hidden), its middle and height in a cell, px. */
 const TREE = { fill: '#5c5c58', x: 13, y: 8, h: 38 } as const;
 
 /** A vehicle type's glyph (the balance table's types: the T-72 a tank, the ZSU-23-4 a gun, the SA-9 a launcher; any
  * other a carrier). */
-export const glyphOf = (type: string): number => (type.startsWith('t') ? 0 : type.startsWith('zsu') ? 1 : type.startsWith('sa') ? 2 : 3);
+const glyphOf = (type: string): number => (type.startsWith('t') ? 0 : type.startsWith('zsu') ? 1 : type.startsWith('sa') ? 2 : 3);
 
 /** The glyphs drawn white on a dark outline, one 64 px cell each, in a row; and again for a vehicle under forest (its
  * conifer is the trees' atlas). */

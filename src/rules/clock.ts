@@ -30,9 +30,6 @@ export function frameSteps(c: Clock, dt: number): number {
   return n;
 }
 
-/** The share of the next step already owed, 0 to 1: the picture draws between the last two steps by it. */
-export const betweenSteps = (c: Clock): number => Math.min(1, c.owed / STEP);
-
 /** The next speed up or down the list (SPEEDS), held at its ends; a speed not on it counts as real time. */
 export function nextSpeed(speed: number, dir: 1 | -1): number {
   const k = SPEEDS.findIndex(s => s === speed);

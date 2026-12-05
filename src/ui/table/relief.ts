@@ -13,8 +13,6 @@ import { decodeGrid, LAND, type AreaFile, type Grid } from '../../area/area';
 import { paint } from './tableArt';
 import { cutRound, type Cut } from './cut';
 
-export type { Cut };
-
 /** Each area's files, by the area's id. */
 const filesOf = (name: string) => Object.fromEntries(Object.entries(import.meta.glob<string>('../../../areas/*/*.{json,bin}', { query: '?url', import: 'default', eager: true }))
   .filter(([path]) => path.endsWith(`/${name}`)).map(([path, url]) => [path.split('/').slice(-2)[0]!, url]));
@@ -25,13 +23,10 @@ export const EXAGGERATION = 2.2;
 /** How finely a relief is made: its mesh's vertices east and north, its painted map's size (px), the land's painting
  * across the cut (px), how many times finer than the area's grid its land colours are blurred, and the road classes
  * drawn (the small water left out where they are few). */
-export interface Detail { nx: number; nz: number; mapW: number; mapH: number; px: number; up: number; roads: readonly string[] }
+interface Detail { nx: number; nz: number; mapW: number; mapH: number; px: number; up: number; roads: readonly string[] }
 /** The full table's (the chapter played) and a far table's (the map room's others: a fifth of the vertices, a ninth of
  * the paint; about 1.4 MB on the GPU). */
-export const FULL: Detail = { nx: 241, nz: 121, mapW: 3072, mapH: 1500, px: 1400, up: 4, roads: ['residential', 'tertiary', 'secondary', 'primary', 'trunk'] };
-/** (A far table's painting in about a tenth of the full one's time: Lübeck Bay's took 918 ms in one piece, a frozen
- * room, with the full table's blur and every road.) */
-export const FAR: Detail = { nx: 121, nz: 61, mapW: 1024, mapH: 500, px: 520, up: 1, roads: ['secondary', 'primary', 'trunk'] };
+const FULL: Detail = { nx: 241, nz: 121, mapW: 3072, mapH: 1500, px: 1400, up: 4, roads: ['residential', 'tertiary', 'secondary', 'primary', 'trunk'] };
 /** Land colours of the plaster model by class (sRGB 0-255). */
 const LAND_RGB: Partial<Record<number, [number, number, number]>> = {
   [LAND.grass]: [126, 138, 78], [LAND.farm]: [176, 160, 104], [LAND.forest]: [58, 84, 50], [LAND.rock]: [140, 136, 126], [LAND.lake]: [70, 104, 130],
@@ -54,7 +49,7 @@ const ROAD_INK: Readonly<Record<string, [number, string]>> = {
 };
 
 /** A road or a water line of an area's files. */
-export interface Line { cls?: string; kind?: string; pts: [number, number][] }
+interface Line { cls?: string; kind?: string; pts: [number, number][] }
 
 /** The relief: its mesh (its middle at the origin, its lowest ground at y = 0), its width and depth (m on the table), its
  * highest point, its scale (table m a ground m), its cut, and the ground's places on it. */
@@ -312,7 +307,7 @@ const bakedFile = (id: string, ext: 'json' | 'ktx2') => Object.entries(BAKED_FIL
 /** A baked look: its picture, the box it covers (m in the area's frame), and its paint: what its picture is multiplied
  * by to be the table's albedo (a bake lit as the day is, at `lit` of its light: lifted back to the world laid in, its
  * light times WORLD_GAIN; an unlit one, the old paint's tone). */
-export interface Baked { map: THREE.Texture; box: { x0: number; y0: number; x1: number; y1: number }; paint: number; isLit: boolean }
+interface Baked { map: THREE.Texture; box: { x0: number; y0: number; x1: number; y1: number }; paint: number; isLit: boolean }
 
 /** The share of the world's own light it keeps on the sand table, under the lamp's (tableScreen.ts's world laid in, and a
  * lit bake's paint round it). */
@@ -346,8 +341,3 @@ export function bakedUv(b: Baked, cut: Cut): { scale: [number, number]; offset: 
   const bw = b.box.x1 - b.box.x0, bh = b.box.y1 - b.box.y0, mw = cut.x1 - cut.x0, mh = cut.y1 - cut.y0;
   return { scale: [mw / bw, -mh / bh], offset: [(cut.x0 - b.box.x0) / bw, (b.box.y1 - cut.y0) / bh] };
 }
-
-/** A far table's relief of area `id` round `places`, `w` m wide (the map room's other chapters): today made from the
- * area's own files at the far detail; the seam where a small relief baked into each area's package takes over (the
- * Architect's, after the one-page work), the room unchanged. */
-export const reliefOf = (id: string, places: readonly [number, number][], w: number, skirt: number): Promise<Relief> => makeRelief(id, places, w, skirt, FAR);

@@ -119,7 +119,7 @@ function steadyShadowKeys(scene: THREE.Scene, done: WeakSet<THREE.Material>): vo
 
 /** A small extra view (a picture-in-picture: a second camera on a subject, drawn into a texture the page frames):
  * draws the scene from `camera` into `target` and returns its GPU time, ms (null where timestamps are missing). */
-export type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<number | null>;
+type Inset = (camera: THREE.Camera, target: THREE.RenderTarget) => Promise<number | null>;
 
 /** Where the pictures drawn while the look loads are seen from: over the patch's middle (Geisa), m and rad, near the
  * game's own opening view. */
@@ -129,7 +129,7 @@ const LOADING = { x: 900, y: -4376, z: 300, az: (20 * Math.PI) / 180, el: 0.75, 
 /** How a look view is made: timed (the trial page), its positions, its place, the page's renderer (src/game/gpu.ts);
  * `behind`, built behind another screen (the sand table, the one-page plan of 2026-11-27): nothing drawn on the canvas
  * while it builds, its shaders built off the screen a slice a frame (warmUp.ts warmInSlices); `signal` stops it. */
-export interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[] }
+interface LookViewOptions { timestamps?: boolean; positions?: readonly PositionPose[]; place?: Place; renderer?: THREE.WebGPURenderer; behind?: boolean; signal?: AbortSignal; onProgress?: (share: number) => void; overlayParts?: readonly THREE.Object3D[]; propParts?: readonly THREE.Object3D[]; warmDraws?: readonly (() => void)[] }
 
 /** The share of a world's preparation the building takes (the rest is the warm-up's), for its progress. */
 const BUILT_SHARE = 0.5;

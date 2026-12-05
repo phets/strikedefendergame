@@ -65,7 +65,7 @@ export function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D
 export const partsNamed = (g: THREE.Object3D, name: RegExp): THREE.Object3D[] => g.children.filter(o => name.test(o.name.replace(/_\d+$/, '')) || name.test(o.name));
 /** Every mesh's materials under `o` named `name`, each cloned (its own for this stand, its colour kept as
  * `userData.base`) and put back. */
-export function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
+function ownMaterials(o: THREE.Object3D, name: RegExp): THREE.MeshStandardMaterial[] {
   const own: THREE.MeshStandardMaterial[] = [];
   o.traverse(q => {
     const mesh = q as THREE.Mesh;

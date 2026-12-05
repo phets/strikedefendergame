@@ -31,13 +31,13 @@ export type Cue =
   | { kind: 'lost' };
 
 /** How long before a wave comes it is warned of, s. */
-export const WAVE_WARN_S = 10;
+const WAVE_WARN_S = 10;
 
 /** How far ahead of the gun's opening its cue is given, s of the sound's clock: more than any device's output latency. */
 export const GUN_LOOK_S = 0.5;
 
 /** The alarm's least interval, s of game time. */
-export const ALARM_S = 3;
+const ALARM_S = 3;
 
 /** What the cues remember of the last frame. */
 interface Memory {

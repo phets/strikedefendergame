@@ -18,7 +18,7 @@ import { isStanding, wearBuilding, stageBookOf } from './buildings';
 export interface UnitShot { unit: string; target: string; t: number }
 
 /** How long a unit's shot is kept for the picture, s (the TOW's flight and its fading trail: src/render/units/unitFire.ts). */
-export const SHOT_S = 8;
+const SHOT_S = 8;
 
 /** A unit type (src/balance.json `units`, one row by role): its name, its model's id and its shot (`tow` or `gun`, for
  * the picture), the spot kind it
@@ -103,7 +103,7 @@ export function landTeam(s: Battle, b: Balance, p: XY, drop: { row: string; glid
 const spotMaps = new WeakMap<readonly Spot[], Map<string, Spot>>();
 
 /** Spot `id` of `spots`, or undefined. */
-export function spotOf(spots: readonly Spot[] | undefined, id: string): Spot | undefined {
+function spotOf(spots: readonly Spot[] | undefined, id: string): Spot | undefined {
   if (!spots) return undefined;
   let m = spotMaps.get(spots);
   if (!m) spotMaps.set(spots, (m = new Map(spots.map(q => [q.id, q]))));
@@ -114,7 +114,7 @@ export function spotOf(spots: readonly Spot[] | undefined, id: string): Spot | u
 export const unitPlace = (b: Balance, u: Unit): XY => { const p = spotOf(b.spots, u.spot)!; return { x: p.x, y: p.y }; };
 
 /** Whether a unit is in place and standing (it fights and can be hit). */
-export const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
+const isActive = (s: Battle, u: Unit): boolean => u.hp > 0 && s.time >= u.readyAt;
 
 /** Whether spot `id` is free: no unit of ours standing on it or on its way to it, and no enemy nest in it
  * (src/rules/dismount.ts). */
@@ -122,7 +122,7 @@ export const isFree = (s: Battle, id: string): boolean => !s.units.some(u => u.s
 
 /** Whether spot `id`'s building still stands (src/rules/buildings.ts): a destroyed building is no one's place. A spot
  * without a known building always stands. */
-export function isSpotStanding(s: Battle, id: string): boolean {
+function isSpotStanding(s: Battle, id: string): boolean {
   const sp = spotOf(s.cfg.spots, id);
   return sp?.building === undefined || isStanding(s.cfg.structures, s.wrecks, sp.building);
 }
@@ -163,14 +163,14 @@ function nearest<T>(among: readonly T[], placeOf: (t: T) => XY, at: XY, reach: n
 
 /** How far onto the map, m along its road, a vehicle must be before it fights our units or they fire at it (the
  * map's edge: nothing fights where the column only appears; src/balance.json column.edge, this when absent). */
-export const EDGE_M = 150;
+const EDGE_M = 150;
 
 /** Whether vehicle `v` is far enough onto the map to fight or be fought (EDGE_M, or the table's column.edge). */
-export const isInPlay = (b: Balance, v: Vehicle): boolean => v.hp > 0 && v.along >= (b.column.edge ?? EDGE_M);
+const isInPlay = (b: Balance, v: Vehicle): boolean => v.hp > 0 && v.along >= (b.column.edge ?? EDGE_M);
 
 /** Whether vehicle `v` (running, in play) halts to fight: its type fires on the ground and one of our units in place
  * stands within its reach. */
-export function isFighting(s: Battle, b: Balance, v: Vehicle, at: XY): boolean {
+function isFighting(s: Battle, b: Balance, v: Vehicle, at: XY): boolean {
   const g = b.types[v.type]?.ground;
   return !!g && isInPlay(b, v) && s.units.some(u => isActive(s, u) && Math.hypot(unitPlace(b, u).x - at.x, unitPlace(b, u).y - at.y) <= g.range);
 }

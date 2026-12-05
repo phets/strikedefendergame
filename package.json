@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/inline.mjs",
     "test": "vitest run",
-    "lint": "eslint .",
+    "lint": "eslint . && node tools/unusedExports.mjs",
     "smoke": "node tools/smoke.mjs",
     "smoke:owner": "node tools/smokeOwner.mjs && node tools/unlockCheck.mjs",
     "check:offbattle": "node tools/offBattle.mjs",

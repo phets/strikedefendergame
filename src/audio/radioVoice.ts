@@ -10,13 +10,13 @@ import manifest from './voices/manifest.json';
 import { filter, noise, noiseOf } from './sfx';
 
 /** One recorded line in the manifest. */
-export interface VoiceClip { speaker: string; event: string; id: string; text: string; file: string }
+interface VoiceClip { speaker: string; event: string; id: string; text: string; file: string }
 
 /** A radio event, as src/game/radioEvents.ts gives it (only what the voices read). */
 export type RadioEventLike = { t: number; priority: 1 | 2 | 3 | 4; by: { asset: string; template: string; voice?: string } | 'control'; is: string } & Record<string, unknown>;
 
 /** The manifest's clips. */
-export const VOICE_CLIPS: readonly VoiceClip[] = (manifest as { clips: VoiceClip[] }).clips;
+const VOICE_CLIPS: readonly VoiceClip[] = (manifest as { clips: VoiceClip[] }).clips;
 
 /** The clips' URLs, by file name (bundled; every manifest file once the paid month is in, tools/voices/README.md). */
 export const VOICE_URLS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -30,7 +30,7 @@ export function placeKeyOf(spokenAt: string): string {
 
 /** The manifest's event and id stem for radio event `e` of mission `missionId`: the clips whose id is the stem and a
  * variant number. Null for an event with no line. */
-export function stemOf(e: RadioEventLike, missionId: string): { speaker: string; event: string; stem: string } | null {
+function stemOf(e: RadioEventLike, missionId: string): { speaker: string; event: string; stem: string } | null {
   const sp = e.by === 'control' ? 'controller' : e.by.template, str = (k: string) => String(e[k] ?? '');
   switch (e.is) {
     case 'checkIn': case 'rollingIn': case 'weaponsAway': case 'takingFire': case 'returning': case 'ready':

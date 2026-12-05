@@ -21,10 +21,10 @@ import { markShadowsChanged } from '../look/shadowWatch';
 export const SCORCH = { cell: 4, reach: 1.4, middle: 0.85, nearWoods: 20 } as const;
 
 /** A landed burst as the field reads it: where (m, the area's frame) and its radius (m). */
-export interface Scorched { x: number; y: number; radius: number }
+interface Scorched { x: number; y: number; radius: number }
 
 /** The field over `box` (corner and size, m): its bytes (rows south to north) and side, in texels. */
-export interface ScorchField { data: Uint8Array; n: number; box: { x0: number; y0: number; size: number } }
+interface ScorchField { data: Uint8Array; n: number; box: { x0: number; y0: number; size: number } }
 
 /** An empty field over `box`. */
 export function scorchField(box: { x0: number; y0: number; size: number }): ScorchField {

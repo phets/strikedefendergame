@@ -46,7 +46,7 @@ import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from './petrol
 /** What struck. */
 type Kind = 'gun' | 'missile' | 'light' | 'bomb' | 'heavy' | 'carpet';
 /** The detail drawn: everything, the laptop's share, or the least. */
-export type BoomLevel = 'full' | 'lite' | 'least';
+type BoomLevel = 'full' | 'lite' | 'least';
 
 /** Each kind's look: the fireball's width, m; its life, s; its layers; how tall it climbs (over its width); the flash's
  * life, s; the debris pieces and their speed, m/s; the shake at 720 p, px; the zoom punch (0 to 1); the exposure dip's

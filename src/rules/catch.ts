@@ -19,7 +19,7 @@ import { aheadIn, approachOf, pickedTargets, placeIn, vehiclePlace, type AssetSp
 
 /** An aim's catch: when its hits land (game time, s), the ids of the vehicles they would touch, and each running
  * vehicle's place then (its id; m, the area's frame), the ghost column; all empty when the order could not be given. */
-export interface Catch { at: number; caught: string[]; ghosts: { id: string; x: number; y: number }[] }
+interface Catch { at: number; caught: string[]; ghosts: { id: string; x: number; y: number }[] }
 
 /** What an order of asset `a`'s weapon `w`, pressed at `start` and dragged to `end`, would catch (with `more`, a
  * guided call's further presses, src/rules/battle.ts picksOf: every vehicle it picks). */

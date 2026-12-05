@@ -31,7 +31,7 @@ import { hurtBuildings, stageBookOf, type BlastRing, type BuildingsSpec, type Fa
  * `any`, the WEASEL's multi-role path, the owner 2026-11-30), the share of its damage on a vehicle that is not
  * anti-aircraft (`share`, 1 when absent: the WEASEL's path A takes them at half, then full damage, the owner
  * 2026-11-30), and whether it is wire-guided (its glyph trails a wire; no rule reads it). */
-export interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
+interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
 
 /** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
  * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
@@ -52,7 +52,7 @@ export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpa
   blast?: BlastRing[] }
 
 /** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
-export interface DropSpec { row: string; glide: number; cost: number }
+interface DropSpec { row: string; glide: number; cost: number }
 
 /** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, the
  * time it needs between passes while it has rounds left, s, its rearm once its weapon is empty, s (which refills it),
@@ -93,7 +93,7 @@ export const heaviestShellM = (b: Pick<Balance, 'assets'>): number => Math.max(0
 
 /** A shop item: another of an asset (by its template's id), its price, and how long it takes to arrive, s (the asset's
  * row's; shopOf). */
-export interface ShopItem { id: string; asset: string; price: number; delay: number }
+interface ShopItem { id: string; asset: string; price: number; delay: number }
 
 /** The shop: one item for each unlocked asset type with a price, in the table's order, its id `buy-` and the type's
  * id. */
@@ -107,10 +107,10 @@ export const modelOf = (s: Battle, asset: string): string | undefined => (s.flee
 export const standsTaken = (s: Battle): number => s.fleet.length + s.arriving.length;
 
 /** The flight slots taken (`air`: the aircraft in the fleet and on their way) or the batteries (the artillery). */
-export const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
+const slotsTaken = (s: Battle, air = true): number => s.fleet.filter(a => !!a.pass === air).length + s.arriving.filter(r => !!r.asset.pass === air).length;
 
 /** The units of type `type` (an asset row's id) taken: in the fleet (shot down too) and on their way. */
-export const typeTaken = (s: Battle, type: string): number => s.fleet.filter(a => (a.template ?? a.id) === type).length + s.arriving.filter(r => r.asset.id === type).length;
+const typeTaken = (s: Battle, type: string): number => s.fleet.filter(a => (a.template ?? a.id) === type).length + s.arriving.filter(r => r.asset.id === type).length;
 
 /** Whether shop item `i` can be bought now: the money is there and a place is free, a flight slot for an aircraft, a
  * battery's for artillery, a stand, and the type is under its most (`fleet.perType`). */
@@ -214,16 +214,16 @@ export interface Vehicle { id: string; type: string; route: number; slot: number
   hasSmoked?: boolean }
 /** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
  * flight that carries it (an aircraft asset's). */
-export interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
+interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
   /** A drop's planned house for each team, in the impacts' order (dropHouses, at the order): each
    * canopy glides from its release over the line to this roof (the picture), and lands there if it is still free. */
   houses?: string[] }
 /** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
-export interface Burst { x: number; y: number; t: number; radius: number }
+interface Burst { x: number; y: number; t: number; radius: number }
 /** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
  * its asset and weapon, its target, its flight, when it is launched, and where it is (m; z its height above the ground)
  * once launched. */
-export interface Missile { id: string; asset: string; weapon: string; target: string; flight: string; launchAt: number; at?: { x: number; y: number; z: number } }
+interface Missile { id: string; asset: string; weapon: string; target: string; flight: string; launchAt: number; at?: { x: number; y: number; z: number } }
 
 /** An aircraft shot down: where it was hit, its heading, height and speed, and when (s) (the picture draws it
  * falling). */
@@ -231,7 +231,7 @@ export interface Fall { x: number; y: number; heading: number; height: number; s
   /** The asset it was (Flight.asset): the picture's aircraft window finds its own falling by it. */
   asset: string }
 /** A missile fired: from where, at which flight, when (s) (the picture draws its trail by time). */
-export interface Shot { from: XY; flight: string; t: number }
+interface Shot { from: XY; flight: string; t: number }
 
 /** The battle's state. */
 export interface Battle {
@@ -461,15 +461,6 @@ function breakSide(s: Battle, f: Flight): 1 | -1 {
   return side;
 }
 
-/** The aims the next order of weapon `w` on pattern `laid` will draw (orderStrike draws them from the battle's random
- * stream; this reads them from a copy of it, so nothing is drawn): what a preview shows is what the order takes, as
- * long as nothing draws in between (the battle stepped). */
-export function orderAims(s: Battle, w: WeaponSpec, laid: Laid): XY[] {
-  const rng = createRng(1);
-  rng.state = s.rng.state;
-  return aimsOf(w.pattern, laid, rng);
-}
-
 /** The houses a drop by weapon `w` pressed at `at` plans its teams into: the free ones nearest the press, one a team
  * (the owner, 2026-11-29: "nearest houses to the click"; src/rules/ground.ts dropTargets, every team aimed at the
  * press), or null for a team with none in its reach. */
@@ -591,18 +582,6 @@ function nearestVehicle(s: Battle, at: XY, can?: (v: Vehicle) => boolean, isCove
 /** Whether vehicle `v` can be picked by a call that picks a vehicle: not under forest, with the table's cover on
  * (src/rules/cover.ts); a nest stands in a building, never under trees. */
 export const isPickable = (s: Battle, v: Vehicle): boolean => !s.cfg.column.cover || !!v.at || !isCovered(s.routes[v.route]!, v.along);
-
-/** The running vehicle on the map nearest `at` within `reach` m, pickable or not (the picture's: what the pointer is
- * over), or null. */
-export function vehicleUnder(s: Battle, at: XY, reach: number): Vehicle | null {
-  let best: Vehicle | null = null, bestD = reach;
-  for (const v of s.vehicles) {
-    if (v.hp <= 0 || v.along < 0) continue;
-    const p = vehiclePlace(s, v), d = Math.hypot(p.x - at.x, p.y - at.y);
-    if (d <= bestD) { best = v; bestD = d; }
-  }
-  return best;
-}
 
 /** A vehicle's ground speed now, m/s: the column's while it drives, 0 once stopped at its road's end or knocked out. */
 export const speedOf = (s: Battle, b: Balance, v: Vehicle): number => {
@@ -848,7 +827,7 @@ function pay(s: Battle, v: Vehicle): void {
 
 /** A stretch of a pass under fire: from and to, m along the flight from where it comes in, and the anti-aircraft
  * vehicles that reach it there (where each stands at the stretch's middle). */
-export interface HotStretch { from: number; to: number; by: { id: string; at: XY }[] }
+interface HotStretch { from: number; to: number; by: { id: string; at: XY }[] }
 
 /** What a pass drawn now would cost its aircraft: its flight, the hit points it would lose, whether it would be shot
  * down, the stretches of its flight within reach of an anti-aircraft weapon that can hit it with the vehicles that reach
@@ -858,7 +837,7 @@ export interface PassForecast { flight: Flight; loss: number; isDown: boolean; h
    * sum to `loss` (shared out in proportion when the hits are more than the aircraft has left). */
   lossBy: LossBy }
 /** Hit points lost to anti-aircraft guns and to anti-aircraft missiles. */
-export interface LossBy { gun: number; missile: number }
+interface LossBy { gun: number; missile: number }
 
 /** What a pass drawn now would cost its aircraft, by running the rules on a copy of the battle: the hit points it would
  * lose, whether it would be shot down, and the stretches of its flight within reach of an anti-aircraft weapon that can

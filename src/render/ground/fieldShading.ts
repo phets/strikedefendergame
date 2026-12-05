@@ -26,7 +26,7 @@ import type { PatchFile } from './patchGround';
 /** Where the near ground's blades stand (nearGround.ts: about 54 m round the camera), the rows' drawn pattern gives
  * way to plain crop: from UNDER_BLADES.full m in it is gone, from UNDER_BLADES.from it fades (the lead on step 4b: the
  * flat rows showed through the stalks as a printing screen). */
-export const UNDER_BLADES = { full: 36, from: 52 } as const;
+const UNDER_BLADES = { full: 36, from: 52 } as const;
 
 /** TSL values: a number, a pair, a colour. */
 type F = THREE.Node<'float'>;

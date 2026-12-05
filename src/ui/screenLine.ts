@@ -10,7 +10,7 @@
  */
 
 /** A screen point (CSS px) and whether its world point lies in front of the camera. */
-export interface Projected { x: number; y: number; isVisible: boolean }
+interface Projected { x: number; y: number; isVisible: boolean }
 /** A world point (m, the area's frame, z its height). */
 export interface Xyz { x: number; y: number; z: number }
 

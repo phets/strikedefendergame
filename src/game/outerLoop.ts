@@ -48,11 +48,11 @@ export interface Play {
 }
 
 /** A battle run on the sand table's page: its play made (laid over the table) once BALANCE is fresh, from the dive. */
-export type RunBattle = (lay: () => Play, from: Handover, world: World) => Promise<BattleRun>;
+type RunBattle = (lay: () => Play, from: Handover, world: World) => Promise<BattleRun>;
 
 /** What the sand table's page plays its battles with: the page's gpu, how a place's world is prepared (Rendering's,
  * src/render/look; a world with nothing to build until it is given), how a battle is run (src/game/app.ts). */
-export interface InPage { gpu: Gpu; prepareWorld?: PrepareWorld; run: RunBattle }
+interface InPage { gpu: Gpu; prepareWorld?: PrepareWorld; run: RunBattle }
 
 /** A world with nothing in it: ready at once (where no preparation is given: the plain view builds its own). */
 const noWorld: PrepareWorld = (_, place, signal) => worldOf(place, {}, signal);

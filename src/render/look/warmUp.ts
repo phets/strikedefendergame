@@ -66,7 +66,7 @@ export async function boundInSlices(scenes: readonly THREE.Object3D[], signal?: 
  * shows in its first batch (the batches then grow or shrink to fit the budget). One first: a mesh whose material is
  * new costs some 20 ms of three's node building, and a first batch of 8 held the sand table's frame 200 to 380 ms
  * (the lead's table hitch, 2026-11-30); from one, the batches double while they fit. */
-export const SLICE = { budgetMs: 6, first: 1, most: 256, inFlight: 4 } as const;
+const SLICE = { budgetMs: 6, first: 1, most: 256, inFlight: 4 } as const;
 
 /** Meshes `meshes` from `at` to `end` shown, each with the meshes it hangs under (a mesh child of a mesh, the wave
  * sign's face on its plate: with its parent hidden by the batch's boundary between them, it was never drawn in the

@@ -34,7 +34,7 @@
  *
  * @module
  */
-import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, vehiclePlace, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
+import { approachOf, buy, canBuy, shopOf, forecastPass, isReady, orderStrike, seenIn, typeOf, type AssetSpec, type Balance, type Battle, type Vehicle, type WeaponSpec } from './battle';
 import { callEarly } from './earlyCall';
 import type { Condition } from './stars';
 import type { Tally } from './tally';
@@ -216,6 +216,3 @@ export function chase(s: Battle, b: Balance, stars: readonly Condition[], t: Tal
   for (const v of s.vehicles) if (v.hp > 0 && v.along >= 0) left = Math.min(left, s.routes[v.route]!.length - v.along);
   return left === Infinity || left <= DARE_SAFE_M;
 }
-
-/** Where the bot plays from: the vehicle's place now (for the tests' prints). */
-export const placeOf = (s: Battle, v: Vehicle) => vehiclePlace(s, v);

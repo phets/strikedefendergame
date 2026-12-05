@@ -37,11 +37,11 @@ export const DIVE = { angle: (15 * Math.PI) / 180, slant: 450, tof: 0.4, burst: 
 export const HIGH = { over: 1500, drawn: 260, ahead: 4 } as const;
 
 /** How the picture flies a pass. */
-export type PassLook = 'dive' | 'low' | 'level';
+type PassLook = 'dive' | 'low' | 'level';
 
 /** An aircraft's drawn place (z above sea level, m), heading and bank (rad, as flightPose), and pitch (rad, nose up
  * positive). */
-export interface DrawnPose { x: number; y: number; z: number; heading: number; bank: number; pitch: number }
+interface DrawnPose { x: number; y: number; z: number; heading: number; bank: number; pitch: number }
 
 /** Flight `f`'s asset in battle `s`: in the fleet, else its type's row in the roster (as src/rules/battle.ts modelOf). */
 const assetOf = (s: Battle, f: Flight): AssetSpec | undefined =>
@@ -55,7 +55,7 @@ export function passLookOf(s: Battle, f: Flight): PassLook {
 }
 
 /** When a gun pass's gun opens, game s: DIVE.tof before its first hit (its release, then its load's `fall`). */
-export const gunOpensAt = (f: Flight, pass: PassSpec | undefined): number => f.releaseAt + Math.max(DIVE.tof, pass?.fall ?? 0) - DIVE.tof;
+const gunOpensAt = (f: Flight, pass: PassSpec | undefined): number => f.releaseAt + Math.max(DIVE.tof, pass?.fall ?? 0) - DIVE.tof;
 
 /** How far behind the rules' track the picture flies, s: a gun pass so that it is DIVE.slant from the line's start (the
  * rules' place at the release) when its gun opens; a high bomber over the target HIGH.ahead s before its load lands. */
@@ -81,7 +81,7 @@ function diveZ(speed: number, open: number, t: number, zAim: number): number {
 }
 
 /** Where the picture draws flight `f` (look `look`, pass `pass`) at time `t`; `heightAt` the drawn ground. */
-export function drawnAt(f: Flight, look: PassLook, pass: PassSpec | undefined, t: number, heightAt: (x: number, y: number) => number): DrawnPose {
+function drawnAt(f: Flight, look: PassLook, pass: PassSpec | undefined, t: number, heightAt: (x: number, y: number) => number): DrawnPose {
   const lag = lagOf(look, f, pass), open = gunOpensAt(f, pass), aim = flightPose(f, f.releaseAt), zAim = heightAt(aim.x, aim.y);
   const zOf = (u: number) => {
     const p = flightPose(f, u - lag), g = heightAt(p.x, p.y);

@@ -20,7 +20,7 @@ export const EARLY_MIN_S = 5;
 const gapBefore = (w: WavesSpec, n: number): number => (n === 0 ? w.first : w.before?.[n] ?? w.every);
 
 /** Whether the field is clear: every vehicle sent so far knocked out (none still queued at its entry). */
-export const isFieldClear = (s: Battle): boolean => s.vehicles.every(v => v.hp <= 0);
+const isFieldClear = (s: Battle): boolean => s.vehicles.every(v => v.hp <= 0);
 
 /** Whether the player may call the next wave now: a share set, the battle on, a next wave due more than EARLY_MIN_S
  * away, the field clear. */

@@ -15,7 +15,7 @@ const MAX = { draws: 3000, ktris: 4000, gpuMs: 33 } as const;
 
 /** The overlay: `begin` and `end` round the page's whole frame (src/game/app.ts), `sample` the frame's renderer counts
  * once a frame; `show` puts it on the page or takes it off. */
-export interface StatsOverlay { begin(): void; end(): void; sample(s: { draws: number; triangles: number; gpuMs: number | null }): void; show(on: boolean): void; readonly isShown: boolean }
+interface StatsOverlay { begin(): void; end(): void; sample(s: { draws: number; triangles: number; gpuMs: number | null }): void; show(on: boolean): void; readonly isShown: boolean }
 
 /** The stats overlay, off the page until shown. */
 export function statsOverlay(host: HTMLElement = document.body): StatsOverlay {

@@ -15,7 +15,7 @@ import type { Drive } from './drives';
 const RIBBON = { width: 2.8, lift: 0.04, step: 1, gravel: [0.34, 0.31, 0.26], track: [0.22, 0.2, 0.17] } as const;
 
 /** The drives' ribbon geometry over the ground `groundAt` (m, the area's frame): uv.x across (0 to 1), uv.y along, m. */
-export function driveGeometry(drives: readonly Drive[], groundAt: (x: number, y: number) => number): THREE.BufferGeometry {
+function driveGeometry(drives: readonly Drive[], groundAt: (x: number, y: number) => number): THREE.BufferGeometry {
   const pos: number[] = [], uvs: number[] = [], index: number[] = [];
   for (const d of drives) {
     const len = Math.hypot(d.bx - d.ax, d.by - d.ay);

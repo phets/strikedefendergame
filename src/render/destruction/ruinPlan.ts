@@ -13,7 +13,7 @@ export type Ring = readonly (readonly [number, number])[];
 /** The kit's pieces, in the order of its file's meshes (assets/destruction/rubble-kit). */
 export const KIT = ['rubble_0', 'rubble_1', 'rubble_2', 'tile', 'wall_0', 'wall_1', 'beam'] as const;
 /** A kit piece's kind (its index in KIT). */
-export type KitKind = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type KitKind = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 /** How many pieces a m² of footprint, the fewest and the most; each kind's share (KIT's order); each kind's size, from
  * and to (its scale on the kit's); a piece's share sunk in the heap. */
@@ -26,15 +26,15 @@ const TOWER = { thick: 1.1, height: [4, 8], broken: 0.3, falloff: 0.35 } as cons
 
 /** One scattered piece: its kind, its place (m; z over the ground), its size, its turn (three's Euler, rad), and its
  * soot (1 clean, lower darker) and a seed for its colour's pick. */
-export interface RuinPiece { kind: KitKind; x: number; y: number; z: number; scale: number; rx: number; ry: number; rz: number; soot: number; pick: number }
+interface RuinPiece { kind: KitKind; x: number; y: number; z: number; scale: number; rx: number; ry: number; rz: number; soot: number; pick: number }
 /** A broken wall left standing: its foot's ends (m) and its blocks' heights (m) along it, each STUB_STEP m long, and its
  * thickness. */
 export interface Stub { ax: number; ay: number; bx: number; by: number; heights: number[]; thick: number; soot: number; pick: number }
 /** Each standing block of a broken wall, m. */
-export const STUB_STEP = 0.6;
+const STUB_STEP = 0.6;
 
 /** A seeded number in 0 … 1. */
-export const hash = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+const hash = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** Whether (x, y) lies in `ring`. */
 export function isInside(ring: Ring, x: number, y: number): boolean {
@@ -67,7 +67,7 @@ function measure(ring: Ring): { area: number; deepest: number; x0: number; y0: n
 }
 
 /** The heap's height at (x, y), m over the ground: `height` at the deepest point, rounded toward the outline. */
-export function heapAt(ring: Ring, deepest: number, height: number, x: number, y: number): number {
+function heapAt(ring: Ring, deepest: number, height: number, x: number, y: number): number {
   return height * Math.sqrt(inwardOf(ring, x, y) / deepest);
 }
 

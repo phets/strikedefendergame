@@ -10,7 +10,7 @@
  * @module
  */
 import { stripPixels } from './stripPixels';
-import { drain, vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
+import { vertexNormalsInPieces, type Pieces, type Step } from '../look/paced';
 
 import * as THREE from 'three/webgpu';
 import { fieldLook, type FieldTextures } from './fieldShading';
@@ -38,12 +38,8 @@ const TILE_M = [3, 3, 4, 2, 3, 5, 12, 2];
 /** How far the ground's normals tilt by the textures' (0: flat as the mesh). */
 const NORMAL_STRENGTH = 1.0;
 
-/** The patch's heights as a mesh, three's axes. */
-export function patchMesh(p: PatchFile, heights: Float32Array): THREE.BufferGeometry {
-  return drain(patchMeshInPieces(p, heights));
-}
-
-/** `patchMesh` in pieces (src/render/look/paced.ts): its heights set and its normals made a stretch at a time. */
+/** The patch's heights as a mesh, three's axes, built in pieces (src/render/look/paced.ts): its heights set and its
+ * normals made a stretch at a time. */
 export function* patchMeshInPieces(p: PatchFile, heights: Float32Array): Pieces<THREE.BufferGeometry> {
   const n = p.heights.n, size = p.box.size, geo = new THREE.PlaneGeometry(size, size, n - 1, n - 1).rotateX(-Math.PI / 2);
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;

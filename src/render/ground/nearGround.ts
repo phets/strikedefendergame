@@ -65,7 +65,7 @@ function tuftGeometry(): THREE.BufferGeometry {
 export interface NearGround { mesh: THREE.InstancedMesh; update(camera: THREE.Camera): void }
 
 /** What the near ground reads: the patch and its heights, the ground's weights and colours, the fields, the edges. */
-export interface NearInputs {
+interface NearInputs {
   p: PatchFile;
   heights: Float32Array;
   weights: [THREE.DataTexture, THREE.DataTexture];

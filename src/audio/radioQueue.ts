@@ -13,19 +13,19 @@
 export interface RadioLine<E = unknown> { is: string; speaker: string; priority: 1 | 2 | 3 | 4; t: number; event: E }
 
 /** Each event kind's life in the queue, real s (radio-events.md). */
-export const LIFE_S: Readonly<Record<string, number>> = {
+const LIFE_S: Readonly<Record<string, number>> = {
   checkIn: 4, rollingIn: 3, weaponsAway: 2, kills: 5, takingFire: 3, down: 6, returning: 4, ready: 6,
   // How long a line may wait to start; once started it plays whole (BRIDGE's longest wave lines run 9.1 s).
   waveIn: 8, aaSpotted: 6, underAttack: 4, positionLost: 6, starAtRisk: 5, landed: 4,
 };
 
 /** Each event kind's spacing for one speaker, real s (radio-events.md; 0 none). */
-export const SPACING_S: Readonly<Record<string, number>> = {
+const SPACING_S: Readonly<Record<string, number>> = {
   kills: 8, takingFire: 6, returning: 20, aaSpotted: 15, underAttack: 20, starAtRisk: 30, landed: 15,
 };
 
 /** The least time between two lines, real s, so the net never chatters. */
-export const GAP_S = 0.4;
+const GAP_S = 0.4;
 
 /** The queue: pushed events, asked what to say next. */
 export class RadioQueue<E = unknown> {

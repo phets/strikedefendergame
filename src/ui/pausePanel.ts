@@ -49,7 +49,7 @@ export function stepAt(x: number, width: number): number {
 }
 
 /** How long a cap that throws the mission away must be held, ms. */
-export const HOLD_MS = 600;
+const HOLD_MS = 600;
 
 /** The arc that closes round a held cap. */
 const ARC = '<svg class="arc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/></svg>';
@@ -111,7 +111,7 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (the request tray), and
   // while the panel is open the keys are its own.
   window.addEventListener('keydown', e => {
-    if (!isOpen()) { if (e.code === 'Escape' && !document.querySelector('.tray.open')) open(true); return; }
+    if (!isOpen()) { if (e.code === 'Escape') open(true); return; }
     e.stopImmediatePropagation();
     e.preventDefault();
     const at = controls[focus]!;

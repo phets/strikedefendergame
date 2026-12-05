@@ -1,26 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { countToward } from '../src/ui/economy';
 import { watchLook } from '../src/ui/stopwatchLook';
 
-// A video game's HUD: the money counter's count-up and the wave's strip, as data apart from the page.
-describe('the money counter', () => {
-  it('counts up to the money within a second of frames, never past it', () => {
-    let shown = 600;
-    const seen: number[] = [];
-    for (let k = 0; k < 60; k++) { shown = countToward(shown, 1500, 1 / 60); seen.push(shown); }
-    expect(seen.every((v, k) => v <= 1500 && v > (seen[k - 1] ?? 600) - 1e-9)).toBe(true);
-    expect(shown).toBe(1500);
-  });
-  it('counts down when money is spent, and stands still when nothing changes', () => {
-    expect(countToward(900, 300, 1 / 60)).toBeLessThan(900);
-    expect(countToward(900, 300, 1 / 60)).toBeGreaterThanOrEqual(300);
-    expect(countToward(300, 300, 1 / 60)).toBe(300);
-  });
-  it('moves at least one unit a frame, so a small sum does not hang', () => {
-    expect(countToward(100, 105, 1e-6)).toBe(101);
-  });
-});
-
+// A video game's HUD: the stopwatch's readout, as data apart from the page.
 describe('the stopwatch’s readout', () => {
   const at = { x: 0, y: 0 };
   it('shows the time, the speed and the wave’s number, and counts the next wave down on the shortest scale', () => {

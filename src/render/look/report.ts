@@ -7,7 +7,7 @@
  */
 
 /** A look page's report. */
-export interface LookReport {
+interface LookReport {
   ready: boolean;
   adapter: string;
   shortfall: string[];

@@ -43,7 +43,7 @@ import type { TreeView } from '../../rules/trees';
 /** The table top's height and size, m; the relief's width and its middle's place on the table (z, toward the viewer). */
 export const TABLE = { top: 0.9, w: 3.7, d: 2.3, relief: 2.1, reliefZ: -0.36 } as const;
 /** The start key's size and place (x, z) on the table, m. */
-export const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
+const START_KEY = { size: 0.19, x: 1.28, z: 0.5 } as const;
 /** The shelf's middle (z), and the room its stands share along it (x from, x to), m: one stand per unit type (the owner,
  * 2026-11-30), centred in the frame, kept in from its sides so each one's upgrade tree rises above it on screen. */
 const SHELF = { z: 0.74, x0: -1.06, x1: 0.78 } as const;
@@ -54,7 +54,7 @@ const PIECE_OF: Readonly<Record<string, string>> = { light: 'm102', heavy: 'm110
  * area), its scale, and its roads to the position (in the relief's frame). */
 interface Flag { tile: MissionTile; group: THREE.Group; pennant: Painted; knob: THREE.Mesh; hit: THREE.Object3D; s: number; roads: THREE.CatmullRomCurve3[]; camera: CameraState | null }
 /** An offer on the shelf: its tile, the turning stand, its model, its stand's ring inlay, its tag and its lamp; when it was bought. */
-interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; isPair: boolean; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
+interface Shelved { tile: OfferTile; spin: THREE.Group; unit: THREE.Group | null; ring: THREE.MeshStandardMaterial; tag: Painted; lamp: THREE.Mesh; hit: THREE.Object3D; boughtAt: number; isGun: boolean; seat: number; parts: Moving | null; hold: number }
 
 /** The sand table's model, built: its group (to set on a table's frame), the relief, and what the screen reads and
  * moves. */
@@ -128,25 +128,13 @@ async function depotStand(isGun: boolean): Promise<{ stand: THREE.Object3D; ring
 }
 
 /** The model, the short name and the unit type (its asset row's id: its upgrade tree's) of stand `o`. */
-function offerLook(o: OfferTile): { model?: string; name: string; adds: string; unit: string } {
+function offerLook(o: OfferTile): { model?: string; name: string; unit: string } {
   const unit = o.id, model = MODEL_OF[unit] ?? PIECE_OF[unit];
-  return { ...(model ? { model } : {}), name: unit.replace(/-/g, ' ').toUpperCase(), adds: '', unit };
+  return { ...(model ? { model } : {}), name: unit.replace(/-/g, ' ').toUpperCase(), unit };
 }
 
 /** The shelf's stands of model `m`: one per unit type, the chapter's start then its shop's (outerModel.ts). */
 const standsOf = (m: ChapterModel): OfferTile[] => m.offers;
-
-/** The wingman's place behind its lead in a pair on one stand (an extra aircraft, "+1"), as shares of the models'
- * length: back (the models' noses are toward -z), to the side and a little lower, in echelon; and the pair's heading
- * on the shelf (rad), rocked a little either way (`rock`) instead of turning, so the two always stand side by side. */
-const ECHELON = { back: 0.5, side: 0.62, down: 0.12, heading: 0.9, rock: 0.3 } as const;
-
-/** The enamel plate leaning on a stand's front with an upgrade's sign: the tag's paper in a dark rim, its ink. */
-function drawBadge(p: Pen, sign: string): void {
-  p.rect(0, 0, p.w, p.h, '#26251f', p.w * 0.12);
-  p.rect(p.w * 0.08, p.h * 0.08, p.w * 0.84, p.h * 0.84, '#efe7cc', p.w * 0.08);
-  p.glyph(sign, p.w / 2, p.h / 2, p.w * 0.66, INK.dark);
-}
 
 /** A pennant's painting: its number, its name, its stars; on blue, cerise or grey, a padlock while locked. */
 function drawPennant(p: Pen, t: MissionTile, picked: boolean): void {
@@ -196,13 +184,11 @@ function drawMission(p: Pen, t: MissionTile | undefined): void {
   });
 }
 
-/** An offer's tag: its name, its price, and what an upgrade adds large under the name (its sign, or +1); red when too
- * dear; a green tick once bought. */
+/** An offer's tag: its name and its price, red when too dear; a green tick once bought. */
 function drawTag(p: Pen, o: OfferTile, k: number): void {
   const look = offerLook(o), ink = o.isHad || o.canBuy ? INK.dark : INK.red;
   p.ground('#e3d9bc', 0.08, k + 11);
   p.text(look.name, 22, 62, 78, INK.dark, FACE.name, 'left', { most: 520 });
-  if (look.adds === '+1') p.text('+1', 30, 176, 118, INK.dark, FACE.num); else if (look.adds) p.glyph(look.adds, 94, 140, 128, INK.dark);
   if (o.isHad) { p.glyph('tick', p.w - 84, 132, 120, INK.green); p.g.strokeStyle = INK.green; p.g.lineWidth = 9; p.g.beginPath(); p.g.arc(p.w - 84, 130, 66, 0, 7); p.g.stroke(); }
   else p.text(`${o.price}`, p.w - 24, 142, 118, ink, FACE.num, 'right');
 }
@@ -319,34 +305,19 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     const o = stands[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const { stand: base, ring, seat } = await depotStand(isGun);
     base.position.set(x, y, SHELF.z - 0.06);
-    // (Another aircraft, "+1", stands as a pair, each the same size: smaller, one would read as farther or a lesser type.)
-    const isPair = look.adds === '+1', length = (look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82)) * (isPair ? 0.72 : 1);
+    const length = look.model === 'b52' ? Math.min(0.34, gap * 0.98) : isGun ? 0.17 : Math.min(0.27, gap * 0.82);
     const unit = look.model ? await deskModel(look.model, length).catch(() => null) : null, spin = new THREE.Group();
     spin.position.set(x, y, SHELF.z - 0.06);
-    const wing = unit && isPair ? await deskModel(look.model!, length).catch(() => null) : null;
-    if (unit && wing) {
-      for (const c of [...unit.children]) { c.position.x -= ECHELON.side * length / 2; c.position.z -= ECHELON.back * length / 2; }
-      wing.position.set(ECHELON.side * length / 2, -ECHELON.down * length, ECHELON.back * length / 2);
-      unit.add(wing);
-    }
     if (unit) { unit.position.y = seat; unit.rotation.order = 'YXZ'; unit.rotation.x = isGun ? 0 : 0.12; spin.add(unit); }
     const tag = paint(580, 200, p => drawTag(p, o, k)), card = box(Math.min(0.26, gap * 0.9), 0.09, 0.008, 0xd9d0b4, { rough: 0.95, r: 0.003 }), art = face(Math.min(0.252, gap * 0.87), 0.083, tag.texture);
     art.position.z = 0.0045; card.add(art);
     card.position.set(x, y + 0.03, SHELF.z + 0.15); card.rotation.x = -1.05;
-    // An upgrade's sign (not another aircraft's: the pair says it) on an enamel plate leaning on the stand's front.
-    if (look.adds && look.adds !== '+1') {
-      const badge = face(0.064, 0.064, paint(160, 160, p => drawBadge(p, look.adds)).texture);
-      badge.position.set(x, y + 0.03, SHELF.z - 0.06 + 0.082); badge.rotation.x = -0.8;
-      // (No shadow on it: under a model's shadow the paper read as a dark plate.)
-      badge.receiveShadow = false;
-      scene.add(badge); dressing.push(badge);
-    }
     const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.4, 0.6), toneMapped: false }));
     lampMesh.position.set(x + 0.045, y + 0.016, SHELF.z - 0.03);
     const hit = new THREE.Object3D(); hit.position.set(x, y + 0.1, SHELF.z);
     scene.add(base, spin, card, lampMesh, hit);
     dressing.push(base, spin, card, lampMesh);
-    shelf.set(o.id, { tile: o, spin, unit, isPair: !!wing, ring, tag, lamp: lampMesh, hit, boughtAt: -1, isGun, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
+    shelf.set(o.id, { tile: o, spin, unit, ring, tag, lamp: lampMesh, hit, boughtAt: -1, isGun, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
   }
 
   await nextFrame();
@@ -481,7 +452,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
       const heldDt = Number.isNaN(heldAt) ? 0 : Math.min(0.1, Math.max(0, t - heldAt));
       heldAt = t;
       for (const [, s] of shelf) {
-        s.spin.rotation.y = s.isPair ? ECHELON.heading + ECHELON.rock * Math.sin(t * ((Math.PI * 2) / 14)) : 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
+        s.spin.rotation.y = 2.4 + s.spin.position.x * 1.6 + t * ((Math.PI * 2) / 14);
         const since = t - s.boughtAt;
         s.spin.position.y = TABLE.top + 0.024 + (s.boughtAt >= 0 && since < 0.5 ? Math.sin((since / 0.5) * Math.PI) * 0.06 : 0);
         hold(s, s === up, t, heldDt);

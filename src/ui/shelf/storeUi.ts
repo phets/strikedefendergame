@@ -11,7 +11,7 @@ import { drawPicture, SHELF } from './shelfScene';
 import { riseOf, seat, showBay, STORE, storeCard, storeScene, type StoreItem, type StoreView } from './shelfStore';
 
 /** Where the shelf's card stands now, px, and how to put a card at a box of the screen in the view's overlay. */
-export interface ShelfPlace { left: number; top: number; w: number; h: number; drop: number; put(card: THREE.Object3D, left: number, top: number, w: number, h: number): void }
+interface ShelfPlace { left: number; top: number; w: number; h: number; drop: number; put(card: THREE.Object3D, left: number, top: number, w: number, h: number): void }
 
 /** The store for `items` on `renderer`, from 3D Models' files (`shelf`, `standsFile`) lit by `env`, its presses in
  * `host`: `buy(id)` called for a press on an item that can be bought. */

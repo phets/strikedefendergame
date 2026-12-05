@@ -31,7 +31,7 @@ describe('the HUD’s styles', () => {
   });
   it('sets every token a sheet reads in the first style, so another style may set only what it changes', () => {
     const read = (path: string) => readFileSync(path, 'utf8');
-    const sheets = ['kit.css', 'tray.css', 'gauges.css', 'pause.css', 'outer/outer.css', 'styles/kit.css'].map(f => read(`src/ui/${f}`)).join('\n');
+    const sheets = ['kit.css', 'pause.css', 'outer/outer.css', 'styles/kit.css'].map(f => read(`src/ui/${f}`)).join('\n');
     const set = new Set([...read('src/ui/styles/kit.css').matchAll(/(--kit-[\w-]+|--loop-[\w-]+)\s*:/g)].map(m => m[1]));
     // (The screens' own plates are set on their element by src/ui/outer/outerScreens.ts.)
     const onElement = /^--loop-(map|paper|table|pin-\w+|star|star-empty)$/;

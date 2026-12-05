@@ -210,8 +210,7 @@ function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
 
-/** An asset's callsign as a mark writes it (as its slab does, src/ui/assets.ts): an aircraft's whole name, a battery's
- * first word. */
+/** An asset's callsign as a mark writes it: an aircraft's whole name, a battery's first word. */
 const callsignOf = (a: AssetSpec): string => (a.pass ? a.name : a.name.split(' ')[0]!);
 
 /** A group's route ahead of its lead, for its chevrons (src/ui/threat.ts): from how far, every how many m, how many
@@ -239,7 +238,7 @@ type MakeView = (area: Awaited<ReturnType<typeof loadArea>>, canvas: HTMLCanvasE
 
 /** What every battle on the page is made with: the page's gpu, the picture's maker, the camera's limits, whether the
  * view draws the air itself (the look: src/render/units/flightFx.ts), the page's sound. */
-export interface BattleKit { gpu: Gpu; makeView: MakeView; limits: CameraLimits; viewDrawsAir: boolean; audio: ReturnType<typeof createAudio> }
+interface BattleKit { gpu: Gpu; makeView: MakeView; limits: CameraLimits; viewDrawsAir: boolean; audio: ReturnType<typeof createAudio> }
 
 /** Whether the page draws the look (its own figures laid over the table: src/game/pageBalance.ts). */
 let isLookMode = false;
@@ -287,7 +286,7 @@ const shelfOf = (renderer: Parameters<typeof sharedShelf>[0]): Promise<ShelfMode
  * sand table hands one (its camera the opening's), else from the play's opening camera. Its every panel goes into one
  * host, its every listener on one signal, so `end()` leaves the page as it found it but for the world. Drawn on
  * `built`, the view its place's world made behind the table, where one is given (kept: the world frees it). */
-export async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
+async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Promise<View>): Promise<BattleRun> {
   const { gpu, makeView, viewDrawsAir, audio } = kit;
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'battle' }));
   // (Over the whole view, letting presses through to the map: the stopwatch's outline masks it, src/ui/stopwatch.ts,
@@ -615,10 +614,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** Stars shown in the objectives in the model's place (the HUD's pictures, window.__strike.stageStars). */
   let stagedStars: StarView[] | null = null;
   const met = new Set<string>();
-  const motions = feedback(() => {
-    const e = battle.earned[battle.earned.length - 1], q = e ? view.project({ x: e.x, y: e.y, z: area.heightAt(e.x, e.y) }) : null;
-    return q?.isVisible ? { x: q.x, y: q.y } : null;
-  }, root);
+  const motions = feedback(root);
   /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
   let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;

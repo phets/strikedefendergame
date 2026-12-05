@@ -21,7 +21,7 @@ export type Archetype = (typeof ARCHETYPES)[number];
 export interface BakeSize { cx: number; cz: number; length: number; depth: number; height: number }
 
 /** Below this outline area, m², a building is blown apart, not collapsed (the lead: "below about 20 m², blow it apart"). */
-export const SMALLEST = 20;
+const SMALLEST = 20;
 /** The most a bake is stretched (or shrunk) along a side or in height. */
 export const MOST_STRETCH = 1.5;
 /** The house generator's own thresholds (houseShapes.ts): a shed below, a garage below, a barn above, m²; a garage's
@@ -33,7 +33,7 @@ const BLOW = { inside: 1, beside: 25 } as const;
 
 /** A fallen building as the plan reads it: its outline (x, y pairs, m), its base and top (m) and whether it is in the
  * old town. */
-export interface Fallen { ring: ArrayLike<number>; base: number; top: number; oldTown?: boolean }
+interface Fallen { ring: ArrayLike<number>; base: number; top: number; oldTown?: boolean }
 
 /** One collapse standing in a fallen building's place: its archetype and variant, its middle (the area's frame, m), its
  * turn (rad, three's about the vertical: the bake's x from the area's x, counter-clockwise) and its stretch along the

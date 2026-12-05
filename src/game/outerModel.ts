@@ -23,7 +23,7 @@ export interface MissionTile { id: string; n: number; name: string; isOpen: bool
 
 /** A mission's own place on the ground (m, the area's frame): the entry it adds to those of the mission before it in
  * the chapter (its first new one), else its last. A map of the real place puts the mission there. */
-export function entryOf(m: Pick<Mission, 'entries'> | undefined, before: Pick<Mission, 'entries'> | undefined): [number, number] | null {
+function entryOf(m: Pick<Mission, 'entries'> | undefined, before: Pick<Mission, 'entries'> | undefined): [number, number] | null {
   const names = Object.keys(m?.entries ?? {}), known = Object.keys(before?.entries ?? {});
   const name = names.find(n => !known.includes(n)) ?? names[names.length - 1];
   return name ? m!.entries[name]! : null;
@@ -31,7 +31,7 @@ export function entryOf(m: Pick<Mission, 'entries'> | undefined, before: Pick<Mi
 
 /** What a mission's file may add for the chapter screen: its pin's place on the chapter's map, as shares of the
  * map's width and height from its top left corner (the picture only: no rule reads it). */
-export interface Pinned { pin?: [number, number] }
+interface Pinned { pin?: [number, number] }
 
 /** Where a mission's pin goes when its file gives no place: a road across the map, by its turn in the chapter. */
 const PINS: readonly [number, number][] = [[0.09, 0.6], [0.31, 0.33], [0.53, 0.6], [0.73, 0.22]];
@@ -79,7 +79,7 @@ export function chapterModel(g: Progress, r: OuterRules, chapters: readonly Chap
 
 /** A condition on the result screen: its id (the glyph's key), its figure, its target, whether it was met, and
  * whether it earned its star (met on a win; src/rules/chapter.ts `starsEarned`). */
-export interface ConditionLine { is: Condition['is']; figure: number; target: number; isMet: boolean; isStar: boolean }
+interface ConditionLine { is: Condition['is']; figure: number; target: number; isMet: boolean; isStar: boolean }
 
 /** The result screen: the chapter's id, the mission's number in it (from 1), its short name and how long it lasted
  * (game time, s), won or lost, each condition, the

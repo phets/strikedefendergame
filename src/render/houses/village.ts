@@ -21,7 +21,7 @@ import { FAR_FORCED } from '../farForced';
 
 /** A patch's town: its landmark (its model in packed/, its origin in the area's frame, its ground, how far round it the
  * map's own outline of it is left out, m, and its outline round its origin) and its old town's middle, either none. */
-export interface Town {
+interface Town {
   landmark: { file: string; x: number; y: number; ground: number; clear: number; ring: readonly (readonly [number, number])[] } | null;
   oldTown: { x: number; y: number } | null;
 }

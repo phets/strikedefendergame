@@ -13,7 +13,7 @@ import { routeOf, type Route } from './road';
 export const CLIMB_FLOOR = 0.4;
 
 /** How far apart, m at most, the heights of a route are read (a long straight leg over a valley is cut into pieces). */
-export const HEIGHT_STEP_M = 50;
+const HEIGHT_STEP_M = 50;
 
 /** The share of its speed a vehicle keeps on a grade `grade` (rise over run) with the table's `climb` (the share lost
  * per unit of grade: 4 loses 32 % on an 8 % climb): 1 level or downhill, never under CLIMB_FLOOR. */

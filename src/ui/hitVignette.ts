@@ -27,12 +27,12 @@ const VIGNETTE = { h: 44, least: 34, gap: 10, margin: 24, samples: 4, depth: 1 }
 const TIER_HOLD_MS = 150;
 
 /** The forecast's tier for the aircraft. */
-export type Tier = 'light' | 'heavy' | 'severe' | 'lost';
+type Tier = 'light' | 'heavy' | 'severe' | 'lost';
 /** The tier of a loss of `loss` hit points from `left` (Gameplay's spec 5). */
 export const tierOf = (loss: number, left: number): Tier => { const r = loss / Math.max(1e-6, left); return r >= 1 ? 'lost' : r >= 0.6 ? 'severe' : r >= 0.25 ? 'heavy' : 'light'; };
 
 /** The vignette's file as loaded, its aircraft dressed on demand. */
-export type HitVignetteFile = Awaited<ReturnType<typeof loadFile>>;
+type HitVignetteFile = Awaited<ReturnType<typeof loadFile>>;
 const files = new WeakMap<THREE.WebGPURenderer, Promise<HitVignetteFile>>();
 /** The vignette's file loaded on `renderer` (once). */
 export function loadHitVignette(renderer: THREE.WebGPURenderer): Promise<HitVignetteFile> {

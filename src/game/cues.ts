@@ -39,7 +39,7 @@ export const starsOf = (m: HudModel | null): readonly StarView[] => m?.stars ?? 
 export const HOLD_PIPS = 5;
 
 /** The seconds before a wave in which each second ticks. */
-export const TICK_S = 10;
+const TICK_S = 10;
 
 /** The hold's whole pips left for a share `hold` of it (0 to 1): the first harm takes the first pip. */
 const pipsOf = (hold: number) => Math.floor(Math.max(0, Math.min(1, hold)) * HOLD_PIPS + 1e-9);

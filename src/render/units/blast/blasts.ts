@@ -22,7 +22,7 @@ import { fxShare, particleLayer, setFxFrame, type FxSpot } from './gpuFx';
 export { BLAST_S };
 
 /** The detail drawn: everything, the laptop's share, or the least. */
-export type BlastLevel = 'full' | 'lite' | 'least';
+type BlastLevel = 'full' | 'lite' | 'least';
 /** The share of a thinning layer's particles drawn on the laptop's rungs and on the lowest. */
 const LITE_SHARE = 0.5, LEAST_SHARE = 0.3;
 
@@ -55,7 +55,7 @@ export const fireLight = (age: number, time: number) => (1 - Math.min(1, Math.ma
 /** A blast as blasts.ts takes it: where (the area's frame, m; z its ground), when (game time, s), its seed, its
  * fireball's width, m; on water (`wet`), whether it still feeds its smoke column (`keepsColumn`: a wreck's pop afloat,
  * burning as a wreck on land does). */
-export interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn?: boolean }
+interface BlastSpot extends GroundSpot { z: number; sparks?: number; keepsColumn?: boolean }
 
 /** The explosions' VFX, added to `scene`; `heightAt` the drawn ground; `sheets` the baked sheets (blastSheets). */
 export function blasts(scene: THREE.Scene, heightAt: (x: number, y: number) => number, sheets: BlastSheets) {

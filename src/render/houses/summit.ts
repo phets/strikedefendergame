@@ -18,15 +18,15 @@ import { FAR_FORCED, showFarLevels } from '../farForced';
 
 /** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
  * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
-export interface Summit { file: string; stone: { x: number; y: number } }
+interface Summit { file: string; stone: { x: number; y: number } }
 /** The Brocken's, on patch-brocken. */
-export const BROCKEN: Summit = { file: 'landmarks/brocken.glb', stone: { x: 1763.1, y: 2126.2 } };
+const BROCKEN: Summit = { file: 'landmarks/brocken.glb', stone: { x: 1763.1, y: 2126.2 } };
 /** The patches that have a summit, by name. */
 export const SUMMITS: Readonly<Record<string, Summit>> = { 'patch-brocken': BROCKEN };
 
 /** A wall element's place: its middle (x, y, m, the area's frame) and its turn about the vertical, rad (three's: its
  * own X along the wall, its +Z, its foot, toward the inside). */
-export interface WallPlace { x: number; y: number; turn: number }
+interface WallPlace { x: number; y: number; turn: number }
 
 /** Whether (x, y) is inside ring `r` ([x, y] points). */
 export function isInsideRing(r: readonly (readonly [number, number])[], x: number, y: number): boolean {
@@ -68,7 +68,7 @@ export function wallPlaces(course: readonly (readonly [number, number])[], width
 }
 
 /** A summit structure's ground plan: its node's name and its model's box, m, in the area's frame. */
-export interface Plan { name: string; x0: number; x1: number; y0: number; y1: number }
+interface Plan { name: string; x0: number; x1: number; y0: number; y1: number }
 
 /** Hides the far levels under `o` (a landmark structure's `<structure>_far` child, the LOD plan's far level, made by
  * assets/landmarks/far_levels.py): drawn only when the renderer switches to it, never with the structure. */
@@ -160,7 +160,7 @@ function wallLook(m: THREE.MeshStandardMaterial): THREE.Material {
 /** The wall's shadow on the ground, a soft dark band away from the day's sun (daylight.ts SUN) as long as the wall's
  * would be: the shadow map, its texels a metre and more over a patch, drew none a 3.6 m wall could read by. One quad an
  * element, on the ground under its middle, in one draw. */
-export function wallShade(places: readonly WallPlace[], groundAt: (x: number, y: number) => number): THREE.InstancedMesh {
+function wallShade(places: readonly WallPlace[], groundAt: (x: number, y: number) => number): THREE.InstancedMesh {
   const az = (SUN.az * Math.PI) / 180, length = WALL.height / Math.tan((SUN.el * Math.PI) / 180);
   // (The shadow falls away from the sun: toward its azimuth plus half a turn, in the area's frame east, north.)
   const fall = { x: -Math.sin(az), y: -Math.cos(az) };

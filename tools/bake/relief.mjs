@@ -1,4 +1,4 @@
-// The map room's far tables' pictures (a video game; src/ui/table/relief.ts reliefOf): for each area a chapter plays,
+// The map room's far tables' pictures (a video game; src/ui/table/relief.ts): for each area a chapter plays,
 // its look world pictured from straight above over the area's whole box, lit as the day is (src/render/look/reliefBake.ts), round
 // the patch of the first chapter on it, written as assets/relief/<area>.png with its box in assets/relief/<area>.json;
 // `npm run pack:assets` packs the picture to packed/relief/<area>.ktx2. The page served by vite, headless on the GPU.

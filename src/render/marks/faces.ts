@@ -17,7 +17,8 @@ import stencilFont from '../../ui/fonts/kit-stencil.ttf?url';
 
 /** The atlas's size, px, a cell's, the size a character is drawn at, its pen's left and baseline in its cell, and the
  * reach of the distances, px. */
-export const ATLAS_W = 1024, ATLAS_H = 512, CELL = 48, FONT_PX = 32, PAD = 8, BASE = 36, RADIUS = 8;
+export const ATLAS_W = 1024, CELL = 48, PAD = 8, BASE = 36, RADIUS = 8;
+const ATLAS_H = 512, FONT_PX = 32;
 /** The height of a capital, of the size (the text's middle is held half of it over the baseline). */
 const CAP = 0.7;
 
@@ -28,17 +29,17 @@ export const FACES = {
   mono: { family: 'Marks Mono', url: monoFont, chars: Array.from({ length: 95 }, (_, k) => String.fromCharCode(32 + k)).join('') },
 } as const;
 /** A face's name. */
-export type Face = keyof typeof FACES;
+type Face = keyof typeof FACES;
 
 /** A character's cell in the atlas (uv, v down) and its advance, of the size. */
-export interface GlyphCell { u0: number; v0: number; u1: number; v1: number; advance: number }
+interface GlyphCell { u0: number; v0: number; u1: number; v1: number; advance: number }
 /** A character placed: its box, px from the text's point (y down), its cell, and how much bolder it is drawn, px (a
  * character from another face, matched to its host's weight). */
-export interface PlacedGlyph { x0: number; y0: number; x1: number; y1: number; cell: GlyphCell; bold: number }
+interface PlacedGlyph { x0: number; y0: number; x1: number; y1: number; cell: GlyphCell; bold: number }
 
 /** A face's measures, px at FONT_PX: its capitals' (or numerals') height and its strokes' width (from its reference
  * character: H, or 0 for the numerals). */
-export interface FaceMeasure { cap: number; stroke: number }
+interface FaceMeasure { cap: number; stroke: number }
 /** Each face's reference character. */
 const REFERENCE: Readonly<Record<string, string>> = { digits: '0', stencil: 'H', mono: 'H' };
 /** How a text is set: its face, its size (px: a capital's height is CAP of it), and which end is at its point. */
@@ -78,7 +79,7 @@ export function fillAtlas(atlas: Atlas, raster: Raster): void {
 }
 
 /** A cell's coverage (CELL × CELL, rows from the top) added to `atlas` as `key`'s distances; false when it is full. */
-export function addCell(atlas: Atlas, key: string, alpha: Float32Array, advance = 1): boolean {
+function addCell(atlas: Atlas, key: string, alpha: Float32Array, advance = 1): boolean {
   const data = atlas.texture.image.data as Uint8Array, cols = Math.floor(ATLAS_W / CELL), col = atlas.used % cols, row = Math.floor(atlas.used / cols);
   if ((row + 1) * CELL > ATLAS_H) return false;
   const sdf = sdfOf(alpha, CELL, CELL, RADIUS);

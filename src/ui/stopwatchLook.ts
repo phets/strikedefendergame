@@ -22,7 +22,7 @@ export interface WatchLook { time: string; speed: string; isStopped: boolean; wa
 const mmss = (s: number) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 /** The speed as printed on the dial. */
-export const speedText = (s: number): string => (s === 0.5 ? '×½' : `×${s}`);
+const speedText = (s: number): string => (s === 0.5 ? '×½' : `×${s}`);
 
 /** The watch's look for game time `time`, the clock's `speed` and pause, the battle lost or not, and the panels'
  * model's wave and next wave. The sub-dial's scale is the shortest of 30, 60 and 120 s that holds the countdown. */

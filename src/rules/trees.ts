@@ -19,10 +19,10 @@ import { setIn, type Figure } from './upgrade';
 
 /** A node: its id, price (campaign currency), the pictogram that shows what it does (src/ui/glyphs), the figures it
  * sets on its unit's row (dotted paths, src/rules/upgrade.ts setIn), and what it adds to the unit's fielding price. */
-export interface TreeNode { id: string; price: number; sign: string; set?: Record<string, Figure>; fielding?: number }
+interface TreeNode { id: string; price: number; sign: string; set?: Record<string, Figure>; fielding?: number }
 
 /** One of a fork's two paths: `a` or `b`, its paint mark (how a card on it shows in battle) and its nodes in order. */
-export interface TreePath { id: 'a' | 'b'; mark: string; nodes: TreeNode[] }
+interface TreePath { id: 'a' | 'b'; mark: string; nodes: TreeNode[] }
 
 /** A unit type's tree: its asset row's id, its standard upgrade and its two paths. */
 export interface UnitTree { asset: string; standard: TreeNode; paths: [TreePath, TreePath] }
@@ -32,7 +32,7 @@ export interface TreeState { standard: boolean; path: 'a' | 'b' | null; depth: n
 
 /** A node on the screen: bought; the one that can be bought now; needing an earlier node first; or on the path not
  * chosen (opened only by a refit). */
-export type NodeState = 'owned' | 'next' | 'locked' | 'closed';
+type NodeState = 'owned' | 'next' | 'locked' | 'closed';
 
 /** A node as the screen reads it: the node, its state, and for the next node whether the currency pays for it. */
 export interface NodeView { node: TreeNode; state: NodeState; canPay: boolean }
@@ -48,13 +48,13 @@ export interface TreeView {
 export const PATH_NODES = 2;
 
 /** A tree with nothing bought. */
-export const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
+const NO_TREE: TreeState = { standard: false, path: null, depth: 0 };
 
 /** The player's state of tree `t` (none bought when the progress has none). */
 export const stateOf = (g: Pick<Progress, 'trees'>, t: UnitTree): TreeState => g.trees?.[t.asset] ?? NO_TREE;
 
 /** The nodes owned in state `s` of tree `t`: the standard, then the chosen path's first `depth`. */
-export function ownedNodes(t: UnitTree, s: TreeState): TreeNode[] {
+function ownedNodes(t: UnitTree, s: TreeState): TreeNode[] {
   const path = t.paths.find(p => p.id === s.path);
   return [...(s.standard ? [t.standard] : []), ...(path ? path.nodes.slice(0, s.depth) : [])];
 }
@@ -74,7 +74,7 @@ function nodeView(s: TreeState, p: TreePath, k: number, money: number): NodeView
 }
 
 /** The price of refitting tree `t` from its chosen path to the other: the other path's first node. */
-export function refitPrice(t: UnitTree, s: TreeState): number {
+function refitPrice(t: UnitTree, s: TreeState): number {
   return t.paths.find(p => p.id !== s.path)!.nodes[0]?.price ?? 0;
 }
 

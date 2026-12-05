@@ -16,10 +16,10 @@ import * as THREE from 'three/webgpu';
 import { gltfLoader } from '../look/ktx2';
 
 /** A road's line (the area's frame, m), its points in order from the column's head backwards. */
-export type Line = readonly (readonly [number, number])[];
+type Line = readonly (readonly [number, number])[];
 
 /** The column: its group, the tanks' positions (area frame) and the scale it was drawn at. */
-export interface Column { group: THREE.Group; at: { x: number; y: number }[]; scale: number }
+interface Column { group: THREE.Group; at: { x: number; y: number }[]; scale: number }
 
 /** `count` tanks along `line` from its start, `gap` m apart (at the drawn scale), at `size` ('drawn' or 'real'), each
  * on `groundAt`. `body`: the rules' body radius, m. */

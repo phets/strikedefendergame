@@ -18,7 +18,7 @@ for; an idea goes to him as a question); `merge-code-style` (determinism, no all
   page (the lint enforces it). A scripted game is the same game every run, and tests rely on that.
 - **Balance before realism:** every number a player would feel lives in `src/balance.json`. Fake sizes and speeds
   where it plays better.
-- **Picture rules:** the UI and Rendering read the rules' views (`dropPreview`, `orderAims`, `catchOf`, `treeViewOf`,
+- **Picture rules:** the UI and Rendering read the rules' views (`dropPreview`, `catchOf`, `treeViewOf`,
   the `PassForecast.lossBy {gun, missile}`, `rearmOf`, `storesShown`). Changing a view's shape means telling them.
 - **Fixed footprints** (the owner, 2026-11-29): every card lays one footprint, its least length
   (`src/rules/pattern.ts layPattern`); the drag sets only its direction. A hit takes its whole damage anywhere inside

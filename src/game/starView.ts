@@ -21,7 +21,7 @@ export interface StarView { id: string; picto: string; label: string; target: st
 const NAMES = names as Record<'win' | Condition['is'], { label: string; picto: string }>;
 
 /** How a mission stands for its stars: going on, won or lost. */
-export type Standing = 'on' | 'won' | 'lost';
+type Standing = 'on' | 'won' | 'lost';
 
 /** Condition `c`'s target as shown: its threshold with its sign and unit. */
 export function targetText(c: Condition): string {

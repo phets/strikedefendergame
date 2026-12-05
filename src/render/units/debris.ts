@@ -31,7 +31,7 @@ import { heaviestShellM, type Balance } from '../../rules/battle';
  * bounce kept, the ground's slide (its speed's share lost each second), how long a piece lies, s, how long it sinks
  * away, s, the share that smoke, how long a smoke trail lasts, s, how often it is laid, s, its puffs' size, m, the
  * nearest a puff is drawn to the camera, m, and how much larger than life a piece is drawn. */
-export const DEBRIS = { kill: 16, blast: 6, most: 420, g: 9.8, bounce: 0.35, slide: 2.5, lie: 4, sink: 1.5, smoky: 0.3, trailS: 1.6, every: 0.08, puffM: 3, clearM: 40, scale: 4 } as const;
+const DEBRIS = { kill: 16, blast: 6, most: 420, g: 9.8, bounce: 0.35, slide: 2.5, lie: 4, sink: 1.5, smoky: 0.3, trailS: 1.6, every: 0.08, puffM: 3, clearM: 40, scale: 4 } as const;
 /** The near miss: the least time between two, s; the share of the screen's half from its middle a blast must be within;
  * the chunk's size, m; how long it flies to the point ahead, s; that point's distance ahead of the camera, m, and to
  * the side, m; its speed past the camera, m/s; how far beside the camera it passes, m; and the nearest it is drawn to

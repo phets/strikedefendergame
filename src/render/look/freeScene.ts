@@ -14,7 +14,7 @@ interface Holder { isTexture?: boolean; isNode?: boolean; isTextureNode?: boolea
 /** Every texture `m` holds: in its slots (map, normalMap ...) and in its nodes (colorNode ... and all below them).
  * `seen`, the nodes already walked: shared across a scene's materials, each node is walked once (the look's materials
  * share most of their graphs: walked whole for each, freeing a world took about a second of the table's frames). */
-export function texturesOf(m: THREE.Material, into = new Set<THREE.Texture>(), seen = new Set<Holder>()): Set<THREE.Texture> {
+function texturesOf(m: THREE.Material, into = new Set<THREE.Texture>(), seen = new Set<Holder>()): Set<THREE.Texture> {
   const take = (v: unknown) => { if ((v as Holder | null)?.isTexture) into.add(v as THREE.Texture); };
   const walk = (root: Holder) => {
     const todo = [root];

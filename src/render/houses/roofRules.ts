@@ -10,11 +10,11 @@
  */
 
 /** A building's box (houseShapes.ts orientedBox): its middle, its long axis and its length and width, m. */
-export interface Box { cx: number; cy: number; ux: number; uy: number; length: number; width: number }
+interface Box { cx: number; cy: number; ux: number; uy: number; length: number; width: number }
 
 /** What is round a building: whether a point is inside another building, the distance to the nearest road's edge, the
  * drawn ground's height. */
-export interface Surroundings {
+interface Surroundings {
   others?: (x: number, y: number) => boolean;
   roadAt?: (x: number, y: number) => number;
   groundAt?: (x: number, y: number) => number;
@@ -23,10 +23,10 @@ export interface Surroundings {
 /** One side of the box (0: the long side at t = −W/2, 1: the end at s = +L/2, 2: the long side at t = +W/2, 3: the end
  * at s = −L/2): the gap to the nearest other building straight out from it (up to REACH), the road's edge 1 m out
  * from its middle, the ground 3 m out, and its outward normal. */
-export interface Side { gap: number; road: number; ground: number; normal: [number, number] }
+interface Side { gap: number; road: number; ground: number; normal: [number, number] }
 
 /** What the rules read of the building itself. */
-export interface Building { look: string; storeys: number; oldTown: boolean; parts: number; L: number; W: number }
+interface Building { look: string; storeys: number; oldTown: boolean; parts: number; L: number; W: number }
 
 /** A dormer group: its kind, on which long side (−1: side 0, 1: side 2), how many. */
 export interface DormerPlan { kind: 'wall' | 'roof' | 'cross' | 'windows'; side: -1 | 1; n: number }
@@ -34,21 +34,21 @@ export interface DormerPlan { kind: 'wall' | 'roof' | 'cross' | 'windows'; side:
 /** How far out a side's gap is looked for, m; a side facing a street: the road's edge within, m; free on a side: no
  * building within, m; a wall dormer's eaves: no wall within, m; an exposed farm building: no building within, m; set
  * back from the road, m. */
-export const REACH = 15, STREET = 7, FREE = 4, DORMER_GAP = 3, EXPOSED = 10, SET_BACK = 3;
+const REACH = 15, STREET = 7, FREE = 4, DORMER_GAP = 3, EXPOSED = 10, SET_BACK = 3;
 /** Narrow and deep (gable to the street): a box this many times longer than wide. */
-export const NARROW_DEEP = 1.3;
+const NARROW_DEEP = 1.3;
 /** A cross gable's house: 9 to 14 m long, at least 8 m wide, no more than 1.4 times longer than wide. */
-export const CROSS = { minL: 9, maxL: 14, minW: 8, ratio: 1.4 } as const;
+const CROSS = { minL: 9, maxL: 14, minW: 8, ratio: 1.4 } as const;
 /** A large free-standing house (a villa, a public building, a big farmhouse), m²; a hall (always a plain gable), m². */
-export const LARGE = 150, HALL = 400;
+const LARGE = 150, HALL = 400;
 /** The weather side: west (the prevailing wind); a gable faces it within 45°. */
-export const WEATHER_COS = Math.SQRT1_2;
+const WEATHER_COS = Math.SQRT1_2;
 /** A half-hip keeps this share of the rise as gable. */
-export const HALF_HIP = 0.62;
+const HALF_HIP = 0.62;
 /** An attic room: the roof's rise at least this, m. */
-export const ATTIC = 2.6;
+const ATTIC = 2.6;
 /** Wall dormers: one per this many metres of front, at most three. */
-export const DORMER_EVERY = 5;
+const DORMER_EVERY = 5;
 
 /** The four sides' surroundings of `b`. */
 export function sidesOf(b: Box, s: Surroundings): Side[] {

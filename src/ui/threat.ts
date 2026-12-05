@@ -14,7 +14,7 @@ import type { AaSpec } from '../rules/air';
 import type { XY } from '../rules/pattern';
 
 /** What drawing the threat needs of the page. */
-export interface ThreatContext {
+interface ThreatContext {
   project(p: { x: number; y: number; z: number }): { x: number; y: number; isVisible: boolean };
   heightAt(x: number, y: number): number;
 }
@@ -22,7 +22,7 @@ export interface ThreatContext {
 /** The threat for one frame: each anti-aircraft vehicle (where, its weapon), each gun's line of fire and each missile
  * in flight (from, to, with heights), each aircraft's recent track if it is smoking, and the height of the aircraft
  * the player is drawing a pass for (null when none). */
-export interface ThreatState {
+interface ThreatState {
   aa: { at: XY; aa: AaSpec }[];
   tracers: { from: XY; to: XY; toZ: number }[];
   missiles: { from: XY; to: XY; toZ: number; age: number }[];

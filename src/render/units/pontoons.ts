@@ -15,24 +15,22 @@ import { BAY, bayGeometry, foamGeometry, mattingGeometry } from './pontoonParts'
 
 export { BAY } from './pontoonParts';
 
-
 /** The ramps: their width and how far each runs onto the bank past the water's edge, m. */
-export const RAMP = { width: 7, onto: 9 } as const;
+const RAMP = { width: 7, onto: 9 } as const;
 
 /** A crossing's line, m (the area's frame: x east, y north), bank to bank. */
-export type Link = readonly (readonly [number, number])[];
+type Link = readonly (readonly [number, number])[];
 
 /** A crossing made for the game as the picture is given it: its line, and a point upstream of it (the fallen bridge's
  * middle: the river flows from it to the crossing), for its foam and anchor cables. */
-export interface Crossing { line: Link; upstream?: readonly [number, number] }
-
+interface Crossing { line: Link; upstream?: readonly [number, number] }
 
 /** A track over a bank, m (the area's frame): its first point the ramp's head, its last the road's end. */
-export type Track = readonly (readonly [number, number])[];
+type Track = readonly (readonly [number, number])[];
 
 /** A bay's place: its middle (x, y), its turn (rad, from east), its seed for the rocking, and whether it stands at a
  * bend. */
-export interface BayPlace { x: number; y: number; turn: number; seed: number; isCorner?: boolean }
+interface BayPlace { x: number; y: number; turn: number; seed: number; isCorner?: boolean }
 
 /** The bays along `link` (one every BAY.length, their middles over water by `isWater`), and at each end the track
  * over the bank: from the ramp's head (RAMP.onto past the water) along the line to its end, the road's end, where the

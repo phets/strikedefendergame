@@ -12,7 +12,7 @@ import { filter, noise, noiseOf } from './sfx';
 
 /** A voice's character: its rumble (brown noise, low-passed), its hiss (white noise, band-passed), its tones (Hz), a
  * throb (an amplitude beat, Hz and depth 0 to 1), and the distance at which it is at full level, m. */
-export interface EngineSound {
+interface EngineSound {
   rumbleHz: number; rumble: number; hissHz: number; hissQ: number; hiss: number;
   tones: readonly number[]; tone: number; throbHz: number; throb: number; refM: number;
   /** Its level's trim, so every pass sits on its loudness target (src/audio/levels.ts). */

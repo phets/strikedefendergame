@@ -13,7 +13,7 @@ import type { AircraftPose, Xyz } from '../view';
 /** The gun's fire: how long it fires, s; the rounds drawn over the burst; a round's streak, m; its width on the screen,
  * px; the muzzle flash's size on the screen, px; the least length of the line the rounds walk down, m (booms.ts GUN.m);
  * the aircraft's drawn length (lookAircraft.ts's least on the screen, px, and its model's scale, m). */
-export const FIRE = { burst: 1, rounds: 30, streakM: 60, px: 4.5, flashPx: 34, lineM: 170, leastPx: 45, lengthM: 25 } as const;
+const FIRE = { burst: 1, rounds: 30, streakM: 60, px: 4.5, flashPx: 34, lineM: 170, leastPx: 45, lengthM: 25 } as const;
 
 /** A gun's line, kept from the pose while its strike was due (the rules drop the strike when its hits land). */
 interface Line { from: Xyz; to: Xyz; at: number; opens: number }

@@ -42,7 +42,7 @@ export interface OuterRules {
 /** Something the tables offer for the currency: an aircraft or battery type, by its row's id in src/balance.json
  * `assets`, and its price. Only unit types are sold (the owner, 2026-11-30: "Upgrades ONLY UPGRADE VEHICLES"); the
  * upgrades are the units' trees, src/rules/trees.ts. */
-export interface Offer { id: string; kind: 'aircraft' | 'battery'; price: number }
+interface Offer { id: string; kind: 'aircraft' | 'battery'; price: number }
 
 /** The game's unit types for the tables, one for the whole game (the owner, 2026-11-30: the unit models, where each is
  * bought and upgraded, "should be available on all tables"): the types a new game starts with (`start`), and every

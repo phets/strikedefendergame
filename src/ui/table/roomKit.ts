@@ -16,7 +16,7 @@ import * as THREE from 'three/webgpu';
 import { box, face, FACE, INK, paint, type Painted, type Pen } from './tableArt';
 
 /** The furniture's paints: olive-grey steel, dark steel, brass, cloth, rubber. */
-export const PAINTS = { steel: 0x58604f, dark: 0x2c2f2b, brass: 0xa8873a, cloth: 0xbcb39e, rubber: 0x161616 } as const;
+const PAINTS = { steel: 0x58604f, dark: 0x2c2f2b, brass: 0xa8873a, cloth: 0xbcb39e, rubber: 0x161616 } as const;
 
 /** A four-drawer filing cabinet, 0.47 × 1.32 × 0.62 m, standing on y = 0, its front toward +z. */
 export function filingCabinet(seed: number): THREE.Group {

@@ -42,7 +42,7 @@ export interface PropSite {
 }
 
 /** Each piece's half sizes along its own X and Z, m (the kits' READMEs' footprints). */
-export const HALF: Readonly<Record<string, readonly [number, number]>> = {
+const HALF: Readonly<Record<string, readonly [number, number]>> = {
   bale_round: [0.6, 0.75], bale_stack: [1.8, 0.45], firewood: [1.5, 0.5], tractor: [1.05, 2.05],
   car_trabant: [0.76, 1.78], car_wartburg: [0.82, 2.11], car_lada: [0.8, 2.04], phone_box: [0.5, 0.5], bus_shelter: [2.1, 0.8],
   sign_town: [0.5, 0.15], shed_corrugated: [1.5, 2.0],
@@ -101,9 +101,9 @@ function rng(seed: number): () => number {
 }
 
 /** The turn that lays a piece's own +X along (dx, dy) (the area's frame). */
-export const alongX = (dx: number, dy: number): number => Math.atan2(dy, dx);
+const alongX = (dx: number, dy: number): number => Math.atan2(dy, dx);
 /** The turn that lays a piece's own +Z along (dx, dy). */
-export const alongZ = (dx: number, dy: number): number => Math.atan2(dx, -dy);
+const alongZ = (dx: number, dy: number): number => Math.atan2(dx, -dy);
 
 /** The props of `site`, seeded by `seed`. */
 export function propPlan(site: PropSite, seed = 1985): PropPlace[] {
@@ -331,7 +331,7 @@ function walkTo(site: PropSite, x: number, y: number, dx: number, dy: number, ok
 interface Village { middle: { x: number; y: number }; members: { x: number; y: number }[] }
 
 /** The villages: the houses joined wherever two stand within VILLAGE.gap m, those of VILLAGE.least or more. */
-export function villages(houses: readonly unknown[], shapes: readonly Shape[]): Village[] {
+function villages(houses: readonly unknown[], shapes: readonly Shape[]): Village[] {
   const parent = shapes.map((_, k) => k), find = (k: number): number => (parent[k] === k ? k : (parent[k] = find(parent[k]!)));
   const cell = VILLAGE.gap, grid = new Map<string, number[]>();
   shapes.forEach((s, k) => { const key = `${Math.floor(s.x / cell)},${Math.floor(s.y / cell)}`; (grid.get(key) ?? grid.set(key, []).get(key)!).push(k); });

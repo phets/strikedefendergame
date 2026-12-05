@@ -48,7 +48,7 @@ const FOREST = 2, SPACING = 6, SPRUCE_SHARE = 0.6;
 /** The trees the sort goes through between two yields (well under a millisecond each). */
 const SORT_PIECE = 50000;
 /** The chunk's side, m. */
-export const CHUNK = 100;
+const CHUNK = 100;
 
 /** A seeded generator (mulberry32). */
 function seeded(seed: number): () => number {

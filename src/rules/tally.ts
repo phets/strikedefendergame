@@ -19,7 +19,7 @@ import { positionsOf, vehiclePlace, type Balance, type Battle } from './battle';
 import { STEP } from './clock';
 
 /** How long after a strike's first knock-out its others still count as the same strike, s. */
-export const STRIKE_WINDOW = 2;
+const STRIKE_WINDOW = 2;
 
 /** A vehicle the tally has seen inside the position. */
 const IN = 1;

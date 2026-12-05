@@ -144,12 +144,6 @@ export function label(m: MarkStyle, x: number, y: number, text: string, p: { rgb
   return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}"${p.anchor ? ` text-anchor="${p.anchor}"` : ''} fill="${ink(p.rgb, a)}" stroke="${ink('0,0,0', p.under ?? a)}" stroke-width="3" paint-order="stroke" style="font:${p.digits ? 'normal' : m.weight} ${p.size}px ${p.digits ? m.digits : m.face}">${text}</text>`;
 }
 
-/** A number on a dark plate (a loss: what a pass or a call would cost), its left edge at `x`, its middle at `y`. */
-export function plate(m: MarkStyle, x: number, y: number, text: string, edge: string, rgb: string): string {
-  const w = 10 + 9.5 * text.length;
-  return `<rect x="${x.toFixed(1)}" y="${(y - 11).toFixed(1)}" width="${w}" height="22" rx="3" fill="${ink(m.plate, 0.85)}" stroke="${ink(edge, 0.9)}"/><text x="${(x + 5).toFixed(1)}" y="${(y + 5).toFixed(1)}" fill="${ink(rgb)}" style="font:${m.weight} 15px ${m.face}">${text}</text>`;
-}
-
 /** Whether the glow and the marching are left out: the root element's `data-lowgfx` (the rule until the machine is
  * known to be strong: syncGfx). */
 export const isLowGfx = (): boolean => typeof document !== 'undefined' && document.documentElement.dataset.lowgfx !== undefined;

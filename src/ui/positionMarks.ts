@@ -17,7 +17,7 @@ import { catchBox } from './pane';
 import type { PositionContext, PositionState } from './position';
 
 /** What the chip at the screen's edge is for (MarkLayer.pick). */
-export const POSITION_CHIP = 'pane:position';
+const POSITION_CHIP = 'pane:position';
 
 /** The position `s` added to `layer` for this frame; the SVG of the chip's catch box when the chip is drawn (it takes
  * the presses on it until the page's presses go through MarkLayer.pick), else ''. */

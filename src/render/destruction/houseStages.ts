@@ -26,7 +26,7 @@ const BURNING = { soot: 0.9, heat: 1, kindle: 2, most: 8, colour: [0.045, 0.04, 
 
 /** What the stages need of the scene: a house's damage set (its soot and heat, 0 to 1; false when it is not drawn
  * here), and where a house stands and its roof's top over the ground (null: not drawn here). */
-export interface StageScene { damage(index: number, soot: number, heat: number): boolean; houseAt(index: number): { x: number; y: number; roof: number } | null;
+interface StageScene { damage(index: number, soot: number, heat: number): boolean; houseAt(index: number): { x: number; y: number; roof: number } | null;
   /** Whether the house burns in its own flames (houseFlames.ts: its staged bake's openings), so its smoke's foot has no
    * glow of its own. */
   hasFlames?(index: number): boolean }

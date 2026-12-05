@@ -24,7 +24,7 @@ import type { AircraftPose, Snapshot } from '../view';
 import type { AssetView } from '../../game/hudModel';
 
 /** The layer only the window's camera sees the aircraft on. */
-export const WINDOW_LAYER = 2;
+const WINDOW_LAYER = 2;
 /** The model's drawn size over the real aircraft's (the vehicles' and houses' 1.5). */
 const SCALE = 1.5;
 /** The pane: its share of the screen's height, its width over its height, its thickness, its tilt back (rad), its

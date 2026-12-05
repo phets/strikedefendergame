@@ -8,7 +8,7 @@
  */
 
 /** A road as the area's network gives it: its points (x, y, m) and its width, m. */
-export interface RoadLine { pts: readonly (readonly [number, number])[]; width?: number }
+interface RoadLine { pts: readonly (readonly [number, number])[]; width?: number }
 
 /** A bucket's side, m (larger than any road's half width with its margin, so a tree's own bucket and its neighbours'
  * hold every segment near it). */

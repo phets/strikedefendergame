@@ -23,7 +23,7 @@ import { gltfLoader } from '../look/ktx2';
 import type { LoosePuff } from './smoke';
 
 /** A point of the area, m (x east, y north, z up: above sea level). */
-export interface Xyz { x: number; y: number; z: number }
+interface Xyz { x: number; y: number; z: number }
 /** A team under its canopy: where it was let go and the roof it lands on (its middle, the roof's height), when it was
  * let go and when it lands (game time, s), and the side it turns to (1 right, −1 left). */
 export interface DropPose { id: string; from: Xyz; to: Xyz; t0: number; t1: number; side: number }

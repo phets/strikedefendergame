@@ -21,16 +21,16 @@ type N<T extends string = 'float'> = THREE.Node<T>;
 /** What a layer's vertex function is given: the particle's index (0 … count − 1), its effect's seed (0 to 1) and
  * scale (the fireball's width, m), the effect's age, s, where it went off (three's frame), a random number per channel
  * `k`, the game time, s, and the share of its sparks drawn (`busy`: fewer in a carpet's many blasts). */
-export interface Particle { pid: N; seed: N; scale: N; age: N; origin: N<'vec3'>; rnd(k: number): N; time: N; busy: N; wet: N }
+interface Particle { pid: N; seed: N; scale: N; age: N; origin: N<'vec3'>; rnd(k: number): N; time: N; busy: N; wet: N }
 /** Where a particle is and how it is drawn: its centre (or a streak's head) in three's frame, its width, m, its life
  * share (drawn while 0 ≤ life < 1), a streak's tail (a streak is drawn from it to `at`), its turn on the screen, rad, and
  * four numbers for the fragment. */
-export interface Placed { at: N<'vec3'>; size: N; life: N; tail?: N<'vec3'>; turn?: N; data: N<'vec4'>; aspect?: N }
+interface Placed { at: N<'vec3'>; size: N; life: N; tail?: N<'vec3'>; turn?: N; data: N<'vec4'>; aspect?: N }
 /** What a layer's fragment function is given: the quad's point (−1 … 1, y up), its life share, its data, and whether
  * its effect went off on water (`wet`: 0 on land, 1 on water, 2 on water keeping its column). */
-export interface Pixel { q: N<'vec2'>; life: N; data: N<'vec4'>; wet: N }
+interface Pixel { q: N<'vec2'>; life: N; data: N<'vec4'>; wet: N }
 /** A fragment's premultiplied colour, its coverage, and the light it gives the glare (none: no glare). */
-export interface Shade { rgb: N<'vec3'>; a: N; glow?: N<'vec3'> }
+interface Shade { rgb: N<'vec3'>; a: N; glow?: N<'vec3'> }
 
 /** A layer of GPU particles. */
 export interface ParticleSpec {
@@ -55,7 +55,8 @@ export const MAX_FX = 128;
 
 /** The shared uniforms: the game time, s; metres per pixel at 1 m from the camera; the share of a thinning layer's
  * particles drawn (the picture settings'). */
-export const fxTime = uniform(0), fxPerPx = uniform(0.001), fxShare = uniform(1);
+export const fxShare = uniform(1);
+const fxTime = uniform(0), fxPerPx = uniform(0.001);
 /** The turn on the screen, rad, that brings a baked sheet's light (tools/fxBench.mjs bake: lit from the card's upper left,
  * (-0.55, 0.75)) round to where the scene's sun is on the screen this frame. A card turned by it (and a small jitter of
  * its own) is lit from the real sun and turns with the world as the camera goes round it: turned by a fixed angle on the
@@ -73,7 +74,7 @@ export function setFxSun(sun: THREE.DirectionalLight | THREE.Vector3): void {
 }
 
 /** The angle on the screen of the sun seen from `camera` (by its right and up), rad. */
-export function sunAngleOn(camera: THREE.Camera): number {
+function sunAngleOn(camera: THREE.Camera): number {
   right.setFromMatrixColumn(camera.matrixWorld, 0);
   up.setFromMatrixColumn(camera.matrixWorld, 1);
   return Math.atan2(sunDir.dot(up), sunDir.dot(right));
