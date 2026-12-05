@@ -111,7 +111,7 @@ export function pausePanel(actions: PauseActions, at: HTMLElement = document.bod
   // Before the other keys' listeners: Escape opens the panel only when it closes nothing else (the request tray), and
   // while the panel is open the keys are its own.
   window.addEventListener('keydown', e => {
-    if (!isOpen()) { if (e.code === 'Escape' && !document.querySelector('.tray.open')) open(true); return; }
+    if (!isOpen()) { if (e.code === 'Escape') open(true); return; }
     e.stopImmediatePropagation();
     e.preventDefault();
     const at = controls[focus]!;

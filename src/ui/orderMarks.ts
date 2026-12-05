@@ -177,7 +177,7 @@ export function chipMarks(layer: MarkLayer, m: MarkStyle, at: Pt, w: WeaponSpec,
   layer.screen.text({ x: o.x + 34, y: midOf(o.y + 14, 13) }, String(rounds), { face: 'mono', px: 13, ink: { rgb, keep: true } });
 }
 
-/** A weapon's glyph (src/ui/assets.ts glyph's drawing, 24 × 14 units shown 30 × 18 px) from its top left `o`. */
+/** A weapon's glyph (24 × 14 units shown 30 × 18 px) from its top left `o`. */
 export function weaponGlyph(layer: MarkLayer, o: Pt, w: WeaponSpec, rgb: string): void {
   const u = 1.25, at = (x: number, y: number) => ({ x: o.x + x * u, y: o.y + y * u }), line = { rgb, width: u, keep: true }, fill = { rgb, keep: true };
   const ring = (x: number, y: number, r: number) => layer.screen.arc(at(x, y), r * u, 0, 1, line);

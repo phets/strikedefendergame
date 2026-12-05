@@ -68,3 +68,11 @@ describe('the panels’ model', () => {
     expect(hudModel(s, two, { picked: 0, isDrawing: false, forecastLoss: null }, clock).inPlay.map(p => p.wave)).toEqual([0]);
   });
 });
+
+describe('the shop’s price tags', () => {
+  it('knows the money missing for each item of the shop', () => {
+    const s = newBattle([route], B, 1);
+    s.money = 650;
+    for (const i of hudModel(s, B, { picked: 0, isDrawing: false, forecastLoss: null }, clock).shop) expect(i.short).toBe(Math.max(0, i.price - 650));
+  });
+});

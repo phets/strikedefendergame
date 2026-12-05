@@ -1,8 +1,8 @@
 /**
  * The unit shelf (a video game; the owner's design of 2026-11-28, bottom-left, about 15 % of the view's height): the
  * player's units as desk models on a wooden shelf held in front of the camera, as the stopwatch is (its own scene and
- * narrow camera drawn into a picture of its own, shown on a flat card in the view's overlay). It replaces the asset
- * tray (src/ui/assets.ts): the same `rebuild` and `update` from the panels' model (src/game/hudModel.ts).
+ * narrow camera drawn into a picture of its own, shown on a flat card in the view's overlay), rebuilt and updated from
+ * the panels' model (src/game/hudModel.ts).
  *
  * - **Picking:** a press on a unit's stand or its number key (1–6). The picked aircraft lifts off its stand and flies
  *   above it, swaying, its propellers turning or its engines glowing; the picked gun traverses and raises its barrel,
@@ -300,8 +300,6 @@ export function movingOf(g: THREE.Object3D): Moving {
  * it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
 export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void; onOpen?: (isOpen: boolean) => void }, signal: AbortSignal) {
   host.className = 'shelf';
-  // (The shelf's width over its height, for what stands beside it: the stores' cap, src/ui/tray.css.)
-  document.documentElement.style.setProperty('--shelf-aspect', PLACE.aspect.toFixed(3));
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { stands, card, camera: own, picture } = model;
   /** How many bays are open: the rules' stands (BALANCE.fleet.stands), the shelf's at most. */

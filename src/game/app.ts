@@ -210,8 +210,7 @@ function showNoWebGpu(): void {
   document.body.innerHTML = '<div class="nogpu"><h1>This game needs WebGPU</h1><p>Open it in Chrome or Edge, up to date, on a computer whose graphics support WebGPU.</p></div>';
 }
 
-/** An asset's callsign as a mark writes it (as its slab does, src/ui/assets.ts): an aircraft's whole name, a battery's
- * first word. */
+/** An asset's callsign as a mark writes it: an aircraft's whole name, a battery's first word. */
 const callsignOf = (a: AssetSpec): string => (a.pass ? a.name : a.name.split(' ')[0]!);
 
 /** A group's route ahead of its lead, for its chevrons (src/ui/threat.ts): from how far, every how many m, how many
@@ -615,10 +614,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   /** Stars shown in the objectives in the model's place (the HUD's pictures, window.__strike.stageStars). */
   let stagedStars: StarView[] | null = null;
   const met = new Set<string>();
-  const motions = feedback(() => {
-    const e = battle.earned[battle.earned.length - 1], q = e ? view.project({ x: e.x, y: e.y, z: area.heightAt(e.x, e.y) }) : null;
-    return q?.isVisible ? { x: q.x, y: q.y } : null;
-  }, root);
+  const motions = feedback(root);
   /** A loss shown on the picked asset as if a pass were being drawn (the HUD's pictures, window.__strike.stageForecast). */
   let stagedLoss: number | null = null;
   let last = performance.now(), frames = 0;
