@@ -15,6 +15,7 @@
  * @module
  */
 import type { PrintBoard, PrintInk, SquarePt } from '../render/marks/printOn';
+import { mmssCeil } from './timeText';
 
 /** A vehicle type's kind on the board: an anti-aircraft gun, a missile launcher, an armoured infantry carrier
  * (anything else is armour). */
@@ -53,11 +54,8 @@ export function countsOf(mix: readonly string[], kinds: Readonly<Record<string, 
   return [...by].map(([type, n]) => ({ n, kind: kinds[type] ?? null }));
 }
 
-/** Seconds as m:ss. */
-export const mmss = (s: number): string => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-
 /** What the strip says: the bonus under the pointer while the call is open, else the time. */
-export const stripText = (inS: number, call: { canCall: boolean; bonus: number; isHover: boolean }): string => (call.canCall && call.isHover ? `+$${Math.round(call.bonus)}` : mmss(inS));
+export const stripText = (inS: number, call: { canCall: boolean; bonus: number; isHover: boolean }): string => (call.canCall && call.isHover ? `+$${Math.round(call.bonus)}` : mmssCeil(inS));
 
 /** The time strip's box in the square: its left, top, right and bottom. */
 export const stripBox = (): { x0: number; y0: number; x1: number; y1: number } => ({ x0: FACE.stripX[0], y0: FACE.stripY - FACE.stripH / 2, x1: FACE.stripX[1], y1: FACE.stripY + FACE.stripH / 2 });

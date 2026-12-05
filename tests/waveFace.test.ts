@@ -5,7 +5,8 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { countsOf, mmss, rowsOf, stripBox, stripText } from '../src/ui/waveFace';
+import { countsOf, rowsOf, stripBox, stripText } from '../src/ui/waveFace';
+import { mmssCeil as mmss } from '../src/ui/timeText';
 
 describe('the wave board\'s face', () => {
   it('orders the rows: guns, launchers, the more first, the armour last as one total', () => {
