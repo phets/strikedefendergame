@@ -36,6 +36,11 @@ For a video game's audio (the strike game). Each clip is cut, faded, loudness-no
 | shelf-seat.ogg | https://commons.wikimedia.org/wiki/File:342701_spacejoe_lock-3-close-lock-1.wav | spacejoe | CC0 | 0.360-0.445 s (the bolt seating), high-passed 300 Hz |
 | shelf-ready.ogg | https://commons.wikimedia.org/wiki/File:274316_the-very-real-horst_ghanta-leather-mallet-2015-05-16.wav | the-very-real-horst | CC0 | 1.78-2.33 s (one strike of a brass ghanta), high-passed 200 Hz, faded out |
 | watch-pusher-b.ogg | (same) | (same) | Public domain | 3.08-3.20 s, high-passed 600 Hz |
+| loop-c130.ogg | https://commons.wikimedia.org/wiki/File:Multi-National_Airborne_Exercise_Static_Line_Jump_B-Roll_(994079).webm | U.S. Air Force video (DVIDS 994079), a C-130 dropping paratroopers | Public domain | 5.0-9.4 s (the C-130 overhead, its propellers' beat near 78 Hz), high-passed 55 Hz, looped (0.4 s crossfade) |
+| para-flutter.ogg | (same) | (same) | Public domain | 17.0-19.2 s (a canopy's cloth in the wind), looped (0.4 s crossfade) |
+| para-snap.ogg | (same) | (same) | Public domain | 18.06-18.56 s (the cloth's sharpest snap), faded out |
+
+The paratroopers' landing thump and the flag's halyard reuse unlock-drop.ogg and unlock-shackle.ogg, pitched down (src/audio/para.ts).
 
 ## Radio voices
 
