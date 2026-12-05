@@ -21,6 +21,7 @@
  * @module
  */
 import { STYLES, styleNow } from './style';
+import { easeOutCubic } from './easing';
 
 /** One style's values for every mark. Colours are "r,g,b"; widths, sizes and dashes are px on the screen. */
 export interface MarkStyle {
@@ -199,5 +200,5 @@ export function appear(m: MarkStyle, key: string, now: number = performance.now(
   }
   s.last = now;
   const t = Math.min(1, (now - s.since) / m.appearMs);
-  return 1 - (1 - t) ** 3;
+  return easeOutCubic(t);
 }
