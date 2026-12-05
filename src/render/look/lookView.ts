@@ -52,6 +52,8 @@ import { aircraftLayer } from '../standin/aircraft';
 import { flightFx } from '../units/flightFx';
 import { qualityHolder, RUNGS, type Rung } from './quality';
 import { loadGraphics, postKey, postVariants } from './graphicsSettings';
+import { passTimer, type PassTimes } from './passTimes';
+import { shadowWatch } from './shadowWatch';
 import { setSunShadows } from './daylight';
 import { ROOMS_ON } from '../houses/windowRooms';
 import { lookAircraft } from '../units/lookAircraft';
@@ -137,7 +139,7 @@ const BUILD_MARKS: readonly { name: string; at: number }[] = [{ name: 'ground', 
 /** The share a slice of the build adds between two marks (a few hundred slices a build). */
 const BUILD_CREEP = 0.003;
 
-export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> }> {
+export async function createLookView(area: Area, canvas: HTMLCanvasElement, options: LookViewOptions = {}): Promise<View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> }> {
   const behind = !!options.behind, signal = options.signal;
   // No MSAA: the day's post chain antialiases (TRAA) and its ambient occlusion reads the depth.
   // (GPU timestamps only where they are measured, the trial page: on some integrated chips' drivers they cost.)
@@ -365,19 +367,24 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   // busy minute's main thread, each read a layout query.)
   let rect = canvas.getBoundingClientRect(), viewH = Math.max(1, rect.height), drawn = 0;
   const keyed = new WeakSet<THREE.Material>();
+  /** Whether the shadow maps stand this frame (nothing moved): G4. */
+  const stillShadows = shadowWatch(scene, cam, look.sun);
   const measure = () => { rect = canvas.getBoundingClientRect(); viewH = Math.max(1, rect.height); };
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / viewH;
   /** The camera of the frame on the screen, and of the frame being drawn: the page's marks (the SVG overlay, the clicks)
    * follow the picture shown, not the camera already moved for the next frame. */
   const shown = cam.clone(), drawing = cam.clone();
   const shownPerPx = (x: number, y: number, z: number) => (2 * Math.tan((shown.fov * Math.PI) / 360) * shown.position.distanceTo(w.set(x, z, -y))) / viewH;
-  let inFlight = false, lastGpu: number | null = null;
+  let inFlight = false, lastGpu: number | null = null, lastPasses: PassTimes = {};
+  /** The GPU's time per pass (passTimes.ts), named only while timestamps are tracked. */
+  const passes = passTimer(renderer);
+  if ((renderer.backend as unknown as { trackTimestamp?: boolean }).trackTimestamp) passes.install();
   /** The GPU's time for the frames drawn, read back without holding the next frame: the read-back waits for the GPU to
    * finish and for its result to map, which landed after the next display refresh, so a frame that waited for it
    * skipped one (24 ms a frame where the picture took 8, while the stats overlay's timestamps were on; Rendering,
    * 2026-12-04). One read-back at a time (three's pool hands a second caller the pending one); the queries of the frames
    * drawn meanwhile wait for the next, which gives the latest frame's time. */
-  const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { lastGpu = typeof ms === 'number' ? ms : lastGpu; }); };
+  const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { if (typeof ms === 'number') { lastGpu = ms; lastPasses = passes.times() ?? lastPasses; } }); };
   /** The cross-fade from the sand table (the one-page seam): its last frame over the battle's, fading over `seconds`, from
    * the first frame drawn after it is asked for. Laid over the finished picture, untouched by the tone mapping: the
    * table's frame is finished already. */
@@ -641,7 +648,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     shadowsAgain() { still.redraw(); },
     warmMore: signal => warmMore(signal),
   };
-  const view: View & { inset: Inset; gpuMs(): number | null; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> } = {
+  const view: View & { inset: Inset; gpuMs(): number | null; gpuPasses(): PassTimes; waitGpu(): Promise<void>; table: TableWorld; standInsUpright(): Promise<{ upright: number; flipped: number }[]> } = {
     table,
     ...(look.marks ? { marks: look.marks.layer } : {}),
     footprint: k => look.footprint?.(k) ?? null,
@@ -650,6 +657,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
     waitGpu: async () => { await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device?.queue.onSubmittedWorkDone(); },
     /** The last frame's GPU time, ms (its passes' timestamps summed). */
     gpuMs: () => lastGpu,
+    /** The last frame's GPU time per pass, ms (passTimes.ts: shadows, world, ao, reflections, traa, post, screen). */
+    gpuPasses: () => lastPasses,
     graphics: {
       set: r => setWarmed(r),
       get: () => settings.state().settings,
@@ -687,7 +696,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // owner at 3 fps: "the symbology lags the 3d view").
       if (inFlight) return;
       // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
-      setSunShadows(look.sun, settings.state().settings.shadows);
+      const held = settings.state().settings;
+      setSunShadows(look.sun, held.shadows, stillShadows.isStill(held));
       measure();
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);

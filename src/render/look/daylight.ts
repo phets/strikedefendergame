@@ -118,14 +118,17 @@ const DEPTH_HAZE = { halfAt: 7000, most: 0.96 } as const, HORIZON = new THREE.Co
  * casting, so every material keeps the pipeline it has, and off, its shadow and each cascade's (cascadeShadows) show
  * nothing and draw no map (autoUpdate off). (Turning `castShadow` off disposed three's shadow node, whose next update
  * read its freed map, "reading 'depthTexture'", and every shadowed material compiled again: the page held 20 s and
- * more, Rendering measured, 2026-12-04.) */
-export function setSunShadows(sun: THREE.DirectionalLight, on: boolean): void {
+ * more, Rendering measured, 2026-12-04.) While `isStill` (shadowWatch.ts: nothing moved since the last frame), on, the
+ * maps of the last frame stand: not drawn again. */
+export function setSunShadows(sun: THREE.DirectionalLight, on: boolean, isStill = false): void {
   const cascades = ((sun.shadow as unknown as { shadowNode?: { lights?: THREE.DirectionalLight[] } }).shadowNode?.lights ?? []).map(l => l.shadow);
   for (const sh of [sun.shadow, ...cascades]) {
-    if (sh.intensity === (on ? 1 : 0) && sh.autoUpdate === on) continue;
+    const isDrawn = on && !isStill;
+    if (sh.intensity === (on ? 1 : 0) && sh.autoUpdate === isDrawn) continue;
+    // (Turned on, drawn at once; still, kept as it is.)
+    if (on && sh.intensity === 0) sh.needsUpdate = true;
     sh.intensity = on ? 1 : 0;
-    sh.autoUpdate = on;
-    if (on) sh.needsUpdate = true;
+    sh.autoUpdate = isDrawn;
   }
 }
 

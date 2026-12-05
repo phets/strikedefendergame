@@ -14,6 +14,7 @@
 
 import * as THREE from 'three/webgpu';
 import { Fn, If, float, mix, mx_noise_float, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { markShadowsChanged } from '../look/shadowWatch';
 
 /** The field: its texel, m; a burst's scorched reach over its radius; the burn at its middle (more where bursts
  * overlap, to 1); and how far from the woods a burst still scorches them, m. */
@@ -117,6 +118,8 @@ export function useScorch(box: { x0: number; y0: number; size: number }, isWoods
       for (const b of landed.slice(seen)) if (nearWoods(b)) stamp(field, b);
       seen = landed.length;
       tex.needsUpdate = true;
+      // (The trees' shadows lose their burnt clumps too: drawn again.)
+      markShadowsChanged();
     },
   };
 }
