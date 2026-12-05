@@ -4,7 +4,7 @@
 // class, and all, at its far level), each shot at the same place and time. lodSheet.py compares them.
 //
 //   node tools/lodShots.mjs <look file> <out folder> <mission> <x> <y> [az 0.8] [el 0.75] [WxH 1920x1080]
-//   DISTS=150,200,... (m)  VARIANTS=near,near2,houses,landmarks,props,all (near2: near again, the noise between two pages)
+//   PAUSE=0 (running, the game's grade)  DISTS=150,200,... (m)  VARIANTS=near,near2,houses,landmarks,props,all (near2: near again, the noise between two pages)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,7 +29,9 @@ try {
     await page.goto(`${pathToFileURL(resolve(file)).href}?rung=0&nowatch&far=${FAR[v] ?? v}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 300000 });
     await page.waitForTimeout(Number(process.env.SETTLE_MS ?? 20000));
-    if (!(await page.evaluate(() => window.__strike.isPaused?.() ?? false))) await page.keyboard.press('KeyP');
+    // (PAUSE=0: the shots running, under the game's own grade; the pause greys it.)
+    const paused = await page.evaluate(() => window.__strike.isPaused?.() ?? false);
+    if ((process.env.PAUSE ?? '1') !== '0' ? !paused : paused) await page.keyboard.press('KeyP');
     await page.mouse.move(W - 4, 4);
     for (const d of DISTS) {
       await page.evaluate(c => window.__strike.lookFrom(c), { at: { x: +xs, y: +ys }, az: +az, el: +el, dist: d });
