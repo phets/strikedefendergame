@@ -1,0 +1,49 @@
+/**
+ * @module
+ * Whether the sun's shadow maps must be drawn again this frame (a video game's shadow cache): only when the camera has
+ * moved (the cascades follow it) or a shadow caster has (a house falling, a heap growing, a tree list made again).
+ * Parked, the maps of the last drawn frame stand, and their cost (the four cascades drawn: G4's measures, 4 ms of a
+ * 17 ms frame in the battle camera at DPR 2) is saved. The trees' sway in the wind is not followed: their shadows hold
+ * still while the camera does.
+ */
+import * as THREE from 'three/webgpu';
+
+/** How often the casters are listed again (new models, removed ones), frames. */
+const RELIST_EVERY = 15;
+
+/** A number that changes when anything a shadow depends on changes: the casters' places, instances, bones, visibility. */
+function castersKey(casters: readonly THREE.Mesh[]): number {
+  let key = casters.length;
+  for (let i = 0; i < casters.length; i++) {
+    const o = casters[i]!, e = o.matrixWorld.elements;
+    key = key * 31 + e[12]! * 1.3 + e[13]! * 1.7 + e[14]! * 1.9 + e[0]! + e[5]! + e[10]! + (o.visible ? 1 : 0);
+    const inst = o as THREE.InstancedMesh;
+    if (inst.isInstancedMesh) key += inst.instanceMatrix.version * 7 + inst.count * 3;
+    const bones = (o as THREE.SkinnedMesh).skeleton?.boneMatrices;
+    if (bones) for (let b = 12; b < bones.length; b += 16) key += bones[b]! + bones[b + 1]! * 1.1 + bones[b + 2]! * 1.2;
+    key %= 1e12;
+  }
+  return key;
+}
+
+/** Watches `scene`'s shadow casters and `camera`: isStill() once a frame, before it is drawn. */
+export function shadowWatch(scene: THREE.Scene, camera: THREE.Camera): { isStill(): boolean } {
+  let casters: THREE.Mesh[] = [], frame = 0, lastKey = NaN;
+  const last = new THREE.Matrix4(), lastProjection = new THREE.Matrix4();
+  const relist = () => {
+    casters = [];
+    scene.traverseVisible(o => { if ((o as THREE.Mesh).isMesh && o.castShadow) casters.push(o as THREE.Mesh); });
+  };
+  return {
+    isStill() {
+      if (frame++ % RELIST_EVERY === 0) relist();
+      camera.updateMatrixWorld();
+      const key = castersKey(casters);
+      const isStill = key === lastKey && last.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix);
+      lastKey = key;
+      last.copy(camera.matrixWorld);
+      lastProjection.copy(camera.projectionMatrix);
+      return isStill;
+    },
+  };
+}
