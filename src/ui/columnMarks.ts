@@ -20,6 +20,7 @@
 import type { MarkLayer, Pt } from '../render/marks/markLayer';
 import type { Column, ColumnVehicle } from '../game/columns';
 import type { XY } from '../rules/pattern';
+import { easeOutCubic } from './easing';
 
 /** What the marks need of the view. */
 interface ColumnContext {
@@ -71,7 +72,7 @@ export function columnMarker() {
       const strength = aim ? 1 : released ? 1 - Math.min(1, Math.max(0, since - AFTER.holdMs) / AFTER.fadeMs) : out;
       for (const col of columns) {
         const ink = inkOf(col.vehicles[0]!, inks), near = shown && strength > 0 && isNear(col, shown);
-        if (near) drawn(layer, c, col, shown, ink, inks, { out: ease(out), strength, now, inside });
+        if (near) drawn(layer, c, col, shown, ink, inks, { out: easeOutCubic(out), strength, now, inside });
         else chevrons(layer, c, col, ink, shown && strength > 0 ? NEAR.dim : 1);
       }
     },
@@ -80,8 +81,6 @@ export function columnMarker() {
 
 /** A vehicle's colour: its kind's, else the enemy's. */
 const inkOf = (v: ColumnVehicle, k: ColumnInks) => (v.kind === 'gun' ? k.gun : v.kind === 'missile' ? k.missile : k.enemy);
-/** Ease out (cubic). */
-const ease = (t: number) => 1 - (1 - t) ** 3;
 /** A ground point with its height. */
 const lift = (c: ColumnContext, p: XY) => ({ x: p.x, y: p.y, z: c.heightAt(p.x, p.y) });
 /** A road point's way ahead (unit, the area's frame) from its heading (from north, clockwise). */
@@ -157,7 +156,7 @@ function ghost(layer: MarkLayer, c: ColumnContext, g: Ghost, px: number, inks: C
   // tone map, and the ghost must stay the loudest thing while drawing.)
   const v = g.vehicles[0]!, rgb = v.kind ? inkOf(v, inks) : GHOST.red, key = v.id, all = g.under === g.vehicles.length, none = g.under === 0;
   if (none) m.inside.delete(key); else if (!m.inside.has(key)) m.inside.set(key, m.now);
-  const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - ease(age / GHOST.popMs)) : 1;
+  const age = m.inside.has(key) ? m.now - m.inside.get(key)! : Infinity, pop = age < GHOST.popMs ? 1 + (GHOST.popScale - 1) * (1 - easeOutCubic(age / GHOST.popMs)) : 1;
   // (Held 3 m over the ground: the road is drawn a little above it, and an anchor under its surface would be hidden.)
   const anchor = layer.anchorAt({ ...lift(c, g.at), z: c.heightAt(g.at.x, g.at.y) + 3 }), f = ahead(g.at.heading), q2 = c.project(lift(c, { x: g.at.x + f.x * 5, y: g.at.y + f.y * 5 }));
   const flip = q2.x < g.px.x, at = { x: 0, y: -px * 0.3 }, alpha = m.strength, size = px * pop;
