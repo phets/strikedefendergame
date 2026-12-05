@@ -18,6 +18,7 @@ import type { HousePaint, Trim } from '../houses/houseShapes';
 import { rubbleMound } from './landmarkFall';
 import { KIT, cornerStubs, ruinPieces, type Ring } from './ruinPlan';
 import type { PoolPiece } from './heapPool';
+import { sineHash } from '../hash';
 
 /** The heap: the least outline area that has one, m²; its height a square metre's root of the area, m, and at most, m;
  * how long its mound takes to rise, s (the bake's fall), and the share of that when its pieces come; its kit pieces at
@@ -42,9 +43,6 @@ function bandOf(trim: Trim, name: string): [number, number] {
   return [s.v0, s.v1];
 }
 
-/** A seeded number in 0 … 1. */
-const seeded = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
-
 /** The heap of a fallen building of outline `ring`, `height` m at its middle (heapHeight), in the look `paint` on the
  * trim sheet `albedo` (described by `trim`), on the drawn ground `groundAt`. */
 export function collapseHeap(albedo: THREE.Texture, trim: Trim, paint: HousePaint | null, ring: Ring, height: number, groundAt: (x: number, y: number) => number, seed: number): Heap {
@@ -57,7 +55,7 @@ export function collapseHeap(albedo: THREE.Texture, trim: Trim, paint: HousePain
   mound.name = 'heap';
   // (Its pieces for the pool: their places, a place on their band each, their soot and tint.)
   const pieces: PoolPiece[] = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), at = new THREE.Vector3();
-  const onBand = (band: [number, number], k: number) => [0.03 + 0.94 * seeded(k, seed), band[0] + (band[1] - band[0]) * (0.15 + 0.7 * seeded(k + 0.5, seed))] as const;
+  const onBand = (band: [number, number], k: number) => [0.03 + 0.94 * sineHash(k, seed), band[0] + (band[1] - band[0]) * (0.15 + 0.7 * sineHash(k + 0.5, seed))] as const;
   ruinPieces(ring, height, seed, HEAP.pieces).forEach((p, k) => {
     const isRoof = p.kind === 3, [u, v] = onBand(isRoof ? roof : wall, k);
     pieces.push({ kind: p.kind, matrix: m.compose(at.set(p.x, groundAt(p.x, p.y) + p.z, -p.y), q.setFromEuler(e.set(p.rx, p.ry, p.rz)), s.setScalar(p.scale)).clone(), u, v, soot: p.soot, tint: isRoof ? [1, 1, 1] : tint });

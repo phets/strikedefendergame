@@ -9,6 +9,7 @@
  */
 import type { FxExtra } from './flightFx';
 import type { AircraftPose, Xyz } from '../view';
+import { gridHash } from '../hash';
 
 /** The gun's fire: how long it fires, s; the rounds drawn over the burst; a round's streak, m; its width on the screen,
  * px; the muzzle flash's size on the screen, px; the least length of the line the rounds walk down, m (booms.ts GUN.m);
@@ -17,9 +18,6 @@ const FIRE = { burst: 1, rounds: 30, streakM: 60, px: 4.5, flashPx: 34, lineM: 1
 
 /** A gun's line, kept from the pose while its strike was due (the rules drop the strike when its hits land). */
 interface Line { from: Xyz; to: Xyz; at: number; opens: number }
-
-/** A cheap repeatable hash in [0, 1). */
-const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /** The gun passes' fire layer: placed each frame, drawn by flightFx.ts. */
 export function gunFire() {
@@ -46,7 +44,7 @@ export function gunFire() {
         // The nose: half the drawn length ahead along the heading and pitch (the model is never under its least size).
         const half = Math.max(FIRE.lengthM, FIRE.leastPx * perPx(a.x, a.y, a.z)) / 2, p = a.pitch ?? 0;
         const nose = { x: a.x + Math.sin(a.heading) * Math.cos(p) * half, y: a.y + Math.cos(a.heading) * Math.cos(p) * half, z: a.z + Math.sin(p) * half };
-        if (age < FIRE.burst) flashes.push({ at: nose, age: 0.1 + 0.5 * hash(Math.floor(time * 60), 3.7), px: FIRE.flashPx * (0.75 + 0.5 * hash(Math.floor(time * 60), 9.1)) });
+        if (age < FIRE.burst) flashes.push({ at: nose, age: 0.1 + 0.5 * gridHash(Math.floor(time * 60), 3.7), px: FIRE.flashPx * (0.75 + 0.5 * gridHash(Math.floor(time * 60), 9.1)) });
         // The line the rounds walk down, stretched as the hits are (booms.ts), from its first hit to its last.
         const len = Math.max(1, Math.hypot(L.to.x - L.from.x, L.to.y - L.from.y)), span = Math.max(FIRE.lineM, len);
         const ux = (L.to.x - L.from.x) / len, uy = (L.to.y - L.from.y) / len, mx = (L.from.x + L.to.x) / 2, my = (L.from.y + L.to.y) / 2, mz = (L.from.z + L.to.z) / 2;

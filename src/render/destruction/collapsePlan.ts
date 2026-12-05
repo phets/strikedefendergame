@@ -11,6 +11,7 @@
  */
 
 import { orientedBox, ringArea } from '../houses/houseShapes';
+import { sineHash } from '../hash';
 
 /** The archetypes, as the files name them. */
 export const ARCHETYPES = ['house1', 'house2', 'house3', 'houseL', 'barn', 'garage', 'shed'] as const;
@@ -51,9 +52,6 @@ const BREAK = { yaw: 0.3, shift: 1.5, overlap: 0.1, delay: [0.1, 0.6] } as const
  * walls and roof painted on any of them: collapsePaint.ts), and how often its own. */
 const KIN: Readonly<Partial<Record<Archetype, readonly Archetype[]>>> = { barn: ['house3', 'house2'], house1: ['house2'], house2: ['house1', 'house3'], house3: ['house2', 'barn'] };
 const OWN_SHARE = 0.5;
-
-/** A seeded number in 0 … 1. */
-const hash = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** The archetype nearest `f`, or null below SMALLEST m² (blown apart). */
 export function archetypeOf(f: Fallen): Archetype | null {
@@ -101,7 +99,7 @@ export function collapsePlan(f: Fallen, hit: { x: number; y: number } | null, si
  * (KIN; its stretch kept: a near size), and delayed. Mirroring flips the
  * bake's x (`long`: its long side), so its stretch's sign. */
 function brokenUp(p: CollapsePiece, k: number, seed: number, isHit: boolean, long: boolean, sizes: Readonly<Record<Archetype, BakeSize>>): CollapsePiece {
-  const r = (n: number) => hash(k + n * 17, seed), yaw = (r(1) - 0.5) * 2 * BREAK.yaw, mirror = r(2) < 0.5 ? -1 : 1;
+  const r = (n: number) => sineHash(k + n * 17, seed), yaw = (r(1) - 0.5) * 2 * BREAK.yaw, mirror = r(2) < 0.5 ? -1 : 1;
   const variant = isHit && p.variant !== 'a' ? p.variant : (['a', 'b', 'a'] as const)[Math.floor(r(3) * 3)]!, kindred = KIN[p.archetype] ?? [];
   const archetype = k === 0 || !kindred.length || r(7) < OWN_SHARE ? p.archetype : kindred[Math.floor(r(8) * kindred.length)]!;
   // (A kindred archetype stretched to the same piece: its own size's ratio to the building's, within MOST_STRETCH.)

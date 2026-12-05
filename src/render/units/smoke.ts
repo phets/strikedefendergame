@@ -28,6 +28,7 @@ import { softAgainstScene } from './blast/gpuFx';
 import { set4, uploadUsed } from '../uploadUsed';
 import { DECK_FIRE, deckAt, HURT, HURT_CUTS, hurtStageOf, type HurtCuts } from './hurtSmoke';
 import { handLights, newLightSlots } from './fireLights';
+import { sineHash } from '../hash';
 
 /** The most puffs drawn at once; the wind (east, north), m/s (the flags fly with it: commandPost.ts). */
 const MAX = 4000;
@@ -68,9 +69,6 @@ export interface Signal { x: number; y: number; colour: readonly number[]; densi
 /** A puff placed by its caller (the anti-aircraft's flak, trails and bursts: aaReach.ts): where (z above sea level), its
  * size, m, its life share (0 to 1), its colour (linear), density and seed. */
 export interface LoosePuff { x: number; y: number; z: number; size: number; f: number; colour: readonly number[]; density: number; seed: number }
-
-/** A seeded number in 0 … 1 from a source and a puff. */
-const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 /** The smoke layer: added to `scene`, updated each frame; `sun` the scene's sun (its direction lights the puffs);
  * `cuts` when a hurt enemy vehicle smokes and burns (balance.json column.hurt: hurtSmoke.ts). */
@@ -142,13 +140,13 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
   const hurt = (u: UnitPose, time: number, camera: THREE.Camera, g: number, fires: { x: number; y: number; z: number; heat: number; dist: number }[]) => {
     const stage = hurtStageOf(u.health, u.side, cuts);
     if (stage === 'none') return g;
-    const look = HURT[stage], key = u.x * 0.37 + u.y * 0.71, id = hash(u.number, 7);
+    const look = HURT[stage], key = u.x * 0.37 + u.y * 0.71, id = sineHash(u.number, 7);
     for (let k = 0; k < look.puffs; k++) {
       // (Each puff's phase from the clock and the vehicle's own seed, not where it is: it drives, the stream must not jump.)
       const phase = (time / look.life + k / look.puffs + id) % 1, a = phase * look.life;
       deckAt(u, a, deck);
-      const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * hash(id, k));
-      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, hash(id, k + 50), ground);
+      const ground = heightAt(deck[0]!, deck[1]!), size = (look.from + (look.to - look.from) * Math.sqrt(phase)) * (0.8 + 0.4 * sineHash(id, k));
+      puff(deck[0]! + WIND[0] * a, deck[1]! + WIND[1] * a, ground + 1.5 + look.rise * a * (1 - phase * 0.35), size, phase * HURT.fade, look.colour, look.density, sineHash(id, k + 50), ground);
     }
     if (stage !== 'burning' || g >= 64) return g;
     deckAt(u, 0, deck);
@@ -181,12 +179,12 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         if (age > DUST.s) break;
         const ground = heightAt(hit.x, hit.y), key = hit.x * 0.37 + hit.y * 0.71 + hit.t;
         for (let k = 0; k < DUST.puffs; k++) {
-          const a = age - hash(key, k) * 0.5;
+          const a = age - sineHash(key, k) * 0.5;
           if (a < 0) continue;
-          const f = Math.min(1, a / DUST.s), ox = (hash(key, k + 10) - 0.5) * hit.radius * 0.8, oy = (hash(key, k + 20) - 0.5) * hit.radius * 0.8;
+          const f = Math.min(1, a / DUST.s), ox = (sineHash(key, k + 10) - 0.5) * hit.radius * 0.8, oy = (sineHash(key, k + 20) - 0.5) * hit.radius * 0.8;
           const rise = (DUST.rise / DUST.decay) * (1 - Math.exp(-DUST.decay * a));
-          const size = hit.radius * (DUST.from + (DUST.to - DUST.from) * Math.sqrt(f)) * (0.8 + hash(key, k + 40) * 0.4);
-          puff(hit.x + ox + WIND[0] * a * 0.5, hit.y + oy + WIND[1] * a * 0.5, ground + size * 0.35 + rise, size, f, DUST.colour, DUST.density, hash(key, k + 50), ground);
+          const size = hit.radius * (DUST.from + (DUST.to - DUST.from) * Math.sqrt(f)) * (0.8 + sineHash(key, k + 40) * 0.4);
+          puff(hit.x + ox + WIND[0] * a * 0.5, hit.y + oy + WIND[1] * a * 0.5, ground + size * 0.35 + rise, size, f, DUST.colour, DUST.density, sineHash(key, k + 50), ground);
         }
       }
       // Each smoke pot's stream, leaning far downwind.
@@ -194,18 +192,18 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
       // into the haze at its top rather than ending in a cap.)
       for (const sg of signals) {
         const ground = heightAt(sg.x, sg.y) + (sg.z ?? 0), key = sg.x * 0.37 + sg.y * 0.71, big = sg.size ?? 1;
-        const lean = COLUMN_LOOK.lean[0] + (COLUMN_LOOK.lean[1] - COLUMN_LOOK.lean[0]) * hash(key, 91);
-        const tall = COLUMN_LOOK.tall[0] + (COLUMN_LOOK.tall[1] - COLUMN_LOOK.tall[0]) * hash(key, 92), life = SIGNAL.life * tall;
-        const turn = (hash(key, 93) - 0.5) * 2 * COLUMN_LOOK.turn, c = Math.cos(turn), sn = Math.sin(turn);
+        const lean = COLUMN_LOOK.lean[0] + (COLUMN_LOOK.lean[1] - COLUMN_LOOK.lean[0]) * sineHash(key, 91);
+        const tall = COLUMN_LOOK.tall[0] + (COLUMN_LOOK.tall[1] - COLUMN_LOOK.tall[0]) * sineHash(key, 92), life = SIGNAL.life * tall;
+        const turn = (sineHash(key, 93) - 0.5) * 2 * COLUMN_LOOK.turn, c = Math.cos(turn), sn = Math.sin(turn);
         const wx = WIND[0] * c - WIND[1] * sn, wy = WIND[0] * sn + WIND[1] * c, wl = Math.hypot(wx, wy), side = [-wy / wl, wx / wl] as const;
         for (let k = 0; k < SIGNAL.puffs; k++) {
-          const phase = (time / life + k / SIGNAL.puffs + hash(key, k) * 0.05) % 1, a = phase * life;
-          const size = (SIGNAL.from + (SIGNAL.to - SIGNAL.from) * phase ** 0.7) * big * (0.7 + 0.6 * hash(key, k + 60));
+          const phase = (time / life + k / SIGNAL.puffs + sineHash(key, k) * 0.05) % 1, a = phase * life;
+          const size = (SIGNAL.from + (SIGNAL.to - SIGNAL.from) * phase ** 0.7) * big * (0.7 + 0.6 * sineHash(key, k + 60));
           const rise = SIGNAL.rise * big * tall * a * (1 - phase * 0.35), drift = lean * a * 1.6;
           // Billows: each puff off the column's line sideways, the more the higher, slowly rolling.
-          const off = size * COLUMN_LOOK.billow * Math.sin(hash(key, k + 70) * 6.283 + phase * 3);
+          const off = size * COLUMN_LOOK.billow * Math.sin(sineHash(key, k + 70) * 6.283 + phase * 3);
           const isHot = sg.isBurning && phase < HOT_FOOT, colour = isHot ? EMBER : sg.colour;
-          puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), hash(key, k + 50), ground);
+          puff(sg.x + wx * drift + side[0] * off, sg.y + wy * drift + side[1] * off, ground + 1 + rise, size, phase, colour, SIGNAL.density * (sg.density ?? 1) * (1 - 0.55 * phase), sineHash(key, k + 50), ground);
         }
       }
       for (const l of loose) puff(l.x, l.y, l.z, l.size, l.f, l.colour, l.density, l.seed, heightAt(l.x, l.y));
@@ -216,11 +214,11 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         const age = time - c.t, rise = Math.min(1, age / SCREEN.buildS), left = Math.min(1, (c.until - time) / SCREEN.fadeS), key = c.x * 0.37 + c.y * 0.71;
         for (let k = 0; k < SCREEN.puffs; k++) {
           // (Spread over the disc by a sunflower's spiral, so the bank is even with no gaps; each puff rolling slowly.)
-          const r = c.radius * Math.sqrt((k + 0.5) / SCREEN.puffs) * (0.55 + 0.45 * rise), a = k * 2.39996 + hash(key, k) * 0.4;
+          const r = c.radius * Math.sqrt((k + 0.5) / SCREEN.puffs) * (0.55 + 0.45 * rise), a = k * 2.39996 + sineHash(key, k) * 0.4;
           const drift = Math.min(age, 25) * 0.25, x = c.x + Math.cos(a) * r + WIND[0] * drift, y = c.y + Math.sin(a) * r + WIND[1] * drift;
-          const ground = heightAt(x, y), size = (SCREEN.from + (SCREEN.to - SCREEN.from) * rise) * (0.75 + 0.5 * hash(key, k + 30));
-          const phase = (age / SCREEN.rollS + hash(key, k + 60)) % 1;
-          puff(x, y, ground + size * 0.35 + SCREEN.high * rise * hash(key, k + 90), size, 0.15 + 0.5 * phase * (1 - left * 0.6), SCREEN.colour, SCREEN.density * left * rise, hash(key, k + 50), ground);
+          const ground = heightAt(x, y), size = (SCREEN.from + (SCREEN.to - SCREEN.from) * rise) * (0.75 + 0.5 * sineHash(key, k + 30));
+          const phase = (age / SCREEN.rollS + sineHash(key, k + 60)) % 1;
+          puff(x, y, ground + size * 0.35 + SCREEN.high * rise * sineHash(key, k + 90), size, 0.15 + 0.5 * phase * (1 - left * 0.6), SCREEN.colour, SCREEN.density * left * rise, sineHash(key, k + 50), ground);
         }
       }
       // Each wreck's fire: its column, its glow, and the nearest wrecks' lights.
@@ -234,9 +232,9 @@ export function smoke(scene: THREE.Scene, heightAt: (x: number, y: number) => nu
         const ground = heightAt(u.x, u.y), key = u.x * 0.37 + u.y * 0.71;
         // A stream of puffs, each born in turn and rising for its life, the column leaning downwind.
         for (let k = 0; k < FIRE.puffs; k++) {
-          const phase = (age / FIRE.life + k / FIRE.puffs + hash(key, k) * 0.05) % 1, a = phase * FIRE.life;
+          const phase = (age / FIRE.life + k / FIRE.puffs + sineHash(key, k) * 0.05) % 1, a = phase * FIRE.life;
           const size = FIRE.from + (FIRE.to - FIRE.from) * Math.sqrt(phase), rise = FIRE.rise * a * (1 - phase * 0.35);
-          puff(u.x + WIND[0] * a, u.y + WIND[1] * a, ground + 1.5 + rise, size, phase, FIRE.colour, FIRE.density * heat, hash(key, k + 50), ground);
+          puff(u.x + WIND[0] * a, u.y + WIND[1] * a, ground + 1.5 + rise, size, phase, FIRE.colour, FIRE.density * heat, sineHash(key, k + 50), ground);
         }
         if (age < FIRE.s && g < 64) {
           const flick = 0.75 + 0.25 * Math.sin(time * 17 + key) * Math.sin(time * 7.3 + key * 2);
