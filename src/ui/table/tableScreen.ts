@@ -44,7 +44,6 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import type { Gpu } from '../../game/gpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { Handover, TableControls, TableOpening, TableScreen } from '../../game/stage';
-import type { CameraState } from '../../render/view';
 import { GRADE, graded } from '../../render/look/grade';
 import { ktx2Loader } from '../../render/look/ktx2';
 import { boundInSlices, uploadInSlices, warmInSlices, type Sent } from '../../render/look/warmUp';
@@ -56,25 +55,20 @@ import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import { sweepOn, type BuildSweep } from './buildSweep';
 import { EXAGGERATION, RELIEF_MARK, WORLD_GAIN } from './relief';
-import { buildRoom, UNLOCK, type Room, type Seat } from './room';
+import { buildRoom, UNLOCK, type Room } from './room';
 import { loadTableKit } from './tableArt';
 import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
 import { isBuyable, isSame, neededFirst, pressOn, pressStand, type Pickable } from './treeLook';
 import { FOCUS, focusBlur } from './treeFocus';
-
-/** A view of the camera: where it stands, what it looks at, its field of view (deg). */
-interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
+import { BATTLE_FOV, ease, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot, type Shot } from './tableShots';
+import { seatsOf } from './tableSeats';
 
 /** How long the camera takes to a mission and back over the table, to and from the room, and the dive, s; the dive's
  * share in which the heights ease to the real ground's, and in which the flags fade. */
 const MOVE_S = 1.1, ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
-/** The battle's field of view (src/render/view.ts), deg. */
-const BATTLE_FOV = 35;
 /** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's):
  * most of it: 212 s of 224 at the laptop's rung, the lamp's probe of #213). */
 const BUILD_SHARE = 0.9;
-/** The table's relief as tableCamera reads it. */
-const reliefFrame = (s: TableScene) => ({ mesh: s.relief.mesh, w: s.relief.w, d: s.relief.d, scale: s.relief.scale, low: s.relief.low, exaggeration: EXAGGERATION, cut: s.relief.cut });
 /** The world on the table: how far the relief under the world's square is let down (m on the table), and the world's light
  * against the lamp's on the relief. */
 /** The landing's length at the dive's end, s, and the tilt-shift's blur on the table and in the battle (px at 720 p). */
@@ -102,8 +96,6 @@ const WOODS_FINAL = 0.92;
 /** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
  * the room, a lens or the refit cap on a unit's upgrade tree. */
 const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5, lens: 0.12 } as const;
-/** Chapters to come shown in the room past the last one made (dust sheets). */
-const TO_COME = 2;
 
 /** The screen's hook for the pictures and the measures. */
 interface TableHook {
@@ -117,54 +109,6 @@ interface TableHook {
   /** The upgrade tree now: the stand whose tree is up, how far it has grown (0 to 1), the lens picked, and when the
    * last press on it was refused (NaN: none), for the checks (tools/treePressCheck.mjs). */
   tree?(): { at: string | null; grown: number; picked: string | null; refusedAt: number };
-}
-
-/** Eases 0 to 1 (smoother step). */
-const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * v * (v * (6 * v - 15) + 10); };
-
-/** The battle's camera `c` (the area's frame) as a camera on the table, the heights raised `ex` times. */
-function onTable(s: TableScene, c: CameraState, ex: number): Shot {
-  const r = s.relief, h = Math.cos(c.el) * c.dist, at = r.at(c.at.x, c.at.y, 0, ex);
-  const from = r.at(c.at.x - Math.sin(c.az) * h, c.at.y - Math.cos(c.az) * h, 0, ex);
-  from.y = at.y + Math.sin(c.el) * c.dist * r.scale;
-  return { pos: s.world(from), look: s.world(at), fov: BATTLE_FOV };
-}
-
-/** The view over the whole table at `x` along the room (the shelf along the frame's bottom, the plates at its sides). */
-function overview(aspect: number, x: number): Shot {
-  // (A narrower screen stands back, so the plates stay in.)
-  const back = Math.max(1, 1.78 / aspect);
-  return { pos: new THREE.Vector3(x - 0.08, 0.95 + 1.45 * back, 0.4 + 2.5 * back), look: new THREE.Vector3(x - 0.08, TABLE.top, -0.02), fov: 40 };
-}
-
-/** The view of mission `id`: its flag, the mission plate and the start key in the frame. */
-function focusOf(s: TableScene, id: string): Shot {
-  const flag = new THREE.Vector3(), plate = new THREE.Vector3();
-  s.flags.get(id)?.group.getWorldPosition(flag);
-  s.plates.mission.getWorldPosition(plate);
-  const look = flag.clone().lerp(plate, 0.5).setY(TABLE.top + 0.08);
-  look.z = 0.02;
-  return { pos: look.clone().add(new THREE.Vector3(-0.35, 1.05, 1.55)), look, fov: 40 };
-}
-
-/** The room camera's near plane, m: `share` of its height over the model's highest ground (TABLE.top + `model`),
- * between `least` (the dive's end, at the model's ground) and `most`. */
-const NEAR = { model: 0.12, share: 0.25, least: 0.008, most: 0.2 } as const;
-
-/** The room's view: down the row of tables from its near end, the first table near, the rest going into the room, the
- * boards over them (a narrower screen stands back). */
-function roomShot(room: Room, n: number, aspect: number): Shot {
-  const mid = room.x(n - 1) / 2, back = Math.max(1, 1.78 / aspect);
-  // (From beside the first table, looking down the row: the near tables fill the frame's foot, the rest and the end
-  // wall's map close it; no empty floor.)
-  return { pos: new THREE.Vector3(room.x(0) - 4.6 * back, 3.4, 3.9 * back), look: new THREE.Vector3(mid + 2.2, 1.15, -1.1), fov: 46 };
-}
-
-/** The look at seat `k`'s table from the room (a locked one under its sheet, its board over it); `near` closer, for the
- * end of the unlock's push-in. */
-function seatShot(room: Room, k: number, near = false): Shot {
-  const x = room.x(k);
-  return near ? { pos: new THREE.Vector3(x - 0.7, 2.75, 3.7), look: new THREE.Vector3(x, 1.45, -1.2), fov: 44 } : { pos: new THREE.Vector3(x - 0.9, 2.6, 3.9), look: new THREE.Vector3(x, 1.25, -0.9), fov: 44 };
 }
 
 /** Every opaque shadow caster in `scene` given a tiny alpha test (Rendering's battle fix, lookView.ts steadyShadowKeys):
@@ -206,16 +150,6 @@ function freeScene(scene: THREE.Object3D): void {
   for (const t of textures) t.dispose();
   // (Emptied too: whatever still holds the object then holds nothing heavy.)
   scene.clear();
-}
-
-/** The room's seats: every chapter in the order of play (open, or locked with the stars got toward it), then the
- * chapters to come. */
-function seatsOf(chapters: readonly Chapter[], models: Readonly<Record<string, ChapterModel>>): Seat[] {
-  const made = chapters.map((c, k): Seat => {
-    const before = k ? models[chapters[k - 1]!.id]?.next : null, isOpen = k === 0 || !!before?.isOpen;
-    return { chapter: c, n: k + 1, name: models[c.id]?.name ?? c.name ?? c.id.toUpperCase(), state: isOpen ? 'open' : 'locked', ...(before ? { stars: before.stars, need: before.need } : {}) };
-  });
-  return [...made, ...Array.from({ length: TO_COME }, (_, j): Seat => ({ n: chapters.length + j + 1, name: '', state: 'coming' }))];
 }
 
 /** The map room in `host`, drawn on the page's `gpu`: `chapters` in the order of play (their missions, the table `b`
