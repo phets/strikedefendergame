@@ -10,86 +10,27 @@
  *
  * @module
  */
-import { createRng, type Rng } from './rng';
-import { placeAlong, routeOf, type Route } from './road';
+import { placeAlong } from './road';
 import { STEP } from './clock';
-import { aimsOf, layPattern, type Laid, type Pattern, type XY } from './pattern';
-import { joinedTo, nearestNode, shortestWay, type RoadGraph } from './roadGraph';
-import { dismountSquads, type DismountSpec } from './dismount';
-import { isInSmoke, setOffSmoke, type Smoke, type SmokeSpec } from './smoke';
-import { collapseHouses, dropTargets, isHeld, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type GroundFire, type Spot, type Unit, type UnitRow, type UnitShot } from './ground';
-import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type AaSpec, type Flight, type PassSpec } from './air';
-import { advance, isAfloat, seaRoute, WATER_SHARE } from './water';
+import { aimsOf, layPattern, type XY } from './pattern';
+import { dismountSquads } from './dismount';
+import { isInSmoke, setOffSmoke } from './smoke';
+import { collapseHouses, dropTargets, isHeld, groundFire, hurtUnits, isFree, landTeam, queueMoves, roadsOf, unitPlace, type FriendlyHit, type Spot } from './ground';
+import { flightAt, flightHeight, flightOf, flightPose, flightTo, reaches, type Flight } from './air';
+import { advance, isAfloat, WATER_SHARE } from './water';
 import { advanceClimbing, climbShareAt } from './climb';
 import { isCovered } from './cover';
-import { afterFall, hurtBridges, throughSlow, type BridgeSpec, type Crossing } from './bridges';
-import { hurtBuildings, stageBookOf, type BlastRing, type BuildingsSpec, type Fallen, type Staged, type Structure, type Wrecks } from './buildings';
+import { afterFall, hurtBridges, throughSlow } from './bridges';
+import { hurtBuildings, stageBookOf, type BlastRing } from './buildings';
+import { positionsOf, type AssetSpec, type Balance, type GuidedSpec, type VehicleType, type WeaponSpec } from './spec';
+import { cloneBattle, fullRounds, join, waveMix, type Battle, type Vehicle } from './state';
 
-/** A guided weapon's flight (src/balance.json `assets[].weapon.guided`): how long before launch the aircraft appears,
- * s, how far short of its target it launches, m, the missile's speed, m/s, what it can take (`aa`: only an
- * anti-aircraft vehicle, a radar-hunting missile; `any` or absent: any vehicle, at full damage; a tree node may set
- * `any`, the WEASEL's multi-role path, the owner 2026-11-30), the share of its damage on a vehicle that is not
- * anti-aircraft (`share`, 1 when absent: the WEASEL's path A takes them at half, then full damage, the owner
- * 2026-11-30), and whether it is wire-guided (its glyph trails a wire; no rule reads it). */
-interface GuidedSpec { lead: number; standOff: number; speed: number; only?: 'aa' | 'any'; share?: number; wire?: boolean }
-
-/** A weapon (src/balance.json `assets[].weapon`): its name, its pattern, its time to impact, s (a guided one's is
- * worked out from its flight), its scatter, m, the radius of each hit's area, m, its damage, the rounds an asset
- * carries per sortie, and, for a guided missile, its flight. */
-export interface WeaponSpec { id: string; name: string; pattern: Pattern; toImpact: number; scatter: number; radius: number; damage: number; rounds: number; guided?: GuidedSpec;
-  /** A guided weapon's vehicles a call: the player presses once a vehicle while the card is picked, up to this many
-   * (and the rounds left), then the pass flies, one round on each (the owner, 2026-11-30, R1: "one press per vehicle
-   * while the card is picked, then it flies"). 1 or absent: one press flies it. */
-  picks?: number;
-  /** Paratroopers (the C-130's, src/rules/ground.ts landTeam): each impact is a team landing, which takes the nearest
-   * free building place within `glide` m as a unit of row `row`, or is lost; each drop costs `cost` (refused without it). */
-  drop?: DropSpec;
-  /** Its share of its damage that a building takes (src/rules/buildings.ts; the owner's destruction rule of
-   * 2026-12-01): big bombs above 1, the cannon and the TOW well under, the anti-radar missile 0. 1 when absent. */
-  structure?: number;
-  /** A bomb's blast on buildings by distance from their walls (src/rules/buildings.ts BlastRing; the owner, 2026-12-02):
-   * when given, each of its hits takes these rings in place of its radius, damage and structure factor. */
-  blast?: BlastRing[] }
-
-/** A drop of paratroopers: the unit row a team becomes, its glide reach under canopy, m, and the money a drop costs. */
-interface DropSpec { row: string; glide: number; cost: number }
-
-/** An asset's numbers (src/balance.json `assets`, one row per type): its one weapon, its approach for a click, deg, the
- * time it needs between passes while it has rounds left, s, its rearm once its weapon is empty, s (which refills it),
- * for an aircraft its pass and its 3D model's id (`model`, for the picture only), and its price and delay in the shop
- * (not sold when it has no price). */
-export interface AssetSpec { id: string; name: string; model?: string; weapon: WeaponSpec; approach: number; turn: number; rearm: number; pass?: PassSpec; template?: string; price?: number; delay?: number }
-
-/** A vehicle type (src/balance.json `types`): its hit points, the money it pays when knocked out, its anti-aircraft
- * weapon if it has one, and its fire on our ground units if it has any (src/rules/ground.ts). */
-export interface VehicleType { hp: number; reward?: number; aa?: AaSpec; ground?: GroundFire;
-  /** Whether it can come in from the sea (src/rules/water.ts): slow in water, it leaves it only at a beach. */
-  amphibious?: boolean;
-  /** Its speed as a share of the column’s, 1 when absent (the BMP-2’s 1.3). A column keeps its gap, so a fast
-   * vehicle behind a slow one waits (src/rules/ground.ts queueMoves). */
-  speed?: number;
-  /** The squad it carries, dropped into the buildings it reaches as nests (src/rules/dismount.ts; the BMP-2). */
-  dismount?: DismountSpec;
-  /** Its smoke, fired once when a hit lands near it, hiding the forecast of the vehicles in its cloud
-   * (src/rules/smoke.ts; the BTR-80). */
-  smoke?: SmokeSpec }
-
-/** The waves (src/balance.json `waves`): when the first comes and the time between waves, s (or before wave n, `before[n]`, where a mission sets it); each wave's vehicles in
- * order (`mixes`, one list a wave); past the last, the last again with `growth` added once more for every wave further;
- * the money for beating a wave (every vehicle of it knocked out), growing by `bonusGrowth` a wave; and the pace: the
- * first wave drives at `pace.start` of the column's speed, building to the whole of it over `pace.waves` waves (a
- * newcomer finds his feet before the pace is full). */
-export interface WavesSpec { first: number; every: number; before?: number[]; mixes: string[][]; growth: string[]; bonus: number; bonusGrowth: number; pace?: { start: number; waves: number };
-  /** The most waves sent (a mission's: its list), none after; every wave sent, the next column is never due. Absent:
-   * no end (the balance tables' endless waves). */
-  last?: number;
-  /** The early call's bonus, as a share of the skipped seconds' worth of the next wave's bonus (src/rules/earlyCall.ts);
-   * absent or 0: no call. */
-  early?: number }
-
-/** The heaviest shell's blast radius, m: the largest of the artillery's (the assets that fly no pass). The picture and
- * the sound measure "the biggest blast" by it, so they follow the table (the heavy's 60 -> 40 m, 2026-11-28). */
-export const heaviestShellM = (b: Pick<Balance, 'assets'>): number => Math.max(0, ...b.assets.filter(a => !a.pass).map(a => a.weapon.radius));
+// The table's types and the battle's state live in src/rules/spec.ts and src/rules/state.ts; re-exported here so
+// every importer of this file still finds them (until they import those files themselves).
+export { heaviestShellM, lookBalance, positionsOf } from './spec';
+export type { AssetSpec, Balance, Position, VehicleType, WavesSpec, WeaponSpec } from './spec';
+export { cloneBattle, newBattle, routesOf, waveMix } from './state';
+export type { Battle, Fall, Vehicle } from './state';
 
 /** A shop item: another of an asset (by its template's id), its price, and how long it takes to arrive, s (the asset's
  * row's; shopOf). */
@@ -120,241 +61,6 @@ export const canBuy = (s: Battle, i: ShopItem): boolean => {
   return !isLost(s) && s.money >= i.price && !!t && (most === undefined || slotsTaken(s, !!t.pass) < most) && (stands === undefined || standsTaken(s) < stands) && (perType === undefined || typeTaken(s, t.id) < perType);
 };
 
-/** A position held: its id (a mission's), its centre (m, the area's frame), its radius, m, its hold, and how much each
- * enemy vehicle inside it takes from the hold each second. */
-export interface Position { id?: string; x: number; y: number; radius: number; hold: number; drain: number }
-
-/** Every position held: the main one first, then the others. */
-export const positionsOf = (b: Balance): Position[] => (b.positions?.length ? [b.position, ...b.positions] : [b.position]);
-
-/** The balance table's numbers the battle reads (src/balance.json). */
-export interface Balance {
-  /** The columns: their vehicles' types in order (src/balance.json `types`), the gap between them, m, their speed, m/s,
-   * the radius of a vehicle's body, m (a hit's area touching it hurts it; one size for every type), and when they
-   * come, s. */
-  column: { types: string[]; gap: number; speed: number; body: number; every: number; firstAt: number;
-    /** How close a vehicle comes behind a stopped one, m: a column halted by our unit or at our position jams up to
-     * it (src/rules/ground.ts queueMoves); half the gap when absent. Driving, a column keeps the whole gap. */
-    jam?: number;
-    /** How far onto the map, m along its road, a vehicle is before it fights our ground units or they fire at it
-     * (src/rules/ground.ts EDGE_M when absent). */
-    edge?: number;
-    /** The share of its speed a vehicle keeps afloat (src/rules/water.ts WATER_SHARE when absent). */
-    waterShare?: number;
-    /** The share of its speed a vehicle loses per unit of a climb's grade (src/rules/climb.ts; 4: −32 % on 8 %, the
-     * Harz design's climbs, 2026-11-30); no climbs read when absent. */
-    climb?: number;
-    /** Whether a vehicle under forest is hidden from a call that picks a vehicle (src/rules/cover.ts; the Harz
-     * design's forest cover, 2026-11-30). */
-    cover?: boolean };
-  types: Record<string, VehicleType>;
-  /** The position held: its centre (m, the area's frame), its radius, m, its hold, and how much each enemy vehicle
-   * inside it takes from the hold each second; the other positions held, when there are several (a mission's,
-   * src/rules/mission.ts); and for each entry the position its columns drive to (its index in positionsOf; the main
-   * one when absent). */
-  position: Position;
-  positions?: Position[];
-  entryTo?: number[];
-  /** Where the columns come in (m, the area's frame), taken in turn. */
-  entries: [number, number][];
-  /** For each entry from the sea, the beach it lands at (m, the area's frame); null for one on land (src/rules/water.ts). */
-  landings?: ([number, number] | null)[];
-  /** The assets' templates; the player's fleet is made of copies of them (`fleet.start` at the start, bought later). */
-  assets: AssetSpec[];
-  /** Waves of columns in place of the fixed column (absent: one column of `column.types` every `column.every` s). */
-  waves?: WavesSpec;
-  /** The money at the start; the fleet at the start (template ids), its flight slots (the most aircraft at once, those
-   * on their way counted; none: no limit), its artillery batteries (the most at once, apart from the slots) and the
-   * types the shop sells (all when absent); the shop is the assets'
-   * prices (shopOf). */
-  economy?: { start: number };
-  fleet?: { start: string[]; slots?: number; batteries?: number; unlocked?: string[];
-    /** The most units of one type at once (the owner, 2026-11-29: "at most 2 of every unit type, artillery
-     * included"), counted as the stands are: those on their way and those shot down too; none: no limit. */
-    perType?: number;
-    /** The shelf's stands: the most units at once, aircraft and artillery together (standsTaken); none: no limit. */
-    stands?: number };
-  /** Our ground units' types (one row by role) and the prepared spots they are placed on (src/rules/ground.ts; the
-   * spots move to the mission's files with the outer loop). */
-  units?: UnitRow[];
-  spots?: Spot[];
-  /** The buildings' numbers (src/rules/buildings.ts), and the battle's own buildings: every building of its mission's
-   * patch, set at its start (src/rules/mission.ts startMission; the page: src/game/app.ts). */
-  buildings?: BuildingsSpec;
-  structures?: Structure[];
-  /** The mission's destructible bridges, the routes that run over them with their detours (src/rules/bridges.ts;
-   * set at its start: src/rules/mission.ts withDetours), and how many of the battle's routes are its waves' (the
-   * detours come after them). */
-  bridges?: BridgeSpec[];
-  crossings?: Crossing[];
-  waveRoutes?: number;
-  /** The look's own figures, laid over the table where it plays (src/lookMain.ts): for now the vehicles' body. */
-  look?: { column?: Partial<Balance['column']> };
-}
-
-/** The table as the look plays it: its `look` figures laid over it (a copy; the table itself untouched). */
-export function lookBalance(b: Balance): Balance {
-  return { ...b, column: { ...b.column, ...(b.look?.column ?? {}) } };
-}
-
-/** A vehicle: its id, its type, its route, its place in its column (0 the lead), how far along its route, m, its hit
- * points (out of action at 0), and when its missile is ready again (game time, s). */
-export interface Vehicle { id: string; type: string; route: number; slot: number; along: number; hp: number; reloadAt: number; wave: number;
-  /** The order that knocked it out (its strike's or missile's id, or our unit's), once it is. */
-  by?: string;
-  /** Held this step: fighting one of our units, or queued behind a vehicle that is (src/rules/ground.ts). */
-  isHalted?: boolean;
-  /** Where it stands, when it does not drive (a nest in its building, src/rules/dismount.ts): its place, not its road’s. */
-  at?: XY;
-  /** The building place it holds (a nest). */
-  spot?: string;
-  /** Whether its squad has got out (a carrier, src/rules/dismount.ts). */
-  isEmptied?: boolean;
-  /** Whether it has fired its smoke (src/rules/smoke.ts). */
-  hasSmoked?: boolean }
-/** A strike on its way: which asset, the pattern as laid, where each hit was aimed and will land, when (s), and the
- * flight that carries it (an aircraft asset's). */
-interface Strike { id: string; asset: string; weapon: string; laid: Laid; aims: XY[]; impacts: XY[]; at: number; flight?: string;
-  /** A drop's planned house for each team, in the impacts' order (dropHouses, at the order): each
-   * canopy glides from its release over the line to this roof (the picture), and lands there if it is still free. */
-  houses?: string[] }
-/** A burst: where, when (game time, s), and the radius of its area, m (what it hurts, and the mark drawn for it). */
-interface Burst { x: number; y: number; t: number; radius: number }
-/** A guided missile due to be launched (when its flight reaches its launch point, if it is still flying), or in the air:
- * its asset and weapon, its target, its flight, when it is launched, and where it is (m; z its height above the ground)
- * once launched. */
-interface Missile { id: string; asset: string; weapon: string; target: string; flight: string; launchAt: number; at?: { x: number; y: number; z: number } }
-
-/** An aircraft shot down: where it was hit, its heading, height and speed, and when (s) (the picture draws it
- * falling). */
-export interface Fall { x: number; y: number; heading: number; height: number; speed: number; t: number;
-  /** The asset it was (Flight.asset): the picture's aircraft window finds its own falling by it. */
-  asset: string }
-/** A missile fired: from where, at which flight, when (s) (the picture draws its trail by time). */
-interface Shot { from: XY; flight: string; t: number }
-
-/** The battle's state. */
-export interface Battle {
-  time: number;
-  rng: Rng;
-  /** A route from each entry to the position. */
-  routes: Route[];
-  vehicles: Vehicle[];
-  strikes: Strike[];
-  /** The aircraft on their passes now. */
-  flights: Flight[];
-  /** When each aircraft's last flight left the world (by asset id), s: the picture's ring of its reload runs from it;
-   * the rules decide nothing by it. */
-  landedAt?: Record<string, number>;
-  /** Each aircraft asset's hit points left (by asset id); destroyed at 0. */
-  airHp: Record<string, number>;
-  /** The missiles fired so far, and which guns fire at which flight this step (vehicle id to flight id). */
-  shots: Shot[];
-  gunsOn: Record<string, string>;
-  /** The aircraft shot down so far. */
-  falls: Fall[];
-  /** The guided missiles due or in the air. */
-  missiles: Missile[];
-  /** Each asset's rounds left, by weapon id. */
-  rounds: Record<string, Record<string, number>>;
-  /** The bursts so far (the picture draws the recent ones by time, and a mark for each). */
-  bursts: Burst[];
-  /** The smoke clouds fired so far (src/rules/smoke.ts; the picture draws those still standing). */
-  smokes?: Smoke[];
-  /** When each asset is ready again (game time, s), by its id. */
-  readyAt: Record<string, number>;
-  /** The main position's hold left, and every position's (positionsOf's order); the battle is lost when any reaches 0
-   * (the owner's choice of 2026-11-26). */
-  hold: number;
-  holds: number[];
-  /** The enemy vehicles inside each position now (positionsOf's order). */
-  insides: number[];
-  /** Columns sent, vehicles knocked out, enemy vehicles in the position now, aircraft lost, flights flown. */
-  sent: number;
-  kills: number;
-  inside: number;
-  lost: number;
-  flown: number;
-  /** When the next column enters (game time, s). */
-  nextColumn: number;
-  /** The balance table the battle runs on. */
-  cfg: Balance;
-  /** The player's fleet now (copies of the asset templates, each under its own id), and the assets bought on their way
-   * (each arriving at its time). */
-  fleet: AssetSpec[];
-  arriving: { asset: AssetSpec; at: number }[];
-  /** The strikes ordered so far (each strike's id, `k` and its number). */
-  ordered: number;
-  /** Our ground units placed (src/rules/ground.ts), those destroyed kept at 0 hit points, and their shots of the last
-   * SHOT_S s (for the picture). */
-  units: Unit[];
-  unitShots: UnitShot[];
-  /** The paratroopers lost: where each team's canopy came down short of a building (game time, s; the picture leaves a
-   * white cloth there). */
-  chutes?: { x: number; y: number; t: number }[];
-  /** The money now, and each sum earned (where, how much, when: the picture shows it rising from the wreck). */
-  money: number;
-  earned: { x: number; y: number; amount: number; t: number }[];
-  /** The waves beaten. */
-  beaten: number[];
-  /** The waves called early (src/rules/earlyCall.ts), by number. */
-  called: number[];
-  /** The damage done so far to its buildings, by building index (src/rules/buildings.ts); a building whose damage
-   * reaches its hit points is destroyed. */
-  wrecks: Wrecks;
-  /** The buildings fallen, by index: when, and the burst's point (src/rules/buildings.ts Fall), for the picture. */
-  fallen: Fallen;
-  /** The buildings' stages before their fall (damaged, burning), by index: when each was crossed and the burst's point
-   * (src/rules/buildings.ts Staged), for the picture; absent in a black box written before stages were kept. */
-  staged?: Staged;
-  /** The empty houses destroyed so far: neither an enemy nest nor our team in them as they fell (the spare-the-town
-   * star, src/rules/stars.ts). */
-  razed: number;
-  /** The damage done so far to each destructible bridge (src/rules/bridges.ts), by id; those down, with when they fell
-   * and the burst's point (for the picture); and each wave route whose bridge is down, with the detour its waves take
-   * from then on. */
-  bridgeDamage: Record<string, number>;
-  bridgesDown: Record<string, { t: number; x: number; y: number }>;
-  detoured: Record<number, number>;
-}
-
-/** The routes from each entry to its position along the roads (b.entryTo; the main one when absent), each entry
- * snapped to the nearest road joined to the position's. */
-export function routesOf(g: RoadGraph, b: Balance): Route[] {
-  const ps = positionsOf(b);
-  return b.entries.flatMap(([x, y], i) => {
-    const k = b.entryTo?.[i] ?? 0, p = ps[k] ?? b.position, to = nearestNode(g, p.x, p.y), land = b.landings?.[i] ?? null;
-    // From the sea: straight over the water to its beach, then by road from the beach (src/rules/water.ts).
-    const from = land ?? [x, y], w = shortestWay(g, nearestNode(g, from[0], from[1], joinedTo(g, to)), to);
-    if (!w || w.length < 2) return [];
-    const sea = land ? seaRoute([x, y], land, w) : null;
-    return [{ ...routeOf(sea?.pts ?? w), ...(sea ? { water: sea.water } : {}), ...(k ? { to: k } : {}) }];
-  });
-}
-
-/** A battle at its start, its columns on `routes`, seeded. */
-export function newBattle(routes: Route[], b: Balance, seed: number): Battle {
-  if (!routes.length) throw new Error('no entry reaches the position by road');
-  const s: Battle = { time: 0, rng: createRng(seed), routes, vehicles: [], strikes: [], flights: [], airHp: {}, shots: [], gunsOn: {}, falls: [], missiles: [], rounds: {}, bursts: [], readyAt: {}, hold: b.position.hold, holds: positionsOf(b).map(p => p.hold), insides: positionsOf(b).map(() => 0), sent: 0, kills: 0, inside: 0, lost: 0, flown: 0, nextColumn: b.waves?.first ?? b.column.firstAt, cfg: b, fleet: [], arriving: [], ordered: 0, units: [], unitShots: [], money: b.economy?.start ?? 0, earned: [], beaten: [], called: [], wrecks: {}, fallen: {}, staged: {}, razed: 0, bridgeDamage: {}, bridgesDown: {}, detoured: {} };
-  // The fleet at the start: the templates named (all of them when the table names none).
-  for (const id of b.fleet?.start ?? b.assets.map(a => a.id)) { const t = b.assets.find(a => a.id === id); if (t) join(s, t); }
-  return s;
-}
-
-/** An asset's rounds when it is rearmed. */
-const fullRounds = (a: AssetSpec): Record<string, number> => ({ [a.weapon.id]: a.weapon.rounds });
-
-/** A copy of template `t` joins the fleet under its own id (the template's for the first, then numbered), its hit points
- * and its rounds full. */
-function join(s: Battle, t: AssetSpec): AssetSpec {
-  // The template's own id the first time; then numbered by every asset the battle has had (never used twice).
-  const id = s.rounds[t.id] === undefined ? t.id : `${t.id}-${Object.keys(s.rounds).length + 1}`;
-  const a: AssetSpec = { ...structuredClone(t), id, template: t.id };
-  s.fleet.push(a);
-  if (a.pass) s.airHp[a.id] = a.pass.hp;
-  s.rounds[a.id] = fullRounds(a);
-  return a;
-}
 
 /** Buys shop item `id` (shopOf) if it can be bought (canBuy): an asset on its way, arriving after the item's delay.
  * False (and nothing done) when it cannot be afforded, no place is free (a flight slot, a battery's), or the battle
@@ -367,19 +73,6 @@ export function buy(s: Battle, id: string): boolean {
   return true;
 }
 
-/** The vehicles of wave `n` (from 0): its mix, or past the last the last with the growth added once more a wave. */
-export function waveMix(w: WavesSpec, n: number): string[] {
-  const last = w.mixes.length - 1;
-  if (n <= last) return w.mixes[n]!;
-  return [...w.mixes[last]!, ...Array.from({ length: n - last }, () => w.growth).flat()];
-}
-
-/** A copy of the battle that can be stepped on without touching it (the forecast while ordering). */
-export function cloneBattle(s: Battle): Battle {
-  const rng = createRng(1);
-  rng.state = s.rng.state;
-  return { ...structuredClone({ ...s, rng: undefined, routes: [], cfg: undefined }), routes: s.routes, rng, cfg: s.cfg };
-}
 
 /** Whether the battle is lost: a position has fallen (any of them, the owner's choice). */
 export const isLost = (s: Battle): boolean => s.hold <= 0 || s.holds.some(h => h <= 0);
