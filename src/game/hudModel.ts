@@ -10,7 +10,7 @@
  * @module
  */
 import { isFree } from '../rules/ground';
-import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
+import { canBuy, isDown, isLost, isReady, shopOf, vehiclePlace, waveMix, waveRouteOf, type AssetSpec, type Balance, type Battle, type WeaponSpec } from '../rules/battle';
 import { earlyBonus, isCallOpen } from '../rules/earlyCall';
 import type { StarView } from './starView';
 
@@ -132,7 +132,7 @@ export function hudModel(s: Battle, b: Balance, p: Picks, clock: { speed: number
       weapon: { spec: r.asset.weapon, rounds: r.asset.weapon.rounds, isSpending: false }, hp: null,
     };
   });
-  const route = s.routes[s.sent % s.routes.length], first = route?.pts[0];
+  const route = s.routes[waveRouteOf(s)], first = route?.pts[0];
   const inPlay = Array.from({ length: s.sent }, (_, n) => n).filter(n => !s.beaten.includes(n)).flatMap(n => {
     const running = s.vehicles.filter(v => v.wave === n && v.hp > 0);
     const lead = running.reduce<typeof running[number] | null>((m, v) => (!m || v.along > m.along ? v : m), null);
