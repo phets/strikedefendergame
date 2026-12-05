@@ -34,6 +34,7 @@ import { prepareGraph } from './roadGraphs';
 import { loadProgress, saveProgress, type Store } from './save';
 import type { OpeningCamera } from './opening';
 import { liveStars, type StarView } from './starView';
+import { pageFlags } from './pageFlags';
 
 /** The page's play: its seed, for a mission what watches its end, and its opening camera when it sets one. */
 export interface Play {
@@ -217,7 +218,7 @@ function playOf(store: Store, g: Progress, id: string, table: Balance, onward: O
   if (!m0 || !c) return undefined;
   // (The checks' and pictures' ?swap=<type>: each wave's first T-72 that type (btr80, bmp2), as tools/missions.ts
   // --btr80 and --bmp2; until a mission sends them of its own. ?bmp2 the same as ?swap=bmp2.)
-  const ask = new URLSearchParams(globalThis.location?.search ?? ''), swap = ask.get('swap') ?? (ask.has('bmp2') ? 'bmp2' : null);
+  const swap = pageFlags().swap;
   const m = swap
     ? { ...m0, waves: { ...m0.waves, list: m0.waves.list.map(w => { const k = w.mix.indexOf('t72'); return k < 0 ? w : { ...w, mix: w.mix.map((t, j) => (j === k ? swap : t)) }; }) } }
     : m0;
@@ -271,7 +272,7 @@ function watchMission(store: Store, g: Progress, c: Chapter, m: Mission, s: Batt
  * endless battle, or the chapter screen shown, its battles then played on this page by `page` where it is given
  * (undefined: nothing to play now). */
 export function beginPlay(table: Balance, page?: InPage): Play | undefined {
-  const id = new URLSearchParams(location.search).get('mission');
+  const id = pageFlags().mission;
   if (id === 'free') return { seed: 1985 };
   const store = storeOf(), g = loadProgress(store, OUTER.roster.start);
   const play = id ? playOf(store, g, id, table) : undefined;
