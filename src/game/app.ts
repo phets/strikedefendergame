@@ -181,6 +181,8 @@ declare global {
       /** The last frame's GPU time, ms, or null (only with `?gputime` in development: the timestamps cost on some
        * drivers). */
       gpuMs(): number | null;
+      /** The last frame's GPU time per pass, ms (src/render/look/passTimes.ts). */
+      gpuPasses(): Record<string, number>;
       spotAt(id: string): { x: number; y: number } | null;
       /** The screen point of the next wave's entry and of position `k` (the main one at 0), or null off screen. */
       entryAt(): { x: number; y: number } | null;
@@ -703,6 +705,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     cameraNow: () => ({ ...camera, at: { ...camera.at } }),
     standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
     gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
+    gpuPasses: () => (view as { gpuPasses?: () => Record<string, number> }).gpuPasses?.() ?? {},
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
     entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
