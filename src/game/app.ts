@@ -17,7 +17,7 @@ import { signParts, waveSign } from '../ui/waveSign';
 import type { Kind } from '../ui/waveFace';
 import { callEarly } from '../rules/earlyCall';
 import { isCovered } from '../rules/cover';
-import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, picksOf, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
+import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, picksOf, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, waveRouteOf, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
 import { cuesOf, type Cue, type StarView } from './cues';
@@ -566,6 +566,8 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
   const marks: { x: number; y: number; z: number; t: number; radius: number }[] = [];
   // (The mission's destructible bridges as the picture draws them, the same array while its bridges are the same.)
   let bridgesFrom: unknown = null, bridgesDrawn: readonly { id: string; from: readonly [number, number]; to: readonly [number, number] }[] = [];
+  // Each destructible bridge's damage as a share of its hit points (Battle.bridgeDamage), for its stages.
+  const bridgeHurtOf = (): Record<string, number> => Object.fromEntries((BALANCE.bridges ?? []).map(br => [br.id, Math.min(1, (battle.bridgeDamage[br.id] ?? 0) / br.hp)]));
   const bridgesOf = () => {
     const bridges = (BALANCE as { bridges?: readonly { id: string; from: readonly [number, number]; to: readonly [number, number] }[] }).bridges;
     if (bridges !== bridgesFrom) { bridgesFrom = bridges; bridgesDrawn = (bridges ?? []).map(b => ({ id: b.id, from: b.from, to: b.to })); }
@@ -675,7 +677,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     lookAtPosition(dist) { camera.at = { x: pos.x, y: pos.y }; camera.dist = dist; },
     lookAtPoint(x, y, dist) { camera.at = { x, y }; camera.dist = dist; },
     waveCallAt: () => waveBoard?.callAt() ?? null,
-    lookAtEntry(dist) { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
+    lookAtEntry(dist) { const e = battle.routes[waveRouteOf(battle)]?.pts[0]; if (!e) return false; camera.at = { x: e[0], y: e[1] }; camera.dist = dist; return true; },
     screenOf(x, y) { const q = view.project({ x, y, z: area.heightAt(x, y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     lastOrder: () => lastOrder,
     paraNow: () => { const p = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt); return { time: battle.time, drops: p.drops.map(d => ({ t0: +d.t0.toFixed(1), t1: +d.t1.toFixed(1), fromZ: Math.round(d.from.z), toZ: Math.round(d.to.z), dist: Math.round(Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y)) })), cloths: p.cloths.length, held: p.held.length, strikes: battle.strikes.map(k => ({ at: +k.at.toFixed(1), flight: k.flight ?? null, houses: k.houses ?? null })), flights: battle.flights.map(f => ({ id: f.id, releaseAt: +f.releaseAt.toFixed(1), t0: +f.t0.toFixed(1) })) }; },
@@ -704,7 +706,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     standInsUpright: () => (view as { standInsUpright?: () => Promise<{ upright: number; flipped: number }[]> }).standInsUpright?.() ?? Promise.resolve([]),
     gpuMs: () => (view as { gpuMs?: () => number | null }).gpuMs?.() ?? null,
     lookAtSpot(id, dist) { const sp = BALANCE.spots?.find(q => q.id === id); if (sp) camera.at = { x: sp.x, y: sp.y }; if (dist) camera.dist = dist; },
-    entryAt() { const e = battle.routes[battle.sent % battle.routes.length]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
+    entryAt() { const e = battle.routes[waveRouteOf(battle)]?.pts[0]; if (!e) return null; const q = view.project({ x: e[0], y: e[1], z: area.heightAt(e[0], e[1]) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     positionAt(k) { const p = positionsOf(BALANCE)[k]; if (!p) return null; const q = view.project({ x: p.x, y: p.y, z: area.heightAt(p.x, p.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     spotAt(id) { const sp = BALANCE.spots?.find(q => q.id === id); if (!sp) return null; const q = view.project({ x: sp.x, y: sp.y, z: area.heightAt(sp.x, sp.y) }); return q.isVisible ? { x: q.x, y: q.y } : null; },
     unitsPlaced: () => battle.units.length,
@@ -810,7 +812,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     // Every position held (a mission may hold several, src/rules/mission.ts): the main one first.
     const positions = positionsOf(BALANCE).map((p, k) => ({ id: k ? p.id ?? `p${k}` : POSITION_ID, x: p.x, y: p.y, radius: p.radius, hold: Math.max(0, (battle.holds[k] ?? 0) / p.hold), inside: battle.insides[k] ?? 0 }));
     const para = paraOf(battle, BALANCE, k => view.footprint?.(k) ?? null, area.heightAt);
-    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), staged: stagedOf(), bridges: bridgesOf(), bridgesDown: battle.bridgesDown, crossings: crossingsOf(), hud, para };
+    const snapshot = { clock: { time: battle.time, speed: clock.speed, isPaused: clock.isPaused }, camera, smokes: battle.smokes ?? [], units, bursts, marks, aircraft, ...air.of(battle), positions, prepared, unitShots: unitShotsOf(), fallen: fallenOf(), staged: stagedOf(), bridges: bridgesOf(), bridgesDown: battle.bridgesDown, bridgeHurt: bridgeHurtOf(), crossings: crossingsOf(), hud, para };
     view.draw(snapshot);
     // The marks in the world begun again: the overlay's builders below add theirs, the view's next draw sends them.
     view.marks?.begin();
@@ -819,7 +821,7 @@ export async function runBattle(kit: BattleKit, play: Play, from?: Handover, bui
     audio.hear(snapshot);
     heard = snapshot;
     // The next wave marked where it comes in (src/ui/waveSign.ts), not by the economy's chip: its road's way in.
-    const road = battle.routes[battle.sent % battle.routes.length]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
+    const road = battle.routes[waveRouteOf(battle)]?.pts, inward = road && road.length > 1 ? { x: road[1]![0] - road[0]![0], y: road[1]![1] - road[0]![1] } : { x: 0, y: 1 };
     const wave = hud.next ? { ...hud.next, along: { x: inward.x / (Math.hypot(inward.x, inward.y) || 1), y: inward.y / (Math.hypot(inward.x, inward.y) || 1) } } : null;
     // The overlay: the economy's marks, then the marks
     // over the scene in the look of the style in use (src/ui/marks.ts), in one group: one glow, where the machine is

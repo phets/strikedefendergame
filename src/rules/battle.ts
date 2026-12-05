@@ -649,6 +649,11 @@ export function vehiclesIn(s: Battle, b: Balance, dt: number): { now: XY; then: 
   return s.vehicles.filter(v => v.hp > 0 && aheadIn(s, b, v, dt) >= 0).map(v => { const n = vehiclePlace(s, { ...v, along: Math.max(0, v.along) }), t = placeIn(s, b, v, dt); return { now: { x: n.x, y: n.y }, then: { x: t.x, y: t.y } }; });
 }
 
+/** The route wave `n` (the next to come when not given) drives: its entry's, or that route's detour once its bridge is
+ * down or its dam breached (Battle.detoured); the index into Battle.routes. The wave sign and the entry's marks stand on
+ * it (src/game/app.ts). */
+export const waveRouteOf = (s: Battle, n = s.sent): number => { const wave = n % (s.cfg.waveRoutes ?? s.routes.length); return s.detoured[wave] ?? wave; };
+
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
  * the enemy inside it, the anti-aircraft's fire on the flights, the flights that are shot down or done taken away, the
  * strikes landed when due (an aircraft's only if it lived to let go) and their damage dealt. */
@@ -656,7 +661,7 @@ export function step(s: Battle, b: Balance): void {
   s.time += STEP;
   if (!isLost(s) && s.time >= s.nextColumn) {
     // Its entry's route, or that route's detour once its bridge is down (src/rules/bridges.ts).
-    const wave = s.sent % (b.waveRoutes ?? s.routes.length), route = s.detoured[wave] ?? wave, types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
+    const route = waveRouteOf(s), types = b.waves ? waveMix(b.waves, s.sent) : b.column.types;
     // It queues behind the last vehicle still on its road (convoy spacing: a column never comes on into another; the
     // waves of one entry are separate routes on one road, src/rules/ground.ts roadsOf).
     let tail = b.column.gap;
@@ -741,7 +746,7 @@ const weaponOfAsset = (s: Battle, asset: string): WeaponSpec => (s.fleet.find(q 
 
 /** The share of guided weapon `g`'s damage on its target `v`: `g.share` on a vehicle that is not anti-aircraft, else
  * the whole. */
-const missileShare = (s: Battle, g: GuidedSpec, v: Vehicle | undefined): number => (v && g.share !== undefined && !typeOf(s.cfg, v).aa ? g.share : 1);
+export const missileShare = (s: Battle, g: GuidedSpec, v: Vehicle | undefined): number => (v && g.share !== undefined && !typeOf(s.cfg, v).aa ? g.share : 1);
 
 /** The guided missiles: launched from their aircraft when it reaches its launch point (none if it was shot down first),
  * then flown straight at their target's place each step; a hit bursts on the target (where it was, if it is gone). */
