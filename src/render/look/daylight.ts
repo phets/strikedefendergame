@@ -35,6 +35,9 @@ import { marksOver, type MarkUniforms } from '../marks/markNode';
 /** GTAO's reach, m, and its share of the picture: 6 m and 80 % (the village study's C, the owner's pick of 2026-12-02:
  * the houses' feet and the gaps between them read from the battle camera; 2.5 m, 60 % found little from 150 m up). */
 const AO = { radius: 6, share: 0.8 } as const;
+/** GTAO's picture size, a share of the canvas's: half (G3, 2026-12-05: about a quarter of its cost; TRAA smooths the
+ * coarser shade, and the shade is soft at 6 m anyway). */
+const AO_SCALE = 0.5;
 
 /** The sun: its height above the horizon and its bearing (from north, clockwise), degrees. (Low, 20°: the owner's pick
  * of the village study, village-aaa D, 2026-12-02: long shadows anchor every house and hedge at every zoom.) */
@@ -238,6 +241,7 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   // the ground at their walls.)
   const gtao = ao(depth, scenePass.getTextureNode('normal'), camera);
   gtao.radius.value = tuned('aoRadius', AO.radius);
+  gtao.resolutionScale = tuned('aoScale', AO_SCALE);
   // GTAO at 60 % (step 5: at 85 % it laid a broad dark band over the ground beside a wood's 27 m wall, darker than
   // its shadow).
   const withAo = grade(color.rgb.mul(gtao.getTextureNode().r.mul(AO.share).add(1 - AO.share)).add(glare.light));
