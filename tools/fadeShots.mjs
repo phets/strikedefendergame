@@ -3,22 +3,19 @@
 // last frame), pictures at 0, 0.15, 0.3 and 0.45 s of a 0.4 s fade into <out>: node tools/fadeShots.mjs <out>. Fails
 // unless the first picture shows the colour as filled, within FADE_TOLERANCE (default 12) a channel (the picture is taken a frame into the fade, at 0.95; encoded twice the fill read 255,99,99), at the frame's middle
 // (the table's last frame shown as it was: encoded twice it came out washed out).
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const out = process.argv[2] ?? 'dist/fade';
 mkdirSync(out, { recursive: true });
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
+const { server, origin } = await startVite({ config: true });
+const browser = await launchBrowser();
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => { console.error('[page]', String(e)); code = 1; });
-  await page.goto(`${server.resolvedUrls.local[0]}look/game.html?mission=geisa-1`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(`${origin}look/game.html?mission=geisa-1`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 180000 });
   if (!(await page.evaluate(() => { window.__fadeAt = performance.now(); window.__look.fadeLog = []; return window.__strike.fadeFrom(0xff2020, 0.4); }))) throw new Error('the view has no cross-fade');
   for (const at of [0, 0.15, 0.3, 0.45]) {
