@@ -368,7 +368,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
   let rect = canvas.getBoundingClientRect(), viewH = Math.max(1, rect.height), drawn = 0;
   const keyed = new WeakSet<THREE.Material>();
   /** Whether the shadow maps stand this frame (nothing moved): G4. */
-  const stillShadows = shadowWatch(scene, cam);
+  const stillShadows = shadowWatch(scene, cam, look.sun);
   const measure = () => { rect = canvas.getBoundingClientRect(); viewH = Math.max(1, rect.height); };
   const perPx = (x: number, y: number, z: number) => (2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(w.set(x, z, -y))) / viewH;
   /** The camera of the frame on the screen, and of the frame being drawn: the page's marks (the SVG overlay, the clicks)
@@ -696,7 +696,8 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
       // owner at 3 fps: "the symbology lags the 3d view").
       if (inFlight) return;
       // (The sun's cascades, made on its first draw, kept to the shadows' setting: setSunShadows does nothing when they are.)
-      setSunShadows(look.sun, settings.state().settings.shadows, stillShadows.isStill());
+      const held = settings.state().settings;
+      setSunShadows(look.sun, held.shadows, stillShadows.isStill(held));
       measure();
       // (Casters added since: the vehicles' and aircraft's models as they come.)
       if (++drawn % 120 === 0) steadyShadowKeys(scene, keyed);

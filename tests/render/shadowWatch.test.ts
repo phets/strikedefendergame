@@ -15,9 +15,13 @@ function world() {
   for (let i = 0; i < 3; i++) trees.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 10, 0, 0));
   house.castShadow = trees.castShadow = true;
   scene.add(house, trees, camera);
+  const sun = new THREE.DirectionalLight();
+  sun.position.set(1000, 2000, 500);
+  scene.add(sun, sun.target);
   camera.position.set(0, 100, 200);
   scene.updateMatrixWorld();
-  return { scene, camera, house, trees, watch: shadowWatch(scene, camera) };
+  const settings = { shadows: true }, watch = shadowWatch(scene, camera, sun);
+  return { scene, camera, house, trees, sun, settings, watch: { isStill: (held: object = settings) => watch.isStill(held) } };
 }
 
 describe('shadowWatch', () => {
@@ -42,6 +46,35 @@ describe('shadowWatch', () => {
     scene.updateMatrixWorld();
     expect(watch.isStill()).toBe(false);
     house.visible = false;
+    expect(watch.isStill()).toBe(false);
+    watch.isStill();
+    house.visible = true;
+    house.castShadow = false;
+    expect(watch.isStill()).toBe(false);
+  });
+
+  it('is not still the frame the graphics settings change (paused, a shadow lever moved), and picks up new casters', () => {
+    const { watch, scene, settings } = world();
+    watch.isStill();
+    expect(watch.isStill()).toBe(true);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    tower.castShadow = true;
+    scene.add(tower);
+    const changed = { ...settings, standInShadows: true };
+    expect(watch.isStill(changed)).toBe(false);
+    tower.position.x = 5;
+    scene.updateMatrixWorld();
+    expect(watch.isStill(changed)).toBe(false);
+    expect(watch.isStill(changed)).toBe(true);
+  });
+
+  it('is not still the frame the sun or its target moves', () => {
+    const { watch, sun } = world();
+    watch.isStill();
+    sun.position.x += 10;
+    expect(watch.isStill()).toBe(false);
+    expect(watch.isStill()).toBe(true);
+    sun.target.position.z += 10;
     expect(watch.isStill()).toBe(false);
   });
 

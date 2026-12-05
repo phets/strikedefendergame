@@ -29,7 +29,7 @@ function castersKey(casters: readonly THREE.Mesh[]): number {
   let key = casters.length;
   for (let i = 0; i < casters.length; i++) {
     const o = casters[i]!, e = o.matrixWorld.elements;
-    key = key * 31 + e[12]! * 1.3 + e[13]! * 1.7 + e[14]! * 1.9 + e[0]! + e[5]! + e[10]! + (o.visible ? 1 : 0);
+    key = key * 31 + e[12]! * 1.3 + e[13]! * 1.7 + e[14]! * 1.9 + e[0]! + e[5]! + e[10]! + (o.visible ? 1 : 0) + (o.castShadow ? 2 : 0);
     const inst = o as THREE.InstancedMesh;
     if (inst.isInstancedMesh) key += instancesKey(inst);
     const bones = (o as THREE.SkinnedMesh).skeleton?.boneMatrices;
@@ -39,20 +39,29 @@ function castersKey(casters: readonly THREE.Mesh[]): number {
   return key;
 }
 
-/** Watches `scene`'s shadow casters and `camera`: isStill() once a frame, before it is drawn. */
-export function shadowWatch(scene: THREE.Scene, camera: THREE.Camera): { isStill(): boolean } {
-  let casters: THREE.Mesh[] = [], frame = 0, lastKey = NaN;
-  const last = new THREE.Matrix4(), lastProjection = new THREE.Matrix4();
+/** Watches `scene`'s shadow casters, `camera` and `sun` (its place and its target's): isStill(settings) once a frame,
+ * before it is drawn, with the graphics settings held (a new object whenever one changes: the casters listed again, the
+ * maps drawn again). */
+export function shadowWatch(scene: THREE.Scene, camera: THREE.Camera, sun: THREE.DirectionalLight): { isStill(settings: object): boolean } {
+  let casters: THREE.Mesh[] = [], frame = 0, lastKey = NaN, lastSettings: object | null = null;
+  const last = new THREE.Matrix4(), lastProjection = new THREE.Matrix4(), lastSun = new THREE.Matrix4(), lastTarget = new THREE.Matrix4();
   const relist = () => {
     casters = [];
     scene.traverseVisible(o => { if ((o as THREE.Mesh).isMesh && o.castShadow) casters.push(o as THREE.Mesh); });
   };
   return {
-    isStill() {
-      if (frame++ % RELIST_EVERY === 0) relist();
+    isStill(settings) {
+      const isSame = settings === lastSettings;
+      lastSettings = settings;
+      if (frame++ % RELIST_EVERY === 0 || !isSame) relist();
       camera.updateMatrixWorld();
+      sun.updateMatrixWorld();
+      sun.target.updateMatrixWorld();
       const key = castersKey(casters);
-      const isStill = key === lastKey && last.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix);
+      const isSunStill = lastSun.equals(sun.matrixWorld) && lastTarget.equals(sun.target.matrixWorld);
+      const isStill = isSame && isSunStill && key === lastKey && last.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix);
+      lastSun.copy(sun.matrixWorld);
+      lastTarget.copy(sun.target.matrixWorld);
       lastKey = key;
       last.copy(camera.matrixWorld);
       lastProjection.copy(camera.projectionMatrix);
