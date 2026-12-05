@@ -20,7 +20,7 @@ import { isCovered } from '../rules/cover';
 import { approachOf, dropPreview, cloneBattle, positionsOf, guidedTarget, isPickable, picksOf, refusalOf, placeIn, isLost, isReady, newBattle, orderStrike, forecastPass, forecastFlights, forecastFriendly, isDown, modelOf, buy, shopOf, numberOf, routesOf, speedOf, step, typeOf, vehiclePlace, type AssetSpec, type Battle, type PassForecast, type Refusal, type WeaponSpec } from '../rules/battle';
 import { battleRoutes, routesOnGround } from '../rules/mission';
 import { sharedShelf, unitShelf, type ShelfModel } from '../ui/shelf/shelf';
-import { cuesOf, type Cue, type StarView } from './cues';
+import { cuesOf, type HudCue, type StarView } from './hudCues';
 import { hudModel, readiness, type HudModel } from './hudModel';
 import { economySvg } from '../ui/economy';
 import { rearmOf } from '../rules/rearm';
@@ -102,8 +102,8 @@ declare global {
       /** The buildings brought down so far (Battle.fallen, as the picture is given them). */
       fallen(): readonly FallenPose[];
       stageForecast(loss: number | null): void;
-      /** For the HUD's pictures: plays one of the feedback's cues (src/game/cues.ts). */
-      playCue(cue: Cue): void;
+      /** For the HUD's pictures: plays one of the feedback's cues (src/game/hudCues.ts). */
+      playCue(cue: HudCue): void;
       /** For the HUD's pictures: shows these stars on the shelf's pennants (none: the model's own again). */
       stageStars(stars: StarView[] | null): void;
       money(): number;
@@ -868,7 +868,7 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
     // No words: the time, a pause sign, the speed.
     watch.update(battle.time, isLost(battle), hud);
     panel.update(clock.isPaused);
-    // The moments the HUD answers with a motion (src/game/cues.ts), played once each.
+    // The moments the HUD answers with a motion (src/game/hudCues.ts), played once each.
     motions.play(cuesOf(lastHud, hud, met));
     lastHud = hud;
     frames++;
