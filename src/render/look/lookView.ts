@@ -381,7 +381,7 @@ export async function createLookView(area: Area, canvas: HTMLCanvasElement, opti
    * skipped one (24 ms a frame where the picture took 8, while the stats overlay's timestamps were on; Rendering,
    * 2026-12-04). One read-back at a time (three's pool hands a second caller the pending one); the queries of the frames
    * drawn meanwhile wait for the next, which gives the latest frame's time. */
-  const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { if (typeof ms === 'number') { lastGpu = ms; lastPasses = passes.times(); } }); };
+  const readGpu = () => { void renderer.resolveTimestampsAsync('render').then(ms => { if (typeof ms === 'number') { lastGpu = ms; lastPasses = passes.times() ?? lastPasses; } }); };
   /** The cross-fade from the sand table (the one-page seam): its last frame over the battle's, fading over `seconds`, from
    * the first frame drawn after it is asked for. Laid over the finished picture, untouched by the tone mapping: the
    * table's frame is finished already. */
