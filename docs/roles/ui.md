@@ -32,6 +32,28 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
 - **Rules, not picture:** shelf states come from the rules (`src/rules/rearm.ts`: `rearmOf`, `storesShown`).
   The UI never decides a game outcome.
 
+## Current state (2026-12-06): styles and the panel list, Wave 2 lane D
+
+Pure refactors (the code review's UI-D4 and UI-D6), nothing on screen changed (computed CSS diffed against main in
+every style on the chapter screen, the HUD with the shelf, the pause panel and the result screen):
+
+- **A style is one file:** `src/ui/styles/<name>.ts` exports `style: StyleDef` (`src/ui/style.ts`): its sheet, its sheet
+  for the screens between missions (`outerSheet`, put in by `outerScreens.ts`), its marks' values (the tables moved
+  out of `marks.ts`, which gathers them as `MARKS`; `PHOSPHOR` is in `styles/console.ts`), its plates (each the token
+  `--<id>-plate-<name>`, loaded by `kit.ts`) and `withPlates` (the kit's `--kit-solid-bg: none;`). `style.ts` finds
+  them by a glob, the kit first, the rest by name. A new style is one `.ts` file (and its `.css`). The CSS files stay
+  as they were; portraits (`styles/<name>/portraits`) are still found by `kit.ts`'s glob.
+- **The unused-export check reads `import.meta.glob`** (`tools/unusedExports.mjs`): the export named by `import:` counts
+  as used in every file the glob matches.
+- **The HUD is a panel list:** `HUD_PANELS` in `src/game/battleHud.ts` (board, shelf, stats, graphics, pause, watch,
+  vignette, motions), mounted by `mountPanels` (`src/ui/panels.ts`), which `app.ts` calls. An entry: `id`, its
+  `overlay` place (the view's overlay back to front: watch 0, vignette 1, shelf 2), `mount(ctx, before)` returning
+  `{ value, update?, attach?, dispose? }`. The list's order is the keys' order: graphics before pause (Escape),
+  pause before the watch (its menu cap opens it). `tests/panels.test.ts` holds the order.
+- **Traps:** the element id of the kit's plates is now `kit-plates-kit` (`tools/stopwatchShots.mjs` follows). The
+  console's outer sheet used to be in the page twice (in `kit-style-console` and `outer-console-sheet`); it is now only
+  the latter, which always won (its rules are all under `.loop`, which only the outer screens make).
+
 ## Current state (2026-12-06): the table screen split, Wave 1 lane 3
 
 The code review's plan (`review-ui.md` section 2, TS-1 to TS-6) moved the first half of the 955-line `tableScreen`
