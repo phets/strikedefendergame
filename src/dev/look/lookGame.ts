@@ -17,7 +17,7 @@ import { loadArea } from '../../game/loadArea';
 import { roadGraph } from '../../rules/roadGraph';
 import { isDown, isReady } from '../../rules/refusal';
 import { newBattle, routesOf } from '../../rules/state';
-import { numberOf, speedOf, vehiclePlace } from '../../rules/vehicles';
+import { tacticalNumberOf, speedOf, vehiclePlace } from '../../rules/vehicles';
 import { orderStrike } from '../../rules/order';
 import { stepBattle } from '../../rules/step';
 import type { Balance } from '../../rules/spec';
@@ -115,7 +115,7 @@ async function start(): Promise<void> {
       nextStrike = battle.time + STRIKE_EVERY;
     }
     follow?.();
-    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: numberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
+    const units = battle.vehicles.filter(v => v.along >= 0).map(v => { const p = vehiclePlace(battle, v); return { id: v.id, type: v.type, x: p.x, y: p.y, z: area.heightAt(p.x, p.y), heading: p.heading, turret: 0, gun: 0, speed: speedOf(battle, balance, v), number: tacticalNumberOf(v), health: v.hp / (balance.types[v.type]?.hp ?? 100), body: balance.column.body, side: 'theirs' as 'ours' | 'theirs' }; });
     // (Ours, for the pictures.)
     OURS.forEach((o, k) => units.push({ id: `ours${k}`, type: o.type, x: o.x, y: o.y, z: area.heightAt(o.x, o.y), heading: o.heading, turret: 0, gun: 0, speed: 0, number: 900 + k, health: 1, body: balance.column.body, side: 'ours' as const }));
     const bursts = battle.bursts.filter(b => battle.time - b.t < 3).map(b => ({ ...b, z: area.heightAt(b.x, b.y) }));

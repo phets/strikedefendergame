@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { aheadIn, speedOf } from '../src/rules/vehicles';
+import { alongAfter, speedOf } from '../src/rules/vehicles';
 import { newBattle } from '../src/rules/state';
 import type { Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
@@ -74,7 +74,7 @@ describe('climbs', () => {
       expect(lead(s)).toBeLessThan(lead(flat) - 50);
       const v = s.vehicles.find(q => q.along > 1100 && q.along < 1900)!;
       expect(speedOf(s, b, v)).toBeCloseTo(b.column.speed * 0.6, 6);
-      expect(aheadIn(s, b, v, 1)).toBeCloseTo(v.along + b.column.speed * 0.6, 6);
+      expect(alongAfter(s, b, v, 1)).toBeCloseTo(v.along + b.column.speed * 0.6, 6);
     });
 
   });

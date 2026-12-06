@@ -153,7 +153,7 @@ export interface Balance {
 }
 
 /** The table as the look plays it: its `look` figures laid over it (a copy; the table itself untouched). */
-export function lookBalance(b: Balance): Balance {
+export function balanceForLook(b: Balance): Balance {
   return { ...b, column: { ...b.column, ...(b.look?.column ?? {}) } };
 }
 

@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
-import { lookBalance } from '../src/rules/spec';
+import { balanceForLook } from '../src/rules/spec';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { chase, play, type Strategy } from '../tests/support/bot';
@@ -23,7 +23,7 @@ import { withTrees, type TreeState, type UnitTree } from '../src/rules/trees';
 import type { Chapter } from '../src/rules/chapter';
 import { CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 
-const B = lookBalance(balance as unknown as Balance), LIMIT_S = 30 * 60;
+const B = balanceForLook(balance as unknown as Balance), LIMIT_S = 30 * 60;
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 3), only = process.argv.slice(2).filter(a => !/^\d+$/.test(a));
 const STRATEGIES: Strategy[] = ['careful', 'greedy', 'aaFirst', 'defender', 'liner'];
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();

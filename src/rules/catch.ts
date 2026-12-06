@@ -15,7 +15,7 @@
 import { aimsOf, layPattern, type XY } from './pattern';
 import { createRng } from './rng';
 import { isInSmoke } from './smoke';
-import { aheadIn, placeIn, vehiclePlace } from './vehicles';
+import { alongAfter, placeAfter, vehiclePlace } from './vehicles';
 import { approachOf } from './order';
 import { pickedTargets } from './refusal';
 import type { AssetSpec, WeaponSpec } from './spec';
@@ -33,7 +33,7 @@ export function catchOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: 
   if (!hits) return none;
   const dtS = hits.at - s.time, body = s.cfg.column.body;
   // (None for a vehicle in smoke: its forecast is hidden, src/rules/smoke.ts.)
-  const ghosts = s.vehicles.filter(v => v.hp > 0 && aheadIn(s, s.cfg, v, dtS) >= 0 && !isInSmoke(s, vehiclePlace(s, v))).map(v => { const p = placeIn(s, s.cfg, v, dtS); return { id: v.id, x: p.x, y: p.y }; });
+  const ghosts = s.vehicles.filter(v => v.hp > 0 && alongAfter(s, s.cfg, v, dtS) >= 0 && !isInSmoke(s, vehiclePlace(s, v))).map(v => { const p = placeAfter(s, s.cfg, v, dtS); return { id: v.id, x: p.x, y: p.y }; });
   const caught = w.drop || w.damage <= 0 ? [] : ghosts.filter(g => hits.points.some(p => Math.hypot(g.x - p.x, g.y - p.y) - body < w.radius)).map(g => g.id);
   return { at: hits.at, caught, ghosts };
 }
@@ -44,7 +44,7 @@ function hitsOf(s: Battle, a: AssetSpec, w: WeaponSpec, start: XY, end: XY, more
     const targets = pickedTargets(s, w, [start, ...more]), g = w.guided;
     if (targets.some(v => !v) || !a.pass) return null;
     const at = s.time + g.lead + g.standOff / g.speed;
-    return { at, points: targets.map(v => { const p = placeIn(s, s.cfg, v!, at - s.time); return { x: p.x, y: p.y }; }) };
+    return { at, points: targets.map(v => { const p = placeAfter(s, s.cfg, v!, at - s.time); return { x: p.x, y: p.y }; }) };
   }
   const rng = createRng(1);
   rng.state = s.rng.state;

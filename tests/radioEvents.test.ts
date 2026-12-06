@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { GROUP_S, newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
 import { CHAPTER_OF, MISSIONS, OUTER } from '../src/missions';
-import { lookBalance } from '../src/rules/spec';
+import { balanceForLook } from '../src/rules/spec';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import type { Battle } from '../src/rules/state';
@@ -21,7 +21,7 @@ import { startMission, outcomeOf, type Mission } from '../src/rules/mission';
 import { roadGraph } from '../src/rules/roadGraph';
 import { runFor, STEPS_PER_SECOND } from './support/battle';
 
-const B = lookBalance(balance as unknown as Balance);
+const B = balanceForLook(balance as unknown as Balance);
 const graphOf = (id: string) => roadGraph(JSON.parse(readFileSync(`areas/${CHAPTER_OF[id]!.area}/network.json`, 'utf8')).roads);
 
 /** Mission `id` played by `how` for at most `seconds` (to its end), the radio read once a second: every event. */

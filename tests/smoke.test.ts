@@ -10,7 +10,7 @@ import balance from '../src/balance.json';
 import { guidedTarget } from '../src/rules/refusal';
 import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
-import { placeIn, seenIn, vehiclePlace } from '../src/rules/vehicles';
+import { placeAfter, seenPlaceAfter, vehiclePlace } from '../src/rules/vehicles';
 import type { Balance } from '../src/rules/spec';
 import { catchOf } from '../src/rules/catch';
 import { isInSmoke } from '../src/rules/smoke';
@@ -28,7 +28,7 @@ const smoked = () => {
   const s = newBattle([road], table, 1);
   runFor(s, table, 60);
   const btr = s.vehicles.find(v => v.type === 'btr80')!, light = s.fleet.find(a => a.id === 'light')!;
-  const p = placeIn(s, table, btr, light.weapon.toImpact), at = { x: p.x, y: p.y + 100 };
+  const p = placeAfter(s, table, btr, light.weapon.toImpact), at = { x: p.x, y: p.y + 100 };
   expect(orderStrike(s, light, light.weapon, at, at)).toBe(true);
   runFor(s, table, light.weapon.toImpact + 0.5);
   return { s, btr };
@@ -48,7 +48,7 @@ describe('smoke', () => {
     const ghosts = catchOf(s, heavy, heavy.weapon, here, here).ghosts.map(g => g.id);
     expect(ghosts).not.toContain(btr.id);
     expect(guidedTarget(s, here)?.id).not.toBe(btr.id);
-    expect(seenIn(s, table, btr, 8)).toEqual(here);
+    expect(seenPlaceAfter(s, table, btr, 8)).toEqual(here);
   });
 
   it('out of the cloud its forecast is back', () => {

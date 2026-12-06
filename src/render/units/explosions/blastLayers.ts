@@ -99,8 +99,8 @@ export const hotPuffs = (count = 36): ParticleSpec => ({
 export const frame = (tex: THREE.Texture, q: N<'vec2'>, f: N, loop = false) => {
   const T = 8, k = f.clamp(0, 0.9999).mul(T * T - 1), k0 = k.floor(), k1 = loop ? k0.add(1).mod(T * T) : min(k0.add(1), T * T - 1), w = k.fract();
   const at = (kk: N) => {
-    const colour = kk.mod(T), row = kk.div(T).floor(), down = row.add(1).sub(q.y.mul(0.47).add(0.5)).div(T);
-    return vec2(colour.add(q.x.mul(0.47).add(0.5)).div(T), tex.flipY ? float(1).sub(down) : down);
+    const column = kk.mod(T), row = kk.div(T).floor(), down = row.add(1).sub(q.y.mul(0.47).add(0.5)).div(T);
+    return vec2(column.add(q.x.mul(0.47).add(0.5)).div(T), tex.flipY ? float(1).sub(down) : down);
   };
   // (Faded out toward the card's edge: a late frame's smoke reaching its tile's border drew a square edge.)
   const s = mix(texture(tex, at(k0)), texture(tex, at(k1)), w), edge = float(1).sub(q.length().smoothstep(0.72, 1));

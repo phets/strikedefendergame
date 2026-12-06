@@ -13,7 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import { makeArea, type Area, type AreaFile } from '../src/area/area';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { lookBalance } from '../src/rules/spec';
+import { balanceForLook } from '../src/rules/spec';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
 import { chase, play, type Strategy } from './support/bot';
@@ -26,7 +26,7 @@ import { withNode } from '../src/rules/trees';
 import type { Chapter } from '../src/rules/chapter';
 import { STEPS_PER_SECOND } from './support/battle';
 
-const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
+const B = balanceForLook(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
 /** The roads of a chapter's area, read once each. */
 const graphs = new Map<string, ReturnType<typeof roadGraph>>();
 const graphOf = (c: Chapter) => graphs.get(c.area) ?? graphs.set(c.area, roadGraph(JSON.parse(readFileSync(`areas/${c.area}/network.json`, 'utf8')).roads)).get(c.area)!;

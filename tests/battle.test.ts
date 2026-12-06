@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { isLost } from '../src/rules/refusal';
-import { lookBalance } from '../src/rules/spec';
-import { typeOf, numberOf, speedOf, vehiclesIn, vehiclePlace } from '../src/rules/vehicles';
+import { balanceForLook } from '../src/rules/spec';
+import { typeOf, tacticalNumberOf, speedOf, vehiclesIn, vehiclePlace } from '../src/rules/vehicles';
 import { newBattle } from '../src/rules/state';
 import { orderStrike } from '../src/rules/order';
 import { stepBattle } from '../src/rules/step';
@@ -61,7 +61,7 @@ describe('the battle', () => {
     // Every weapon that lands on an area (the guided missile's own test is in tests/air.test.ts).
     // With the map's body and the look's (the owner's 1.5x life on the patch).
     // (Not the C-130's drop: it lands paratroopers, not hits: tests/paratroopers.test.ts.)
-    for (const B of [BASE, lookBalance(BASE)]) for (const a of B.assets) for (const w of [a.weapon].filter(q => !q.guided && !q.drop)) for (let seed = 1; seed <= 6; seed++) {
+    for (const B of [BASE, balanceForLook(BASE)]) for (const a of B.assets) for (const w of [a.weapon].filter(q => !q.guided && !q.drop)) for (let seed = 1; seed <= 6; seed++) {
       const s = newBattle([route], B, seed);
       runFor(s, B, B.column.firstAt + 25);
       const lead = s.vehicles[0]!, at = lead.along + B.column.speed * w.toImpact - 2 * B.column.gap;
@@ -80,7 +80,7 @@ describe('the battle', () => {
     const s = newBattle([route], B, 1);
     runFor(s, B, B.column.firstAt + 5);
     expect(speedOf(s, B, s.vehicles[0]!)).toBe(B.column.speed);
-    expect(s.vehicles.map(numberOf).slice(0, 3)).toEqual([101, 102, 103]);
+    expect(s.vehicles.map(tacticalNumberOf).slice(0, 3)).toEqual([101, 102, 103]);
     runFor(s, B, route.length / B.column.speed + 30);
     expect(speedOf(s, B, s.vehicles[0]!)).toBe(0);
   });

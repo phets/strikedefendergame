@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
 import { isLost } from '../src/rules/refusal';
-import { lookBalance } from '../src/rules/spec';
+import { balanceForLook } from '../src/rules/spec';
 import { newBattle, routesOf } from '../src/rules/state';
 import { stepBattle } from '../src/rules/step';
 import type { Balance } from '../src/rules/spec';
@@ -19,7 +19,7 @@ import { play, type Strategy } from '../tests/support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 
 // --look: the look's figures laid over the table (src/balance.json look), as the look plays.
-const B = process.argv.includes('--look') ? lookBalance(balance as unknown as Balance) : (balance as unknown as Balance);
+const B = process.argv.includes('--look') ? balanceForLook(balance as unknown as Balance) : (balance as unknown as Balance);
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) ?? 20), LIMIT_S = 25 * 60;
 const net = JSON.parse(readFileSync('areas/pointalpha-1985/network.json', 'utf8'));
 const routes = routesOf(roadGraph(net.roads), B);
