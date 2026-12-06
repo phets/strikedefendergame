@@ -9,6 +9,10 @@
 import * as THREE from 'three/webgpu';
 import { addHitButton } from '../hitButton';
 
+/** The hit areas' sizes round each thing's middle, m: a flag's pennant, an offer's model, the start key, a table in
+ * the room, a lens or the refit cap on a unit's upgrade tree. */
+export const HIT_M = { flag: 0.12, offer: 0.15, start: 0.17, table: 1.5, lens: 0.12 } as const;
+
 /** A hit area: its button, the thing it sits over, its size round the thing's middle (m), and whether it is one of the
  * room's (else the full table's). */
 interface Hit { el: HTMLButtonElement; at: THREE.Object3D; size: number; inRoom: boolean }

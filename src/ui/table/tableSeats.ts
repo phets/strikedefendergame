@@ -5,22 +5,18 @@
  *
  * @module
  */
-import type * as THREE from 'three/webgpu';
 import type { ChapterModel } from '../../game/outerModel';
 import type { Chapter } from '../../rules/chapter';
 import { emitStrike } from '../../contract/events';
 import { ktx2Loader } from '../../render/look/ktx2';
 import { boundInSlices } from '../../render/look/warmUp';
 import { sweepOn, type BuildSweep } from './buildSweep';
-import type { createCameraRig } from './cameraRig';
 import { UNLOCK, type Room, type Seat } from './room';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
 import { buildTable, type TableScene } from './tableScene';
 import { ROOM_S, roomShot, seatShot } from './tableShots';
-import { nextOf, type TableState } from './tableState';
-
-/** The camera rig (cameraRig.ts). */
-type CameraRig = ReturnType<typeof createCameraRig>;
+import { modelAt, nextOf, type TableParts } from './tableState';
+import { HIT_M } from './hitLayer';
 
 /** Chapters to come shown in the room past the last one made (dust sheets). */
 const TO_COME = 2;
@@ -46,18 +42,10 @@ export function takeOnSeats(chapters: readonly Chapter[], before: readonly Seat[
 /** How long an unlocked chapter's table takes to rise in round its model, s. */
 const RISE_S = 0.9;
 
-/** What the seats need of the screen: the page's renderer (its texture loader), the camera and its moves (the
- * unlocking's), and what to do once a seat's table is built (its hit areas laid again). */
-interface SeatDeps {
-  renderer: THREE.WebGPURenderer;
-  camera: THREE.PerspectiveCamera;
-  moveTo: CameraRig['moveTo'];
-  onBuilt(): void;
-}
-
-/** The room's seats over the screen's state `st`: every chapter's table by seat (a chapter to come has none), each
- * built only when its chapter is turned to, each one's paint (buildSweep.ts), and their unlocking. */
-export function createSeats(st: TableState, deps: SeatDeps) {
+/** The room's seats over the screen's parts `p`: every chapter's table by seat (a chapter to come has none), each
+ * built only when its chapter is turned to, each one's paint (buildSweep.ts), their hit areas, and their unlocking. */
+export function createSeats(p: TableParts) {
+  const { st } = p;
   /** Every chapter's table by seat, each one's paint; when a seat's table began to rise in (its unlocking: -1 none). */
   let tables: (TableScene | null)[] = [], paints: (BuildSweep | null)[] = [], risingAt: number[] = [];
   /** Seat `k`'s chapter table built and set on its seat, laid out as it stands in focus (the owner: no abrupt switches
@@ -78,14 +66,14 @@ export function createSeats(st: TableState, deps: SeatDeps) {
       const t = await buildTable(c, st.missions, st.b, m);
       // (The room handed back meanwhile, a rebuild: the table left unplaced, freed.)
       if (!st.room) { freeScene(t.group); return; }
-      paints[k] = await sweepOn(t.relief, c.area, ktx2Loader(deps.renderer)).catch((e: unknown) => { console.error(e); return null; });
+      paints[k] = await sweepOn(t.relief, c.area, ktx2Loader(p.rd.renderer)).catch((e: unknown) => { console.error(e); return null; });
       tables[k] = t; risingAt[k] = -1;
       t.show(m, k === st.at ? st.picked : nextOf(st, k), st.now);
       st.room.place(k, t.group);
       await boundInSlices([t.group]);
       if (k === st.at) { st.s = t; st.sweep = paints[k] ?? null; }
       steadyShadowKeys(st.room.scene);
-      deps.onBuilt();
+      layHits();
     }
     await st.room?.buildFar(k);
   };
@@ -94,6 +82,26 @@ export function createSeats(st: TableState, deps: SeatDeps) {
     const m = q.chapter ? st.all[q.chapter.id] : undefined;
     return { n: q.n, name: q.name, stars: q.state === 'open' && m ? m.stars : null, slots: q.state === 'open' && m ? m.slots : null };
   });
+  /** The full table's hit areas laid again (the room's kept), its tree dropped. */
+  const layHits = () => {
+    const s = st.s, add = p.hitLayer.add;
+    p.hitLayer.dropTable();
+    if (!s) return;
+    for (const [id, f] of s.flags) add(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
+    for (const [id] of s.shelf) add(s.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
+    add(s.start.hit, HIT_M.start, { smoke: 'start', sound: 'tile' });
+    for (const h of s.tree?.hits ?? []) add(h.at, HIT_M.lens, { ...h.data, sound: 'tile' });
+    s.treeUp(null, null);
+    show(modelAt(st));
+  };
+  /** Chapter model `next` taken (a purchase, a result): every chapter's table shown with it (the funds on each one's
+   * plate are the company's), the status board, the tree's sounds. */
+  const show = (next: ChapterModel) => {
+    st.all = { ...st.all, [next.id]: next };
+    tables.forEach((t, k) => { if (t && st.chapters[k]) t.show(st.all[st.chapters[k].id]!, k === st.at ? st.picked : nextOf(st, k), st.now); });
+    st.room?.status(statusLines());
+    p.tree.sounds();
+  };
   /** Plays seat `k`'s unlocking: the camera out to the room, then pushed in on it while the lamp catches, the sheet comes
    * off, the paint sweeps and the board clears (the sound's cue on the page: `strike:unlock`); `then` after it. */
   const unlock = (k: number, then?: () => void) => {
@@ -102,7 +110,7 @@ export function createSeats(st: TableState, deps: SeatDeps) {
     if (!st.room) return;
     const r = st.room;
     st.view = 'room'; st.focused = null;
-    deps.moveTo(roomShot(r, st.seats.length, deps.camera.aspect), ROOM_S, undefined, () => unlocking(r, k, then));
+    p.rig.moveTo(roomShot(r, st.seats.length, p.camera.aspect), ROOM_S, undefined, () => unlocking(r, k, then));
   };
   /** Seat `k`'s unlocking in room `r` once the camera is out in the room. */
   const unlocking = (r: Room, k: number, then?: () => void) => {
@@ -113,7 +121,7 @@ export function createSeats(st: TableState, deps: SeatDeps) {
     // (Its chapter's table in place of the plaster relief once the paint has swept it (the same relief, in the same
     // place), what stands round the model rising in.)
     let isRevealed = false;
-    deps.moveTo(seatShot(r, k, true), UNLOCK.end, u => {
+    p.rig.moveTo(seatShot(r, k, true), UNLOCK.end, u => {
       if (isRevealed || u * UNLOCK.end < UNLOCK.board) return;
       isRevealed = true;
       r.reveal(k); tables[k]?.dressed(0); risingAt[k] = st.now;
@@ -156,8 +164,7 @@ export function createSeats(st: TableState, deps: SeatDeps) {
      * held the unlock 2.4 s for Lübeck and 3.3 s for the Harz, frames to 600 ms, 2026-12-01). */
     readyToOpen: async (opened: number) => { if (opened >= 0) await ensure(opened); },
     unlock,
-    /** Every chapter's table shown with the models now (the funds on each one's plate are the company's). */
-    showAll() { tables.forEach((t, k) => { if (t && st.chapters[k]) t.show(st.all[st.chapters[k].id]!, k === st.at ? st.picked : nextOf(st, k), st.now); }); },
+    layHits, show,
     /** Every chapter's table moved as the one in focus is (its tanks, its turning models), a rising one risen. */
     update() {
       for (const [k, t] of tables.entries()) {

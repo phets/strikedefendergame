@@ -14,10 +14,20 @@ import type { Mission } from '../../rules/mission';
 import type { BuildSweep } from './buildSweep';
 import type { Room, Seat } from './room';
 import type { TableScene } from './tableScene';
-import { seatsOf } from './tableSeats';
+import { seatsOf, type createSeats } from './tableSeats';
+import type * as THREE from 'three/webgpu';
+import type { installTableHook } from './tableHook';
+import type { createTableRenderer } from './tableRenderer';
+import type { createCameraRig } from './cameraRig';
+import type { createHitLayer } from './hitLayer';
+import type { createWorldLayer } from './worldLayer';
+import type { createTableTree } from './tableTree';
+import type { createTableInput } from './tableInput';
+import type { createTableFrames } from './tableFrames';
+import type { createTableTrips } from './tableTrips';
 
 /** The chapter screen's state. */
-export interface TableState {
+interface TableState {
   readonly chapters: readonly Chapter[];
   readonly missions: Readonly<Record<string, Mission>>;
   readonly b: Balance;
@@ -63,3 +73,21 @@ export const nextOf = (st: TableState, k: number): string | null => st.all[st.ch
 
 /** The open mission `id` on the chapter at its table (none: not there, or locked). */
 export const openMission = (st: TableState, id: string) => modelAt(st).missions.find(q => q.id === id && q.isOpen);
+
+/** The screen's parts, wired once by tableScreen.ts: each part reads the others through this object when it acts, never
+ * at its making, so they can be made in any order. */
+export interface TableParts {
+  st: TableState;
+  root: HTMLElement;
+  camera: THREE.PerspectiveCamera;
+  hook: ReturnType<typeof installTableHook>;
+  rd: ReturnType<typeof createTableRenderer>;
+  rig: ReturnType<typeof createCameraRig>;
+  hitLayer: ReturnType<typeof createHitLayer>;
+  world: ReturnType<typeof createWorldLayer>;
+  seats: ReturnType<typeof createSeats>;
+  tree: ReturnType<typeof createTableTree>;
+  input: ReturnType<typeof createTableInput>;
+  frames: ReturnType<typeof createTableFrames>;
+  trips: ReturnType<typeof createTableTrips>;
+}
