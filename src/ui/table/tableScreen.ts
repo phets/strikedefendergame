@@ -54,20 +54,22 @@ import { sweepOn, type BuildSweep } from './buildSweep';
 import { EXAGGERATION } from './relief';
 import { buildRoom, UNLOCK, type Room } from './room';
 import { loadTableKit } from './tableArt';
-import { buildTable, TABLE, type StartLamp, type TableScene } from './tableScene';
+import { buildTable, type StartLamp, type TableScene } from './tableScene';
 import { isBuyable, isSame, neededFirst, pressOn, pressStand, type Pickable } from './treeLook';
 import { FOCUS } from './treeFocus';
-import { BATTLE_FOV, ease, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot, type Shot } from './tableShots';
+import { BATTLE_FOV, ease, focusOf, NEAR, onTable, overview, reliefFrame, roomShot, seatShot } from './tableShots';
 import { seatsOf } from './tableSeats';
 import { freeScene, steadyShadowKeys } from './sceneMemory';
 import { collectingPipelines, gpuIdle, nextNodeFrame } from './rendererInternals';
 import { LAMP, REACH, TABLE_BLUR, TILT, WORLD_FADE } from './tableUniforms';
 import { buildChain } from './tableChain';
 import { installTableHook, tripsOf } from './tableHook';
+import { createCameraRig } from './cameraRig';
+import { createHitLayer } from './hitLayer';
 
 /** How long the camera takes to a mission and back over the table, to and from the room, and the dive, s; the dive's
  * share in which the heights ease to the real ground's, and in which the flags fade. */
-const MOVE_S = 1.1, ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
+const ROOM_S = 2.0, DIVE_S = 1.8, FLATTEN_FROM = 0.6, FADE_TO = 0.5;
 /** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's):
  * most of it: 212 s of 224 at the laptop's rung, the lamp's probe of #213). */
 const BUILD_SHARE = 0.9;
@@ -131,16 +133,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, NEAR.least, 60);
 
   // The hit areas over the picture: the full table's (made again with each table built), the room's tables'.
-  const layer = root.appendChild(Object.assign(document.createElement('div'), { className: 'table-hits' }));
-  layer.style.cssText = 'position:absolute;inset:0';
-  let hits: { el: HTMLButtonElement; at: THREE.Object3D; size: number; inRoom: boolean }[] = [];
-  const hitOver = (at: THREE.Object3D, size: number, data: Record<string, string>, inRoom = false) => {
-    const el = layer.appendChild(document.createElement('button'));
-    el.style.cssText = 'position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
-    Object.assign(el.dataset, data);
-    hits.push({ el, at, size, inRoom });
-    return el;
-  };
+  const hitLayer = createHitLayer(root), hitOver = hitLayer.add;
 
   // The state: every chapter's model, the seats, the chapter at its table (`at`), the view, the mission picked.
   let all = models, seats = seatsOf(chapters, all), at = Math.max(0, chapters.findIndex(c => c.id === focus));
@@ -217,7 +210,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
    * table began to rise in (its unlocking: -1 none). */
   let tables: (TableScene | null)[] = [], paints: (BuildSweep | null)[] = [], risingAt: number[] = [];
   const tableHits = () => {
-    hits = hits.filter(h => { if (h.inRoom) return true; h.el.remove(); return false; });
+    hitLayer.dropTable();
     if (!s) return;
     for (const [id, f] of s.flags) hitOver(f.hit, HIT_M.flag, { mission: id, sound: 'tile' });
     for (const [id] of s.shelf) hitOver(s.shelf.get(id)!.hit, HIT_M.offer, { offer: id, sound: 'buy' });
@@ -275,7 +268,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     room = await buildRoom(seats, missions, b, renderer.shadowMap.enabled, ktx2Loader(renderer));
     room.status(statusLines());
     ({ pipeline, scenePass, worldPass, passes } = buildChain({ renderer, room, camera, worldHolder, worldCam, hasAo: rung.ao, isWorldDue: () => worldDue }));
-    layer.replaceChildren(); hits = [];
+    hitLayer.clear();
     room.hits.forEach((h, k) => hitOver(h, HIT_M.table, { chapter: `${k}`, sound: 'tile' }, true));
     await buildTables();
     await boundInSlices([room.scene, room.haze]);
@@ -288,45 +281,12 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
     return { n: q.n, name: q.name, stars: q.state === 'open' && m ? m.stars : null, slots: q.state === 'open' && m ? m.slots : null };
   });
 
-  // The camera: from one view to the next, eased; a slow drift once there. `arrived` is called once a move has ended.
-  let from: Shot = overview(camera.aspect, 0), to: Shot = from, movedAt = 0, moveS = MOVE_S, now = 0, busy = false, isDrawing = false;
+  // The camera: from one view to the next, eased; a slow drift once there (cameraRig.ts).
+  let now = 0, busy = false, isDrawing = false;
   /** The press kept for a mission whose world is not ready yet; the last mission played (its flag the way back). */
   let kept: string | null = null, played: string | null = null, lastFrame: THREE.RenderTarget | null = null;
-  let flatten: ((u: number) => void) | null = null, arrived: (() => void) | null = null;
-  const lookNow = new THREE.Vector3().copy(from.look);
-  const moveTo = (shot: Shot, seconds = MOVE_S, along?: (u: number) => void, then?: () => void) => {
-    from = { pos: camera.position.clone(), look: lookNow.clone(), fov: camera.fov };
-    to = shot; movedAt = now; moveS = seconds; flatten = along ?? null; arrived = then ?? null;
-  };
-  const jumpTo = (shot: Shot) => { from = to = shot; camera.position.copy(shot.pos); lookNow.copy(shot.look); };
-  const place = () => {
-    const u = ease((now - movedAt) / moveS), drift = u >= 1 && !busy ? (view === 'table' ? 0.012 : 0.03) : 0;
-    camera.position.lerpVectors(from.pos, to.pos, u);
-    camera.position.x += Math.sin(now * 0.31) * drift; camera.position.y += Math.sin(now * 0.23 + 1) * drift * 0.5;
-    lookNow.lerpVectors(from.look, to.look, u);
-    camera.lookAt(lookNow);
-    camera.fov = from.fov + (to.fov - from.fov) * u;
-    // (The near plane a share of the camera's height over the model's top: 8 mm only where the dive needs it, at the
-    // model's ground; at 8 mm everywhere, the depth's precision at the back wall was some 0.5 mm, the boards' faces
-    // 0.5 mm off their frames, and they fought on the owner's laptop.)
-    camera.near = THREE.MathUtils.clamp((camera.position.y - TABLE.top - NEAR.model) * NEAR.share, NEAR.least, NEAR.most);
-    camera.updateProjectionMatrix();
-    flatten?.(Math.min(1, (now - movedAt) / moveS));
-  };
-  const w3 = new THREE.Vector3();
-  /** Whether `o`'s parents are all shown (a hit inside a hidden part: the tree down, a lens it lacks). */
-  const isShown = (o: THREE.Object3D) => { for (let q = o.parent; q; q = q.parent) if (!q.visible) return false; return true; };
-  const placeHits = () => {
-    const perPx = (p: THREE.Vector3) => (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(p)) / innerHeight;
-    for (const h of hits) {
-      h.at.getWorldPosition(w3);
-      const side = h.size / perPx(w3), p = w3.clone().project(camera);
-      const shown = !busy && p.z < 1 && isShown(h.at) && (h.inRoom ? view === 'room' : view === 'table');
-      h.el.style.display = shown ? '' : 'none';
-      h.el.style.left = `${((p.x + 1) / 2) * innerWidth - side / 2}px`; h.el.style.top = `${((1 - p.y) / 2) * innerHeight - side / 2}px`;
-      h.el.style.width = h.el.style.height = `${side}px`;
-    }
-  };
+  const rig = createCameraRig(camera, overview(camera.aspect, 0), () => now), { moveTo, jumpTo } = rig;
+  const place = () => rig.place(busy, view === 'table');
 
   // The upgrade tree: the shelf stand whose tree is up (null: none), and the lens or refit cap picked (the first press
   // picks it, a second on the same buys it: treeLook.ts pressOn).
@@ -336,7 +296,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** Each tree press's sound for what it does next: buy (picked, payable), pick (payable), or refused. */
   const treeSounds = () => {
     const v = treeNow();
-    for (const h of hits) {
+    for (const h of hitLayer.hits) {
       const lens = h.el.dataset.lens;
       if (!lens || !v) continue;
       const [path, k] = lens.split(':'), what = { path, k: Number(k) } as Pickable;
@@ -362,7 +322,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   /** Each stand's sound for what a press does next: its tree up (tile), or, its unowned tree up, buying it (buy, or
    * refused when too dear). */
   const standSounds = () => {
-    for (const h of hits) {
+    for (const h of hitLayer.hits) {
       const id = h.el.dataset.offer, o = id ? s?.standOf(id) : null;
       if (!id || !o) continue;
       h.el.dataset.sound = treeAt === id && !o.isHad ? (o.canBuy ? 'buy' : 'refused') : 'tile';
@@ -710,8 +670,8 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       collectingPipelines(renderer, lateBuilds, () => asTable(() => pipeline!.render()));
       lateBuilds.length = 0;
     } else asTable(() => pipeline!.render());
-    placeHits();
-    if (arrived && now - movedAt >= moveS) { const a = arrived; arrived = null; a(); }
+    hitLayer.place(camera, busy, view);
+    rig.arriveIfDone();
   };
   /** Each frame's time from the last drawn one, ms (the pictures' measure: the page's own pace, nothing waited for). */
   const paces: number[] = [];
@@ -795,7 +755,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       return performance.now();
     },
     project: (x: number, y: number) => { const v = s!.world(s!.relief.at(x, y, 0, s!.relief.mesh.scale.y * EXAGGERATION)).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; },
-    camera: () => ({ dist: camera.position.distanceTo(lookNow) / s!.relief.scale, el: Math.asin((camera.position.y - lookNow.y) / camera.position.distanceTo(lookNow)), fov: camera.fov, aspect: camera.aspect, ex: s!.relief.mesh.scale.y }),
+    camera: () => ({ dist: camera.position.distanceTo(rig.look) / s!.relief.scale, el: Math.asin((camera.position.y - rig.look.y) / camera.position.distanceTo(rig.look)), fov: camera.fov, aspect: camera.aspect, ex: s!.relief.mesh.scale.y }),
     at: (sec: number | null) => { held = sec; },
     // (The checks' read-out of the world on the table (tools/diveShots.mjs): whether it is laid in.)
     model: () => ({ shown: !!model }),
@@ -922,13 +882,13 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       }, after);
       await draw();
       // (And started again once that first frame is drawn: what its drawing cost, its shaders made, is not the move's.)
-      if (held === null) movedAt = (performance.now() - t0) / 1000;
+      if (held === null) rig.restartAt((performance.now() - t0) / 1000);
     },
     dispose() {
       gfx.off();
       isDrawing = false;
       root.style.display = 'none';
-      layer.replaceChildren(); hits = [];
+      hitLayer.clear();
       if (s) freeScene(s.group);
       if (room) { freeScene(room.scene); freeScene(room.haze); }
       pipeline?.dispose(); scenePass?.dispose();
@@ -936,7 +896,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
       passes = [];
       lastFrame?.dispose(); lastFrame = null;
       tables = []; paints = []; risingAt = [];
-      s = null; room = null; pipeline = null; scenePass = null; flatten = null; arrived = null;
+      s = null; room = null; pipeline = null; scenePass = null; rig.drop();
     },
   };
   Object.assign(hook, tripsOf({
