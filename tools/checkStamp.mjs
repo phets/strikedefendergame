@@ -12,6 +12,10 @@
  * Usage: `node tools/checkStamp.mjs write` (the end of `npm run check`); `node tools/checkStamp.mjs fresh <sha>...` (the
  * hook: exit 0 when every pushed commit's tree is the tree that passed, else 1).
  *
+ * The light kind (`write light`, the end of `npm run check:light`; `fresh --light`, which also takes a full stamp) is
+ * for a machine whose pushes run the light check (SDG_PUSH_CHECK=light: the owner's laptop, 2026-12-06, where the
+ * frame-timed smoke:owner, calibrated on the RTX 5080, can't pass). The full check still runs on every PR at landing.
+ *
  * @module
  */
 import { execFileSync } from 'node:child_process';
@@ -19,8 +23,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
-/** Where this worktree keeps its stamp. */
-const stampPath = () => git('rev-parse', '--git-path', 'check-stamp');
+/** Where this worktree keeps its stamp of kind `kind` ('' for the full check's, 'light' for the light check's). */
+const stampPath = (kind = '') => git('rev-parse', '--git-path', kind ? `check-stamp-${kind}` : 'check-stamp');
 
 /** Whether the working tree has no changed, staged or untracked files (ignored ones, like `packed/`, aside). */
 const isClean = () => git('status', '--porcelain') === '';
@@ -30,14 +34,15 @@ const headTree = () => git('rev-parse', 'HEAD^{tree}');
 
 const command = process.argv[2];
 if (command === 'write') {
-  if (isClean()) writeFileSync(stampPath(), `${headTree()}\n`);
+  if (isClean()) writeFileSync(stampPath(process.argv[3] === 'light' ? 'light' : ''), `${headTree()}\n`);
   else console.log('checkStamp: the working tree has changes; no stamp written (the next push runs the check).');
 } else if (command === 'fresh') {
-  const path = stampPath(), shas = process.argv.slice(3);
-  const passed = existsSync(path) ? readFileSync(path, 'utf8').trim() : '';
-  const isFresh = passed !== '' && shas.length > 0 && shas.every((sha) => git('rev-parse', `${sha}^{tree}`) === passed);
+  const isLight = process.argv[3] === '--light', shas = process.argv.slice(isLight ? 4 : 3);
+  const passedTree = (kind) => { const path = stampPath(kind); return existsSync(path) ? readFileSync(path, 'utf8').trim() : ''; };
+  const trees = [passedTree(''), ...(isLight ? [passedTree('light')] : [])].filter((t) => t !== '');
+  const isFresh = trees.length > 0 && shas.length > 0 && shas.every((sha) => trees.includes(git('rev-parse', `${sha}^{tree}`)));
   process.exit(isFresh ? 0 : 1);
 } else {
-  console.error('usage: node tools/checkStamp.mjs write|fresh');
+  console.error('usage: node tools/checkStamp.mjs write [light] | fresh [--light] <sha>...');
   process.exit(2);
 }
