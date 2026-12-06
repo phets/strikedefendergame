@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { limitsOnPatch, PATCH_MARGIN_M, type PatchSquare } from '../src/game/cameraBox';
+import { comingInAt, ENTRY_MARGIN_M, limitsOnPatch, PATCH_MARGIN_M, takingIn, type PatchSquare } from '../src/game/cameraBox';
 import type { CameraLimits } from '../src/ui/camera';
 
 const BASE: CameraLimits = { distMin: 150, distMax: 2000, box: { x0: 0, y0: 0, x1: 1, y1: 1 } };
@@ -35,4 +35,30 @@ describe('the battle camera box', () => {
     const l = limitsOnPatch(BASE, { x0: 0, y0: 0, size: 2000 });
     expect([l.distMin, l.distMax]).toEqual([150, 2000]);
   });
+});
+
+describe("a mission's camera box takes in where its enemies come in", () => {
+  it('grows the box round each point by the margin, and keeps the rest', () => {
+    const l = takingIn({ ...BASE, box: { x0: 0, y0: 0, x1: 100, y1: 100 } }, [[500, 50], [50, -300]]);
+    expect(l.box).toEqual({ x0: 50 - ENTRY_MARGIN_M, y0: -300 - ENTRY_MARGIN_M, x1: 500 + ENTRY_MARGIN_M, y1: 50 + ENTRY_MARGIN_M });
+    expect([l.distMin, l.distMax]).toEqual([150, 2000]);
+  });
+
+  // The owner, 2026-12-06: in SILVER the camera couldn't pan to the incoming columns. Every mission: every entry and
+  // landing beach is inside its camera box, with the margin to spare.
+  for (const chapter of ['geisa', 'harz', 'luebeck']) {
+    const c = JSON.parse(readFileSync(`src/missions/${chapter}/chapter.json`, 'utf8')) as { area: string; patch: string };
+    for (const n of [1, 2, 3, 4]) {
+      const m = JSON.parse(readFileSync(`src/missions/${chapter}/m${n}.json`, 'utf8')) as { id: string; patch?: string; entries: Record<string, [number, number]>; landings?: Record<string, [number, number]> };
+      it(`${m.id}: the camera reaches every entry`, () => {
+        const box = takingIn(limitsOnPatch(BASE, squareOf(c.area, m.patch ?? c.patch)), comingInAt(m)).box!;
+        for (const [x, y] of comingInAt(m)) {
+          expect(x - ENTRY_MARGIN_M).toBeGreaterThanOrEqual(box.x0);
+          expect(x + ENTRY_MARGIN_M).toBeLessThanOrEqual(box.x1);
+          expect(y - ENTRY_MARGIN_M).toBeGreaterThanOrEqual(box.y0);
+          expect(y + ENTRY_MARGIN_M).toBeLessThanOrEqual(box.y1);
+        }
+      });
+    }
+  }
 });

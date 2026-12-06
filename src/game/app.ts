@@ -24,7 +24,7 @@ import { openingCamera } from './opening';
 import type { View } from '../render/view';
 import type { CameraState, PositionPose } from '../contract/snapshot';
 import { listenCamera, type CameraLimits } from '../ui/camera';
-import { limitsForPlace } from './cameraBox';
+import { comingInAt, limitsForPlace, takingIn } from './cameraBox';
 import { createAudio } from '../audio/audio';
 import { newRadioWatch, radioEvents } from './radioEvents';
 import { hasWebGpu, pageGpu, type Gpu } from './gpu';
@@ -102,7 +102,9 @@ async function runBattle(kit: BattleKit, play: Play, from?: Handover, built?: Pr
   const area = await loadArea(play.place?.area);
   // The camera held over this mission's own patch (src/game/cameraBox.ts), not the page's first patch: a Lübeck
   // mission's camera held to Geisa's box left the map at the first pan.
-  const limits = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
+  // and grown to take in where the mission's enemies come in, so the player can follow a column from its entry.
+  const onPatch = play.place && kit.limits.box ? await limitsForPlace(kit.limits, play.place) : kit.limits;
+  const limits = play.mission ? takingIn(onPatch, comingInAt(play.mission)) : onPatch;
   // The battle laid over the mission's area (src/game/battleSetup.ts): its routes, spots and buildings.
   const battle = layBattle(BALANCE, area, play);
   /** What the page works out from the battle for the picture, the orders and the hook (src/game/battleMemos.ts). */
