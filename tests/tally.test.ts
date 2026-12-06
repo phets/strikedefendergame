@@ -2,16 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { buy, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance, type Battle, type Vehicle } from '../src/rules/battle';
-import { play, type Strategy } from '../src/rules/bot';
-import { routeOf } from '../src/rules/road';
+import { play, type Strategy } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { starsOf } from '../src/rules/stars';
 import { newTally, strikesOf, watch, type Tally } from '../src/rules/tally';
+import { STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 // A video game's rules: the tally kept beside a battle for its star conditions. The tests' own small table, so the
 // figures are known by hand: one road of 1,000 m east to west into a position of 100 m radius; vehicles at 10 m/s,
 // 40 m apart; a wave every 30 s from 1 s.
-const route = routeOf([[1000, 0], [0, 0]]);
+const route = straightRoute(1000);
 const point = { shape: 'point' } as const;
 const T: Balance = {
   column: { types: ['tank'], gap: 40, speed: 10, body: 5, every: 1e9, firstAt: 1 },
@@ -232,9 +232,9 @@ describe('the tally on a real battle: the shipped table on Point Alpha’s roads
       while (sentAt.length < s.sent) sentAt.push(s.time);
       for (const n of s.beaten) if (!beatenAt.has(n)) beatenAt.set(n, s.time);
     };
-    for (let k = 0; k < seconds * 50 && !isLost(s); k++) {
+    for (let k = 0; k < seconds * STEPS_PER_SECOND && !isLost(s); k++) {
       stepOn();
-      if (k % 50 === 0) { const money = s.money; play(s, B, how); spent += money - s.money; }
+      if (k % STEPS_PER_SECOND === 0) { const money = s.money; play(s, B, how); spent += money - s.money; }
     }
     // The last decision's purchases are read at the next step: one more, with no decision after it.
     if (!isLost(s)) stepOn();

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { lookBalance, newBattle, shopOf, type Balance } from '../src/rules/battle';
-import { play, valueOf } from '../src/rules/bot';
-import { routeOf } from '../src/rules/road';
+import { play, valueOf } from './support/bot';
+import { straightRoute } from './support/battle';
 
 // A video game's scripted player: the greedy bot saves up for the best value for money among what its own play can
 // use, and never buys what it would not use (the BRIDGE trace of 2026-11-28: WEASELs bought and never flown).
-const B = lookBalance(balance as unknown as Balance), route = routeOf([[3000, 0], [0, 0]]);
+const B = lookBalance(balance as unknown as Balance), route = straightRoute(3000);
 const isAaOnly = (asset: string) => B.assets.find(a => a.id === asset)?.weapon.guided?.only === 'aa';
 const usable = shopOf(B).filter(i => !isAaOnly(i.asset)), aaOnly = shopOf(B).filter(i => isAaOnly(i.asset));
 const best = [...usable].sort((p, q) => valueOf(B, q.asset) / q.price - valueOf(B, p.asset) / p.price)[0]!;

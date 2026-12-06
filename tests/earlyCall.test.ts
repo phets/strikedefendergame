@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
 import { STEP } from '../src/rules/clock';
-import { chase, DARE_SAFE_M } from '../src/rules/bot';
+import { chase, DARE_SAFE_M } from './support/bot';
 import { callEarly, earlyBonus, EARLY_MIN_S, isCallOpen } from '../src/rules/earlyCall';
-import { routeOf } from '../src/rules/road';
 import { starsOf } from '../src/rules/stars';
 import { newTally, watch, type Tally } from '../src/rules/tally';
+import { straightRoute } from './support/battle';
 
 // A video game's rules: the early call and the two stars it brings (early, overlap). The tests' own small table: one
 // road of 1,000 m into a position; vehicles at 10 m/s; the first wave at 20 s, then one every 30 s, three in all; a
 // wave's bonus 100 (+50 a wave); the early share 1.
-const route = routeOf([[1000, 0], [0, 0]]);
+const route = straightRoute(1000);
 const T: Balance = {
   column: { types: ['tank'], gap: 40, speed: 10, body: 5, every: 1e9, firstAt: 1 },
   types: { tank: { hp: 100 } },

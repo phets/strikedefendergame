@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';
 import { buy, forecastPass, guidedTarget, modelOf, newBattle, orderStrike, shopOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: the roster, one aircraft one weapon (the owner, 2026-11-26), each told apart by what can
 // engage it and what it can take. The anti-aircraft parked at the origin at the end of a short road.
 const SHIPPED: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined };
 const withColumn = (types: string[]): Balance => ({ ...SHIPPED, column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 }, position: { x: 5000, y: 5000, radius: 10, hold: 1e9, drain: 0 } });
-const route = routeOf([[300, 0], [0, 0]]);
-const parked = (b: Balance) => { const s = newBattle([route], b, 1); for (let k = 0; k < 60 * 50; k++) step(s, b); return s; };
+const route = straightRoute(300);
+const parked = (b: Balance) => { const s = newBattle([route], b, 1); runFor(s, b, 60); return s; };
 /** Asset `id`'s pass over the parked column, east-bound, its weapon's press 100 m past the origin: its hit points lost. */
 const lossOver = (types: string[], id: string) => {
   const b = withColumn(types), s = parked(b), a = b.assets.find(q => q.id === id)!, before = s.airHp[id]!;
   expect(orderStrike(s, a, a.weapon, { x: 100, y: 0 }, { x: 190, y: 0 })).toBe(true);
-  for (let k = 0; k < 60 * 50; k++) step(s, b);
+  runFor(s, b, 60);
   return before - Math.max(0, s.airHp[id]!);
 };
 
@@ -52,7 +52,7 @@ describe('the roster', () => {
     let nearest = Infinity;
     for (let t = f.t0; t <= f.endAt; t += 0.1) { const p = flightAt(f, t); nearest = Math.min(nearest, Math.hypot(p.x - at.x, p.y - at.y)); }
     expect(nearest).toBeGreaterThan(reach);
-    for (let k = 0; k < 30 * 50; k++) step(s, b);
+    runFor(s, b, 30);
     expect(sa9.hp).toBe(0);
     expect(s.airHp.weasel).toBe(weasel.pass!.hp);
     // With no anti-aircraft running, it has nothing to take.
@@ -63,12 +63,12 @@ describe('the roster', () => {
   it('the COBRA is seen only by a gun near its target, never by a launcher', () => {
     const cobraLoss = (types: string[], gap: number, from: 'west' | 'east') => {
       const shipped = withColumn(types), b: Balance = { ...shipped, column: { ...shipped.column, gap } };
-      const s = newBattle([routeOf([[4000, 0], [0, 0]])], b, 1);
-      for (let k = 0; k < 400 * 50; k++) step(s, b);
+      const s = newBattle([straightRoute(4000)], b, 1);
+      runFor(s, b, 400);
       const a = b.assets.find(q => q.id === 'cobra')!, target = vehiclePlace(s, s.vehicles[0]!), before = s.airHp.cobra!;
       const dx = from === 'west' ? 100 : -100;
       expect(orderStrike(s, a, a.weapon, target, { x: target.x + dx, y: target.y })).toBe(true);
-      for (let k = 0; k < 30 * 50; k++) step(s, b);
+      runFor(s, b, 30);
       return before - Math.max(0, s.airHp.cobra!);
     };
     // A gun parked beside its target: hit. The same gun 2 km down the road, the Cobra coming from the other side: not.
@@ -88,7 +88,7 @@ describe('the roster', () => {
     expect(buy(s, 'buy-light')).toBe(false);
     expect(buy(s, 'buy-viper')).toBe(false);
     // A slot freed by an aircraft lost can be filled again.
-    for (let k = 0; k < 40 * 50; k++) step(s, b);
+    runFor(s, b, 40);
     // (Shot down on a pass: it leaves the fleet, as tests/economy.test.ts has it.)
     const lost = s.fleet.find(a => a.pass)!;
     s.airHp[lost.id] = 0;
@@ -103,7 +103,7 @@ describe('the roster', () => {
     expect(orderStrike(s, heavy, heavy.weapon, q, q)).toBe(true);
     const [k1, k2] = s.strikes.map(k => k.id);
     expect(k1).not.toBe(k2);
-    for (let k = 0; k < 20 * 50; k++) step(s, b);
+    runFor(s, b, 20);
     for (const v of s.vehicles.filter(w => w.hp <= 0)) expect([k1, k2]).toContain(v.by);
     expect(s.vehicles.some(v => v.hp <= 0)).toBe(true);
   });
@@ -113,7 +113,7 @@ describe('the roster', () => {
       const b = { ...withColumn(['zsu234', 'sa9']), spots: Array.from({ length: 16 }, (_, k) => ({ id: `h${k}`, x: 20 + k * 20, y: 0, heading: 0, kind: 'building' as const })) }, s = parked(b), before = s.airHp[a.id]!;
       const f = forecastPass(s, b, a, a.weapon, { x: 100, y: 0 }, { x: 190, y: 0 })!;
       orderStrike(s, a, a.weapon, { x: 100, y: 0 }, { x: 190, y: 0 });
-      for (let k = 0; k < 60 * 50; k++) step(s, b);
+      runFor(s, b, 60);
       expect(f.loss, a.id).toBeCloseTo(before - Math.max(0, s.airHp[a.id]!), 6);
     }
   });

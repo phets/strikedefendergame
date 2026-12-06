@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { dropPreview, newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
+import { dropPreview, newBattle, orderStrike, type Balance } from '../src/rules/battle';
 import { dropPlan, dropTargets, isFree, placesNear, PLACE_REACH } from '../src/rules/ground';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 // A video game's rules: paratroopers from a C-130 (the owner, 2026-11-28). One straight road of 3 km from the east to
 // the origin; houses along it; the position far off. The C-130's drop is a stick of three teams; each glides to a free
@@ -10,14 +10,13 @@ import { routeOf } from '../src/rules/road';
 // teams go to the free houses nearest the press (the owner, 2026-11-29); the drag sets only the C-130's heading.
 const SHIPPED = balance as unknown as Balance;
 const C130 = SHIPPED.assets.find(a => a.weapon.drop)!, DROP = C130.weapon.drop!;
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 /** Houses at (x, 40) for each x. */
 const houses = (...xs: number[]) => xs.map((x, k) => ({ id: `h${k}`, x, y: 40, heading: 0, kind: 'building' as const }));
 const table = (spots: NonNullable<Balance['spots']>): Balance => ({
   ...SHIPPED, waves: undefined, column: { ...SHIPPED.column, types: [], firstAt: 1e9, every: 1e9 },
   position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 }, fleet: { start: ['c130'] }, spots,
 });
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 
 describe('paratroopers', () => {
   it('a battle’s places are the area’s houses within reach of its routes', () => {
@@ -33,7 +32,7 @@ describe('paratroopers', () => {
     // The plan kept on the strike from the order (the picture glides each canopy to its roof), one house a team.
     const planned = s.strikes[0]!.houses!;
     expect([...planned].sort()).toEqual(['h0', 'h1', 'h2']);
-    run(s, b, C130.weapon.toImpact + 1);
+    runFor(s, b, C130.weapon.toImpact + 1);
     expect(s.units.map(u => u.spot)).toEqual(planned);
     expect(s.units.every(u => u.row === DROP.row)).toBe(true);
     expect(['h0', 'h1', 'h2'].some(id => isFree(s, id))).toBe(false);
@@ -85,7 +84,7 @@ describe('paratroopers', () => {
       expect([...shown].sort()).toEqual([...near].sort());
       s.strikes[0]!.impacts.forEach((p, k) => { const h = b.spots!.find(q => q.id === shown[k])!; expect(Math.hypot(p.x - h.x, p.y - h.y)).toBeLessThanOrEqual(a.weapon.scatter + 1e-9); });
       // And the teams come down in them.
-      run(s, b, C130.weapon.toImpact + 1);
+      runFor(s, b, C130.weapon.toImpact + 1);
       expect(s.units.map(u => u.spot)).toEqual(shown);
     }
   });
@@ -104,7 +103,7 @@ describe('paratroopers', () => {
     s.money = 1000;
     expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     s.airHp[a.id] = 0;
-    run(s, b, C130.weapon.toImpact + 1);
+    runFor(s, b, C130.weapon.toImpact + 1);
     expect(s.units).toEqual([]);
   });
 
@@ -114,7 +113,7 @@ describe('paratroopers', () => {
     expect(orderStrike(s, a, a.weapon, { x: 1500, y: 0 }, { x: 1560, y: 0 })).toBe(true);
     // Another team in the middle house before this drop lands.
     s.units.push({ id: 'x', row: DROP.row, spot: 'h1', hp: 200, readyAt: 0, reloadAt: 0 });
-    run(s, b, C130.weapon.toImpact + 1);
+    runFor(s, b, C130.weapon.toImpact + 1);
     expect(s.units.length).toBe(3);
     expect(s.chutes?.length).toBe(1);
   });

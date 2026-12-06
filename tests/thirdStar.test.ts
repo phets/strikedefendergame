@@ -14,7 +14,7 @@ import { makeArea, type Area, type AreaFile } from '../src/area/area';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { lookBalance, step, type Balance } from '../src/rules/battle';
-import { chase, play, type Strategy } from '../src/rules/bot';
+import { chase, play, type Strategy } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
 import { outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { isMet } from '../src/rules/stars';
@@ -22,6 +22,7 @@ import { newTally, watch } from '../src/rules/tally';
 import { CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 import { withNode } from '../src/rules/trees';
 import type { Chapter } from '../src/rules/chapter';
+import { STEPS_PER_SECOND } from './support/battle';
 
 const B = lookBalance(balance as unknown as Balance), SEEDS = 4, STRATEGIES: Strategy[] = ['aaFirst', 'defender', 'careful', 'liner'];
 /** The roads of a chapter's area, read once each. */
@@ -39,12 +40,12 @@ const structuresOf = (c: Chapter, m: Mission) => (JSON.parse(readFileSync(`areas
 function allStars(m: Mission, c: Chapter, how: Strategy, seed: number, up: boolean): boolean {
   const had = [...OUTER.roster.start, ...(m.expects ?? [])], table = up && m.thirdStarNeeds ? withNode(B, TREES, m.thirdStarNeeds) : B;
   const { balance: b, battle: s } = startMission(graphOf(c), table, { ...m, seed }, had, placesOf(c), groundOf(c), structuresOf(c, m)), t = newTally(s);
-  for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
+  for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
     step(s, b);
     watch(t, s, b);
     // Each player also chases the mission's own stars (calls early, lets waves pile up), as a player after them would.
     // (A mission with the spare-the-town star: the bot spares the town, as its player would.)
-    if (k % 50 === 0 && chase(s, b, m.stars, t)) play(s, b, how, m.stars.some(c => c.is === 'spareTown'));
+    if (k % STEPS_PER_SECOND === 0 && chase(s, b, m.stars, t)) play(s, b, how, m.stars.some(c => c.is === 'spareTown'));
   }
   return outcomeOf(s, m) === 'won' && m.stars.every(q => isMet(t, q));
 }

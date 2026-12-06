@@ -3,11 +3,11 @@ import balance from '../src/balance.json';
 import { cuesOf, starsOf, type StarView } from '../src/game/hudCues';
 import { hudModel } from '../src/game/hudModel';
 import { newBattle, type Balance } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { straightRoute } from './support/battle';
 
 // A video game's HUD: the mission's three stars shown live, and the moments one is met or lost.
 const B = balance as unknown as Balance;
-const base = hudModel(newBattle([routeOf([[3000, 0], [0, 0]])], B, 1), B, { picked: 0, isDrawing: false, forecastLoss: null }, { speed: 1, isPaused: false });
+const base = hudModel(newBattle([straightRoute(3000)], B, 1), B, { picked: 0, isDrawing: false, forecastLoss: null }, { speed: 1, isPaused: false });
 const star = (id: string, state: StarView['state']): StarView => ({ id, picto: 'cond-time', label: 'AA DOWN', target: '≤ 45 s', now: '32', state });
 const withStars = (...stars: StarView[]) => ({ ...base, stars });
 

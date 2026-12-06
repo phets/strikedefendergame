@@ -4,7 +4,7 @@ import { KIND, markLayer, TEXELS } from '../src/render/marks/markLayer';
 import { bandOf, groupMarks } from '../src/ui/groupMarks';
 import { MARKS } from '../src/ui/marks';
 import type { EnemyGroup } from '../src/ui/threat';
-import { markRecorder, numbersOf, settled, type Drawn } from './markRecorder';
+import { markRecorder, numbersOf, settled, type Drawn } from './support/markRecorder';
 
 // A video game's enemy groups drawn in the world (src/ui/groupMarks.ts): the band along a group's road, its stretches
 // under forest hatched with dashed edges while the weapon picks a vehicle, and its diamond; and the marks layer's filled

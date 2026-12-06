@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { driveSpeed, newBattle, step, type Balance, type Battle } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { driveSpeed, newBattle, type Balance, type Battle } from '../src/rules/battle';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 const T = SHIPPED.types;
@@ -26,12 +26,12 @@ describe('the UAZ scout', () => {
   });
 
   it('runs ahead of the tanks of its wave and dies to one cannon hit', () => {
-    const road = routeOf([[5000, 0], [0, 0]]);
+    const road = straightRoute(5000);
     const b: Balance = { ...SHIPPED, fleet: { start: ['hog'] }, position: { x: 0, y: 0, radius: 50, hold: 1e9, drain: 0 }, entries: [[5000, 0]],
       waves: { first: 0, every: 1e9, mixes: [['uaz', 't72']], growth: [], bonus: 0, bonusGrowth: 0, last: 1 } };
     const s: Battle = newBattle([road], b, 1);
     expect(driveSpeed(b, { ...s.vehicles[0]!, type: 'uaz', wave: 0 } as never)).toBeCloseTo(b.column.speed * T.uaz!.speed!, 6);
-    for (let k = 0; k < 120 * 50; k++) step(s, b);
+    runFor(s, b, 120);
     const [scout, tank] = s.vehicles;
     expect(scout!.along).toBeGreaterThan(tank!.along + 300);
     // The HOG's 30 mm (30 a round) kills it in one hit: its hit points are under one round.

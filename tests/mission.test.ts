@@ -8,13 +8,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { shopOf, step, type Balance } from '../src/rules/battle';
-import { play, type Strategy } from '../src/rules/bot';
+import { play, type Strategy } from './support/bot';
 import { PLACE_REACH } from '../src/rules/ground';
 import { roadGraph } from '../src/rules/roadGraph';
 import { missionBalance, outcomeOf, startMission, type Mission } from '../src/rules/mission';
 import { CONDITIONS } from '../src/rules/stars';
 import { CHAPTER_OF, CHAPTERS, MISSIONS, OUTER, TREES } from '../src/missions';
 import { owning } from '../src/rules/trees';
+import { runFor, STEPS_PER_SECOND } from './support/battle';
 
 const B = balance as unknown as Balance;
 const graph = (area = 'pointalpha-1985') => roadGraph(JSON.parse(readFileSync(`areas/${area}/network.json`, 'utf8')).roads);
@@ -22,9 +23,9 @@ const graph = (area = 'pointalpha-1985') => roadGraph(JSON.parse(readFileSync(`a
 /** Mission `m` played by strategy `how` to its end (or 30 minutes): its outcome. */
 function playOut(m: Mission, how: Strategy) {
   const { balance: b, battle: s } = startMission(graph(), B, m);
-  for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
+  for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
     step(s, b);
-    if (k % 50 === 0) play(s, b, how);
+    if (k % STEPS_PER_SECOND === 0) play(s, b, how);
   }
   return { outcome: outcomeOf(s, m), s };
 }
@@ -61,7 +62,7 @@ describe('a wave’s own time', () => {
   it('comes after the wave before by its own before, else every', () => {
     // A position that never falls, so every wave comes.
     const m = { ...MISSIONS['geisa-1']!, position: { hold: 1e9 } }, { balance: b, battle: s } = startMission(graph(), B, m), at: number[] = [];
-    for (let k = 0; k < 10 * 60 * 50 && at.length < m.waves.list.length; k++) { step(s, b); if (s.sent > at.length) at.push(s.time); }
+    for (let k = 0; k < 10 * 60 * STEPS_PER_SECOND && at.length < m.waves.list.length; k++) { step(s, b); if (s.sent > at.length) at.push(s.time); }
     let due = m.waves.first;
     m.waves.list.forEach((w, n) => {
       if (n) due += w.before ?? m.waves.every;
@@ -71,7 +72,7 @@ describe('a wave’s own time', () => {
   it('stops at the last wave of the list: no endless tail for a slow player, and no next wave shown', () => {
     const m = { ...MISSIONS['luebeck-3']!, position: { hold: 1e9 } }, c = CHAPTER_OF['luebeck-3']!;
     const { balance: b, battle: s } = startMission(graph(c.area), B, m);
-    for (let k = 0; k < 30 * 60 * 50; k++) step(s, b);
+    runFor(s, b, 30 * 60);
     expect(s.sent).toBe(m.waves.list.length);
     expect(s.nextColumn).toBe(Infinity);
   });
@@ -89,9 +90,9 @@ describe('the win', () => {
   it('is not given before the last wave is beaten', () => {
     const m = MISSIONS['geisa-1']!, { balance: b, battle: s } = startMission(graph(), B, m);
     let first: number | undefined;
-    for (let k = 0; k < 30 * 60 * 50 && !outcomeOf(s, m); k++) {
+    for (let k = 0; k < 30 * 60 * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
       step(s, b);
-      if (k % 50 === 0) play(s, b, 'aaFirst');
+      if (k % STEPS_PER_SECOND === 0) play(s, b, 'aaFirst');
       if (first === undefined && s.beaten.length) first = s.time;
     }
     expect(outcomeOf(s, m)).toBe('won');

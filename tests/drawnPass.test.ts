@@ -3,14 +3,14 @@ import balance from '../src/balance.json';
 import { DIVE, HIGH, drawnFlight, gunOpensOf } from '../src/game/drawnPass';
 import { flightPose } from '../src/rules/air';
 import { newBattle, orderStrike, type Balance } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
+import { straightRoute } from './support/battle';
 
 // A video game: how the picture flies a pass (the owner, 2026-11-27: the A-10 dives and fires its gun; the B-52 is seen).
 const B = balance as unknown as Balance;
 const flat = () => 0;
 const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
 const ordered = (asset: string) => {
-  const s = newBattle([routeOf([[3000, 0], [0, 0]])], quiet, 1);
+  const s = newBattle([straightRoute(3000)], quiet, 1);
   // (An asset not in the starting fleet joins it, as if bought.)
   if (!s.fleet.some(q => q.id === asset)) {
     const t = structuredClone(quiet.assets.find(q => q.id === asset)!);

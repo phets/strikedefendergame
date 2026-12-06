@@ -10,18 +10,18 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightPose } from '../src/rules/air';
 import { HOVER_REACH, hoverOf, newBattle, orderStrike, step, vehiclePlace, type AssetSpec, type Balance, type Battle } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
 import { withNode } from '../src/rules/trees';
 import { TREES } from '../src/missions';
+import { STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
-const route = routeOf([[4000, 0], [0, 0]]);
+const route = straightRoute(4000);
 /** A road east to west, a column of six T-72s (no anti-aircraft), the COBRA with its tree to `node`. */
 const tableOf = (node: string | null): Balance => {
   const b = node ? withNode(SHIPPED, TREES, node) : SHIPPED;
   return { ...b, waves: undefined, fleet: { start: ['cobra'] }, spots: [], position: { x: 0, y: 0, radius: 200, hold: 1e9, drain: 0 }, entries: [[4000, 0]], column: { ...b.column, types: ['t72', 't72', 't72', 't72', 't72', 't72'] } };
 };
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < Math.round(seconds * 50); k++) step(s, b); };
+const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < Math.round(seconds * STEPS_PER_SECOND); k++) step(s, b); };
 /** A battle with the column on the road and the COBRA ready. */
 const battleOf = (b: Balance) => {
   const s = newBattle([route], b, 1);

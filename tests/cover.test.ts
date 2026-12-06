@@ -8,23 +8,22 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { guidedTarget, refusingVehicle, newBattle, orderStrike, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { guidedTarget, refusingVehicle, newBattle, orderStrike, vehiclePlace, type Balance } from '../src/rules/battle';
 import { coveredShare, isCovered, withCover } from '../src/rules/cover';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 /** A road 4 km west from x = 4000, under trees between x = 1500 and x = 2500. */
-const road = routeOf([[4000, 0], [0, 0]]);
+const road = straightRoute(4000);
 const wood = (x: number) => x > 1500 && x < 2500;
 const tableOf = (cover: boolean): Balance => ({
   ...SHIPPED, waves: undefined, fleet: undefined, spots: [], position: { x: 0, y: 0, radius: 100, hold: 1e9, drain: 0 }, entries: [[4000, 0]],
   column: { ...SHIPPED.column, types: ['t72', 't72', 't72', 't72', 't72', 't72'], firstAt: 0, every: 1e9, cover },
 });
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 /** A battle whose column's lead is in the wood and its tail still in the open. */
 const battleOf = (cover: boolean) => {
   const b = tableOf(cover), s = newBattle([withCover(road, wood)], b, 1);
-  run(s, b, 1620 / b.column.speed);
+  runFor(s, b, 1620 / b.column.speed);
   return { b, s };
 };
 
@@ -63,7 +62,7 @@ describe('forest cover', () => {
     const heavy = s.fleet.find(a => a.id === 'heavy')!, at = vehiclePlace(s, under);
     expect(orderStrike(s, heavy, heavy.weapon, at, at)).toBe(true);
     const hp = s.vehicles.filter(v => isCovered(r, v.along)).reduce((n, v) => n + v.hp, 0);
-    run(s, b, heavy.weapon.toImpact + 1);
+    runFor(s, b, heavy.weapon.toImpact + 1);
     expect(s.vehicles.filter(v => isCovered(r, v.along) || v.hp < 100).reduce((n, v) => n + v.hp, 0)).toBeLessThan(hp);
   });
 

@@ -5,7 +5,7 @@
  * @module
  */
 import { vi } from 'vitest';
-import type { Ink, MarkLayer, Pt } from '../src/render/marks/markLayer';
+import type { Ink, MarkLayer, Pt } from '../../src/render/marks/markLayer';
 
 /** One shape as it was added: its space, its kind, its points and numbers, its ink, and a text's words and size. */
 export interface Drawn { space: 'ground' | 'screen'; kind: string; args: unknown[]; ink: Ink; text?: string; px?: number }

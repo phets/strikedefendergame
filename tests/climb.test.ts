@@ -6,14 +6,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { aheadIn, newBattle, speedOf, step, type Balance, type Battle } from '../src/rules/battle';
+import { aheadIn, newBattle, speedOf, type Balance, type Battle } from '../src/rules/battle';
 import { advanceClimbing, CLIMB_FLOOR, climbShare, gradeOf, withHeights } from '../src/rules/climb';
-import { routeOf } from '../src/rules/road';
 import { advance } from '../src/rules/water';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
 /** A road 3 km west from x = 3000: level for its first kilometre, a 10 % climb for the second, level after. */
-const road = routeOf([[3000, 0], [0, 0]]);
+const road = straightRoute(3000);
 const hill = (x: number) => (x > 2000 ? 0 : x > 1000 ? (2000 - x) * 0.1 : 100);
 
 describe('climbs', () => {
@@ -53,7 +53,6 @@ describe('climbs', () => {
       ...SHIPPED, waves: undefined, fleet: { start: [] }, spots: [], position: { x: 0, y: 0, radius: 100, hold: 1e9, drain: 0 }, entries: [[3000, 0]],
       column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9, climb },
     });
-    const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
     const lead = (s: Battle) => Math.max(...s.vehicles.map(v => v.along));
 
     it('the shipped table reads climbs', () => {
@@ -62,13 +61,13 @@ describe('climbs', () => {
 
     it('with the table’s climb unset, a route with heights drives as before', () => {
       const b = tableOf(), plain = newBattle([road], b, 1), high = newBattle([withHeights(road, hill)], b, 1);
-      run(plain, b, 200); run(high, b, 200);
+      runFor(plain, b, 200); runFor(high, b, 200);
       expect(lead(high)).toBeCloseTo(lead(plain), 6);
     });
 
     it('with it on, the column is behind on the climb, and its drawn speed and forecast agree', () => {
       const b = tableOf(4), s = newBattle([withHeights(road, hill)], b, 1), flat = newBattle([road], b, 1);
-      run(s, b, 150); run(flat, b, 150);
+      runFor(s, b, 150); runFor(flat, b, 150);
       expect(lead(s)).toBeLessThan(lead(flat) - 50);
       const v = s.vehicles.find(q => q.along > 1100 && q.along < 1900)!;
       expect(speedOf(s, b, v)).toBeCloseTo(b.column.speed * 0.6, 6);

@@ -6,11 +6,11 @@ import { isPickable } from '../src/rules/vehicles';
 import { buy, canBuy, shopOf, standsTaken } from '../src/rules/shop';
 import { approachOf } from '../src/rules/order';
 import { withCover } from '../src/rules/cover';
-import { routeOf } from '../src/rules/road';
+import { straightRoute } from './support/battle';
 
 // A video game's rules: the pieces split out of src/rules/battle.ts, each on its own, on a small made-up road.
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 const car = (along: number, at?: { x: number; y: number }): Vehicle => ({ id: 'c0-0', type: B.column.types[0]!, route: 0, slot: 0, along, hp: 100, reloadAt: 0, wave: 0, ...(at ? { at } : {}) });
 
 describe('the battle, piece by piece', () => {

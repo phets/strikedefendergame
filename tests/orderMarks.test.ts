@@ -10,7 +10,7 @@ import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/battle';
 import { MARKS } from '../src/ui/marks';
 import { chipMarks, cursorRing, EDGE, lossText, passMarks, placeWindow, RING_PX, SWAP_PX, windowMarks } from '../src/ui/orderMarks';
-import { markRecorder, middleOf, numbersOf } from './markRecorder';
+import { markRecorder, middleOf, numbersOf } from './support/markRecorder';
 
 const m = MARKS.console!, view = { w: 1366, h: 768 };
 /** A call at the screen's middle running up it, nothing near, fully out. */

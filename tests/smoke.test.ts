@@ -7,27 +7,26 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { guidedTarget, newBattle, orderStrike, placeIn, seenIn, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { guidedTarget, newBattle, orderStrike, placeIn, seenIn, vehiclePlace, type Balance } from '../src/rules/battle';
 import { catchOf } from '../src/rules/catch';
 import { isInSmoke } from '../src/rules/smoke';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 const SHIPPED = balance as unknown as Balance;
-const road = routeOf([[4000, 0], [0, 0]]);
+const road = straightRoute(4000);
 /** One wave of a T-72, a BTR-80 and a T-72 down the road; every asset in the fleet. */
 const table: Balance = {
   ...SHIPPED, fleet: undefined, spots: [], position: { x: 0, y: 0, radius: 100, hold: 1e9, drain: 0 }, entries: [[4000, 0]],
   waves: { first: 0, every: 1e9, mixes: [['t72', 'btr80', 't72']], growth: [], bonus: 0, bonusGrowth: 0, last: 1 },
 };
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
 /** A battle whose column is well on the map, and a light salvo laid 100 m off the road beside where the BTR-80 will be. */
 const smoked = () => {
   const s = newBattle([road], table, 1);
-  run(s, table, 60);
+  runFor(s, table, 60);
   const btr = s.vehicles.find(v => v.type === 'btr80')!, light = s.fleet.find(a => a.id === 'light')!;
   const p = placeIn(s, table, btr, light.weapon.toImpact), at = { x: p.x, y: p.y + 100 };
   expect(orderStrike(s, light, light.weapon, at, at)).toBe(true);
-  run(s, table, light.weapon.toImpact + 0.5);
+  runFor(s, table, light.weapon.toImpact + 0.5);
   return { s, btr };
 };
 
@@ -50,7 +49,7 @@ describe('smoke', () => {
 
   it('out of the cloud its forecast is back', () => {
     const { s, btr } = smoked(), heavy = s.fleet.find(a => a.id === 'heavy')!;
-    run(s, table, 41);
+    runFor(s, table, 41);
     const here = vehiclePlace(s, btr);
     expect(isInSmoke(s, here)).toBe(false);
     expect(catchOf(s, heavy, heavy.weapon, here, here).ghosts.map(g => g.id)).toContain(btr.id);
@@ -58,10 +57,10 @@ describe('smoke', () => {
 
   it('a vehicle without smoke fires none', () => {
     const b: Balance = { ...table, waves: { ...table.waves!, mixes: [['t72', 't72']] } }, s = newBattle([road], b, 1);
-    run(s, b, 60);
+    runFor(s, b, 60);
     const light = s.fleet.find(a => a.id === 'light')!, p = vehiclePlace(s, s.vehicles[0]!), at = { x: p.x, y: p.y + 100 };
     orderStrike(s, light, light.weapon, at, at);
-    run(s, b, light.weapon.toImpact + 0.5);
+    runFor(s, b, light.weapon.toImpact + 0.5);
     expect(s.smokes ?? []).toEqual([]);
   });
 });

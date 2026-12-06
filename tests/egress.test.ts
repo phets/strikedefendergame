@@ -3,8 +3,8 @@ import balance from '../src/balance.json';
 import { EGRESS_S, egressTracker } from '../src/game/egress';
 import { drawnFlight } from '../src/game/drawnPass';
 import { newBattle, orderStrike, step, type Balance, type Battle } from '../src/rules/battle';
-import { routeOf } from '../src/rules/road';
 import { STEP } from '../src/rules/clock';
+import { straightRoute } from './support/battle';
 
 // A video game: an aircraft drawn leaving after its pass, climbing out, instead of vanishing at its end.
 const B = balance as unknown as Balance;
@@ -14,7 +14,7 @@ const run = (s: Battle, b: Balance, seconds: number, each: () => void) => { for 
 describe('the egress', () => {
   it('carries an aircraft on and up after its pass ends, until it is out of sight, then drops it', () => {
     const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
-    const s = newBattle([routeOf([[3000, 0], [0, 0]])], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
+    const s = newBattle([straightRoute(3000)], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
     orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
     const f = s.flights[0]!, egress = egressTracker(flat);
     let seen: ReturnType<typeof egress.of> = [];
@@ -33,7 +33,7 @@ describe('the egress', () => {
   });
   it('draws no egress for an aircraft shot down before its pass ends', () => {
     const quiet: Balance = { ...B, waves: { ...B.waves!, first: 1e9 } };
-    const s = newBattle([routeOf([[3000, 0], [0, 0]])], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
+    const s = newBattle([straightRoute(3000)], quiet, 1), hog = s.fleet.find(a => a.id === 'hog')!;
     orderStrike(s, hog, hog.weapon, { x: 1500, y: 500 }, { x: 1500, y: 600 });
     const egress = egressTracker(flat);
     step(s, quiet); egress.of(s);

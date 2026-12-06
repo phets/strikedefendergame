@@ -86,7 +86,7 @@ the UI wiring in `src/game/app.ts`, and the UI shot tools (`tools/*Shots.mjs`). 
     calls' patterns and, while paused, the passes in the air (under the enemy's ghosts); `over(layer)`, called last in
     `app.ts` after the "!" sign, draws the countdown windows and tags, the cursor's ring and chip, our own units' warning
     rings, a guided weapon's target and launch. Shapes in `orderMarks.ts` (`placeWindow` is the pure side-picking).
-    Tests read the marks through `tests/markRecorder.ts` (a recording layer) and `settled()` (mocks the clock so
+    Tests read the marks through `tests/support/markRecorder.ts` (a recording layer) and `settled()` (mocks the clock so
     `appear` has finished). Trap: a window that has not begun to appear draws nothing, so a test must settle first.
     No new material: the marks layer's own pass draws them.
 - **In flight:**

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, step, type Balance } from '../src/rules/battle';
+import { newBattle, type Balance } from '../src/rules/battle';
 import { routeOf } from '../src/rules/road';
 import { columnsOf } from '../src/game/columns';
 import { columnAimOf, isInside, signThreatOf, watchBox } from '../src/game/aimView';
@@ -9,6 +9,7 @@ import { columnMarker } from '../src/ui/columnMarks';
 import { threatSign } from '../src/ui/threatSign';
 import { KIND, TEXELS, markLayer } from '../src/render/marks/markLayer';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
+import { runFor } from './support/battle';
 
 // A video game's enemy columns drawn in the world (src/ui/columnMarks.ts): the rules' forecast of where each vehicle
 // will be at the impact (src/game/columns.ts), the call read as the rules would hit (src/game/aimView.ts), the marks a
@@ -16,9 +17,8 @@ import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';
 
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: undefined, position: { x: 0, y: 0, radius: 200, hold: 20, drain: 1 }, entries: [[3000, 0]] };
 const route = routeOf([[3000, 0], [1500, 300], [0, 0]]);
-const run = (s: ReturnType<typeof newBattle>, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, B); };
 /** A battle with its first column 20 s down the road. */
-function battle() { const s = newBattle([route], B, 1); run(s, B.column.firstAt + 20); return s; }
+function battle() { const s = newBattle([route], B, 1); runFor(s, B, B.column.firstAt + 20); return s; }
 /** A view straight down on the road's first stretch: points on the ground 1 px a metre round (2400, 100). */
 const view = { project: (p: { x: number; y: number; z: number }) => ({ x: 640 + (p.x - 2400), y: 360 - (p.y - 100), isVisible: true }), heightAt: () => 0, metresPerPx: () => 1, view: () => ({ w: 1280, h: 720 }) };
 const inks = { enemy: '245,85,60', gun: '255,170,40', missile: '190,110,255' };

@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { forecastFriendly, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance, type Battle } from '../src/rules/battle';
+import { forecastFriendly, isLost, newBattle, orderStrike, routesOf, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { isFree, placesNear, PLACE_REACH, placeUnit } from '../src/rules/ground';
-import { play } from '../src/rules/bot';
-import { routeOf } from '../src/rules/road';
+import { play } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
+import { runFor, STEPS_PER_SECOND, straightRoute } from './support/battle';
 
 // A video game's rules: our ground units on prepared spots, fighting by themselves; the enemy halts and fights them,
 // its column queuing behind; our own strikes hurt them. A straight road from the east to the origin; a spot beside it,
@@ -23,8 +23,7 @@ const table = (types: string[], extra: Partial<Balance> = {}): Balance => ({
   column: { ...SHIPPED.column, types, firstAt: 0, every: 1e9 },
   position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 }, spots: [spot], units: ROWS, ...extra,
 });
-const route = routeOf([[3000, 0], [0, 0]]);
-const run = (s: Battle, b: Balance, seconds: number) => { for (let k = 0; k < seconds * 50; k++) step(s, b); };
+const route = straightRoute(3000);
 
 describe('our ground units', () => {
   it('are placed on a free spot that fits them, for their price, and stand there after their delay', () => {
@@ -46,9 +45,9 @@ describe('our ground units', () => {
     const money = s.money;
     // Its shot kept for the picture: the unit, its target, when.
     let shot = null as (typeof s.unitShots)[number] | null;
-    for (let k = 0; k < 200 * 50 && !shot; k++) { step(s, b); shot = s.unitShots[0] ?? null; }
+    for (let k = 0; k < 200 * STEPS_PER_SECOND && !shot; k++) { step(s, b); shot = s.unitShots[0] ?? null; }
     expect(shot).toMatchObject({ unit: s.units[0]!.id, target: s.vehicles[0]!.id });
-    run(s, b, 100);
+    runFor(s, b, 100);
     const v = s.vehicles[0]!;
     expect(v.hp).toBe(0);
     expect(v.by).toBe(s.units[0]!.id);
@@ -61,7 +60,7 @@ describe('our ground units', () => {
     s.money = 5000;
     placeUnit(s, 'weak', 'a');
     // (The lead reaches its 280 m reach of the spot about 144 s in, and takes about 20 s to destroy the unit.)
-    run(s, b, 150);
+    runFor(s, b, 150);
     const [lead, second, third] = s.vehicles, reach = b.types.t72!.ground!.range;
     const at = vehiclePlace(s, lead!);
     expect(lead!.isHalted).toBe(true);
@@ -74,11 +73,11 @@ describe('our ground units', () => {
     expect(second!.along - third!.along).toBeCloseTo(jam, 6);
     expect(third!.isHalted).toBe(true);
     // The unit falls to their fire; they drive on.
-    run(s, b, 25);
+    runFor(s, b, 25);
     expect(s.units[0]!.hp).toBe(0);
     expect(isFree(s, 'a')).toBe(true);
     const before = lead!.along;
-    run(s, b, 5);
+    runFor(s, b, 5);
     expect(lead!.along).toBeGreaterThan(before + 30);
   });
   it('fight nothing at the map’s edge: a vehicle is fired at, and halts, only once it is the edge’s margin onto the map', () => {
@@ -88,7 +87,7 @@ describe('our ground units', () => {
     s.money = 5000;
     placeUnit(s, 'tank', 'e');
     let first = null as { along: number } | null;
-    for (let k = 0; k < 60 * 50 && !first; k++) {
+    for (let k = 0; k < 60 * STEPS_PER_SECOND && !first; k++) {
       step(s, b);
       const q = s.unitShots[0];
       if (q) first = { along: s.vehicles.find(v => v.id === q.target)!.along };
@@ -103,17 +102,17 @@ describe('our ground units', () => {
     const b = table([]), s = newBattle([route], b, 1);
     s.money = 5000;
     placeUnit(s, 'antitank', 'a');
-    run(s, b, 20);
+    runFor(s, b, 20);
     const light = s.fleet.find(a => a.id === 'light')!, hp = s.units[0]!.hp;
     // The warning before the order is what happens: the unit, and what it would lose.
     const shown = forecastFriendly(s, b, light, light.weapon, spot, spot);
     expect(shown.map(h => h.id)).toEqual([s.units[0]!.id]);
     expect(orderStrike(s, light, light.weapon, spot, spot)).toBe(true);
-    run(s, b, 10);
+    runFor(s, b, 10);
     expect(s.units[0]!.hp).toBeLessThan(hp);
     expect(shown[0]!.loss).toBeCloseTo(hp - s.units[0]!.hp, 6);
     // A strike far off warns of nothing.
-    run(s, b, 30);
+    runFor(s, b, 30);
     expect(forecastFriendly(s, b, light, light.weapon, { x: 2500, y: 0 }, { x: 2500, y: 0 })).toEqual([]);
   });
   it('play the same every time: the same orders, the same battle', () => {
@@ -121,7 +120,7 @@ describe('our ground units', () => {
       const b = table(['t72', 'zsu234', 't72']), s = newBattle([route], b, 7);
       s.money = 5000;
       placeUnit(s, 'tank', 'a');
-      run(s, b, 240);
+      runFor(s, b, 240);
       return JSON.stringify({ v: s.vehicles.map(v => [v.along, v.hp]), u: s.units, money: s.money });
     };
     expect(once()).toBe(once());
@@ -134,7 +133,7 @@ describe('our ground units', () => {
       const s = newBattle(routes, b, seed), c130 = b.assets.find(a => a.weapon.drop)!;
       // A C-130 and two drops' worth at the start; after that only what their kills pay.
       s.money = c130.price! + 2 * c130.weapon.drop!.cost;
-      for (let k = 0; k < 25 * 60 * 50 && !isLost(s); k++) { step(s, b); if (k % 50 === 0) play(s, b, 'unitsOnly'); }
+      for (let k = 0; k < 25 * 60 * STEPS_PER_SECOND && !isLost(s); k++) { step(s, b); if (k % STEPS_PER_SECOND === 0) play(s, b, 'unitsOnly'); }
       expect(s.units.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
       expect(isLost(s), `seed ${seed}`).toBe(true);
     }

@@ -13,9 +13,10 @@ import balance from '../src/balance.json';
 import { GROUP_S, newRadioWatch, radioEvents, ROLL_IN_GAP_S, voiceOf, type RadioEvent } from '../src/game/radioEvents';
 import { CHAPTER_OF, MISSIONS, OUTER } from '../src/missions';
 import { lookBalance, step, type Balance, type Battle } from '../src/rules/battle';
-import { play, type Strategy } from '../src/rules/bot';
+import { play, type Strategy } from './support/bot';
 import { startMission, outcomeOf, type Mission } from '../src/rules/mission';
 import { roadGraph } from '../src/rules/roadGraph';
+import { runFor, STEPS_PER_SECOND } from './support/battle';
 
 const B = lookBalance(balance as unknown as Balance);
 const graphOf = (id: string) => roadGraph(JSON.parse(readFileSync(`areas/${CHAPTER_OF[id]!.area}/network.json`, 'utf8')).roads);
@@ -24,9 +25,9 @@ const graphOf = (id: string) => roadGraph(JSON.parse(readFileSync(`areas/${CHAPT
 function heard(id: string, how: Strategy, seconds = 900): { events: RadioEvent[]; s: Battle; m: Mission } {
   const m = MISSIONS[id]!, had = [...OUTER.roster.start, ...(m.expects ?? [])];
   const { balance: b, battle: s } = startMission(graphOf(id), B, m, had), w = newRadioWatch(s), events: RadioEvent[] = [];
-  for (let k = 0; k < seconds * 50 && !outcomeOf(s, m); k++) {
+  for (let k = 0; k < seconds * STEPS_PER_SECOND && !outcomeOf(s, m); k++) {
     step(s, b);
-    if (k % 50 === 0) { play(s, b, how); events.push(...radioEvents(w, s, b, m)); }
+    if (k % STEPS_PER_SECOND === 0) { play(s, b, how); events.push(...radioEvents(w, s, b, m)); }
   }
   events.push(...radioEvents(w, s, b, m));
   return { events, s, m };
@@ -178,14 +179,14 @@ describe('the battle nudged', () => {
     radioEvents(w, s, b, m);
     s.readyAt[hog!.id] = s.time;
     expect(radioEvents(w, s, b, m).filter(e => e.is === 'ready')).toEqual([]);
-    for (let k = 0; k < GROUP_S * 50 + 1; k++) step(s, b);
+    for (let k = 0; k < GROUP_S * STEPS_PER_SECOND + 1; k++) step(s, b);
     s.readyAt[light!.id] = s.time + 100;
     expect(radioEvents(w, s, b, m)).toContainEqual(expect.objectContaining({ is: 'ready', n: 1, by: expect.objectContaining({ asset: hog!.id }) }));
   });
 
   it('says nothing of what was there before it started listening', () => {
     const { balance: b, battle: s } = fresh();
-    for (let k = 0; k < 120 * 50; k++) step(s, b);
+    runFor(s, b, 120);
     expect(radioEvents(newRadioWatch(s), s, b, m)).toEqual([]);
   });
 });

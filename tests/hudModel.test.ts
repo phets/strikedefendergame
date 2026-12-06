@@ -4,10 +4,11 @@ import { hudModel } from '../src/game/hudModel';
 import { buy, newBattle, step, type Balance } from '../src/rules/battle';
 import { earlyBonus, isCallOpen } from '../src/rules/earlyCall';
 import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 // A video game: what the panels show, as data apart from how it is drawn.
 const B = balance as unknown as Balance;
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 const clock = { speed: 1, isPaused: false };
 
 describe('the panels’ model', () => {
@@ -35,7 +36,7 @@ describe('the panels’ model', () => {
     expect(open.callBonus).toBe(earlyBonus(s, B));
     expect(open.callBonus).toBeGreaterThan(0);
     // A wave on the field: no call, nothing to pay.
-    for (let k = 0; k < (B.waves!.first + 2) * 50; k++) step(s, B);
+    runFor(s, B, B.waves!.first + 2);
     const shut = hudModel(s, B, picks, clock).next!;
     expect(shut.canCall).toBe(false);
     expect(shut.callBonus).toBe(0);
@@ -46,7 +47,7 @@ describe('the panels’ model', () => {
     buy(s, 'buy-light');
     const before = hudModel(s, B, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     expect(before.assets[2]!.state.kind).toBe('arriving');
-    for (let k = 0; k < 25 * 50; k++) step(s, B);
+    runFor(s, B, 25);
     const after = hudModel(s, B, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     expect(after.assets[2]!.state.kind).toBe('ready');
   });
@@ -54,7 +55,7 @@ describe('the panels’ model', () => {
     const two: Balance = { ...B, waves: { ...B.waves!, first: 1, every: 5, mixes: [['t72', 't72'], ['t72']], growth: [] } };
     const west = routeOf([[0, 3000], [0, 0]]);
     const s = newBattle([route, west], two, 1);
-    for (let k = 0; k < 8 * 50; k++) step(s, two);
+    runFor(s, two, 8);
     const m = hudModel(s, two, { picked: 0, isDrawing: false, forecastLoss: null }, clock);
     // Both waves sent, neither beaten: each has its chip, the second on the west road; the next wave's is the south's.
     expect(m.inPlay.map(p => [p.wave, p.left])).toEqual([[0, 2], [1, 1]]);

@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { forecastFlights, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';
 import { frameSteps, newClock } from '../src/rules/clock';
-import { routeOf } from '../src/rules/road';
+import { runFor, straightRoute } from './support/battle';
 
 // A video game: a combined strike is several orders given while paused (the owner, 2026-11-26: "queue while paused",
 // no new control). The rules start an order at once; the clock paused steps nothing, so every order given in the pause
 // starts in the same instant, and each flies and lands as it would alone.
 const B: Balance = { ...(balance as unknown as Balance), waves: undefined, fleet: { start: ['hog', 'hog', 'light', 'heavy'] } };
-const route = routeOf([[3000, 0], [0, 0]]);
+const route = straightRoute(3000);
 
 describe('orders given while paused', () => {
   it('all start in the same instant on the unpause, each landing after its own lag', () => {
     const s = newBattle([route], B, 1), clock = newClock();
-    for (let k = 0; k < 30 * 50; k++) step(s, B);
+    runFor(s, B, 30);
     clock.isPaused = true;
     const at = s.time, [one, two, light, heavy] = s.fleet;
     // Four orders while paused, a frame's worth of time passing between each: the clock steps nothing.
@@ -34,15 +34,15 @@ describe('orders given while paused', () => {
   });
   it('shows each queued pass what it will cost, the warning what happens, the orders sharing the guns’ fire', () => {
     const b: Balance = { ...B, column: { ...B.column, types: ['zsu234', 't72'], firstAt: 0, every: 1e9 }, position: { x: 9000, y: 9000, radius: 10, hold: 1e9, drain: 0 } };
-    const s = newBattle([routeOf([[300, 0], [0, 0]])], b, 1);
-    for (let k = 0; k < 60 * 50; k++) step(s, b);
+    const s = newBattle([straightRoute(300)], b, 1);
+    runFor(s, b, 60);
     const [one, two] = s.fleet, at = vehiclePlace(s, s.vehicles[0]!);
     // Two HOGs queued in one pause, both strafing past the gun: each pass's warning is its own, in the plan.
     expect(orderStrike(s, one!, one!.weapon, { x: at.x + 100, y: at.y }, { x: at.x + 300, y: at.y })).toBe(true);
     expect(orderStrike(s, two!, two!.weapon, { x: at.x + 100, y: at.y + 40 }, { x: at.x + 300, y: at.y + 40 })).toBe(true);
     const shown = forecastFlights(s, b), before = [one!, two!].map(a => s.airHp[a.id]!);
     expect(shown.map(f => f.flight.asset)).toEqual([one!.id, two!.id]);
-    for (let k = 0; k < 60 * 50; k++) step(s, b);
+    runFor(s, b, 60);
     shown.forEach((f, k) => expect(f.loss, f.flight.asset).toBeCloseTo(before[k]! - Math.max(0, s.airHp[f.flight.asset]!), 6));
     expect(shown.some(f => f.loss > 0)).toBe(true);
   });
