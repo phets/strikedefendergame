@@ -6,7 +6,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { fillRings, raster, seaMask } from '../tools/bake/openArea';
+import { fillRings, raster, seaMask } from '../tools/bake/raster';
 
 describe('the area baker', () => {
   it('fills a ring and leaves its hole', () => {
