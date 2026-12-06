@@ -22,17 +22,17 @@ const entry = `
 import { loadClips, playClip } from '../src/audio/clips';
 const CLIPS = ${JSON.stringify(clipUrls)};
 import * as sfx from '../src/audio/sfx';
-import { blast, cookOff } from '../src/audio/blast';
+import { playBlast, playCookOff } from '../src/audio/blast';
 import { EngineVoice, ENGINE_SOUNDS } from '../src/audio/engines';
 import { dopplerOf, heardAt } from '../src/audio/hearing';
-import { latch } from '../src/audio/clicks';
+import { playLatch } from '../src/audio/clicks';
 import { Music } from '../src/audio/music';
 const RATE = 44100;
 /** The heavy bomber's carpet: 20 blasts 0.08 s apart, each after the first a follower (as src/audio/audio.ts plays them). */
-function carpet(c, o, t) { for (let k = 0; k < 20; k++) blast(c, o, 60, t + k * 0.08, k > 0); }
+function carpet(c, o, t) { for (let k = 0; k < 20; k++) playBlast(c, o, 60, t + k * 0.08, k > 0); }
 /** Each render starts from the same seed (when seeded): its level does not depend on what rendered before it. */
 let reseed = () => {};
-function batteryFire(c, o, heavy, t) { sfx.battery(c, o, heavy, t); const far = sfx.filter(c, 'lowpass', heavy ? 700 : 1000); far.connect(o); playClip(c, far, 'fire-arty-', { t, rate: heavy ? 0.8 : 1, gain: heavy ? 0.55 : 0.45 }); }
+function batteryFire(c, o, heavy, t) { sfx.playBattery(c, o, heavy, t); const far = sfx.makeFilter(c, 'lowpass', heavy ? 700 : 1000); far.connect(o); playClip(c, far, 'fire-arty-', { t, rate: heavy ? 0.8 : 1, gain: heavy ? 0.55 : 0.45 }); }
 function wav(buf) {
   const n = buf.length, ch = buf.numberOfChannels, data = new DataView(new ArrayBuffer(44 + n * ch * 2));
   const w = (o, s) => { for (let i = 0; i < s.length; i++) data.setUint8(o + i, s.charCodeAt(i)); };
@@ -86,44 +86,44 @@ window.measureAll = async () => {
   // Seeded, so the noises start at the same offsets every run and the levels are the same each time.
   let seed = 7; Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); reseed = () => { seed = 7; };
   RAW = true; const r = {
-  'impact-small': await oneShots(4, (c, o) => blast(c, o, 10, 0.1)), 'impact-mid': await oneShots(6, (c, o) => blast(c, o, 30, 0.1)), 'impact-big': await oneShots(8, (c, o) => blast(c, o, 80, 0.1)),
-  'knockedOut': await oneShots(6, (c, o) => cookOff(c, o, 0.1)), 'shotDown': await oneShots(5, (c, o) => sfx.shotDown(c, o, 0.1)),
-  'battery': await oneShots(4, (c, o) => batteryFire(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.aaMissile(c, o, 0.1)),
-  'tankGun': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'gun', 0.1)), 'tow': await oneShots(2, (c, o) => sfx.ourShot(c, o, 'tow', 0.1)),
-  'earned': await oneShots(1, (c, o) => sfx.earned(c, o, 600, 0.1)), 'bought': await oneShots(1, (c, o) => sfx.bought(c, o, 0.1)),
-  'ready': await oneShots(1, (c, o) => sfx.ready(c, o, 0.1)), 'denied': await oneShots(1, (c, o) => sfx.denied(c, o, 0.1)),
-  'pause': await oneShots(1, (c, o) => sfx.pause(c, o, true, 0.1)), 'wave': await oneShots(4, (c, o) => sfx.wave(c, o, 0.1)),
-  'alarm': await oneShots(2, (c, o) => sfx.alarm(c, o, 0.2, 0.1)), 'lost': await oneShots(5, (c, o) => sfx.lost(c, o, 0.1)),
-  'coin': await oneShots(1, (c, o) => sfx.coin(c, o, 300, 0.1)), 'relay': await oneShots(1, (c, o) => sfx.relay(c, o, 0.1)),
-  'purchase': await oneShots(1.5, (c, o) => sfx.purchase(c, o, 0.1)), 'positionHit': await oneShots(1, (c, o) => sfx.positionHit(c, o, 0.1)),
-  'stamp': await oneShots(1, (c, o) => sfx.stamp(c, o, 0.1)), 'waveBeaten': await oneShots(1.5, (c, o) => sfx.waveBeaten(c, o, 0.1)),
-  'clockTick': await oneShots(1, (c, o) => sfx.clockTick(c, o, true, 0.1)), 'starPing': await oneShots(1.5, (c, o) => sfx.starPing(c, o, 2, 0.1)),
-  'starMet': await oneShots(1, (c, o) => sfx.starMet(c, o, 0.1)), 'starFailed': await oneShots(1, (c, o) => sfx.starFailed(c, o, 0.1)),
+  'impact-small': await oneShots(4, (c, o) => playBlast(c, o, 10, 0.1)), 'impact-mid': await oneShots(6, (c, o) => playBlast(c, o, 30, 0.1)), 'impact-big': await oneShots(8, (c, o) => playBlast(c, o, 80, 0.1)),
+  'knockedOut': await oneShots(6, (c, o) => playCookOff(c, o, 0.1)), 'shotDown': await oneShots(5, (c, o) => sfx.playShotDown(c, o, 0.1)),
+  'battery': await oneShots(4, (c, o) => batteryFire(c, o, true, 0.1)), 'aaMissile': await oneShots(4, (c, o) => sfx.playAaMissile(c, o, 0.1)),
+  'tankGun': await oneShots(2, (c, o) => sfx.playOurShot(c, o, 'gun', 0.1)), 'tow': await oneShots(2, (c, o) => sfx.playOurShot(c, o, 'tow', 0.1)),
+  'earned': await oneShots(1, (c, o) => sfx.playEarned(c, o, 600, 0.1)), 'bought': await oneShots(1, (c, o) => sfx.playBought(c, o, 0.1)),
+  'ready': await oneShots(1, (c, o) => sfx.playReady(c, o, 0.1)), 'denied': await oneShots(1, (c, o) => sfx.playDenied(c, o, 0.1)),
+  'pause': await oneShots(1, (c, o) => sfx.playPause(c, o, true, 0.1)), 'wave': await oneShots(4, (c, o) => sfx.playWave(c, o, 0.1)),
+  'alarm': await oneShots(2, (c, o) => sfx.playAlarm(c, o, 0.2, 0.1)), 'lost': await oneShots(5, (c, o) => sfx.playLost(c, o, 0.1)),
+  'coin': await oneShots(1, (c, o) => sfx.playCoin(c, o, 300, 0.1)), 'relay': await oneShots(1, (c, o) => sfx.playRelay(c, o, 0.1)),
+  'purchase': await oneShots(1.5, (c, o) => sfx.playPurchase(c, o, 0.1)), 'positionHit': await oneShots(1, (c, o) => sfx.playPositionHit(c, o, 0.1)),
+  'stamp': await oneShots(1, (c, o) => sfx.playStamp(c, o, 0.1)), 'waveBeaten': await oneShots(1.5, (c, o) => sfx.playWaveBeaten(c, o, 0.1)),
+  'clockTick': await oneShots(1, (c, o) => sfx.playClockTick(c, o, true, 0.1)), 'starPing': await oneShots(1.5, (c, o) => sfx.playStarPing(c, o, 2, 0.1)),
+  'starMet': await oneShots(1, (c, o) => sfx.playStarMet(c, o, 0.1)), 'starFailed': await oneShots(1, (c, o) => sfx.playStarFailed(c, o, 0.1)),
   'carpet': await oneShots(8, (c, o) => carpet(c, o, 0.1)),
-  'whoosh': await oneShots(2, (c, o) => sfx.whoosh(c, o, 1, 0.9)),
+  'whoosh': await oneShots(2, (c, o) => sfx.playWhoosh(c, o, 1, 0.9)),
   'launch-ours': await oneShots(4, (c, o) => playClip(c, o, 'launch-', { t: 0.1, take: 0, gain: 0.6 })),
-  'aaMissile-rec': await oneShots(4, (c, o) => { sfx.aaMissile(c, o, 0.1); playClip(c, o, 'launch-', { t: 0.1, take: 0, rate: 0.7, gain: 0.6 }); }),
-  'latch': await oneShots(1, (c, o) => latch(c, o, false, 0.1)),
+  'aaMissile-rec': await oneShots(4, (c, o) => { sfx.playAaMissile(c, o, 0.1); playClip(c, o, 'launch-', { t: 0.1, take: 0, rate: 0.7, gain: 0.6 }); }),
+  'latch': await oneShots(1, (c, o) => playLatch(c, o, false, 0.1)),
   'gun-a10': await oneShots(4, (c, o) => playClip(c, o, 'gun-a10-', { t: 0.1, take: 0, gain: 0.7 })),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
   'music-top': await score(20, () => 1),
 }; RAW = false; return r; };
 window.renderAll = async () => ({
-  'hud-moments': await oneShots(14, (c, o) => { sfx.coin(c, o, 50, 0.3); sfx.coin(c, o, 600, 0.9); sfx.relay(c, o, 1.6); sfx.purchase(c, o, 2.3); sfx.positionHit(c, o, 3.6);
-    sfx.waveBeaten(c, o, 4.6); for (let k = 10; k >= 1; k--) sfx.clockTick(c, o, k <= 3, 6.4 + (10 - k) * 0.5); sfx.stamp(c, o, 12); [0, 1, 2].forEach(k => sfx.starPing(c, o, k, 12.35 + 0.35 * k)); }),
+  'hud-moments': await oneShots(14, (c, o) => { sfx.playCoin(c, o, 50, 0.3); sfx.playCoin(c, o, 600, 0.9); sfx.playRelay(c, o, 1.6); sfx.playPurchase(c, o, 2.3); sfx.playPositionHit(c, o, 3.6);
+    sfx.playWaveBeaten(c, o, 4.6); for (let k = 10; k >= 1; k--) sfx.playClockTick(c, o, k <= 3, 6.4 + (10 - k) * 0.5); sfx.playStamp(c, o, 12); [0, 1, 2].forEach(k => sfx.playStarPing(c, o, k, 12.35 + 0.35 * k)); }),
   'music-build': await score(60, t => t / 50),
   'music-calm': await score(24, () => 0),
   'music-menu': await score(24, (t, m) => { m.menu(true); return 0; }),
   'music-stingers': await score(12, (t, m) => { if (Math.abs(t - 1) < 0.05) m.sting(true); if (Math.abs(t - 6.5) < 0.05) m.sting(false); return 0.5; }),
   'gun-a10': await oneShots(9, (c, o) => { playClip(c, o, 'gun-a10-', { t: 0.2, take: 0, gain: 0.7 }); playClip(c, o, 'gun-a10-', { t: 4.4, take: 1, gain: 0.7 }); playClip(c, o, 'gun-a10-', { t: 6.8, take: 2, gain: 0.7 }); }),
-  'launches': await oneShots(9, (c, o) => { playClip(c, o, 'launch-', { t: 0.2, take: 0, gain: 0.6 }); playClip(c, o, 'launch-', { t: 4, take: 1, rate: 0.7, gain: 0.6 }); sfx.aaMissile(c, o, 4); }),
+  'launches': await oneShots(9, (c, o) => { playClip(c, o, 'launch-', { t: 0.2, take: 0, gain: 0.6 }); playClip(c, o, 'launch-', { t: 4, take: 1, rate: 0.7, gain: 0.6 }); sfx.playAaMissile(c, o, 4); }),
   'carpet': await oneShots(9, (c, o) => carpet(c, o, 0.2)),
-  'whoosh': await oneShots(4, (c, o) => { sfx.whoosh(c, o, -1, 1); sfx.whoosh(c, o, 1, 2.8); }),
-  'stars': await oneShots(2, (c, o) => { sfx.starMet(c, o, 0.1); sfx.starFailed(c, o, 1); }),
-  'epic-explosions': await oneShots(26, (c, o) => { [0.2, 0.45, 0.6, 0.9].forEach(t => blast(c, o, 8, t)); blast(c, o, 30, 2.2); blast(c, o, 80, 6); for (let k = 0; k < 8; k++) blast(c, o, 60, 11 + k * 0.32 + (k % 3) * 0.05); cookOff(c, o, 19); }),
-  'battery-and-guns': await oneShots(9, (c, o) => { batteryFire(c, o, false, 0.2); batteryFire(c, o, true, 2.6); sfx.aaMissile(c, o, 5.2); sfx.ourShot(c, o, 'gun', 7.6); sfx.ourShot(c, o, 'tow', 8.2); }),
-  'panels': await oneShots(12, (c, o) => { sfx.earned(c, o, 50, 0.2); sfx.earned(c, o, 600, 0.8); sfx.bought(c, o, 1.6); sfx.ready(c, o, 2.4); sfx.denied(c, o, 3.2); sfx.pause(c, o, true, 4); sfx.pause(c, o, false, 4.8); sfx.wave(c, o, 5.6); sfx.alarm(c, o, 0.2, 8.6); sfx.lost(c, o, 9.6); }),
+  'whoosh': await oneShots(4, (c, o) => { sfx.playWhoosh(c, o, -1, 1); sfx.playWhoosh(c, o, 1, 2.8); }),
+  'stars': await oneShots(2, (c, o) => { sfx.playStarMet(c, o, 0.1); sfx.playStarFailed(c, o, 1); }),
+  'epic-explosions': await oneShots(26, (c, o) => { [0.2, 0.45, 0.6, 0.9].forEach(t => playBlast(c, o, 8, t)); playBlast(c, o, 30, 2.2); playBlast(c, o, 80, 6); for (let k = 0; k < 8; k++) playBlast(c, o, 60, 11 + k * 0.32 + (k % 3) * 0.05); playCookOff(c, o, 19); }),
+  'battery-and-guns': await oneShots(9, (c, o) => { batteryFire(c, o, false, 0.2); batteryFire(c, o, true, 2.6); sfx.playAaMissile(c, o, 5.2); sfx.playOurShot(c, o, 'gun', 7.6); sfx.playOurShot(c, o, 'tow', 8.2); }),
+  'panels': await oneShots(12, (c, o) => { sfx.playEarned(c, o, 50, 0.2); sfx.playEarned(c, o, 600, 0.8); sfx.playBought(c, o, 1.6); sfx.playReady(c, o, 2.4); sfx.playDenied(c, o, 3.2); sfx.playPause(c, o, true, 4); sfx.playPause(c, o, false, 4.8); sfx.playWave(c, o, 5.6); sfx.playAlarm(c, o, 0.2, 8.6); sfx.playLost(c, o, 9.6); }),
   'pass-a10': await pass('a10', 150, 160, 10), 'pass-f16': await pass('f16', 300, 220, 10), 'pass-f111': await pass('f111', 60, 250, 8),
   'pass-b52': await pass('b52', 3000, 220, 16), 'pass-f4g': await pass('f4g', 1000, 230, 12), 'pass-ah1': await pass('ah1', 30, 40, 12),
 });
