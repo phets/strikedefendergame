@@ -48,7 +48,8 @@ Every sound in the game: effects, engines, radio voices, music.
   - Give `HudCue` the same discriminant (`kind`); it touches `src/ui/feedback.ts`.
   - The R key latches a tile click even when the shelf has no room to open. Fixing it changes a sound, so the owner
     hears it first.
-- **Waiting on #465:** `src/audio/blast.ts` should read the balance through `loadBalance` once #465 lands.
+- **The balance table:** `src/audio/blast.ts` reads it through `loadBalance` (src/rules/spec.ts), on its own copy, not
+  the page's kept overrides.
 - **Done 2026-11-29:** #290, `shelf-seat.ogg` (an 85 ms click, a round seating) and `shelf-ready.ogg` (a 0.55 s brass strike,
   the unit ready). The owner approved both.
 - **Held:** #282 (the paratrooper sounds), waiting for the owner's ear.
