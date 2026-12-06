@@ -5,17 +5,15 @@
 // frames (window.__table.frames: the GPU waited for).
 //
 //   node tools/chapterTables.mjs <look file> <out folder> [label, shot] [chapters, harz,geisa,luebeck] [rungs, 0,5] [WxH, 1920x1080]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl, seedSave } from './lib/lookPage.mjs';
 
 const [file, out, label = 'shot', chapters = 'harz,geisa,luebeck', rungs = '0,5', size = '1920x1080'] = process.argv.slice(2);
 if (!file || !out) throw new Error('chapterTables: node tools/chapterTables.mjs <look file> <out folder> [label] [chapters] [rungs] [WxH]');
 mkdirSync(out, { recursive: true });
 const [W, H] = size.split('x').map(Number), FRAMES = 120;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const won = { won: true, stars: [true, true, true], bestKills: 900 };
 /** The save for chapter `c` current: every earlier chapter's missions won, its own first one won. */
 const saveFor = c => {
@@ -29,8 +27,8 @@ try {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
     page.on('pageerror', e => { report.errors.push(`${c} ${rung}: ${e}`); code = 1; });
     page.on('console', m => { if (m.type() === 'error') report.errors.push(`${c} ${rung} console: ${m.text().slice(0, 300)}`); });
-    await page.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, saveFor(c));
-    await page.goto(`${pathToFileURL(resolve(file)).href}?rung=${rung}${process.env.TABLE_QUERY ?? ''}`, { waitUntil: 'load', timeout: 180000 });
+    await seedSave(page, saveFor(c));
+    await page.goto(lookFileUrl(file, `rung=${rung}${process.env.TABLE_QUERY ?? ''}`), { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => window.__table?.ready, null, { timeout: 300000 });
     // (The world laid in: the lamp lit once it is.)
     await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 }).catch(() => report.errors.push(`${c} ${rung}: no world laid in`));

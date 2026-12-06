@@ -6,11 +6,10 @@
 //   node tools/slickShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
 //   SLICK_AT=3,9: the times after the kills, s; SLICK_WATER=45: the game time the column's head is on the water, s
 //   SLICK_MISSION=geisa-1: another mission (Geisa's started at once, by the page's address; the wrecks then on land)
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl, seedSave, wonSave } from './lib/lookPage.mjs';
 
 const [file, out, label = 'shot', size = '1600x900'] = process.argv.slice(2);
 if (!file || !out) throw new Error('slickShots: node tools/slickShots.mjs <look file> <out folder> [label] [WxH]');
@@ -19,18 +18,16 @@ const [W, H] = size.split('x').map(Number), AT = (process.env.SLICK_AT ?? '3,9')
 /** The cameras round the first wreck: turn (rad), tilt (rad), distance (m). */
 const VIEWS = { close: { az: 1.2, el: 0.3, dist: 160 }, battle: { az: 0.4, el: 0.62, dist: 700 } };
 const MISSION = process.env.SLICK_MISSION ?? 'luebeck-2', direct = MISSION.startsWith('geisa');
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const report = { label, size, shots: [], errors: [] };
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
   // (A save with Geisa's chapter and Lübeck's first done, so the table offers luebeck-2.)
-  const won = { won: true, stars: [true, true, true], bestKills: 10 };
-  const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1'].map(id => [id, won])) };
-  await page.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(sv)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`${pathToFileURL(resolve(file)).href}?slick=always${direct ? `&mission=${MISSION}` : ''}`, { waitUntil: 'load', timeout: 180000 });
+  const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4', 'luebeck-1']);
+  await seedSave(page, save);
+  await page.goto(lookFileUrl(file, `slick=always${direct ? `&mission=${MISSION}` : ''}`), { waitUntil: 'load', timeout: 180000 });
   if (!direct) {
     await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
     await page.evaluate(m => window.__table.pick(m), MISSION);
