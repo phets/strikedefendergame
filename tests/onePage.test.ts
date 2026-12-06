@@ -36,12 +36,14 @@ describe('a battle ended on the page', () => {
   });
 
   it('gives every listener of the orders the battle\'s signal', () => {
-    const signals: unknown[] = [], record = (_: string, __: unknown, o?: { signal?: AbortSignal }) => { signals.push(o?.signal); };
+    // (The keys' registry's own listeners live as long as the page: the drag's Escape is bound to it with the battle's
+    // signal, src/ui/keymap.ts, whose test drops a listener whose signal aborts.)
+    const signals: unknown[] = [], record = (type: string, __: unknown, o?: { signal?: AbortSignal }) => { if (!type.startsWith('key')) signals.push(o?.signal); };
     page.document = { documentElement: { dataset: { style: 'standard' } } };
     page.window = { addEventListener: record };
     const scope = new AbortController();
     listenOrders({ addEventListener: record, setPointerCapture: () => {} } as unknown as HTMLElement, {} as OrderContext, () => balance.assets[0]!.weapon as unknown as WeaponSpec, scope.signal);
-    expect(signals.length).toBeGreaterThan(4);
+    expect(signals.length).toBeGreaterThan(3);
     expect(signals.every(s => s === scope.signal)).toBe(true);
   });
 });

@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/spec';
+import { KEYMAP } from '../src/ui/keymap';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 import { STYLES } from '../src/ui/style';
 
@@ -21,7 +22,8 @@ function rig(style: string) {
   page.document = { documentElement: { dataset: { style } } };
   const on: Record<string, (e: unknown) => void> = {}, onWindow: Record<string, (e: unknown) => void> = {}, ordered: unknown[] = [];
   const el = { addEventListener: (type: string, f: (e: unknown) => void) => { on[type] = f; }, setPointerCapture: () => {} };
-  page.window = { addEventListener: (type: string, f: (e: unknown) => void) => { onWindow[type] = f; } };
+  // (A key's listener here is the keys' registry's first half, src/ui/keymap.ts, which offers Escape to the drag.)
+  page.window = { addEventListener: (type: string, f: (e: unknown) => void, o?: { capture?: boolean }) => { if (!type.startsWith('key') || o?.capture) onWindow[type] ??= f; } };
   const context = {
     project: (p: { x: number; y: number }) => ({ x: 640 + 2 * p.x, y: 360 - 2 * p.y, isVisible: true }), heightAt: () => 0, view: () => ({ w: 1280, h: 720 }), az: () => 0,
     groundAt: (px: number, py: number) => ({ x: (px - 640) / 2, y: (360 - py) / 2, z: 0 }), metresPerPx: () => 0.5, readiness: () => 1, readyIn: () => 0, approach: () => 0,
@@ -84,12 +86,15 @@ describe('a call being drawn', () => {
     expect(r.ordered).toEqual([]);
   });
 
-  it('listens for Escape in the capture phase, as the pause panel does', () => {
+  it('hears Escape in the first half of the keys, as the pause panel does, and before it', () => {
+    const ids = KEYMAP.map(r => r.id as string), drag = KEYMAP.find(r => r.id === 'orderDrag')!;
+    expect(drag.phase).toBe('first');
+    expect(ids.indexOf('orderDrag')).toBeLessThan(ids.indexOf('pause'));
     page.document = { documentElement: { dataset: { style: 'kit' } } };
-    const options: Record<string, unknown> = {};
-    page.window = { addEventListener: (type: string, _f: unknown, o: unknown) => { options[type] = o; } };
+    const options: unknown[] = [];
+    page.window = { addEventListener: (type: string, _f: unknown, o: unknown) => { if (type === 'keydown') options.push(o); } };
     const el = { addEventListener: () => {}, setPointerCapture: () => {} };
     listenOrders(el as unknown as HTMLElement, {} as OrderContext, () => balance.assets[0]!.weapon as unknown as WeaponSpec);
-    expect((options.keydown as { capture?: boolean }).capture).toBe(true);
+    expect(options).toContainEqual({ capture: true });
   });
 });

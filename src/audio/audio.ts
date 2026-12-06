@@ -23,6 +23,8 @@ import { onNearMiss } from '../render/nearMiss';
 import { RadioQueue } from './radioQueue';
 import { clipsFor, pickOf, RadioSet, VOICE_URLS, type RadioEventLike } from './radioVoice';
 import { WatchSound } from './watch';
+import { audioKeys } from './audioKeys';
+import { bindKeys } from '../ui/keymap';
 import { onStrike } from '../contract/events';
 
 /** Where the player's volume and mute are kept. */
@@ -113,18 +115,10 @@ export function createAudio(): GameAudio {
   onStrike('strike:refused', () => { if (started) { noteHeard('click:refused'); sfx.playDenied(started.ctx, started.buses.panel); } });
   // A chapter's seat opening in the map room (src/ui/table/tableScreen.ts): its beat's sounds (src/audio/unlock.ts).
   onStrike('strike:unlock', detail => { if (started) { noteHeard('unlock'); unlockSound(started.ctx, started.buses.panel, beatOf(detail)); } });
-  window.addEventListener('keydown', e => {
-    start();
-    // A card's number key latches it as its press would.
-    if (/^Digit[1-9]$/.test(e.code) && started) { noteHeard('click:card'); playLatch(started.ctx, started.buses.panel, false); }
-    // R opens and closes the unit shelf's stores (src/ui/shelf/shelf.ts), as its cap does: a tile's latch.
-    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && started) { noteHeard('click:tile'); playLatch(started.ctx, started.buses.panel, true); }
-    if (e.code === 'KeyM') kept.isMuted = !kept.isMuted;
-    else if (e.code === 'Minus') kept.volume = Math.max(0, Math.round((kept.volume - 0.1) * 10) / 10);
-    else if (e.code === 'Equal') kept.volume = Math.min(1, Math.round((kept.volume + 0.1) * 10) / 10);
-    else return;
-    setMaster(); keep();
-  }, { capture: true });
+  bindKeys('audio', audioKeys({
+    start, kept, keep: () => { setMaster(); keep(); },
+    latch: kind => { if (!started) return; noteHeard(`click:${kind}`); playLatch(started.ctx, started.buses.panel, kind === 'tile'); },
+  }));
 
   // The radio: its queue (told battle time and speed, it waits in real time), the set it plays through, the clip said last by each speaker.
   const radioQ = new RadioQueue<{ e: RadioEventLike; missionId: string }>(), lastClip = new Map<string, string>();

@@ -22,6 +22,7 @@ import type { Rung } from '../render/look/quality';
 import { presetMatching, presetOf, SETTINGS, withSetting, type Group, type Setting } from '../render/look/graphicsSettings';
 import { GRAPHICS_GLYPHS } from './graphicsGlyphs';
 import { glyphFile } from './glyphs';
+import { bindKeys, type KeyListener } from './keymap';
 
 /** The pictograms drawn here (src/ui/glyphs). */
 const pictureGlyph = glyphFile('picture');
@@ -89,6 +90,24 @@ function showLive(host: HTMLElement, l: ReturnType<GraphicsActions['live']>): vo
   q('[data-live="size"]').textContent = `${l.w}×${l.h}`;
 }
 
+/** The graphics panel's keys: G opens and closes it (not typed in a field, held or with Ctrl or Meta, and not over the
+ * open pause panel: `isPauseOpen`); while it is open every key is its own, Escape closing it. */
+export function graphicsKeys(p: { isOpen(): boolean; open(willOpen: boolean): void; isPauseOpen(): boolean }): KeyListener {
+  return {
+    down(e) {
+      if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement | null)?.closest?.('input, textarea')) {
+        if (!p.isOpen() && p.isPauseOpen()) return false;
+        p.open(!p.isOpen());
+        return true;
+      }
+      if (!p.isOpen()) return false;
+      e.preventDefault();
+      if (e.code === 'Escape') p.open(false);
+      return true;
+    },
+  };
+}
+
 /** The panel, added to the page; returns its toggle and whether it is open. */
 export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'graphics' }));
@@ -139,19 +158,8 @@ export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = docume
     if (el.classList.contains('lever')) { el.setPointerCapture(e.pointerId); slide(el, e.clientX); } else press(el.dataset.do!);
   });
   host.addEventListener('pointermove', e => { const el = (e.target as HTMLElement).closest<HTMLElement>('.lever'); if (el?.hasPointerCapture(e.pointerId)) slide(el, e.clientX); });
-  // (Registered before the pause panel's: Escape here closes this panel only, and while it is open the keys are its own.)
-  window.addEventListener('keydown', e => {
-    if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement | null)?.closest?.('input, textarea')) {
-      if (!isOpen() && document.querySelector('.pause.open')) return;
-      e.stopImmediatePropagation();
-      open(!isOpen());
-      return;
-    }
-    if (!isOpen()) return;
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    if (e.code === 'Escape') open(false);
-  }, { capture: true, signal });
+  // (Before the pause panel's in src/ui/keymap.ts: Escape here closes this panel only, and while it is open the keys are its own.)
+  bindKeys('graphics', graphicsKeys({ isOpen, open, isPauseOpen: () => !!document.querySelector('.pause.open') }), signal);
   signal?.addEventListener('abort', () => { clearInterval(liveTimer); host.remove(); });
   return { isOpen, toggle: () => open(!isOpen()) };
 }

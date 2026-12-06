@@ -33,6 +33,8 @@ import { AIM, decay, dustOf, ease, FIRE, flashOf, FLIGHT, FLY, flightPose, holdP
 import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
+import { shelfKeys } from './shelfKeys';
+import { bindKeys } from '../keymap';
 import { warmUp } from '../../render/look/warmUp';
 import { emitStrike } from '../../contract/events';
 
@@ -328,8 +330,7 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
   // The store, from an empty stand (or R while one is empty).
   const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
   model.group.add(store.card);
-  addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && assets.length < open) store.toggle(); }, { signal });
-  addEventListener('keydown', e => { const k = Number(e.key) - 1; if (k >= 0 && k < Math.min(assets.length, stands.length)) pick(k); }, { signal });
+  bindKeys('shelf', shelfKeys({ canStore: () => assets.length < open, toggleStore: () => store.toggle(), count: () => Math.min(assets.length, stands.length), pick }), signal);
   const v = new THREE.Vector3();
   /** The shelf placed: its picture sized to its box in the screen's pixels, its card at the bottom left, the presses. */
   const place = () => {
