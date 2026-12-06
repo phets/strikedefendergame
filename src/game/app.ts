@@ -72,7 +72,7 @@ export function startGame(makeView: MakeView, limits: CameraLimits, mode: 'map' 
 async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boolean, prepareWorld?: PrepareWorld): Promise<void> {
   // viewDrawsAir: the look draws the air in the world itself (src/render/units/flightFx.ts, from the snapshot's missiles,
   // aaGuns and aaMissiles), so the overlay leaves those out there and keeps only the chip for an aircraft out of view.
-  // WebGPU is required (the owner's choice of 2026-11-25): no fallback renderer, a plain page where it is missing.
+  // WebGPU is required (docs/HOUSE-RULES.md 0): no fallback renderer, a plain page where it is missing.
   if (!(await hasWebGpu())) { showNoWebGpu(); return; }
   /** The game's sound, heard from the camera (src/audio): made before the outer loop, so its screens have their music. */
   const audio = createAudio();

@@ -1,5 +1,5 @@
 /**
- * The unit shelf (a video game; the owner's design of 2026-11-28, bottom-left, about 15 % of the view's height): the
+ * The unit shelf (a video game; bottom-left, about 15 % of the view's height): the
  * player's units as desk models on a wooden shelf held in front of the camera, as the stopwatch is (its own scene and
  * narrow camera drawn into a picture of its own, shown on a flat card in the view's overlay), rebuilt and updated from
  * the panels' model (src/game/hudModel.ts).
@@ -93,13 +93,13 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   // (The aircraft's damage masks read and sent now, behind the table: never at the battle's start.)
   await preloadScorch(renderer);
   // (Every kind a stand may be given in a battle, bought or arriving, made ready now: a new desk model's textures and
-  // pipelines made in a battle, as a stand took it, held the busy minute's frames 45 and 61 ms.)
+  // pipelines made in a battle, as a stand takes it, hold the battle's frames 45 to 61 ms.)
   const ready = await readyModels(kinds, renderer, scene);
   const ends = { money: dressMoneyEnd(money, shelf), stars: dressStarsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, SHELF_PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
-  // (Its picture at the size the battle gives it (mountUnitShelf's place, pictureSize): a picture sized again in the battle drew
-  // the shelf's every material into a new target, each built once more in the dive, Rendering measured, 2026-12-02.)
+  // (Its picture at the size the battle gives it (mountUnitShelf's place, pictureSize): a picture sized again in the battle draws
+  // the shelf's every material into a new target, each built once more in the dive.)
   const size = pictureSize();
   const picture = new THREE.RenderTarget(size.w, size.h, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
   const plane = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
@@ -135,8 +135,7 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
 const SHELVES = new WeakMap<object, Promise<ShelfModel>>();
 /** The unit shelf's model on `renderer` with `kinds` made ready (loadShelf), made once a page: loaded behind the table
  * with the world (src/render/look/lookWorld.ts), so its pipelines are built there, not in the dive (its materials and
- * their shadows compiled after the Start press: the battle's start gate's 60 to 150 ms frames, Rendering measured,
- * 2026-11-29). */
+ * their shadows compiled after the Start press make the battle's first frames 60 to 150 ms). */
 export function sharedShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSpec[] = []): Promise<ShelfModel> {
   let m = SHELVES.get(renderer);
   if (!m) { m = loadShelf(renderer, kinds); SHELVES.set(renderer, m); m.catch(() => SHELVES.delete(renderer)); }
@@ -199,8 +198,8 @@ export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: read
     Object.assign(rect, { left: SHELF_PLACE.left, top: innerHeight - SHELF_PLACE.bottom - h, w, h });
     const { w: pw, h: ph } = pictureSize();
     // (Kept at its size through a small change, the card scaling it: a target sized again is disposed (three's setSize)
-    // and the shelf's every material built once more, the owner's window made fullscreen in the dive, Rendering
-    // measured, 2026-12-02. Made again only past PICTURE_KEEP of its size either way.)
+    // and the shelf's every material built once more, as a window made fullscreen in the dive would. Made again only
+    // past PICTURE_KEEP of its size either way.)
     if (isResized(picture, pw, ph)) { picture.setSize(pw, ph); isStale = true; }
     Object.assign(block.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${w}px`, height: `${h}px` });
     stands.forEach((_, k) => {

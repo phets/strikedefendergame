@@ -1,6 +1,6 @@
 /**
- * The upgrade tree on the chapter table, as logic (a video game; the owner's pick of 2026-11-30, concept 4 "SHELF
- * TREE", and his round-2 change: the tree grows out of the unit's model on its shelf stand): how each lens of a unit's
+ * The upgrade tree on the chapter table, as logic (a video game; the tree grows out of the unit's model on its shelf
+ * stand): how each lens of a unit's
  * tree looks for its node's state (src/rules/trees.ts treeViewOf), what a press on a lens or the refit cap does (pick,
  * then a second press on the same thing buys), what a press on a shelf stand does (its tree up or down), the tags'
  * words, and where each part of the tree stands. Pure: the picture is treeStand.ts.
@@ -23,7 +23,7 @@ export interface LensLook {
   badge: 'tick' | 'lock' | null; shutter: boolean; lifted: boolean;
 }
 
-/** Path `path`'s supports in tree `v`: shown (it has nodes; both join the fork, chosen or not, the owner's 2026-11-30)
+/** Path `path`'s supports in tree `v`: shown (it has nodes; both join the fork, chosen or not)
  * and lit (it is the chosen one; the other, and both on an open fork, plain brass). */
 export function supportOf(v: TreeView, path: 'a' | 'b'): { shown: boolean; lit: boolean } {
   return { shown: (v.paths.find(p => p.id === path)?.nodes.length ?? 0) > 0, lit: v.chosen === path };
@@ -55,8 +55,8 @@ export function isBuyable(v: TreeView, what: Pickable): boolean {
   return !!n && n.state === 'next' && n.canPay;
 }
 
-/** The lens to buy before `what` can be bought, for a press on a locked lens (the owner's bug of 2026-12-02: a refused
- * press shows what is needed first, never words): the standard while it is not owned, else the next node of the
+/** The lens to buy before `what` can be bought, for a press on a locked lens (a refused press shows
+ * what is needed first, never words): the standard while it is not owned, else the next node of the
  * lens's own path. None for a lens that is not locked (the next one too dear shows its red price; a closed path its
  * shutter) or for the refit cap. */
 export function neededFirst(v: TreeView, what: Pickable): LensId | null {
@@ -100,10 +100,10 @@ export function tagName(asset: string, id: string): string {
 export const stepsOf = (views: readonly TreeView[]): number => Math.max(1, ...views.flatMap(v => v.paths.map(p => p.nodes.length)));
 
 /** What a press on shelf stand `stand` does, with the stand whose tree is up (`up`, null: none), the unit owned or
- * not (`isHad`), with a tree or not (`hasTree`), and payable (`canBuy`; the owner, 2026-11-30: "pressing a unit you
- * haven't bought should show its tree first"): a unit with a tree puts it up (any other down); pressed again, an owned
+ * not (`isHad`), with a tree or not (`hasTree`), and payable (`canBuy`; an unowned unit's tree shows
+ * before it is bought): a unit with a tree puts it up (any other down); pressed again, an owned
  * unit's tree comes down, an unowned unit is bought (the chapter screen's pick-then-confirm; too dear, nothing). A
- * unit with no tree: bought at once when unowned, as before. */
+ * unit with no tree: bought at once when unowned. */
 export function pressStand(stand: string, up: string | null, isHad: boolean, hasTree: boolean, canBuy = false): { up: string | null; buy: boolean } {
   if (!hasTree) return { up: null, buy: !isHad && canBuy };
   if (up !== stand) return { up: stand, buy: false };
@@ -117,8 +117,8 @@ export function lockedView(v: TreeView): TreeView {
   return { ...v, standard: lock(v.standard), paths: v.paths.map(p => ({ ...p, nodes: p.nodes.map(lock) })), chosen: null, refit: null };
 }
 
-/** The tree's size, m (small enough that every unit's tree rises straight above it on screen, the owner's
- * 2026-11-30): its lenses' radius, its tags' largest size, the standard lens's and the fork's heights, the paths'
+/** The tree's size, m (small enough that every unit's tree rises straight above it on screen): its
+ * lenses' radius, its tags' largest size, the standard lens's and the fork's heights, the paths'
  * columns either side of the trunk, the first row's height, the step between rows, the gap from a lens to its tag, and
  * the stems' radius (the pedestals' rods', stands.glb). */
 export const TREE = { lens: 0.05, tag: { w: 0.24, h: 0.12 }, std: 0.17, fork: 0.27, column: 0.17, row: 0.4, step: 0.21, gap: 0.012, stem: 0.0082 } as const;
@@ -142,8 +142,8 @@ export function treeSpots(steps: number): {
 
 /** The trunk's course: straight up out of the model to the standard lens (`lower`), and on from it to the fork
  * (`upper`: none on a tree with no paths, the C130's). */
-// (Each stem stops at a lens's rim and starts again at its far side: run through the lens, it was drawn across its face,
-// the owner's shot of 2026-12-01, "the upgrade circle should remain fully visible".)
+// (Each stem stops at a lens's rim and starts again at its far side: run through the lens, it is drawn across its face,
+// and the lens must stay fully visible.)
 export const trunkCourse = (): { lower: TreeSpot[]; upper: TreeSpot[] } => ({ lower: [{ u: 0, v: -0.03 }, { u: 0, v: 0.1 }, { u: 0, v: TREE.std - TREE.lens }], upper: [{ u: 0, v: TREE.std + TREE.lens }, { u: 0, v: TREE.fork }] });
 
 /** Path `path`'s column (`steps` lenses): a stem between each lens and the next, rim to rim. */

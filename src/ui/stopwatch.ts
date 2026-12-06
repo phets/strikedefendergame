@@ -1,23 +1,23 @@
 /**
- * The battle's stopwatch (a video game's HUD; the owner's pick of 2026-11-27, placement A): a 1950s decimal stopwatch,
+ * The battle's stopwatch (a video game's HUD): a 1950s decimal stopwatch,
  * 3D MODELS' model (packed/props/stopwatch.glb), held still in the top-right corner of the view. It replaces the clock
  * plate and the wave's strip.
  *
- * - **Its own camera** (the owner's note of 2026-11-28): a narrow one looking straight at it draws it into a picture of
+ * - **Its own camera:** a narrow one looking straight at it draws it into a picture of
  *   its own, multisampled, which a flat card in the view's overlay scene shows in the corner (the look's post chain
- *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera stretched the
- *   model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
- * - **In front of everything** (the owner, 2026-11-28: "EVERYTHING except the debris ... has to be behind the
- *   watch"): the page's battle layers are masked by its outline, read back from its picture once per size, so no
- *   plate, card, chip, label or mark the page draws ever shows over it; the world's marks are drawn under it.
+ *   composites it over the world; the stand-in view draws it after its scene). The overlay's wide camera would stretch
+ *   the model into an oval there; a card square to it keeps its picture's shape, so the face is a true circle.
+ * - **In front of everything** but the debris: the page's battle layers are masked by its outline, read back from its
+ *   picture once per size, so no plate, card, chip, label or mark the page draws ever shows over it; the world's marks
+ *   are drawn under it.
  *
  * - **The main hand** sweeps the game time: one turn ten game minutes, the dial's 0 to 9 the minutes, its hundred ticks
  *   six seconds each. **The window** at six o'clock prints the time; **the red figure** left of the centre the speed.
  * - **The sub-dial**, between the 0 and the centre, counts the next wave down: its scale printed for the countdown (30,
  *   60, 120 s), its hand at 0 as the wave comes in, its last five seconds in red; the wave's number in its window.
  * - **Paused**, the hands stop and the dial dims.
- * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (the
- *   owner, 2026-11-28; ] sets fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
+ * - **The crown** pauses and resumes (P, Space); **the pusher at two** toggles normal and fast, ×1 and ×4 (] sets
+ *   fast, [ normal, sinking the pushers at two and four); **the pusher at ten** opens the
  *   pause panel (Escape). Each part sinks when pressed, by the pointer or its key; each press
  *   is told to the page (`strike:watch`, for Sound), and so is each of the countdown's last five seconds.
  *

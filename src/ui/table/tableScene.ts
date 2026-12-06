@@ -1,5 +1,5 @@
 /**
- * The sand table's model (a video game's chapter screen; the owner's pick of 2026-11-27, concept A): the chapter's
+ * The sand table's model (a video game's chapter screen): the chapter's
  * real ground as a painted relief model on its table, with its flags, plates, start key and depot. One group, set on
  * its table's frame in the map room (room.ts, which holds the frames, the lamps and the room itself).
  *
@@ -97,8 +97,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   plinth.position.set(0, TABLE.top + 0.015, TABLE.reliefZ);
   table.add(relief.mesh);
   scene.add(plinth, table);
-  // (The area's road graph and each mission's routes made once a page and kept: they took about 0.4 s in one piece,
-  // which held the page's frames while the table was built again behind the result.)
+  // (The area's road graph and each mission's routes made once a page and kept: made in one piece, about 0.4 s, they
+  // hold the page's frames while the table is built again behind the result.)
   const graph = GRAPHS.get(c.area) ?? GRAPHS.set(c.area, roadGraph(relief.roads as unknown as Road[])).get(c.area)!;
 
   // The flags, and each mission's roads and opening camera.
@@ -155,8 +155,8 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   await waitNextFrame();
   // The upgrade tree, grown out of a stand's model when its stand is pressed.
   const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
-  // (The unit whose tree is up: picked as on the battle shelf (an aircraft lifts off and flies in place, a gun aims:
-  // the owner, 2026-11-30, "it must animate like when it is selected in battle"), a warm ring of light round its
+  // (The unit whose tree is up: picked as on the battle shelf (an aircraft lifts off and flies in place, a gun aims,
+  // as when it is picked in battle), a warm ring of light round its
   // stand's foot, so it is plain which unit owns the tree.)
   const glow = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6), toneMapped: false }));
   glow.rotation.x = Math.PI / 2; glow.visible = false;
@@ -184,7 +184,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   let picked: string | null = null, startedAt = 0, lampState: StartLamp = 'dark', lampReady = 0, blinkPhase = 0, lastT = NaN, rise = 1;
   const risen = (k: number) => { const u = Math.min(1, Math.max(0, rise * 1.6 - k * 0.035)); return Math.max(0.001, 1 - (1 - u) ** 3); };
   /** What each painting last showed: painted again only when that changes (show() runs on every opening; each painting
-   * is a grain pass and an upload, about 0.1 s in all, which held the way back's first frame). */
+   * is a grain pass and an upload, about 0.1 s in all, held in the way back's first frame). */
   const shown = new Map<string, string>();
   const once = (name: string, what: unknown, paint: () => void) => { const key = JSON.stringify(what); if (shown.get(name) !== key) { shown.set(name, key); paint(); } };
   const tmpLookAt = new THREE.Vector3(), tmpOnRoad = new THREE.Vector3(), tmpAhead = new THREE.Vector3();

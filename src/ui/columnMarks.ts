@@ -1,7 +1,6 @@
 /**
- * The enemy columns' marks drawn in the 3D world (a video game; Gameplay's specs 1 and 2 of 2026-11-28, the owner's
- * picks "1 C" and "2 C"): what the convoy's chevrons and the lead marks drew over the picture, as the world's marks
- * (src/render/marks).
+ * The enemy columns' marks drawn in the 3D world (a video game): what the convoy's chevrons and the lead marks drew
+ * over the picture, as the world's marks (src/render/marks).
  *
  * - **Not drawing:** three short chevrons at each column's head, along its road (a direction, never a distance; static);
  *   a small stop square at a stopped column's head; fewer, then none, when the column is a few px long on the screen.
@@ -41,9 +40,9 @@ interface ColumnInks { enemy: string; gun: string; missile: string }
  * spacing flows, the slide out and back (ms); a column shorter than `few` px keeps two, shorter than `none` none. */
 const CHEVRON = { px: 9, gap: 7, from: 4, count: 3, every: 12, flowS: 0.6, outMs: 200, backMs: 150, few: 20, none: 10 } as const;
 /** The strip: its width (m), its least width (px), its strength at the vehicles and at the ghosts: quiet, the path to
- * the ghosts (the lead's review of #273: the ghosts are the loudest thing while drawing). */
+ * the ghosts (the ghosts are the loudest thing while drawing). */
 const STRIP = { metres: 3, px: 2.5, from: 0.06, to: 0.3 } as const;
-/** The ghosts: length at 1080 px of screen height and least (px; the lead: at least 22 at 1366 × 768); closer than
+/** The ghosts: length at 1080 px of screen height and least (px; at least 22 at 1366 × 768); closer than
  * `merge` of their length they merge; the pop (scale, ms) and its ring (px, ms); a ghost outside the call's strength;
  * its light rim and its dark drop (px grown, the drop's fall, px). */
 const GHOST = { px: 40, least: 26, merge: 0.8, popScale: 1.35, popMs: 220, ringPx: 22, ringMs: 300, outside: 0.72, rim: 1, rimRgb: '238,242,246', rimAlpha: 0.55, drop: 2.5, fall: 2, red: '225,35,20' } as const;

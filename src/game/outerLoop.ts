@@ -76,12 +76,12 @@ const host = () => document.body.appendChild(document.createElement('div'));
 function showChapter(store: Store, g: Progress, table: Balance, page?: InPage): void {
   const at = host();
   // The look's loading screen (look/game.html) waits for the world's first frame; the chapter screen loads no world,
-  // so the table takes it away once it has drawn its own (the owner's "loading bar stuck at 0%", 2026-11-26).
+  // so the table takes it away once it has drawn its own (else the loading bar stays at 0 %).
   const c = CHAPTERS[chapterAt(g, OUTER, CHAPTERS)]!;
   // The table's controls (src/game/tableControls.ts): its purchases, the worlds behind it, its battles on this page.
   const t = createTableControls({ store, progress: g, table, ...(page ? { page } : {}), chapter: c, play: (q, id, onward) => playOf(store, q, id, table, onward), go });
   // The battle's stopwatch loaded first, behind the loading screen (kept for every battle: src/ui/stopwatch.ts), so the
-  // first dive does not wait on it; loaded while the table idled, it held one of the table's frames about 170 ms.
+  // first dive does not wait on it; loaded while the table idles, it holds one of the table's frames about 170 ms.
   const watchFirst = page ? loadStopwatch(page.gpu.renderer).then(() => page.gpu, e => { console.error(e); return page.gpu; }) : pageGpu();
   watchFirst.then(gpu => createTableScreen(at, CHAPTERS, MISSIONS, table, t.models(), c.id, t.controls, gpu)).then(screen => {
     t.state.screen = screen;

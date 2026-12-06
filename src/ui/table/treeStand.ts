@@ -1,17 +1,16 @@
 /**
- * The upgrade tree growing out of a unit on the chapter table's shelf (a video game; the owner's pick of 2026-11-30,
- * concept 4 "SHELF TREE", and his round-2 change: "the whole upgrade tree should spawn out of the actual 3d model of the
- * unit along the bottom ... held up by the lines of the tree which should have a 3d presence like the stems of the 3d
- * model pedestals"). A brass stem, as thick as the pedestals' rods, rises straight out of the unit's model through the
- * standard lens to a brass knuckle, where it forks into each path's column of glass lenses (the whole tree straight
- * above its unit, small enough to show at every stand), each lens holding its paper tag (its path's chip, its name, its price, what
+ * The upgrade tree growing out of a unit on the chapter table's shelf (a video game; the tree grows out of the unit's
+ * own model, held up by stems with a 3D presence, like the pedestals' rods). A brass stem, as thick as the pedestals'
+ * rods, rises straight out of the unit's model through the standard lens to a brass knuckle, where it forks into each
+ * path's column of glass lenses (the whole tree straight above its unit, small enough to show at every stand), each
+ * lens holding its paper tag (its path's chip, its name, its price, what
  * it adds to the fielding price), sized to what it says.
  *
  * Owned lenses fill amber with a green tick; the next one, payable, has a lit green rim and a green price; too dear, it
  * is dimmed with a red price; a locked one carries a padlock. Both paths hang from the fork on the same curved brass
- * supports (the owner, 2026-11-30: the dark path "also connected to the main stand with a curved support which should
- * remain unlit"); once a path is chosen its supports glow in its colour, and the other's lenses are capped by screwed
- * metal shutters, the refit cap beside its first lens (its price on a tag). A picked lens (the first press) stands out from the tree and its tag swings. The tree grows up out of the
+ * supports (the dark path's too, unlit); once a path is chosen its supports glow in its colour, and the other's
+ * lenses are capped by screwed metal shutters, the refit cap beside its first lens (its price on a tag). A picked lens
+ * (the first press) stands out from the tree and its tag swings. The tree grows up out of the
  * model and drops back into it (GROW_S); one tree at a time: another stand's drops before the next grows. Logic in treeLook.ts, paintings in treeArt.ts; every mesh built at once with
  * the table (the warm-up builds their shaders), states shown by colours and visibility, the stems' shapes made again
  * only when a tree comes up on another stand.
@@ -208,10 +207,10 @@ export function buildTreeStand(steps: number): TreeStand {
       once('unit price', [unit.price, unit.canPay], () => unitArt.redraw(p => drawRefitPrice(p, unit.price, unit.canPay)));
     } else if (priced) { priced = false; tornAt = lastT; }
     if (!next || !top) { growing = false; pending = null; return; }
-    // (On another stand, with a tree up: that one drops into its model first, then this one grows (the owner: one tree
-    // at a time); with none up, it grows at once.)
-    // (The same unit's tree measured again a little off, as it flies in place, is the same tree: the owner's bug of
-    // 2026-12-02, every press dropped it and grew it again.)
+    // (On another stand, with a tree up: that one drops into its model first, then this one grows (one tree at a
+    // time); with none up, it grows at once.)
+    // (The same unit's tree measured again a little off, as it flies in place, is the same tree: else every press
+    // drops it and grows it again.)
     const isElsewhere = isAnotherTree(view ? { asset: view.asset, at: group.position } : null, next.asset, top);
     if (isElsewhere && grow > 0.001) { pending = { next, top: top.clone(), picked }; growing = false; return; }
     if (isElsewhere) grow = 0;

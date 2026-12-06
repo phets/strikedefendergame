@@ -20,10 +20,10 @@ import { reliefFrame } from './tableShots';
 import { REACH, WORLD_FADE } from './tableUniforms';
 import type { TableScene } from './tableScene';
 
-/** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's):
- * most of it: 212 s of 224 at the laptop's rung, the lamp's probe of #213). */
+/** The world's build's share of the wait for a dive, where the table lays the world in after (the rest the lay-in's;
+ * the build is most of it: 212 s of 224 at the laptop's rung). */
 const BUILD_SHARE = 0.9;
-/** How long the world laid in takes to fade over the table's bake, s (the lead: 0.4 s or more, never a switch). */
+/** How long the world laid in takes to fade over the table's bake, s (0.4 s or more, never a switch). */
 const WORLD_FADE_S = 0.5;
 /** The shortest time between two choices of the world's woods while the table's camera moves, s. */
 const WOODS_EVERY_S = 0.12;
@@ -111,7 +111,7 @@ export function createWorldLayer(deps: WorldDeps) {
 
   /** Every shader the world's pass on the table draws with built before it is laid in, off the screen, a slice a
    * frame, each pipeline made by the GPU's own compiler in the background (as lookView.ts warmBehind does for the
-   * battle's passes): laid in at once, it built them all in one frame (1.3 s, and 10.7 s in the smoke). */
+   * battle's passes): built at the lay-in, they would all hold one frame, over a second. */
   const warm = async (world: TableWorld, signal: AbortSignal) => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), target = new THREE.RenderTarget(Math.max(1, size.x), Math.max(1, size.y));
     const draw = warmDraw(world, target);
@@ -122,18 +122,16 @@ export function createWorldLayer(deps: WorldDeps) {
       // (The static sun's map drawn whole once, by the first: it keeps from then.)
       for (let k = 0; k < 2; k++) { signal.throwIfAborted(); await (await draw(k === 0)).wait; }
     } finally { target.dispose(); }
-    // (The GPU let finish the warm-up's work before the world is laid in: laid in at once, its first frames' buffer
-    // writes waited on it, 0.5 to 0.7 s each.)
+    // (The GPU lets the warm-up's work finish before the lay-in: else the first frames' buffer writes wait on it.)
     await gpuIdle(renderer);
   };
   /** One warm-up draw of world `world` into `target`.
    * (Through the table's own world pass, its scene swapped in for the warm-up's draws only (the table's frames meanwhile
    * draw the empty stand-in): what three makes for each object in that pass (its pipeline, its render object and
-   * bindings) is then what the table's frames find. Through a pass of its own, the first frame with the world made
-   * them all again: 1.6 s.)
-   * (Drawn by the table's own chain, as its frames draw it: three keys what it builds for an object to the passes
-   * drawn before it in the frame (the room's outputs, then the world's); through a chain of its own, the table's first
-   * frame with the world built every material again, 1.4 s.) */
+   * bindings) is then what the table's frames find: a pass of its own makes the first frame with the world make them
+   * all again.)
+   * (Drawn through the table's own chain: three keys what it builds for an object to the passes drawn before it in
+   * the frame, so a chain of its own makes the first frame with the world rebuild every material.) */
   const warmDraw = (world: TableWorld, target: THREE.RenderTarget) => {
     const worldNow = deps.chain().worldPass!, chain = deps.chain().pipeline!;
     return async (shadows = true): Promise<Sent> => {
@@ -164,14 +162,14 @@ export function createWorldLayer(deps: WorldDeps) {
     tableCamera(worldCamera, camera, reliefFrame(scene));
     world.update(worldCamera);
     // (Once a world: laid in again at once on the way back from its battles. Stopped if the table hands the world back
-    // first: left running, a warm-up drew on through the battle, its targets piling up a trip.)
+    // first: left running, a warm-up draws on through the battle, its targets piling up.)
     if (!warmed.has(world)) {
       warmStop = new AbortController();
       try { await warm(world, warmStop.signal); } catch { return; } finally { warmStop = null; }
       warmed.add(world);
     }
-    // (No map of the static sun drawn here: the warm-up's whole draw left it whole, and it keeps through the battles;
-    // drawn again at each lay-in, it held the first frame 1 to 1.5 s.)
+    // (No map of the static sun drawn here: the warm-up drew it whole and it keeps; drawn at each lay-in, it holds the
+    // first frame over a second.)
     // (Not laid into a table the camera has left meanwhile.)
     const worldPass = deps.chain().worldPass;
     if (deps.scene() !== on || worldOn !== world || !worldPass) return;
@@ -180,9 +178,7 @@ export function createWorldLayer(deps: WorldDeps) {
   /** World `world` laid into table `on` through `worldPass`, faded in from nothing; the waiters told; the battle's other
    * rungs warmed behind it.
    * (The relief left where it is: the world is laid wherever the room sees its top (RELIEF_MARK), no depth test to win.
-   * Let down 4 mm under the world instead, its low ground and water sank under the plinth's top (two thirds of Lübeck's
-   * table dark at lay-in), and, written into the relief's kept arrays and not put back when the table was freed during
-   * a battle, 4 mm more at every return.) */
+   * Never lowered under the world: its low ground sinks under the plinth's top, and the kept arrays keep the drop.) */
   const layIn = (world: TableWorld, id: string, on: TableScene, worldPass: ReturnType<typeof pass>) => {
     worldPass.scene = world.scene;
     model = { world, worldCamera, on, id };
@@ -214,7 +210,7 @@ export function createWorldLayer(deps: WorldDeps) {
     const scene = deps.scene(), picked = deps.picked();
     if (model || !scene || !picked || asking === picked || !controls.isReady(picked) || !controls.world || !worldsOnTable) return;
     const id = asking = picked;
-    // (A place with no world to lay in lets a kept Start go: it dives into the relief, as it always did.)
+    // (A place with no world to lay in lets a kept Start go: it dives into the relief.)
     const asked = controls.world(id), none = () => { worldless = true; tellLaid(); };
     worldless = false;
     if (!asked) none();
@@ -242,18 +238,18 @@ export function createWorldLayer(deps: WorldDeps) {
     if (canvasWarm && model) { canvasWarm = false; warmLastFrame(); }
   };
   /** The woods chosen again at most every WOODS_EVERY_S while the camera moves, and once when it stops: three sends
-   * a band's whole instance buffer at each choice, a megabyte a mesh, and chosen every frame of the dive they sent
-   * 13 MB a frame, 2.4 GB a dive, still queued when the battle's first frames waited behind it. */
+   * a band's whole instance buffer at each choice, a megabyte a mesh: chosen every frame, 13 MB a frame queue up
+   * ahead of the battle's first frames. */
   const chooseWoods = (m: Laid) => {
     const at = performance.now() / 1000;
     if (due) woodsStale = true;
     // (Near the dive's end, one choice from where it lands, and none after: the battle, its camera where the dive's
-    // ends, then finds its woods chosen; chosen by both, the hand-over's frames queued 28 MB of buffers at once.)
+    // ends, then finds its woods chosen; chosen by both, the hand-over's frames queue 28 MB of buffers at once.)
     if (woodsFinal === 'due') { m.world.update(m.worldCamera); woodsFinal = 'done'; woodsStale = false; } else if (woodsFinal === 'no' && woodsStale && (!due || at - woodsAt >= WOODS_EVERY_S)) { m.world.update(m.worldCamera); woodsAt = at; woodsStale = due; }
   };
   /** The frame drawn by `draw`. (With the world laid in, any shader still unbuilt (one the warm-up could not reach) is
    * built by the GPU's compiler in the background, its object left out of the frames until then, never built inside a
-   * frame: three made 15 such pipelines at once in the first frames, and the frames waited 1 to 3 s on them.) */
+   * frame: built inside the first frames, they hold them for seconds.) */
   const render = (draw: () => void) => {
     if (model) {
       collectingPipelines(renderer, lateBuilds, draw);

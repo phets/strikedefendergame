@@ -1,8 +1,8 @@
 /**
- * The chapter screen as a map room of sand tables (a video game; the owner's pick of 2026-11-27 and his wish for one
- * room of every chapter's table): the room (room.ts) with the chapter in play's full table (tableScene.ts) on its
- * seat, drawn on the page's one renderer (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with
- * its camera and its controls. One page from the table to the battle and back, and between chapters (the one-page
+ * The chapter screen as a map room of sand tables (a video game; one room of every chapter's table): the room
+ * (room.ts) with the chapter in play's full table (tableScene.ts) on its seat, drawn on the page's one renderer
+ * (src/game/gpu.ts) under the look's own grade (src/render/core/grade.ts), with its camera and its controls. One
+ * page from the table to the battle and back, and between chapters (the one-page
  * plan, src/game/stage.ts): nothing here loads a page.
  *
  * - **At a table.** The camera opens over the whole table and drifts; a press on a flag picks its mission and eases the
@@ -13,14 +13,14 @@
  *   once it is. The start key, a second press on the picked flag, Enter or Space, or a mission's number key starts it:
  *   at once when its world is ready; else the press is kept (the lamp blinks) and the start follows the moment it is,
  *   never a wait half-way. The camera dives into the model and ends at the battle's opening camera
- *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part (agreed
- *   with Rendering); its last frame drawn into a render target, the hand-over goes to the battle in memory.
+ *   (src/game/opening.ts), the heights easing from the model's raise to the real ground's over the last part; its last
+ *   frame drawn into a render target, the hand-over goes to the battle in memory.
  * - **The room.** Escape over a table pulls back to the room: every chapter's table in a row. A press on a table, or
  *   its number key, goes to it: an open chapter's becomes the full table (its flags, plates and depot built on it, the
  *   one acceptable wait, seen in the room); a locked one's is looked at under its sheet.
  * - **After the battle** (`open`): the camera starts where the battle's ended and pulls out to the mission's flag; a
  *   chapter the result opened is unlocked in the room (the camera pulled back and pushed in on it: the lamp, the
- *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next: the lead's ruling).
+ *   sheet, the paint, the board); then `next`, when given, starts (Retry, Next).
  * - A press on a desk model buys its offer (when the funds allow).
  * - The upgrade tree (treeStand.ts): a press on a unit's stand grows its tree out of its model (again: drops it; an
  *   unowned unit's tree all locked with its price at the foot, and a second press buys it),
@@ -76,8 +76,8 @@ export async function createTableScreen(host: HTMLElement, chapters: readonly Ch
   const p = makeParts({ st, root, camera, hook, rd }, gpu.canvas, query.has('timing'));
   p.input.listen();
   await p.trips.build();
-  // Behind the loading screen, the room warmed as prepare() warms it (its first frames held the page about 1 s writing
-  // its textures, then 0.7 s on the GPU): the break the owner allows at the page's load, none once it shows.
+  // Behind the loading screen, the room warmed as prepare() warms it (its first frames hold the page over a second
+  // writing its textures): a break is allowed at the page's load, none once it shows.
   await p.trips.warmRoom();
   p.input.reportPick();
   p.rig.jumpTo(p.input.tableView());

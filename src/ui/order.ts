@@ -1,10 +1,10 @@
 /**
- * Ordering the asset, with no instruction text: the ground and the cursor say it (the owner's rule of 2026-11-25,
- * "think AAA, diegetic, spatial"). Everything here is drawn ON the ground (its points follow the terrain, projected):
+ * Ordering the asset, with no instruction text: the ground and the cursor say it (diegetic,
+ * spatial). Everything here is drawn ON the ground (its points follow the terrain, projected):
  *
  * - The cursor carries a ring on the ground: solid when the asset is ready ("you can strike here"); hollow and dim
  *   with a thin arc that fills as it rearms when it is not.
- * - Every footprint is fixed (src/rules/pattern.ts; the owner's option A, 2026-12-01). Before any press, with the asset
+ * - Every footprint is fixed (src/rules/pattern.ts). Before any press, with the asset
  *   ready, it follows the pointer, muted: its start under the pointer, running to the right along the screen (the
  *   screen is wider than tall). The press pins the start; dragging turns the footprint about it toward the pointer,
  *   never stretching it; the release orders it. A click with no drag orders it as it was shown.
@@ -22,7 +22,7 @@
  * ticks, its area hatched, its countdown in an amber window on the side with room; of several ordered calls one shows
  * its window, the others their seconds alone) is the style's: src/ui/marks.ts.
  *
- * Every mark is drawn in the three.js world (the owner's rule of 2026-11-28), its shapes in src/ui/callMarks.ts and
+ * Every mark is drawn in the three.js world, its shapes in src/ui/callMarks.ts and
  * src/ui/orderMarks.ts. Drawing and input only: the rules take the order (src/rules/order.ts orderStrike).
  *
  * This file holds what the page gives and takes (OrderContext, Aim, PassView) and wires the two halves: the pointer and
