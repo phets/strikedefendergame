@@ -67,8 +67,9 @@ describe('the blasts (the video game\'s explosion VFX)', () => {
   });
 
   it('keeps the explosion bench out of the build (a dev-only dynamic import)', () => {
-    const view = readFileSync('src/render/look/lookView.ts', 'utf8');
-    expect(view).not.toMatch(/^import .*fxlab/m);
-    expect(view).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/units\/fxlab\/bench'\)/);
+    // (Built with the battle's layers: src/render/look/view/battleLayers.ts.)
+    const layers = readFileSync('src/render/look/view/battleLayers.ts', 'utf8');
+    expect(layers).not.toMatch(/^import .*fxlab/m);
+    expect(layers).toMatch(/import\.meta\.env\.DEV && .*await import\('\.\.\/\.\.\/units\/fxlab\/bench'\)/);
   });
 });
