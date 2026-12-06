@@ -6,8 +6,7 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { MODELS, NOT_VEHICLES } from '../../src/render/units/lookUnits';
-import { MODEL_OF } from '../../src/render/units/modelIds';
+import { CARD_MODEL_OF, MODEL_OF, MODEL_ROWS, NOT_VEHICLES, PIECE_OF, STAND_MODEL_OF, VEHICLE_MODEL_OF as MODELS } from '../../src/render/units/modelIds';
 import { PORTRAITS, portraitOf } from '../../src/render/cards/portraits';
 import { isGunOf, modelOf as shelfModelOf } from '../../src/ui/shelf/shelfScene';
 import type { AssetSpec } from '../../src/rules/battle';
@@ -34,7 +33,7 @@ const IDS = ['hog', 'hog-2', 'viper', 'viper-2', 'pig', 'weasel', 'buff', 'buff-
   'a10', 'f16', 'm102', 'm110', 'zsu23_4', 'nope'];
 
 describe('the units\' models, as the five lists gave them', () => {
-  it('draws each vehicle type with its own model, in the same order (lookUnits)', () => {
+  it('draws each vehicle type with its own model, in the same order (lookUnits, from the table)', () => {
     expect(MODELS).toEqual(BEFORE.vehicles);
     expect(Object.keys(MODELS)).toEqual(Object.keys(BEFORE.vehicles));
     expect([...NOT_VEHICLES]).toEqual(BEFORE.notVehicles);
@@ -56,6 +55,15 @@ describe('the units\' models, as the five lists gave them', () => {
       expect(shelfModelOf({ id } as AssetSpec), id).toBe(lookup(BEFORE.aircraft, t) ?? lookup(BEFORE.guns, t));
       expect(shelfModelOf({ id, model: 'f16' } as AssetSpec), id).toBe('f16');
       expect(isGunOf({ id } as AssetSpec), id).toBe(!!lookup(BEFORE.guns, t));
+    }
+  });
+  it('has one row a unit, and gives the five lists back', () => {
+    expect(new Set(MODEL_ROWS.map(r => r.type)).size).toBe(MODEL_ROWS.length);
+    expect(PIECE_OF).toEqual(BEFORE.guns);
+    expect(STAND_MODEL_OF).toEqual({ ...BEFORE.aircraft, ...BEFORE.guns });
+    for (const id of IDS) {
+      const type = id.replace(/-\d+$/, '');
+      expect(lookup(CARD_MODEL_OF, type) ?? type, id).toBe(lookup(BEFORE.aircraft, type) ?? lookup(BEFORE.portraitPieces, type) ?? type);
     }
   });
 });

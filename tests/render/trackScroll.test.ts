@@ -6,7 +6,8 @@
 
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HIGHLIGHT, LEVEL_PX, MODELS, highlightAt, levelAt, motionOf } from '../../src/render/units/lookUnits';
+import { HIGHLIGHT, LEVEL_PX, highlightAt, levelAt, motionOf } from '../../src/render/units/lookUnits';
+import { VEHICLE_MODEL_OF as MODELS } from '../../src/render/units/modelIds';
 import { linkLength, trackRuns } from '../../src/render/units/trackScroll';
 
 const pose = (x: number, y: number, heading: number) => ({ id: 'u1', type: 't72', x, y, z: 0, heading, turret: 0, gun: 0, speed: 0, number: 0, health: 1, body: 5.7 });
