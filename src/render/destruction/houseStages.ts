@@ -15,10 +15,8 @@
  * @module
  */
 import type { Signal } from '../units/smokeTypes';
+import type { StagePose } from '../../contract/snapshot';
 
-/** A building's stage as the picture is handed it (Snapshot.staged): its index in the area's buildings, the stage, when
- * it was reached (game time, s) and the point of the blow that brought it there (m; null: worn down by fire). */
-export interface StagePose { index: number; stage: 'damaged' | 'burning'; t: number; x: number | null; y: number | null }
 
 /** The soot a stage leaves (0 to 1) and how long it takes to spread, s; the burning stage's heat in the windows. */
 const DAMAGED = { soot: 0.55, spread: 1.5 } as const;

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { CHAPTERS, OUTER } from '../src/missions';
-import type { Balance } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { chapterOf, isSamePlace, placeOf, positionsOn } from '../src/game/places';
 
 const table = balance as unknown as Balance;

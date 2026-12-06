@@ -7,7 +7,7 @@
  *
  * @module
  */
-import type { Snapshot, Xyz } from '../render/view';
+import type { Snapshot, Xyz } from '../contract/snapshot';
 
 /** A one-shot sound and where it is (none for the panels' own sounds). */
 export type SoundCue =

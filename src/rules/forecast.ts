@@ -1,7 +1,6 @@
 /**
  * The forecasts (a video game's rules): what an order drawn now would cost its aircraft or our own units, worked out by
- * running the same rules on a copy of the battle (src/rules/state.ts cloneBattle). Split out of src/rules/battle.ts,
- * which re-exports it.
+ * running the same rules on a copy of the battle (src/rules/state.ts cloneBattle). Split out of the old src/rules/battle.ts (now gone).
  *
  * @module
  */
@@ -14,7 +13,7 @@ import { type Battle, cloneBattle } from './state';
 import { typeOf, vehiclePlace } from './vehicles';
 import { isReady } from './refusal';
 import { orderStrike } from './order';
-import { gunShareOf, step, weaponOfAsset } from './step';
+import { gunShareOf, stepBattle, weaponOfAsset } from './step';
 
 /** A stretch of a pass under fire: from and to, m along the flight from where it comes in, and the anti-aircraft
  * vehicles that reach it there (where each stands at the stretch's middle). */
@@ -51,7 +50,7 @@ export function forecastFriendly(s: Battle, b: Balance, a: AssetSpec, w: WeaponS
   if (!orderStrike(withIt, a, w, start, end, more)) return [];
   const k = withIt.strikes[withIt.strikes.length - 1], ms = w.guided ? withIt.missiles.slice(was) : [];
   const isDone = () => !(k && withIt.strikes.includes(k)) && !ms.some(m => withIt.missiles.includes(m));
-  for (let n = 0; n < 120 / STEP && !isDone(); n++) { step(withIt, b); step(without, b); }
+  for (let n = 0; n < 120 / STEP && !isDone(); n++) { stepBattle(withIt, b); stepBattle(without, b); }
   return withIt.units.flatMap((u, n) => {
     const loss = (without.units[n]?.hp ?? 0) - u.hp;
     return loss > 1e-9 ? [{ id: u.id, at: unitPlace(b, u), loss, isDown: u.hp <= 0 }] : [];
@@ -88,7 +87,7 @@ function flightsOf(c: Battle, b: Balance, flights: Flight[]): PassForecast[] {
   // is the missiles'.
   const fromGuns = flights.map(() => 0);
   while (flights.some(isFlying)) {
-    step(c, b);
+    stepBattle(c, b);
     for (const [id, on] of Object.entries(c.gunsOn)) {
       const k = flights.findIndex(f => f.id === on), v = k < 0 ? undefined : c.vehicles.find(q => q.id === id), aa = v && typeOf(b, v).aa;
       if (aa?.kind === 'gun') fromGuns[k] = fromGuns[k]! + aa.dps * STEP * gunShareOf(c, flights[k]!.asset);

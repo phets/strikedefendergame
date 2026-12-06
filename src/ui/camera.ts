@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { CameraState } from '../render/view';
+import type { CameraState } from '../contract/snapshot';
 
 /** How low and how high the view may tilt, rad, and how near and far it may be, m. */
 const EL_MIN = 0.2, EL_MAX = 1.45;

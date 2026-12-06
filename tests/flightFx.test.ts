@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { flightFx } from '../src/render/units/flightFx';
-import type { Snapshot } from '../src/render/view';
+import type { Snapshot } from '../src/contract/snapshot';
 
 /** A streak's matrix as flightFx made it before 2026-11-30 (Vector3s and makeBasis): the numbers must not change. */
 function oldStreak(p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }, w: number, eye: THREE.Vector3): number[] {

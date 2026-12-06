@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { DIVE, HIGH, drawnFlight, gunOpensOf } from '../src/game/drawnPass';
 import { flightPose } from '../src/rules/air';
-import { newBattle, orderStrike, type Balance } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import { orderStrike } from '../src/rules/order';
+import type { Balance } from '../src/rules/spec';
 import { straightRoute } from './support/battle';
 
 // A video game: how the picture flies a pass (the owner, 2026-11-27: the A-10 dives and fires its gun; the B-52 is seen).

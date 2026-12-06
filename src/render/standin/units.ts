@@ -2,7 +2,7 @@
  * The stand-in's vehicles, bursts and scorch marks. One rule, so what is seen is what happened (the lead's note of
  * 2026-11-25): everything the eye compares with everything else is drawn at its TRUE size: a vehicle's box at the
  * size of its body in the rules, a hit's scorch mark at the true radius of its area. So a mark that touches a box
- * means that vehicle was hurt (src/rules/battle.ts burst), and a box outside every mark was not. Far off, where a box
+ * means that vehicle was hurt (src/rules/step.ts applyBurst), and a box outside every mark was not. Far off, where a box
  * is a few pixels, a flat ring on the ground round it, a fixed size on screen, finds it: a marker, never a body.
  * A vehicle's colour says its state: red unhurt, darkening as it loses hit points, black once knocked out. Each burst is
  * a sphere growing and fading by the game time, so a pause shows the same picture.
@@ -10,30 +10,8 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import type { UnitPose, BurstPose } from '../../contract/snapshot';
 
-/** A vehicle as the picture is handed it (the snapshot agreed with the engine track); `health`: its hit points left as
- * a share (1 unhurt, 0 knocked out); `body`: the radius of its body in the rules, m (it is drawn to it). */
-export interface UnitPose {
-  id: string;
-  /** Its model (src/balance.json column.type; 3D MODELS' assets/vehicles/<type>/). */
-  type: string;
-  /** Where (m, the area's frame, z its ground), its heading (rad, clockwise from north). */
-  x: number; y: number; z: number; heading: number;
-  /** Its turret's turn from the hull's heading and its gun's elevation, rad: 0 while no mechanic aims them. */
-  turret: number; gun: number;
-  /** Its ground speed, m/s (the tracks' scroll). */
-  speed: number;
-  /** Its tactical number, painted on it: its column's digit then its place in the column (e.g. 315). */
-  number: number;
-  health: number; body: number;
-  /** Whether it is under forest, so a call can't pick it (src/rules/cover.ts): drawn dimmed. */
-  isCovered?: boolean;
-  /** Whose it is: the player's (`ours`, marked by its deck's recognition panel: src/render/units/recognitionPanels.ts)
-   * or the enemy's (`theirs`, the same when not given). */
-  side?: 'ours' | 'theirs';
-}
-/** A burst as the picture is handed it: where, when (game time, s), and its area's true radius, m. */
-export interface BurstPose { x: number; y: number; z: number; t: number; radius: number }
 
 /** The most vehicles, bursts and marks drawn at once. */
 const MAX_UNITS = 400, MAX_BURSTS = 200, MAX_MARKS = 4000;

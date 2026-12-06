@@ -6,7 +6,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
-import type { CameraState } from '../../render/view';
+import type { CameraState } from '../../contract/snapshot';
 import { EXAGGERATION } from './relief';
 import type { Room } from './room';
 import { TABLE, type TableScene } from './tableScene';

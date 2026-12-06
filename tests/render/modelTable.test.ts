@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { CARD_MODEL_OF, MODEL_OF, MODEL_ROWS, NOT_VEHICLES, PIECE_OF, STAND_MODEL_OF, VEHICLE_MODEL_OF as MODELS } from '../../src/render/units/modelIds';
 import { PORTRAITS, portraitOf } from '../../src/render/cards/portraits';
 import { isGunOf, modelOf as shelfModelOf } from '../../src/ui/shelf/shelfScene';
-import type { AssetSpec } from '../../src/rules/battle';
+import type { AssetSpec } from '../../src/rules/spec';
 
 /** The five lists as they were (copied by hand from main 1832f023). */
 const BEFORE = {

@@ -7,7 +7,9 @@
  * @module
  */
 import { isFree, rowOf } from '../rules/ground';
-import { isPickable, modelOf, numberOf, positionsOf, speedOf, typeOf, vehiclePlace } from '../rules/battle';
+import { isPickable, numberOf, speedOf, typeOf, vehiclePlace } from '../rules/vehicles';
+import { modelOf } from '../rules/shop';
+import { positionsOf } from '../rules/spec';
 import type { BattleCtx } from './battleCtx';
 import type { BattleMemos } from './battleMemos';
 import { airSnapshot } from './airSnapshot';

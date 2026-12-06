@@ -19,7 +19,7 @@ import { loadHitVignette } from '../../ui/hitVignette';
 import { loadStopwatch } from '../../ui/stopwatch';
 import { sharedShelf, warmShelfDraw } from '../../ui/shelf/shelf';
 import balance from '../../balance.json';
-import type { AssetSpec } from '../../rules/battle';
+import type { AssetSpec } from '../../rules/spec';
 import { createLookView } from './lookView';
 
 /** A world with its view: the view taken by the battle drawn on it (src/game/app.ts runBattle). */

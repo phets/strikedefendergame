@@ -6,7 +6,7 @@
  * the rules' own path, so the anti-aircraft fires at the aircraft where it is seen and the forecast follows it. Anti-aircraft vehicles fire at the nearest aircraft within their reach and ceiling: a gun's damage
  * flows each second it has a target, a missile's comes as one hit each reload. No dice: the damage is the balance
  * table's. An aircraft keeps its damage for the mission; at zero it is destroyed and removed, and drops nothing if it
- * had not let go yet. Pure; stepped by src/rules/battle.ts.
+ * had not let go yet. Pure; stepped by src/rules/step.ts.
  *
  * @module
  */

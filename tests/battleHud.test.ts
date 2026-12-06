@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import type { Balance } from '../src/rules/battle';
+import type { Balance } from '../src/rules/spec';
 import { boardKinds } from '../src/game/battleHud';
 
 const table = balance as unknown as Balance;

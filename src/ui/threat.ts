@@ -3,7 +3,7 @@
  * vehicle marked where it stands and its reach as a faint ring on the ground (amber a gun, violet a missile), dimmed while the player draws a pass
  * for an aircraft flying above its ceiling; tracer from a gun to the aircraft it is firing at; a missile's trail from
  * its launcher to its aircraft, fading; and smoke trailing an aircraft below half its hit points. All drawn from the
- * rules' own state (src/rules/battle.ts gunsOn and shots), so what is seen is what is happening.
+ * rules' own state (src/rules/state.ts Battle gunsOn and shots), so what is seen is what is happening.
  *
  * @module
  */

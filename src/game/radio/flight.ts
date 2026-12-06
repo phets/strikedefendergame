@@ -5,7 +5,8 @@
  *
  * @module
  */
-import { isReady, type Battle } from '../../rules/battle';
+import { isReady } from '../../rules/refusal';
+import type { Battle } from '../../rules/state';
 import { ev, speaker, type RadioEvent, type RadioWatch } from './events';
 
 /** How long after a strike's impact its knock-outs count as its own, s. */

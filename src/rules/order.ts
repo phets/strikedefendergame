@@ -1,7 +1,6 @@
 /**
  * Ordering a call (a video game's rules): an asset's weapon laid on the pattern drawn, its aircraft's pass and break, a
- * guided weapon's missiles and a hovering aircraft's hold, the drop's preview. Split out of src/rules/battle.ts, which
- * re-exports it.
+ * guided weapon's missiles and a hovering aircraft's hold, the drop's preview. Split out of the old src/rules/battle.ts (now gone).
  *
  * @module
  */

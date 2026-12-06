@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { MISSIONS } from '../src/missions';
-import { driveSpeed, speedOf, step, type Balance } from '../src/rules/battle';
+import { driveSpeed, speedOf } from '../src/rules/vehicles';
+import { stepBattle } from '../src/rules/step';
+import type { Balance } from '../src/rules/spec';
 import { startMission } from '../src/rules/mission';
 import { routeOf } from '../src/rules/road';
 import { roadGraph } from '../src/rules/roadGraph';
@@ -58,11 +60,11 @@ describe("SURF's landings (luebeck-2)", () => {
 
   it("drives a vehicle afloat at the table's share of its speed (its wave's pace taken in), at its road speed once landed", () => {
     const { balance: b, battle: s } = startMission(graph, B, { ...m, position: { hold: 1e9 } });
-    for (let k = 0; k < 50 * 60; k++) step(s, b);
+    for (let k = 0; k < 50 * 60; k++) stepBattle(s, b);
     const v = s.vehicles.find(q => q.along > 0 && isAfloat(s.routes[q.route]!, q.along))!;
     expect(speedOf(s, b, v)).toBeCloseTo(driveSpeed(b, v) * (b.column.waterShare ?? WATER_SHARE), 6);
     const landed = () => s.vehicles.find(q => q.hp > 0 && q.along > s.routes[q.route]!.water! + 50 && q.along < s.routes[q.route]!.length - 100 && !q.isHalted);
-    for (let k = 0; k < 50 * 600 && !landed(); k++) step(s, b);
+    for (let k = 0; k < 50 * 600 && !landed(); k++) stepBattle(s, b);
     const ashore = landed()!;
     expect(speedOf(s, b, ashore)).toBeCloseTo(driveSpeed(b, ashore), 6);
   });

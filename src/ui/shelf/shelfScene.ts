@@ -12,7 +12,7 @@ import * as THREE from 'three/webgpu';
 import { color, float, mix, step, uniform, uv } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loaded } from '../table/deskModel';
-import type { AssetSpec } from '../../rules/battle';
+import type { AssetSpec } from '../../rules/spec';
 import { PIECE_OF, STAND_MODEL_OF } from '../../render/units/modelIds';
 
 /** 3D Models' files: the shelf's modules and the stands. */

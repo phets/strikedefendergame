@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
-import { newBattle, type Balance } from '../src/rules/battle';
+import { newBattle } from '../src/rules/state';
+import type { Balance } from '../src/rules/spec';
 import { routeOf } from '../src/rules/road';
 import { cardsIn, pickedAsset, pickIn, type BattleUi } from '../src/game/battleCtx';
 
