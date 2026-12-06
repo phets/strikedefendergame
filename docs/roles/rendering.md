@@ -45,6 +45,31 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Wave 1 of the code review, lane 4** (2026-12-06; the plan: the lead's notes, `code-review/fix-plan.md`; pure
+  refactors, the game the same). Where things live now, outside `look/`:
+  - one `src/render/hash.ts` (`sineHash`, `sineHash3`, `gridHash`) for the copied `fract(sin)` hashes (#464); the
+    picture's seeded streams draw from the rules' `createRng` (#471); `src/render/types.ts` has `HeightFn` and
+    `MetresPerPx`; `units/quadLayer.ts` builds booms' and flightFx's instanced quads.
+  - `units/smoke.ts`: its look tables in `smokeTuning.ts` (WIND, DUST, FIRE, ...), the types it is handed in
+    `smokeTypes.ts`, a hurt vehicle's stream in `hurtSmoke.ts` (`layHurtStream`).
+  - `houses/houseShapes.ts` keeps the walk over the footprints and the box and outline buildings; the rest is in
+    `houseTypes.ts`, `houseLooks.ts`, `footprintGeometry.ts`, `houseBuilder.ts`, `houseWalls.ts`, `houseRoofs.ts`.
+  - `destruction/collapse.ts` keeps the manager; `collapseShared.ts`, `collapseBakes.ts`, `collapsePieces.ts`,
+    `stagedDamage.ts`, `collapseWarm.ts`, `collapsePlay.ts` hold its parts.
+  - `props/propPlan.ts` keeps the placing; `propPlacement.ts` and one file a kit (`fieldProps`, `houseProps`,
+    `gardenProps`, `villageProps`).
+  - `marks/markLayer.ts` keeps the API; `markLayout.ts`, `markTypes.ts`, `markBinning.ts`, `markUpload.ts`,
+    `markPick.ts` its parts.
+  - **How sameness was proven:** the shot tools are not repeatable run to run (wall-clock-timed calls, the battle
+    running under the cameras: 30–85 % of pixels differ between two runs of one build), so every step pins numbers
+    instead: `tests/render/hash.test.ts`, `renderRng.test.ts`, `quadLayer.test.ts`, `houseShapesPinned.test.ts` (Geisa's
+    whole patch, near and far, checksummed), `collapsePlay.test.ts`, `markLayerPinned.test.ts`, the pinned plan in
+    `propPlan.test.ts` and the stream in `tests/hurtSmoke.test.ts`; R4 (types only) gave a byte-identical look build.
+  - **Left for Wave 3 (`look/`):** `smoke.ts` and `markLayer.ts` re-export the types `look/` reads from them
+    (`LoosePuff`, `Signal`; `Ink`, `Pt`, `MarkGpu` and the layout numbers the tests read); the inline height and
+    `perPx` signatures in `ground/` (5), `look/` (5), `cards/` (1) and `standin/` (1); stands.ts and areaForest.ts
+    still each have the same `patchNoise`.
+
 - **The aircraft's light** (`look/aircraft-light-main`; the owner: graphics "AT LEAST AS GOOD as
   Wargame AirLand Battle", "fix the light, then roll out the other models"). `src/render/units/aircraftSkin.ts`: every
   battle aircraft's material (lookAircraft.ts) reads a **sky probe**, a 128×64 half-float equirectangular gradient made

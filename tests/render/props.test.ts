@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
-import type { PropPlace } from '../../src/render/props/propPlan';
+import type { PropPlace } from '../../src/render/props/propPlacement';
 
 // A video game's props wrecked where bursts land (src/render/props/props.ts): a prop within a burst's reach shows its
 // wreck from the burst's time, the rest stay whole, and a scrub back stands it whole again.

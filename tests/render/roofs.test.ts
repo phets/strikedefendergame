@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
-import { houseShapes, type Trim } from '../../src/render/houses/houseShapes';
+import { houseShapes } from '../../src/render/houses/houseShapes';
+import type { Trim } from '../../src/render/houses/houseTypes';
 import { footprintsIn } from '../../src/render/houses/village';
 
 const A = 'areas/pointalpha-1985/';

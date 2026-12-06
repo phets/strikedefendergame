@@ -15,6 +15,7 @@ import { float, materialColor, mix, positionLocal, smoothstep, uv } from 'three/
 import { gltfLoader } from '../look/ktx2';
 import { SUN } from '../look/daylight';
 import { FAR_FORCED, showFarLevels } from '../farForced';
+import type { HeightFn } from '../types';
 
 /** A summit: its model in packed/ and its stone's place in the area's frame, m (harz-1985: 51.7991 N, 10.6156 E, the
  * README's stone, by tools/bake/openArea.ts's frame round 51.78 N, 10.59 E). */
@@ -101,7 +102,7 @@ export function standingOver(plans: readonly Plan[], x: number, y: number): stri
  * along its course, its gate in it; whether a point is inside the wall (the map's buildings there are left out); and
  * the structure standing over a point, by its node's name, or null (a rules building under it, the GRU's radomes of
  * #423, is that structure's, not a house drawn inside it). */
-export async function summit(url: string, s: Summit): Promise<{ inside(x: number, y: number): boolean; standingOver(x: number, y: number): string | null; place(groundAt: (x: number, y: number) => number): THREE.Group }> {
+export async function summit(url: string, s: Summit): Promise<{ inside(x: number, y: number): boolean; standingOver(x: number, y: number): string | null; place(groundAt: HeightFn): THREE.Group }> {
   const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.getObjectByName('brocken') ?? gltf.scene;
   const at = (o: THREE.Object3D) => (o.userData as { at?: [number, number] }).at;
   const course = ((root.userData as { wallCourse?: [number, number][] }).wallCourse ?? []).map(([e, n]) => [s.stone.x + e, s.stone.y + n] as [number, number]);
@@ -160,7 +161,7 @@ function wallLook(m: THREE.MeshStandardMaterial): THREE.Material {
 /** The wall's shadow on the ground, a soft dark band away from the day's sun (daylight.ts SUN) as long as the wall's
  * would be: the shadow map, its texels a metre and more over a patch, drew none a 3.6 m wall could read by. One quad an
  * element, on the ground under its middle, in one draw. */
-function wallShade(places: readonly WallPlace[], groundAt: (x: number, y: number) => number): THREE.InstancedMesh {
+function wallShade(places: readonly WallPlace[], groundAt: HeightFn): THREE.InstancedMesh {
   const az = (SUN.az * Math.PI) / 180, length = WALL.height / Math.tan((SUN.el * Math.PI) / 180);
   // (The shadow falls away from the sun: toward its azimuth plus half a turn, in the area's frame east, north.)
   const fall = { x: -Math.sin(az), y: -Math.cos(az) };

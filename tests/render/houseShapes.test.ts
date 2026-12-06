@@ -1,7 +1,9 @@
 // The houses' shapes (src/render/houses/houseShapes.ts).
 import { expect, test } from 'vitest';
 
-import { houseShapes, orientedBox, ringArea, type Trim } from '../../src/render/houses/houseShapes';
+import { houseShapes } from '../../src/render/houses/houseShapes';
+import { orientedBox, ringArea } from '../../src/render/houses/footprintGeometry';
+import type { Trim } from '../../src/render/houses/houseTypes';
 
 const strip = (name: string, tintable = false) => ({ name, u0: 0, u1: 1, v0: 0, v1: 0.1, heightMetres: 3, tileWidthMetres: 30, tintable });
 const TRIM: Trim = {

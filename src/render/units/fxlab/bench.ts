@@ -15,6 +15,7 @@
 
 import type { BurstPose, Snapshot } from '../../view';
 import { sineHash } from '../../hash';
+import type { HeightFn } from '../../types';
 
 /** The game time the bench's clock starts from, s (clear of the battle's own start). */
 const BASE = 100;
@@ -38,7 +39,7 @@ declare global {
 
 /** The bench, or null when the page does not ask for one; `heightAt` the drawn ground, `gpuMs` the view's last frame
  * GPU time. */
-export function fxBench(heightAt: (x: number, y: number) => number, gpuMs: () => number | null) {
+export function fxBench(heightAt: HeightFn, gpuMs: () => number | null) {
   const name = new URLSearchParams(location.search).get('fxbench');
   if (!name) return null;
   const spot = { x: 0, y: 0, isSet: false };

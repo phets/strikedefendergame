@@ -8,6 +8,7 @@
  *
  * @module
  */
+
 /** Every sheet in src/ui/styles, by its file's name. */
 const SHEETS = import.meta.glob<string>('./styles/*.css', { query: '?inline', import: 'default', eager: true });
 

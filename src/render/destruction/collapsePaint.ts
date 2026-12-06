@@ -15,7 +15,7 @@
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, normalMap, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { TrimTextures } from '../houses/houseMaterial';
-import type { HousePaint, Strip, Trim } from '../houses/houseShapes';
+import type { HousePaint, Strip, Trim } from '../houses/houseTypes';
 
 /** A band of the trim sheet: its v from and to. */
 export type Band = readonly [number, number];

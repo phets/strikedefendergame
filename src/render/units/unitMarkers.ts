@@ -15,6 +15,7 @@ import { attribute, max, mix, texture, uv, vec2 } from 'three/tsl';
 import type { UnitPose } from '../view';
 import { HIGHLIGHT } from './lookUnits';
 import { uploadUsed } from '../uploadUsed';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** The most markers drawn at once. */
 const MAX = 400;
@@ -101,7 +102,7 @@ function canvasTexture(cv: HTMLCanvasElement): THREE.CanvasTexture {
 }
 
 /** The markers layer: added to `scene`, updated each frame. */
-export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number) => number, isAntiAir: (type: string) => boolean) {
+export function unitMarkers(scene: THREE.Scene, heightAt: HeightFn, isAntiAir: (type: string) => boolean) {
   const tex = atlas(), treeTex = trees();
   // The glyph: a quad turned to the camera, its cell of the atlas, tinted by its colour (the white parts; the outline
   // stays dark), a covered vehicle's conifer over it untinted.
@@ -131,7 +132,7 @@ export function unitMarkers(scene: THREE.Scene, heightAt: (x: number, y: number)
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   return {
     /** Places the markers of `units` for `camera`; `perPx(x, y, z)` the metres a pixel covers there. */
-    update(units: readonly UnitPose[], camera: THREE.Camera, perPx: (x: number, y: number, z: number) => number) {
+    update(units: readonly UnitPose[], camera: THREE.Camera, perPx: MetresPerPx) {
       let n = 0;
       for (const u of units) {
         if (u.health <= 0 || n >= MAX) continue;

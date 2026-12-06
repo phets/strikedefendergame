@@ -1,0 +1,37 @@
+/**
+ * @module
+ * The marks layer's types (markLayer.ts): how a shape is inked, a point, a shape as the frame keeps it, and the
+ * textures the last pass reads.
+ */
+
+import type * as THREE from 'three/webgpu';
+
+/** How a shape is drawn: its colour "r,g,b" and strength, its width (px on the screen at least; wider where `metres`
+ * wide is), its dashes (px, on and off), its dark under-stroke (px wider each side, and how dark), its glow (0 none, 1
+ * the style's), whether it is vital (shown faint and dashed where a hill, a wood or a roof hides it; the rest hide), and
+ * what it is for (presses), and whether it beats with the layer's `pulse` and flashes white with its `flash`
+ * (markUniforms). A filled shape has no width; a text's `casing` is its dark outline, px, and a glyph `hollow` is only
+ * a band that wide inside its edge (a ghost outside the pattern). A polyline's strength runs from `alpha` at its start
+ * to `fadeTo` at its end where that is given (the time strip, faint at the vehicle, strong at its ghost). A mark to
+ * `keep` keeps its colours through the pause's drain (the plan is made paused: markUniforms's `undrain…`). A ground
+ * fill may be `hatch`ed: only lines across the screen inside it, `spacing` px apart, `width` px wide, slanted `slant`
+ * degrees from upright toward the right, as an SVG pattern's (its lines on the screen's own grid, still as the view
+ * moves). A mark drawn `whole` is drawn at its full strength over whatever hides it (a group's band: the forest it
+ * drives under is what its hatch says). */
+export interface Ink { rgb: string; alpha?: number; width?: number; metres?: number; dash?: readonly [number, number]; casing?: number; under?: number; glow?: number; vital?: boolean; pulse?: boolean; keep?: boolean; hollow?: number; fadeTo?: number; hatch?: Hatch; whole?: boolean; id?: string }
+
+/** A fill's hatch: its lines' spacing and width, px, and their slant, degrees (Ink.hatch). */
+interface Hatch { spacing: number; width: number; slant: number }
+
+/** A point, m (the ground) or px (the screen). */
+export interface Pt { x: number; y: number }
+
+/** One frame's shapes, kept for the presses. */
+export interface Shape { space: 0 | 1; kind: number; p: number[]; ink: Ink; anchor: number; goesOn?: boolean; bold?: number }
+
+/** What the last pass reads. */
+export interface MarkGpu {
+  shapes: THREE.DataTexture; heads: THREE.DataTexture; list: THREE.DataTexture; anchors: THREE.DataTexture; heights: THREE.DataTexture; atlas: THREE.DataTexture; field: THREE.DataTexture;
+  /** The ground's box (x0, y0, size, m) and its tile's size; the screen's tile (px). */
+  box: { x0: number; y0: number; size: number };
+}

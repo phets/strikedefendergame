@@ -20,6 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, step } from 'three/tsl';
 import type { PreparedPose, UnitPose } from '../view';
+import type { HeightFn, MetresPerPx } from '../types';
 
 /** The panel's length and width, m (a VS-17's 1.8 × 0.6 m at the patch's 1.5 × life). */
 const PANEL = { length: 2.7, width: 0.9 } as const;
@@ -71,7 +72,7 @@ function panelGeometry(): THREE.BufferGeometry {
 }
 
 /** The panels: added to `scene`, laid each frame; `surfaceAt` the drawn ground. */
-export function recognitionPanels(scene: THREE.Scene, surfaceAt: (x: number, y: number) => number) {
+export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
   const geo = panelGeometry();
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
   const tint = attribute<'vec3'>('aTint', 'vec3');
@@ -95,7 +96,7 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: (x: number, y: 
   return {
     /** The panels for this frame: across each empty position's entrance, on each of our vehicles' decks (`perPx` the
      * metres a screen pixel covers at a point; `deckOf` where a vehicle's model has its place for the panel). */
-    update(prepared: readonly PreparedPose[], units: readonly UnitPose[], perPx: (x: number, y: number, z: number) => number, deckOf?: (u: UnitPose) => { x: number; y: number; z: number } | null) {
+    update(prepared: readonly PreparedPose[], units: readonly UnitPose[], perPx: MetresPerPx, deckOf?: (u: UnitPose) => { x: number; y: number; z: number } | null) {
       let n = 0;
       for (const sp of prepared) {
         if (!sp.isEmpty || n >= MAX) continue;
