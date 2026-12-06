@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { sizeOf } from '../../src/render/destruction/collapse';
+import { sizeOf } from '../../src/render/destruction/collapseBakes';
 
 /** Each archetype's footprint as its README gives it, m (length × depth over all). */
 const TABLE = { house1: [10, 8], house2: [12, 10], house3: [14, 10], houseL: [12, 13], barn: [24, 14], garage: [7, 5], shed: [4, 3] } as const;
@@ -25,7 +25,7 @@ test.each(Object.entries(TABLE))('%s stands at its own size', async (name, [leng
 });
 
 test("a bake's own strips found from its faces: house2's plaster and half-timber walls under a clay roof, the barn's boards", async () => {
-  const { houseUvs } = await import('../../src/render/destruction/collapse');
+  const { houseUvs } = await import('../../src/render/destruction/collapseBakes');
   const { bandsOf } = await import('../../src/render/destruction/collapsePaint');
   const trim = JSON.parse(readFileSync('assets/houses/trim.json', 'utf8')) as { strips: { name: string; v0: number; v1: number }[] };
   const band = (name: string) => { const s = trim.strips.find(q => q.name === name)!; return [s.v0, s.v1]; };
