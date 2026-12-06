@@ -107,8 +107,8 @@ function gardenLook(use: THREE.Node<'int'>, hash: F, edge: F, house: F, east: F,
   const bedsA = mix(base, mix(vec3(...A.beds.soil), vec3(...A.beds.leaf), float(1).sub(row)), A.beds.share);
   const look0 = select(use.equal(int(1)), lawnA, select(use.equal(int(2)), yardA, select(use.equal(int(3)), mix(mix(beds, bedsA, 0.7), base, smoothstep(float(1.2), float(0.6), edge)), select(use.equal(int(4)), orchard, base))));
   // A puddle: one A.puddle.cell m cell in a few of a third of the plots, a ragged blob of wet mud, a dull sheen at its middle.
-  const pc = vec2(east.div(A.puddle.cell).floor(), north.div(A.puddle.cell).floor()), pin = cellHash(pc.x, pc.y);
-  const at = vec2(cellHash(pc.y, pc.x).mul(0.6).add(0.2), fract(pin.mul(13.1)).mul(0.6).add(0.2)).mul(A.puddle.cell).add(pc.mul(A.puddle.cell));
+  const puddleCell = vec2(east.div(A.puddle.cell).floor(), north.div(A.puddle.cell).floor()), pin = cellHash(puddleCell.x, puddleCell.y);
+  const at = vec2(cellHash(puddleCell.y, puddleCell.x).mul(0.6).add(0.2), fract(pin.mul(13.1)).mul(0.6).add(0.2)).mul(A.puddle.cell).add(puddleCell.mul(A.puddle.cell));
   const r = vec2(east, north).sub(at).length().add(mx_noise_float(vec3(east.div(0.6), north.div(0.6), 3)).mul(0.25));
   const puddle = select(fract(hash.mul(3.7)).lessThan(A.puddle.share).and(pin.lessThan(0.35)).and(use.notEqual(int(3))).and(edge.greaterThan(1.5)), smoothstep(float(A.puddle.size), float(A.puddle.size * 0.6), r), float(0));
   const look = mix(look0, mix(vec3(...A.puddle.mud), vec3(...A.puddle.sheen), smoothstep(float(A.puddle.size * 0.6), float(0.1), r)), puddle);
@@ -128,15 +128,15 @@ const HEDGE_SIZE = { height: [1.1, 1.7], width: [0.75, 0.95], wander: 0.12, ever
  * leaves from noise in the world (the owner: bushes on the grid's cell edges made "this awful staircase effect").
  * Built in pieces (src/render/core/paced.ts): a yield between runs and through its normals. */
 export function* hedgesInPieces(bin: Float32Array): Pieces<THREE.Mesh> {
-  const pos: number[] = [], idx: number[] = [], P = PROFILE.length;
+  const pos: number[] = [], index: number[] = [], P = PROFILE.length;
   let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0, run = 0; k < bin.length; run++) {
     if (run % 4 === 3) yield;
     const count = bin[k++]!, pts: number[][] = [];
     for (let j = 0; j < count; j++, k += 3) pts.push([bin[k]!, bin[k + 1]!, bin[k + 2]!]);
     if (pts.length < 2) continue;
-    const H = HEDGE_SIZE.height[0] + rnd() * (HEDGE_SIZE.height[1] - HEDGE_SIZE.height[0]), Wd = HEDGE_SIZE.width[0] + rnd() * (HEDGE_SIZE.width[1] - HEDGE_SIZE.width[0]), phase = rnd() * 100;
+    const H = HEDGE_SIZE.height[0] + random() * (HEDGE_SIZE.height[1] - HEDGE_SIZE.height[0]), Wd = HEDGE_SIZE.width[0] + random() * (HEDGE_SIZE.width[1] - HEDGE_SIZE.width[0]), phase = random() * 100;
     // The run sampled along: at every corner, and every HEDGE_SIZE.every m between, each with its side direction (the
     // corners' mitred: the two sides' bisector, widened by 1 / cos of half the turn, at most twice).
     const samples: { x: number; y: number; z: number; sx: number; sy: number; s: number }[] = [];
@@ -162,24 +162,24 @@ export function* hedgesInPieces(bin: Float32Array): Pieces<THREE.Mesh> {
     }
     for (let r = 0; r + 1 < samples.length; r++) for (let c = 0; c + 1 < P; c++) {
       const v = base + r * P + c;
-      idx.push(v, v + 1, v + P, v + 1, v + P + 1, v + P);
+      index.push(v, v + 1, v + P, v + 1, v + P + 1, v + P);
     }
     // The ends closed (a fan from each end's first profile point).
-    for (const r of [0, samples.length - 1]) for (let c = 1; c + 1 < P; c++) { const v = base + r * P; idx.push(v, v + c, v + c + 1); }
+    for (const r of [0, samples.length - 1]) for (let c = 1; c + 1 < P; c++) { const v = base + r * P; index.push(v, v + c, v + c + 1); }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setIndex(index);
   yield;
-  yield* vertexNormalsInPieces(geo, a => new THREE.BufferAttribute(a, 3));
-  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  yield* vertexNormalsInPieces(geometry, a => new THREE.BufferAttribute(a, 3));
+  yield* boundingSphereInPieces(geometry, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   const leaf = positionWorld.mul(11);
   const tone = mx_noise_float(leaf).mul(0.5).add(0.5), clump = mx_noise_float(positionWorld.mul(1.3)).mul(0.5).add(0.5);
-  mat.colorNode = mix(vec3(0.025, 0.055, 0.018), vec3(0.07, 0.125, 0.032), tone.mul(0.6).add(clump.mul(0.4)));
+  material.colorNode = mix(vec3(0.025, 0.055, 0.018), vec3(0.07, 0.125, 0.032), tone.mul(0.6).add(clump.mul(0.4)));
   // The leaves' facets break the hedge's normal; its top leans up to the sun.
-  mat.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(0, 0.25, 0)).add(mx_noise_vec3(leaf).mul(0.55))));
-  const mesh = new THREE.Mesh(geo, mat);
+  material.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(0, 0.25, 0)).add(mx_noise_vec3(leaf).mul(0.55))));
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.visible = new URLSearchParams(globalThis.location?.search ?? '').get('hedges') !== '0';
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;

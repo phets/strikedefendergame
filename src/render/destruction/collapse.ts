@@ -17,7 +17,7 @@ import type { TrimTextures } from '../houses/houseMaterial';
 import { charredCore, charredInside, painter } from './collapsePaint';
 import type { LoosePuff } from '../units/smokeTypes';
 import type { FallenPose } from '../view';
-import { heapPool } from './heapPool';
+import { createHeapPool } from './heapPool';
 import { settle } from './settle';
 import { pose } from './boneClip';
 import type { StagePose } from '../../contract/snapshot';
@@ -52,7 +52,7 @@ export function collapseLook(t: TrimTextures, trim?: Trim, kit?: readonly THREE.
 /** The collapses from the archetypes' bakes under `dir` (`<archetype>_<variant>.glb`), drawn in `look`; `houseOf` the
  * house of a building's index (null: not drawn here), `hide` leaves a building out of the village or puts it back,
  * `groundAt` the drawn ground (where a blown building's fragments land). */
-export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index: number) => Footprint | null, hide: (index: number, isHidden: boolean) => boolean, groundAt: HeightFn, paintOf: (index: number) => HousePaint | null = () => null): HouseCollapses {
+export function createHouseCollapses(dir: string, look: CollapseLook, houseOf: (index: number) => Footprint | null, hide: (index: number, isHidden: boolean) => boolean, groundAt: HeightFn, paintOf: (index: number) => HousePaint | null = () => null): HouseCollapses {
   // (Loaded behind the battle's start: until they are, a fallen house stands; it falls, from its time, once they are.)
   let bakes: Bakes | null = null;
   const t0 = performance.now();
@@ -65,7 +65,7 @@ export function houseCollapses(dir: string, look: CollapseLook, houseOf: (index:
   group.add(primer);
   const prime = (ready: Prepared) => { primer.add(ready.root); primed.push(ready.root); return ready; };
   // (Every heap's kit pieces and stubs in one pool, made once.)
-  const rubble = look.kit && look.albedo ? heapPool(look.kit, look.albedo) : null;
+  const rubble = look.kit && look.albedo ? createHeapPool(look.kit, look.albedo) : null;
   if (rubble) group.add(rubble.group);
   group.name = 'collapses';
   // (For the checks: the group, read by tools/collapseShots.mjs.)

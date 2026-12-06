@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { debris } from '../src/render/units/debris';
+import { createDebris } from '../src/render/units/debris';
 import { onNearMiss } from '../src/render/nearMiss';
 import type { WreckParts } from '../src/render/units/wreckParts';
 import type { UnitPose } from '../src/contract/snapshot';
@@ -17,7 +17,7 @@ const looking = () => { const c = new THREE.PerspectiveCamera(35, 16 / 9, 2, 400
 
 describe('the debris', () => {
   it('throws on a kill, and again on a second run whose vehicle has the same id', () => {
-    const scene = new THREE.Scene(), d = debris(scene, () => 0), cam = looking();
+    const scene = new THREE.Scene(), d = createDebris(scene, () => 0), cam = looking();
     d.update([], [unit('v1', 1)], 10, cam);
     d.update([], [unit('v1', 0)], 10.1, cam);
     d.update([], [unit('v1', 0)], 10.2, cam);
@@ -30,7 +30,7 @@ describe('the debris', () => {
     expect(pieces(scene)).toBeGreaterThan(5);
   });
   it('throws no near miss while paused, nor when near misses are off', async () => {
-    const off = new THREE.Scene(), d0 = debris(off, () => 0, false, stubParts), scene = new THREE.Scene(), d = debris(scene, () => 0, true, stubParts), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
+    const off = new THREE.Scene(), d0 = createDebris(off, () => 0, false, stubParts), scene = new THREE.Scene(), d = createDebris(scene, () => 0, true, stubParts), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
     await d.ready;
     d.update([], [unit('v1', 1)], 5, cam, true);
     d.update([], [unit('v1', 0)], 5, cam, true);
@@ -44,7 +44,7 @@ describe('the debris', () => {
     expect(heard).toHaveLength(1);
   });
   it('throws no near miss without its wreck parts', async () => {
-    const scene = new THREE.Scene(), d = debris(scene, () => 0, true, () => Promise.resolve(null)), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
+    const scene = new THREE.Scene(), d = createDebris(scene, () => 0, true, () => Promise.resolve(null)), cam = looking(), heard: number[] = [], stop = onNearMiss(e => heard.push(e.passAt));
     await d.ready;
     d.update([], [unit('v4', 1)], 5.1, cam);
     d.update([], [unit('v4', 0)], 5.2, cam);

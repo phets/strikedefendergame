@@ -78,4 +78,4 @@ export function isMet(t: Tally, c: Condition): boolean {
 }
 
 /** The stars earned: for each of a mission's conditions, in their order, whether the tally meets it. */
-export const starsOf = (t: Tally, conditions: readonly Condition[]): boolean[] => conditions.map(c => isMet(t, c));
+export const metStarsOf = (t: Tally, conditions: readonly Condition[]): boolean[] => conditions.map(c => isMet(t, c));

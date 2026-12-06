@@ -13,7 +13,7 @@ import { decodeGrid, type AreaFile } from '../../area/area';
 import { areaFile } from '../../area/areaFiles';
 import { placeFile, type Place } from '../core/patchFiles';
 import { ktx2Loader } from '../core/ktx2';
-import { lookScene } from './lookScene';
+import { createLookScene } from './lookScene';
 
 /** The picture's box in the area's frame, m, and its size, px. */
 export interface ReliefPicture { box: { x0: number; y0: number; x1: number; y1: number }; width: number; height: number; lit: number; png: string }
@@ -33,7 +33,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   // Drawn out to the area's farthest corner from the patch's middle (its far ground, roads, villages and woods).
   const patch = (await (await fetch(placeFile(place, 'patch.json'))).json()) as { box: { x0: number; y0: number; size: number } }, mx = patch.box.x0 + patch.box.size / 2, my = patch.box.y0 + patch.box.size / 2;
   const reach = Math.max(...[[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, y]) => Math.hypot(x! - mx, y! - my))) + 100;
-  const look = await lookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
+  const look = await createLookScene(renderer, { fields: true, edges: true, day: true, houses: true, far: true, hull: true, farWhole: true, place, reach });
   // (Each side a multiple of 4: the picture is packed in 4-by-4 blocks (BC7 and the like), and the Harz's 1,565 rows made
   // the GPU refuse it, its table drawn blank, 2026-12-01.)
   const four = (n: number) => Math.max(4, Math.round(n / 4) * 4);
@@ -64,12 +64,12 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   // paint round it (the lead, 2026-11-27); the far ground is drawn under it too (farWhole).
   for (const n of look.parts.ground ?? []) n.visible = false;
   // Straight down over the box, north up.
-  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 20000);
-  cam.position.set((box.x0 + box.x1) / 2, 10000, -(box.y0 + box.y1) / 2);
-  cam.up.set(0, 0, -1);
-  cam.lookAt((box.x0 + box.x1) / 2, 0, -(box.y0 + box.y1) / 2);
-  cam.updateMatrixWorld();
-  look.woods?.update(cam as unknown as THREE.PerspectiveCamera);
+  const camera = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 20000);
+  camera.position.set((box.x0 + box.x1) / 2, 10000, -(box.y0 + box.y1) / 2);
+  camera.up.set(0, 0, -1);
+  camera.lookAt((box.x0 + box.x1) / 2, 0, -(box.y0 + box.y1) / 2);
+  camera.updateMatrixWorld();
+  look.woods?.update(camera as unknown as THREE.PerspectiveCamera);
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.NoToneMapping;
   const target = new THREE.RenderTarget(width, height, { samples: 4 });
@@ -77,7 +77,7 @@ export async function reliefPicture(place: Place, long = 2048): Promise<ReliefPi
   renderer.setRenderTarget(target);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
-  await renderer.renderAsync(scene, cam);
+  await renderer.renderAsync(scene, camera);
   renderer.setRenderTarget(null);
   const px = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)) as Uint8Array;
   // (A WebGPU target's rows run from its top: north is row 0, as the picture wants.)

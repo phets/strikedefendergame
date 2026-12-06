@@ -1,12 +1,12 @@
 /**
- * The game's vehicles on the look (lookView.ts): each UnitPose drawn with 3D MODELS' model of its type (packed/vehicles:
+ * The game's vehicles on the look (lookView.ts): each UnitPose drawn with the model of its type (packed/vehicles:
  * the T-72, the ZSU-23-4, the SA-9, the PT-76 and the BTR-60PB; MODELS below, from modelIds.ts), at the rules' drawn size (the body's length, balance.json
  * column.body), draped on the patch's drawn ground and tilted to its slope; its turret turned and its gun, guns or
  * launcher raised as the pose says, the ZSU's radar dish turning on its own; a knocked-out vehicle dark and burnt. The
- * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (the
- * Architect's agreement: a few decimetres at most along the routes).
+ * rules' x and y are kept (what is hit is what is drawn); only its height and tilt come from the drawn ground (a few
+ * decimetres at most along the routes).
  *
- * Its level by its size on the screen (the lead's tank levels item): the near level (road wheels, finer tracks and
+ * Its level by its size on the screen: the near level (road wheels, finer tracks and
  * turret) once it is drawn LEVEL_PX.near px long or more, the far one under LEVEL_PX.far, the middle between; its
  * tracks' links running as it drives (trackScroll.ts).
  *
@@ -19,9 +19,9 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, cameraFar, cameraNear, float, normalMap, normalView, positionView, positionViewDirection, texture, viewZToPerspectiveDepth } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { UnitPose } from '../view';
-import { linkLength, scrolledUv, trackRuns } from './trackScroll';
+import { linkLength, scrolledUv, createTrackRuns } from './trackScroll';
 import { uploadUsed } from '../uploadUsed';
 import { sharedGeometry } from '../disposeScene';
 import type { HeightFn, MetresPerPx } from '../types';
@@ -35,18 +35,17 @@ const LENGTH_PER_BODY = 1.75;
 const BURNT = new THREE.Color(0.16, 0.14, 0.12), WORN = new THREE.Color(0.62, 0.6, 0.58), WHOLE = new THREE.Color(1, 1, 1);
 /** A vehicle under forest (src/rules/cover.ts): its tone and its highlight's share, dimmed into the trees' shade. */
 const COVERED = { tone: 0.45, highlight: 0.3 } as const;
-/** The Bradley's TOW launcher raised, rad (3D MODELS: 0 stowed to 90°). */
+/** The Bradley's TOW launcher raised, rad (the model's: 0 stowed to 90°). */
 const TOW_RAISED = Math.PI / 2;
 /** The rules' vehicle types and their models' files (packed/vehicles/<file>.glb: modelIds.ts, the units' one table);
  * any other type drawn as the tank. Types drawn by another layer (NOT_VEHICLES: a nest, the enemy's squad in a
- * building, paraDrop.ts: his kit on its roof, 3D Models' crewless SAM set, #333) are skipped. */
+ * building, paraDrop.ts: his kit on its roof, the crewless SAM set) are skipped. */
 const MODELS = VEHICLE_MODEL_OF;
 /** How fast the ZSU's radar dish turns, rad/s. */
 const RADAR_SPIN = 1.3;
 /** The drawn length on the screen, px, from which a vehicle takes the near level, and under which the far one. */
 export const LEVEL_PX = { near: 110, far: 22 } as const;
-/** The highlight (the owner after playing the look build: "The units are very hard to spot, they need to be
- * highlighted in some way"): the enemy's colour, and the anti-aircraft vehicles' own (told apart at a glance); a rim
+/** The highlight, so the units are easy to spot: the enemy's colour, and the anti-aircraft vehicles' own (told apart at a glance); a rim
  * of it on the vehicle where its sides turn from the eye; its silhouette, dimmed, through whatever stands in front of
  * it (a roof, a house, trees). Strongest where the vehicle is small on the screen (FULL_PX long or less), weakest where
  * it is large (FAINT_PX or more). */
@@ -95,18 +94,18 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, 
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const base = o.name.replace(/_[0-9]+$/, ''), side = base === 'tracks_L' ? 'x' : base === 'tracks_R' ? 'y' : undefined;
-    const geo = m.geometry.clone();
-    geo.setAttribute('aHighlight', hi);
-    if (side) { geo.setAttribute('aTrack', track); link = linkLength(geo); }
+    const geometry = m.geometry.clone();
+    geometry.setAttribute('aHighlight', hi);
+    if (side) { geometry.setAttribute('aTrack', track); link = linkLength(geometry); }
     const src = m.material as THREE.MeshStandardMaterial, key = `${src.uuid}:${side ?? ''}`;
     if (!shared.has(key)) shared.set(key, rimmed(src, side));
     if (!shared.has('through')) shared.set('through', throughCover());
     // (Each on a geometry of its own: freed with it, its instances go too, ../disposeScene.ts sharedGeometry.)
-    const inst = new THREE.InstancedMesh(sharedGeometry(geo), shared.get(key)!, MAX_UNITS);
+    const inst = new THREE.InstancedMesh(sharedGeometry(geometry), shared.get(key)!, MAX_UNITS);
     inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_UNITS * 3).fill(1), 3);
     inst.castShadow = inst.receiveShadow = true;
     // Its silhouette through what covers it: the same instances, drawn only where something nearer hides them.
-    const ghost = new THREE.InstancedMesh(sharedGeometry(geo), shared.get('through')!, MAX_UNITS);
+    const ghost = new THREE.InstancedMesh(sharedGeometry(geometry), shared.get('through')!, MAX_UNITS);
     ghost.instanceMatrix = inst.instanceMatrix;
     ghost.renderOrder = 10;
     for (const x of [inst, ghost]) { x.frustumCulled = false; x.count = 0; }
@@ -119,7 +118,7 @@ function levelOf(scene: THREE.Scene, level: THREE.Object3D, shared: Map<string, 
 
 /** A model loaded from `url`: its three levels, added to `scene`. */
 async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THREE.Material>): Promise<Model> {
-  const gltf = await gltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
+  const gltf = await createGltfLoader().loadAsync(url), root = gltf.scene.children[0] ?? gltf.scene;
   gltf.scene.updateMatrixWorld(true);
   const real = (root.userData as { size?: { length: number } }).size?.length ?? 6.95;
   const levels = ['near', 'middle', 'far'].map(name => levelOf(scene, gltf.scene.getObjectByName(name)!, shared));
@@ -130,8 +129,8 @@ async function modelOf(scene: THREE.Scene, url: string, shared: Map<string, THRE
   return { levels, real, gauge, panel: centre ? new THREE.Vector3(centre[0], centre[1], centre[2]) : undefined };
 }
 
-/** A model to draw a vehicle by when its file is missing or broken (a builder's packed/ older than the game's: the
- * lead's PT-76 and BTR-60 stall of 2026-11-27): a plain box the size of a tank, its three levels the same, so the game
+/** A model to draw a vehicle by when its file is missing or broken (a builder's packed/ older than the game's): a
+ * plain box the size of a tank, its three levels the same, so the game
  * plays on with that type drawn plainly and a warning in the console, instead of not starting. */
 export function boxModel(scene: THREE.Scene, shared: Map<string, THREE.Material>): Model {
   const level = new THREE.Group(), hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 6.95), new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.9 }));
@@ -156,11 +155,11 @@ async function modelOrBox(scene: THREE.Scene, file: string, url: string | undefi
 
 /** The vehicles layer: added to `scene`, updated each frame with the snapshot's units. `urlOf` gives a model file's URL
  * (MODELS' names). */
-export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], perPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
+export async function createLookUnits(scene: THREE.Scene, urlOf: (file: string) => string | undefined, surfaceAt: HeightFn, isAntiAir: (type: string) => boolean = () => false): Promise<{ update(units: readonly UnitPose[], metresPerPx: MetresPerPx, time?: number, raised?: (u: UnitPose) => boolean): void; deckOf(u: UnitPose): { x: number; y: number; z: number } | null; setCastShadow(on: boolean): void; dispose(): void }> {
   const files = [...new Set(Object.values(MODELS))], shared = new Map<string, THREE.Material>(), loaded = await Promise.all(files.map(f => modelOrBox(scene, f, urlOf(f), shared)));
   const models = new Map(files.map((f, k) => [f, loaded[k]!]));
   const modelFor = (type: string) => models.get(MODELS[type] ?? 't72') ?? models.get('t72')!;
-  const runs = trackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
+  const runs = createTrackRuns(), base = new THREE.Matrix4(), turn = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), c = new THREE.Color();
   /** `u`'s base matrix, draped on the drawn ground: its height the drawn ground's under its middle; its pitch and roll
    * from the ground under its ends and sides (the drawn length and width). Forward is −Z (north at heading 0); the
@@ -187,9 +186,9 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       else if (nd.motion === 'tow') w.multiply(turn.makeRotationX(isRaised(u) ? TOW_RAISED : 0));
       if (nd.inst) { nd.inst.setMatrixAt(k, w); nd.inst.setColorAt(k, c); }
     });
-    const col = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
+    const colour = isAntiAir(u.type) ? HIGHLIGHT.antiAir : HIGHLIGHT.enemy, run = runs.of(u, model.gauge * scale);
     // (Ours carry no enemy highlight: their mark is the recognition panel, recognitionPanels.ts.)
-    level.hi.setXYZW(k, col.r, col.g, col.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
+    level.hi.setXYZW(k, colour.r, colour.g, colour.b, u.side === 'ours' ? 0 : strength * (u.isCovered ? COVERED.highlight : 1));
     level.track.setXY(k, run.left / scale / level.link, run.right / scale / level.link);
   };
   const deck = new THREE.Vector3();
@@ -205,13 +204,13 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
       deck.copy(model.panel).applyMatrix4(drape(u, len, scale));
       return { x: deck.x, y: -deck.z, z: deck.y };
     },
-    update(units, perPx, time = 0, raised = () => false) {
+    update(units, metresPerPx, time = 0, raised = () => false) {
       isRaised = raised;
       for (const m of models.values()) for (const level of m.levels) level.n = 0;
       for (let k = 0; k < units.length; k++) {
         const u = units[k]!;
         if (NOT_VEHICLES.has(u.type)) continue;
-        const model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / perPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
+        const model = modelFor(u.type), len = LENGTH_PER_BODY * u.body, px = len / metresPerPx(u.x, u.y, u.z), level = model.levels[levelAt(px)]!;
         if (level.n >= MAX_UNITS) continue;
         // The highlight: none on a wreck; else its kind's colour, as strong as it is small on the screen.
         lay(model, level, level.n++, u, len, len / model.real, u.health <= 0 ? 0 : highlightAt(px), time);
@@ -236,32 +235,32 @@ export async function lookUnits(scene: THREE.Scene, urlOf: (file: string) => str
 /** The model's material, with the highlight's rim: its colour where the vehicle's surface turns from the eye (a fresnel
  * edge), as strong as the vehicle's highlight; on a track (`side` its run's component of aTrack), its links running. */
 function rimmed(src: THREE.MeshStandardMaterial, side?: 'x' | 'y'): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap, roughness: src.roughness, metalness: src.metalness });
+  const material = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, aoMap: src.aoMap, roughness: src.roughness, metalness: src.metalness });
   const h = attribute<'vec4'>('aHighlight', 'vec4'), edge = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2.5);
-  mat.emissiveNode = h.xyz.mul(edge.mul(HIGHLIGHT.rim).mul(h.w));
+  material.emissiveNode = h.xyz.mul(edge.mul(HIGHLIGHT.rim).mul(h.w));
   if (side && src.map && src.normalMap && src.roughnessMap) {
     // Every map read at the shifted coordinates (glTF's ORM: occlusion R, roughness G, metalness B).
     const st = scrolledUv(side === 'x' ? attribute<'vec2'>('aTrack', 'vec2').x : attribute<'vec2'>('aTrack', 'vec2').y), at = (t: THREE.Texture) => texture(t, st.uv).grad(st.dx, st.dy);
     const orm = at(src.roughnessMap);
-    mat.colorNode = at(src.map);
-    mat.normalNode = normalMap(at(src.normalMap));
-    mat.roughnessNode = orm.g.mul(src.roughness);
-    mat.metalnessNode = orm.b.mul(src.metalness);
-    mat.aoNode = orm.r;
+    material.colorNode = at(src.map);
+    material.normalNode = normalMap(at(src.normalMap));
+    material.roughnessNode = orm.g.mul(src.roughness);
+    material.metalnessNode = orm.b.mul(src.metalness);
+    material.aoNode = orm.r;
   }
-  return mat;
+  return material;
 }
 
 /** The silhouette through cover: the highlight's colour, dimmed, drawn only where something nearer (a roof, a wall, a
  * crown) hides the vehicle (the depth test reversed, taken HIGHLIGHT.clear m nearer), soft at its outline; never written
  * to the depth. */
 function throughCover(): THREE.MeshBasicNodeMaterial {
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth });
   const h = attribute<'vec4'>('aHighlight', 'vec4'), face = normalView.dot(positionViewDirection).abs();
   // Its depth taken HIGHLIGHT.clear m nearer the eye, so the vehicle's own parts (a turret over its hull) never count as
   // what covers it; a roof, a wall or a crown well in front of it does.
-  mat.depthNode = viewZToPerspectiveDepth(positionView.z.add(HIGHLIGHT.clear), cameraNear, cameraFar);
-  mat.colorNode = h.xyz;
-  mat.opacityNode = h.w.mul(HIGHLIGHT.through).mul(face.mul(0.5).add(0.5));
-  return mat;
+  material.depthNode = viewZToPerspectiveDepth(positionView.z.add(HIGHLIGHT.clear), cameraNear, cameraFar);
+  material.colorNode = h.xyz;
+  material.opacityNode = h.w.mul(HIGHLIGHT.through).mul(face.mul(0.5).add(0.5));
+  return material;
 }

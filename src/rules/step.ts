@@ -15,7 +15,7 @@ import { afterFall, hurtBridges } from './bridges';
 import { type BlastRing, hurtBuildings, stageBookOf } from './buildings';
 import { type Balance, type GuidedSpec, positionsOf, type WeaponSpec } from './spec';
 import { type Battle, fullRounds, addToFleet, type Vehicle, waveMix } from './state';
-import { aheadIn, typeOf, vehiclePlace } from './vehicles';
+import { alongAfter, typeOf, vehiclePlace } from './vehicles';
 import { isLost } from './refusal';
 
 /** One step: a column sent when due, the vehicles driven on along their roads into the position, the hold worn down by
@@ -42,7 +42,7 @@ export function stepBattle(s: Battle, b: Balance): void {
   // Convoy spacing (src/rules/ground.ts queueMoves): no vehicle passes another, each keeps the gap behind the one
   // ahead; behind a stopped one (fighting our units, or at the road's end at our position) the column jams up.
   for (const v of s.vehicles) v.isHalted = false;
-  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length, aheadIn(s, b, v, STEP)), v => vehiclePlace(s, v));
+  queueMoves(s, b, v => Math.min(s.routes[v.route]!.length, alongAfter(s, b, v, STEP)), v => vehiclePlace(s, v));
   dismountSquads(s, b, v => vehiclePlace(s, v), id => isFree(s, id));
   wearHolds(s, b);
   fireAa(s, b);

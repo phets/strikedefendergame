@@ -23,12 +23,12 @@ const LISTS: number[][] = Array.from({ length: TILES * TILES * 2 }, () => []);
 export function binShapes(shapes: readonly Shape[], camera: THREE.PerspectiveCamera, w: number, h: number, box: MarkGpu['box'], heightAt: HeightFn): number[][] {
   const lists = LISTS, tile = box.size / TILES;
   for (const l of lists) l.length = 0;
-  const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));
+  const metresPerPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (camera.zoom * Math.max(1, h));
   shapes.forEach((s, k) => {
     reachOf(s, REACH);
     const x0 = REACH[0]!, y0 = REACH[1]!, x1 = REACH[2]!, y1 = REACH[3]!;
     if (s.space === 0) {
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * perPx);
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mpp = Math.max(0.05, v.set(cx, heightAt(cx, cy), -cy).distanceTo(camera.position) * metresPerPx);
       // (A roof's pixels find their tile by the ground behind them, along the ray: as far again as a tall house.)
       const pad = ((s.ink.width ?? 0) / 2 + (s.ink.casing ?? 0) + 2 + (s.ink.glow ? (s.ink.width ?? 0) * 4 : 0)) * mpp * 3 + (s.ink.metres ?? 0) / 2 + (s.kind === KIND.roof ? ROOF_REACH : 0);
       cover(lists, 0, k, (x0 - pad - box.x0) / tile, (y0 - pad - box.y0) / tile, (x1 + pad - box.x0) / tile, (y1 + pad - box.y0) / tile, TILES, TILES);

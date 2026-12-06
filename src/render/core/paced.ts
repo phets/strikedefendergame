@@ -34,11 +34,11 @@ interface Shape {
 /** Makes `normal` the attribute that `make(array)` wraps (a three.js Float32BufferAttribute of 3 a vertex). */
 type NormalAttribute = (array: Float32Array) => unknown;
 
-/** `geo`'s vertex normals as three's computeVertexNormals makes them (each triangle's area-weighted normal summed on its
+/** `geometry`'s vertex normals as three's computeVertexNormals makes them (each triangle's area-weighted normal summed on its
  * corners, then made unit), in pieces of `piece` triangles. */
-export function* vertexNormalsInPieces(geo: Shape, make: NormalAttribute, piece = 20000): Pieces<void> {
-  const p = geo.getAttribute('position')!.array, count = geo.getAttribute('position')!.count, n = new Float32Array(3 * count);
-  const ix = geo.getIndex()?.array, corners = ix ? ix.length : count;
+export function* vertexNormalsInPieces(geometry: Shape, make: NormalAttribute, piece = 20000): Pieces<void> {
+  const p = geometry.getAttribute('position')!.array, count = geometry.getAttribute('position')!.count, n = new Float32Array(3 * count);
+  const ix = geometry.getIndex()?.array, corners = ix ? ix.length : count;
   for (let t = 0; t + 2 < corners; t += 3) {
     const a = ix ? ix[t]! : t, b = ix ? ix[t + 1]! : t + 1, c = ix ? ix[t + 2]! : t + 2;
     const bx = p[3 * b]!, by = p[3 * b + 1]!, bz = p[3 * b + 2]!;
@@ -54,13 +54,13 @@ export function* vertexNormalsInPieces(geo: Shape, make: NormalAttribute, piece 
     n[3 * v]! /= l; n[3 * v + 1]! /= l; n[3 * v + 2]! /= l;
     if (v % (3 * piece) === 3 * piece - 1) yield;
   }
-  geo.setAttribute('normal', make(n));
+  geometry.setAttribute('normal', make(n));
 }
 
-/** `geo`'s bounding sphere as three's computeBoundingSphere makes it (its box's centre, out to its farthest point), in
+/** `geometry`'s bounding sphere as three's computeBoundingSphere makes it (its box's centre, out to its farthest point), in
  * pieces of `piece` points; `make` makes the sphere (a three.js Sphere). */
-export function* boundingSphereInPieces<S>(geo: { getAttribute(name: 'position'): { array: ArrayLike<number>; count: number } | undefined; boundingSphere: S | null }, make: (x: number, y: number, z: number, r: number) => S, piece = 60000): Pieces<void> {
-  const p = geo.getAttribute('position')!.array, count = geo.getAttribute('position')!.count;
+export function* boundingSphereInPieces<S>(geometry: { getAttribute(name: 'position'): { array: ArrayLike<number>; count: number } | undefined; boundingSphere: S | null }, make: (x: number, y: number, z: number, r: number) => S, piece = 60000): Pieces<void> {
+  const p = geometry.getAttribute('position')!.array, count = geometry.getAttribute('position')!.count;
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   for (let v = 0; v < count; v++) {
     const x = p[3 * v]!, y = p[3 * v + 1]!, z = p[3 * v + 2]!;
@@ -74,5 +74,5 @@ export function* boundingSphereInPieces<S>(geo: { getAttribute(name: 'position')
     if (d > far) far = d;
     if (v % piece === piece - 1) yield;
   }
-  geo.boundingSphere = make(cx, cy, cz, count ? Math.sqrt(far) : -1);
+  geometry.boundingSphere = make(cx, cy, cz, count ? Math.sqrt(far) : -1);
 }

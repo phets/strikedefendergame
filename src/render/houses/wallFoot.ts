@@ -16,7 +16,7 @@
 
 import * as THREE from 'three/webgpu';
 import { attribute, fract, mx_noise_float, smoothstep, texture, vec2, vec3, float } from 'three/tsl';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { WallFoot } from './houseTypes';
 import { sharedGeometry } from '../disposeScene';
 import { hideInstance } from '../hideInstance';
@@ -38,7 +38,7 @@ const LIFT = { apron: 0.07, damp: 0.04 } as const;
 
 /** The wall-foot layer over `feet`, on the drawn ground; `roadAt` the distance to the nearest road's edge. */
 export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: HeightFn, roadAt?: (x: number, y: number) => number, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; hide(house: number, isHidden: boolean): void }> {
-  const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group();
+  const gltf = await createGltfLoader().loadAsync(url), group = new THREE.Group();
   const kitMesh = (name: string) => { const n = gltf.scene.getObjectByName(name); return ((n as THREE.Mesh)?.isMesh ? n : n?.getObjectsByProperty('isMesh', true)[0]) as THREE.Mesh | undefined; };
   const sheet = kitMesh('step_1')!.material as THREE.MeshStandardMaterial;
   group.add(await paced(apron(feet, groundAt, roadAt, sheet), step), await paced(dampBand(feet, groundAt), step));
@@ -74,7 +74,7 @@ function place(feet: readonly WallFoot[], groundAt: HeightFn): Record<string, Pl
     (out[name] ??= []).push({ x, y, z: groundAt(x, y), turn: Math.atan2(f.out[0], -f.out[1]) + turn, scale, house: f.house });
   };
   feet.forEach((f, n) => {
-    const numbers = createRng(1985 * 31 + n), rnd = () => numbers.next(), len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), house = f.look === 'house';
+    const numbers = createRng(1985 * 31 + n), random = () => numbers.next(), len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), house = f.look === 'house';
     const nearDoor = (s: number, r: number) => !!f.door && Math.abs(s - f.door.s) < r;
     // The step under the door: one tread to 0.27 m of sill over the ground, two above.
     if (f.door) {
@@ -86,25 +86,25 @@ function place(feet: readonly WallFoot[], groundAt: HeightFn): Record<string, Pl
     const weeds = f.street ? ['weed_grass', 'weed_moss', 'weed_dandelion'] : ['weed_grass', 'weed_grass', 'weed_nettle', 'weed_dandelion', 'weed_moss'];
     // (Set close to the wall, so they lean over the plinth's 3.5 cm and break its edge.)
     for (let s = 0.4; s < len - 0.4; s += 0.9) {
-      if (rnd() > (f.street ? 0.18 : 0.5) || nearDoor(s, 0.9)) continue;
-      put(weeds[Math.floor(rnd() * weeds.length)]!, f, s + (rnd() - 0.5) * 0.5, 0.02 + rnd() * 0.1, (rnd() - 0.5) * 1.2, 0.9 + rnd() * 0.7);
+      if (random() > (f.street ? 0.18 : 0.5) || nearDoor(s, 0.9)) continue;
+      put(weeds[Math.floor(random() * weeds.length)]!, f, s + (random() - 0.5) * 0.5, 0.02 + random() * 0.1, (random() - 0.5) * 1.2, 0.9 + random() * 0.7);
     }
     // Grass tufts at the very foot, one in three spots of 0.5 m (one in six on a street), small.
     for (let s = 0.3; s < len - 0.3; s += 0.5) {
-      if (rnd() > (f.street ? 0.16 : 0.34) || nearDoor(s, 0.7)) continue;
-      put('weed_grass', f, s + (rnd() - 0.5) * 0.3, 0.01 + rnd() * 0.04, (rnd() - 0.5) * 2, 0.9 + rnd() * 0.5);
+      if (random() > (f.street ? 0.16 : 0.34) || nearDoor(s, 0.7)) continue;
+      put('weed_grass', f, s + (random() - 0.5) * 0.3, 0.01 + random() * 0.04, (random() - 0.5) * 2, 0.9 + random() * 0.5);
     }
     if (!house || f.street) return;
     // A shrub on some garden walls (box and lilac in the old town, privet too in the newer streets).
-    if (len >= 4 && rnd() < 0.22) {
-      const kinds = f.oldTown ? ['shrub_box', 'shrub_lilac'] : ['shrub_privet', 'shrub_lilac', 'shrub_box'], kind = kinds[Math.floor(rnd() * kinds.length)]!;
-      const s = 1 + rnd() * (len - 2);
-      if (!nearDoor(s, 1.6)) put(kind, f, s, kind === 'shrub_privet' ? 1.25 : kind === 'shrub_lilac' ? 1.0 : 0.6, (rnd() - 0.5) * 0.6, 0.85 + rnd() * 0.3);
+    if (len >= 4 && random() < 0.22) {
+      const kinds = f.oldTown ? ['shrub_box', 'shrub_lilac'] : ['shrub_privet', 'shrub_lilac', 'shrub_box'], kind = kinds[Math.floor(random() * kinds.length)]!;
+      const s = 1 + random() * (len - 2);
+      if (!nearDoor(s, 1.6)) put(kind, f, s, kind === 'shrub_privet' ? 1.25 : kind === 'shrub_lilac' ? 1.0 : 0.6, (random() - 0.5) * 0.6, 0.85 + random() * 0.3);
     }
     // Ivy on a few walls, a vine on a trellis on a few newer houses' garden walls, near a corner (clear of the door).
-    const r = rnd();
-    if (len >= 4 && r < 0.05) { const s = rnd() < 0.5 ? 1.1 : len - 1.1; if (!nearDoor(s, 1.6)) put('climber_ivy', f, s, 0.045); }
-    else if (len >= 5 && !f.oldTown && r < 0.1) { const s = 1.2 + rnd() * (len - 2.4); if (!nearDoor(s, 1.4)) put('climber_vine', f, s, 0.045); }
+    const r = random();
+    if (len >= 4 && r < 0.05) { const s = random() < 0.5 ? 1.1 : len - 1.1; if (!nearDoor(s, 1.6)) put('climber_ivy', f, s, 0.045); }
+    else if (len >= 5 && !f.oldTown && r < 0.1) { const s = 1.2 + random() * (len - 2.4); if (!nearDoor(s, 1.4)) put('climber_vine', f, s, 0.045); }
   });
   return out;
 }
@@ -112,7 +112,7 @@ function place(feet: readonly WallFoot[], groundAt: HeightFn): Record<string, Pl
 /** A strip along every wall's foot, out to `width(f)` m, sectioned at most every 0.75 m along to follow the ground, lifted
  * `lift` m; per point its metres along and out, and how far across it is (0 at the wall, 1 at its edge). */
 function* footStrip(feet: readonly WallFoot[], groundAt: HeightFn, width: (f: WallFoot) => number, lift: number, extra?: (f: WallFoot) => number[]): Pieces<THREE.BufferGeometry> {
-  const pos: number[] = [], tile: number[] = [], across: number[] = [], more: number[] = [], idx: number[] = [];
+  const pos: number[] = [], tile: number[] = [], across: number[] = [], more: number[] = [], index: number[] = [];
   for (const [k0, f] of feet.entries()) {
     if (k0 % 200 === 199) yield;
     const w = width(f);
@@ -127,18 +127,18 @@ function* footStrip(feet: readonly WallFoot[], groundAt: HeightFn, width: (f: Wa
     }
     // Wound to face up (along × out points down in the area frame).
     const base = pos.length / 3 - 2 * (n + 1);
-    for (let k = 0; k < n; k++) { const v = base + 2 * k; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+    for (let k = 0; k < n; k++) { const v = base + 2 * k; index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-  geo.setAttribute('aTile', new THREE.Float32BufferAttribute(tile, 2));
-  geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
-  if (extra) geo.setAttribute('aRegion', new THREE.Float32BufferAttribute(more, 4));
-  geo.setIndex(idx);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute('aTile', new THREE.Float32BufferAttribute(tile, 2));
+  geometry.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
+  if (extra) geometry.setAttribute('aRegion', new THREE.Float32BufferAttribute(more, 4));
+  geometry.setIndex(index);
   yield;
-  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
-  return geo;
+  yield* boundingSphereInPieces(geometry, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
+  return geometry;
 }
 
 /** The apron: gravel, or an old-town street front's slabs, on the kit's atlas. */
@@ -150,29 +150,29 @@ function* apron(feet: readonly WallFoot[], groundAt: HeightFn, roadAt: ((x: numb
     return Math.min(PAVEMENT, (roadAt ? roadAt(mx, my) : PAVEMENT + ROAD_ROOM) - ROAD_ROOM);
   };
   const region = (f: WallFoot) => { const r = paved(f) ? REGION.slabs : REGION.gravel; return [...r.uv.slice(0, 2), r.uv[2] - r.uv[0], r.metres]; };
-  const geo = yield* footStrip(feet, groundAt, width, LIFT.apron, region);
+  const geometry = yield* footStrip(feet, groundAt, width, LIFT.apron, region);
   const reg = attribute<'vec4'>('aRegion', 'vec4'), t = attribute<'vec2'>('aTile', 'vec2'), across = attribute<'float'>('aAcross', 'float');
   const flat = vec2(reg.x.add(t.x.div(reg.w).mul(reg.z)), reg.y.add(t.y.div(reg.w).mul(reg.z)));
   const uv = vec2(reg.x.add(fract(t.x.div(reg.w)).mul(reg.z)), reg.y.add(fract(t.y.div(reg.w)).mul(reg.z)));
   const sample = (tex: THREE.Texture) => texture(tex, uv).grad(flat.dFdx(), flat.dFdy());
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaHash: true });
-  mat.colorNode = sample(sheet.map!).rgb.mul(APRON_TONE).mul(float(1).sub(float(1).sub(smoothstep(0, 0.45, across)).mul(APRON_DAMP)));
-  mat.roughnessNode = sheet.roughnessMap ? sample(sheet.roughnessMap).g : float(0.9);
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaHash: true });
+  material.colorNode = sample(sheet.map!).rgb.mul(APRON_TONE).mul(float(1).sub(float(1).sub(smoothstep(0, 0.45, across)).mul(APRON_DAMP)));
+  material.roughnessNode = sheet.roughnessMap ? sample(sheet.roughnessMap).g : float(0.9);
   // Its outer edge ragged: grass creeping in, stones spilt out.
   const ragged = mx_noise_float(vec3(t.x.mul(2.3), t.y.mul(2.3), 7)).mul(0.22);
-  mat.opacityNode = float(1).sub(smoothstep(0.45, 0.9, across.add(ragged)));
-  const mesh = new THREE.Mesh(geo, mat);
+  material.opacityNode = float(1).sub(smoothstep(0.45, 0.9, across.add(ragged)));
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;
 }
 
 /** The damp band: the ground darkened from the wall's foot out, fading to nothing at DAMP m. */
 function* dampBand(feet: readonly WallFoot[], groundAt: HeightFn): Pieces<THREE.Mesh> {
-  const geo = yield* footStrip(feet, groundAt, () => DAMP, LIFT.damp), across = attribute<'float'>('aAcross', 'float');
+  const geometry = yield* footStrip(feet, groundAt, () => DAMP, LIFT.damp), across = attribute<'float'>('aAcross', 'float');
   // Damp soil, alpha-hashed over the ground (TRAA resolves the dither into a soft fade), lit as the ground is.
-  const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 1, alphaHash: true, color: new THREE.Color(DAMP_SOIL[0], DAMP_SOIL[1], DAMP_SOIL[2]).convertSRGBToLinear() });
-  mat.opacityNode = float(1).sub(smoothstep(0, 1, across)).pow(1.6).mul(DAMP_DARK);
-  const mesh = new THREE.Mesh(geo, mat);
+  const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 1, alphaHash: true, color: new THREE.Color(DAMP_SOIL[0], DAMP_SOIL[1], DAMP_SOIL[2]).convertSRGBToLinear() });
+  material.opacityNode = float(1).sub(smoothstep(0, 1, across)).pow(1.6).mul(DAMP_DARK);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;
 }

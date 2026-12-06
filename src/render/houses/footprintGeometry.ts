@@ -58,14 +58,14 @@ function inRing(r: ArrayLike<number>, x: number, y: number): boolean {
 }
 
 /** The cell of the wings' cover, m; the least a wing covers, m²; how much of the outline the wings must cover. */
-const CELL = 0.5, WING_MIN = 12, WING_COVER = 0.88;
+const CELL_M = 0.5, WING_MIN_M2 = 12, WING_COVER = 0.88;
 
 /** An outline that is not one rectangle (an L, a T, a farm's U) as up to four rectangles, each built as its own wing
  * with its own roof (their roofs meet as real wings' do): the outline rasterised in its oriented box's frame, the
- * largest rectangle of inside cells taken, then the next, while they add WING_MIN m²; null if they cover less than
+ * largest rectangle of inside cells taken, then the next, while they add WING_MIN_M2 m²; null if they cover less than
  * WING_COVER of it (then it keeps its outline under a flat roof). */
 export function wings(r: ArrayLike<number>, box: ReturnType<typeof orientedBox>): ReturnType<typeof orientedBox>[] | null {
-  const { cx, cy, ux, uy } = box, nx = Math.max(1, Math.round(box.length / CELL)), ny = Math.max(1, Math.round(box.width / CELL));
+  const { cx, cy, ux, uy } = box, nx = Math.max(1, Math.round(box.length / CELL_M)), ny = Math.max(1, Math.round(box.width / CELL_M));
   if (nx * ny > 40000) return null;
   const sx = box.length / nx, sy = box.width / ny, m = r.length / 2, inside = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -81,7 +81,7 @@ export function wings(r: ArrayLike<number>, box: ReturnType<typeof orientedBox>)
   let covered = 0;
   while (out.length < 4) {
     const best = largestRect(inside, nx, ny);
-    if (best.area * sx * sy < WING_MIN) break;
+    if (best.area * sx * sy < WING_MIN_M2) break;
     for (let j = best.j0; j <= best.j1; j++) for (let i = best.i0; i <= best.i1; i++) inside[j * nx + i] = 2;
     covered += best.area;
     const a = -box.length / 2 + ((best.i0 + best.i1 + 1) / 2) * sx, b = -box.width / 2 + ((best.j0 + best.j1 + 1) / 2) * sy;
@@ -117,8 +117,8 @@ export function cross(a: number[], b: number[]): number[] {
 
 /** A simple polygon's triangles by ear clipping (indices into its points). */
 export function earcut(r: ArrayLike<number>): number[] {
-  const m = r.length / 2, { ccw } = ringArea(r), idx = [...Array(m).keys()];
-  if (!ccw) idx.reverse();
+  const m = r.length / 2, { ccw } = ringArea(r), index = [...Array(m).keys()];
+  if (!ccw) index.reverse();
   const out: number[] = [], X = (i: number) => r[2 * i]!, Y = (i: number) => r[2 * i + 1]!;
   const convex = (a: number, b: number, c: number) => (X(b) - X(a)) * (Y(c) - Y(a)) - (X(c) - X(a)) * (Y(b) - Y(a)) > 1e-9;
   const inside = (p: number, a: number, b: number, c: number) => {
@@ -127,18 +127,18 @@ export function earcut(r: ArrayLike<number>): number[] {
     return d1 >= 0 && d2 >= 0 && d3 >= 0;
   };
   let guard = 0;
-  while (idx.length > 3 && guard++ < m * m) {
+  while (index.length > 3 && guard++ < m * m) {
     let cut = false;
-    for (let k = 0; k < idx.length; k++) {
-      const a = idx[(k + idx.length - 1) % idx.length]!, b = idx[k]!, c = idx[(k + 1) % idx.length]!;
-      if (!convex(a, b, c) || idx.some(p => p !== a && p !== b && p !== c && inside(p, a, b, c))) continue;
+    for (let k = 0; k < index.length; k++) {
+      const a = index[(k + index.length - 1) % index.length]!, b = index[k]!, c = index[(k + 1) % index.length]!;
+      if (!convex(a, b, c) || index.some(p => p !== a && p !== b && p !== c && inside(p, a, b, c))) continue;
       out.push(a, b, c);
-      idx.splice(k, 1);
+      index.splice(k, 1);
       cut = true;
       break;
     }
     if (!cut) break;
   }
-  if (idx.length === 3) out.push(idx[0]!, idx[1]!, idx[2]!);
+  if (index.length === 3) out.push(index[0]!, index[1]!, index[2]!);
   return out;
 }

@@ -72,14 +72,14 @@ function panelGeometry(): THREE.BufferGeometry {
 }
 
 /** The panels: added to `scene`, laid each frame; `surfaceAt` the drawn ground. */
-export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
-  const geo = panelGeometry();
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+export function createRecognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
+  const geometry = panelGeometry();
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
   const tint = attribute<'vec3'>('aTint', 'vec3');
-  mat.colorNode = tint;
+  material.colorNode = tint;
   // (Fluorescent: the cloth gives off some of its own colour; the pegs nothing.)
-  mat.emissiveNode = tint.mul(GLOW).mul(step(0.3, tint.x));
-  const mesh = new THREE.InstancedMesh(geo, mat, MAX);
+  material.emissiveNode = tint.mul(GLOW).mul(step(0.3, tint.x));
+  const mesh = new THREE.InstancedMesh(geometry, material, MAX);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -87,22 +87,22 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
   scene.add(mesh);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   /** Lays panel `n` at (x, y, z) along `heading` (rad, clockwise from north), its least length `px` on the screen. */
-  const lay = (n: number, x: number, y: number, z: number, heading: number, px: number, perPx: number, least = 1) => {
-    const k = Math.max(least, (px * Math.min(perPx, FAR_M_PX)) / PANEL.length);
+  const lay = (n: number, x: number, y: number, z: number, heading: number, px: number, metresPerPx: number, least = 1) => {
+    const k = Math.max(least, (px * Math.min(metresPerPx, FAR_M_PX)) / PANEL.length);
     // (+X along the panel: turned to lie across a heading.)
     q.setFromAxisAngle(up, -heading);
     mesh.setMatrixAt(n, m.compose(p.set(x, z, -y), q, s.setScalar(k)));
   };
   return {
-    /** The panels for this frame: across each empty position's entrance, on each of our vehicles' decks (`perPx` the
+    /** The panels for this frame: across each empty position's entrance, on each of our vehicles' decks (`metresPerPx` the
      * metres a screen pixel covers at a point; `deckOf` where a vehicle's model has its place for the panel). */
-    update(prepared: readonly PreparedPose[], units: readonly UnitPose[], perPx: MetresPerPx, deckOf?: (u: UnitPose) => { x: number; y: number; z: number } | null) {
+    update(prepared: readonly PreparedPose[], units: readonly UnitPose[], metresPerPx: MetresPerPx, deckOf?: (u: UnitPose) => { x: number; y: number; z: number } | null) {
       let n = 0;
       for (const sp of prepared) {
         if (!sp.isEmpty || n >= MAX) continue;
         // Behind its middle (its entrance faces away from its heading), across the way in.
         const x = sp.x - Math.sin(sp.heading) * ENTRANCE, y = sp.y - Math.cos(sp.heading) * ENTRANCE, z = surfaceAt(x, y);
-        lay(n++, x, y, z, sp.heading, SPOT_PX, perPx(x, y, z));
+        lay(n++, x, y, z, sp.heading, SPOT_PX, metresPerPx(x, y, z));
       }
       for (const u of units) {
         if (u.side !== 'ours' || u.health <= 0 || n >= MAX) continue;
@@ -110,7 +110,7 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
         // deck's height over the drawn ground the vehicle stands on.
         const at = deckOf?.(u), x = at?.x ?? u.x, y = at?.y ?? u.y, z = at?.z ?? surfaceAt(u.x, u.y) + DECK_PER_BODY * u.body;
         // (Its long side across the hull, as 3D MODELS gives it: the same turn as a spot's, across its way in.)
-        lay(n++, x, y, z, u.heading, DECK_PX, perPx(x, y, z), (DECK_SHARE * LENGTH_PER_BODY * u.body) / PANEL.length);
+        lay(n++, x, y, z, u.heading, DECK_PX, metresPerPx(x, y, z), (DECK_SHARE * LENGTH_PER_BODY * u.body) / PANEL.length);
       }
       mesh.count = n;
       // (All of it sent: a mesh of up to MAX instances keeps its matrices in a uniform buffer, which three fills from
@@ -118,6 +118,6 @@ export function recognitionPanels(scene: THREE.Scene, surfaceAt: HeightFn) {
       mesh.instanceMatrix.clearUpdateRanges();
       mesh.instanceMatrix.needsUpdate = true;
     },
-    dispose() { scene.remove(mesh); geo.dispose(); mat.dispose(); mesh.dispose(); },
+    dispose() { scene.remove(mesh); geometry.dispose(); material.dispose(); mesh.dispose(); },
   };
 }

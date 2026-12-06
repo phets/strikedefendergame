@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { flightFx } from '../src/render/units/flightFx';
+import { createFlightFx } from '../src/render/units/flightFx';
 import type { Snapshot } from '../src/contract/snapshot';
 
 /** A streak's matrix as flightFx made it before 2026-11-30 (Vector3s and makeBasis): the numbers must not change. */
@@ -20,7 +20,7 @@ function oldStreak(p: { x: number; y: number; z: number }, q: { x: number; y: nu
 
 describe('flightFx', () => {
   it('lays a gun\'s tracer streaks with the same matrices as before', () => {
-    const scene = new THREE.Scene(), fx = flightFx(scene, () => 0), camera = new THREE.PerspectiveCamera(40, 1.6, 1, 1e5);
+    const scene = new THREE.Scene(), fx = createFlightFx(scene, () => 0), camera = new THREE.PerspectiveCamera(40, 1.6, 1, 1e5);
     camera.position.set(300, 900, 400);
     const gun = { from: { x: 10, y: 20, z: 5 }, to: { x: 900, y: -300, z: 400 } };
     const s = { clock: { time: 12.25 }, missiles: [], aircraft: [], aaGuns: [gun], aaMissiles: [] } as unknown as Snapshot;

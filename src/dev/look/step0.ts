@@ -34,14 +34,14 @@ function seeded(seed: number): () => number {
 
 /** The forest: TREES cones scattered in clumps over the patch, each its own size and turn. */
 function forest(): THREE.InstancedMesh {
-  const geo = new THREE.ConeGeometry(3, 14, 6, 1).translate(0, 7, 0), mat = new THREE.MeshStandardMaterial({ color: 0x2f4a26, roughness: 0.9 });
-  const mesh = new THREE.InstancedMesh(geo, mat, TREES), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  const rnd = seeded(7);
+  const geometry = new THREE.ConeGeometry(3, 14, 6, 1).translate(0, 7, 0), material = new THREE.MeshStandardMaterial({ color: 0x2f4a26, roughness: 0.9 });
+  const mesh = new THREE.InstancedMesh(geometry, material, TREES), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const random = seeded(7);
   for (let i = 0; i < TREES; i++) {
     const cx = (Math.floor(i / 2000) % 22) / 22, cz = Math.floor(i / 44000) / 23;
-    p.set((cx + rnd() * 0.06 - 0.5) * SIDE, 0, (cz + rnd() * 0.06 - 0.5) * SIDE);
-    const k = 0.6 + rnd() * 0.6;
-    mesh.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rnd() * 6.28), s.set(k, k, k)));
+    p.set((cx + random() * 0.06 - 0.5) * SIDE, 0, (cz + random() * 0.06 - 0.5) * SIDE);
+    const k = 0.6 + random() * 0.6;
+    mesh.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, random() * 6.28), s.set(k, k, k)));
   }
   mesh.castShadow = true;
   mesh.receiveShadow = true;

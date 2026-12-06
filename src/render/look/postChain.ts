@@ -27,14 +27,14 @@ import { glareOf, glowOutput } from './glare';
 import type { MarkGpu } from '../marks/markLayer';
 import { marksOver, type MarkUniforms } from '../marks/markNode';
 import { hasFlag, tuned } from '../core/flags';
-import { postMood } from './postMood';
+import { createPostMood } from './postMood';
 import { mirrored } from './waterMirror';
 
-/** GTAO's reach, m, and its share of the picture: 6 m and 80 % (the village study's C, the owner's pick of 2026-12-02:
- * the houses' feet and the gaps between them read from the battle camera; 2.5 m, 60 % found little from 150 m up). */
+/** GTAO's reach, m, and its share of the picture: 6 m and 80 %, so the houses' feet and the gaps between them read
+ * from the battle camera (2.5 m, 60 % found little from 150 m up). */
 const AO = { radius: 6, share: 0.8 } as const;
-/** GTAO's picture size, a share of the canvas's: half (G3, 2026-12-05: about a quarter of its cost; TRAA smooths the
- * coarser shade, and the shade is soft at 6 m anyway). */
+/** GTAO's picture size, a share of the canvas's: half (about a quarter of its cost; TRAA smooths the coarser shade,
+ * and the shade is soft at 6 m anyway). */
 const AO_SCALE = 0.5;
 
 /** Whether `material` writes its normal for GTAO (dayPost): whatever writes depth does; a transparent effect drawn
@@ -46,14 +46,14 @@ export function writesNormal(material: Pick<THREE.Material, 'transparent' | 'dep
 /** The day's post chain: the scene with its normals and motion, GTAO, the grade (saturation, contrast round mid-grey),
  * TRAA; the picture's mood (`setMood`: paused, hit); then `overlay` (the panes standing over the world,
  * src/render/cards) laid over it by its alpha, untouched by the haze, the occlusion, TRAA and the mood; AgX at the end.
- * `marks` (src/render/marks) are laid on the finished picture after AgX, in the screen's colours (the owner's AAA
- * standard: crisp, in their exact colours, running or paused), hidden by the world by its depth, under the overlay. */
+ * `marks` (src/render/marks) are laid on the finished picture after AgX, in the screen's colours (crisp, in their
+ * exact colours, running or paused), hidden by the world by its depth, under the overlay. */
 export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, overlay?: { scene: THREE.Scene; camera: THREE.Camera }, marks?: { gpu: MarkGpu; u: MarkUniforms }): { render(): Promise<void>; configure(o: { ao: boolean; traa: boolean; sharpen?: boolean; fxaa?: boolean }): void; setMood(paused: number, hit: number, graded?: number, dip?: number): void; setScale(scale: number): void; dispose(): void; readonly output: { readonly node: THREE.Node | null; readonly transformed: boolean } } {
   const pipeline = new THREE.RenderPipeline(renderer);
   // (AgX and the screen's colour space applied in the last pass by `screen`, so the marks are laid after them.)
   pipeline.outputColorTransform = false;
   // The picture's mood (postMood.ts): paused, hit, the console style's grade and a flash's dip.
-  const mood = postMood();
+  const mood = createPostMood();
   // (The overlay's pass clears to nothing, so its colour comes premultiplied by its alpha.)
   const uiPass = overlay ? pass(overlay.scene, overlay.camera) : null, ui = uiPass ? uiPass.getTextureNode('output') : null;
   /** The grade: richer colour, and contrast round mid-grey (0.18 linear). The contrast is a power round mid-grey, so it
@@ -64,15 +64,14 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const scenePass = pass(scene, camera);
   // (No velocity written by the scene: with it three keeps every instanced mesh's previous matrices, copying and
   // sending the whole of each buffer every frame, used or not: about 9 MB a frame and seconds of slow frames when the
-  // woods' lists were made again (the Architect's camera jump to the aircraft). TRAA reprojects by the camera's own
+  // woods' lists were made again (a camera jump). TRAA reprojects by the camera's own
   // motion instead, from the depth: what moves on its own (the aircraft, the vehicles, the smoke) is held by TRAA's
   // clamp to its neighbourhood.)
   // (The normals for GTAO only from what writes the depth GTAO reads with them: a transparent effect drawn without
   // depth (the smoke's puffs, the debris' trails, the dust, the glows) writes nothing there, so what is behind it keeps
   // its own (the attachment blended as the material is, a zero adding nothing). Unblended, as three leaves every
   // attachment but `output`, each puff's quad wrote its own facing normal over its whole square, seen or not, and GTAO
-  // (half-size: the trails' stepped strips) lit that square out of the far water's shade: the owner's "a square area
-  // around the smoke that is brighter than its surroundings", 2026-11-29. A transparent layer that writes depth (the
+  // (half-size: the trails' stepped strips) lit that square out of the far water's shade. A transparent layer that writes depth (the
   // far ground's water and fields, farGround.ts) keeps writing its normal: left out, the lake behind the town lit up in
   // a wedge of its own.)
   const normal = Fn(({ material }: { material: THREE.Material }) => (writesNormal(material) ? vec4(normalView, 1) : vec4(0)));
@@ -115,8 +114,8 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
   const over = (world: THREE.Node<'vec4'> | THREE.Node<'vec3'>) => (ui ? vec4((world as THREE.Node<'vec4'>).rgb.mul(float(1).sub(ui.a)).add(ui.rgb), 1) : world);
   /** The finished picture on the screen: `world` with the overlay over it, AgX and the screen's colour space; the marks
    * (src/render/marks: the call's lane and path, the countdown, the threat signs) laid between the two after AgX, in
-   * their own colours, untouched by the grade, the drain and the tone map (the owner's AAA standard, 2026-11-29: the
-   * countdown's amber read brown, the path grey-green while paused, the threat red salmon), still hidden by the world
+   * their own colours, untouched by the grade, the drain and the tone map (else the countdown's amber reads brown, the
+   * path grey-green while paused, the threat red salmon), still hidden by the world
    * through the scene's depth `d` (drawn at `scale` of the canvas). The overlay (the watch, the shelf) stays in front:
    * the marks' change to the picture weighed by what the overlay leaves of it. */
   const screen = (world: THREE.Node<'vec4'>, d: THREE.Node | null, scale: THREE.Node<'float'>, isFull: boolean): THREE.Node<'vec4'> => {
@@ -126,11 +125,11 @@ export function dayPost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, came
     if (!marks || !d) return shown;
     const bareToned = (renderOutput(world) as unknown as THREE.Node<'vec4'>).rgb;
     const bare = ui ? (isFull ? glare.recolour(bareToned) : bareToned) : shown.rgb, marked = marksOver(marks.gpu, marks.u, bare, d as THREE.TextureNode, scale);
-    // The marks in the world's own screen effects (the owner's ruling, 2026-11-30: "part of the 3D world, so they get
-    // blurred, darkened and vignetted like the rest of it"): their change to the picture drawn to a target of its own,
+    // The marks in the world's own screen effects (part of the 3D world: blurred, darkened and vignetted like the rest
+    // of it): their change to the picture drawn to a target of its own,
     // blurred by the tilt-shift's own taps and radius (battleLook.ts), darkened by the lamp's pool and the mood's
     // darkening, then laid on after AgX: their colours stay the screen's own where they are in focus and lit, clear of
-    // the grade's wash-out (#302: the amber read brown through AgX, the path grey-green through the pause's drain).
+    // the grade's wash-out (the amber reads brown through AgX, the path grey-green through the pause's drain).
     // (A darkening of linear light shows weaker after AgX: its factor to the power 0.6, about the curve's slope there.)
     const change = marked.sub(bare), shade = mood.shade().mul(BATTLE_LOOK === 'painted' ? lampPool() : float(1)).pow(0.6);
     let laid: THREE.Node<'vec3'> = change.mul(shade);

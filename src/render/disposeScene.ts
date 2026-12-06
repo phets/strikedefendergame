@@ -43,7 +43,7 @@ export function disposeScene(scene: THREE.Object3D, extra: readonly Freeable[] =
   for (const o of objects) {
     const m = o as THREE.Mesh, light = o as THREE.DirectionalLight;
     if (m.geometry) geometries.add(m.geometry);
-    for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) { materials.add(mat); texturesOf(mat, textures, seen, 200, buffers); }
+    for (const material of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) { materials.add(material); texturesOf(material, textures, seen, 200, buffers); }
     const inst = o as THREE.InstancedMesh;
     if (inst.isInstancedMesh) { buffers.add(inst.instanceMatrix); if (inst.instanceColor) buffers.add(inst.instanceColor); }
     if (light.isLight) {
@@ -60,7 +60,7 @@ export function disposeScene(scene: THREE.Object3D, extra: readonly Freeable[] =
     (o as unknown as Partial<Freeable>).dispose?.();
   }
   for (const g of geometries) g.dispose();
-  for (const mat of materials) mat.dispose();
+  for (const material of materials) material.dispose();
   // (A render target's texture freed with its target: the texture alone leaves the target's depth and its own entry.)
   for (const t of textures) { (t as THREE.Texture & { renderTarget?: Freeable }).renderTarget?.dispose(); t.dispose(); }
   for (const e of extra) e.dispose();
@@ -92,7 +92,7 @@ export function texturesInScene(scene: THREE.Object3D): THREE.Texture[] {
   const textures = new Set<THREE.Texture>(), seen = new Set<unknown>();
   scene.traverse(o => {
     const m = (o as THREE.Mesh).material;
-    for (const mat of Array.isArray(m) ? m : m ? [m] : []) texturesOf(mat, textures, seen);
+    for (const material of Array.isArray(m) ? m : m ? [m] : []) texturesOf(material, textures, seen);
   });
   return [...textures];
 }

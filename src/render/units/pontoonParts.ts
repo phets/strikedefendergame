@@ -21,19 +21,19 @@ interface Part { size: [number, number, number]; at: [number, number, number]; s
 
 /** `parts` merged into one geometry, each one's shade its vertices' colour. */
 function merged(parts: readonly Part[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], v = new THREE.Vector3();
+  const pos: number[] = [], nor: number[] = [], colour: number[] = [], v = new THREE.Vector3();
   for (const part of parts) {
     const g = new THREE.BoxGeometry(...part.size).toNonIndexed(), gp = g.getAttribute('position');
     for (let i = 0; i < gp.count; i++) { v.fromBufferAttribute(gp, i); part.shape?.(v); gp.setXYZ(i, v.x + part.at[0], v.y + part.at[1], v.z + part.at[2]); }
     g.computeVertexNormals();
     const gn = g.getAttribute('normal');
-    for (let i = 0; i < gp.count; i++) { pos.push(gp.getX(i), gp.getY(i), gp.getZ(i)); nor.push(gn.getX(i), gn.getY(i), gn.getZ(i)); col.push(part.shade, part.shade, part.shade); }
+    for (let i = 0; i < gp.count; i++) { pos.push(gp.getX(i), gp.getY(i), gp.getZ(i)); nor.push(gn.getX(i), gn.getY(i), gn.getZ(i)); colour.push(part.shade, part.shade, part.shade); }
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
   return out;
 }
 
@@ -69,7 +69,7 @@ export function foamGeometry(): THREE.BufferGeometry {
 export function mattingGeometry(track: readonly (readonly [number, number])[], heightAt: HeightFn, width = 7): THREE.BufferGeometry {
   const pts = [...track], [a, b] = [pts[pts.length - 2] ?? pts[0]!, pts[pts.length - 1]!], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   pts.push([b[0] + ((b[0] - a[0]) / len) * 3, b[1] + ((b[1] - a[1]) / len) * 3]);
-  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const pos: number[] = [], colour: number[] = [], index: number[] = [];
   let along = 0;
   pts.forEach((p, k) => {
     const q = pts[Math.min(k + 1, pts.length - 1)]!, o = pts[Math.max(k - 1, 0)]!, dx = q[0] - o[0], dy = q[1] - o[1], n = Math.hypot(dx, dy) || 1;
@@ -78,14 +78,14 @@ export function mattingGeometry(track: readonly (readonly [number, number])[], h
     for (const side of [-1, 1]) {
       const x = p[0] - (dy / n) * side * width / 2, y = p[1] + (dx / n) * side * width / 2;
       pos.push(x, heightAt(x, y) + 0.08, -y);
-      col.push(shade, shade, shade);
+      colour.push(shade, shade, shade);
     }
-    if (k) idx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
+    if (k) index.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }

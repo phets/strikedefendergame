@@ -114,19 +114,19 @@ let sky: SkyNode | null = null;
 
 /** `src` (a packed aircraft's material: its albedo, normal and ORM maps) as painted metal under the day's sky (SkyNode). */
 export function aircraftSkin(src: THREE.MeshStandardMaterial): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, envMapIntensity: SKIN.env });
-  mat.envNode = sky ??= new SkyNode();
-  mat.name = src.name;
+  const material = new THREE.MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, aoMap: src.aoMap, envMapIntensity: SKIN.env });
+  material.envNode = sky ??= new SkyNode();
+  material.name = src.name;
   const orm = src.roughnessMap ?? src.metalnessMap;
   if (orm) {
     const t = texture(orm);
-    mat.roughnessNode = t.g.mul(SKIN.smooth).max(SKIN.leastRough);
-    mat.metalnessNode = t.b.max(SKIN.metal);
+    material.roughnessNode = t.g.mul(SKIN.smooth).max(SKIN.leastRough);
+    material.metalnessNode = t.b.max(SKIN.metal);
   } else {
-    mat.roughness = 0.5;
-    mat.metalness = SKIN.metal;
+    material.roughness = 0.5;
+    material.metalness = SKIN.metal;
   }
-  return mat;
+  return material;
 }
 
 /** A blended material of a model (the F-16's glass canopy, `f16_glass`) given the sky probe, kept otherwise as the model

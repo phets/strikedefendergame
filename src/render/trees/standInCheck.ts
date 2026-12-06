@@ -31,8 +31,8 @@ export function outlineAgreement(a: Uint8Array, b: Uint8Array, size: number): { 
 /** Tree `f`'s near level and its stand-in `standIn` (one instance, at the origin, its own size), each drawn alone by
  * `renderer` from the camera of the stand-in's picture (`width` by `height` m), their outlines compared. */
 export async function standInAgreement(renderer: THREE.WebGPURenderer, f: TreeFile, standIn: THREE.Object3D, size: { width: number; height: number }): Promise<{ upright: number; flipped: number }> {
-  const cam = new THREE.OrthographicCamera(-size.width / 2, size.width / 2, size.height, 0, -100, 100);
-  cam.position.set(0, 0, 50);
+  const camera = new THREE.OrthographicCamera(-size.width / 2, size.width / 2, size.height, 0, -100, 100);
+  camera.position.set(0, 0, 50);
   const rt = new THREE.RenderTarget(SIZE, SIZE, { type: THREE.UnsignedByteType });
   const was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   const draw = async (o: THREE.Object3D) => {
@@ -40,7 +40,7 @@ export async function standInAgreement(renderer: THREE.WebGPURenderer, f: TreeFi
     scene.add(o, new THREE.HemisphereLight(0xffffff, 0x404040, 2));
     renderer.setRenderTarget(rt);
     renderer.setClearColor(0x000000, 0);
-    await renderer.renderAsync(scene, cam);
+    await renderer.renderAsync(scene, camera);
     return new Uint8Array((await renderer.readRenderTargetPixelsAsync(rt, 0, 0, SIZE, SIZE)) as Uint8Array);
   };
   const tree = new THREE.Group();

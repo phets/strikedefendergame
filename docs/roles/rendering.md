@@ -45,6 +45,19 @@ This game is WebGPU (HOUSE-RULES 0).
 
 ## Current state (2026-11-30)
 
+- **Wave 4 of the code review, the render names lane** (`look/w4-render-names`, 2026-12-06; names and comments only,
+  the game the same). `docs/GLOSSARY.md` lists the few short names allowed (`dpr`, `gfx`, `ctx`, `uv`, `id`, `x y z`,
+  `i j k n`); `cam`, `geo`, `mat`, `rnd`, `idx`, `col`, `pc` are spelled out in `src/render`, `src/rules`,
+  `src/area`, `src/dev`; the layer factories are `create*` (`createSmoke`, `createBooms`, ...; the battle's rig
+  `createBattleCameraRig`; `ktx2Loader` stays a noun, the one shared loader); `dt` is `dtS`, `perPx` `metresPerPx`.
+  **How:** every rename by the TypeScript language service, declaration by declaration, each checked for a name it
+  would shadow or be shadowed by (the script: the lead's notes, `w4-render/rename.mjs`); never a text replacement.
+  **Traps:** a `vi.mock` factory's keys and a `window.__*` hook's method names are strings the service does not
+  follow (two tests' `gltfLoader` mock, tools/fxBench.mjs's `__fx.cam`); a word mapped blindly can be wrong (`col` was
+  a column twice). **Left:** `CameraState`'s `az`, `el`, `dist` (15 shot tools write them through `lookFrom`; one PR
+  with those tools); one-letter parameters on the rules' exports (`s`, `b`, `v`); `pos`, `dir`, `len`; history
+  comments in the files past the 18 most-commented.
+
 - **Wave 3 of the code review, the look lane** (`look/w3-look-cleanup`, 2026-12-06; the review's R3, R5, R11, R14,
   R16 to R21; pure refactors, the game the same). Where things live now:
   - `src/render/core/`: the look's foundation, read across src/render and by the game: `ktx2`, `paced`, `sun`

@@ -33,7 +33,7 @@ describe('landmark bakes', () => {
 
 describe('landmarks over the buildings the village leaves out', () => {
   it('give a rules blow on the church\'s building to the church, and leave every drawn house its own', async () => {
-    const { landmarksOver, landmarkFalls } = await import('../../src/render/destruction/landmarkFall');
+    const { landmarksOver, createLandmarkFalls } = await import('../../src/render/destruction/landmarkFall');
     const THREE = await import('three/webgpu');
     // (Three buildings: 0 a house the village draws, 1 under the church (left out), 2 far from any landmark.)
     const square = (x: number, y: number) => [x - 5, y - 5, x + 5, y - 5, x + 5, y + 5, x - 5, y + 5];
@@ -44,7 +44,7 @@ describe('landmarks over the buildings the village leaves out', () => {
     const church = new THREE.Group();
     church.add(new THREE.Mesh(new THREE.BoxGeometry(10, 20, 10)));
     church.position.set(100, 0, 0);
-    const falls = landmarkFalls([{ name: 'church', object: church }], () => 0);
+    const falls = createLandmarkFalls([{ name: 'church', object: church }], () => 0);
     expect(falls.fall(over.get(1)!, 12)).toBe(true);
     falls.update(12 + 10);
     expect(church.visible).toBe(false);

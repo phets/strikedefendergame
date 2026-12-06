@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { Balance } from '../src/rules/spec';
 import { newProgress, parseProgress, type Progress } from '../src/rules/progress';
-import { buyNode, owning, PATH_NODES, refit, stateOf, treeViewOf, withNode, withTrees, type UnitTree } from '../src/rules/trees';
+import { buyNode, owning, PATH_NODES, refit, treeStateOf, treeViewOf, withNode, withTrees, type UnitTree } from '../src/rules/trees';
 import { TREES } from '../src/missions';
 
 const SHIPPED = balance as unknown as Balance;
@@ -23,7 +23,7 @@ const T: UnitTree = {
   ],
 };
 const rich = (n = 5000): Progress => ({ ...newProgress(['hog']), currency: n });
-const states = (g: Progress) => treeViewOf(T, stateOf(g, T), g.currency);
+const states = (g: Progress) => treeViewOf(T, treeStateOf(g, T), g.currency);
 
 describe('the unit upgrade trees', () => {
   it('the standard first: no path node can be bought before it, whichever path is asked', () => {
@@ -31,7 +31,7 @@ describe('the unit upgrade trees', () => {
     expect(v.standard).toMatchObject({ state: 'next', canPay: true });
     expect(v.paths.flatMap(p => p.nodes.map(n => n.state))).toEqual(['locked', 'locked', 'locked', 'locked']);
     const after = buyNode(g, T, 'b');
-    expect(stateOf(after, T)).toEqual({ standard: true, path: null, depth: 0 });
+    expect(treeStateOf(after, T)).toEqual({ standard: true, path: null, depth: 0 });
     expect(after.currency).toBe(5000 - 100);
   });
 
@@ -58,7 +58,7 @@ describe('the unit upgrade trees', () => {
     expect(v.paths[0]!.nodes[1]).toMatchObject({ state: 'next', canPay: false });
     expect(v.refit).toEqual({ to: 'b', price: 250, canPay: true });
     expect(buyNode(g, T, 'a')).toBe(g);
-    expect(treeViewOf(T, stateOf(g, T), 249).refit!.canPay).toBe(false);
+    expect(treeViewOf(T, treeStateOf(g, T), 249).refit!.canPay).toBe(false);
     expect(states(rich()).refit).toBeNull();
   });
 
@@ -67,7 +67,7 @@ describe('the unit upgrade trees', () => {
     const before = g.currency;
     expect(states(g).refit).toEqual({ to: 'b', price: 250, canPay: true });
     g = refit(g, T);
-    expect(stateOf(g, T)).toEqual({ standard: true, path: 'b', depth: 1 });
+    expect(treeStateOf(g, T)).toEqual({ standard: true, path: 'b', depth: 1 });
     expect(g.currency).toBe(before - 250);
     let v = states(g);
     expect(v.paths[0]!.nodes.map(n => n.state)).toEqual(['closed', 'closed']);
@@ -77,7 +77,7 @@ describe('the unit upgrade trees', () => {
     v = states(g);
     expect(v.paths[1]!.nodes.map(n => n.state)).toEqual(['owned', 'owned']);
     const back = refit(g, T);
-    expect(stateOf(back, T)).toEqual({ standard: true, path: 'a', depth: 1 });
+    expect(treeStateOf(back, T)).toEqual({ standard: true, path: 'a', depth: 1 });
     expect(back.currency).toBe(g.currency - 200);
     // Not enough: nothing changes.
     const poor = { ...g, currency: 100 };
@@ -121,6 +121,6 @@ describe('the unit upgrade trees', () => {
 
   it('a save from before the trees reads as nothing bought', () => {
     const old = parseProgress(JSON.stringify(newProgress(['hog'])))!;
-    expect(stateOf(old, T)).toEqual({ standard: false, path: null, depth: 0 });
+    expect(treeStateOf(old, T)).toEqual({ standard: false, path: null, depth: 0 });
   });
 });

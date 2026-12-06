@@ -1,6 +1,5 @@
 /**
- * The explosions (the owner, playing, 2026-11-27: "Explosions need to be MUCH MORE EPIC!"; spectacle and weight over
- * realism, held on integrated graphics; the lead's second round the same day: light, not paint; size and count by
+ * The explosions (spectacle and weight over realism, held on integrated graphics: light, not paint; size and count by
  * aircraft, exaggerated; the place looking hit afterwards), from the hits that landed (Snapshot.marks: where, when, the
  * weapon's radius). The rules burst a strike's hits all in one step; the picture ripples each strike down its line.
  *
@@ -8,7 +7,7 @@
  * and ricochets), a guided missile (one sharp, bright, tall burst), light artillery, a bomb, heavy artillery, and the
  * heavy bomber's carpet (a wall: at least CARPET.blasts overlapping blasts rolling down CARPET.m of its line, their
  * smoke one long black curtain). Every blast but a gun's is the GPU explosion of explosions/blasts.ts, at BLAST_SCALE of
- * its kind's fireball width (the owner's review, 2026-11-29: the four references, AAA):
+ * its kind's fireball width:
  *
  * 1. **a flash** and a **white-hot core** with its **glare** (only the effects' fire blooms: look/glare.ts), the rest
  *    of the picture dipping darker for a moment (`dip`), and its light on the ground (the splat: the ground's own
@@ -41,39 +40,39 @@ import { WIND } from '../smokeTuning';
 import type { LoosePuff } from '../smokeTypes';
 import type { FirePoint } from '../houseFlames';
 import { set4, uploadUsed } from '../../uploadUsed';
-import { blasts, type BlastSheets } from './blasts';
+import { createBlasts, type BlastSheets } from './blasts';
 import { drawSlick, slickAt, SLICK, type Slick, type SlickPaint } from '../petrolSlick';
 import { sineHash } from '../../hash';
 import type { HeightFn } from '../../types';
-import { quadLayer } from '../quadLayer';
+import { createQuadLayer } from '../quadLayer';
 import { BLAST_SCALE, CARPET, COLUMN, EMBERS, FIRE_S, GUN, HALO, HEAT, KEEP_S, kindOf, LIGHT, MAX, MOST_SHAKE, POP_S, PUNCH_S, SHAKE_S, SHOCK, SIZE, WRECK_FIRE, type BoomLevel, type Kind } from './boomTuning';
 
 /** One blast as the picture keeps it: where, when it goes off (its strike's ripple added), what struck, its seed. */
 interface Boom { x: number; y: number; z: number; t: number; kind: Kind; seed: number; isWreck?: boolean; isStruck?: boolean; isWet?: boolean; keepsColumn?: boolean }
 
 /** A layer of instanced quads with a colour (rgb) and a strength or heat (a) each. */
-function layer(scene: THREE.Scene, max: number, mat: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
+function layer(scene: THREE.Scene, max: number, material: THREE.MeshBasicNodeMaterial, isFlat: boolean, order: number) {
   // (One instance, unseen (its strength 0), until the first update: so the loading's warm-up builds its shader, and
   // the first explosion does not stall on it.)
-  return { ...quadLayer(scene, max, mat, { isFlat, count: 1, order }), n: 0, max };
+  return { ...createQuadLayer(scene, max, material, { isFlat, count: 1, order }), n: 0, max };
 }
 
 /** The explosions' layer, added to `scene`; `heightAt` the drawn ground; `sheets` the blasts' baked sheets;
  * `isWater(x, y)`: whether the area's land there is water (its land classes, the rules' own grid): a blast there
  * makes spray, not fire, scorch, earth or smoke; a vehicle knocked out at the water now and then leaves a burning petrol
  * slick (petrolSlick.ts), one time in `1 / slickChance`. */
-export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets, isWater: (x: number, y: number) => boolean = () => false, slickChance: number = SLICK.chance) {
+export function createBooms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheets, isWater: (x: number, y: number) => boolean = () => false, slickChance: number = SLICK.chance) {
   // Every blast but a gun's and a wreck's fire: the GPU explosion (explosions/blasts.ts).
-  const fx = blasts(scene, heightAt, sheets);
+  const fx = createBlasts(scene, heightAt, sheets);
   const t = attribute<'vec4'>('aTint', 'vec4'), d = uv().sub(0.5).mul(2), r = d.length();
   // The fireball: a ragged soft round, its colour by its heat (hotter at its core, broken by noise), darker at its edge.
-  const fireMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+  const fireMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const n = mx_noise_float(vec3(uv().mul(3.2).add(t.z.mul(17)), t.x.mul(2.5))).add(mx_noise_float(vec3(uv().mul(7.5).add(t.z.mul(5)), t.x.mul(4))).mul(0.5));
   const heat = t.x.sub(r.mul(0.45)).add(n.mul(0.18)).clamp(0, 1);
   const hot = mix(mix(mix(vec3(...HEAT.smoke), vec3(...HEAT.red), smoothstep(0.08, 0.3, heat)), vec3(...HEAT.orange), smoothstep(0.3, 0.6, heat)), vec3(...HEAT.white), smoothstep(0.7, 0.95, heat));
-  fireMat.colorNode = hot.mul(float(1).sub(smoothstep(0.35, 0.95, r.add(n.mul(0.2))).mul(0.85)));
-  fireMat.opacityNode = float(1).sub(smoothstep(float(0.42).add(n.mul(0.35)), 1, r)).mul(t.w);
-  const fire = layer(scene, MAX.fire, fireMat, false, 8);
+  fireMaterial.colorNode = hot.mul(float(1).sub(smoothstep(0.35, 0.95, r.add(n.mul(0.2))).mul(0.85)));
+  fireMaterial.opacityNode = float(1).sub(smoothstep(float(0.42).add(n.mul(0.35)), 1, r)).mul(t.w);
+  const fire = layer(scene, MAX.fire, fireMaterial, false, 8);
   // The light: additive soft rounds (the core, the halo, the ground fires, the embers), hidden behind hills; and the
   // flash over everything.
   const glowOf = (depthTest: boolean) => {
@@ -84,21 +83,21 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
   };
   const glows = layer(scene, MAX.glow, glowOf(true), false, 9), top = layer(scene, MAX.top, glowOf(false), false, 10);
   // The light on the ground: an additive disc lying on it.
-  const discMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
-  discMat.colorNode = vec3(t.x, t.y, t.z);
-  discMat.opacityNode = float(1).sub(smoothstep(0, 1, r)).pow(1.5).mul(t.w);
-  const discs = layer(scene, MAX.disc, discMat, true, 7);
+  const discMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
+  discMaterial.colorNode = vec3(t.x, t.y, t.z);
+  discMaterial.opacityNode = float(1).sub(smoothstep(0, 1, r)).pow(1.5).mul(t.w);
+  const discs = layer(scene, MAX.disc, discMaterial, true, 7);
   // The shockwave and its dust: a ring lying on the ground.
-  const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 });
-  ringMat.colorNode = vec3(t.x, t.y, t.z);
-  ringMat.opacityNode = float(1).sub(smoothstep(0, 0.14, r.sub(0.84).abs())).mul(t.w).mul(float(1).sub(smoothstep(0.98, 1, r)));
-  const rings = layer(scene, MAX.ring, ringMat, true, 7);
+  const ringMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  ringMaterial.colorNode = vec3(t.x, t.y, t.z);
+  ringMaterial.opacityNode = float(1).sub(smoothstep(0, 0.14, r.sub(0.84).abs())).mul(t.w).mul(float(1).sub(smoothstep(0.98, 1, r)));
+  const rings = layer(scene, MAX.ring, ringMaterial, true, 7);
   // The gun's dirt: a soft upright plume of earth, ragged by noise, its colour the tint's.
-  const dirtMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const dirtMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const dn = mx_noise_float(vec3(uv().x.mul(2.5), uv().y.mul(5), t.w.mul(3)));
-  dirtMat.colorNode = vec3(t.x, t.y, t.z).mul(dn.mul(0.35).add(0.85));
-  dirtMat.opacityNode = float(1).sub(smoothstep(float(0.45).add(dn.mul(0.3)), 1, r)).mul(t.w);
-  const dirt = layer(scene, MAX.dirt, dirtMat, false, 6);
+  dirtMaterial.colorNode = vec3(t.x, t.y, t.z).mul(dn.mul(0.35).add(0.85));
+  dirtMaterial.opacityNode = float(1).sub(smoothstep(float(0.45).add(dn.mul(0.3)), 1, r)).mul(t.w);
+  const dirt = layer(scene, MAX.dirt, dirtMaterial, false, 6);
   const layers = [fire, glows, top, discs, rings, dirt];
 
   const kept = new Map<string, Boom>(), seenDead = new Set<string>(), slicks = new Map<string, { slick: Slick; t: number }>();
@@ -106,11 +105,11 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
   let lastUnits: readonly UnitPose[] = [];
   const rounds: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], sparks: { at: Xyz }[] = [];
   const puffs: LoosePuff[] = [];
-  /** The ground fires this frame, drawn as flames (houseFlames.ts), not glowing rounds (the lead, 2026-12-02: nothing
-   * in a strike reads as a glowing ball). */
+  /** The ground fires this frame, drawn as flames (houseFlames.ts), not glowing rounds (nothing in a strike reads as a
+   * glowing ball). */
   const groundFires: FirePoint[] = [];
   const spot = { x: 0, y: 0, z: 0, t: 0, seed: 0, width: 0, sparks: 1, wet: false, keepsColumn: false };
-  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCam = new THREE.Vector3();
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s3 = new THREE.Vector3(), q = new THREE.Quaternion(), toCamera = new THREE.Vector3();
   let level: BoomLevel = 'full', shakePx = 0, punch = 0, dip = 0;
 
   /** A new strike's hits (all burst in one step): what struck, rippled down their line; a carpet drawn as a wall. */
@@ -163,11 +162,11 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
   };
 
   /** An upright sprite of layer `L` turned to the camera, its foot at `foot` (three's frame), `w` by `h` m, its tint. */
-  const upright = (L: ReturnType<typeof layer>, foot: THREE.Vector3, w: number, h: number, a: number, b: number, c: number, wt: number, camera: THREE.Camera) => {
-    if (L.n >= L.max || wt <= 0.003 || h <= 0.05) return;
+  const upright = (L: ReturnType<typeof layer>, foot: THREE.Vector3, w: number, h: number, a: number, b: number, c: number, weight: number, camera: THREE.Camera) => {
+    if (L.n >= L.max || weight <= 0.003 || h <= 0.05) return;
     m.compose(foot.setY(foot.y + h / 2), camera.quaternion, s3.set(w, h, 1));
     L.mesh.setMatrixAt(L.n, m);
-    set4(L.tint, L.n * 4, a, b, c, wt);
+    set4(L.tint, L.n * 4, a, b, c, weight);
     L.n++;
   };
   /** A gun's hit `b`, `age` s after it struck: its dirt fountain shooting up and falling back, its spark burst, its low
@@ -210,7 +209,7 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
   const draw = (b: Boom, age: number, time: number, camera: THREE.Camera) => {
     // (Each blast its own size, so a wall of them is not one smooth tube.)
     const S = SIZE[b.kind], g = b.z, D = S.d * (0.7 + 0.6 * b.seed), isFull = level === 'full', isLeast = level === 'least', share = isFull ? 1 : 0.5;
-    toCam.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
+    toCamera.set(camera.position.x - b.x, camera.position.y - g, camera.position.z + b.y).normalize();
     if (b.kind === 'gun') gunHit(b, age, camera);
     if (!b.isWreck && b.kind !== 'gun') {
       // The GPU explosion (explosions/blasts.ts): flash, white-hot core, fireball, sparks, chunks, the crown of earth, the
@@ -224,7 +223,7 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
     }
     if (!b.isWreck) {
       // 1. The flash over everything, and its light on the ground and the walls round it.
-      if (age < S.flash) sprite(top, p.set(b.x, g + D * 0.35, -b.y).addScaledVector(toCam, D), D * 3, 1.8, 1.6, 1.25, 1 - age / S.flash, camera);
+      if (age < S.flash) sprite(top, p.set(b.x, g + D * 0.35, -b.y).addScaledVector(toCamera, D), D * 3, 1.8, 1.6, 1.25, 1 - age / S.flash, camera);
       if (age < LIGHT.s) flat(discs, b.x, b.y, D * LIGHT.reach, 1.7, 0.6, 0.12, 0.9 * (1 - age / LIGHT.s) ** 1.5);
       // 2. The fireball: its layers grow fast, roll up and darken; its hot core and its halo are light.
       const count = isLeast ? Math.min(3, S.layers) : S.layers;
@@ -233,15 +232,15 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
         if (a < 0 || a > S.life) continue;
         const f = a / S.life, grow = 1 - (1 - Math.min(1, f * 3)) ** 3, size = D * (0.45 + 0.75 * grow) * (0.75 + 0.5 * h1);
         const rise = D * S.climb * (0.3 + 0.5 * f + 0.25 * h2) + D * 0.6 * S.climb * f * f;
-        p.set(b.x + (h1 - 0.5) * D * 0.5 + WIND[0] * a * 0.5, g + rise, -(b.y + (h2 - 0.5) * D * 0.5 + WIND[1] * a * 0.5)).addScaledVector(toCam, D * 0.5);
+        p.set(b.x + (h1 - 0.5) * D * 0.5 + WIND[0] * a * 0.5, g + rise, -(b.y + (h2 - 0.5) * D * 0.5 + WIND[1] * a * 0.5)).addScaledVector(toCamera, D * 0.5);
         const heatNow = Math.max(0, 1.15 - f * (1.2 + 0.4 * h2) - (j / count) * 0.35), alpha = f < 0.7 ? 1 : (1 - f) / 0.3;
         sprite(fire, p, size, heatNow, 0, (h1 * 7) % 1, alpha, camera);
         // Its core, white-yellow light while it is hot, nudged a little nearer than its ball.
-        if (heatNow > 0.35) sprite(glows, p.addScaledVector(toCam, size * 0.3), size * 0.85, 2.2, 1.5, 0.55, Math.min(1, (heatNow - 0.35) * 2.2) * 0.8, camera);
+        if (heatNow > 0.35) sprite(glows, p.addScaledVector(toCamera, size * 0.3), size * 0.85, 2.2, 1.5, 0.55, Math.min(1, (heatNow - 0.35) * 2.2) * 0.8, camera);
       }
       // The halo, two and a half times the ball, orange, fading as it cools.
       const fh = age / (S.life * HALO.life);
-      if (fh < 1) sprite(glows, p.set(b.x, g + D * S.climb * 0.45, -b.y).addScaledVector(toCam, D * 0.8), D * HALO.size, 1.6, 0.55, 0.12, 0.55 * (1 - fh) ** 1.4, camera);
+      if (fh < 1) sprite(glows, p.set(b.x, g + D * S.climb * 0.45, -b.y).addScaledVector(toCamera, D * 0.8), D * HALO.size, 1.6, 0.55, 0.12, 0.55 * (1 - fh) ** 1.4, camera);
       if (isLeast) return;
       // 3. The shockwave racing out, then its dust ring hanging.
       // (A carpet's rings fainter: two dozen overlapping drew a tangle.)
@@ -272,7 +271,7 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
     }
     if (!isFull) return;
     // Fires burning on the ground inside the smoke, flickering; embers falling.
-    // (None on water but a wreck's, still afloat: the owner's rule of 2026-11-30.)
+    // (None on water but a wreck's, still afloat.)
     const fires = b.isWreck ? 2 : b.isWet ? 0 : S.fires;
     for (let k = 0; k < fires && age > 0.3 && age < FIRE_S; k++) {
       const h1 = sineHash(b.seed * 5 + k, 3.3), h2 = sineHash(b.seed * 9 + k, 7.7), reach = b.isWreck ? WRECK_FIRE.spread * 2 : D * 0.7, fade = Math.min(1, (FIRE_S - age) / 3);
@@ -325,9 +324,8 @@ export function booms(scene: THREE.Scene, heightAt: HeightFn, sheets: BlastSheet
       // A vehicle knocked out pops again a moment later, then burns under a tall thin column.
       for (const u of units) if (u.health <= 0 && !seenDead.has(u.id)) {
         seenDead.add(u.id);
-        // (Its pop on the water a water blast too: drawn as a land one, it scattered ground fires over the water round
-        // the wreck and threw a crown of dark earth jets, the "hair" round it, 2026-12-01. Its smoke column kept: the
-        // wreck burns afloat as on land, the lead the same day.)
+        // (Its pop on the water a water blast too: no ground fires or earth jets on the water. Its smoke column kept:
+        // the wreck burns afloat as on land.)
         kept.set(`pop:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.x, u.y), isWet: isWater(u.x, u.y), keepsColumn: true });
         kept.set(`wreck:${u.id}`, { x: u.x, y: u.y, z: u.z, t: time + POP_S, kind: 'missile', seed: sineHash(u.y, u.x), isWreck: true, isWet: isWater(u.x, u.y) });
         // (Now and then, at the water, its fuel spilt and burning on the water as it pops.)

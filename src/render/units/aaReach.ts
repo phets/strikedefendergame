@@ -79,7 +79,7 @@ const along = (a: Xyz, b: Xyz, s: number, out: Xyz) => { out.x = a.x + (b.x - a.
 
 /** The reach shown in the world over the drawn ground (`heightAt`): `update` fills `extra` (for flightFx.ts) and `puffs`
  * (for smoke.ts). */
-export function aaReach(heightAt: HeightFn) {
+export function createAaReach(heightAt: HeightFn) {
   const sparks: FxExtra['sparks'][number][] = [], sparkPool: { at: Xyz }[] = [], rounds: FxExtra['rounds'][number][] = [], trails: FxExtra['trails'][number][] = [], flashes: FxExtra['flashes'][number][] = [], puffs: LoosePuff[] = [];
   const roundPool: { from: Xyz; to: Xyz; alpha: number; px?: number }[] = [], trailPool: { from: Xyz; to: Xyz; age: number; px?: number }[] = [], flashPool: { at: Xyz; age: number; px?: number }[] = [], puffPool: LoosePuff[] = [];
   const xyz = (): Xyz => ({ x: 0, y: 0, z: 0 });
@@ -115,7 +115,7 @@ export function aaReach(heightAt: HeightFn) {
     return out;
   };
   /** A gun's sweep at game time `t`: its rounds in flight, and the dust and sparks where they came down. */
-  const sweep = (g: AaPose, t: number, perPx: number) => {
+  const sweep = (g: AaPose, t: number, metresPerPx: number) => {
     if (g.firingAt) return;
     const turn = hash(g.id, 1, 2) * 2 * Math.PI, sense = hash(g.id, 3, 4) < 0.5 ? -1 : 1;
     const bearing = (at: number) => turn + (sense * 2 * Math.PI * at) / SWEEP.turn, last = Math.floor(t / SWEEP.spacing);
@@ -144,7 +144,7 @@ export function aaReach(heightAt: HeightFn) {
       const after = age - SWEEP.flight, off = (hash(g.id, k, 5) - 0.5) * 2 * SPURT.scatter;
       const gx = end.x + Math.sin(az) * off, gy = end.y + Math.cos(az) * off, ground = heightAt(gx, gy), f = after / SPURT.life;
       const spread = DUST_LOOK.spread[0] + (DUST_LOOK.spread[1] - DUST_LOOK.spread[0]) * hash(g.id, k, 10);
-      const size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * perPx) * spread;
+      const size = Math.max(SPURT.from + (SPURT.to - SPURT.from) * Math.sqrt(f), SPURT.px * metresPerPx) * spread;
       const rise = (DUST_LOOK.kick / DUST_LOOK.slow) * (1 - Math.exp(-DUST_LOOK.slow * after)), drift = after * DUST_LOOK.drift;
       tmp2.x = gx + WIND[0] * drift; tmp2.y = gy + WIND[1] * drift; tmp2.z = ground + size * 0.3 + rise;
       const pale = hash(g.id, k, 11);
@@ -157,10 +157,10 @@ export function aaReach(heightAt: HeightFn) {
       if (after < FLASH_S) { tmp2.z = ground + 1.5; flash(tmp2, after / FLASH_S, 14); }
     }
   };
-  /** A gun's sweep and its searching bursts higher up at game time `t`, `perPx` the metres a pixel covers at it. */
-  const gun = (g: AaPose, t: number, perPx: number) => {
+  /** A gun's sweep and its searching bursts higher up at game time `t`, `metresPerPx` the metres a pixel covers at it. */
+  const gun = (g: AaPose, t: number, metresPerPx: number) => {
     Object.assign(muzzle, { x: g.x, y: g.y, z: g.z + 3 });
-    sweep(g, t, perPx);
+    sweep(g, t, metresPerPx);
     for (let k = 0; k < BURST.streams; k++) {
       const clock = t / BURST.period + k / BURST.streams, now = Math.floor(clock);
       // This burst and the last ones still showing (their rounds in flight, their flak hanging).
@@ -186,14 +186,14 @@ export function aaReach(heightAt: HeightFn) {
           // (One puff a burst, at its last round: a necklace of air bursts round the reach, every bearing filled.)
           if (after < FLAK.life && r === BURST.rounds - 1) {
             const f = after / FLAK.life;
-            puff(end, Math.max(FLAK.from + (FLAK.to - FLAK.from) * Math.sqrt(f), FLAK.px * perPx), f, FLAK.colour, FLAK.density, hash(g.id, k * 13 + r, n));
+            puff(end, Math.max(FLAK.from + (FLAK.to - FLAK.from) * Math.sqrt(f), FLAK.px * metresPerPx), f, FLAK.colour, FLAK.density, hash(g.id, k * 13 + r, n));
           }
         }
       }
     }
   };
-  /** A launcher's ranging shots at game time `t`, `perPx` the metres a pixel covers at it. */
-  const launcher = (l: AaPose, t: number, perPx: number) => {
+  /** A launcher's ranging shots at game time `t`, `metresPerPx` the metres a pixel covers at it. */
+  const launcher = (l: AaPose, t: number, metresPerPx: number) => {
     Object.assign(muzzle, { x: l.x, y: l.y, z: l.z + 3 });
     for (let k = 0; k < RANGING.shots; k++) {
       const clock = (t + (k * RANGING.period) / RANGING.shots) / RANGING.period, n = Math.floor(clock), age = (clock - n) * RANGING.period;
@@ -227,7 +227,7 @@ export function aaReach(heightAt: HeightFn) {
         tmp2.x = end.x + (hash(l.id, j + 90, n) - 0.5) * r;
         tmp2.y = end.y + (hash(l.id, j + 95, n) - 0.5) * r;
         tmp2.z = end.z + (hash(l.id, j + 99, n) - 0.5) * r * 0.6;
-        puff(tmp2, Math.max(r, RANGING.px * perPx), f, BURNT, 0.9, hash(l.id, j + 60, n));
+        puff(tmp2, Math.max(r, RANGING.px * metresPerPx), f, BURNT, 0.9, hash(l.id, j + 60, n));
       }
     }
   };
@@ -237,10 +237,10 @@ export function aaReach(heightAt: HeightFn) {
     extra: { rounds, sparks, trails, flashes } as FxExtra,
     /** The flak puffs and the ranging bursts this frame (smoke.ts). */
     puffs: puffs as readonly LoosePuff[],
-    /** The reach of every vehicle in `aa` at game time `t`; `perPx` the metres a screen pixel covers at a point. */
-    update(aa: readonly AaPose[], t: number, perPx: MetresPerPx) {
+    /** The reach of every vehicle in `aa` at game time `t`; `metresPerPx` the metres a screen pixel covers at a point. */
+    update(aa: readonly AaPose[], t: number, metresPerPx: MetresPerPx) {
       rounds.length = sparks.length = trails.length = flashes.length = puffs.length = 0;
-      for (const v of aa) (v.kind === 'gun' ? gun : launcher)(v, t, perPx(v.x, v.y, v.z));
+      for (const v of aa) (v.kind === 'gun' ? gun : launcher)(v, t, metresPerPx(v.x, v.y, v.z));
     },
   };
 }

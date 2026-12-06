@@ -11,7 +11,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import type { PreparedPose } from '../view';
 import type { HeightFn, MetresPerPx } from '../types';
 
@@ -24,9 +24,9 @@ const MAX = 16;
 
 /** The prepared positions' layer: the model at `url` added to `scene` MAX times, hidden until a spot is given;
  * `surfaceAt` the drawn ground. */
-export async function preparedPositions(scene: THREE.Scene, url: string, surfaceAt: HeightFn) {
+export async function createPreparedPositions(scene: THREE.Scene, url: string, surfaceAt: HeightFn) {
   let source: THREE.Object3D | null = null;
-  try { source = (await gltfLoader().loadAsync(url)).scene; } catch (e) { console.warn(`the prepared position did not load: ${String(e)}`); }
+  try { source = (await createGltfLoader().loadAsync(url)).scene; } catch (e) { console.warn(`the prepared position did not load: ${String(e)}`); }
   const length = ((source?.children[0]?.userData as { size?: { length: number } } | undefined)?.size?.length) ?? 12.75;
   const pool = source ? Array.from({ length: MAX }, () => {
     const root = source!.clone(true);
@@ -37,13 +37,13 @@ export async function preparedPositions(scene: THREE.Scene, url: string, surface
     return { root, levels: ['near', 'middle', 'far'].map(n => root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o) };
   }) : [];
   return {
-    /** Each spot in `prepared` drawn (`perPx` the metres a screen pixel covers at a point). */
-    update(prepared: readonly PreparedPose[], perPx: MetresPerPx) {
+    /** Each spot in `prepared` drawn (`metresPerPx` the metres a screen pixel covers at a point). */
+    update(prepared: readonly PreparedPose[], metresPerPx: MetresPerPx) {
       pool.forEach((one, k) => {
         const sp = prepared[k];
         one.root.visible = !!sp;
         if (!sp) return;
-        const z = surfaceAt(sp.x, sp.y), px = (length * SCALE) / perPx(sp.x, sp.y, z);
+        const z = surfaceAt(sp.x, sp.y), px = (length * SCALE) / metresPerPx(sp.x, sp.y, z);
         one.root.position.set(sp.x, z - SINK, -sp.y);
         one.root.rotation.set(0, -sp.heading, 0);
         one.levels.forEach((l, j) => { l.visible = j === (px >= LEVEL_PX.near ? 0 : px < LEVEL_PX.far ? 2 : 1); });

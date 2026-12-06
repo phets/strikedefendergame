@@ -40,7 +40,7 @@ const BLADES = 5, SEGMENTS = 3;
 /** One tuft's geometry: BLADES blades round its middle, each a tapering strip bent over, 1 m tall (the shader scales
  * it); uv.y runs from foot to tip. */
 function tuftGeometry(): THREE.BufferGeometry {
-  const pos: number[] = [], uvs: number[] = [], idx: number[] = [];
+  const pos: number[] = [], uvs: number[] = [], index: number[] = [];
   for (let b = 0; b < BLADES; b++) {
     const a = (b / BLADES) * Math.PI * 2 + b * 0.7, r = 0.04 + 0.12 * ((b * 37) % 5) / 5, lean = 0.25 + 0.1 * (b % 3);
     const cx = Math.cos(a) * r, cz = Math.sin(a) * r, dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx;
@@ -51,14 +51,14 @@ function tuftGeometry(): THREE.BufferGeometry {
         pos.push(cx + dx * bend + sx * w * side, t * (1 - bend * 0.3), cz + dz * bend + sz * w * side);
         uvs.push(side < 0 ? 0 : 1, t);
       }
-      if (k < SEGMENTS) { const v = base + 2 * k; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+      if (k < SEGMENTS) { const v = base + 2 * k; index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx);
-  return geo;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  return geometry;
 }
 
 /** The near ground: the mesh to add, and `update` (the grid moved under the camera). */
@@ -77,7 +77,7 @@ interface NearInputs {
 }
 
 /** The near ground over the patch (the module comment). */
-export function nearGround(t: NearInputs): NearGround {
+export function createNearGround(t: NearInputs): NearGround {
   const { p } = t, hn = p.heights.n, hs = p.heights.step;
   const heightTex = new THREE.DataTexture(t.heights, hn, hn, THREE.RedFormat, THREE.FloatType);
   heightTex.needsUpdate = true;
@@ -113,9 +113,9 @@ export function nearGround(t: NearInputs): NearGround {
   const mown = use ? select(isLawn!, float(0.2), select(use.equal(int(2)), float(0), select(use.equal(int(3)), float(0.6), select(use.equal(int(4)), float(1.3), float(1))))) : float(1);
   const height = select(inCrop, stand.height.mul(h1.mul(0.25).add(0.85)), grassH.mul(mown));
   // Nothing on roads, yards or water.
-  const r = texture(t.edges.roads, wuv).level(float(0)), wt = texture(t.edges.water, wuv).level(float(0));
+  const r = texture(t.edges.roads, wuv).level(float(0)), waterEdge = texture(t.edges.water, wuv).level(float(0));
   const clear = smoothstep(float(0), float(0.4), r.r.sub(r.g).mul(25.5)).mul(smoothstep(float(1), float(1.6), r.a.mul(25.5).sub(12.8)))
-    .mul(smoothstep(float(0.2), float(0.8), wt.r.sub(wt.g).mul(25.5).min(wt.a.mul(25.5).sub(12.8))));
+    .mul(smoothstep(float(0.2), float(0.8), waterEdge.r.sub(waterEdge.g).mul(25.5).min(waterEdge.a.mul(25.5).sub(12.8))));
   // Fade towards the grid's edge.
   const reach = (SIDE / 2) * CELL, d = vec2(east, north).sub(eye).length();
   // Over the last third of its reach the stand thins (fewer tufts) and shortens, so it has no front.
@@ -136,8 +136,8 @@ export function nearGround(t: NearInputs): NearGround {
   const isGrain = inCrop.and(f.crop.lessThan(int(3))), ear = select(isGrain, smoothstep(float(0.72), float(0.92), uv().y), float(0));
   const lx = lp.x.mul(c).sub(lp.z.mul(s)).mul(spread).mul(ear.mul(0.6).add(1)), lz = lp.x.mul(s).add(lp.z.mul(c)).mul(spread).mul(ear.mul(0.6).add(1));
   const sway = sin(time.mul(1.9).add(east.mul(0.31)).add(north.mul(0.17))).mul(0.06).mul(uv().y.mul(uv().y)).mul(size);
-  const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
-  mat.positionNode = vec3(east.add(lx.mul(grows)).add(sway), ground.add(lp.y.mul(size)).sub(ear.mul(0.04).mul(size)), north.add(lz.mul(grows)).negate());
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+  material.positionNode = vec3(east.add(lx.mul(grows)).add(sway), ground.add(lp.y.mul(size)).sub(ear.mul(0.04).mul(size)), north.add(lz.mul(grows)).negate());
   // The colour: the ground's own for grass (a touch lighter, as standing blades catch more light), the crop's for
   // stalks; darker at the foot, lighter at the tip.
   const grass: V = groundLife(groundSample(t.colors, 0, east, north, 2), east, north).mul(1.15);
@@ -153,10 +153,10 @@ export function nearGround(t: NearInputs): NearGround {
   const foot = varying(color.mul(h1.mul(0.25).add(0.88)), 'vNearColor');
   const pale = varying(float(1).sub(lawnish).mul(select(inCrop, float(0), float(1))).mul(h2.mul(0.4).add(0.6)), 'vNearPale');
   const tip = uv().y.mul(uv().y), straw = vec3(0.74, 0.7, 0.48).mul(foot.length().mul(1.15));
-  mat.colorNode = mix(foot.mul(mix(float(0.55), float(1.12), uv().y)), straw, tip.mul(pale).mul(0.45)).mul(ear.mul(0.25).add(1));
+  material.colorNode = mix(foot.mul(mix(float(0.55), float(1.12), uv().y)), straw, tip.mul(pale).mul(0.45)).mul(ear.mul(0.25).add(1));
   // Lit as the ground: straight up (the blades' own normals would show dark backs from a few metres).
-  mat.normalNode = transformNormalToView(vec3(0, 1, 0));
-  const mesh = new THREE.InstancedMesh(tuftGeometry(), mat, SIDE * SIDE);
+  material.normalNode = transformNormalToView(vec3(0, 1, 0));
+  const mesh = new THREE.InstancedMesh(tuftGeometry(), material, SIDE * SIDE);
   mesh.frustumCulled = false;
   // (No grass on the painted model's plaster.)
   mesh.visible = BATTLE_LOOK !== 'painted';

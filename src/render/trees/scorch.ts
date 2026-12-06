@@ -27,7 +27,7 @@ interface Scorched { x: number; y: number; radius: number }
 interface ScorchField { data: Uint8Array; n: number; box: { x0: number; y0: number; size: number } }
 
 /** An empty field over `box`. */
-export function scorchField(box: { x0: number; y0: number; size: number }): ScorchField {
+export function createScorchField(box: { x0: number; y0: number; size: number }): ScorchField {
   const n = Math.max(1, Math.ceil(box.size / SCORCH.cell));
   return { data: new Uint8Array(n * n), n, box };
 }
@@ -102,7 +102,7 @@ export function noScorch(): void {
 
 /** The scorch over `box`, its bursts' woods by `isWoods` (x, y in the area's frame). */
 export function useScorch(box: { x0: number; y0: number; size: number }, isWoods: (x: number, y: number) => boolean): Scorch {
-  const field = scorchField(box), tex = new THREE.DataTexture(field.data, field.n, field.n, THREE.RedFormat);
+  const field = createScorchField(box), tex = new THREE.DataTexture(field.data, field.n, field.n, THREE.RedFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   map.value = tex;

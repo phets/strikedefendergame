@@ -16,7 +16,7 @@ import type { Balance } from '../src/rules/spec';
 import type { Battle, Vehicle } from '../src/rules/state';
 import { play, type Strategy } from './support/bot';
 import { roadGraph } from '../src/rules/roadGraph';
-import { starsOf } from '../src/rules/stars';
+import { metStarsOf } from '../src/rules/stars';
 import { newTally, strikesOf, watch, type Tally } from '../src/rules/tally';
 import { STEPS_PER_SECOND, straightRoute } from './support/battle';
 
@@ -110,7 +110,7 @@ describe('the tally: a battle watched from outside its step', () => {
     runTo(s, b, 40, t);
     expect(s.lost).toBe(1);
     expect(t.downed).toBe(1);
-    expect(starsOf(t, [{ is: 'noLoss', n: 0 }, { is: 'noLoss', n: 1 }])).toEqual([false, true]);
+    expect(metStarsOf(t, [{ is: 'noLoss', n: 0 }, { is: 'noLoss', n: 1 }])).toEqual([false, true]);
   });
 
   it('noLoss: one aircraft with two passes in the air is one aircraft (and one in the battle’s `lost`)', () => {
@@ -136,7 +136,7 @@ describe('the tally: a battle watched from outside its step', () => {
     expect(s.vehicles[0]!.hp).toBe(100);
     expect(t.aaLongest).toBeGreaterThan(15);
     expect(t.aaLongest).toBeLessThan(15.3);
-    expect(starsOf(t, [{ is: 'aaQuick', t: 15 }, { is: 'aaQuick', t: 16 }])).toEqual([false, true]);
+    expect(metStarsOf(t, [{ is: 'aaQuick', t: 15 }, { is: 'aaQuick', t: 16 }])).toEqual([false, true]);
   });
 
   it('aaQuick: 0 in a battle with no anti-aircraft', () => {
@@ -160,7 +160,7 @@ describe('the tally: a battle watched from outside its step', () => {
     runTo(s, T, 75, t);
     expect([...s.beaten].sort()).toEqual([0, 1, 2]);
     expect(t.tempo).toBe(2);
-    expect(starsOf(t, [{ is: 'tempo', n: 2 }, { is: 'tempo', n: 3 }])).toEqual([true, false]);
+    expect(metStarsOf(t, [{ is: 'tempo', n: 2 }, { is: 'tempo', n: 3 }])).toEqual([true, false]);
   });
 
   it('thrift: what was paid in the shop, whatever was earned meanwhile; a refused purchase costs nothing', () => {
@@ -177,7 +177,7 @@ describe('the tally: a battle watched from outside its step', () => {
     expect(buy(s, 'buy-jet')).toBe(true);
     runTo(s, T, 21, t);
     expect(t.spent).toBe(450);
-    expect(starsOf(t, [{ is: 'thrift', x: 450 }, { is: 'thrift', x: 449 }])).toEqual([true, false]);
+    expect(metStarsOf(t, [{ is: 'thrift', x: 450 }, { is: 'thrift', x: 449 }])).toEqual([true, false]);
   });
 
   it('multiKill: a strike is filed by the vehicles it knocked out, counted at once and after its window', () => {
@@ -199,7 +199,7 @@ describe('the tally: a battle watched from outside its step', () => {
     runTo(s, T, 50, t);
     expect(t.strikes).toEqual([0, 1, 0, 1]);
     expect([1, 2, 3].map(k => strikesOf(t, k))).toEqual([2, 1, 1]);
-    expect(starsOf(t, [{ is: 'multiKill', n: 1, k: 3 }, { is: 'multiKill', n: 2, k: 3 }, { is: 'multiKill', n: 2, k: 1 }])).toEqual([true, false, true]);
+    expect(metStarsOf(t, [{ is: 'multiKill', n: 1, k: 3 }, { is: 'multiKill', n: 2, k: 3 }, { is: 'multiKill', n: 2, k: 1 }])).toEqual([true, false, true]);
   });
 
   it('multiKill: knock-outs within the window of the first are one strike; the window is the tally’s', () => {
@@ -261,8 +261,8 @@ describe('the tally on a real battle: the shipped table on Point Alpha’s roads
     expect(t.entered).toBeGreaterThan(0);
     expect(t.entered).toBe(plain.entered);
     expect(t.aaLongest).toBeCloseTo(plain.aaLongest, 6);
-    expect(starsOf(t, [{ is: 'hold', x: 50 }, { is: 'noLoss', n: 0 }, { is: 'thrift', x: 0 }])).toEqual([false, true, true]);
-    expect(starsOf(t, [{ is: 'keepOut', n: 0 }, { is: 'tempo', n: 1 }, { is: 'multiKill', n: 1, k: 1 }])).toEqual([false, false, false]);
+    expect(metStarsOf(t, [{ is: 'hold', x: 50 }, { is: 'noLoss', n: 0 }, { is: 'thrift', x: 0 }])).toEqual([false, true, true]);
+    expect(metStarsOf(t, [{ is: 'keepOut', n: 0 }, { is: 'tempo', n: 1 }, { is: 'multiKill', n: 1, k: 1 }])).toEqual([false, false, false]);
   }, 60000);
 
   it('careful: every figure agrees with the same thing counted the plain way', () => {

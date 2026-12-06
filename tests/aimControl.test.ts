@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import type { WeaponSpec } from '../src/rules/spec';
-import { sizeOf } from '../src/rules/pattern';
+import { patternSizeOf } from '../src/rules/pattern';
 import { listenOrders, type OrderContext } from '../src/ui/order';
 
 const page = globalThis as { document?: unknown; window?: unknown };
@@ -43,7 +43,7 @@ describe('aiming a fixed footprint', () => {
     const aim = orders.aim()!;
     expect(aim.laid.start).toEqual({ x: -30, y: 30 });
     expect(aim.laid.heading).toBeCloseTo(north, 9);
-    expect(aim.laid.length).toBe(sizeOf(HOG.pattern));
+    expect(aim.laid.length).toBe(patternSizeOf(HOG.pattern));
   });
 
   it('orders a click as previewed, even if the pointer shook a little', () => {
@@ -65,7 +65,7 @@ describe('aiming a fixed footprint', () => {
       const aim = orders.aim()!;
       expect(aim.laid.start).toEqual({ x: -30, y: 30 });
       expect(aim.laid.heading).toBeCloseTo(east, 9);
-      expect(aim.laid.length).toBe(sizeOf(HOG.pattern));
+      expect(aim.laid.length).toBe(patternSizeOf(HOG.pattern));
     }
     on.pointerup!(ev({ button: 0, clientX: 700, clientY: 700 }));
     expect(ordered[0]).toEqual([{ x: -30, y: 30 }, { x: 170, y: 30 }]);

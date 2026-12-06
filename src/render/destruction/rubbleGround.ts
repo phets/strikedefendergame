@@ -38,16 +38,16 @@ let shared: THREE.MeshStandardNodeMaterial | null = null;
 function coverMaterial(): THREE.MeshStandardNodeMaterial {
   if (shared) return shared;
   const inward = attribute<'float'>('aIn', 'float'), n = mx_noise_float(positionWorld.div(2.3)), fine = mx_noise_float(positionWorld.div(0.6));
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const ground = mix(vec3(...GROUND.dirt), vec3(...GROUND.dust), smoothstep(-0.2, 0.5, n));
   const scorch = smoothstep(0, GROUND.scorchIn, inward).mul(0.75).add(smoothstep(0.25, 0.6, mx_noise_float(positionWorld.div(5.1))).mul(0.35)).clamp(0, 0.9);
-  mat.colorNode = mix(ground, vec3(...GROUND.scorch), scorch).mul(fine.mul(0.12).add(1));
+  material.colorNode = mix(ground, vec3(...GROUND.scorch), scorch).mul(fine.mul(0.12).add(1));
   // (Ragged past the outline: kept where the distance in, broken by noise, is above the margin's negative.)
-  mat.opacityNode = smoothstep(-GROUND.margin, -GROUND.margin + 0.4, inward.add(n.mul(GROUND.ragged)));
-  mat.alphaTest = 0.5;
-  if (DEBUG) { mat.colorNode = vec3(1, 0, 0); mat.opacityNode = null; mat.alphaTest = 0; }
-  shared = mat;
-  return mat;
+  material.opacityNode = smoothstep(-GROUND.margin, -GROUND.margin + 0.4, inward.add(n.mul(GROUND.ragged)));
+  material.alphaTest = 0.5;
+  if (DEBUG) { material.colorNode = vec3(1, 0, 0); material.opacityNode = null; material.alphaTest = 0; }
+  shared = material;
+  return material;
 }
 
 /** The cover over the outline `ring` (x, y pairs, m), draped on the drawn ground `groundAt` (three's axes). */
@@ -57,19 +57,19 @@ export function rubbleGround(ring: ArrayLike<number>, groundAt: HeightFn): THREE
   for (let k = 0; k + 1 < ring.length; k += 2) { const x = ring[k]!, y = ring[k + 1]!; pairs.push([x, y]); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const pad = GROUND.margin + GROUND.ragged, c = GROUND.cell;
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-  const nx = Math.ceil((x1 - x0) / c) + 1, ny = Math.ceil((y1 - y0) / c) + 1, pos = new Float32Array(nx * ny * 3), inward = new Float32Array(nx * ny), idx: number[] = [];
+  const nx = Math.ceil((x1 - x0) / c) + 1, ny = Math.ceil((y1 - y0) / c) + 1, pos = new Float32Array(nx * ny * 3), inward = new Float32Array(nx * ny), index: number[] = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * c, y = y0 + j * c, k = j * nx + i;
     pos.set([x, groundAt(x, y) + (DEBUG ? 1.5 : GROUND.lift), -y], 3 * k);
     inward[k] = signedInward(pairs, x, y);
-    if (i < nx - 1 && j < ny - 1) idx.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx);
+    if (i < nx - 1 && j < ny - 1) index.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aIn', new THREE.BufferAttribute(inward, 1));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, coverMaterial());
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geometry.setAttribute('aIn', new THREE.BufferAttribute(inward, 1));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, coverMaterial());
   mesh.receiveShadow = true;
   mesh.name = 'rubble ground';
   return mesh;

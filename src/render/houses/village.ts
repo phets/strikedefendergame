@@ -9,7 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { gltfLoader } from '../core/ktx2';
+import { createGltfLoader } from '../core/ktx2';
 import { houseShapesInPieces } from './houseShapes';
 import type { Footprint, HousePaint, Shapes, Trim } from './houseTypes';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../core/paced';
@@ -66,7 +66,7 @@ export function footprintsIn(bin: Float32Array, json: { offsets: number[]; base:
 /** The village: the houses' mesh, the chimneys and `town`'s landmark (Geisa's when absent), the houses' counts by
  * look, the drawn roof's top at a place (roofTops.ts), and `hide` (a building of the area's, by its index in
  * buildings.json, left out of the picture or put back: its collapse stands in its place, src/render/destruction). */
-export async function village(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: HeightFn }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
+export async function createVillage(renderer: THREE.WebGPURenderer, footprints: Footprint[], dir: { trim: string; packed: string }, groundAt?: HeightFn, roadAt?: (x: number, y: number) => number, beyond?: { footprints: Footprint[]; groundAt: HeightFn }, town: Town = GEISA_TOWN, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; triangles: number; roofTopAt: (x: number, y: number) => number | null; hide(index: number, isHidden: boolean): boolean; damage(index: number, soot: number, heat: number): boolean; trim: TrimTextures; sheet: Trim; paintOf(index: number): HousePaint | null }> {
   const trim = (await (await fetch(dir.trim)).json()) as Trim;
   const s = await paced(houseShapesInPieces(footprints, trim, 1985, groundAt, roadAt, FAR_FORCED.has('houses') ? 'far' : 'near'), step), tex = await trimTextures(renderer, `${dir.packed}/houses`), group = new THREE.Group();
   const hidden = hiddenHouses(footprints.length), houses = await paced(houseMesh(s, tex, hidden), step);
@@ -119,18 +119,18 @@ async function orNone<T>(what: string, make: () => Promise<T>): Promise<T | null
 
 /** The houses' mesh of `s`, on the trim sheet; `hidden` the houses left out (none for the far villages). */
 function* houseMesh(s: Shapes, tex: TrimTextures, hidden?: THREE.DataTexture): Pieces<THREE.Mesh> {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
-  geo.setAttribute('aAlong', new THREE.BufferAttribute(s.tangent, 3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
-  geo.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
-  geo.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
-  geo.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 4));
-  geo.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
-  geo.setIndex(new THREE.BufferAttribute(s.index, 1));
-  yield* boundingSphereInPieces(geo, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
-  const houses = new THREE.Mesh(geo, houseMaterial(tex, hidden));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(s.position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3));
+  geometry.setAttribute('aAlong', new THREE.BufferAttribute(s.tangent, 3));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(s.size, 2));
+  geometry.setAttribute('aRect', new THREE.BufferAttribute(s.rect, 4));
+  geometry.setAttribute('aTile', new THREE.BufferAttribute(s.tile, 2));
+  geometry.setAttribute('aTint', new THREE.BufferAttribute(s.tint, 4));
+  geometry.setAttribute('aInfo', new THREE.BufferAttribute(s.info, 4));
+  geometry.setIndex(new THREE.BufferAttribute(s.index, 1));
+  yield* boundingSphereInPieces(geometry, (x, y, z, r) => new THREE.Sphere(new THREE.Vector3(x, y, z), r));
+  const houses = new THREE.Mesh(geometry, houseMaterial(tex, hidden));
   houses.castShadow = houses.receiveShadow = true;
   return houses;
 }
@@ -156,7 +156,7 @@ export function footprintsAround(bin: Float32Array, json: { offsets: number[]; b
 async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<{ group: THREE.Group; hide(house: number, isHidden: boolean): void }> {
   // Packed without textures: drawn with the trim sheet's (they are mapped on it).
   const sheet = new THREE.MeshStandardNodeMaterial({ map: tex.albedo, normalMap: tex.normal, roughnessMap: tex.orm, aoMap: tex.orm, metalness: 0 });
-  const gltf = await gltfLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const gltf = await createGltfLoader().loadAsync(url), group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const byHouse = new Map<number, { inst: THREE.InstancedMesh; c: number }[]>();
   ['chimney_brick', 'chimney_plaster'].forEach((name, kind) => {
     const node = gltf.scene.getObjectByName(name);
@@ -176,7 +176,7 @@ async function chimneys(url: string, at: number[], tex: TrimTextures): Promise<{
 /** A landmark `m` (Geisa's church), its near level, in place (built in place: +X east, +Z south, the origin on its
  * ground). */
 async function landmark(url: string, m: NonNullable<Town['landmark']>, groundAt?: HeightFn): Promise<THREE.Object3D> {
-  const gltf = await gltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
+  const gltf = await createGltfLoader().loadAsync(url), near = gltf.scene.getObjectByName('near') ?? gltf.scene;
   // (The far level instead, when the page asks for it: farForced.ts.)
   const shown = FAR_FORCED.has('landmarks') ? 'far' : 'near';
   for (const name of ['near', 'middle', 'far']) { const o = gltf.scene.getObjectByName(name); if (o) o.visible = name === shown || (name === 'near' && !gltf.scene.getObjectByName(shown)); }

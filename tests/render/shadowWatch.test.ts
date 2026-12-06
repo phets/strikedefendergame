@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { markShadowsChanged, shadowWatch } from '../../src/render/core/shadowWatch';
+import { markShadowsChanged, createShadowWatch } from '../../src/render/core/shadowWatch';
 import { setSunShadows } from '../../src/render/look/daylight';
 
 /** A scene with one house (a mesh) and three trees (instances), both casting, and its camera. */
@@ -20,7 +20,7 @@ function world() {
   scene.add(sun, sun.target);
   camera.position.set(0, 100, 200);
   scene.updateMatrixWorld();
-  const settings = { shadows: true }, watch = shadowWatch(scene, camera, sun);
+  const settings = { shadows: true }, watch = createShadowWatch(scene, camera, sun);
   return { scene, camera, house, trees, sun, settings, watch: { isStill: (held: object = settings) => watch.isStill(held) } };
 }
 

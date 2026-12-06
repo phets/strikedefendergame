@@ -82,13 +82,13 @@ function fakeBake() {
   return { scene: root, animations: [clip] };
 }
 
-vi.mock('../../src/render/core/ktx2', () => ({ gltfLoader: () => ({ loadAsync: async () => fakeBake() }) }));
+vi.mock('../../src/render/core/ktx2', () => ({ createGltfLoader: () => ({ loadAsync: async () => fakeBake() }) }));
 
 test('a fallen house is hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle', async () => {
-  const { houseCollapses } = await import('../../src/render/destruction/collapse');
+  const { createHouseCollapses } = await import('../../src/render/destruction/collapse');
   const hidden = new Set<number>(), houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = { 7: { ring: box(0, 0, 12, 10), base: 300, top: 309, index: 7 }, 9: { ring: box(40, 0, 3, 3), base: 300, top: 302.5, index: 9 } };
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial(), inside: new THREE.MeshStandardMaterial() };
-  const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
+  const c = createHouseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
   // (The warm-up: its bakes one a frame, a hidden fall of them all for a few frames, gone after; the ready clones made
   // in idle time from the first sync, as a battle's opening gives them, waited for themselves, not for the clock.)
@@ -178,11 +178,11 @@ test('a piece posed and settled in one frame, never drawn, settles at its pose (
 });
 
 test('every fallen building ends hidden with its pile, past the falling pieces cap (45 at once from one PIG stick)', async () => {
-  const { houseCollapses } = await import('../../src/render/destruction/collapse');
+  const { createHouseCollapses } = await import('../../src/render/destruction/collapse');
   const hidden = new Set<number>(), houses: Record<number, { ring: number[]; base: number; top: number; index: number }> = {};
   for (let k = 0; k < 14; k++) houses[100 + k] = { ring: box(30 * k, 0, 12, 10), base: 300, top: 309, index: 100 + k };
   const look = { house: new THREE.MeshStandardMaterial(), core: new THREE.MeshStandardMaterial(), inside: new THREE.MeshStandardMaterial() };
-  const c = houseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
+  const c = createHouseCollapses('packed/destruction/archetypes', look, k => houses[k] ?? null, (k, on) => { if (on) hidden.add(k); else hidden.delete(k); return k in houses; }, () => 300);
   await c.ready;
   c.sync([], 0);
   await c.pooled;

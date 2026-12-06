@@ -1,11 +1,11 @@
 /**
  * The enemy's columns as the marks draw them (a video game; src/ui/columnMarks.ts): each wave's vehicles on one route,
- * where each is now and where the rules say it will be in T s (`aheadIn`: the column's speed, slower afloat, stopping at
+ * where each is now and where the rules say it will be in T s (`alongAfter`: the column's speed, slower afloat, stopping at
  * the route's end), so the time strip and its ghosts are the rules' own forecast, never the picture's guess.
  *
  * @module
  */
-import { aheadIn, speedOf, typeOf } from '../rules/vehicles';
+import { alongAfter, speedOf, typeOf } from '../rules/vehicles';
 import type { Balance } from '../rules/spec';
 import type { Battle, Vehicle } from '../rules/state';
 import { placeAlong } from '../rules/road';
@@ -26,7 +26,7 @@ export function columnsOf(s: Battle, b: Balance, inS: number): Column[] {
   return [...by].map(([id, vs]) => {
     const route = s.routes[vs[0]!.route]!, sorted = [...vs].sort((a, c) => c.along - a.along);
     const vehicles = sorted.map(v => {
-      const then = Math.min(route.length, aheadIn(s, b, v, Math.max(0, inS))), aa = typeOf(b, v).aa;
+      const then = Math.min(route.length, alongAfter(s, b, v, Math.max(0, inS))), aa = typeOf(b, v).aa;
       return { id: v.id, type: v.type, kind: aa ? (aa.kind === 'gun' ? 'gun' : 'missile') : null, along: v.along, thenAlong: then, isAtEnd: then >= route.length - 0.5 } as ColumnVehicle;
     });
     return { id, at: (d: number) => placeAlong(route, d), length: route.length, vehicles, isStopped: speedOf(s, b, sorted[0]!) === 0 };

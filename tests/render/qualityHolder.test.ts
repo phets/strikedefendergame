@@ -6,12 +6,12 @@
  * @module
  */
 import { describe, expect, it } from 'vitest';
-import { qualityHolder, RUNGS } from '../../src/render/core/quality';
+import { createQualityHolder, RUNGS } from '../../src/render/core/quality';
 
 /** A holder and the rungs and scales it put into the picture. */
 function holder(start?: number | import('../../src/render/core/quality').Rung) {
   const put: { k: number; scale: number }[] = [];
-  return { h: qualityHolder((_r, scale, k) => { put.push({ k, scale }); }, start), put };
+  return { h: createQualityHolder((_r, scale, k) => { put.push({ k, scale }); }, start), put };
 }
 
 describe('the picture\'s settings held', () => {

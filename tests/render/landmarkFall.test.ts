@@ -6,7 +6,7 @@
  */
 import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { FALL, landmarkFalls, rubbleMound } from '../../src/render/destruction/landmarkFall';
+import { FALL, createLandmarkFalls, rubbleMound } from '../../src/render/destruction/landmarkFall';
 
 const square: [number, number][] = [[0, 0], [12, 0], [12, 12], [0, 12]], flat = () => 100;
 
@@ -27,7 +27,7 @@ test('a rubble mound covers its footprint, highest within it, no higher than ask
 test('a fallen landmark is gone, its mound up, its dust over', () => {
   const church = new THREE.Mesh(new THREE.BoxGeometry(12, 20, 12), new THREE.MeshBasicMaterial());
   church.position.set(6, 110, -6);
-  const falls = landmarkFalls([{ name: 'church', object: church, ring: square }], flat);
+  const falls = createLandmarkFalls([{ name: 'church', object: church, ring: square }], flat);
   expect(falls.fall('church', 0)).toBe(true);
   expect(falls.fall('nothing', 0)).toBe(false);
   expect(falls.update(0.1)).toEqual([]);
