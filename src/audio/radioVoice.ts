@@ -7,7 +7,7 @@
  * @module
  */
 import manifest from './voices/manifest.json';
-import { filter, noise, noiseOf } from './sfx';
+import { makeFilter, makeNoise, noiseOf } from './sfx';
 
 /** One recorded line in the manifest. */
 interface VoiceClip { speaker: string; event: string; id: string; text: string; file: string }
@@ -81,8 +81,8 @@ export class RadioSet {
     const drive = ctx.createGain(), shaper = ctx.createWaveShaper(), n = 1024, curve = new Float32Array(n), trim = ctx.createGain();
     for (let k = 0; k < n; k++) { const x = (k / (n - 1)) * 2 - 1; curve[k] = Math.tanh(2.2 * x) / Math.tanh(2.2); }
     shaper.curve = curve; drive.gain.value = 1.6; trim.gain.value = 0.9;
-    this.input.connect(filter(ctx, 'highpass', 300)).connect(filter(ctx, 'lowpass', 3000)).connect(drive).connect(shaper)
-      .connect(filter(ctx, 'highpass', 280)).connect(filter(ctx, 'lowpass', 3400)).connect(trim).connect(out);
+    this.input.connect(makeFilter(ctx, 'highpass', 300)).connect(makeFilter(ctx, 'lowpass', 3000)).connect(drive).connect(shaper)
+      .connect(makeFilter(ctx, 'highpass', 280)).connect(makeFilter(ctx, 'lowpass', 3400)).connect(trim).connect(out);
   }
 
   /** Whether a line is still heard. */
@@ -94,7 +94,7 @@ export class RadioSet {
     const ctx = this.ctx, t = ctx.currentTime + 0.06, src = ctx.createBufferSource(), key = ctx.createGain();
     src.buffer = buf; src.connect(key).connect(this.input);
     key.gain.value = 1;
-    const hiss = noise(ctx, noiseOf(ctx).white), hg = ctx.createGain();
+    const hiss = makeNoise(ctx, noiseOf(ctx).white), hg = ctx.createGain();
     hg.gain.setValueAtTime(0, ctx.currentTime); hg.gain.setValueAtTime(0.025, t - 0.05); hg.gain.setValueAtTime(0.025, t + buf.duration); hg.gain.linearRampToValueAtTime(0, t + buf.duration + 0.12);
     hiss.connect(hg).connect(this.input);
     this.click(t - 0.05); this.click(t + buf.duration + 0.02);
@@ -117,9 +117,9 @@ export class RadioSet {
 
   /** The squelch's click at `t`. */
   private click(t: number): void {
-    const ctx = this.ctx, src = noise(ctx, noiseOf(ctx).white), g = ctx.createGain();
+    const ctx = this.ctx, src = makeNoise(ctx, noiseOf(ctx).white), g = ctx.createGain();
     g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
-    src.connect(filter(ctx, 'bandpass', 2400, 1.5)).connect(g).connect(this.input);
+    src.connect(makeFilter(ctx, 'bandpass', 2400, 1.5)).connect(g).connect(this.input);
     src.start(t); src.stop(t + 0.04);
     src.onended = () => g.disconnect();
   }
