@@ -24,25 +24,8 @@ import type { ChapterModel, MissionTile, OfferTile, ResultModel } from '../../ga
 import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
 import { loadPictures, useKit } from '../kit';
 import { mmssRound } from '../timeText';
+import { glyphBody } from '../glyphs';
 import consoleSheet from '../styles/console.outer.css?inline';
-import againGlyph from '../glyphs/again.svg?raw';
-import chapterGlyph from '../glyphs/chapter.svg?raw';
-import condAircraftGlyph from '../glyphs/cond-aircraft.svg?raw';
-import condAirdefenceGlyph from '../glyphs/cond-airdefence.svg?raw';
-import condLineGlyph from '../glyphs/cond-line.svg?raw';
-import condEarlyGlyph from '../glyphs/cond-early.svg?raw';
-import condTownGlyph from '../glyphs/cond-town.svg?raw';
-import condMultiGlyph from '../glyphs/cond-multi.svg?raw';
-import condOverlapGlyph from '../glyphs/cond-overlap.svg?raw';
-import condPositionGlyph from '../glyphs/cond-position.svg?raw';
-import condThriftGlyph from '../glyphs/cond-thrift.svg?raw';
-import condTimeGlyph from '../glyphs/cond-time.svg?raw';
-import crossGlyph from '../glyphs/cross.svg?raw';
-import currencyGlyph from '../glyphs/currency.svg?raw';
-import lockGlyph from '../glyphs/lock.svg?raw';
-import nextGlyph from '../glyphs/next.svg?raw';
-import playGlyph from '../glyphs/play.svg?raw';
-import tickGlyph from '../glyphs/tick.svg?raw';
 import sheet from './outer.css?inline';
 import { useOuterPlates } from './outerPlates';
 
@@ -66,11 +49,11 @@ const artOf = (url: string | undefined) => Object.keys(PORTRAITS).find(k => PORT
 /** An upgrade's pictogram (a card with a plus) until each has its own. */
 const UPGRADE = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>';
 
-/** The pictograms' drawings (src/ui/glyphs, the kit's: a 24-unit grid, drawn in the colour of the text), by name:
- * each file named here, so one taken away stops the build instead of leaving a control blank. */
-const GLYPHS = Object.fromEntries(Object.entries({
-  again: againGlyph, chapter: chapterGlyph, 'cond-aircraft': condAircraftGlyph, 'cond-airdefence': condAirdefenceGlyph, 'cond-early': condEarlyGlyph, 'cond-line': condLineGlyph, 'cond-multi': condMultiGlyph, 'cond-overlap': condOverlapGlyph, 'cond-position': condPositionGlyph, 'cond-thrift': condThriftGlyph, 'cond-time': condTimeGlyph, 'cond-town': condTownGlyph, cross: crossGlyph, currency: currencyGlyph, lock: lockGlyph, next: nextGlyph, play: playGlyph, tick: tickGlyph,
-}).map(([name, text]) => [name, text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]).concat([['upgrade', UPGRADE]])) as Record<'again' | 'chapter' | 'cond-aircraft' | 'cond-airdefence' | 'cond-early' | 'cond-line' | 'cond-multi' | 'cond-overlap' | 'cond-position' | 'cond-thrift' | 'cond-time' | 'cond-town' | 'cross' | 'currency' | 'lock' | 'next' | 'play' | 'tick' | 'upgrade', string>;
+/** The pictograms these screens draw (src/ui/glyphs, by file name; src/ui/glyphs.ts throws at this module's load if
+ * one has no file, so one taken away stops the page instead of leaving a control blank). */
+const NAMES = ['again', 'chapter', 'cond-aircraft', 'cond-airdefence', 'cond-early', 'cond-line', 'cond-multi', 'cond-overlap', 'cond-position', 'cond-thrift', 'cond-time', 'cond-town', 'cross', 'currency', 'lock', 'next', 'play', 'tick'] as const;
+/** Their drawings (each `<svg>`'s inside, wrapped by `glyph`), and the plain upgrade's, by name. */
+const GLYPHS = Object.fromEntries([...NAMES.map(name => [name, glyphBody(name)]), ['upgrade', UPGRADE]]) as Record<(typeof NAMES)[number] | 'upgrade', string>;
 
 /** The pictogram of each star condition. */
 const CONDITION: Readonly<Record<string, keyof typeof GLYPHS>> = { hold: 'cond-position', keepOut: 'cond-line', noLoss: 'cond-aircraft', aaQuick: 'cond-airdefence', tempo: 'cond-time', thrift: 'cond-thrift', multiKill: 'cond-multi',
