@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the battle as a whole: waves, strikes, losses (src/rules/battle.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { isLost, lookBalance, typeOf, numberOf, speedOf, vehiclesIn, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';

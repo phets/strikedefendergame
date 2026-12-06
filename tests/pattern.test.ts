@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the weapons' fixed footprints (src/rules/pattern.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { aimsOf, layPattern, sizeOf, type Pattern } from '../src/rules/pattern';

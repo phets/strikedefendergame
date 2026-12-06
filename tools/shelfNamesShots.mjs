@@ -1,10 +1,14 @@
-// The shelf's propellers, rotors and stores found under the names three's loader gives the near detail (a video game):
-// the look's one-file build (dist/strikedefendergame-look.html) opened headless on the GPU, a free battle with a HOG, a
-// COBRA and a HERK; the COBRA and the HERK picked, each pictured twice so their rotor and propellers are seen turned;
-// the HOG sent off and pictured as it reloads, its stores popping back on the model shown. The counts each moment
-// read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts) are printed beside the pictures.
-//
-//   node tools/shelfNamesShots.mjs <prefix>     writes <prefix>-<moment>.png
+/**
+ * The shelf's propellers, rotors and stores found under the names three's loader gives the near detail (a video game):
+ * the look's one-file build (dist/strikedefendergame-look.html) opened headless on the GPU, a free battle with a HOG, a
+ * COBRA and a HERK; the COBRA and the HERK picked, each pictured twice so their rotor and propellers are seen turned;
+ * the HOG sent off and pictured as it reloads, its stores popping back on the model shown. The counts each moment
+ * read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts) are printed beside the pictures.
+ *
+ *   node tools/shelfNamesShots.mjs <prefix>     writes <prefix>-<moment>.png
+ *
+ * @module
+ */
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];

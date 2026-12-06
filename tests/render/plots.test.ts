@@ -1,4 +1,8 @@
-// The houses' plots (tools/bake/plots.ts).
+/**
+ * The houses' plots (tools/bake/plots.ts).
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { seeded } from '../../tools/bake/fields';

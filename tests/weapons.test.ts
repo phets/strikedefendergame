@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the weapons per aircraft (src/rules/battle.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';

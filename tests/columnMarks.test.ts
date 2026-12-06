@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the columns on the road and the call as the marks read it (src/rules/battle.ts, src/ui/marks.ts).
+ *
+ * @module
+ */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';

@@ -1,11 +1,15 @@
-// The battle's picture fitted to the window whatever the moment of a resize (a video game; the owner of 2026-11-28: the
-// browser put to fullscreen during the table's dive, the battle came "squashed horizontally but not the watch's
-// hotspots"): the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the
-// window resized in the room, again in the middle of the dive (each time to another shape: a stale camera aspect shows only then), and again in the middle of the dive after the result's
-// "again". After each battle's first frames the canvas's drawing buffer must have the window's shape (ASPECT_OFF) and the
-// battle camera's aspect the window's: else the picture is stretched and the page's hit areas sit off what is drawn.
-//
-//   node tools/resizeCheck.mjs <out folder> [query, rung=4]
+/**
+ * The battle's picture fitted to the window whatever the moment of a resize (a video game; the owner of 2026-11-28: the
+ * browser put to fullscreen during the table's dive, the battle came "squashed horizontally but not the watch's
+ * hotspots"): the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the
+ * window resized in the room, again in the middle of the dive (each time to another shape: a stale camera aspect shows only then), and again in the middle of the dive after the result's
+ * "again". After each battle's first frames the canvas's drawing buffer must have the window's shape (ASPECT_OFF) and the
+ * battle camera's aspect the window's: else the picture is stretched and the page's hit areas sit off what is drawn.
+ *
+ *   node tools/resizeCheck.mjs <out folder> [query, rung=4]
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';

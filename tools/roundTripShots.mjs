@@ -1,9 +1,13 @@
-// The one-page round trip pictured (a video game): the table, a start pressed before the world is ready (the lamp),
-// the dive and the cross-fade into the battle (the seam), the battle lost at the top speed, the result's "again", the
-// table pulling out from the battle's last camera, and the dive back in. The look's page served by vite, headless on the
-// GPU at a laptop rung (?rung=5 by default), frames taken as fast as the browser gives them and every frame's interval
-// logged, so a seam or a stall shows.
-//   node tools/roundTripShots.mjs <out folder> [rung]
+/**
+ * The one-page round trip pictured (a video game): the table, a start pressed before the world is ready (the lamp),
+ * the dive and the cross-fade into the battle (the seam), the battle lost at the top speed, the result's "again", the
+ * table pulling out from the battle's last camera, and the dive back in. The look's page served by vite, headless on the
+ * GPU at a laptop rung (?rung=5 by default), frames taken as fast as the browser gives them and every frame's interval
+ * logged, so a seam or a stall shows.
+ *   node tools/roundTripShots.mjs <out folder> [rung]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, seedSave, startVite } from './lib/lookPage.mjs';

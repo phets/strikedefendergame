@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: open lines on the overlay (src/ui/screenLine.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { clipSegment, LINE_MARGIN, screenLine, type Xyz } from '../src/ui/screenLine';
 

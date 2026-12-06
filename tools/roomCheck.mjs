@@ -1,11 +1,15 @@
-// The map room on a laptop rung (a video game; the owner's report of 2026-11-28 on his laptop, rung 4: the board on
-// the back wall covered in a blotchy cell pattern, the active table's terrain and flags speckled: its faces fighting in
-// the depth): the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the table
-// pictured as it opens, then again a moment later. Fighting faces flicker between two frames of a still camera, so the
-// two pictures' mean difference over the back wall's board (BOARD) and over the active table (TABLE) must stay under
-// STILL_DIFF of 255; both pictures are kept, with crops of the two places.
-//
-//   node tools/roomCheck.mjs <out folder> [query, rung=4]
+/**
+ * The map room on a laptop rung (a video game; the owner's report of 2026-11-28 on his laptop, rung 4: the board on
+ * the back wall covered in a blotchy cell pattern, the active table's terrain and flags speckled: its faces fighting in
+ * the depth): the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the table
+ * pictured as it opens, then again a moment later. Fighting faces flicker between two frames of a still camera, so the
+ * two pictures' mean difference over the back wall's board (BOARD) and over the active table (TABLE) must stay under
+ * STILL_DIFF of 255; both pictures are kept, with crops of the two places.
+ *
+ *   node tools/roomCheck.mjs <out folder> [query, rung=4]
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

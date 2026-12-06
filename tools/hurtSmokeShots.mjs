@@ -1,9 +1,13 @@
-// A hurt enemy column's smoke pictured in the game (a video game; src/render/units/hurtSmoke.ts): the look's page served
-// by vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle run until a column is
-// on its road, then its first vehicles left 100 %, 60 % (smoking) and 20 % (burning) of their hit points, the camera
-// brought over them close and far, a shot of each with a 2× crop round them, and the frames' times while it runs.
-//
-//   node tools/hurtSmokeShots.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+/**
+ * A hurt enemy column's smoke pictured in the game (a video game; src/render/units/hurtSmoke.ts): the look's page served
+ * by vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle run until a column is
+ * on its road, then its first vehicles left 100 %, 60 % (smoking) and 20 % (burning) of their hit points, the camera
+ * brought over them close and far, a shot of each with a 2× crop round them, and the frames' times while it runs.
+ *
+ *   node tools/hurtSmokeShots.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

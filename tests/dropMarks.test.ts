@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: a building's outline and the drop as marked (src/ui/dropMarks.ts).
+ *
+ * @module
+ */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { FIELD, KIND, TEXELS, boxOf, fillField, markLayer } from '../src/render/marks/markLayer';

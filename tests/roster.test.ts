@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the roster (src/rules/battle.ts, air.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { flightAt } from '../src/rules/air';

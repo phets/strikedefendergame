@@ -1,9 +1,13 @@
-// The look trial's pictures and frame times (the engine track's scope): a look page served by Vite, opened in the
-// installed Chrome headless on the GPU (as tools/smoke.mjs), its report read (`window.__look`), its frames timed and a
-// screenshot taken. Run under the old repository's heavy queue (a browser on the GPU):
-//   node tools/look/measure.mjs <page, e.g. look/step0.html> <out.png> [width height]
-// For a page that will not get ready: LOOK_DEBUG=1 prints its console and failed requests, LOOK_EVAL=<expression> prints
-// what it evaluates to on the loaded page, LOOK_TIMEOUT=<ms> bounds the wait (300000).
+/**
+ * The look trial's pictures and frame times (the engine track's scope): a look page served by Vite, opened in the
+ * installed Chrome headless on the GPU (as tools/smoke.mjs), its report read (`window.__look`), its frames timed and a
+ * screenshot taken. Run under the old repository's heavy queue (a browser on the GPU):
+ *   node tools/look/measure.mjs <page, e.g. look/step0.html> <out.png> [width height]
+ * For a page that will not get ready: LOOK_DEBUG=1 prints its console and failed requests, LOOK_EVAL=<expression> prints
+ * what it evaluates to on the loaded page, LOOK_TIMEOUT=<ms> bounds the wait (300000).
+ *
+ * @module
+ */
 import { fileURLToPath } from 'node:url';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, startVite } from '../lib/lookPage.mjs';
 

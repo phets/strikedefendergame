@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the Point Alpha area as it is read (src/area/area.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';

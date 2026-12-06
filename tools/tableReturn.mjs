@@ -1,12 +1,16 @@
-// The sand table after a battle (a video game; the owner's reports of 2026-11-28: back at the table, the world laid on it
-// spilt past the model's edges, and two thirds of Lübeck's table turned dark at lay-in): the look's page served by vite
-// (closed at the end), headless on the GPU, a save with Geisa done and Lübeck's first mission won; Lübeck 1 played to its
-// result at the top speed, the war room, Lübeck 2 picked on the same place. The table with the world laid in is pictured
-// before the battle and after the return, from the same camera: the strip along the frame's front edge (EDGE, where the
-// world spilt) must be the same (a mean difference over TABLE_DIFF of 255 fails; the whole picture's is printed, the toy
-// aircraft turning in it); then Lübeck 2's battle, its camera tilted to the horizon (the sky pictured).
-//
-//   node tools/tableReturn.mjs <out folder> [query, rung=4] [mission, luebeck-1] [next, luebeck-2]
+/**
+ * The sand table after a battle (a video game; the owner's reports of 2026-11-28: back at the table, the world laid on it
+ * spilt past the model's edges, and two thirds of Lübeck's table turned dark at lay-in): the look's page served by vite
+ * (closed at the end), headless on the GPU, a save with Geisa done and Lübeck's first mission won; Lübeck 1 played to its
+ * result at the top speed, the war room, Lübeck 2 picked on the same place. The table with the world laid in is pictured
+ * before the battle and after the return, from the same camera: the strip along the frame's front edge (EDGE, where the
+ * world spilt) must be the same (a mean difference over TABLE_DIFF of 255 fails; the whole picture's is printed, the toy
+ * aircraft turning in it); then Lübeck 2's battle, its camera tilted to the horizon (the sky pictured).
+ *
+ *   node tools/tableReturn.mjs <out folder> [query, rung=4] [mission, luebeck-1] [next, luebeck-2]
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

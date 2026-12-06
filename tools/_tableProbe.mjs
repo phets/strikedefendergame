@@ -1,4 +1,8 @@
-// Temporary probe (not committed): the table's frames while the world builds behind it, and a CPU profile of the build.
+/**
+ * Temporary probe (not committed): the table's frames while the world builds behind it, and a CPU profile of the build.
+ *
+ * @module
+ */
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser } from './lib/lookPage.mjs';

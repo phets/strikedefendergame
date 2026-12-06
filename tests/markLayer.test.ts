@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the marks in the world (src/render/marks/markLayer.ts).
+ *
+ * @module
+ */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { CELL, emptyAtlas, fillAtlas } from '../src/render/marks/faces';

@@ -1,14 +1,18 @@
-// The pre-made pictures of the HUD's style "console" (a video game's interface, src/ui/styles/console.css), baked in
-// headless Chrome so the game draws them as plain images (no filter, no blur, no stack of shadows at run time):
-//
-// - the phosphor portraits: every card portrait (src/render/cards/portraits/*.webp) as a dithered picture on a CRT, its
-//   outline bright, in green (ours, ready) and in red (too dear): src/ui/styles/console/portraits/<model>-g.png, -r.png.
-//   A new aircraft gets its own by running this again;
-// - the plates, 9-slice, at twice their drawn size: the consoles' housing (brushed dark metal, its lower edge its
-//   thickness), a screen (CRT glass in a moulded bezel, its reflection in the glass), a window (an LED window's dark
-//   glass), a key up, down and lit, and the scanlines' tile: src/ui/styles/console/plates/*.png.
-//
-//   node tools/consoleBake.mjs
+/**
+ * The pre-made pictures of the HUD's style "console" (a video game's interface, src/ui/styles/console.css), baked in
+ * headless Chrome so the game draws them as plain images (no filter, no blur, no stack of shadows at run time):
+ *
+ * - the phosphor portraits: every card portrait (src/render/cards/portraits/*.webp) as a dithered picture on a CRT, its
+ *   outline bright, in green (ours, ready) and in red (too dear): src/ui/styles/console/portraits/<model>-g.png, -r.png.
+ *   A new aircraft gets its own by running this again;
+ * - the plates, 9-slice, at twice their drawn size: the consoles' housing (brushed dark metal, its lower edge its
+ *   thickness), a screen (CRT glass in a moulded bezel, its reflection in the glass), a window (an LED window's dark
+ *   glass), a key up, down and lit, and the scanlines' tile: src/ui/styles/console/plates/*.png.
+ *
+ *   node tools/consoleBake.mjs
+ *
+ * @module
+ */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser } from './lib/lookPage.mjs';

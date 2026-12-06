@@ -1,9 +1,13 @@
-// The enemy's nests pictured (a video game; src/render/units/paraDrop.ts: a BMP-2's squad taking a building, the
-// owner's choice of 2026-11-30: the kit, no figures). The look's one file on geisa-1 with ?bmp2 (each wave's first
-// T-72 a BMP-2), headless on the GPU: once the first nest is taken, the camera over its door, paused, pictures as the
-// squad's dust runs to it and once its kit is up, near and far.
-//
-//   node tools/nestShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
+/**
+ * The enemy's nests pictured (a video game; src/render/units/paraDrop.ts: a BMP-2's squad taking a building, the
+ * owner's choice of 2026-11-30: the kit, no figures). The look's one file on geisa-1 with ?bmp2 (each wave's first
+ * T-72 a BMP-2), headless on the GPU: once the first nest is taken, the camera over its door, paused, pictures as the
+ * squad's dust runs to it and once its kit is up, near and far.
+ *
+ *   node tools/nestShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';

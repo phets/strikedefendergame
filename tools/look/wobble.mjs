@@ -1,8 +1,12 @@
-// The picture's frame-to-frame unrest with the camera still (the owner: "trees drawn in lower LOD wobble" on rungs 1
-// and 2 at a few frames a second): a look page served by Vite, opened headless on the GPU (as measure.mjs), its clock
-// paused (P), `count` frames pictured one after another; each written as <out>-<k>.png, for a comparison of what moves
-// though nothing should. Run under the old repository's heavy queue:
-//   node tools/look/wobble.mjs <page, e.g. look/lookgame.html?rung=1> <out.png> [count] [width height]
+/**
+ * The picture's frame-to-frame unrest with the camera still (the owner: "trees drawn in lower LOD wobble" on rungs 1
+ * and 2 at a few frames a second): a look page served by Vite, opened headless on the GPU (as measure.mjs), its clock
+ * paused (P), `count` frames pictured one after another; each written as <out>-<k>.png, for a comparison of what moves
+ * though nothing should. Run under the old repository's heavy queue:
+ *   node tools/look/wobble.mjs <page, e.g. look/lookgame.html?rung=1> <out.png> [count] [width height]
+ *
+ * @module
+ */
 import { fileURLToPath } from 'node:url';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, startVite } from '../lib/lookPage.mjs';
 

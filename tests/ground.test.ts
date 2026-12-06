@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: our ground units (src/rules/ground.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';

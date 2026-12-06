@@ -1,12 +1,16 @@
-// A place's world built behind the sand table (a video game; the one-page plan, part B): the table's page served by
-// vite, headless on the GPU, vsync and the frame-rate limit off; while src/render/look/lookWorld.ts builds geisa's world
-// on the page's renderer, every frame's time of the page (requestAnimationFrame to the next) is kept. Prints the build's
-// time, its stages, and the page's frames over the build: median, p99, worst, those over 16.6 ms.
-//
-//   node tools/worldBehind.mjs [area] [patch]        WORLD_MAX_WORST=33 fails (exit 1) on a frame longer
-//   WORLD_QUERY=rung=5: the page asked for one rung (a laptop's warm-up: its likely rungs)
-//   WORLD_PROFILE=<file.cpuprofile>: a sampling CPU profile of the build
-//   WORLD_TRIPS=3: the world built and freed that many times, the renderer's GPU memory read after each (a leak check)
+/**
+ * A place's world built behind the sand table (a video game; the one-page plan, part B): the table's page served by
+ * vite, headless on the GPU, vsync and the frame-rate limit off; while src/render/look/lookWorld.ts builds geisa's world
+ * on the page's renderer, every frame's time of the page (requestAnimationFrame to the next) is kept. Prints the build's
+ * time, its stages, and the page's frames over the build: median, p99, worst, those over 16.6 ms.
+ *
+ *   node tools/worldBehind.mjs [area] [patch]        WORLD_MAX_WORST=33 fails (exit 1) on a frame longer
+ *   WORLD_QUERY=rung=5: the page asked for one rung (a laptop's warm-up: its likely rungs)
+ *   WORLD_PROFILE=<file.cpuprofile>: a sampling CPU profile of the build
+ *   WORLD_TRIPS=3: the world built and freed that many times, the renderer's GPU memory read after each (a leak check)
+ *
+ * @module
+ */
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';

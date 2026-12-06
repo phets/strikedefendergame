@@ -1,6 +1,10 @@
-// walk.mjs <html> <outPrefix> <node_modules>: open the look build, press Start 10 s after load (early, as an
-// impatient player), then sample frames every 2 s for up to 120 s; report when the dive began (the table frame
-// changes) and whether a #loading or navigation ever happened.
+/**
+ * walk.mjs <html> <outPrefix> <node_modules>: open the look build, press Start 10 s after load (early, as an
+ * impatient player), then sample frames every 2 s for up to 120 s; report when the dive began (the table frame
+ * changes) and whether a #loading or navigation ever happened.
+ *
+ * @module
+ */
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';

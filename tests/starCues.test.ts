@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the mission's stars on the HUD (src/game/hudCues.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cuesOf, starsOf, type StarView } from '../src/game/hudCues';

@@ -1,12 +1,16 @@
-// Houses brought down in a real battle, pictured and measured (in the strike video game; src/render/destruction): the
-// look's one file (tools/lookGame.mjs), headless on the GPU, the mission's battle started by its address, then blows by the rules' own hurtBuildings (window.__strike.bringDown) on the houses nearest the
-// patch's middle: the first struck in its middle (the blast), the second from the street beside it (the street hit).
-// Shots from close and from the battle's height at each time in AT (s after the blows), and the frames' times standing
-// and while they fall.
-//
-//   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-1]
-//   TABLE=1: in by the chapter's table (picked, the world built behind it, started), not the mission's address.
-//   MEASURE=1: no sequence, but the frames' times over MEASURE_MS (12 s) standing, then as long from the blows.
+/**
+ * Houses brought down in a real battle, pictured and measured (in the strike video game; src/render/destruction): the
+ * look's one file (tools/lookGame.mjs), headless on the GPU, the mission's battle started by its address, then blows by the rules' own hurtBuildings (window.__strike.bringDown) on the houses nearest the
+ * patch's middle: the first struck in its middle (the blast), the second from the street beside it (the street hit).
+ * Shots from close and from the battle's height at each time in AT (s after the blows), and the frames' times standing
+ * and while they fall.
+ *
+ *   node tools/collapseShots.mjs <look file> <out folder> [query, rung=0] [mission, geisa-1]
+ *   TABLE=1: in by the chapter's table (picked, the world built behind it, started), not the mission's address.
+ *   MEASURE=1: no sequence, but the frames' times over MEASURE_MS (12 s) standing, then as long from the blows.
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';

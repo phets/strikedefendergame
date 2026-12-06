@@ -1,10 +1,14 @@
-// The HUD's seven-segment face (a video game's "console" style, src/ui/fonts/kit-segments.ttf): the numerals of a
-// monospaced TrueType font redrawn as seven-segment figures, slanted as on a period display, in the font's own cell
-// (its advance and hinting kept, so the figures stay tabular): 0 to 9, the minus (both signs), the plus, the colon, the
-// point, the multiplication sign and the letter x as a small cross; the dollar sign takes no room (a display shows the
-// figure alone). The outlines are drawn here; the tables are the base font's, so its notice and licence go with it.
-//
-//   node tools/segFont.mjs <base.ttf> <out.ttf> <family> <copyright>
+/**
+ * The HUD's seven-segment face (a video game's "console" style, src/ui/fonts/kit-segments.ttf): the numerals of a
+ * monospaced TrueType font redrawn as seven-segment figures, slanted as on a period display, in the font's own cell
+ * (its advance and hinting kept, so the figures stay tabular): 0 to 9, the minus (both signs), the plus, the colon, the
+ * point, the multiplication sign and the letter x as a small cross; the dollar sign takes no room (a display shows the
+ * figure alone). The outlines are drawn here; the tables are the base font's, so its notice and licence go with it.
+ *
+ *   node tools/segFont.mjs <base.ttf> <out.ttf> <family> <copyright>
+ *
+ * @module
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const [, , from, to, family, copyright] = process.argv;

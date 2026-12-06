@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the blasts as drawn (src/render/units/blast/).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';

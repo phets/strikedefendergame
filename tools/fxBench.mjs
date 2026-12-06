@@ -1,14 +1,18 @@
-// The explosion bench's driver (the video game's VFX lab: src/render/units/fxlab/bench.ts, dev only), headless on the
-// GPU, the page served by vite and closed at the end.
-//
-//   node tools/fxBench.mjs bake <out folder>                    the flipbook sheets (look/fxbake.html) as PNGs (assets/fx)
-//   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
-//   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
-//   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
-//                                                                 sheet frames (each folder's <name>-<age>s.png crops)
-//
-// <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
-// and FX_OFF (x,y m from the camera's spot) set the camera and the spot.
+/**
+ * The explosion bench's driver (the video game's VFX lab: src/render/units/fxlab/bench.ts, dev only), headless on the
+ * GPU, the page served by vite and closed at the end.
+ *
+ *   node tools/fxBench.mjs bake <out folder>                    the flipbook sheets (look/fxbake.html) as PNGs (assets/fx)
+ *   node tools/fxBench.mjs sheet <name> <out folder> [ref.png]  frames at FX_FRAMES s, a contact sheet, a side-by-side
+ *   node tools/fxBench.mjs perf <name> <out folder> [n] [every] [seconds] [rung]   frame times with n effects at once
+ *   node tools/fxBench.mjs compare <out.png> <refs folder> <label>=<sheet folder> ...   the references over rows of
+ *                                                                 sheet frames (each folder's <name>-<age>s.png crops)
+ *
+ * <name> labels the files (the bench plays the game's own effect). 1366 × 768, the owner's laptop size; FX_DIST (m)
+ * and FX_OFF (x,y m from the camera's spot) set the camera and the spot.
+ *
+ * @module
+ */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the tally, from outside the step and on a real battle (src/rules/tally.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';

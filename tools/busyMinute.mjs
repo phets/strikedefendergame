@@ -1,15 +1,19 @@
-// The busiest minute's frame times on this machine (a video game; the owner, 2026-11-27: "A frame on my 5080 machine
-// should ALWAYS be below 16.6ms"): the built game as the owner plays it (the look's build, dist/strikedefendergame-look.html: node tools/lookGame.mjs) on geisa-1, headless on the GPU,
-// vsync and the frame-rate limit off, nothing waiting for the GPU. For a minute: A-10 runs, B-52 carpets and F-111
-// sticks struck on the column's lead (window.__strike.strikeLead), the camera kept on it; every frame's time from
-// lookView.ts's own frame timing (from one drawn frame to the next, as the quality ladder sees them). Prints the median, p95 and worst, the rung the game ran at, and the slowest frames' game times.
-//
-//   node tools/busyMinute.mjs [WxH] [seconds]        BUSY_MAX_P95=16.6 fails (exit 1) when the p95 is over it
-//   BUSY_TRACE=<file.json>: a Chrome trace of the minute and its frames over 16.6 ms, for finding their causes
-//   BUSY_PROFILE=<file.cpuprofile>: a sampling CPU profile of the minute (its frames over 16.6 ms alongside)
-//   BUSY_ALLOC=<file.json>: a sampling heap profile of the minute (what allocates, for the collector's pauses)
-//   BUSY_SHOTS=<prefix>: screenshots at BUSY_SHOT_AT seconds (default 9,16,24: several hits at once), <prefix>-<s>s.png
-//   (a shots run: its frame times are disturbed by the shots)
+/**
+ * The busiest minute's frame times on this machine (a video game; the owner, 2026-11-27: "A frame on my 5080 machine
+ * should ALWAYS be below 16.6ms"): the built game as the owner plays it (the look's build, dist/strikedefendergame-look.html: node tools/lookGame.mjs) on geisa-1, headless on the GPU,
+ * vsync and the frame-rate limit off, nothing waiting for the GPU. For a minute: A-10 runs, B-52 carpets and F-111
+ * sticks struck on the column's lead (window.__strike.strikeLead), the camera kept on it; every frame's time from
+ * lookView.ts's own frame timing (from one drawn frame to the next, as the quality ladder sees them). Prints the median, p95 and worst, the rung the game ran at, and the slowest frames' game times.
+ *
+ *   node tools/busyMinute.mjs [WxH] [seconds]        BUSY_MAX_P95=16.6 fails (exit 1) when the p95 is over it
+ *   BUSY_TRACE=<file.json>: a Chrome trace of the minute and its frames over 16.6 ms, for finding their causes
+ *   BUSY_PROFILE=<file.cpuprofile>: a sampling CPU profile of the minute (its frames over 16.6 ms alongside)
+ *   BUSY_ALLOC=<file.json>: a sampling heap profile of the minute (what allocates, for the collector's pauses)
+ *   BUSY_SHOTS=<prefix>: screenshots at BUSY_SHOT_AT seconds (default 9,16,24: several hits at once), <prefix>-<s>s.png
+ *   (a shots run: its frame times are disturbed by the shots)
+ *
+ * @module
+ */
 import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 

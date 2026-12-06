@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the panels' model and the shop's price tags (src/game/hudModel.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { hudModel } from '../src/game/hudModel';

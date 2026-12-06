@@ -1,10 +1,14 @@
-// The time to the first playable frame of a one-file build opened from disk, as the owner opens it (the lead: "the
-// time to first playable frame measured on the owner's machine from disk"): headless Chrome on the GPU, as
-// tools/smoke.mjs; the seconds to the page's load, to its first picture of the world (window.__look.firstPicture, if
-// the page reports it), the browser's first paint (the loading screen), and to the game's first frame (window.__strike.frames() > 0), each run on a fresh browser.
-//
-//   node tools/look/firstFrame.mjs <file.html> [runs] [mission]
-// (The page opened on a mission, Geisa's first by default: opened bare it shows the chapter screen and never plays.)
+/**
+ * The time to the first playable frame of a one-file build opened from disk, as the owner opens it (the lead: "the
+ * time to first playable frame measured on the owner's machine from disk"): headless Chrome on the GPU, as
+ * tools/smoke.mjs; the seconds to the page's load, to its first picture of the world (window.__look.firstPicture, if
+ * the page reports it), the browser's first paint (the loading screen), and to the game's first frame (window.__strike.frames() > 0), each run on a fresh browser.
+ *
+ *   node tools/look/firstFrame.mjs <file.html> [runs] [mission]
+ * (The page opened on a mission, Geisa's first by default: opened bare it shows the chapter screen and never plays.)
+ *
+ * @module
+ */
 import { statSync } from 'node:fs';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from '../lib/lookPage.mjs';
 

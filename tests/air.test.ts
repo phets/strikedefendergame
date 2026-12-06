@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: aircraft on a pass (src/rules/air.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { BREAK, flightAt, flightPose } from '../src/rules/air';

@@ -1,11 +1,15 @@
-// An aircraft model's pictures (a video game; 3D Models' check of a model against its reference): close up on
-// look/aircraft.html as packed, under the game's light, from the views in VIEWS, then in the battle itself: the type's card flying a pass on the first column's lead (window.__strike
-// strikeLead), the camera over it, a frame every FRAME_MS, and the shelf with the type picked. Served by vite, headless
-// on the GPU, closed at the end.
-//
-//   node tools/aircraftShots.mjs <out folder> [model id, f16] [card template, viper] [mission, geisa-1]
-//   (FILE=f16_2048: the close views of another packing of it; CLOSE_ONLY=1: the close views alone; BG: a backdrop's URL;
-//   VIEW_<name>: that view's query instead, as for a cockpit further forward)
+/**
+ * An aircraft model's pictures (a video game; 3D Models' check of a model against its reference): close up on
+ * look/aircraft.html as packed, under the game's light, from the views in VIEWS, then in the battle itself: the type's card flying a pass on the first column's lead (window.__strike
+ * strikeLead), the camera over it, a frame every FRAME_MS, and the shelf with the type picked. Served by vite, headless
+ * on the GPU, closed at the end.
+ *
+ *   node tools/aircraftShots.mjs <out folder> [model id, f16] [card template, viper] [mission, geisa-1]
+ *   (FILE=f16_2048: the close views of another packing of it; CLOSE_ONLY=1: the close views alone; BG: a backdrop's URL;
+ *   VIEW_<name>: that view's query instead, as for a cockpit further forward)
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertPackedFresh } from './packedFresh.mjs';

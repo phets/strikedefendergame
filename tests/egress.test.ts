@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the egress after a pass (src/game/egress.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { EGRESS_S, egressTracker } from '../src/game/egress';

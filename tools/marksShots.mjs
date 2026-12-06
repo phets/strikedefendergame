@@ -1,13 +1,17 @@
-// The marks' pictures (a video game's interface, src/ui/marks.ts): the game on the look (dist/strikedefendergame-look.html,
-// tools/lookGame.mjs), opened from disk in headless Chrome on the GPU as the smoke does, in style <style>, played until
-// the first column is near the position, all at 1280 × 720:
-//
-// - with a call being drawn ahead of the column, from near and from far, the position, a prepared spot, the column and
-//   the call in view (<prefix>-near-1280.png, <prefix>-far-1280.png);
-// - with three calls ordered and on their way (<prefix>-queue-1280.png);
-// - from close to the position's post (<prefix>-nearpost-1280.png).
-//
-//   node tools/marksShots.mjs <style> <prefix>
+/**
+ * The marks' pictures (a video game's interface, src/ui/marks.ts): the game on the look (dist/strikedefendergame-look.html,
+ * tools/lookGame.mjs), opened from disk in headless Chrome on the GPU as the smoke does, in style <style>, played until
+ * the first column is near the position, all at 1280 × 720:
+ *
+ * - with a call being drawn ahead of the column, from near and from far, the position, a prepared spot, the column and
+ *   the call in view (<prefix>-near-1280.png, <prefix>-far-1280.png);
+ * - with three calls ordered and on their way (<prefix>-queue-1280.png);
+ * - from close to the position's post (<prefix>-nearpost-1280.png).
+ *
+ *   node tools/marksShots.mjs <style> <prefix>
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 

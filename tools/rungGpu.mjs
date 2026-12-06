@@ -1,10 +1,14 @@
-// A rung's GPU time measured (a video game; FXAA on the lowest rung, 2026-12-01): the look page served by vite (the
-// GPU's timestamps are a development switch, `?gputime`), a mission started at once, held at a rung, the game paused,
-// from the play camera and from nearer and lower; each view's GPU time per frame over SAMPLES frames (median, p90),
-// for each query given.
-//
-//   node tools/rungGpu.mjs <out json> [WxH, 1920x1080] [mission, geisa-1] <query> [query ...]
-//   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-1 rung=5 rung=6
+/**
+ * A rung's GPU time measured (a video game; FXAA on the lowest rung, 2026-12-01): the look page served by vite (the
+ * GPU's timestamps are a development switch, `?gputime`), a mission started at once, held at a rung, the game paused,
+ * from the play camera and from nearer and lower; each view's GPU time per frame over SAMPLES frames (median, p90),
+ * for each query given.
+ *
+ *   node tools/rungGpu.mjs <out json> [WxH, 1920x1080] [mission, geisa-1] <query> [query ...]
+ *   e.g. node tools/rungGpu.mjs dist/fxaa.json 1920x1080 geisa-1 rung=5 rung=6
+ *
+ * @module
+ */
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

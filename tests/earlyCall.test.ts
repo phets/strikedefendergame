@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the early call, and the stars called early (src/rules/earlyCall.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';
 import { STEP } from '../src/rules/clock';

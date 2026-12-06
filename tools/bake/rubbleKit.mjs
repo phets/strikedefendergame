@@ -1,10 +1,14 @@
-// The rubble kit taken out of a house collapse's bake (in the strike video game; 3D Models' round 2b on
-// proto/house-collapse, assets/proto/house-collapse/collapse_a.glb): its three shared rubble shapes, a roof tile, two
-// wall pieces and a rafter, each brought back from the skinned mesh to its own bone's frame (the joint's inverse bind
-// matrix), centred, as one mesh each in a plain glTF: the pieces a fallen landmark's ruin is heaped from
-// (src/render/destruction/landmarkRuin.ts).
-//
-//   node tools/bake/rubbleKit.mjs <collapse_a.glb> <out rubble_kit.glb>
+/**
+ * The rubble kit taken out of a house collapse's bake (in the strike video game; 3D Models' round 2b on
+ * proto/house-collapse, assets/proto/house-collapse/collapse_a.glb): its three shared rubble shapes, a roof tile, two
+ * wall pieces and a rafter, each brought back from the skinned mesh to its own bone's frame (the joint's inverse bind
+ * matrix), centred, as one mesh each in a plain glTF: the pieces a fallen landmark's ruin is heaped from
+ * (src/render/destruction/landmarkRuin.ts).
+ *
+ *   node tools/bake/rubbleKit.mjs <collapse_a.glb> <out rubble_kit.glb>
+ *
+ * @module
+ */
 import { Document, NodeIO } from '@gltf-transform/core';
 
 const [from, to] = process.argv.slice(2);

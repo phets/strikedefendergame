@@ -1,15 +1,19 @@
-// The missions' bot tables (a video game; OL5): each mission of the chapters played by the scripted player
-// (tests/support/bot.ts) over many seeds, without and with the tree node its third star is balanced against
-// (thirdStarNeeds). Prints, per strategy, the wins, the runs with every star, and each condition's figures on the won
-// runs (quartiles) and how often it is met, so the thresholds can be set where the last star is out of reach without
-// the upgrade and within reach with it (the owner: "Gaining the last star must require an upgrade"). The player has the
-// chapter's start and the types the mission expects (its `expects`). Not part of the check (minutes):
-// npx vite-node tools/missions.ts [runs] [--bmp2 | --btr80 | --uaz] [--nosmoke] [--spare] [mission ids...]
-// (--bmp2: every wave's first t72 a BMP-2, which drops its squad into the buildings it reaches: src/rules/dismount.ts;
-// --btr80: a BTR-80 instead, which fires its smoke when hit near, src/rules/smoke.ts; --uaz: a UAZ scout instead, fast
-// and fragile; --nosmoke: smoke taken off every type;
-// --spare: every bot spares the town, as it does on its own in a mission with the spare-the-town star: tests/support/bot.ts
-// play's `spare`.) Each line also gives the empty houses razed (src/rules/buildings.ts), quartiles of the won runs.
+/**
+ * The missions' bot tables (a video game; OL5): each mission of the chapters played by the scripted player
+ * (tests/support/bot.ts) over many seeds, without and with the tree node its third star is balanced against
+ * (thirdStarNeeds). Prints, per strategy, the wins, the runs with every star, and each condition's figures on the won
+ * runs (quartiles) and how often it is met, so the thresholds can be set where the last star is out of reach without
+ * the upgrade and within reach with it (the owner: "Gaining the last star must require an upgrade"). The player has the
+ * chapter's start and the types the mission expects (its `expects`). Not part of the check (minutes):
+ * npx vite-node tools/missions.ts [runs] [--bmp2 | --btr80 | --uaz] [--nosmoke] [--spare] [mission ids...]
+ * (--bmp2: every wave's first t72 a BMP-2, which drops its squad into the buildings it reaches: src/rules/dismount.ts;
+ * --btr80: a BTR-80 instead, which fires its smoke when hit near, src/rules/smoke.ts; --uaz: a UAZ scout instead, fast
+ * and fragile; --nosmoke: smoke taken off every type;
+ * --spare: every bot spares the town, as it does on its own in a mission with the spare-the-town star: tests/support/bot.ts
+ * play's `spare`.) Each line also gives the empty houses razed (src/rules/buildings.ts), quartiles of the won runs.
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { makeArea, type Area, type AreaFile } from '../src/area/area';

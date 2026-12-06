@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: a group's marks in the world (src/ui/groupMarks.ts).
+ *
+ * @module
+ */
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { KIND, markLayer, TEXELS } from '../src/render/marks/markLayer';

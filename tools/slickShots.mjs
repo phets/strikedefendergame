@@ -1,11 +1,15 @@
-// A burning petrol slick pictured (a video game; src/render/units/petrolSlick.ts): the look's one file (tools/lookGame.mjs)
-// on luebeck-2, started from the sand table, headless on the GPU, `?slick=always`; once the column's head is on the
-// water (game time AT_WATER s), its first three vehicles knocked out at once (window.__strike.hurtVehicles), and the game
-// paused AT seconds after, pictured from a close low camera and a battle one round where the first of them was.
-//
-//   node tools/slickShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
-//   SLICK_AT=3,9: the times after the kills, s; SLICK_WATER=45: the game time the column's head is on the water, s
-//   SLICK_MISSION=geisa-1: another mission (Geisa's started at once, by the page's address; the wrecks then on land)
+/**
+ * A burning petrol slick pictured (a video game; src/render/units/petrolSlick.ts): the look's one file (tools/lookGame.mjs)
+ * on luebeck-2, started from the sand table, headless on the GPU, `?slick=always`; once the column's head is on the
+ * water (game time AT_WATER s), its first three vehicles knocked out at once (window.__strike.hurtVehicles), and the game
+ * paused AT seconds after, pictured from a close low camera and a battle one round where the first of them was.
+ *
+ *   node tools/slickShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
+ *   SLICK_AT=3,9: the times after the kills, s; SLICK_WATER=45: the game time the column's head is on the water, s
+ *   SLICK_MISSION=geisa-1: another mission (Geisa's started at once, by the page's address; the wrecks then on land)
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

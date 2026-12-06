@@ -1,8 +1,12 @@
-// The runaway check (docs/HOUSE-RULES.md 3; the lead's note: "ahead gets further ahead"): seeded runs of the whole
-// battle on Point Alpha's real roads, with the shipped balance, played by the scripted player (tests/support/bot.ts) three
-// ways. Reports, per strategy, the wave reached, the time held and, wave by wave, the money in hand and the fleet's
-// size, so a snowball (money and fleet growing faster than the waves) shows as a curve. Not part of the check (it takes
-// minutes); run it after a balance change: npx vite-node tools/economy.ts [runs]
+/**
+ * The runaway check (docs/HOUSE-RULES.md 3; the lead's note: "ahead gets further ahead"): seeded runs of the whole
+ * battle on Point Alpha's real roads, with the shipped balance, played by the scripted player (tests/support/bot.ts) three
+ * ways. Reports, per strategy, the wave reached, the time held and, wave by wave, the money in hand and the fleet's
+ * size, so a snowball (money and fleet growing faster than the waves) shows as a curve. Not part of the check (it takes
+ * minutes); run it after a balance change: npx vite-node tools/economy.ts [runs]
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import balance from '../src/balance.json';
 import { isLost, lookBalance, newBattle, routesOf, step, type Balance, type Battle } from '../src/rules/battle';

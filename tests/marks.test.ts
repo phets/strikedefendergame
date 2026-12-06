@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the marks over the scene (src/ui/marks.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';

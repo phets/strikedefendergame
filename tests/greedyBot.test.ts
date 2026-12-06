@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the greedy scripted player (tests/support/bot.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { lookBalance, newBattle, shopOf, type Balance } from '../src/rules/battle';

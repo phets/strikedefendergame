@@ -1,11 +1,15 @@
-// The water's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served by vite
-// (closed at the end), headless on the GPU, a save with Geisa done; the Lübeck harbour (luebeck-1) and the Ulster at
-// Geisa (geisa-1) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
-// and the frames' GPU time (`?gputime`: the passes' timestamps summed, the median of 90 frames), into
-// <out>/report.json under <label>.
-//
-//   node tools/waterShots.mjs <out folder> [label, after] [query, rung=0]      VIEW=1920x1080 by default;
-//   MISSIONS=luebeck-1 only those missions (each mission's load is about a minute: the heavy queue cuts a job at 10)
+/**
+ * The water's pictures and frame costs (a video game; src/render/ground/waterLook.ts): the look's page served by vite
+ * (closed at the end), headless on the GPU, a save with Geisa done; the Lübeck harbour (luebeck-1) and the Ulster at
+ * Geisa (geisa-1) at fixed cameras: the battle's own view and close ones. At each, a shot (<out>/<label>-<view>.webp)
+ * and the frames' GPU time (`?gputime`: the passes' timestamps summed, the median of 90 frames), into
+ * <out>/report.json under <label>.
+ *
+ *   node tools/waterShots.mjs <out folder> [label, after] [query, rung=0]      VIEW=1920x1080 by default;
+ *   MISSIONS=luebeck-1 only those missions (each mission's load is about a minute: the heavy queue cuts a job at 10)
+ *
+ * @module
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

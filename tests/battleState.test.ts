@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the battle state (src/rules/state.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cloneBattle, newBattle, waveMix } from '../src/rules/state';

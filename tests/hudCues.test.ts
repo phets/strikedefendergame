@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the feedback's cues (src/game/hudCues.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { cuesOf, HOLD_PIPS, storesLamp } from '../src/game/hudCues';

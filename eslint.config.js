@@ -1,16 +1,19 @@
 /**
  * The lint: typescript-eslint's recommended rules, and the house rule a tool can check (docs/HOUSE-RULES.md): the
  * rules decide and never draw, so src/rules and src/area import neither three nor the page, and never read the wall
- * clock or unseeded randomness.
+ * clock or unseeded randomness; and every test and tool opens with its `@module` comment (tools/lint/moduleComment.mjs).
  *
  * @module
  */
 import tseslint from 'typescript-eslint';
+import { moduleComment } from './tools/lint/moduleComment.mjs';
 
 export default tseslint.config(
   { ignores: ['dist/**', 'release/**', 'node_modules/**', 'public/**'] },
   ...tseslint.configs.recommended,
   { files: ['**/*.cjs'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
+  // Every test and tool opens with its /** @module */ comment (docs/ARCHITECTURE.md), as every file in src does.
+  { files: ['tests/**/*.{ts,mjs,js}', 'tools/**/*.{ts,mjs,js}'], plugins: { 'module-comment': moduleComment }, rules: { 'module-comment/first': 'error' } },
   {
     files: ['src/rules/**/*.ts', 'src/area/**/*.ts'],
     rules: {

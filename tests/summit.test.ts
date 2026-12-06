@@ -1,5 +1,9 @@
-// The Brocken's summit on its patch (a video game; src/render/houses/summit.ts): the wall's elements along its course,
-// their feet inward, the gate left open; inside the wall.
+/**
+ * The Brocken's summit on its patch (a video game; src/render/houses/summit.ts): the wall's elements along its course,
+ * their feet inward, the gate left open; inside the wall.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { isInsideRing, plansOf, standingOver, wallPlaces } from '../src/render/houses/summit';

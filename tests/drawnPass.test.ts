@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the drawn pass (src/game/drawnPass.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { DIVE, HIGH, drawnFlight, gunOpensOf } from '../src/game/drawnPass';

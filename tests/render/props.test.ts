@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the props' plan (src/render/props/propPlan.ts).
+ *
+ * @module
+ */
 import * as THREE from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
 import type { PropPlace } from '../../src/render/props/propPlan';

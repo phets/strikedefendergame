@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the yards' drives (src/render/houses/drives.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { drivesOf, openHedges, toDrive } from '../../src/render/houses/drives';
 

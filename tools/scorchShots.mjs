@@ -1,11 +1,15 @@
-// The woods' scorch pictured (a video game; src/render/trees/scorch.ts): the look's one file (tools/lookGame.mjs) on a
-// mission started at once by the page's address, headless on the GPU; a place in the woods found near the camera's
-// middle (window.__look.isWoods), shots from close and from higher before, then bursts landed there as the battle's
-// record keeps them (window.__strike.landBurst), and shots again at each time in AT (s after the bursts). MEASURE=1:
-// the frames' times standing before and after (MEASURE_MS each).
-//
-//   node tools/scorchShots.mjs <look file> <out folder> [mission, harz-1] [query, rung=0]
-//   PLACE=x,y: the place, not found; BURSTS=n (5), RADIUS=m (20).
+/**
+ * The woods' scorch pictured (a video game; src/render/trees/scorch.ts): the look's one file (tools/lookGame.mjs) on a
+ * mission started at once by the page's address, headless on the GPU; a place in the woods found near the camera's
+ * middle (window.__look.isWoods), shots from close and from higher before, then bursts landed there as the battle's
+ * record keeps them (window.__strike.landBurst), and shots again at each time in AT (s after the bursts). MEASURE=1:
+ * the frames' times standing before and after (MEASURE_MS each).
+ *
+ *   node tools/scorchShots.mjs <look file> <out folder> [mission, harz-1] [query, rung=0]
+ *   PLACE=x,y: the place, not found; BURSTS=n (5), RADIUS=m (20).
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';

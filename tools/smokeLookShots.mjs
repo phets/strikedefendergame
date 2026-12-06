@@ -1,15 +1,19 @@
-// The smoke after strikes, pictured the same way on two builds (a video game; the owner's smoke, 2026-11-30: "too big,
-// dense and lasts too long", and seen turning the wrong way as the camera goes round it). The look's one file (built by
-// tools/lookGame.mjs) on geisa-1, headless on the GPU: once a wave is on the map, a carpet, a bomb stick and a gun run
-// struck on the column's lead (window.__strike.strikeLead, as tools/busyMinute.mjs); the game paused AT seconds after
-// the first, and pictured from fixed cameras round where the lead was: a wide view, a near one over the woods, and an
-// orbit of ORBIT steps round the same point (the swirls must turn with the ground, not stand still on the screen).
-//
-//   node tools/smokeLookShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
-//   SMOKE_QUERY=rung=5: the page asked for a rung (a laptop's)
-//   SMOKE_MISSION=luebeck-2: another mission (one past Geisa started from the sand table, its chapter's way; the
-//   strikes then on its column's lead while it may still be afloat: the blasts on water)
-//   SMOKE_AT=40,75: the game times after the first strike, s, a set of pictures each (the carpet's smoke risen, then old)
+/**
+ * The smoke after strikes, pictured the same way on two builds (a video game; the owner's smoke, 2026-11-30: "too big,
+ * dense and lasts too long", and seen turning the wrong way as the camera goes round it). The look's one file (built by
+ * tools/lookGame.mjs) on geisa-1, headless on the GPU: once a wave is on the map, a carpet, a bomb stick and a gun run
+ * struck on the column's lead (window.__strike.strikeLead, as tools/busyMinute.mjs); the game paused AT seconds after
+ * the first, and pictured from fixed cameras round where the lead was: a wide view, a near one over the woods, and an
+ * orbit of ORBIT steps round the same point (the swirls must turn with the ground, not stand still on the screen).
+ *
+ *   node tools/smokeLookShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
+ *   SMOKE_QUERY=rung=5: the page asked for a rung (a laptop's)
+ *   SMOKE_MISSION=luebeck-2: another mission (one past Geisa started from the sand table, its chapter's way; the
+ *   strikes then on its column's lead while it may still be afloat: the blasts on water)
+ *   SMOKE_AT=40,75: the game times after the first strike, s, a set of pictures each (the carpet's smoke risen, then old)
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

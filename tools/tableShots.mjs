@@ -1,17 +1,21 @@
-// The chapter screen's sand table pictured and measured (a video game): the look's page served by vite (closed at the
-// end, no server left running), opened headless on the GPU with a seeded save, then
-//   stills: over the table, a mission picked, the dive's end, after a purchase, a new game;
-//   motion: frames every 120 ms through a pick and a dive;
-//   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps);
-//   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
-//   build:  Start pressed at once, at the first rung given: frames every BUILD_EVERY s through the world's build to the dive;
-//   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
-//   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
-//   trees:  the upgrade tree grown out of a shelf stand's unit (the game's trees, src/missions/trees.json; the trees'
-//           states mid-way and every stand bought, through the seeded save): each of the nine units' stands in turn
-//           (the HOG's next lens picked, then bought), each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
-//
-//   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
+/**
+ * The chapter screen's sand table pictured and measured (a video game): the look's page served by vite (closed at the
+ * end, no server left running), opened headless on the GPU with a seeded save, then
+ *   stills: over the table, a mission picked, the dive's end, after a purchase, a new game;
+ *   motion: frames every 120 ms through a pick and a dive;
+ *   rungs:  the frame time at each rung given (the GPU waited for each frame, and its own time from timestamps);
+ *   lamp:   the start lamp's three states; trip: three trips to the battle and back (the memory check's);
+ *   build:  Start pressed at once, at the first rung given: frames every BUILD_EVERY s through the world's build to the dive;
+ *   room:   the map room: the pull-back, a locked table, its unlocking, the switch to it (stills and room/ frames);
+ *   profile: the rebuild behind the result and the open() after it under the CPU profiler, every piece over 8 ms;
+ *   trees:  the upgrade tree grown out of a shelf stand's unit (the game's trees, src/missions/trees.json; the trees'
+ *           states mid-way and every stand bought, through the seeded save): each of the nine units' stands in turn
+ *           (the HOG's next lens picked, then bought), each dropped again; the frame times beside the same table with no tree up (TREE_ONLY=viper,hog: those only).
+ *
+ *   node tools/tableShots.mjs <out folder> [stills,motion,rungs] [rungs, e.g. 0,3,4,5,6,7] [W x H]
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, UNCAPPED_FLAGS, WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';

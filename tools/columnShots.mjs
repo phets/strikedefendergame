@@ -1,10 +1,14 @@
-// The columns' marks and the pass's "!" pictured in the game (a video game; src/ui/columnMarks.ts, src/ui/threatSign.ts):
-// the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle
-// run until a column is on its road, paused, then the A-10 picked and a call aimed at the column's lead: hovered
-// (chevrons out, strips, ghosts), pressed and dragged across it (ghosts filling, the "!" where guns reach the pass),
-// released (the strips lingering) and later (gone); each with a 2× crop round the lead and the frames' times.
-//
-//   node tools/columnShots.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+/**
+ * The columns' marks and the pass's "!" pictured in the game (a video game; src/ui/columnMarks.ts, src/ui/threatSign.ts):
+ * the look's page served by vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle
+ * run until a column is on its road, paused, then the A-10 picked and a call aimed at the column's lead: hovered
+ * (chevrons out, strips, ghosts), pressed and dragged across it (ghosts filling, the "!" where guns reach the pass),
+ * released (the strips lingering) and later (gone); each with a 2× crop round the lead and the frames' times.
+ *
+ *   node tools/columnShots.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

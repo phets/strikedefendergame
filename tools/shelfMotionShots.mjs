@@ -1,11 +1,15 @@
-// The unit shelf's motion in pictures (a video game): the look's one-file build (dist/strikedefendergame-look.html)
-// opened headless on the GPU, a free battle bought into, then the shelf pictured close up through each moment: an
-// aircraft picked (its lift-off and its flight), sent off (its launch off the screen's bottom), back (its return onto
-// its rod) and reloading (low and dim, then its ready flash); a gun picked (its traverse and raise) and firing (its
-// kick and puff). The moments read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts).
-//
-//   node tools/shelfMotionShots.mjs <prefix>     writes <prefix>-<moment>-<ms>.png
-//   SHELF_GUN_ONLY=1: the gun's moments only (its pick and its shot: the flash, the puff, the dust).
+/**
+ * The unit shelf's motion in pictures (a video game): the look's one-file build (dist/strikedefendergame-look.html)
+ * opened headless on the GPU, a free battle bought into, then the shelf pictured close up through each moment: an
+ * aircraft picked (its lift-off and its flight), sent off (its launch off the screen's bottom), back (its return onto
+ * its rod) and reloading (low and dim, then its ready flash); a gun picked (its traverse and raise) and firing (its
+ * kick and puff). The moments read from the shelf's own window.__shelf (src/ui/shelf/shelf.ts).
+ *
+ *   node tools/shelfMotionShots.mjs <prefix>     writes <prefix>-<moment>-<ms>.png
+ *   SHELF_GUN_ONLY=1: the gun's moments only (its pick and its shot: the flash, the puff, the dust).
+ *
+ * @module
+ */
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];

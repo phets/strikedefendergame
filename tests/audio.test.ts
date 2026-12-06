@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the sounds as heard from the camera, and the cues of each frame (src/audio/hearing.ts, soundCues.ts, engines.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { dopplerOf, earOf, heardAt } from '../src/audio/hearing';
 import { SoundCues } from '../src/audio/soundCues';

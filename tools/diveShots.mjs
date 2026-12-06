@@ -1,9 +1,13 @@
-// The dive from the sand table into the battle, a frame every 100 ms (a video game; the table–battle match, for the
-// lead's review): the look's page served by vite (closed at the end), headless on the GPU, a new game; mission <id>
-// picked and its world built behind the table, the table's time held while each step is pictured and measured (five
-// frames each, the GPU waited for: the step's cost), then the battle's first frames after the hand-over.
-//
-//   node tools/diveShots.mjs <out folder> [mission, geisa-1] [query, e.g. rung=6] [W x H]
+/**
+ * The dive from the sand table into the battle, a frame every 100 ms (a video game; the table–battle match, for the
+ * lead's review): the look's page served by vite (closed at the end), headless on the GPU, a new game; mission <id>
+ * picked and its world built behind the table, the table's time held while each step is pictured and measured (five
+ * frames each, the GPU waited for: the step's cost), then the battle's first frames after the hand-over.
+ *
+ *   node tools/diveShots.mjs <out folder> [mission, geisa-1] [query, e.g. rung=6] [W x H]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UNCAPPED_FLAGS, launchBrowser, startVite } from './lib/lookPage.mjs';

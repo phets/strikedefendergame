@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: convoy spacing (src/rules/battle.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, step, type Balance, type Battle } from '../src/rules/battle';

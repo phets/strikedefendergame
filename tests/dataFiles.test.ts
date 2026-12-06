@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the balance table and the outer loop's files as they are read (src/balance.json, src/missions/*.json).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import outer from '../src/missions/outer.json';

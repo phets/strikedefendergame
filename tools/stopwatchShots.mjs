@@ -1,11 +1,15 @@
-// The battle's stopwatch pictured and measured (a video game's HUD): the look's page served by vite (closed at the
-// end), geisa-1 played headless on the GPU, then
-//   stills:  the whole view at 1280x720, 1920x1080 and 2560x1080 (the watch inside its corner at each), and its corner;
-//   presses: the crown, the pushers and their keys, each checked on the watch's readout (data-paused, data-speed);
-//   pace:    the battle's own frame times for 20 s, vsync off, nothing waited for (Rendering's way);
-//   under:   the watch over the busiest corner, at 1920x1080 and a laptop's rung, and its face up close.
-//
-//   node tools/stopwatchShots.mjs <out folder> [stills,presses,pace,under]
+/**
+ * The battle's stopwatch pictured and measured (a video game's HUD): the look's page served by vite (closed at the
+ * end), geisa-1 played headless on the GPU, then
+ *   stills:  the whole view at 1280x720, 1920x1080 and 2560x1080 (the watch inside its corner at each), and its corner;
+ *   presses: the crown, the pushers and their keys, each checked on the watch's readout (data-paused, data-speed);
+ *   pace:    the battle's own frame times for 20 s, vsync off, nothing waited for (Rendering's way);
+ *   under:   the watch over the busiest corner, at 1920x1080 and a laptop's rung, and its face up close.
+ *
+ *   node tools/stopwatchShots.mjs <out folder> [stills,presses,pace,under]
+ *
+ * @module
+ */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';

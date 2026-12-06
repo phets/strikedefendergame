@@ -1,6 +1,10 @@
-// The buildings the battle brings down, drawn falling (in the strike video game; src/render/destruction): which
-// archetype stands for a building, where each collapse stands, how far it stretches and which variant the blow
-// chooses; and a fallen house hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle.
+/**
+ * The buildings the battle brings down, drawn falling (in the strike video game; src/render/destruction): which
+ * archetype stands for a building, where each collapse stands, how far it stretches and which variant the blow
+ * chooses; and a fallen house hidden, its collapse played from its fall, a hut blown apart, all undone for a new battle.
+ *
+ * @module
+ */
 import { expect, test, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { ARCHETYPES, MOST_STRETCH, archetypeOf, collapsePlan, type Archetype, type BakeSize } from '../../src/render/destruction/collapsePlan';

@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the debris thrown by a hit (src/render/units/debris.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { debris } from '../src/render/units/debris';

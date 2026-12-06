@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the waves, the money and the shop (src/rules/battle.ts).
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';

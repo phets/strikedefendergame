@@ -1,9 +1,13 @@
-// The aircraft's light, close up (a video game; Rendering's check of the aircraft's skin under the day's sky probe,
-// src/render/units/aircraftSkin.ts): each packed aircraft on look/aircraft.html from the views in VIEWS, under the
-// battle's light as it is now and as it was (?light=old), <out>/<id>-<view>-<new|old>.png. Served by vite, headless on
-// the GPU, closed at the end.
-//
-//   node tools/aircraftLightShots.mjs <out folder> [ids, f16,a10,ah1,b52,c130] [views, all]   (LIGHT=new: the new only)
+/**
+ * The aircraft's light, close up (a video game; Rendering's check of the aircraft's skin under the day's sky probe,
+ * src/render/units/aircraftSkin.ts): each packed aircraft on look/aircraft.html from the views in VIEWS, under the
+ * battle's light as it is now and as it was (?light=old), <out>/<id>-<view>-<new|old>.png. Served by vite, headless on
+ * the GPU, closed at the end.
+ *
+ *   node tools/aircraftLightShots.mjs <out folder> [ids, f16,a10,ah1,b52,c130] [views, all]   (LIGHT=new: the new only)
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertPackedFresh } from './packedFresh.mjs';

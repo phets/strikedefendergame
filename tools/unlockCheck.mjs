@@ -1,10 +1,14 @@
-// A chapter unlocked from cold, in the check (a video game; the lead on #356, 2026-12-01: "unlocking a never-visited
-// chapter is a moment the owner will see every playthrough"). The look's one file (dist/strikedefendergame-look.html,
-// built by smoke:owner just before) opened from disk; a result opening a chapter whose seat was never turned to is
-// rehearsed with the table's hook (window.__table.afterResult: the seat locked, made ready and the room warmed as
-// prepare() does behind the result), then its unlocking asked for as open() asks: Lübeck from a fresh save, the Harz
-// from a save with Geisa won. Fails when the unlock's beat starts more than BEAT_MS after it is asked for, when a frame
-// waits longer than WAIT_FRAME_MS meanwhile, or on a page error; its timings and pictures (dist/unlock-*.png) reported.
+/**
+ * A chapter unlocked from cold, in the check (a video game; the lead on #356, 2026-12-01: "unlocking a never-visited
+ * chapter is a moment the owner will see every playthrough"). The look's one file (dist/strikedefendergame-look.html,
+ * built by smoke:owner just before) opened from disk; a result opening a chapter whose seat was never turned to is
+ * rehearsed with the table's hook (window.__table.afterResult: the seat locked, made ready and the room warmed as
+ * prepare() does behind the result), then its unlocking asked for as open() asks: Lübeck from a fresh save, the Harz
+ * from a save with Geisa won. Fails when the unlock's beat starts more than BEAT_MS after it is asked for, when a frame
+ * waits longer than WAIT_FRAME_MS meanwhile, or on a page error; its timings and pictures (dist/unlock-*.png) reported.
+ *
+ * @module
+ */
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

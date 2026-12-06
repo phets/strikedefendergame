@@ -1,9 +1,13 @@
-// The near miss pictured in the game (a video game; src/render/units/debris.ts, wreckParts.ts): the look's page served by
-// vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle run until a column is on
-// its road, the camera brought over its lead, which is then left no hit points, so a wreck part is thrown past the
-// camera; the battle paused at moments of its flight (AT, ms of game time after) for a shot each.
-//
-//   node tools/nearMissShots.mjs <out folder> [query, rung=0] [mission, luebeck-1]
+/**
+ * The near miss pictured in the game (a video game; src/render/units/debris.ts, wreckParts.ts): the look's page served by
+ * vite (closed at the end), headless on the GPU, a save with Geisa done; the mission's battle run until a column is on
+ * its road, the camera brought over its lead, which is then left no hit points, so a wreck part is thrown past the
+ * camera; the battle paused at moments of its flight (AT, ms of game time after) for a shot each.
+ *
+ *   node tools/nearMissShots.mjs <out folder> [query, rung=0] [mission, luebeck-1]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, watchErrors, wonSave } from './lib/lookPage.mjs';

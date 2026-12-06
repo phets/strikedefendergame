@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the stopwatch's readout (src/ui/stopwatchLook.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { watchLook } from '../src/ui/stopwatchLook';
 

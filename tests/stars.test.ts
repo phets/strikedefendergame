@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the stars: a mission's conditions against the tally (src/rules/stars.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { CONDITIONS, figureOf, isMet, isMoreBetter, starsOf, targetOf, type Condition } from '../src/rules/stars';
 import type { Tally } from '../src/rules/tally';

@@ -1,19 +1,23 @@
-// The owner's path, in the check (a video game): the look's one file (dist/strikedefendergame-look.html, built by
-// tools/lookGame.mjs) opened from disk with no query, as the owner opens it, and played through one mission:
-//   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
-//      as the loading screen does, hides nothing from the page's hit tests);
-//   2. its start cap must start the first mission, whose clock must run; the window resized behind the table and again
-//      in the dive (and in the first "again"'s dive), the stopwatch must be drawn where its hit areas are, in pixels;
-//   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen;
-//   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
-//      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
-// All on one page (the one-page plan, src/game/stage.ts): any navigation after the first load fails it, as does the
-// loading screen seen after the table has drawn, or a table frame late while a world builds behind it (a frame of
-// the page's taking more than LATE_MS: the owner's 16.6 ms budget missed by a whole frame at 60 Hz).
-// Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
-// pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
-// their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
-// the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
+/**
+ * The owner's path, in the check (a video game): the look's one file (dist/strikedefendergame-look.html, built by
+ * tools/lookGame.mjs) opened from disk with no query, as the owner opens it, and played through one mission:
+ *   1. the chapter screen must be seen: nothing over it (read from the picture, since a cover that lets clicks through,
+ *      as the loading screen does, hides nothing from the page's hit tests);
+ *   2. its start cap must start the first mission, whose clock must run; the window resized behind the table and again
+ *      in the dive (and in the first "again"'s dive), the stopwatch must be drawn where its hit areas are, in pixels;
+ *   3. the mission, left to itself at the top speed, is lost, and the result screen must be seen;
+ *   4. its "again" must go back to the table, which dives again into the same mission, whose clock must run: TRIPS
+ *      times, the page's JS heap and GPU textures no bigger after the last trip than after the first.
+ * All on one page (the one-page plan, src/game/stage.ts): any navigation after the first load fails it, as does the
+ * loading screen seen after the table has drawn, or a table frame late while a world builds behind it (a frame of
+ * the page's taking more than LATE_MS: the owner's 16.6 ms budget missed by a whole frame at 60 Hz).
+ * Any page error, console error or failed request on the way fails it (a file the one-file build left outside, a
+ * pictogram missing). The screens are found by their `data-smoke` hooks (src/ui/outer/outerScreens.ts), never by
+ * their look. Needs packed/ (npm run pack:assets); where it is missing it says so and passes, since a clone without
+ * the packed assets cannot build the look. The pictures of the three screens go to dist/smoke-owner-*.png.
+ *
+ * @module
+ */
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,6 +1,10 @@
-// The houses' collapse bakes read as they stand (in the strike video game; assets/destruction/house-collapse): each
-// archetype's size from its real file, meshopt and quantised as packed, against 3D Models' table (README.md), so the
-// plan never cuts a building by a bake read in quantised units.
+/**
+ * The houses' collapse bakes read as they stand (in the strike video game; assets/destruction/house-collapse): each
+ * archetype's size from its real file, meshopt and quantised as packed, against 3D Models' table (README.md), so the
+ * plan never cuts a building by a bake read in quantised units.
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';

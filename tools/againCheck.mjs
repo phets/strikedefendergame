@@ -1,15 +1,19 @@
-// The battle after "again" (a video game; the owner's report of 2026-11-28 on his laptop: after the result's "again"
-// the battle came back with a white sky, black-and-white streaks on the left, speckled woods and no haze): the look's
-// page served by vite (closed at the end), headless on the GPU, a save with Lübeck's first mission open; Lübeck 1 played
-// from a fresh load, its first settled frame pictured from a fixed camera, then played to its result at the top speed
-// and "again" pressed AGAINS times, each battle's first settled frame pictured from the same camera and compared with
-// the fresh one (the quality rung each was drawn at printed): a mean difference over FRAME_DIFF of 255 (the sky band's, or the whole picture's) fails. Every WebGPU
-// error the page's device raises and its loss fail too. The time from the press of "again" to the battle's first frame
-// (the table's pull-out, its wait and its dive) is printed with the device's live texture and buffer bytes.
-//
-// AGAIN_ROUTE=pause: each again by the owner's steps of 2026-11-28 (a strike flown, then the pause menu's "again").
-//
-//   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [mission, luebeck-1]
+/**
+ * The battle after "again" (a video game; the owner's report of 2026-11-28 on his laptop: after the result's "again"
+ * the battle came back with a white sky, black-and-white streaks on the left, speckled woods and no haze): the look's
+ * page served by vite (closed at the end), headless on the GPU, a save with Lübeck's first mission open; Lübeck 1 played
+ * from a fresh load, its first settled frame pictured from a fixed camera, then played to its result at the top speed
+ * and "again" pressed AGAINS times, each battle's first settled frame pictured from the same camera and compared with
+ * the fresh one (the quality rung each was drawn at printed): a mean difference over FRAME_DIFF of 255 (the sky band's, or the whole picture's) fails. Every WebGPU
+ * error the page's device raises and its loss fail too. The time from the press of "again" to the battle's first frame
+ * (the table's pull-out, its wait and its dive) is printed with the device's live texture and buffer bytes.
+ *
+ * AGAIN_ROUTE=pause: each again by the owner's steps of 2026-11-28 (a strike flown, then the pause menu's "again").
+ *
+ *   node tools/againCheck.mjs <out folder> [query, rung=4] [agains, 3] [mission, luebeck-1]
+ *
+ * @module
+ */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

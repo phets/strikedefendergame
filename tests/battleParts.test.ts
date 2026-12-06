@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the battle, piece by piece (src/rules/state.ts, spec.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { newBattle, type Vehicle } from '../src/rules/state';

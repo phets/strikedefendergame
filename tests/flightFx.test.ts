@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the aircraft's flight effects (src/render/units/flightFx.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { flightFx } from '../src/render/units/flightFx';

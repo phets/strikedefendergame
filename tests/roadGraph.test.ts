@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the road graph (src/rules/roadGraph.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import type { Road } from '../src/area/area';
 import { nearestNode, roadGraph, shortestWay } from '../src/rules/roadGraph';

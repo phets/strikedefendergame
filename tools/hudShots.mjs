@@ -1,11 +1,15 @@
-// The HUD's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs), opened
-// from disk in headless Chrome on the GPU as the smoke does, pictured with the request tray open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
-// and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
-// at 1280 × 720 and 1920 × 1080.
-//
-// Last, staged (window.__strike): a flight shot down, and the loss a pass being drawn would cost (<prefix>-lost-…).
-//
-//   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png, <prefix>-1920.png and <prefix>-tray-1280.png, -1920.png
+/**
+ * The HUD's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs), opened
+ * from disk in headless Chrome on the GPU as the smoke does, pictured with the request tray open and money for some of it only, then played into the HUD's worst case (a full rack: six flights
+ * and two batteries; one picked, strikes on their way, some waiting, the last one bought still coming), then pictured
+ * at 1280 × 720 and 1920 × 1080.
+ *
+ * Last, staged (window.__strike): a flight shot down, and the loss a pass being drawn would cost (<prefix>-lost-…).
+ *
+ *   node tools/hudShots.mjs <prefix>     writes <prefix>-1280.png, <prefix>-1920.png and <prefix>-tray-1280.png, -1920.png
+ *
+ * @module
+ */
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];

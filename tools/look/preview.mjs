@@ -1,10 +1,14 @@
-// The owner's preview of the look (look/preview.html, src/render/look/preview.ts): built on this computer as one HTML
-// file the owner opens from disk in Chrome or Edge, dist/look-preview.html, and with `--publish` published as the
-// GitHub pre-release `preview-look` (as tools/preview.mjs does the game's).
-//
-// A page opened from disk cannot fetch the files beside it, so every file the page loads (the patch's data, the packed
-// models and textures, the Basis transcoder, the trim sheet's description) goes inside the page, gzipped, and a small
-// script answers the page's fetches for them from there.
+/**
+ * The owner's preview of the look (look/preview.html, src/render/look/preview.ts): built on this computer as one HTML
+ * file the owner opens from disk in Chrome or Edge, dist/look-preview.html, and with `--publish` published as the
+ * GitHub pre-release `preview-look` (as tools/preview.mjs does the game's).
+ *
+ * A page opened from disk cannot fetch the files beside it, so every file the page loads (the patch's data, the packed
+ * models and textures, the Basis transcoder, the trim sheet's description) goes inside the page, gzipped, and a small
+ * script answers the page's fetches for them from there.
+ *
+ * @module
+ */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

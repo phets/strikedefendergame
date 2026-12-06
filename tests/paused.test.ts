@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: orders given while paused (src/rules/battle.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { forecastFlights, newBattle, orderStrike, step, vehiclePlace, type Balance } from '../src/rules/battle';

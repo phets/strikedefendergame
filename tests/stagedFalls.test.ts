@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: a staged fall (src/render/destruction/stagedFalls.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import { sideOf, stagedClipAt, stagesOf, type StagedTimes } from '../src/render/destruction/stagedFalls';
 import type { CollapsePiece } from '../src/render/destruction/collapsePlan';

@@ -1,4 +1,8 @@
-// The houses' shapes (src/render/houses/houseShapes.ts).
+/**
+ * The houses' shapes (src/render/houses/houseShapes.ts).
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 
 import { houseShapes, orientedBox, ringArea, type Trim } from '../../src/render/houses/houseShapes';

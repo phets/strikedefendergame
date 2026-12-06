@@ -1,14 +1,18 @@
-// The upgrade tree's presses checked on the chapter table (a video game; the owner's bug of 2026-12-02: "Clicking on
-// the A-REARM lens doesn't upgrade. It instead closes and reopens the tree"). The look's page served by vite (closed at
-// the end), headless on the GPU, with a save where the LIGHT is owned and nothing of its tree bought (SOONER next,
-// A REARM locked behind it): its stand pressed (the tree up), then
-//   - A REARM pressed: refused; the tree must stay up the whole time (grown never under 0.95), nothing picked, the press
-//     marked refused (window.__table.tree, tableScreen.ts);
-//   - SOONER pressed twice: picked, then bought; the tree stays up through both.
-// Frames are kept from just before the refused press to 0.6 s after it (the lens's shake, the pulse on SOONER). Exits
-// non-zero if a check fails.
-//
-//   node tools/treePressCheck.mjs <out folder> [WxH, 1280x720]
+/**
+ * The upgrade tree's presses checked on the chapter table (a video game; the owner's bug of 2026-12-02: "Clicking on
+ * the A-REARM lens doesn't upgrade. It instead closes and reopens the tree"). The look's page served by vite (closed at
+ * the end), headless on the GPU, with a save where the LIGHT is owned and nothing of its tree bought (SOONER next,
+ * A REARM locked behind it): its stand pressed (the tree up), then
+ *   - A REARM pressed: refused; the tree must stay up the whole time (grown never under 0.95), nothing picked, the press
+ *     marked refused (window.__table.tree, tableScreen.ts);
+ *   - SOONER pressed twice: picked, then bought; the tree stays up through both.
+ * Frames are kept from just before the refused press to 0.6 s after it (the lens's shake, the pulse on SOONER). Exits
+ * non-zero if a check fails.
+ *
+ *   node tools/treePressCheck.mjs <out folder> [WxH, 1280x720]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, WEBGPU_FLAG, launchBrowser, seedSave, startVite } from './lib/lookPage.mjs';

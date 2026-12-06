@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the paratroopers (src/rules/ground.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import balance from '../src/balance.json';
 import { dropPreview, newBattle, orderStrike, type Balance } from '../src/rules/battle';

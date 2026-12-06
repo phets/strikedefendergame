@@ -1,12 +1,16 @@
-// The marks in the 3D world pictured (a video game; src/render/marks): the look's page served by vite (closed at the
-// end), headless on the GPU, a save with Geisa done; Lübeck 1's battle, its position's mark pictured from the battle's
-// own camera, then from near and far (2× crops round its centre), tilted low over the ground (the hills, woods and roofs
-// in front), paused, turned away (the chip at the screen's edge) and panned under the watch (no mark on its dial: it
-// fails else); the frames' times read over two seconds of each.
-//
-// (UNCAPPED=1: the frames not held to the screen's refresh, their times the work's own.)
-//
-//   node tools/worldMarks.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+/**
+ * The marks in the 3D world pictured (a video game; src/render/marks): the look's page served by vite (closed at the
+ * end), headless on the GPU, a save with Geisa done; Lübeck 1's battle, its position's mark pictured from the battle's
+ * own camera, then from near and far (2× crops round its centre), tilted low over the ground (the hills, woods and roofs
+ * in front), paused, turned away (the chip at the screen's edge) and panned under the watch (no mark on its dial: it
+ * fails else); the frames' times read over two seconds of each.
+ *
+ * (UNCAPPED=1: the frames not held to the screen's refresh, their times the work's own.)
+ *
+ *   node tools/worldMarks.mjs <out folder> [query, rung=4] [mission, luebeck-1]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

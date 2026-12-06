@@ -1,10 +1,14 @@
-// The battle's HUD arriving once the dive has landed, and leaving at the battle's end, pictured (a video game): the
-// look's one-file build (dist/strikedefendergame-look.html, npm run check makes it) opened headless on the GPU at
-// 1280 × 720 with a seeded save, the table's start pressed, the battle lost at the top speed. The page's own frames are
-// recorded as the compositor draws them (the screencast, each with its time), and a frame every 50 ms is kept from just
-// before the arrival (the root's `kit-arrive`) to the HUD settled, and from the battle's end (`kit-over`) to the HUD
-// gone: <out>/arrive/, <out>/leave/, and a sheet of each, its time on every frame.
-//   node tools/hudArrivalShots.mjs <out folder>
+/**
+ * The battle's HUD arriving once the dive has landed, and leaving at the battle's end, pictured (a video game): the
+ * look's one-file build (dist/strikedefendergame-look.html, npm run check makes it) opened headless on the GPU at
+ * 1280 × 720 with a seeded save, the table's start pressed, the battle lost at the top speed. The page's own frames are
+ * recorded as the compositor draws them (the screencast, each with its time), and a frame every 50 ms is kept from just
+ * before the arrival (the root's `kit-arrive`) to the HUD settled, and from the battle's end (`kit-over`) to the HUD
+ * gone: <out>/arrive/, <out>/leave/, and a sheet of each, its time on every frame.
+ *   node tools/hudArrivalShots.mjs <out folder>
+ *
+ * @module
+ */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

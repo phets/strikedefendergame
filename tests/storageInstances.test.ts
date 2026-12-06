@@ -1,3 +1,8 @@
+/**
+ * The video game's tests: the storage buffers' instances (src/render/look/storageInstances.ts).
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { storageInstances } from '../src/render/look/storageInstances';

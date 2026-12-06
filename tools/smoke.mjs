@@ -1,7 +1,11 @@
-// The check's headless smoke (docs/HOUSE-RULES.md): the one-file build opened from disk, as the owner opens it, in
-// headless Chrome on the GPU with no WebGPU flag; it passes when the game starts on WebGPU, its clock runs, P pauses
-// it, the picture is not blank, a strike drawn over where the column will be knocks a vehicle out, and the page
-// logs no error.
+/**
+ * The check's headless smoke (docs/HOUSE-RULES.md): the one-file build opened from disk, as the owner opens it, in
+ * headless Chrome on the GPU with no WebGPU flag; it passes when the game starts on WebGPU, its clock runs, P pauses
+ * it, the picture is not blank, a strike drawn over where the column will be knocks a vehicle out, and the page
+ * logs no error.
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { isBrowserNoise } from './browserNoise.mjs';
 import { domOverWatch, watchDrawnBox } from './watchPixels.mjs';

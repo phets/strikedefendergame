@@ -1,10 +1,14 @@
-// Each chapter's sand table pictured and measured (a video game; the owner's Harz table, 2026-12-01: its west edge
-// streaked, the world laid in standing out as a dark block): the look's one file (tools/lookGame.mjs) opened from disk,
-// headless on the GPU, with a save whose current chapter is each in turn (its first mission won, so its world is laid
-// in), at each rung given; the overview and the next mission's view pictured once the world is laid in, and the table's frame times over FRAMES
-// frames (window.__table.frames: the GPU waited for).
-//
-//   node tools/chapterTables.mjs <look file> <out folder> [label, shot] [chapters, harz,geisa,luebeck] [rungs, 0,5] [WxH, 1920x1080]
+/**
+ * Each chapter's sand table pictured and measured (a video game; the owner's Harz table, 2026-12-01: its west edge
+ * streaked, the world laid in standing out as a dark block): the look's one file (tools/lookGame.mjs) opened from disk,
+ * headless on the GPU, with a save whose current chapter is each in turn (its first mission won, so its world is laid
+ * in), at each rung given; the overview and the next mission's view pictured once the world is laid in, and the table's frame times over FRAMES
+ * frames (window.__table.frames: the GPU waited for).
+ *
+ *   node tools/chapterTables.mjs <look file> <out folder> [label, shot] [chapters, harz,geisa,luebeck] [rungs, 0,5] [WxH, 1920x1080]
+ *
+ * @module
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl, seedSave } from './lib/lookPage.mjs';

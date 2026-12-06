@@ -1,5 +1,9 @@
-// The houses' roofs over every building of the patch (src/render/houses): the owner's question, "roofs all the way to
-// the ground", and the lead's rules after it.
+/**
+ * The houses' roofs over every building of the patch (src/render/houses): the owner's question, "roofs all the way to
+ * the ground", and the lead's rules after it.
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 

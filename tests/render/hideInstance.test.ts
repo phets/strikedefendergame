@@ -1,5 +1,9 @@
-// One instance of an instanced mesh hidden and put back (a video game's picture; src/render/hideInstance.ts): a hidden
-// house's chimneys and wall-foot pieces fold to nothing and come back as they were.
+/**
+ * One instance of an instanced mesh hidden and put back (a video game's picture; src/render/hideInstance.ts): a hidden
+ * house's chimneys and wall-foot pieces fold to nothing and come back as they were.
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { hideInstance } from '../../src/render/hideInstance';

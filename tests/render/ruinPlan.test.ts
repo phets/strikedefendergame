@@ -1,6 +1,10 @@
-// A fallen landmark's ruin laid out (in the strike video game; src/render/destruction/ruinPlan.ts): pieces heaped
-// toward the footprint's middle, every one on it, of every kind; stubs at the corners, on the footprint, 1–3 m; and a
-// tower's base standing higher, one wall broken low.
+/**
+ * A fallen landmark's ruin laid out (in the strike video game; src/render/destruction/ruinPlan.ts): pieces heaped
+ * toward the footprint's middle, every one on it, of every kind; stubs at the corners, on the footprint, 1–3 m; and a
+ * tower's base standing higher, one wall broken low.
+ *
+ * @module
+ */
 import { expect, test } from 'vitest';
 import { cornerStubs, inwardOf, isInside, ruinPieces, towerBase, type Ring } from '../../src/render/destruction/ruinPlan';
 

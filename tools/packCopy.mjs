@@ -1,9 +1,13 @@
-// packed/ taken from another checkout (a video game's packed models and textures, which git does not carry): for a
-// builder without toktx (tools/bake/pack.ts NO_TOKTX), each file of the other checkout's packed/ that is missing here or
-// differs is copied in; nothing here is deleted. It lists what it copied, and what this checkout has that the other
-// lacks.
-//
-//   npm run pack:copy -- <a checkout whose packed/ is up to date>
+/**
+ * packed/ taken from another checkout (a video game's packed models and textures, which git does not carry): for a
+ * builder without toktx (tools/bake/pack.ts NO_TOKTX), each file of the other checkout's packed/ that is missing here or
+ * differs is copied in; nothing here is deleted. It lists what it copied, and what this checkout has that the other
+ * lacks.
+ *
+ *   npm run pack:copy -- <a checkout whose packed/ is up to date>
+ *
+ * @module
+ */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 

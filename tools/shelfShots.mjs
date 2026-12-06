@@ -1,9 +1,13 @@
-// The unit shelf's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs),
-// opened from disk in headless Chrome on the GPU as the smoke does, played into the shelf's worst case: six units, two
-// away on strikes, one damaged, one lost; the money's counters and the mission's four stars (open, met, failed) staged.
-// Pictured whole and the shelf close up, at 1920 × 1080 and 1366 × 768; first the store, opened from an empty stand.
-//
-//   node tools/shelfShots.mjs <prefix>     writes <prefix>-<w>.png and <prefix>-<w>-shelf.png
+/**
+ * The unit shelf's pictures (a video game): the game on the look (dist/strikedefendergame-look.html, tools/lookGame.mjs),
+ * opened from disk in headless Chrome on the GPU as the smoke does, played into the shelf's worst case: six units, two
+ * away on strikes, one damaged, one lost; the money's counters and the mission's four stars (open, met, failed) staged.
+ * Pictured whole and the shelf close up, at 1920 × 1080 and 1366 × 768; first the store, opened from an empty stand.
+ *
+ *   node tools/shelfShots.mjs <prefix>     writes <prefix>-<w>.png and <prefix>-<w>-shelf.png
+ *
+ * @module
+ */
 import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const prefix = process.argv[2];

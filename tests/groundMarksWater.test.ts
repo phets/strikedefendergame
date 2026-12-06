@@ -1,5 +1,9 @@
-// No scorch on the water (a video game; src/render/units/groundMarks.ts, the owner's water rule): a hit landed on the
-// water lays no mark; one on land does.
+/**
+ * No scorch on the water (a video game; src/render/units/groundMarks.ts, the owner's water rule): a hit landed on the
+ * water lays no mark; one on land does.
+ *
+ * @module
+ */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { groundMarks } from '../src/render/units/groundMarks';
