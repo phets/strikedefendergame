@@ -3,23 +3,21 @@
 // the column's lead until a screen is fired, then the camera over it, paused, at its build-up and its full bank.
 //
 //   node tools/screenShots.mjs <look file> <out folder> [WxH, 1600x900]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [file, out, size = '1600x900'] = process.argv.slice(2);
 if (!file || !out) throw new Error('screenShots: node tools/screenShots.mjs <look file> <out folder> [WxH]');
 mkdirSync(out, { recursive: true });
 const [W, H] = size.split('x').map(Number);
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const report = { shots: [], errors: [] };
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
-  await page.goto(`${pathToFileURL(resolve(file)).href}?mission=geisa-1&swap=btr80`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `mission=geisa-1&swap=btr80`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   await page.waitForFunction(() => window.__strike.onMap() > 0 && window.__strike.leadIn(0) !== null, null, { timeout: 300000, polling: 250 });
   // (A gun run on the lead every few seconds until a hit lands near a BTR-80 and it fires its smoke.)

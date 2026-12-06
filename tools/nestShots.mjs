@@ -4,23 +4,21 @@
 // squad's dust runs to it and once its kit is up, near and far.
 //
 //   node tools/nestShots.mjs <look file> <out folder> [label, shot] [WxH, 1600x900]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [file, out, label = 'shot', size = '1600x900'] = process.argv.slice(2);
 if (!file || !out) throw new Error('nestShots: node tools/nestShots.mjs <look file> <out folder> [label] [WxH]');
 mkdirSync(out, { recursive: true });
 const [W, H] = size.split('x').map(Number);
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, COVERED_AWAKE_FLAG]);
 const report = { label, shots: [], errors: [] };
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
-  await page.goto(`${pathToFileURL(resolve(file)).href}?mission=geisa-1&bmp2&testSpeed=4`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `mission=geisa-1&bmp2&testSpeed=4`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 180000 });
   // (The first nest taken: its door, when.)
   await page.waitForFunction(() => window.__look?.para?.nests > 0, null, { timeout: 400000, polling: 50 });

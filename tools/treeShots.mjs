@@ -3,11 +3,10 @@
 // `?rung=` (by default 5, the stand-ins only), pictured from the play camera's own place and from nearer and lower.
 //
 //   node tools/treeShots.mjs <look file> <out folder> [label, shot] [query, rung=5] [mission, geisa-1] [WxH, 1600x900]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
+import { AWAKE_FLAGS, COVERED_AWAKE_FLAG, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [file, out, label = 'shot', query = 'rung=5', mission = 'geisa-1', size = '1600x900'] = process.argv.slice(2);
 if (!file || !out) throw new Error('treeShots: node tools/treeShots.mjs <look file> <out folder> [label] [query] [mission] [WxH]');
@@ -15,15 +14,14 @@ mkdirSync(out, { recursive: true });
 const [W, H] = size.split('x').map(Number);
 /** The cameras: the play camera as it starts, then nearer and lower over the same point (distance share, tilt). */
 const VIEWS = { play: null, near: { share: 0.45, el: 0.42 }, low: { share: 0.25, el: 0.22 }, close: { share: 0.1, el: 0.12 } };
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
 const EXTRA = (process.env.TREE_FLAGS ?? '').split(' ').filter(Boolean);
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: [...EXTRA, '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, ...EXTRA, COVERED_AWAKE_FLAG]);
 const report = { label, query, mission, size, shots: [], errors: [] };
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
-  await page.goto(`${pathToFileURL(resolve(file)).href}?${query}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `${query}&mission=${mission}`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 10, null, { timeout: 300000 });
   if (!(await page.evaluate(() => window.__strike.isPaused?.() ?? false))) await page.keyboard.press('KeyP');
   const start = await page.evaluate(() => window.__strike.cameraNow());
