@@ -115,14 +115,7 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
   const { board, root, swing, plate, square, edge, edgePlate, arrow } = parts;
   root.visible = edge.visible = false;
   props.add(root); overlay?.scene.add(edge);
-  // The strip's press: a plain button over it on the screen, while the call is open.
-  const button = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
-  button.style.cssText = 'position:fixed;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none;z-index:3';
-  button.dataset.call = 'early'; button.dataset.sound = 'tile';
-  let isHover = false;
-  button.addEventListener('pointerenter', () => { isHover = true; });
-  button.addEventListener('pointerleave', () => { isHover = false; });
-  button.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); call(); }, { signal });
+  const strip = stripButton(host, call, signal), button = strip.button;
   // (`primed`: the sign drawn whole in the battle's first frame, before its timing starts: whatever its first draw
   // still makes, it makes there, not in play (smoke:owner: 130 ms at 0.14 s).)
   let up = 0, last = 0, primed = false;
@@ -141,26 +134,15 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
       if (!wave || up === 0) return;
       const inS = Math.max(0, wave.inS), rate = 0.5 + 3.5 * Math.max(0, 1 - inS / 40), beat = 0.5 + 0.5 * Math.sin(now * rate * 2 * Math.PI);
       const pulse = inS < URGENT_S ? 0.5 + 0.5 * Math.sin(now * 6 * Math.PI) : 0;
-      printFace(board, rowsOf(countsOf(wave.mix, kinds)), inS, { canCall: wave.canCall, bonus: wave.callBonus, isHover }, beat, pulse);
+      printFace(board, rowsOf(countsOf(wave.mix, kinds)), inS, { canCall: wave.canCall, bonus: wave.callBonus, isHover: strip.isHover() }, beat, pulse);
       const { w: vw, h: vh } = c.view(), z = c.heightAt(wave.at.x, wave.at.y), at = c.project({ x: wave.at.x, y: wave.at.y, z }), m = SIGN.margin * 3;
       const isOn = at.isVisible && at.x >= m && at.x <= vw - m && at.y >= m && at.y <= vh - m;
-      if (isOn) {
-        // Its side held on the screen: the metres a pixel covers at the entry, times the pixels.
-        const side = SIGN.px * (vh / 1080) * c.metresPerPx({ ...wave.at, z }), d = wave.along, across = { x: d.y, y: -d.x };
-        const x = wave.at.x + across.x * (side * SIGN.beside + SIGN.clearM) - d.x * side * SIGN.behind, y = wave.at.y + across.y * (side * SIGN.beside + SIGN.clearM) - d.y * side * SIGN.behind;
-        root.position.set(x, c.heightAt(x, y), -y); root.scale.setScalar(side); root.rotation.set(0, -c.az(), 0);
-        // (Swung up from lying flat, eased, and leaning back.)
-        const e = smoothstep(up);
-        swing.rotation.x = -SIGN.lean - (1 - e) * (Math.PI / 2 - SIGN.lean);
-        root.updateMatrixWorld(true);
-        // (The chevrons fold out with the plate: the columns' own chevrons take over at the head once it is on the road.)
-        if (marks) chevrons(marks, wave, now, side, e);
-        if (wave.canCall && up === 1) place(button, c, plate);
-      } else if (overlay) {
+      if (isOn) poseSign(c, wave, z, vh, now, marks);
+      else if (overlay) {
         root.visible = false;
         const e = edgeOf(at, vw, vh);
         // (The call pressed on the edge plate's strip as on the sign's.)
-        if (e && wave.canCall && up === 1) { const b = stripBox(); Object.assign(button.style, { display: 'block', left: `${e.x + (b.x0 - 0.5) * e.side}px`, top: `${e.y + (b.y0 - 0.5) * e.side}px`, width: `${(b.x1 - b.x0) * e.side}px`, height: `${(b.y1 - b.y0) * e.side}px` }); }
+        if (e && wave.canCall && up === 1) placeOnEdge(button, e);
       }
       // (The priming frame: both plates drawn, wherever they stand, and the swing begun again from flat.)
       if (isPriming) { root.visible = true; if (overlay) edge.visible = true; up = 0; button.style.display = 'none'; }
@@ -174,6 +156,23 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
     /** Takes the sign out of the world and the overlay (its parts the page's, kept), and its press out of the page. */
     dispose() { root.removeFromParent(); edge.removeFromParent(); button.remove(); },
   };
+
+  /** The sign stood by the entry, on the ground (`z` its height there; the view `vh` px high): its side held on the
+   * screen, swung up from lying flat as it shows, its chevrons on `marks`, the strip's press over it while the call is
+   * open. */
+  function poseSign(c: WaveSignContext, wave: WaveSignView, z: number, vh: number, now: number, marks?: MarkLayer): void {
+    // Its side held on the screen: the metres a pixel covers at the entry, times the pixels.
+    const side = SIGN.px * (vh / 1080) * c.metresPerPx({ ...wave.at, z }), d = wave.along, across = { x: d.y, y: -d.x };
+    const x = wave.at.x + across.x * (side * SIGN.beside + SIGN.clearM) - d.x * side * SIGN.behind, y = wave.at.y + across.y * (side * SIGN.beside + SIGN.clearM) - d.y * side * SIGN.behind;
+    root.position.set(x, c.heightAt(x, y), -y); root.scale.setScalar(side); root.rotation.set(0, -c.az(), 0);
+    // (Swung up from lying flat, eased, and leaning back.)
+    const e = smoothstep(up);
+    swing.rotation.x = -SIGN.lean - (1 - e) * (Math.PI / 2 - SIGN.lean);
+    root.updateMatrixWorld(true);
+    // (The chevrons fold out with the plate: the columns' own chevrons take over at the head once it is on the road.)
+    if (marks) chevrons(marks, wave, now, side, e);
+    if (wave.canCall && up === 1) place(button, c, plate);
+  }
 
   /** The screen box (CSS px) of the part (`x0`, `y0`) to (`x1`, `y1`) of `mesh`'s square (its uv, y down). */
   function screenBox(c: WaveSignContext, mesh: THREE.Mesh, x0: number, y0: number, x1: number, y1: number): { x0: number; y0: number; x1: number; y1: number } {
@@ -207,6 +206,25 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
     arrow.scale.setScalar(ph * k * 1.25); arrow.rotation.z = -a;
     return { x: p.x, y: p.y, side: ph };
   }
+}
+
+/** The strip's press: a plain button over it on the screen (hidden until placed), in `host`, calling `call` when
+ * pressed until `signal` aborts; whether the pointer is over it (the strip shows the bonus then). */
+function stripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
+  const button = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
+  button.style.cssText = 'position:fixed;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none;z-index:3';
+  button.dataset.call = 'early'; button.dataset.sound = 'tile';
+  let isHover = false;
+  button.addEventListener('pointerenter', () => { isHover = true; });
+  button.addEventListener('pointerleave', () => { isHover = false; });
+  button.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); call(); }, { signal });
+  return { button, isHover: () => isHover };
+}
+
+/** The strip's press `b` laid over the edge plate's strip, the plate's middle and side on the screen `e` (px). */
+function placeOnEdge(b: HTMLElement, e: { x: number; y: number; side: number }): void {
+  const s = stripBox();
+  Object.assign(b.style, { display: 'block', left: `${e.x + (s.x0 - 0.5) * e.side}px`, top: `${e.y + (s.y0 - 0.5) * e.side}px`, width: `${(s.x1 - s.x0) * e.side}px`, height: `${(s.y1 - s.y0) * e.side}px` });
 }
 
 /** The road's chevrons on `marks`' ground from the entry inward, `side` m (the plate's) setting their size, flowing;

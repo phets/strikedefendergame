@@ -1,5 +1,7 @@
 /**
- * The screens between missions (a video game; OL7 dressed): a briefing table in a field tent, 1985, under a lamp, made
+ * The screens between missions (a video game; OL7 dressed). The chapter screen here is now the fallback: the chapter is
+ * the 3D sand table (src/ui/table), and this one is drawn only when the table fails to load (src/game/outerLoop.ts).
+ * A briefing table in a field tent, 1985, under a lamp, made
  * of the field kit's things (src/ui/kit.ts) with DOM, CSS and plate images only (src/ui/outer/outer.css).
  *
  * - The chapter: a paper map with each mission a paper tag pinned at its place (its number and star pips; a blue pin
