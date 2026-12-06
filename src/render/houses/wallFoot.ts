@@ -21,6 +21,7 @@ import type { WallFoot } from './houseShapes';
 import { sharedGeometry } from '../disposeScene';
 import { hideInstance } from '../hideInstance';
 import { boundingSphereInPieces, paced, type Pieces, type Step } from '../look/paced';
+import { createRng } from '../../rules/rng';
 
 /** The kit atlas's tiling regions (assets/wallfoot/wallfoot_atlas.json: uv u0, v0, u1, v1 as glTF reads them, and the
  * metres a tile covers). */
@@ -33,12 +34,6 @@ const DRIP_STRIP = 0.6, PAVEMENT = 1.2, ROAD_ROOM = 0.3, DAMP = 1.3, DAMP_DARK =
 const DAMP_SOIL = [0.16, 0.14, 0.1] as const, APRON_TONE = 0.9, APRON_DAMP = 0.3;
 /** The apron's and the band's lift over the drawn ground, m (over the ground's own relief between the samples). */
 const LIFT = { apron: 0.07, damp: 0.04 } as const;
-
-/** A seeded random from a wall's number. */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 
 /** The wall-foot layer over `feet`, on the drawn ground; `roadAt` the distance to the nearest road's edge. */
 export async function wallFoot(url: string, feet: readonly WallFoot[], groundAt: (x: number, y: number) => number, roadAt?: (x: number, y: number) => number, step?: Step): Promise<{ group: THREE.Group; counts: Record<string, number>; hide(house: number, isHidden: boolean): void }> {
@@ -78,7 +73,7 @@ function place(feet: readonly WallFoot[], groundAt: (x: number, y: number) => nu
     (out[name] ??= []).push({ x, y, z: groundAt(x, y), turn: Math.atan2(f.out[0], -f.out[1]) + turn, scale, house: f.house });
   };
   feet.forEach((f, n) => {
-    const rnd = seeded(1985 * 31 + n), len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), house = f.look === 'house';
+    const numbers = createRng(1985 * 31 + n), rnd = () => numbers.next(), len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), house = f.look === 'house';
     const nearDoor = (s: number, r: number) => !!f.door && Math.abs(s - f.door.s) < r;
     // The step under the door: one tread to 0.27 m of sill over the ground, two above.
     if (f.door) {

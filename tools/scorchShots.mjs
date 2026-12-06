@@ -6,24 +6,22 @@
 //
 //   node tools/scorchShots.mjs <look file> <out folder> [mission, harz-1] [query, rung=0]
 //   PLACE=x,y: the place, not found; BURSTS=n (5), RADIUS=m (20).
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AWAKE_FLAGS, UNCAPPED_FLAGS, launchBrowser, lookFileUrl } from './lib/lookPage.mjs';
 
 const [file, out, mission = 'harz-1', query = 'rung=0'] = process.argv.slice(2);
 if (!file || !out) throw new Error('scorchShots: node tools/scorchShots.mjs <look file> <out folder> [mission] [query]');
 mkdirSync(out, { recursive: true });
 const AT = (process.env.AT ?? '3,25').split(',').map(Number), N = Number(process.env.BURSTS ?? 5), RADIUS = Number(process.env.RADIUS ?? 20);
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
+const browser = await launchBrowser([...AWAKE_FLAGS, ...UNCAPPED_FLAGS]);
 const report = { mission, query, place: null, frames: {}, shots: [], errors: [] };
 let code = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   page.on('pageerror', e => { report.errors.push(String(e)); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); code = 1; } });
-  await page.goto(`${pathToFileURL(resolve(file)).href}?${query}&mission=${mission}`, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lookFileUrl(file, `${query}&mission=${mission}`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => (window.__strike?.frames() ?? 0) > 30, null, { timeout: 420000 });
   const paces = ms => page.evaluate(t => new Promise(done => { const g = []; let last = performance.now(); const t0 = last; const tick = () => { const n = performance.now(); g.push(n - last); last = n; if (n - t0 < t) requestAnimationFrame(tick); else { g.sort((a, b) => a - b); done({ frames: g.length, median: +g[Math.floor(g.length / 2)].toFixed(1), over: g.filter(v => v > 16.6).length, worst: +g[g.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }), ms);
   // The place: deep in the woods (every point 60 m round it woods too), the nearest such to the camera's middle.

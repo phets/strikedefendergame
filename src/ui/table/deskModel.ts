@@ -15,7 +15,7 @@ const LOADED = new Map<string, Promise<THREE.Group>>();
 export function loaded(url: string): Promise<THREE.Group> {
   let q = LOADED.get(url);
   if (!q) {
-    // (Its meshes marked shared, and so every clone's: the table frees none of them, tableScreen.ts `freeScene`.)
+    // (Its meshes marked shared, and so every clone's: the table frees none of them, sceneMemory.ts `freeScene`.)
     q = gltfLoader().loadAsync(url).then(g => { g.scene.traverse(o => { o.userData.shared = true; }); return g.scene; });
     LOADED.set(url, q); q.catch(() => LOADED.delete(url));
   }

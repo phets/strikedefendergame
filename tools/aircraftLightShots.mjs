@@ -4,11 +4,10 @@
 // the GPU, closed at the end.
 //
 //   node tools/aircraftLightShots.mjs <out folder> [ids, f16,a10,ah1,b52,c130] [views, all]   (LIGHT=new: the new only)
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
 import { assertPackedFresh } from './packedFresh.mjs';
+import { WEBGPU_FLAG, launchBrowser, startVite } from './lib/lookPage.mjs';
 
 const [out, ids = 'f16,a10,ah1,b52,c130', only] = process.argv.slice(2);
 if (!out) throw new Error('aircraftLightShots: node tools/aircraftLightShots.mjs <out folder> [ids] [views]');
@@ -24,11 +23,9 @@ const VIEWS = {
 };
 /** Each model's length over the F-16's (its views' distances scaled by it). */
 const SIZE = { f16: 1, a10: 1.07, ah1: 0.85, b52: 3.0, c130: 1.85, f111: 1.4, f4g: 1.17 };
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 5412, strictPort: false, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu'] });
+const { server, origin } = await startVite({ port: 5412 });
+const base = origin.slice(0, -1);
+const browser = await launchBrowser([WEBGPU_FLAG]);
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', e => console.error(`aircraftLightShots: page error: ${e}`));

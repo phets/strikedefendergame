@@ -4,21 +4,17 @@
 // brought over them close and far, a shot of each with a 2× crop round them, and the frames' times while it runs.
 //
 //   node tools/hurtSmokeShots.mjs <out folder> [query, rung=4] [mission, luebeck-1]
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { createServer } from 'vite';
+import { AWAKE_FLAGS, launchBrowser, seedSave, startVite, wonSave } from './lib/lookPage.mjs';
 
 const out = process.argv[2], query = process.argv[3] ?? 'rung=4', mission = process.argv[4] ?? 'luebeck-1';
 if (!out) throw new Error('hurtSmokeShots: node tools/hurtSmokeShots.mjs <out folder> [query] [mission]');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ configFile: false, root: '.', base: './', publicDir: false, logLevel: 'warn', server: { port: 0, host: '127.0.0.1', fs: { strict: false } } });
-await server.listen();
-const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => p && existsSync(p));
-const browser = await chromium.launch({ headless: true, ...(CHROME ? { executablePath: CHROME } : {}), args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
-const won = { won: true, stars: [true, true, true], bestKills: 10 };
-const save = { version: 1, currency: 2000, unlocked: [], missions: Object.fromEntries(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4'].map(id => [id, won])) };
+const { server, origin } = await startVite();
+const browser = await launchBrowser(AWAKE_FLAGS);
+const save = wonSave(['geisa-1', 'geisa-2', 'geisa-3', 'geisa-4']);
 const report = { query, shots: {}, errors: [] };
 const SHARES = (process.env.SHARES ?? '0.6,0.2,0.6,0.2').split(',').map(Number);
 let code = 0;
@@ -27,8 +23,8 @@ try {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => { report.errors.push(String(e)); console.error(`hurtSmokeShots: page error: ${e}`); code = 1; });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { report.errors.push(m.text().slice(0, 400)); console.error(`hurtSmokeShots: ${m.text().slice(0, 400)}`); } });
-  await page.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('strikedefender.progress.v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, save);
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
+  await seedSave(page, save);
+  await page.goto(`${origin}look/game.html?${query}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => window.__table?.ready, null, { timeout: 180000 });
   await page.evaluate(m => window.__table.pick(m), mission);
   await page.waitForFunction(() => window.__table.lamp === 'lit', null, { timeout: 300000, polling: 250 });
