@@ -11,8 +11,8 @@
  *
  * @module
  */
-import { graphicsPanel } from '../graphicsPanel';
-import { statsOverlay } from '../statsOverlay';
+import { mountGraphicsPanel } from '../graphicsPanel';
+import { mountStatsOverlay } from '../statsOverlay';
 import { loadGraphics, saveGraphics, type Graphics } from '../../render/core/graphicsSettings';
 import type { Rung } from '../../render/core/quality';
 
@@ -36,7 +36,7 @@ interface TableGraphics { on(): Rung; off(): void; begin(): void; end(): void }
 
 /** The panel and overlay for the table described by `host`, off until `on`. */
 export function tableGraphics(host: TableGraphicsHost): TableGraphics {
-  const stats = statsOverlay(document.body);
+  const stats = mountStatsOverlay(document.body);
   let chosen: Graphics = loadGraphics(), scope: AbortController | null = null;
   const keep = (next: Graphics) => { chosen = next; saveGraphics(chosen); };
   return {
@@ -46,7 +46,7 @@ export function tableGraphics(host: TableGraphicsHost): TableGraphics {
       stats.show(chosen.stats);
       if (scope) return chosen.rung;
       scope = new AbortController();
-      graphicsPanel({
+      mountGraphicsPanel({
         get: () => chosen.rung,
         set: r => { keep({ ...chosen, rung: r }); host.apply(r); host.world(r); },
         stats: () => stats.isShown,

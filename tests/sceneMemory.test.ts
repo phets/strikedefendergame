@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { texture } from 'three/tsl';
-import { freeScene, steadyShadowKeys } from '../src/ui/table/sceneMemory';
+import { freeScene, fixShadowKeys } from '../src/ui/table/sceneMemory';
 
 /** Counts each thing's dispose events. */
 function watched<T extends THREE.EventDispatcher<{ dispose: object }>>(thing: T): T & { freed: number } {
@@ -23,7 +23,7 @@ describe('the scene memory', () => {
     const still = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
     cast.castShadow = true;
     const scene = new THREE.Group().add(cast, still);
-    steadyShadowKeys(scene);
+    fixShadowKeys(scene);
     const [a, b] = cast.material as THREE.Material[];
     expect(a!.alphaTest).toBe(1e-4);
     expect(b!.alphaTest).toBe(0.5);

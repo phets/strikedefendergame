@@ -39,7 +39,7 @@ const DIAMOND = { fill: '46,0,0', fillAlpha: 0.72, edge: 2.8, drop: 1.6, dropDas
 
 /** Each group's marks for this frame added to `layer`, in style `m`: `picks` whether the weapon in hand picks one
  * vehicle (its forest stretches drawn as cover), `isDrawing` whether a call is being drawn (no diamond then). */
-export function groupMarks(layer: MarkLayer, c: GroupContext, groups: readonly EnemyGroup[], m: MarkStyle, picks: boolean, isDrawing: boolean, now: number = performance.now()): void {
+export function mountGroupMarks(layer: MarkLayer, c: GroupContext, groups: readonly EnemyGroup[], m: MarkStyle, picks: boolean, isDrawing: boolean, now: number = performance.now()): void {
   if (!m.enemy.group) return;
   for (const g of groups) groupMark(layer, c, g, m, picks, isDrawing, now);
 }

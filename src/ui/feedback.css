@@ -20,9 +20,9 @@
 @keyframes fb-slip { 0% { translate: -50% -14em; opacity: 0; } 16%, 84% { translate: -50% 0; opacity: 1; } 100% { translate: -50% -14em; opacity: 0; } }
 @keyframes fb-stamp { 0%, 16% { scale: 1.6; opacity: 0; } 23%, 100% { scale: 1; opacity: 1; } }
 
-/* Before the dive has landed (src/ui/feedback.ts hudAway): the HUD unseen, but in its place and all but transparent,
+/* Before the dive has landed (src/ui/feedback.ts setHudAway): the HUD unseen, but in its place and all but transparent,
    not off the screen (off it, the browser left its first raster to the arrival: a 102 ms frame); once landed
-   (hudArrive) it comes in from its edges, one unit after another, about half a second in all: the objectives, the funds
+   (startHudArrival) it comes in from its edges, one unit after another, about half a second in all: the objectives, the funds
    and the wave, the flights, the stores. Each unit its own layer meanwhile, so moving it paints nothing again. */
 .kit-still .battle > .overlay { opacity: .002; transition: none !important; will-change: translate, opacity; }
 /* The marks on the world (the wave's chip, the column's chevrons, the spots: they stand on the ground, so they cannot

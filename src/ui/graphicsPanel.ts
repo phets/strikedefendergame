@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { useKit } from './kit';
+import { installKit } from './kit';
 import sheet from './graphics.css?inline';
 import type { Rung } from '../render/core/quality';
 import { presetMatching, presetOf, SETTINGS, withSetting, type Group, type Setting } from '../render/core/graphicsSettings';
@@ -109,9 +109,9 @@ export function graphicsKeys(p: { isOpen(): boolean; open(willOpen: boolean): vo
 }
 
 /** The panel, added to the page; returns its toggle and whether it is open. */
-export function graphicsPanel(actions: GraphicsActions, at: HTMLElement = document.body, signal?: AbortSignal) {
+export function mountGraphicsPanel(actions: GraphicsActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'graphics' }));
-  useKit(host, { id: 'kit-graphics-sheet', sheet });
+  installKit(host, { id: 'kit-graphics-sheet', sheet });
   host.innerHTML = markup();
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel);
   const isOpen = () => host.classList.contains('open');

@@ -12,7 +12,7 @@ import { ktx2Loader } from '../../render/core/ktx2';
 import { boundInSlices } from '../../render/core/warmUp';
 import { sweepOn, type BuildSweep } from './buildSweep';
 import { UNLOCK, type Room, type Seat } from './room';
-import { freeScene, steadyShadowKeys } from './sceneMemory';
+import { freeScene, fixShadowKeys } from './sceneMemory';
 import { buildTable, type TableScene } from './tableScene';
 import { ROOM_S, roomShot, seatShot } from './tableShots';
 import { modelAt, nextOf, type TableParts } from './tableState';
@@ -72,8 +72,8 @@ export function createSeats(p: TableParts) {
       st.room.place(k, t.group);
       await boundInSlices([t.group]);
       if (k === st.at) { st.s = t; st.sweep = paints[k] ?? null; }
-      steadyShadowKeys(st.room.scene);
-      layHits();
+      fixShadowKeys(st.room.scene);
+      rebuildHits();
     }
     await st.room?.buildFar(k);
   };
@@ -83,7 +83,7 @@ export function createSeats(p: TableParts) {
     return { n: q.n, name: q.name, stars: q.state === 'open' && m ? m.stars : null, slots: q.state === 'open' && m ? m.slots : null };
   });
   /** The full table's hit areas laid again (the room's kept), its tree dropped. */
-  const layHits = () => {
+  const rebuildHits = () => {
     const s = st.s, add = p.hitLayer.add;
     p.hitLayer.dropTable();
     if (!s) return;
@@ -164,7 +164,7 @@ export function createSeats(p: TableParts) {
      * held the unlock 2.4 s for Lübeck and 3.3 s for the Harz, frames to 600 ms, 2026-12-01). */
     readyToOpen: async (opened: number) => { if (opened >= 0) await ensure(opened); },
     unlock,
-    layHits, show,
+    rebuildHits, show,
     /** Every chapter's table moved as the one in focus is (its tanks, its turning models), a rising one risen. */
     update() {
       for (const [k, t] of tables.entries()) {

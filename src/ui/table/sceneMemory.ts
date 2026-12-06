@@ -11,7 +11,7 @@ import * as THREE from 'three/webgpu';
  * three copies each caster's alpha test onto its one shadow material, and flipping between zero and not (the plates'
  * painted faces test their alpha, the boxes and models do not) made every caster after it work its program key out
  * again, each frame. */
-export function steadyShadowKeys(scene: THREE.Object3D): void {
+export function fixShadowKeys(scene: THREE.Object3D): void {
   scene.traverse(o => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || !mesh.castShadow) return;

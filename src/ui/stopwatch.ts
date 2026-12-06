@@ -52,7 +52,7 @@ const PRESS_MS = 140;
 
 /** The stopwatch `model` in `host`, acting on `clock` (`menu` opens the pause panel), listening for its keys until
  * `signal` aborts. Returns how to place it in a view's overlay and its update for each frame. */
-export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = []) {
+export function mountStopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock, menu: () => void, signal: AbortSignal, under: readonly HTMLElement[] = []) {
   host.className = 'hud watch';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { card, camera: ownCamera, picture, aspect, renderer, dial, subArt, main, subHand, parts, rest, travel } = model;
@@ -152,7 +152,7 @@ export function stopwatch(model: StopwatchModel, host: HTMLElement, clock: Clock
       isStale = true;
     }
   };
-  /** Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts hudAway,
+  /** Away (the dive not landed yet) or over (the battle's end): the plates are off their edges (feedback.ts setHudAway,
    * `over`), the watch up out of the frame; it swings down on its bow as they arrive, and rises as they leave. Placed
    * again only when the view's size changes or while it moves. */
   const placeIfMoved = () => {

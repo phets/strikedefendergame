@@ -113,7 +113,7 @@ async function makeParts(): Promise<SignParts> {
 
 /** The sign (its page's `parts`, signParts) in `props` (the world's, View.props) and, off the screen, in `overlay`; its strip's presses in `host`;
  * `call()` asked for when the gold strip is pressed. */
-export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined, kinds: Readonly<Record<string, Kind>>, host: HTMLElement, call: () => void, signal: AbortSignal) {
+export function mountWaveSign(parts: SignParts, props: THREE.Group, overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined, kinds: Readonly<Record<string, Kind>>, host: HTMLElement, call: () => void, signal: AbortSignal) {
   const { board, root, swing, plate, square, edge, edgePlate, arrow } = parts;
   root.visible = edge.visible = false;
   props.add(root); overlay?.scene.add(edge);

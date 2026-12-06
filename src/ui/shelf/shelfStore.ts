@@ -83,7 +83,7 @@ function printer(tag: THREE.Object3D, item: StoreItem): (look: string) => Promis
 }
 
 /** Bay `b`'s desk model loaded and stood on its stand, its pipelines built in the background. */
-export async function seat(b: Bay, renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+export async function seatUnit(b: Bay, renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
   const id = modelOf(b.item.asset), isGun = isGunOf(b.item.asset);
   const g = id ? await deskModel(id, SHELF.pitch * (isGun ? 0.95 : SHELF.unit)) : null;
   if (!g) return;

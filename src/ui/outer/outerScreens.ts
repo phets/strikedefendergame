@@ -24,12 +24,12 @@
  */
 import type { ChapterModel, MissionTile, OfferTile, ResultModel } from '../../game/outerModel';
 import { PORTRAITS, portraitOf } from '../../render/cards/portraits';
-import { loadPictures, useKit } from '../kit';
+import { loadPictures, installKit } from '../kit';
 import { STYLE_DEFS } from '../style';
 import { mmssRound } from '../timeText';
 import { glyphBody } from '../glyphs';
 import sheet from './outer.css?inline';
-import { useOuterPlates } from './outerPlates';
+import { installOuterPlates } from './outerPlates';
 import { chapterKeys } from './chapterKeys';
 import { bindKeys } from '../keymap';
 
@@ -143,9 +143,9 @@ function screenIn(host: HTMLElement, extra: string): HTMLElement {
   host.replaceChildren();
   const root = host.appendChild(Object.assign(document.createElement('div'), { className: `loop ${extra}` }));
   root.dataset.smoke = extra.split(' ')[0]!; // the check's hook (tools/smokeOwner.mjs): `chapter` or `result`
-  useKit(root, { id: 'outer-sheet', sheet });
+  installKit(root, { id: 'outer-sheet', sheet });
   for (const { id, outerSheet } of STYLE_DEFS) if (outerSheet && !document.getElementById(`outer-${id}-sheet`)) document.head.appendChild(Object.assign(document.createElement('style'), { id: `outer-${id}-sheet`, textContent: outerSheet }));
-  useOuterPlates();
+  installOuterPlates();
   return root;
 }
 

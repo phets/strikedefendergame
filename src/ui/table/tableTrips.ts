@@ -92,7 +92,7 @@ export function createTableTrips(p: TableParts) {
     st.picked = back ?? modelAt(st).missions.find(t => t.isNext)?.id ?? st.picked;
     st.focused = st.picked;
     p.seats.show(modelAt(st));
-    p.input.tell();
+    p.input.reportPick();
     riseOut(o, opened);
     await p.frames.draw();
     // (And started again once that first frame is drawn: what its drawing cost, its shaders made, is not the move's.)

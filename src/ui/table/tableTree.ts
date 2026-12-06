@@ -61,7 +61,7 @@ export function createTableTree(deps: TreeDeps): TableTree {
   /** The tree up now. */
   const treeNow = () => { const s = deps.scene(), at = state().at; return at && s ? s.treeOf(at) : null; };
   /** Each lens press's sound for what it does next: buy (picked, payable), pick (payable), or refused. */
-  const lensSounds = () => {
+  const setLensSounds = () => {
     const v = treeNow(), picked = state().picked;
     for (const h of hitLayer.hits) {
       const lens = h.el.dataset.lens;
@@ -72,7 +72,7 @@ export function createTableTree(deps: TreeDeps): TableTree {
   };
   /** Each stand's sound for what a press does next: its tree up (tile), or, its unowned tree up, buying it (buy, or
    * refused when too dear). */
-  const standSounds = () => {
+  const setStandSounds = () => {
     const s = deps.scene(), at = state().at;
     for (const h of hitLayer.hits) {
       const id = h.el.dataset.offer, o = id ? s?.standOf(id) : null;
@@ -80,7 +80,7 @@ export function createTableTree(deps: TreeDeps): TableTree {
       h.el.dataset.sound = at === id && !o.isHad ? (o.canBuy ? 'buy' : 'refused') : 'tile';
     }
   };
-  const up = (offer: string | null) => { deps.scene()?.treeUp(offer, null); lensSounds(); standSounds(); };
+  const up = (offer: string | null) => { deps.scene()?.treeUp(offer, null); setLensSounds(); setStandSounds(); };
   const pressLens = (el: HTMLElement) => {
     const s = deps.scene(), v = treeNow(), what = pickOf(el.dataset.lens!);
     if (!s || !v) return;
@@ -91,7 +91,7 @@ export function createTableTree(deps: TreeDeps): TableTree {
     const next = r.buy ? controls.buyTree?.(v.asset, r.buy, deps.chapterId()) ?? null : null;
     if (next) deps.show(next);
     s.treeUp(at, r.picked);
-    lensSounds();
+    setLensSounds();
   };
   /** A press on a stand: its tree up (an unowned unit's all locked, its price at the foot); again, an owned unit's tree
    * down, an unowned unit bought (pick-then-confirm). */
@@ -100,7 +100,7 @@ export function createTableTree(deps: TreeDeps): TableTree {
     const r = pressStand(offer, at, !!o?.isHad, !!s?.treeOf(offer), !!o?.canBuy);
     if (r.up !== at) up(r.up);
     if (r.buy) { const next = controls.buy(offer, deps.chapterId()); if (next) deps.show(next); }
-    standSounds();
+    setStandSounds();
   };
   const frameOf = frameMeasure(camera);
   /** The focus on the tree up (treeFocus.ts): its crown's and its stand's frames on the screen and its depth, the blur
@@ -120,7 +120,7 @@ export function createTableTree(deps: TreeDeps): TableTree {
   };
   return {
     at: () => state().at, picked: () => state().picked, up, pressLens, pressStand: pressShelf,
-    sounds: () => { standSounds(); lensSounds(); }, focus,
+    sounds: () => { setStandSounds(); setLensSounds(); }, focus,
   };
 }
 

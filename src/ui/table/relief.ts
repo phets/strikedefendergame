@@ -11,11 +11,11 @@ import * as THREE from 'three/webgpu';
 import { diffuseColor, mrt, vec4 } from 'three/tsl';
 import { decodeGrid, type AreaFile } from '../../area/area';
 import { cutRound, type Cut } from './cut';
-import { FULL, heightOn, nextFrame, paintedMap, type AreaRead, type Detail } from './reliefPaint';
+import { FULL, heightOn, waitNextFrame, paintedMap, type AreaRead, type Detail } from './reliefPaint';
 
 /** The names the table's other files take from here: the frame's wait (reliefPaint.ts) and the baked look
  * (reliefBake.ts). */
-export { nextFrame } from './reliefPaint';
+export { waitNextFrame } from './reliefPaint';
 export { bakedLook, bakedUv, WORLD_GAIN } from './reliefBake';
 
 /** Each area's files, by the area's id. */
@@ -105,7 +105,7 @@ async function work(id: string, places: readonly [number, number][], w: number, 
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   const normal = (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
-  await nextFrame();
+  await waitNextFrame();
   return { cut, low, high, pos, uv, idx, normal, map: await paintedMap(a, cut, q) };
 }
 

@@ -29,7 +29,7 @@ import type { Mission } from '../../rules/mission';
 import { roadGraph } from '../../rules/roadGraph';
 import type { Road } from '../../area/area';
 import { box, face, FACE, INK, legend, paint, pushButton } from './tableArt';
-import { EXAGGERATION, makeRelief, nextFrame, type Relief } from './relief';
+import { EXAGGERATION, makeRelief, waitNextFrame, type Relief } from './relief';
 import { buildTreeStand, type TreeStand } from './treeStand';
 import { lockedView, stepsOf, type Pickable } from './treeLook';
 import { movingOf } from '../shelf/unitParts';
@@ -103,11 +103,11 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
 
   // The flags, and each mission's roads and opening camera.
   const flags = plantFlags(m, balances, relief, graph, table, missions);
-  await nextFrame();
+  await waitNextFrame();
   // The picked mission's ring, the position held, the yarn and the tanks (moved to the picked mission by `show`).
   const { ring, fort, homeRing, yarn, tanks } = await layYarn(table);
 
-  await nextFrame();
+  await waitNextFrame();
   // The plates and the start key.
   const status = paint(1024, 826, p => drawStatus(p, m, m.name, m.currency)), missionArt = paint(1024, 826, p => drawMission(p, undefined));
   const statusPlate = standingPlate(0.62, 0.5, status.texture), missionPlate = standingPlate(0.62, 0.5, missionArt.texture);
@@ -124,7 +124,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   /** What stands on the table round the model (risen in by `dressed` when its chapter is unlocked), in the order it rises. */
   const dressing: THREE.Object3D[] = [statusPlate, missionPlate, go, tagFace];
 
-  await nextFrame();
+  await waitNextFrame();
   // The depot's shelf.
   const felt = box(SHELF.x1 - SHELF.x0 + 0.2, 0.024, 0.52, 0x1e2a20, { rough: 1, r: 0.006 });
   felt.position.set((SHELF.x0 + SHELF.x1) / 2, TABLE.top + 0.012, SHELF.z);
@@ -133,7 +133,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
   // (One stand per unit type (shelfUnits.ts), not per offer.)
   const stands = standsOf(m), shelf = new Map<string, Shelved>(), n = stands.length, gap = Math.min(0.36, (SHELF.x1 - SHELF.x0) / Math.max(1, n - 1)), from = (SHELF.x0 + SHELF.x1) / 2 - (gap * (n - 1)) / 2;
   for (let k = 0; k < n; k++) {
-    if (k) await nextFrame();
+    if (k) await waitNextFrame();
     const o = stands[k]!, x = from + k * gap, y = TABLE.top + 0.024, look = offerLook(o), isGun = !!look.model?.startsWith('m1');
     const { stand: base, ring, seat } = await depotStand(isGun);
     base.position.set(x, y, SHELF.z - 0.06);
@@ -152,7 +152,7 @@ export async function buildTable(c: Chapter, missions: Readonly<Record<string, M
     shelf.set(o.id, { tile: o, spin, unit, ring, tag, lamp: lampMesh, hit, boughtAt: -1, isGun, seat, parts: unit ? movingOf(unit) : null, hold: 0 });
   }
 
-  await nextFrame();
+  await waitNextFrame();
   // The upgrade tree, grown out of a stand's model when its stand is pressed.
   const tree = m.trees.length ? buildTreeStand(stepsOf(m.trees)) : null;
   // (The unit whose tree is up: picked as on the battle shelf (an aircraft lifts off and flies in place, a gun aims:

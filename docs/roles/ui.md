@@ -47,7 +47,7 @@ went from 911 lines to 189 lines of wiring, with no function over 30 lines. Wher
   - `worldLayer.ts`: the world laid into the table. It covers asking for the world, the warm-up, the lay-in and fade,
     the woods' choices and the hand-back, plus `isLaidIn` and `readiness`.
   - `tableSeats.ts`: `seatsOf`, `takeOnSeats` (pure) and `createSeats`. These cover the seats' tables, each built when
-    its chapter is turned to, the hit areas (`layHits`), `show` and the unlocking.
+    its chapter is turned to, the hit areas (`rebuildHits`), `show` and the unlocking.
   - `tableRenderer.ts`: the rung, the table's settings round each draw (`asTable`), the post chain, the warm-up draws
     and the last frame.
   - `tableInput.ts`: `pressOf` (pure: what a press does), plus pick, back, `toSeat`, start and the keys.
@@ -130,7 +130,7 @@ function into files of their own in `src/ui/table/`, as pure refactors (shots ma
 
 - `tableShots.ts`: the camera's views (`overview`, `focusOf`, `onTable`, `roomShot`, `seatShot`), `NEAR`, `ease`.
 - `tableSeats.ts`: `seatsOf` (the pure half; the stateful seats come in TS-9).
-- `sceneMemory.ts`: `steadyShadowKeys`, `freeScene`. (`src/render/look/freeScene.ts` is the battle's own; merging
+- `sceneMemory.ts`: `fixShadowKeys`, `freeScene`. (`src/render/look/freeScene.ts` is the battle's own; merging
   them is Rendering's, Wave 3.)
 - `rendererInternals.ts` (now `src/render/look/`, shared with the battle's `lookView.ts`, Wave 2): every reach into three's private renderer parts (`collectingPipelines`, `nextNodeFrame`,
   `gpuIdle`). A three.js upgrade that moves `_pipelines`, `_nodes` or the backend's device changes this file only.

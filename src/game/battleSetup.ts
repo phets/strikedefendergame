@@ -13,7 +13,7 @@ import { newBattle, routesOf } from '../rules/state';
 import type { Balance } from '../rules/spec';
 import type { Battle } from '../rules/state';
 import type { View } from '../render/view';
-import { hudAway } from '../ui/feedback';
+import { setHudAway } from '../ui/feedback';
 import { loadHitVignette } from '../ui/hitVignette';
 import { sharedShelf } from '../ui/shelf/shelf';
 import { loadStopwatch } from '../ui/stopwatch';
@@ -37,7 +37,7 @@ export function battleLayers(): { root: HTMLElement; overlay: HTMLElement } {
   // weight, so any rule of their own still decides.)
   if (!document.getElementById('battle-presses')) document.head.append(Object.assign(document.createElement('style'), { id: 'battle-presses', textContent: ':where(.battle > *) { pointer-events: auto; }' }));
   // The HUD off its edges until the dive has landed (feedback.ts): it arrives then, not over the half-dived picture.
-  hudAway();
+  setHudAway();
   const overlay = root.appendChild(Object.assign(document.createElement('div'), { className: 'overlay' }));
   return { root, overlay };
 }

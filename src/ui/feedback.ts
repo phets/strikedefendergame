@@ -14,7 +14,7 @@
  */
 import type { HudCue } from '../game/hudCues';
 import sheet from './feedback.css?inline';
-import { useKit } from './kit';
+import { installKit } from './kit';
 import { glyphFile } from './glyphs';
 
 /** The pictograms drawn here (src/ui/glyphs). */
@@ -40,20 +40,20 @@ export const HUD_LEAVE_MS = 750;
 /** How long the HUD's arrival takes in all, ms (feedback.css: the last unit's delay and its move, a little over). */
 const ARRIVE_MS = 600;
 
-/** The HUD unseen until the battle's dive has landed (hudArrive): it was popping in over the half-dived picture. Held
+/** The HUD unseen until the battle's dive has landed (startHudArrival): it was popping in over the half-dived picture. Held
  * in its place, all but transparent (feedback.css `kit-still`), so its first paint is done before play. A battle over
  * before (`kit-over`, never taken off: the next battle on the same page had no plates) is cleared here. */
-export function hudAway(): void {
+export function setHudAway(): void {
   const root = document.documentElement.classList;
   root.remove('kit-arrive', 'kit-over');
   root.add('kit-still');
 }
 
-/** Whether the HUD is away: not landed yet (hudAway) or the battle over (`kit-over`). */
+/** Whether the HUD is away: not landed yet (setHudAway) or the battle over (`kit-over`). */
 export const isHudAway = (): boolean => { const root = document.documentElement.classList; return root.contains('kit-still') || root.contains('kit-over'); };
 
 /** The HUD comes in from its edges, one unit after another (feedback.css `kit-arrive`), about half a second in all. */
-export function hudArrive(): void {
+export function startHudArrival(): void {
   const root = document.documentElement.classList;
   root.add('kit-arrive');
   root.remove('kit-still');
@@ -63,14 +63,14 @@ export function hudArrive(): void {
 /** A short-lived thing of the kit added to the page, taken out when its own animation ends. */
 function passing(at: HTMLElement, className: string, html: string): HTMLElement {
   const el = at.appendChild(Object.assign(document.createElement('div'), { className, innerHTML: html }));
-  useKit(el, { id: 'kit-feedback-sheet', sheet });
+  installKit(el, { id: 'kit-feedback-sheet', sheet });
   el.addEventListener('animationend', e => { if (e.target === el) el.remove(); });
   return el;
 }
 
 /** The feedback's player, its short-lived things added to `host`. */
-export function feedback(host: HTMLElement = document.body) {
-  useKit(host.appendChild(Object.assign(document.createElement('i'), { hidden: true })), { id: 'kit-feedback-sheet', sheet });
+export function mountFeedback(host: HTMLElement = document.body) {
+  installKit(host.appendChild(Object.assign(document.createElement('i'), { hidden: true })), { id: 'kit-feedback-sheet', sheet });
   return {
     /** Plays `cues`. */
     play(cues: readonly HudCue[]) {

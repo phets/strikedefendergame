@@ -25,7 +25,7 @@ import type { Chapter } from '../../rules/chapter';
 import type { Mission } from '../../rules/mission';
 import type { StatusLine } from './roomKit';
 import { TABLE } from './tableScene';
-import { nextFrame } from './relief';
+import { waitNextFrame } from './relief';
 import { steadyShadowPass } from '../../render/core/steadyShadowPass';
 import { buildShell, guardStripe, SPACING } from './roomShell';
 import { LAMP, lightRoom } from './roomLights';
@@ -89,21 +89,21 @@ export async function buildRoom(seats: readonly Seat[], missions: Readonly<Recor
 
   const shadowSpot = lightRoom(scene, shadows, end);
 
-  await nextFrame();
+  await waitNextFrame();
   hangMap(scene, seats, end);
 
-  await nextFrame();
+  await waitNextFrame();
   doorAndCrates(scene, seats, end);
 
-  await nextFrame();
+  await waitNextFrame();
   const { clock, board } = furnishBackWall(scene, start, span, n, xOf);
 
-  await nextFrame();
+  await waitNextFrame();
   // The seats.
   const grain = woodGrain(), built: Built[] = [];
   // (A frame drawn between seats, as between the room's other parts: built again behind the result, the room must not
   // hold the page's frames.)
-  for (const [k, seat] of seats.entries()) { built.push(seatOf(seat, k, xOf, grain, scene, haze)); await nextFrame(); }
+  for (const [k, seat] of seats.entries()) { built.push(seatOf(seat, k, xOf, grain, scene, haze)); await waitNextFrame(); }
   const shadow = shadowLamp(shadowSpot, built);
   /** The far tables' building, one call after another (buildFar). */
   let farQueue: Promise<void> = Promise.resolve();

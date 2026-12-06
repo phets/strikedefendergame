@@ -12,7 +12,7 @@ import type { WeaponSpec } from '../rules/spec';
 import { aimsOf, layPattern, offset, type Laid, type XY } from '../rules/pattern';
 import { createRng } from '../rules/rng';
 import type { MarkLayer } from '../render/marks/markLayer';
-import { callMarks } from './callMarks';
+import { mountCallMarks } from './callMarks';
 import { appear, marksNow, type MarkStyle } from './marks';
 import { PATH_STEP, type OrderContext } from './order';
 import type { OrderInput } from './orderInput';
@@ -140,14 +140,14 @@ export function orderView(c: OrderContext, weapon: () => WeaponSpec, input: Orde
     world(layer) {
       m = marksNow();
       for (const q of c.inFlight()) passMarks(layer, v, m, q, PATH_STEP);
-      for (const q of c.pending()) callMarks(layer, v, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
+      for (const q of c.pending()) mountCallMarks(layer, v, m, { laid: q.laid, aims: q.aims, weapon: q.weapon ?? weapon(), alpha: m.call.pending, key: `${q.laid.start.x} ${q.laid.start.y}` });
       // The call drawn from the press, or before any press its preview under the pointer, muted (a guided weapon's
       // target ring and a point weapon's ring say all instead).
       const from = input.start ?? (input.cursor && c.readiness() >= 1 ? input.cursor : null), w = weapon();
       if (!from || (w.guided && c.target(from)) || (!input.start && (w.guided || w.pattern.shape === 'point'))) return;
       // (A fixed seed for the preview: the cluster's and the salvo's marks stand still while dragging.)
       const laid = layPattern(w.pattern, from, input.endNow() ?? from, c.approach());
-      callMarks(layer, v, m, { laid, aims: aimsOf(w.pattern, laid, createRng(7)), weapon: w, alpha: input.start ? 1 : m.call.preview, key: 'drawn', isMuted: !input.start });
+      mountCallMarks(layer, v, m, { laid, aims: aimsOf(w.pattern, laid, createRng(7)), weapon: w, alpha: input.start ? 1 : m.call.preview, key: 'drawn', isMuted: !input.start });
     },
     over(layer) {
       m = marksNow();

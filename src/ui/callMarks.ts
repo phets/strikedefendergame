@@ -42,7 +42,7 @@ function laneArea(w: WeaponSpec, laid: Laid, half: number): XY[] {
 }
 
 /** The call `call` added to `layer` in style `m`. */
-export function callMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
+export function mountCallMarks(layer: MarkLayer, c: CallContext, m: MarkStyle, call: CallMark): void {
   const k = m.call, style = call.isMuted ? { ...m, call: { ...k, rgb: k.previewRgb, core: k.previewRgb, edge: k.edge * 1.5, fill: k.fill / 3, fillDense: k.fillDense / 3, area: k.area / 3 } } : m;
   if (m.call.shape === 'lane') lane(layer, c, style, call);
   else plain(layer, c, style, call);

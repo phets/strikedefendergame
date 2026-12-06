@@ -11,7 +11,7 @@ import type { Object3D } from 'three/webgpu';
 import { newClock } from '../rules/clock';
 import { positionsOf } from '../rules/spec';
 import type { AssetSpec } from '../rules/spec';
-import { balancePanel } from '../ui/balancePanel';
+import { mountBalancePanel } from '../ui/balancePanel';
 import { BALANCE, freshBalance, SHIPPED } from './pageBalance';
 import { columnMarker } from '../ui/columnMarks';
 import { threatSign } from '../ui/threatSign';
@@ -79,7 +79,7 @@ async function start(makeView: MakeView, limits: CameraLimits, viewDrawsAir: boo
   onScreen(s => audio.screen(s.is === 'result' ? { is: 'result', won: s.won, stars: s.stars.filter(Boolean).length } : { is: s.is }));
   // The outer loop (src/game/outerLoop.ts): a mission laid over the table, the endless battle, or the chapter screen.
   // The table's changes in this browser (F2): the page's, over every battle on it.
-  balancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
+  mountBalancePanel(BALANCE as unknown as Record<string, unknown>, SHIPPED);
   // (`?gputime` in development: GPU timestamps for the measures, window.__strike.gpuMs.)
   const gpu = await pageGpu({ timestamps: import.meta.env.DEV && pageFlags().gpuTime }), kit: BattleKit = { gpu, makeView, limits, viewDrawsAir, audio };
   // From the sand table, every battle on this page: BALANCE fresh, the mission laid over it, the battle run from the

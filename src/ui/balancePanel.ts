@@ -48,7 +48,7 @@ export function balanceKeys(toggle: () => void): KeyListener {
 }
 
 /** The panel, toggled by F2, editing `table` in place; `shipped` is the table as the build has it (for RESET). */
-export function balancePanel(table: Record<string, unknown>, shipped: unknown): void {
+export function mountBalancePanel(table: Record<string, unknown>, shipped: unknown): void {
   const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'balance' }));
   host.hidden = true;
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(table)); } catch { /* not kept */ } };

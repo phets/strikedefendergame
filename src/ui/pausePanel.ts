@@ -17,7 +17,7 @@
  *
  * @module
  */
-import { useKit } from './kit';
+import { installKit } from './kit';
 import sheet from './pause.css?inline';
 import { glyphFile } from './glyphs';
 import { bindKeys, type KeyListener } from './keymap';
@@ -128,9 +128,9 @@ export function pauseKeys(p: PauseKeyParts): KeyListener {
 }
 
 /** The panel, added to the page; returns its opening, and its update for each frame. */
-export function pausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
+export function mountPausePanel(actions: PauseActions, at: HTMLElement = document.body, signal?: AbortSignal) {
   const host = at.appendChild(Object.assign(document.createElement('div'), { className: 'pause' }));
-  useKit(host, { id: 'kit-pause-sheet', sheet });
+  installKit(host, { id: 'kit-pause-sheet', sheet });
   host.innerHTML = panelHtml();
   const q = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel)!;
   const lever = q('.lever'), knob = q('.knob'), mute = q('.mute');

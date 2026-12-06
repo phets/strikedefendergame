@@ -27,7 +27,7 @@ const loadable = (url: string): Promise<string> => (url.startsWith('data:') ? Pr
 
 /** Puts the screens' plates in the page (once). A plate that cannot be loaded leaves its
  * variable unset, and the sheet's paint under it shows. */
-export function useOuterPlates(): void {
+export function installOuterPlates(): void {
   if (document.getElementById('outer-plates')) return;
   const sheet = document.head.appendChild(Object.assign(document.createElement('style'), { id: 'outer-plates' }));
   void Promise.all(Object.entries(PLATES).map(([name, url]) => loadable(url).then(src => `${name}: url("${src}");`, () => ''))).then(vars => { sheet.textContent = `.loop.kit { ${vars.join(' ')} }`; });

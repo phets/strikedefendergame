@@ -79,7 +79,7 @@ export async function tableScreen(host: HTMLElement, chapters: readonly Chapter[
   // Behind the loading screen, the room warmed as prepare() warms it (its first frames held the page about 1 s writing
   // its textures, then 0.7 s on the GPU): the break the owner allows at the page's load, none once it shows.
   await p.trips.warmRoom();
-  p.input.tell();
+  p.input.reportPick();
   p.rig.jumpTo(p.input.tableView());
   Object.assign(hook, hookCalls(p), hookMeasures(p));
   await p.frames.draw();

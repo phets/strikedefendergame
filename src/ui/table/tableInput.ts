@@ -3,7 +3,7 @@
  * its mission and eases the camera to it, a second press (or the start key, Enter, Space, a mission's number) starts it;
  * Escape or a press beside everything goes back over the table, then out to the room; in the room a table (or its
  * number) goes to it; a stand or a lens goes to the upgrade tree (tableTree.ts), any other press with a tree up only
- * drops it. Each pick is told to the outer loop once (`tell`), which builds its world. `pressOf` is the press's choice,
+ * drops it. Each pick is told to the outer loop once (`reportPick`), which builds its world. `pressOf` is the press's choice,
  * pure.
  *
  * @module
@@ -43,7 +43,7 @@ export function createTableInput(p: TableParts) {
   let awaited = -1;
   const moveTo: TableParts['rig']['moveTo'] = (...a) => p.rig.moveTo(...a);
   /** Tells the outer loop the picked mission (its world built from then), once for each change. */
-  const tell = () => {
+  const reportPick = () => {
     const picked = st.picked;
     if (!picked || picked === st.told) return;
     // (A mission on another place than the world laid in (Lübeck's BRIDGE, on its own patch): that world handed back at
@@ -62,7 +62,7 @@ export function createTableInput(p: TableParts) {
     st.focused = t?.id ?? null;
     if (st.kept && st.kept !== st.picked) st.kept = null;
     s.show(modelAt(st), st.picked, st.now);
-    tell();
+    reportPick();
     st.view = 'table';
     moveTo(t ? focusOf(s, t.id) : tableView());
   };
@@ -104,9 +104,9 @@ export function createTableInput(p: TableParts) {
     st.sweep?.clear();
     st.picked = nextOf(st, k);
     st.s?.show(modelAt(st), st.picked, st.now);
-    tell();
+    reportPick();
     st.room?.focus(k, st.now);
-    p.seats.layHits();
+    p.seats.rebuildHits();
   };
   /** Starts mission `id`: at once when its world is ready and laid into the table; else its press kept (the lamp
    * blinks) until it is (the one-file build laid it in some 40 s after the table showed, and a Start before dived
@@ -139,5 +139,5 @@ export function createTableInput(p: TableParts) {
       seatCount: () => st.seats.length, toSeat, picked: () => st.picked, missions: () => modelAt(st).missions, start,
     }));
   };
-  return { tell, tableView, pick, back, toSeat, start, press, listen };
+  return { reportPick, tableView, pick, back, toSeat, start, press, listen };
 }

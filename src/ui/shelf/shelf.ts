@@ -80,7 +80,7 @@ export function isResized(picture: { width: number; height: number }, w: number,
   return f > 1 + PICTURE_KEEP || f < 1 / (1 + PICTURE_KEEP) || Math.abs(w / Math.max(1, picture.width) - f) > 0.05;
 }
 
-/** The shelf's picture's size in the screen's pixels now, as the battle places it (unitShelf's place). */
+/** The shelf's picture's size in the screen's pixels now, as the battle places it (mountUnitShelf's place). */
 function pictureSize(): { w: number; h: number } {
   const dpr = devicePixelRatio || 1, h = Math.round(PLACE.share * innerHeight), w = Math.round(h * PLACE.aspect);
   return { w: Math.max(1, Math.round(w * dpr)), h: Math.max(1, Math.round(h * dpr)) };
@@ -98,7 +98,7 @@ async function loadShelf(renderer: THREE.WebGPURenderer, kinds: readonly AssetSp
   const ends = { money: moneyEnd(money, shelf), stars: starsEnd(stars, shelf) };
   const camera = new THREE.PerspectiveCamera(9.6, PLACE.aspect, 0.1, 20);
   camera.position.set(0, 1.45, 2.14); camera.lookAt(0, 0.075, 0); camera.updateMatrixWorld();
-  // (Its picture at the size the battle gives it (unitShelf's place, pictureSize): a picture sized again in the battle drew
+  // (Its picture at the size the battle gives it (mountUnitShelf's place, pictureSize): a picture sized again in the battle drew
   // the shelf's every material into a new target, each built once more in the dive, Rendering measured, 2026-12-02.)
   const size = pictureSize();
   const picture = new THREE.RenderTarget(size.w, size.h, { samples: 4, type: THREE.HalfFloatType, depthBuffer: true });
@@ -169,7 +169,7 @@ const drawShelf = (m: ShelfModel): void => drawPicture(m.renderer, m.picture, m.
 /** The shelf `model` in `host`: `pick(k)` called with the asset's index when its stand or key is pressed; an empty
  * stand opens the store of `shop` (src/ui/shelf/storeUi.ts), `buy(id)` called for an item bought. Returns how to place
  * it in a view's overlay, follow the fleet, show each frame's panels, and free it. */
-export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void; onOpen?: (isOpen: boolean) => void }, signal: AbortSignal) {
+export function mountUnitShelf(model: ShelfModel, host: HTMLElement, first: readonly AssetSpec[], pick: (k: number) => void, shop: { items: readonly StoreItem[]; buy: (id: string) => void; onOpen?: (isOpen: boolean) => void }, signal: AbortSignal) {
   host.className = 'shelf';
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2';
   const { stands, card, camera: own, picture } = model;
