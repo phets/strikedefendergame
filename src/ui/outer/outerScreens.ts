@@ -33,7 +33,7 @@ import { installOuterPlates } from './outerPlates';
 import { chapterKeys } from './chapterKeys';
 import { bindKeys } from '../keymap';
 
-/** Each chapter's map drawn from its area's own data (src/ui/outer/maps, baked by bakeMap.mjs): the SVG's inside, by
+/** Each chapter's map drawn from its area's own data (src/ui/outer/maps, baked by tools/bakeMap.mjs): the SVG's inside, by
  * the chapter's id. A style shows it or not (the kit's map is a paper sheet). */
 const MAPS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(import.meta.glob<string>('./maps/*.svg', { query: '?raw', import: 'default', eager: true }))
   .map(([path, text]) => [path.replace(/^.*\/|\.svg$/g, ''), text.replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '')]));
