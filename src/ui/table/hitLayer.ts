@@ -7,6 +7,7 @@
  * @module
  */
 import * as THREE from 'three/webgpu';
+import { addHitButton } from '../hitButton';
 
 /** A hit area: its button, the thing it sits over, its size round the thing's middle (m), and whether it is one of the
  * room's (else the full table's). */
@@ -39,9 +40,7 @@ export function createHitLayer(root: HTMLElement): HitLayer {
   return {
     get hits() { return hits; },
     add(at, size, data, inRoom = false) {
-      const el = layer.appendChild(document.createElement('button'));
-      el.style.cssText = 'position:absolute;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
-      Object.assign(el.dataset, data);
+      const el = addHitButton(layer, data, { isPointerAuto: false, isTabbable: true });
       hits.push({ el, at, size, inRoom });
       return el;
     },

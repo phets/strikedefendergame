@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { drawPicture, SHELF } from './shelfScene';
 import { riseOf, seat, showBay, STORE, storeCard, storeScene, type StoreItem, type StoreView } from './shelfStore';
+import { addHitButton } from '../hitButton';
 
 /** Where the shelf's card stands now, px, and how to put a card at a box of the screen in the view's overlay. */
 interface ShelfPlace { left: number; top: number; w: number; h: number; drop: number; put(card: THREE.Object3D, left: number, top: number, w: number, h: number): void }
@@ -27,18 +28,14 @@ export function storeUi(renderer: THREE.WebGPURenderer, files: { shelf: THREE.Ob
   const away = host.insertBefore(document.createElement('div'), host.firstChild);
   away.style.cssText = 'position:absolute;inset:0;pointer-events:auto;display:none';
   away.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggle(false); });
-  const buttons = bays.map(b => {
-    const el = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
-    el.style.cssText = 'position:absolute;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none';
-    el.dataset.store = b.item.id; el.dataset.sound = 'buy';
-    el.addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
+  const buttons = bays.map(b => addHitButton(host, { store: b.item.id, sound: 'buy' }, {
+    extra: 'display:none',
+    onPress: () => {
       const v = views.get(b.item.id);
       b.pressAt = performance.now() / 1000; b.isRefused = !v?.isAffordable;
       if (!b.isRefused) buy(b.item.id);
-    });
-    return el;
-  });
+    },
+  }));
   // (Escape closes the store only: taken first, before the pause panel's and the watch's own Escape.)
   addEventListener('keydown', e => { if (e.code === 'Escape' && isOpen) { toggle(false); e.stopImmediatePropagation(); } }, { signal, capture: true });
   /** Opens or closes it (`on`, or the other way). */

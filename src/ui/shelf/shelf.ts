@@ -34,6 +34,7 @@ import { storesShown, type RearmView } from '../../rules/rearm';
 import type { StoreItem, StoreView } from './shelfStore';
 import { storeUi } from './storeUi';
 import { warmUp } from '../../render/look/warmUp';
+import { addHitButton, addPressBlock } from '../hitButton';
 
 /** Where the shelf stands on the screen: its height as a share of the view's, its width over its height, its margins
  * from the left and bottom edges, px. */
@@ -314,16 +315,8 @@ export function unitShelf(model: ShelfModel, host: HTMLElement, first: readonly 
     model.scene.add(s.fire.glow, s.fire.core, ...s.fire.rings);
   });
   // The presses: a block over the shelf (none reaches the map), a button over each stand; the number keys.
-  const block = host.appendChild(document.createElement('div'));
-  block.style.cssText = 'position:absolute;pointer-events:auto';
-  block.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
-  const buttons = stands.map((_, k) => {
-    const b = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
-    b.style.cssText = 'position:absolute;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none';
-    b.dataset.stand = String(k);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k < assets.length) pick(k); else if (k < open) store.toggle(); });
-    return b;
-  });
+  const block = addPressBlock(host);
+  const buttons = stands.map((_, k) => addHitButton(host, { stand: String(k) }, { onPress: () => { if (k < assets.length) pick(k); else if (k < open) store.toggle(); } }));
   // The store, from an empty stand (or R while one is empty).
   const store = storeUi(model.renderer, model.files, shop.items, shop.buy, host, signal, shop.onOpen);
   model.group.add(store.card);

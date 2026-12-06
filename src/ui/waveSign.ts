@@ -26,6 +26,7 @@ import { edgePoint, keptOut } from './edgeChip';
 import { countsOf, printFace, rowsOf, stripBox, URGENT_S, type Kind } from './waveFace';
 import type { XY } from '../rules/pattern';
 import { smoothstep } from './easing';
+import { addHitButton } from './hitButton';
 
 /** The next wave as the sign shows it: where it enters (and the way its road runs in, a unit vector), its seconds to
  * come, its vehicles' types, whether it may be called early and what that pays. */
@@ -211,13 +212,10 @@ export function waveSign(parts: SignParts, props: THREE.Group, overlay: { scene:
 /** The strip's press: a plain button over it on the screen (hidden until placed), in `host`, calling `call` when
  * pressed until `signal` aborts; whether the pointer is over it (the strip shows the bonus then). */
 function stripButton(host: HTMLElement, call: () => void, signal: AbortSignal): { button: HTMLButtonElement; isHover(): boolean } {
-  const button = host.appendChild(Object.assign(document.createElement('button'), { tabIndex: -1 }));
-  button.style.cssText = 'position:fixed;pointer-events:auto;background:none;border:0;padding:0;margin:0;cursor:pointer;outline:none;display:none;z-index:3';
-  button.dataset.call = 'early'; button.dataset.sound = 'tile';
+  const button = addHitButton(host, { call: 'early', sound: 'tile' }, { position: 'fixed', extra: 'display:none;z-index:3', onPress: call, signal });
   let isHover = false;
   button.addEventListener('pointerenter', () => { isHover = true; });
   button.addEventListener('pointerleave', () => { isHover = false; });
-  button.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); call(); }, { signal });
   return { button, isHover: () => isHover };
 }
 
